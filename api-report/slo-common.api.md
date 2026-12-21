@@ -137,7 +137,7 @@ type SloAchievementUnlockedPayload = z.infer<typeof sloAchievementUnlockedPayloa
 
 ### SloApi
 ```ts
-const SloApi: ClientDefinition<{ listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNu ...[len=15605 sha1=e104934b49e9]
+const SloApi: ClientDefinition<{ listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNu ...[len=15785 sha1=694de480d0b8]
 ```
 
 ### SloAttributionEntrySchema
@@ -342,7 +342,7 @@ const sloCapabilities: Record<"viewSlos" | "editSlos", CapabilityDefinition>
 
 ### sloContract
 ```ts
-const sloContract: { listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNumber; depend ...[len=15592 sha1=c94db322550a]
+const sloContract: { listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNumber; depend ...[len=15772 sha1=ec5c439f3ad2]
 ```
 
 ### sloDashboardStatus

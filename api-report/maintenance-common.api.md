@@ -112,7 +112,7 @@ type Maintenance = z.infer<typeof MaintenanceSchema>;
 
 ### MaintenanceApi
 ```ts
-const MaintenanceApi: ClientDefinition<{ listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; scheduled: "scheduled"; in_progress: "in_progress"; completed: "completed"; }>>; systemId: z.ZodOptional<z.ZodString>; includeCompleted: z.ZodDefa ...[len=19536 sha1=ea53e3e09346]
+const MaintenanceApi: ClientDefinition<{ listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; scheduled: "scheduled"; in_progress: "in_progress"; completed: "completed"; }>>; systemId: z.ZodOptional<z.ZodString>; includeCompleted: z.ZodDefa ...[len=19806 sha1=031268f4a2e2]
 ```
 
 ### MaintenanceConfigSchema
@@ -267,7 +267,7 @@ const maintenanceCollapseKey: (entityIds_0: string, ...entityIds: string[]) => s
 
 ### maintenanceContract
 ```ts
-const maintenanceContract: { listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; scheduled: "scheduled"; in_progress: "in_progress"; completed: "completed"; }>>; systemId: z.ZodOptional<z.ZodString>; includeCompleted: z.ZodDefault<z.ZodOpt ...[len=19523 sha1=e26b4c86c262]
+const maintenanceContract: { listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; scheduled: "scheduled"; in_progress: "in_progress"; completed: "completed"; }>>; systemId: z.ZodOptional<z.ZodString>; includeCompleted: z.ZodDefault<z.ZodOpt ...[len=19793 sha1=08fe1c990fcf]
 ```
 
 ### maintenanceFollowSubject

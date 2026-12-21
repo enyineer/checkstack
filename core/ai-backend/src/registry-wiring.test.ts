@@ -15,6 +15,7 @@ function handAuthoredTool(): RegisteredAiTool {
   return {
     // Unqualified name - the extension point must qualify it with the plugin id.
     name: "propose",
+    title: "Test tool",
     description: "Propose an automation from natural language.",
     effect: "mutate",
     input: z.object({ prompt: z.string() }),

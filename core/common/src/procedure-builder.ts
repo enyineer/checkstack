@@ -75,7 +75,7 @@ export type TypedContractProcedureBuilder<TMeta extends Record<string, unknown>>
  *   getItems: proc({
  *     userType: "public",
  *     access: [myAccess.items.read],
- *     ai: { effect: "read", description: "List the items." },
+ *     ai: { title: "List items", effect: "read", description: "List the items." },
  *   }).output(z.array(ItemSchema)),
  *
  *   // POST /rest/myplugin/createItem (effect "mutate" => mutation; the AI tool
@@ -97,7 +97,7 @@ export type TypedContractProcedureBuilder<TMeta extends Record<string, unknown>>
  *   getBulkItems: proc({
  *     userType: "public",
  *     access: [myAccess.items.read],
- *     ai: { effect: "read", description: "Load several items by id." },
+ *     ai: { title: "Load items by id", effect: "read", description: "Load several items by id." },
  *   })
  *     .route({ method: "POST" })
  *     .input(z.object({ ids: z.array(z.string()) })),

@@ -20,6 +20,7 @@ export const apiDocsContract = {
     userType: "authenticated",
     access: [apiDocsAccess.view],
     ai: {
+      title: "Get API overview",
       effect: "read",
       description:
         "Read how to call the Checkstack REST API: base URL, authentication with an application key, versioning, input encoding for reads and writes, the error format, pagination, and the list of plugins with their endpoint counts. Start here when building an integration, then use {{tool:api-docs.searchEndpoints}} to find endpoints and {{tool:api-docs.getEndpoint}} for one endpoint's schemas and examples.",
@@ -35,6 +36,7 @@ export const apiDocsContract = {
     userType: "authenticated",
     access: [apiDocsAccess.view],
     ai: {
+      title: "Search API endpoints",
       effect: "read",
       description:
         "Find REST endpoints by words from their name or description, for example `create incident` or `silence anomaly`. Returns ranked summaries with the path, whether it reads or writes, and who may call it; by default only endpoints an application key can call. Filter by plugin or by effect (read vs write). Pass the plugin and procedure of a hit to {{tool:api-docs.getEndpoint}} for its schemas, side effects and request examples.",
@@ -55,6 +57,7 @@ export const apiDocsContract = {
     userType: "authenticated",
     access: [apiDocsAccess.view],
     ai: {
+      title: "Get API endpoint",
       effect: "read",
       description:
         "Read everything about one REST endpoint: what it does, when to use it, side effects (notifications, events, jobs), idempotency, errors, who may call it (access rules and team scoping), the input and output as JSON Schema, an example payload, and copy-paste curl, fetch and typed-SDK requests against this instance. Find the plugin and procedure with {{tool:api-docs.searchEndpoints}}.",

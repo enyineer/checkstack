@@ -467,7 +467,7 @@ interface LogsWallSummary { frames: TimeSeriesFrame[]; summary?: string; }
 
 ### LogstreamApi
 ```ts
-const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOpti ...[len=35282 sha1=2c741de3e249]
+const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOpti ...[len=35732 sha1=f6f94ecbb6bb]
 ```
 
 ### LogstreamSignalEventType
@@ -1157,7 +1157,7 @@ const logstreamCapabilities: Record<"view" | "operate" | "edit", CapabilityDefin
 
 ### logstreamContract
 ```ts
-const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDe ...[len=35269 sha1=ef7a7dfadd12]
+const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDe ...[len=35719 sha1=fa845201a9ff]
 ```
 
 ### logstreamProblemCollapseKey

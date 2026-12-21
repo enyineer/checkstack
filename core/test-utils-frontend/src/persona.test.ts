@@ -24,13 +24,13 @@ const widget = defineResource(pluginMetadata, "widget", {
 
 const contract = {
   create: proc({
-    ai: { effect: "mutate", description: "Create a widget." },
+    ai: { title: "Test tool", effect: "mutate", description: "Create a widget." },
     userType: "authenticated",
     access: [widget.rules.manage],
     instanceAccess: { by: "create" },
   }).output(z.object({ id: z.string() })),
   update: proc({
-    ai: { effect: "mutate", description: "Update a widget." },
+    ai: { title: "Test tool", effect: "mutate", description: "Update a widget." },
     userType: "authenticated",
     access: [widget.rules.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -38,19 +38,19 @@ const contract = {
     .input(z.object({ id: z.string() }))
     .output(z.object({ id: z.string() })),
   helper: proc({
-    ai: { effect: "read", description: "An editor helper." },
+    ai: { title: "Test tool", effect: "read", description: "An editor helper." },
     userType: "authenticated",
     access: [widget.rules.manage],
     instanceAccess: { by: "type" },
   }).output(z.object({ ok: z.boolean() })),
   settings: proc({
-    ai: { effect: "read", description: "Read the settings." },
+    ai: { title: "Test tool", effect: "read", description: "Read the settings." },
     userType: "authenticated",
     access: [widget.rules.read],
     instanceAccess: { by: "global" },
   }).output(z.object({ ok: z.boolean() })),
   self: proc({
-    ai: { effect: "read", description: "A personal read." },
+    ai: { title: "Test tool", effect: "read", description: "A personal read." },
     userType: "authenticated",
     access: [],
   }).output(z.object({ ok: z.boolean() })),

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { proc } from "./procedure-builder";
 import type { AccessRule } from "./access-utils";
+import type { Text } from "./text";
 import { Versioned } from "./config-versioning";
 import type { MigrationChain } from "./migration";
 import { isSecretSchema } from "./zod-config";
@@ -35,7 +36,10 @@ import { isSecretSchema } from "./zod-config";
  *   default: { enabled: false },
  *   access: navigationAccess.findability,
  *   names: { get: "getFindabilitySettings", update: "setFindabilitySettings" },
- *   ai: { get: "Get the findability settings.", update: "Change the findability settings." },
+ *   ai: {
+ *     get: { title: "Get findability settings", description: "Get the findability settings." },
+ *     update: { title: "Update findability settings", description: "Change the findability settings." },
+ *   },
  * });
  * export const navigationContract = { ...findabilitySettings.procedures };
  * ```
@@ -81,8 +85,15 @@ export interface DefineSettingsOptions<
    * passed. `replace`: `update` takes the whole value.
    */
   update?: "merge" | "replace";
-  /** Descriptions agents search by; required whenever `access` is set. */
-  ai?: { get: string; update: string };
+  /**
+   * The human title (REQUIRED, never derived from the procedure name) and the
+   * description agents search by of the get and update tools; required whenever
+   * `access` is set.
+   */
+  ai?: {
+    get: { title: Text; description: string };
+    update: { title: Text; description: string };
+  };
   /**
    * Who the READ procedure reaches. `global` (default): callers holding the
    * read rule globally. `type`: also callers holding ANY team grant of the
@@ -141,12 +152,14 @@ export type ProceduresOf<
 
 function buildGetProcedure<Redacted>({
   access,
+  title,
   description,
   settingsId,
   output,
   readScope,
 }: {
   access: AccessRule;
+  title: Text;
   description: string;
   settingsId: string;
   output: z.ZodType<Redacted, Redacted>;
@@ -157,18 +170,20 @@ function buildGetProcedure<Redacted>({
     access: [access],
     instanceAccess: readScope === "type" ? { by: "type" } : { by: "global" },
     settings: { id: settingsId, kind: "get" } as const,
-    ai: { effect: "read", description },
+    ai: { effect: "read", title, description },
   }).output(output);
 }
 
 function buildUpdateProcedure<Input, Redacted>({
   access,
+  title,
   description,
   settingsId,
   input,
   output,
 }: {
   access: AccessRule;
+  title: Text;
   description: string;
   settingsId: string;
   input: z.ZodType<Input, Input>;
@@ -179,7 +194,7 @@ function buildUpdateProcedure<Input, Redacted>({
     access: [access],
     instanceAccess: { by: "global" },
     settings: { id: settingsId, kind: "update" } as const,
-    ai: { effect: "mutate", description },
+    ai: { effect: "mutate", title, description },
   })
     .input(input)
     .output(output);
@@ -298,14 +313,16 @@ export function defineSettings<
     procedures = {
       [names.get]: buildGetProcedure({
         access: read,
-        description: ai.get,
+        title: ai.get.title,
+        description: ai.get.description,
         settingsId: id,
         output: redactedSchema,
         readScope: options.readScope ?? "global",
       }),
       [names.update]: buildUpdateProcedure({
         access: write,
-        description: ai.update,
+        title: ai.update.title,
+        description: ai.update.description,
         settingsId: id,
         input: inputSchema as unknown as z.ZodType<
           UpdateInputOf<TSchema>,

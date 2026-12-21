@@ -387,7 +387,7 @@ interface ProblemWindows { recoveryMs: number; flapLookbackMs: number; stableMs:
 
 ### ProblemsApi
 ```ts
-const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; set ...[len=14986 sha1=f0030f6ba244]
+const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; set ...[len=15117 sha1=f08e1d103859]
 ```
 
 ### RecurringProblem
@@ -682,7 +682,7 @@ const problemsCapabilities: Record<"settings" | "assignResponders", CapabilityDe
 
 ### problemsContract
 ```ts
-const problemsContract: { getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; settings: { rea ...[len=14973 sha1=b7a8272a18b0]
+const problemsContract: { getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; settings: { rea ...[len=15104 sha1=087de9fb955f]
 ```
 
 ### problemsResponderAccess
@@ -702,7 +702,7 @@ const problemsSettingsAccess: AccessRule
 
 ### problemsSettingsPage
 ```ts
-const problemsSettingsPage: { readonly pluginId: string; readonly id: "problems"; readonly group: "platform"; readonly label: "Problems"; readonly description: "How long closed problems, their timeline and their links are kept."; readonly icon: "CircleExclamationPoint"; readonly keywords: readonly ["problems", "retention", "cleanup", "history", "delete old"]; readonly order: 20; readonly sections: ...[len=1490 sha1=0ad598226c0d]
+const problemsSettingsPage: { readonly pluginId: string; readonly id: "problems"; readonly group: "platform"; readonly label: "Problems"; readonly description: "How long closed problems, their timeline and their links are kept."; readonly icon: "CircleExclamationPoint"; readonly keywords: readonly ["problems", "retention", "cleanup", "history", "delete old"]; readonly order: 20; readonly sections: ...[len=1503 sha1=35a17115b6a8]
 ```
 
 ### problemsTourContribution

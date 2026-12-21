@@ -138,6 +138,7 @@ export const catalogContract = {
 
   getEntities: proc({
     ai: {
+      title: "Get catalog topology",
       effect: "read",
       callAssistant: true,
       description:
@@ -160,6 +161,7 @@ export const catalogContract = {
 
   listSystems: proc({
     ai: {
+      title: "List systems",
       effect: "read",
       callAssistant: true,
       name: "catalog.listSystems",
@@ -177,6 +179,7 @@ export const catalogContract = {
 
   getSystem: proc({
     ai: {
+      title: "Get system",
       effect: "read",
       callAssistant: true,
       description:
@@ -191,6 +194,7 @@ export const catalogContract = {
 
   listGroups: proc({
     ai: {
+      title: "List groups",
       effect: "read",
       callAssistant: true,
       name: "catalog.listGroups",
@@ -221,6 +225,7 @@ export const catalogContract = {
    */
   listSystemGroups: proc({
     ai: {
+      title: "List system groups",
       effect: "read",
       callAssistant: true,
       description:
@@ -243,6 +248,7 @@ export const catalogContract = {
 
   getSystemSituation: proc({
     ai: {
+      title: "Get system situation",
       effect: "read",
       callAssistant: true,
       description:
@@ -261,6 +267,7 @@ export const catalogContract = {
 
   getSystemActivity: proc({
     ai: {
+      title: "Get system activity",
       effect: "read",
       callAssistant: true,
       description:
@@ -299,6 +306,7 @@ export const catalogContract = {
       idempotent: false,
     },
     ai: {
+      title: "Create system",
       effect: "mutate",
       description: "Create a new system (a service or resource) in the catalog with a name, optional description, and optional free-form metadata custom fields (which surface in health-check config templates as {{ system.metadata.<key> }}; set them only when the user names specific key/value pairs). A system usually pairs 1-1 with a single health check (create and assign it with {{tool:healthcheck.propose}} and assignToSystemId). To monitor the same system across deployment stages, attach environments ({{tool:catalog.createEnvironment}} and {{tool:catalog.setSystemEnvironments}}) instead of creating a separate system per environment.",
       preview: {
@@ -342,6 +350,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Update system",
       effect: "mutate",
       description: "Update an existing system by id with a partial body (only provided fields change). Find the id with the catalog read tools first.",
       preview: {
@@ -390,6 +399,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Delete system",
       effect: "destructive",
       description: "Delete a system by id. Destructive and cannot be undone: it also removes the system's group memberships and associations. Succeeds even when the id does not exist, so read it first ({{tool:catalog.getSystem}} returns null when missing) if you need to know. Find the id with the catalog read tools first.",
       preview: {
@@ -422,6 +432,7 @@ export const catalogContract = {
   // so anonymous viewers degrade gracefully rather than erroring.
   listSystemContacts: proc({
     ai: {
+      title: "List system contacts",
       effect: "read",
       callAssistant: true,
       description:
@@ -448,6 +459,7 @@ export const catalogContract = {
       idempotent: false,
     },
     ai: {
+      title: "Add system contact",
       effect: "mutate",
       description:
         "Assign a contact to a system, either a platform user (userId) or a plain email address. Find the system id with {{tool:catalog.listSystems}}.",
@@ -499,6 +511,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Remove system contact",
       effect: "destructive",
       description:
         "Remove a contact from a system. Get the contact id and the system id from {{tool:catalog.listSystemContacts}}.",
@@ -523,6 +536,7 @@ export const catalogContract = {
 
   listSystemLinks: proc({
     ai: {
+      title: "List system links",
       effect: "read",
       callAssistant: true,
       description:
@@ -548,6 +562,7 @@ export const catalogContract = {
       idempotent: false,
     },
     ai: {
+      title: "Add system link",
       effect: "mutate",
       description:
         "Attach an external link (a URL with an optional label) to a system. Find the system id with {{tool:catalog.listSystems}}.",
@@ -590,6 +605,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Update system link",
       effect: "mutate",
       description:
         "Change the label or URL of a link on a system. Get the link id from {{tool:catalog.listSystemLinks}}.",
@@ -627,6 +643,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Remove system link",
       effect: "destructive",
       description:
         "Remove a link from a system. Get the link id from {{tool:catalog.listSystemLinks}}.",
@@ -663,6 +680,7 @@ export const catalogContract = {
       idempotent: false,
     },
     ai: {
+      title: "Create group",
       effect: "mutate",
       description: "Create a new system group in the catalog with a name and optional metadata.",
       preview: {
@@ -700,6 +718,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Update group",
       effect: "mutate",
       description: "Update an existing group by id with a partial body (only provided fields change). Find the id with the catalog read tools first.",
       preview: {
@@ -747,6 +766,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Delete group",
       effect: "destructive",
       description: "Delete a group by id. Destructive and cannot be undone: it also removes the group's system memberships. Find the id with the catalog read tools first.",
       preview: {
@@ -789,6 +809,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Reorder groups",
       effect: "mutate",
       description:
         "Set the display order of all groups. Pass every group id in the desired order; ids come from {{tool:catalog.listGroups}}.",
@@ -834,6 +855,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Add system to group",
       effect: "mutate",
       description: "Add a system to a group by their ids. Find the ids with the catalog read tools first.",
       preview: {
@@ -870,6 +892,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Remove system from group",
       effect: "mutate",
       description: "Remove a system from a group by their ids. This only removes the membership; the system and group are kept. Find the ids with the catalog read tools first.",
       preview: {
@@ -896,6 +919,7 @@ export const catalogContract = {
 
   listEnvironments: proc({
     ai: {
+      title: "List environments",
       effect: "read",
       callAssistant: true,
       name: "catalog.listEnvironments",
@@ -919,6 +943,7 @@ export const catalogContract = {
 
   getEnvironment: proc({
     ai: {
+      title: "Get environment",
       effect: "read",
       callAssistant: true,
       description:
@@ -949,6 +974,7 @@ export const catalogContract = {
       idempotent: false,
     },
     ai: {
+      title: "Create environment",
       effect: "mutate",
       description: "Create an instance-wide environment (for example production, staging, or dev) that systems can be attached to. Use environments to monitor the same system across deployment stages: a system belongs to many environments and one health-check assignment runs once per environment ; do not create a separate system per environment.",
       preview: {
@@ -989,6 +1015,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Update environment",
       effect: "mutate",
       description:
         "Rename an environment or change its custom fields. Find the environment id with {{tool:catalog.listEnvironments}}.",
@@ -1022,6 +1049,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Delete environment",
       effect: "destructive",
       description:
         "Delete an environment and detach it from every system. Find the environment id with {{tool:catalog.listEnvironments}}.",
@@ -1053,6 +1081,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Set default environment",
       effect: "mutate",
       description:
         "Set or clear the organization's default environment: the environment the app's environment picker selects for users who have not chosen their own default. Pass environmentId null to clear it. Find environment ids with {{tool:catalog.listEnvironments}}; the current default has isDefault true.",
@@ -1089,6 +1118,7 @@ export const catalogContract = {
       idempotent: true,
     },
     ai: {
+      title: "Set system environments",
       effect: "mutate",
       description: "Set the exact set of environments a system belongs to (adds missing links and removes ones not listed). Use this to put a system into production/staging/dev so its health-check assignment runs once per environment. Resolve environment ids with {{tool:catalog.listEnvironments}} (create them with {{tool:catalog.createEnvironment}} first).",
       preview: {
@@ -1123,6 +1153,7 @@ export const catalogContract = {
    */
   listSystemEnvironments: proc({
     ai: {
+      title: "List system environments",
       effect: "read",
       callAssistant: true,
       description:

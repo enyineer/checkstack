@@ -47,7 +47,7 @@ type Dependency = z.infer<typeof DependencySchema>;
 
 ### DependencyApi
 ```ts
-const DependencyApi: ClientDefinition<{ listSystemDependencies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; direction: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ both: "both"; downstream: "downstream"; upstream: "upstream"; }>>>; }, z.core.$strip>, z.ZodObject<{ dependencies: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceSystemId: z.ZodString; targetSystemId: z.ZodSt ...[len=8917 sha1=cf7e85dae37b]
+const DependencyApi: ClientDefinition<{ listSystemDependencies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; direction: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ both: "both"; downstream: "downstream"; upstream: "upstream"; }>>>; }, z.core.$strip>, z.ZodObject<{ dependencies: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceSystemId: z.ZodString; targetSystemId: z.ZodSt ...[len=9022 sha1=67947b15e0d9]
 ```
 
 ### DependencySchema
@@ -137,7 +137,7 @@ const dependencyCapabilities: Record<"viewDependencies" | "editDependencies", Ca
 
 ### dependencyContract
 ```ts
-const dependencyContract: { listSystemDependencies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; direction: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ both: "both"; downstream: "downstream"; upstream: "upstream"; }>>>; }, z.core.$strip>, z.ZodObject<{ dependencies: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceSystemId: z.ZodString; targetSystemId: z.ZodString; impact ...[len=8904 sha1=5acbbaadda78]
+const dependencyContract: { listSystemDependencies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; direction: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ both: "both"; downstream: "downstream"; upstream: "upstream"; }>>>; }, z.core.$strip>, z.ZodObject<{ dependencies: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceSystemId: z.ZodString; targetSystemId: z.ZodString; impact ...[len=9009 sha1=b890c908f00e]
 ```
 
 ### dependencyHooks

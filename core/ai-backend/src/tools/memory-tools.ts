@@ -188,6 +188,7 @@ export function createMemoryTools({
     { memories: MemoryView[] }
   > = {
     name: "ai.searchMemory",
+    title: "Search memory",
     description:
       "Recall saved memories: operator preferences and policies, and durable facts about a system, " +
       "from earlier conversations. Call this before drafting when prior context might apply. " +
@@ -219,6 +220,7 @@ export function createMemoryTools({
 
   const saveMemory: RegisteredAiTool<SaveMemoryInput, { id: string; updated: boolean }> = {
     name: "ai.saveMemory",
+    title: "Save a memory",
     description:
       "Save a durable memory so a future conversation benefits. Use it for knowledge that cannot " +
       "be queried live: an operator preference or policy (scope 'user'), or a non-obvious lasting " +
@@ -263,6 +265,7 @@ export function createMemoryTools({
 
   const deleteMemory: RegisteredAiTool<{ id: string }, { deleted: boolean }> = {
     name: aiMemoryTools.deleteMemory.name,
+    title: "Delete a memory",
     description:
       "Delete a saved memory that is stale or wrong (find its id with {{tool:ai.searchMemory}}). " +
       "Always requires human confirmation. Prefer {{tool:ai.saveMemory}} to supersede a drifting " +

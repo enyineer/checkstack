@@ -56,6 +56,11 @@ export function auditProcedureAiExposure({
   if (!isNonEmptyString(ai.description)) {
     problems.push("`ai.description` must be a non-empty string");
   }
+  if (!isNonEmptyString(ai.title) && !isRecord(ai.title)) {
+    problems.push(
+      "`ai.title` must be a non-empty human name (never derived from the tool id)",
+    );
+  }
   if (ai.name !== undefined && !isNonEmptyString(ai.name)) {
     problems.push("`ai.name` must be a non-empty string when set");
   }

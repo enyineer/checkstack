@@ -407,7 +407,7 @@ const TriageAcknowledgementSchema: z.ZodObject<{ byUserId: z.ZodString; byName: 
 
 ### TriageApi
 ```ts
-const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=17549 sha1=d42054111300]
+const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=17729 sha1=f70ef37e647f]
 ```
 
 ### TriageCreatorIssueReader
@@ -872,7 +872,7 @@ const triageCapabilities: Record<"viewIssues" | "acknowledgeIssues" | "viewWalls
 
 ### triageContract
 ```ts
-const triageContract: { getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ g ...[len=17536 sha1=740de82cff3c]
+const triageContract: { getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ g ...[len=17716 sha1=e468bcb2bfb9]
 ```
 
 ### triageHooks
@@ -912,7 +912,7 @@ function wallLinkViewProblems({ view, scope, }: { view: WallLinkView; scope: Wal
 
 ### wallLinksSettingsPage
 ```ts
-const wallLinksSettingsPage: { readonly pluginId: string; readonly id: "wall-links"; readonly group: "organization"; readonly label: "Wall links"; readonly description: "Anonymous, read-only kiosk links that show Home's wall screen for chosen systems, or one dashboard, on a TV without signing in."; readonly icon: "Tv"; readonly routes: { readonly page: "wallLinks"; }; readonly keywords: readonly [ ...[len=2000 sha1=ae8f036b7b02]
+const wallLinksSettingsPage: { readonly pluginId: string; readonly id: "wall-links"; readonly group: "organization"; readonly label: "Wall links"; readonly description: "Anonymous, read-only kiosk links that show Home's wall screen for chosen systems, or one dashboard, on a TV without signing in."; readonly icon: "Tv"; readonly routes: { readonly page: "wallLinks"; }; readonly keywords: readonly [ ...[len=2015 sha1=b88c90011d8a]
 ```
 
 ### worseSeverity

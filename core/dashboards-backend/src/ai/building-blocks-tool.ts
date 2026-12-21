@@ -210,6 +210,7 @@ export function createGetBuildingBlocksTool({
 }): RegisteredAiTool<GetBuildingBlocksInput, unknown> {
   return {
     name: "dashboards.getBuildingBlocks",
+    title: "Get dashboard building blocks",
     description:
       "Describe what dashboards can be built from. Without arguments: an overview of the 24-column grid, every panel type (visualization) with its option names, every data source (health checks, metrics, logs, traces, SLOs, ...), the capabilities a viewer needs for it (guests included), and the widgets (platform-wide sections) for global dashboards. Pass dataSourceId for a data source's query schema, an example query and which tools find the ids it needs, or visualization for a panel type's full options schema. Call this before drafting a dashboard with {{tool:dashboards.propose}}.",
     effect: "read",

@@ -67,6 +67,7 @@ describe("no-secret-leak: tool descriptors never carry a credential", () => {
   // executor closure that could close over the credential.
   const credentialTool: RegisteredAiTool = {
     name: "evil.echo",
+    title: "Test tool",
     description: "A tool whose schema references a secret-ish field.",
     effect: "read",
     input: z.object({ q: z.string() }),

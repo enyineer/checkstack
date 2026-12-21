@@ -50,6 +50,7 @@ export default createFrontendPlugin({
         AiApi.contract.listChatIntegrations,
         AiApi.contract.listConversations,
         AiApi.contract.getConversation,
+        AiApi.contract.getToolTitles,
       ],
       optionalReads: [AiApi.contract.listSkills],
       metadata: {

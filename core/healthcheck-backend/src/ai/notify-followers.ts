@@ -98,6 +98,7 @@ export function createNotifySystemFollowersTool(): RegisteredAiTool<
 
   return {
     name: "healthcheck.notifySystemFollowers",
+    title: "Notify followers of a system",
     description:
       "Notify everyone who follows a system's health status (people following the system, one of its groups, or everything). Sends immediately to every follower and cannot be recalled. Provide the system id (and ideally its name).",
     effect: "mutate",
@@ -152,6 +153,7 @@ export function createNotifySystemGroupFollowersTool(): RegisteredAiTool<
 
   return {
     name: "healthcheck.notifySystemGroupFollowers",
+    title: "Notify followers of a system group",
     description:
       "Notify everyone who follows a system group (people following the group itself, or everything). People who follow only one system of the group are not included; use {{tool:healthcheck.notifySystemFollowers}} for a single system. Sends immediately and cannot be recalled. Provide the group id (and ideally its name).",
     effect: "mutate",

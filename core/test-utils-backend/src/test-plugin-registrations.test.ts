@@ -38,13 +38,13 @@ const themeSettings = defineSettings({
 
 const gadgetContract = {
   listPublic: proc({
-    ai: { effect: "read", description: "List gadgets visible to anyone." },
+    ai: { title: "Test tool", effect: "read", description: "List gadgets visible to anyone." },
     userType: "public",
     access: [gadgetResource.rules.read],
     instanceAccess: { by: "global" },
   }).output(z.object({ who: z.string() })),
   createGadget: proc({
-    ai: { effect: "mutate", description: "Create a gadget." },
+    ai: { title: "Test tool", effect: "mutate", description: "Create a gadget." },
     userType: "authenticated",
     access: [gadgetResource.rules.manage],
     instanceAccess: { by: "create" },
@@ -52,7 +52,7 @@ const gadgetContract = {
     .input(z.object({ name: z.string() }))
     .output(z.object({ name: z.string() })),
   userOnly: proc({
-    ai: { effect: "read", description: "A call for signed-in people only." },
+    ai: { title: "Test tool", effect: "read", description: "A call for signed-in people only." },
     userType: "user",
     access: [],
   }).output(z.object({ ok: z.boolean() })),

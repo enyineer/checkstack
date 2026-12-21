@@ -2,6 +2,7 @@
 // RPC PROCEDURE METADATA
 // =============================================================================
 
+import type { Text } from "./text";
 import type { AccessRule, InstanceAccess, ResourceType } from "./access-utils";
 
 // =============================================================================
@@ -122,6 +123,13 @@ export interface AiPreviewSpec {
 
 /** Fields shared by every exposed tool. */
 interface AiExposedToolBase {
+  /**
+   * REQUIRED short, sentence-case human name of the tool ("List systems",
+   * "Search documentation"). Shown in the chat status line, the approval card
+   * and tool pickers, and sent as the MCP title. The platform never derives it
+   * from the tool id: the plugin that owns the tool names it.
+   */
+  title: Text;
   /** Model-facing description: what it does, when to use it, how to get the ids it needs. May use `{{tool:<name>}}` placeholders. */
   description: string;
   /** Optional tool-name override; default `<pluginId>.<procedureKey>`. The default stays resolvable as an alias. */

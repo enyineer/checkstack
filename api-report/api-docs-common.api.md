@@ -17,7 +17,7 @@ const API_OVERVIEW_SECTIONS: OverviewSection[]
 
 ### ApiDocsApi
 ```ts
-const ApiDocsApi: ClientDefinition<{ getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ title: ZodString; baseUrl: ZodString; restBase: ZodString; openApiUrl: ZodString; authentication: ZodObject<{ scheme: ZodString; header: ZodString; createKeyAt: ZodString; }, $strip>; sections: ZodArray<ZodObject<{ id: ZodString; title: ZodString; body: ZodString; }, $strip>>; ...[len=5171 sha1=6cbe84cb875c]
+const ApiDocsApi: ClientDefinition<{ getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ title: ZodString; baseUrl: ZodString; restBase: ZodString; openApiUrl: ZodString; authentication: ZodObject<{ scheme: ZodString; header: ZodString; createKeyAt: ZodString; }, $strip>; sections: ZodArray<ZodObject<{ id: ZodString; title: ZodString; body: ZodString; }, $strip>>; ...[len=5216 sha1=aba59976d282]
 ```
 
 ### ApiOverview
@@ -142,7 +142,7 @@ const apiDocsCapabilities: Record<"view", CapabilityDefinition>
 
 ### apiDocsContract
 ```ts
-const apiDocsContract: { getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ title: ZodString; baseUrl: ZodString; restBase: ZodString; openApiUrl: ZodString; authentication: ZodObject<{ scheme: ZodString; header: ZodString; createKeyAt: ZodString; }, $strip>; sections: ZodArray<ZodObject<{ id: ZodString; title: ZodString; body: ZodString; }, $strip>>; errorCodes: ...[len=5158 sha1=a4359bb067e1]
+const apiDocsContract: { getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ title: ZodString; baseUrl: ZodString; restBase: ZodString; openApiUrl: ZodString; authentication: ZodObject<{ scheme: ZodString; header: ZodString; createKeyAt: ZodString; }, $strip>; sections: ZodArray<ZodObject<{ id: ZodString; title: ZodString; body: ZodString; }, $strip>>; errorCodes: ...[len=5203 sha1=c749ed4b1853]
 ```
 
 ### apiDocsRoutes

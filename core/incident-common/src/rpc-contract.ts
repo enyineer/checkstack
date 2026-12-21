@@ -77,6 +77,7 @@ export const incidentContract = {
   /** List all incidents with optional filters */
   listIncidents: proc({
     ai: {
+      title: "List incidents",
       effect: "read",
       callAssistant: true,
       name: "incident.list",
@@ -146,6 +147,7 @@ export const incidentContract = {
   /** Get a single incident with all details */
   getIncident: proc({
     ai: {
+      title: "Get incident",
       effect: "read",
       callAssistant: true,
       name: "incident.get",
@@ -185,6 +187,7 @@ export const incidentContract = {
   /** Get active incidents for a specific system */
   getIncidentsForSystem: proc({
     ai: {
+      title: "Get incidents for system",
       effect: "read",
       callAssistant: true,
       description:
@@ -209,6 +212,7 @@ export const incidentContract = {
    */
   getBulkIncidentsForSystems: proc({
     ai: {
+      title: "Get bulk incidents for systems",
       effect: "read",
       callAssistant: true,
       description:
@@ -251,6 +255,7 @@ export const incidentContract = {
    */
   getBulkIncidentUpdates: proc({
     ai: {
+      title: "Get bulk incident updates",
       effect: "read",
       callAssistant: true,
       description:
@@ -293,6 +298,7 @@ export const incidentContract = {
       idempotent: false,
     },
     ai: {
+      title: "Create incident",
       effect: "mutate",
       name: "incident.create",
       description: "Open a new incident affecting one or more systems. Provide a title, severity (minor/major/critical; a minor incident is shown to users as 'Informational'), and the affected systemIds. Find systemIds with the catalog read tools first. To open it for a problem (something going wrong, found with the problems read tools), pass fromProblemIds: the problems are linked to the incident and named in an internal update. Keep the title, description and initialMessage system-level (e.g. 'Payments degraded'), never naming checks or metrics, because they can appear on public status pages.",
@@ -335,6 +341,7 @@ export const incidentContract = {
       ],
     },
     ai: {
+      title: "Update incident",
       effect: "mutate",
       name: "incident.update",
       description: "Update an existing incident by id with the provided fields (title, description, severity - stored as minor/major/critical, where minor is shown as 'Informational' - suppressNotifications, systemIds). Only provided fields change. Find the id with the incident read tools first.",
@@ -386,6 +393,7 @@ export const incidentContract = {
       idempotent: false,
     },
     ai: {
+      title: "Add incident update",
       effect: "mutate",
       description: "Post a status update (timeline entry) to an incident, optionally changing its status (investigating/identified/fixing/monitoring/resolved). Find the incidentId with the incident read tools first.",
       preview: {
@@ -426,6 +434,7 @@ export const incidentContract = {
       idempotent: true,
     },
     ai: {
+      title: "Edit incident update",
       effect: "mutate",
       description:
         "Edit the message, status or visibility of an existing incident update in place. Find the incident id with {{tool:incident.list}} and the update id with {{tool:incident.get}}. Editing the latest update's status changes the incident status.",
@@ -464,6 +473,7 @@ export const incidentContract = {
       idempotent: true,
     },
     ai: {
+      title: "Delete incident update",
       effect: "destructive",
       description: "Delete a published status update from an incident by update id and its owning incidentId. Destructive and cannot be undone. Find the update id and incidentId by reading the incident's details first.",
       preview: {
@@ -492,6 +502,7 @@ export const incidentContract = {
       ],
     },
     ai: {
+      title: "Resolve incident",
       effect: "mutate",
       name: "incident.resolve",
       description: "Mark an incident resolved by id, optionally with a final status-update message. Find the id with the incident read tools first.",
@@ -524,6 +535,7 @@ export const incidentContract = {
       idempotent: false,
     },
     ai: {
+      title: "Add incident link",
       effect: "mutate",
       description: "Attach a hotlink (e.g. Jira ticket, runbook, status page) to an incident with an optional label and a URL. Find the incidentId with the incident read tools first.",
       preview: {
@@ -558,6 +570,7 @@ export const incidentContract = {
       idempotent: true,
     },
     ai: {
+      title: "Update incident link",
       effect: "mutate",
       description:
         "Change the label or URL of a link on an incident. Find the incident id with {{tool:incident.list}} and the link id with {{tool:incident.get}}.",
@@ -583,6 +596,7 @@ export const incidentContract = {
       idempotent: true,
     },
     ai: {
+      title: "Remove incident link",
       effect: "destructive",
       description: "Remove a hotlink from an incident by link id and its owning incidentId. Destructive and cannot be undone. Find the link id and incidentId by reading the incident's details first.",
       preview: {
@@ -621,6 +635,7 @@ export const incidentContract = {
       idempotent: true,
     },
     ai: {
+      title: "Link problems to incident",
       effect: "mutate",
       description:
         "Link one or more problems (things going wrong, e.g. a failing health check) to an existing incident, so the incident lists them and their recovery shows on its timeline. Find problem ids with {{tool:problems.listProblems}} and the incident id with {{tool:incident.list}}. To open a NEW incident for a problem use {{tool:incident.create}} with fromProblemIds instead.",
@@ -655,6 +670,7 @@ export const incidentContract = {
       idempotent: true,
     },
     ai: {
+      title: "Unlink problem from incident",
       effect: "mutate",
       description:
         "Unlink a problem from an incident (the incident stops listing it). Find the linked problems with {{tool:problems.listLinkedProblems}} (linkTypeId incident.incident).",
@@ -689,6 +705,7 @@ export const incidentContract = {
       idempotent: true,
     },
     ai: {
+      title: "Delete incident",
       effect: "destructive",
       name: "incident.delete",
       description: "Delete an incident by id. Destructive and cannot be undone: it also removes the incident's updates, links, and system associations. Find the id with the incident read tools first.",
@@ -736,6 +753,7 @@ export const incidentContract = {
       idempotent: true,
     },
     ai: {
+      title: "Bulk delete incidents",
       effect: "destructive",
       description:
         "Permanently delete several incidents at once, including their updates and links. Returns a per-id result; ids the caller cannot manage are reported as forbidden. Find the ids with {{tool:incident.list}}.",
@@ -768,6 +786,7 @@ export const incidentContract = {
       idempotent: false,
     },
     ai: {
+      title: "Bulk resolve incidents",
       effect: "mutate",
       description:
         "Resolve several incidents at once, optionally with a shared message. Returns a per-id result; already-resolved or forbidden ids are reported, not fatal. Find the ids with {{tool:incident.list}}.",

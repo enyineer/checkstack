@@ -34,6 +34,7 @@ export const problemsContract = {
         "Problems are durable records of one thing going wrong (a failing health check, an anomaly, a disconnected satellite). By default lists the open, recovering and flapping ones. withoutSystem lists only problems not tied to a system. changedSince lists problems that changed at or after a time, where changed means: opened, closed (recovered), escalated to a higher severity, or started flapping (came back after closing) at or after that time.",
     },
     ai: {
+      title: "List problems",
       effect: "read",
       callAssistant: true,
       description:
@@ -53,6 +54,7 @@ export const problemsContract = {
         "Groups the problems that opened in the last N days by their key (the same check, anomaly or satellite) and lists the keys that opened at least minOpens times, most often first (ties: most recent first), at most 10. Each entry links to the most recent problem of that key. Only problems the caller can read are counted.",
     },
     ai: {
+      title: "List recurring problems",
       effect: "read",
       callAssistant: true,
       description:
@@ -76,6 +78,7 @@ export const problemsContract = {
         "The permalink view: what was known when it opened and when it closed, the latest evidence, the timeline, flap information, earlier occurrences of the same key and linked objects (incidents).",
     },
     ai: {
+      title: "Get problem",
       effect: "read",
       callAssistant: true,
       description:
@@ -91,6 +94,7 @@ export const problemsContract = {
     accessNote: { summary: PER_KIND_ACCESS_NOTE },
     docs: { summary: "Count open, recovering and flapping problems" },
     ai: {
+      title: "Get problem counts",
       effect: "read",
       callAssistant: true,
       description:
@@ -123,6 +127,7 @@ export const problemsContract = {
       sideEffects: ["Adds a timeline entry to the problem."],
     },
     ai: {
+      title: "Set problem responder",
       effect: "mutate",
       description:
         "Set (or clear with userId null) the responder of a problem: the person handling it. Only when the operator asks. Find problems with {{tool:problems.listProblems}} and users with {{tool:auth.searchUsers}}. onlyIfUnset keeps an existing responder.",
@@ -136,6 +141,7 @@ export const problemsContract = {
     access: [],
     docs: { summary: "List the kinds of problems this instance can raise" },
     ai: {
+      title: "List problem kinds",
       effect: "read",
       callAssistant: true,
       description:
@@ -152,6 +158,7 @@ export const problemsContract = {
     },
     docs: { summary: "List problems linked to an object, such as an incident" },
     ai: {
+      title: "List linked problems",
       effect: "read",
       callAssistant: true,
       description:

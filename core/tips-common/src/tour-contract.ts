@@ -70,6 +70,7 @@ export const tourContract = {
 
   listMyChapters: proc({
     ai: {
+      title: "List my tour chapters",
       effect: "read",
       name: "tour.listMyChapters",
       description:
@@ -81,6 +82,7 @@ export const tourContract = {
 
   markChapter: proc({
     ai: {
+      title: "Mark tour chapter",
       effect: "mutate",
       name: "tour.markChapter",
       description:
@@ -129,6 +131,7 @@ export const tourContract = {
 
   resetTour: proc({
     ai: {
+      title: "Reset welcome tour",
       effect: "mutate",
       name: "tour.resetTour",
       description:

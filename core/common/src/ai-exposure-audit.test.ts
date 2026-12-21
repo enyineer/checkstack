@@ -20,6 +20,7 @@ describe("auditProcedureAiExposure", () => {
         meta: {
           userType: "user",
           ai: {
+            title: "List things",
             effect: "read",
             description: "Lists things.",
             transports: ["chat", "mcp"],
@@ -33,7 +34,7 @@ describe("auditProcedureAiExposure", () => {
     const problems = auditProcedureAiExposure({
       meta: {
         userType: "user",
-        ai: { effect: "write", description: " " } as never,
+        ai: { title: "X", effect: "write", description: " " } as never,
       },
     });
     expect(problems).toHaveLength(2);
@@ -62,7 +63,7 @@ describe("auditProcedureAiExposure", () => {
       auditProcedureAiExposure({
         meta: {
           userType: "user",
-          ai: { effect: "read", description: "x", transports: [] },
+          ai: { title: "X", effect: "read", description: "x", transports: [] },
         },
       }),
     ).toHaveLength(1);
@@ -78,7 +79,7 @@ describe("auditContractAiExposure", () => {
           {
             userType: "user",
             operationType: "query",
-            ai: { effect: "read", description: "" },
+            ai: { title: "X", effect: "read", description: "" },
           },
         ],
         [
@@ -86,13 +87,23 @@ describe("auditContractAiExposure", () => {
           {
             userType: "user",
             operationType: "query",
-            ai: { effect: "read", description: "ok" },
+            ai: { title: "X", effect: "read", description: "ok" },
           },
         ],
         ["c", { userType: "service", operationType: "query" }],
       ]),
     });
     expect(gaps.map((g) => g.procedure)).toEqual(["a"]);
+  });
+
+  it("flags a tool without a human title", () => {
+    const problems = auditProcedureAiExposure({
+      meta: {
+        userType: "user",
+        ai: { title: " ", effect: "read", description: "Lists things." },
+      },
+    });
+    expect(problems.some((p) => p.includes("ai.title"))).toBe(true);
   });
 
   it("flags a mutate effect on a query procedure", () => {
@@ -103,7 +114,7 @@ describe("auditContractAiExposure", () => {
           {
             userType: "user",
             operationType: "query",
-            ai: { effect: "mutate", description: "ok" },
+            ai: { title: "X", effect: "mutate", description: "ok" },
           },
         ],
       ]),

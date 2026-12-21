@@ -36,6 +36,7 @@ function buildGuidance() {
   ]) {
     registry.register({
       name,
+      title: "Test tool",
       description: "stub",
       effect: "read",
       input: z.object({}),

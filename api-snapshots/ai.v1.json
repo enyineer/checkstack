@@ -512,6 +512,44 @@
         "type": "object"
       }
     },
+    "getToolTitles": {
+      "input": {
+        "properties": {
+          "names": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "titles"
+        ],
+        "type": "object"
+      }
+    },
     "listChatIntegrations": {
       "input": null,
       "operationType": "query",
@@ -940,7 +978,8 @@
                 "description",
                 "effect",
                 "inputSchema",
-                "requiredAccessRules"
+                "requiredAccessRules",
+                "title"
               ],
               "type": "object"
             },

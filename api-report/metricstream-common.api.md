@@ -507,7 +507,7 @@ const MetricWindowResultSchema: z.ZodObject<{ lastValue: z.ZodNumber; avgValue: 
 
 ### MetricstreamApi
 ```ts
-const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional ...[len=15440 sha1=d0404e0e466a]
+const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional ...[len=15740 sha1=9c44b6d2ea72]
 ```
 
 ### MetricstreamForwardBatch
@@ -852,7 +852,7 @@ const metricstreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### metricstreamContract
 ```ts
-const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefaul ...[len=15427 sha1=bff32ea187d7]
+const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefaul ...[len=15727 sha1=dc815852d656]
 ```
 
 ### metricstreamProblemCollapseKey

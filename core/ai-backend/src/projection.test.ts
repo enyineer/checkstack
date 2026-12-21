@@ -32,7 +32,7 @@ const proposeTool = defineAiToolRef({ pluginId: "automation", name: "propose" })
 const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", resource: "incident", level: "read", description: "View incidents" });
 
 function exposure(overrides: Partial<AiToolExposure> = {}): AiToolExposure {
-  return { effect: "read", description: "List incidents.", ...overrides };
+  return { title: "Test tool", effect: "read", description: "List incidents.", ...overrides };
 }
 
 // A realistic contract procedure with access metadata + schemas.
@@ -226,7 +226,7 @@ describe("buildProjectedTool", () => {
       userType: "authenticated",
       docs: { summary: "Test procedure" },
       access: [],
-      ai: { effect: "destructive", description: "Delete a role." },
+      ai: { title: "Test tool", effect: "destructive", description: "Delete a role." },
     }).input(z.string()) as unknown as AnyContractProcedure;
     const tool = buildProjectedTool({
       procedure: deleteRole,
@@ -253,7 +253,7 @@ describe("buildProjectedTool", () => {
       userType: "authenticated",
       docs: { summary: "Test procedure" },
       access: [],
-      ai: { effect: "read", description: "List." },
+      ai: { title: "Test tool", effect: "read", description: "List." },
     }).input(z.void()) as unknown as AnyContractProcedure;
     const tool = buildProjectedTool({
       procedure: list,
@@ -379,7 +379,7 @@ describe("collectContractExposures", () => {
     access: [],
     userType: "authenticated",
     docs: { summary: "Test procedure" },
-    ai: { effect: "read", description: "" },
+    ai: { title: "Test tool", effect: "read", description: "" },
   });
 
   test("sorts procedures into projections, handTools, and invalid", () => {
@@ -495,7 +495,7 @@ describe("generated mutation tools: the dry-run confirm card", () => {
     userType: "authenticated",
     docs: { summary: "Test procedure" },
     access: [incidentRead],
-    ai: { effect: "read", description: "Get a thing." },
+    ai: { title: "Test tool", effect: "read", description: "Get a thing." },
   })
     .input(z.object({ id: z.string() }))
     .output(z.unknown()) as unknown as AnyContractProcedure;
@@ -506,6 +506,7 @@ describe("generated mutation tools: the dry-run confirm card", () => {
       docs: { summary: "Test procedure" },
       access: [incidentRead],
       ai: {
+        title: "Update thing",
         effect: "mutate",
         description: "Update a thing. More text.",
         preview,
@@ -616,7 +617,7 @@ describe("generated mutation tools: the dry-run confirm card", () => {
       userType: "authenticated",
       docs: { summary: "Test procedure" },
       access: [incidentRead],
-      ai: { effect: "mutate", description: "Update a thing. More text." },
+      ai: { title: "Test tool", effect: "mutate", description: "Update a thing. More text." },
     }).input(z.object({ id: z.string() })) as unknown as AnyContractProcedure;
     const result = await build(procedure).dryRun?.({
       input: { id: "t1" },

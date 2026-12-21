@@ -27,7 +27,7 @@ type Theme = z.infer<typeof ThemeSchema>;
 
 ### ThemeApi
 ```ts
-const ThemeApi: ClientDefinition<{ getTheme: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ theme: z.ZodEnum<{ system: "system"; light: "light"; dark: "dark"; }>; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; }>>; setTheme: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ theme: ...[len=1556 sha1=d69eea8a940a]
+const ThemeApi: ClientDefinition<{ getTheme: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ theme: z.ZodEnum<{ system: "system"; light: "light"; dark: "dark"; }>; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; }>>; setTheme: ContractProcedureBuilderWithInputOutput<z.Zod ...[len=1616 sha1=4a4a84cdb659]
 ```
 
 ### ThemeSchema
@@ -92,7 +92,7 @@ const resolveStoredUiPreferences: ({ density, reduceMotion, timeZone, }: { densi
 
 ### themeContract
 ```ts
-const themeContract: { getTheme: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ theme: z.ZodEnum<{ system: "system"; light: "light"; dark: "dark"; }>; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; }>>; setTheme: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ theme: z.ZodEnum<{ ...[len=1543 sha1=fe4e6212b810]
+const themeContract: { getTheme: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ theme: z.ZodEnum<{ system: "system"; light: "light"; dark: "dark"; }>; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; }>>; setTheme: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ the ...[len=1603 sha1=459ffe61666b]
 ```
 
 ### themeRoutes

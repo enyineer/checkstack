@@ -46,6 +46,7 @@ function tool({
 }): RegisteredAiTool {
   return {
     name,
+    title: "Test tool",
     description: name,
     effect,
     callAssistant,

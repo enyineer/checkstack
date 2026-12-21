@@ -24,8 +24,15 @@ export const registrationSettings = defineSettings({
   access: authAccess.registration,
   names: { get: "getRegistrationSettings", update: "setRegistrationStatus" },
   ai: {
-    get: "Get the platform registration settings, for example whether new users may sign up.",
-    update:
-      "Change the platform registration settings, for example whether new users may sign up. Reloads authentication to apply them.",
+    get: {
+      title: "Get registration settings",
+      description:
+        "Get the platform registration settings, for example whether new users may sign up.",
+    },
+    update: {
+      title: "Update registration settings",
+      description:
+        "Change the platform registration settings, for example whether new users may sign up. Reloads authentication to apply them.",
+    },
   },
 });

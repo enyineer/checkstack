@@ -77,7 +77,7 @@ const ANOMALY_TREND_DETECTED: Signal<{ systemId: string; anomalyId: string; fiel
 
 ### AnomalyApi
 ```ts
-const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17238 sha1=8df9f262819d]
+const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17448 sha1=1963334108cd]
 ```
 
 ### AnomalyBaselineDto
@@ -332,7 +332,7 @@ const anomalyCollapseKey: (entityIds_0: string, ...entityIds: string[]) => strin
 
 ### anomalyContract
 ```ts
-const anomalyContract: { getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "dr ...[len=17225 sha1=c5e314bc7abd]
+const anomalyContract: { getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "dr ...[len=17435 sha1=35fd060609e6]
 ```
 
 ### anomalyDirectionWord

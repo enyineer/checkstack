@@ -142,9 +142,11 @@ export interface AiTool<
    */
   callAssistant?: boolean;
   /**
-   * Short human title for the approval / propose UI and tool pickers.
+   * REQUIRED short, sentence-case human name of the tool ("List systems").
+   * Shown in the chat status line, the approval / propose UI and tool pickers.
+   * Never derived from `name`.
    */
-  title?: Text;
+  title: Text;
   /** Group the tool is listed under in pickers and approval UI. */
   category?: Text;
   /** Icon shown next to the title. */
@@ -206,8 +208,8 @@ export const AiToolDescriptorSchema = z.object({
   transports: z.array(AiTransportSchema).optional(),
   /** Whether the tool is always offered to chat / headless agents. */
   core: z.boolean().optional(),
-  /** Human title for the approval / propose UI (resolved text). */
-  title: z.string().optional(),
+  /** Human name of the tool (resolved text). Required. */
+  title: z.string().min(1),
   /** Group the tool is listed under (resolved text). */
   category: z.string().optional(),
   /** Icon name or the plugin's own logo. */

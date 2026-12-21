@@ -72,6 +72,7 @@ export const tracestreamContract = {
    * the created `id`. */
   createStream: proc({
     ai: {
+      title: "Create trace stream",
       effect: "mutate",
       description:
         "Create a trace stream (a named container that spans are ingested into), optionally for one catalog environment (environmentId: the id of an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; omit it to show the stream in all environments). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
@@ -85,6 +86,7 @@ export const tracestreamContract = {
 
   updateStream: proc({
     ai: {
+      title: "Update trace stream",
       effect: "mutate",
       description:
         "Update a trace stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:tracestream.listStreams}}.",
@@ -99,6 +101,7 @@ export const tracestreamContract = {
 
   deleteStream: proc({
     ai: {
+      title: "Delete trace stream",
       effect: "destructive",
       description:
         "Delete a trace stream by id together with all of its stored traces. This cannot be undone. Find the stream id with {{tool:tracestream.listStreams}}.",
@@ -115,6 +118,7 @@ export const tracestreamContract = {
   /** List streams the caller may read (post-filtered by grant). */
   listStreams: proc({
     ai: {
+      title: "List trace streams",
       effect: "read",
       callAssistant: true,
       description:
@@ -132,6 +136,7 @@ export const tracestreamContract = {
    */
   listStreamSummaries: proc({
     ai: {
+      title: "List trace stream summaries",
       effect: "read",
       callAssistant: true,
       description:
@@ -145,6 +150,7 @@ export const tracestreamContract = {
   /** Read a single stream, authorized against the caller's grant on its id. */
   getStream: proc({
     ai: {
+      title: "Get trace stream",
       effect: "read",
       callAssistant: true,
       description:
@@ -166,6 +172,7 @@ export const tracestreamContract = {
    */
   listStreamsForPicker: proc({
     ai: {
+      title: "List trace streams for picker",
       effect: "read",
       callAssistant: true,
       description:
@@ -187,6 +194,7 @@ export const tracestreamContract = {
   /** Keyset-paginated trace search over the summary rows. */
   searchTraces: proc({
     ai: {
+      title: "Search traces",
       effect: "read",
       callAssistant: true,
       name: "tracestream.searchTraces",
@@ -204,6 +212,7 @@ export const tracestreamContract = {
   /** One trace's summary + its full span set (the waterfall). */
   getTrace: proc({
     ai: {
+      title: "Get trace",
       effect: "read",
       callAssistant: true,
       name: "tracestream.getTraceSummary",
@@ -221,6 +230,7 @@ export const tracestreamContract = {
   /** Windowed operation buckets for a (service, operation) selection (charts). */
   getOpBuckets: proc({
     ai: {
+      title: "Get trace operation buckets",
       effect: "read",
       callAssistant: true,
       name: "tracestream.serviceStats",
@@ -242,6 +252,7 @@ export const tracestreamContract = {
   /** Systems this stream is explicitly linked to. */
   listSystemLinks: proc({
     ai: {
+      title: "List trace stream system links",
       effect: "read",
       callAssistant: true,
       description:
@@ -264,6 +275,7 @@ export const tracestreamContract = {
    */
   setSystemLinks: proc({
     ai: {
+      title: "Set trace stream system links",
       effect: "mutate",
       description:
         "Replace the set of catalog systems a trace stream is linked to, by streamId. The list you send becomes the full set, so include the links you want to keep. You can only add systems you can read.",
@@ -288,6 +300,7 @@ export const tracestreamContract = {
    */
   listStreamsForSystem: proc({
     ai: {
+      title: "List trace streams for system",
       effect: "read",
       callAssistant: true,
       description:
@@ -307,6 +320,7 @@ export const tracestreamContract = {
    */
   listLinkedStreamStatuses: proc({
     ai: {
+      title: "List linked trace stream statuses",
       effect: "read",
       callAssistant: true,
       description:
@@ -322,6 +336,7 @@ export const tracestreamContract = {
   /** Services seen in a stream (service-list + autocomplete). */
   listServices: proc({
     ai: {
+      title: "List trace services",
       effect: "read",
       callAssistant: true,
       name: "tracestream.listServices",
@@ -344,6 +359,7 @@ export const tracestreamContract = {
 
   searchTracesAcrossStreams: proc({
     ai: {
+      title: "Search traces across trace streams",
       effect: "read",
       callAssistant: true,
       name: "tracestream.searchTracesAcrossStreams",
@@ -360,6 +376,7 @@ export const tracestreamContract = {
 
   countTracesAcrossStreams: proc({
     ai: {
+      title: "Count traces across trace streams",
       effect: "read",
       callAssistant: true,
       name: "tracestream.countTracesAcrossStreams",
@@ -376,6 +393,7 @@ export const tracestreamContract = {
 
   listServicesAcrossStreams: proc({
     ai: {
+      title: "List trace services across trace streams",
       effect: "read",
       callAssistant: true,
       name: "tracestream.listServicesAcrossStreams",
@@ -393,6 +411,7 @@ export const tracestreamContract = {
   /** Operations (span names) seen for a service (autocomplete). */
   listOperations: proc({
     ai: {
+      title: "List trace operations",
       effect: "read",
       callAssistant: true,
       description:
@@ -407,6 +426,7 @@ export const tracestreamContract = {
 
   getStreamOverview: proc({
     ai: {
+      title: "Get trace stream overview",
       effect: "read",
       callAssistant: true,
       description:
@@ -421,6 +441,7 @@ export const tracestreamContract = {
 
   listImportantEvents: proc({
     ai: {
+      title: "List important trace events",
       effect: "read",
       callAssistant: true,
       description:
@@ -440,6 +461,7 @@ export const tracestreamContract = {
    */
   findTraceById: proc({
     ai: {
+      title: "Find trace by ID",
       effect: "read",
       callAssistant: true,
       description:

@@ -37,6 +37,7 @@ function unwrapUntrustedText(text: string): string {
 function readTool(name: string, rule: string): RegisteredAiTool {
   return {
     name,
+    title: `Fixture ${name}`,
     description: `${name} (read-only)`,
     effect: "read",
     input: z.object({}),
@@ -58,6 +59,7 @@ function writeTool({
 }): RegisteredAiTool {
   return {
     name,
+    title: `Fixture ${name}`,
     description: `${name} (${effect})`,
     effect,
     input: z.object({ id: z.string() }),
@@ -481,13 +483,14 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         inputSchema: { type: string; properties: Record<string, unknown> };
         annotations: Record<string, unknown>;
       };
-      expect(resolve.title).toBe("Incident resolve");
+      // The title is the plugin-supplied one, never derived from the name.
+      expect(resolve.title).toBe("Fixture incident_resolve");
       expect(resolve.inputSchema.type).toBe("object");
       expect(Object.keys(resolve.inputSchema.properties)).toEqual(["id"]);
       // Output schemas are never advertised (see describeMcpTool).
       expect("outputSchema" in resolve).toBe(false);
       expect(resolve.annotations).toEqual({
-        title: "Incident resolve",
+        title: "Fixture incident_resolve",
         readOnlyHint: false,
         destructiveHint: false,
         openWorldHint: false,
@@ -501,7 +504,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         annotations: Record<string, unknown>;
       };
       expect(list.annotations).toEqual({
-        title: "Incident list",
+        title: "Fixture incident_list",
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false,
@@ -935,6 +938,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
     test("no tool advertises an outputSchema and no call returns structuredContent", async () => {
       const withOutput: RegisteredAiTool = {
         name: "system_issues",
+        title: "Test tool",
         description: "issues (read-only)",
         effect: "read",
         input: z.object({}),
@@ -974,6 +978,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       );
       const bigTool: RegisteredAiTool = {
         name: "incident_search",
+        title: "Test tool",
         description: "search (read-only)",
         effect: "read",
         input: z.object({}),

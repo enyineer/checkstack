@@ -52,6 +52,7 @@ const WidgetSchema = z.object({ id: z.string(), name: z.string().max(200) });
 export const widgetsContract = {
   listWidgets: proc({
     ai: {
+      title: "Test tool",
       effect: "read",
       description: "List the widgets with their ids and names.",
     },
@@ -69,6 +70,7 @@ export const widgetsContract = {
       idempotent: false,
     },
     ai: {
+      title: "Test tool",
       effect: "mutate",
       description: "Create a new widget with a name.",
       preview: { summary: 'Create widget "{input.name}".' },
@@ -199,6 +201,7 @@ export const gadgetsContract = {
       idempotent: false,
     },
     ai: {
+      title: "Test tool",
       effect: "mutate",
       description: "Create a new gadget with a name.",
       preview: { summary: 'Create gadget "{input.name}".' },

@@ -63,6 +63,7 @@ export const metricstreamContract = {
    * the created `id`. */
   createStream: proc({
     ai: {
+      title: "Create metric stream",
       effect: "mutate",
       description:
         "Create a metric stream (a named container that metrics are ingested into), optionally for one catalog environment (environmentId: the id of an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; omit it to show the stream in all environments). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
@@ -76,6 +77,7 @@ export const metricstreamContract = {
 
   updateStream: proc({
     ai: {
+      title: "Update metric stream",
       effect: "mutate",
       description:
         "Update a metric stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:metricstream.listStreams}}.",
@@ -90,6 +92,7 @@ export const metricstreamContract = {
 
   deleteStream: proc({
     ai: {
+      title: "Delete metric stream",
       effect: "destructive",
       description:
         "Delete a metric stream by id together with all of its stored metrics. This cannot be undone. Find the stream id with {{tool:metricstream.listStreams}}.",
@@ -106,6 +109,7 @@ export const metricstreamContract = {
   /** List streams the caller may read (post-filtered by grant). */
   listStreams: proc({
     ai: {
+      title: "List metric streams",
       effect: "read",
       callAssistant: true,
       name: "metricstream.listStreams",
@@ -125,6 +129,7 @@ export const metricstreamContract = {
    */
   listStreamSummaries: proc({
     ai: {
+      title: "List metric stream summaries",
       effect: "read",
       callAssistant: true,
       description:
@@ -138,6 +143,7 @@ export const metricstreamContract = {
   /** Read a single stream, authorized against the caller's grant on its id. */
   getStream: proc({
     ai: {
+      title: "Get metric stream",
       effect: "read",
       callAssistant: true,
       description:
@@ -159,6 +165,7 @@ export const metricstreamContract = {
    */
   listStreamsForPicker: proc({
     ai: {
+      title: "List metric streams for picker",
       effect: "read",
       callAssistant: true,
       description:
@@ -180,6 +187,7 @@ export const metricstreamContract = {
   /** Metric-name autocomplete (reads metric_names; cheap). */
   listMetricNames: proc({
     ai: {
+      title: "List metric names",
       effect: "read",
       callAssistant: true,
       name: "metricstream.listMetricNames",
@@ -201,6 +209,7 @@ export const metricstreamContract = {
    */
   listMetricNamesAcrossStreams: proc({
     ai: {
+      title: "List metric names across metric streams",
       effect: "read",
       callAssistant: true,
       name: "metricstream.listMetricNamesAcrossStreams",
@@ -217,6 +226,7 @@ export const metricstreamContract = {
 
   countSeriesAcrossStreams: proc({
     ai: {
+      title: "Count series across metric streams",
       effect: "read",
       callAssistant: true,
       name: "metricstream.countSeriesAcrossStreams",
@@ -234,6 +244,7 @@ export const metricstreamContract = {
   /** DISTINCT label keys for a metric (bounded scan of metric_series). */
   listLabelKeys: proc({
     ai: {
+      title: "List metric label keys",
       effect: "read",
       callAssistant: true,
       description:
@@ -254,6 +265,7 @@ export const metricstreamContract = {
   /** Systems this stream is explicitly linked to. */
   listSystemLinks: proc({
     ai: {
+      title: "List metric stream system links",
       effect: "read",
       callAssistant: true,
       description:
@@ -276,6 +288,7 @@ export const metricstreamContract = {
    */
   setSystemLinks: proc({
     ai: {
+      title: "Set metric stream system links",
       effect: "mutate",
       description:
         "Replace the set of catalog systems a metric stream is linked to, by streamId. The list you send becomes the full set, so include the links you want to keep. You can only add systems you can read.",
@@ -300,6 +313,7 @@ export const metricstreamContract = {
    */
   listStreamsForSystem: proc({
     ai: {
+      title: "List metric streams for system",
       effect: "read",
       callAssistant: true,
       description:
@@ -319,6 +333,7 @@ export const metricstreamContract = {
    */
   listLinkedStreamStatuses: proc({
     ai: {
+      title: "List linked metric stream statuses",
       effect: "read",
       callAssistant: true,
       description:
@@ -334,6 +349,7 @@ export const metricstreamContract = {
   /** DISTINCT label values for a (metric, key) pair (bounded + limit). */
   listLabelValues: proc({
     ai: {
+      title: "List metric label values",
       effect: "read",
       callAssistant: true,
       description:
@@ -349,6 +365,7 @@ export const metricstreamContract = {
   /** Sample concrete series for a metric (metrics browser). */
   listMetricSeries: proc({
     ai: {
+      title: "List metric series",
       effect: "read",
       callAssistant: true,
       description:
@@ -364,6 +381,7 @@ export const metricstreamContract = {
   /** Windowed buckets for a metric selection (charts + overview quick-chart). */
   getMetricBuckets: proc({
     ai: {
+      title: "Get metric buckets",
       effect: "read",
       callAssistant: true,
       name: "metricstream.metricBuckets",
@@ -379,6 +397,7 @@ export const metricstreamContract = {
 
   listImportantEvents: proc({
     ai: {
+      title: "List important metric events",
       effect: "read",
       callAssistant: true,
       description:
@@ -393,6 +412,7 @@ export const metricstreamContract = {
 
   getStreamOverview: proc({
     ai: {
+      title: "Get metric stream overview",
       effect: "read",
       callAssistant: true,
       description:

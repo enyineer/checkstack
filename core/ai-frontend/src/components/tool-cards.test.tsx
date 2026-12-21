@@ -82,9 +82,9 @@ beforeEach(() => {
 
 describe("ConfirmCardView", () => {
   it("shows the summary, the tool, the effect and readable rows, raw JSON only behind Raw", () => {
-    const { getByText, queryByText, getByRole } = render(<ConfirmCardView card={createCard} />);
+    const { getByText, queryByText, getByRole } = render(<ConfirmCardView card={createCard} toolTitle="Create system" />);
     expect(getByText("Create system Payments API")).toBeTruthy();
-    expect(getByText("catalog.createSystem")).toBeTruthy();
+    expect(getByText("Create system")).toBeTruthy();
     expect(getByText("mutate")).toBeTruthy();
     expect(getByText("Preview")).toBeTruthy();
     // Readable rows derived from the payload, not a JSON tree.
@@ -98,6 +98,7 @@ describe("ConfirmCardView", () => {
   it("prefers the backend's readable details over the payload", () => {
     const { getByText, queryByText } = render(
       <ConfirmCardView
+        toolTitle="Create system"
         card={{
           ...createCard,
           payload: { strategyId: "healthcheck-http.http", config: {}, assignToSystemId: "0b1c" },
@@ -116,7 +117,7 @@ describe("ConfirmCardView", () => {
   it("applies with the single-use token and reports the decision", () => {
     const decisions: string[] = [];
     const { getByRole, getByText } = render(
-      <ConfirmCardView card={createCard} onDecision={({ decision }) => decisions.push(decision)} />,
+      <ConfirmCardView toolTitle="Create system" card={createCard} onDecision={({ decision }) => decisions.push(decision)} />,
     );
     fireEvent.click(getByRole("button", { name: /Apply/ }));
     expect(applied).toEqual([{ token: "tok-1" }]);
@@ -127,7 +128,7 @@ describe("ConfirmCardView", () => {
   it("declines without calling applyTool", () => {
     const decisions: string[] = [];
     const { getByRole, getByText } = render(
-      <ConfirmCardView card={createCard} onDecision={({ decision }) => decisions.push(decision)} />,
+      <ConfirmCardView toolTitle="Create system" card={createCard} onDecision={({ decision }) => decisions.push(decision)} />,
     );
     fireEvent.click(getByRole("button", { name: /Decline/ }));
     expect(applied).toEqual([]);
@@ -137,7 +138,7 @@ describe("ConfirmCardView", () => {
 
   it("keeps the buttons and shows the error when apply fails", () => {
     succeed = false;
-    const { getByRole, getByText } = render(<ConfirmCardView card={createCard} />);
+    const { getByRole, getByText } = render(<ConfirmCardView card={createCard} toolTitle="Create system" />);
     fireEvent.click(getByRole("button", { name: /Apply/ }));
     expect(getByText("Proposal expired")).toBeTruthy();
     expect(getByRole("button", { name: /Apply/ })).toBeTruthy();
@@ -146,6 +147,7 @@ describe("ConfirmCardView", () => {
   it("shows the before -> after diff for an update instead of the payload", () => {
     const { getByText, queryByText } = render(
       <ConfirmCardView
+        toolTitle="Create system"
         card={{
           ...createCard,
           effect: "destructive",
@@ -167,7 +169,7 @@ describe("AppliedCardView", () => {
   };
 
   it("shows the applied result as readable rows with no apply buttons", () => {
-    const { getByText, queryByRole } = render(<AppliedCardView card={appliedCard} />);
+    const { getByText, queryByRole } = render(<AppliedCardView card={appliedCard} toolTitle="Create system" />);
     expect(getByText("Created system Payments API")).toBeTruthy();
     expect(getByText("Applied")).toBeTruthy();
     expect(getByText("Result")).toBeTruthy();
@@ -178,6 +180,7 @@ describe("AppliedCardView", () => {
   it("shows the diff for an auto-applied update", () => {
     const { getByText } = render(
       <AppliedCardView
+        toolTitle="Update system"
         card={{ ...appliedCard, diff: [{ path: "name", before: "Old", after: "New" }] }}
       />,
     );
@@ -185,7 +188,7 @@ describe("AppliedCardView", () => {
   });
 
   it("shows nothing below the header for a null result", () => {
-    const { queryByText } = render(<AppliedCardView card={{ ...appliedCard, result: null }} />);
+    const { queryByText } = render(<AppliedCardView toolTitle="Create system" card={{ ...appliedCard, result: null }} />);
     expect(queryByText("Result")).toBeNull();
   });
 });

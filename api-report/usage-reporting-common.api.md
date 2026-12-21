@@ -332,7 +332,7 @@ const UsageReportSchemaV1: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; install
 
 ### UsageReportingApi
 ```ts
-const UsageReportingApi: ClientDefinition<{ getStatus: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ level: ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>; source: ZodEnum<{ admin: "admin"; environment: "environment"; }>; needsDecision: ZodBoolean; schemaVersion: ZodNumber; categories: ZodArray<ZodObject<{ id: ZodEnum<{ errors: "errors"; basic ...[len=8863 sha1=9a597c745079]
+const UsageReportingApi: ClientDefinition<{ getStatus: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ level: ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>; source: ZodEnum<{ admin: "admin"; environment: "environment"; }>; needsDecision: ZodBoolean; schemaVersion: ZodNumber; categories: ZodArray<ZodObject<{ id: ZodEnum<{ errors: "errors"; basic ...[len=8908 sha1=d1d97ea19895]
 ```
 
 ### UsageReportingLevel
@@ -437,7 +437,7 @@ const usageReportingCapabilities: Record<"manage", CapabilityDefinition>
 
 ### usageReportingContract
 ```ts
-const usageReportingContract: { getStatus: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ level: ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>; source: ZodEnum<{ admin: "admin"; environment: "environment"; }>; needsDecision: ZodBoolean; schemaVersion: ZodNumber; categories: ZodArray<ZodObject<{ id: ZodEnum<{ errors: "errors"; basic: "basic"; u ...[len=8850 sha1=873b86d41017]
+const usageReportingContract: { getStatus: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ level: ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>; source: ZodEnum<{ admin: "admin"; environment: "environment"; }>; needsDecision: ZodBoolean; schemaVersion: ZodNumber; categories: ZodArray<ZodObject<{ id: ZodEnum<{ errors: "errors"; basic: "basic"; u ...[len=8895 sha1=2d6b20e4efac]
 ```
 
 ### usageReportingRoutes

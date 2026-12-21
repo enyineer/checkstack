@@ -7,6 +7,8 @@ import {
   aiContract,
   DEFAULT_CONVERSATION_LIST_LIMIT,
 } from "@checkstack/ai-common";
+import { resolveText } from "@checkstack/common";
+import type { AiToolRegistry } from "./tool-registry";
 import type { AiToolResolver } from "./resolver";
 import { serializeTools } from "./serializer";
 import {
@@ -78,6 +80,8 @@ export async function coerceConversationModel({
 
 interface AiRouterDeps {
   resolver: AiToolResolver;
+  /** The tool registry, for resolving tool names to their titles. */
+  registry: AiToolRegistry;
   proposeApply: ProposeApplyService;
   conversations: AiConversationStore;
   memoryStore: AiMemoryStore;
@@ -154,6 +158,7 @@ function toOrpcError(error: ProposeApplyError): ORPCError<string, unknown> {
  */
 export function createAiRouter({
   resolver,
+  registry,
   proposeApply,
   conversations,
   memoryStore,
@@ -173,6 +178,15 @@ export function createAiRouter({
       }
       const tools = await resolver.resolveToolsAsync(principal);
       return { tools: serializeTools({ tools }) };
+    }),
+
+    getToolTitles: os.getToolTitles.handler(({ input }) => {
+      const titles: Record<string, string> = {};
+      for (const name of input.names) {
+        const tool = registry.findTool(name);
+        if (tool) titles[name] = resolveText(tool.title);
+      }
+      return { titles };
     }),
 
     proposeTool: os.proposeTool.handler(async ({ context, input }) => {

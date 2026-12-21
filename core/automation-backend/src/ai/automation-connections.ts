@@ -83,6 +83,7 @@ export function createAutomationListConnectionsTool(): RegisteredAiTool<
 > {
   return {
     name: "automation.listConnections",
+    title: "List automation connections",
     description:
       "List the configured integration connections you can reference as a connectionId in an integration action's config (e.g. jira.create_issue's connectionId). Call this without a providerId so you see every provider's connections; pass providerId only to narrow, and then use the fully qualified id (e.g. \"integration-jira.jira\"), never a short name like \"jira\" (a short or unknown providerId returns an empty list, which does not mean no connections exist; call again without the filter). Always use one of these real connectionIds rather than a hand-rolled URL, token or credential. Returns connections grouped by provider as { providerId, connections: [{ id, name }] }.",
     effect: "read",

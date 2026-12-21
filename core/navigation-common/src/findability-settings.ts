@@ -18,8 +18,15 @@ export const findabilitySettings = defineSettings({
   access: navigationAccess.findability,
   names: { get: "getFindabilitySettings", update: "setFindabilitySettings" },
   ai: {
-    get: "Get the findability telemetry settings: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.",
-    update:
-      "Turn findability telemetry (aggregate, on-instance usage counters for search, dead ends and time to reach pages) on or off, choose whether normalized search terms are kept, and set the retention in days. Only the fields you pass change.",
+    get: {
+      title: "Get findability settings",
+      description:
+        "Get the findability telemetry settings: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.",
+    },
+    update: {
+      title: "Update findability settings",
+      description:
+        "Turn findability telemetry (aggregate, on-instance usage counters for search, dead ends and time to reach pages) on or off, choose whether normalized search terms are kept, and set the retention in days. Only the fields you pass change.",
+    },
   },
 });

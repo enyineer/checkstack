@@ -29,8 +29,15 @@ export const retentionSettings = defineSettings({
   access: notificationAccess.admin,
   names: { get: "getRetentionSettings", update: "setRetentionSettings" },
   ai: {
-    get: "Get how long notifications are retained before cleanup.",
-    update:
-      "Change the notification retention settings (whether old notifications are cleaned up and after how many days). Only the fields you pass change.",
+    get: {
+      title: "Get notification retention",
+      description:
+        "Get how long notifications are retained before cleanup.",
+    },
+    update: {
+      title: "Update notification retention",
+      description:
+        "Change the notification retention settings (whether old notifications are cleaned up and after how many days). Only the fields you pass change.",
+    },
   },
 });

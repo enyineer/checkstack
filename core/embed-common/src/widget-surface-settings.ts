@@ -79,7 +79,15 @@ export const embedWidgetSurfaceSettings = defineSettings({
     update: "setSurfaces",
   },
   ai: {
-    get: "Get which host surfaces show embed widgets and which widgets are off on each.",
-    update: "Turn embed widgets on or off per surface, or switch individual widgets off.",
+    get: {
+      title: "Get embed widget surfaces",
+      description:
+        "Get which host surfaces show embed widgets and which widgets are off on each.",
+    },
+    update: {
+      title: "Update embed widget surfaces",
+      description:
+        "Turn embed widgets on or off per surface, or switch individual widgets off.",
+    },
   },
 });

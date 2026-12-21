@@ -18,6 +18,7 @@ import {
   checkToolSchemas,
   formatProblems,
   problemsFromSyncReport,
+  checkToolTitles,
 } from "./check-ai-surface.logic";
 
 const known = new Map([
@@ -404,5 +405,52 @@ describe("checkToolNameStability", () => {
       "incident_list",
     ]);
     expect(problems.every((p) => p.kind === "tool-name-stability")).toBe(true);
+  });
+});
+
+describe("checkToolTitles", () => {
+  test("accepts distinct human titles", () => {
+    expect(
+      checkToolTitles({
+        tools: [
+          { name: "catalog_listSystems", title: "List systems" },
+          { name: "ai_searchDocs", title: "Search documentation" },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  test("rejects an empty title", () => {
+    const problems = checkToolTitles({
+      tools: [{ name: "catalog_listSystems", title: "  " }],
+    });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.kind).toBe("tool-title");
+  });
+
+  test("rejects a title that is the id or the id read as words", () => {
+    const problems = checkToolTitles({
+      tools: [
+        { name: "catalog_listSystems", title: "Catalog list systems" },
+        { name: "ai_searchDocs", title: "ai_searchDocs" },
+        { name: "ai.searchDocs", title: "Ai search docs" },
+      ],
+    });
+    expect(problems.map((p) => p.subject)).toEqual([
+      "catalog_listSystems",
+      "ai_searchDocs",
+      "ai.searchDocs",
+    ]);
+  });
+
+  test("rejects an identifier-looking title and a duplicate title", () => {
+    const problems = checkToolTitles({
+      tools: [
+        { name: "a_one", title: "listSystems" },
+        { name: "a_two", title: "List things" },
+        { name: "b_two", title: "list things" },
+      ],
+    });
+    expect(problems.map((p) => p.subject)).toEqual(["a_one", "b_two"]);
   });
 });

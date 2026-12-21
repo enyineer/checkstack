@@ -23,9 +23,12 @@ import {
  */
 export function ConfirmCardView({
   card,
+  toolTitle,
   onDecision,
 }: {
   card: ConfirmCard;
+  /** The plugin-supplied title of the tool (never its id). */
+  toolTitle: string;
   onDecision?: (decision: {
     token: string;
     decision: "apply" | "decline";
@@ -74,8 +77,11 @@ export function ConfirmCardView({
               <p className="text-sm font-medium text-foreground">
                 {card.summary}
               </p>
-              <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
-                {card.toolName}
+              <p
+                className="mt-0.5 truncate text-xs text-muted-foreground"
+                title={card.toolName}
+              >
+                {toolTitle}
               </p>
             </div>
           </div>

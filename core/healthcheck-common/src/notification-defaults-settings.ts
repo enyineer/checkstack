@@ -31,8 +31,15 @@ export const notificationDefaultsSettings = defineSettings({
     update: "setPlatformNotificationDefaults",
   },
   ai: {
-    get: "Get the platform-wide default notification policy that assignments inherit when they carry no override of their own.",
-    update:
-      "Replace the platform-wide default notification policy. This changes the notifications sent for every assignment that inherits the defaults, across all teams.",
+    get: {
+      title: "Get default health check notifications",
+      description:
+        "Get the platform-wide default notification policy that assignments inherit when they carry no override of their own.",
+    },
+    update: {
+      title: "Update default health check notifications",
+      description:
+        "Replace the platform-wide default notification policy. This changes the notifications sent for every assignment that inherits the defaults, across all teams.",
+    },
   },
 });

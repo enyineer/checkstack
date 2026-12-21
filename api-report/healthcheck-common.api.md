@@ -407,7 +407,7 @@ const HEALTH_STORY_LINK_NAMESPACE: "healthcheck"
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=103526 sha1=7e50350c1696]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { title: string; effect: "destruct ...[len=104002 sha1=a415abe1e864]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -1223,7 +1223,7 @@ const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ re
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=103513 sha1=b85ce2e5d9af]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { title: string; effect: "destructive"; descri ...[len=103989 sha1=8d24a736a476]
 ```
 
 ### healthCheckEditorSectionAnchor
@@ -1263,7 +1263,7 @@ const healthCheckScheduleForm: FormDefinition<ZodObject<{ intervalSeconds: ZodNu
 
 ### healthCheckSettingsPage
 ```ts
-const healthCheckSettingsPage: { readonly pluginId: string; readonly id: "health-checks"; readonly group: "platform"; readonly label: "Health checks"; readonly description: "Defaults every health check uses unless it sets its own."; readonly icon: "Activity"; readonly keywords: readonly ["health checks", "notification defaults", "health check notifications", "de-escalation", "defaults", "retention ...[len=1748 sha1=2b6c296933fc]
+const healthCheckSettingsPage: { readonly pluginId: string; readonly id: "health-checks"; readonly group: "platform"; readonly label: "Health checks"; readonly description: "Defaults every health check uses unless it sets its own."; readonly icon: "Activity"; readonly keywords: readonly ["health checks", "notification defaults", "health check notifications", "de-escalation", "defaults", "retention ...[len=1761 sha1=618864700172]
 ```
 
 ### healthCheckStatusRule

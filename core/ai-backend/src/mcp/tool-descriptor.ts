@@ -1,5 +1,5 @@
 import { toInputJsonSchema } from "@checkstack/backend-api";
-import { resolveOptionalText } from "@checkstack/common";
+import { resolveText } from "@checkstack/common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /** MCP tool annotations (spec 2025-06-18 `ToolAnnotations`). */
@@ -21,19 +21,6 @@ export interface McpToolDescriptor {
 }
 
 /**
- * A human title from a tool name: `catalog_listSystems` becomes
- * `Catalog list systems`.
- */
-export function humanizeToolName({ name }: { name: string }): string {
-  const words = name
-    .replaceAll(/([a-z\d])([A-Z])/g, "$1 $2")
-    .replaceAll(/[_.-]+/g, " ")
-    .trim()
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/**
  * The MCP descriptor of a registered tool. The input JSON schema comes from
  * the tool's zod schema (the same serializer the OpenAPI generator uses), never
  * from hand-written JSON.
@@ -52,8 +39,7 @@ export function describeMcpTool({
 }: {
   tool: RegisteredAiTool;
 }): McpToolDescriptor {
-  const title =
-    resolveOptionalText(tool.title) ?? humanizeToolName({ name: tool.name });
+  const title = resolveText(tool.title);
   const annotations: McpToolAnnotations =
     tool.effect === "read"
       ? {

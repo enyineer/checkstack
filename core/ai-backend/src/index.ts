@@ -416,6 +416,7 @@ export default createBackendPlugin({
         rpc.registerRouter({
           router: createAiRouter({
             resolver,
+            registry,
             proposeApply,
             conversations,
             memoryStore,

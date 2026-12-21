@@ -12,6 +12,7 @@ describe("serializeTool", () => {
   const inputSchema = z.object({ status: z.string().optional() });
   const tool: RegisteredAiTool = {
     name: "incident.list",
+    title: "Test tool",
     description: "List incidents.",
     effect: "read",
     input: inputSchema,
@@ -75,6 +76,7 @@ describe("serializeTool", () => {
     // not throw - it runs on every chat turn before the model is even called.
     const dateTool: RegisteredAiTool = {
       name: "incident.get",
+      title: "Test tool",
       description: "Get an incident.",
       effect: "read",
       input: z.object({ id: z.string() }),
@@ -94,6 +96,7 @@ describe("serializeTool", () => {
     // slo.getDailySnapshots-style inputs: the same serializer MCP tools/list uses.
     const tool: RegisteredAiTool = {
       name: "slo.getDailySnapshots",
+      title: "Test tool",
       description: "Daily trend.",
       effect: "read",
       input: z.object({
@@ -120,6 +123,7 @@ describe("serializeTool", () => {
     // but the descriptor must never contain a concrete secret value.
     const secretTool: RegisteredAiTool = {
       name: "thing.configure",
+      title: "Test tool",
       description: "Configure a thing.",
       effect: "read",
       input: z.object({ apiKey: secret() }),
@@ -139,6 +143,7 @@ describe("serializeTools", () => {
     const tools: RegisteredAiTool[] = [
       {
         name: "a.one",
+        title: "Test tool",
         description: "a",
         effect: "read",
         input: z.object({}),
@@ -147,6 +152,7 @@ describe("serializeTools", () => {
       },
       {
         name: "b.two",
+        title: "Test tool",
         description: "b",
         effect: "mutate",
         input: z.object({}),

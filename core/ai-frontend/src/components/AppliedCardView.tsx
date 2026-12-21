@@ -14,7 +14,14 @@ import { toolCardToneStyles, toolCardShell } from "./tool-card-styles";
  * Mirrors ConfirmCardView's shell so the two read as a matched pair, but carries
  * the "ok" tone (a completed, successful change) instead of a pending one.
  */
-export function AppliedCardView({ card }: { card: AppliedCard }) {
+export function AppliedCardView({
+  card,
+  toolTitle,
+}: {
+  card: AppliedCard;
+  /** The plugin-supplied title of the tool (never its id). */
+  toolTitle: string;
+}) {
   const hasDiff = card.diff !== undefined && card.diff.length > 0;
   const styles = toolCardToneStyles.ok;
   return (
@@ -32,8 +39,11 @@ export function AppliedCardView({ card }: { card: AppliedCard }) {
               <p className="text-sm font-medium text-foreground">
                 {card.summary}
               </p>
-              <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
-                {card.toolName}
+              <p
+                className="mt-0.5 truncate text-xs text-muted-foreground"
+                title={card.toolName}
+              >
+                {toolTitle}
               </p>
             </div>
           </div>

@@ -79,6 +79,7 @@ export const automationContract = {
 
   listAutomations: proc({
     ai: {
+      title: "List automations",
       effect: "read",
       description:
         "List automations with their status, group, trigger summary and most recent run. Filter by status, group or system (automations that ran for it), or pass query to match name or description text. Use this to find an automation id, or to see which automations are failing.",
@@ -119,6 +120,7 @@ export const automationContract = {
    */
   listAutomationGroups: proc({
     ai: {
+      title: "List automation groups",
       effect: "read",
       description:
         "List the distinct group names used to organize automations. Use this to pick a group for {{tool:automation.listAutomations}} or for a new automation.",
@@ -133,6 +135,7 @@ export const automationContract = {
 
   getAutomation: proc({
     ai: {
+      title: "Get automation",
       effect: "read",
       description:
         "Get one automation with its full definition (triggers, conditions, actions). Find the id with {{tool:automation.listAutomations}}.",
@@ -156,6 +159,7 @@ export const automationContract = {
    */
   listAutomationTemplates: proc({
     ai: {
+      title: "List automation templates",
       effect: "read",
       description:
         "List the ready-made automation templates (example automations) on this instance with id, name, description, category, what each needs (requirements: a Jira or AI connection and so on, each with satisfied and a setupPath) and ready (all requirements met). Start a new automation from a fitting template, preferring ready ones; tell the user what an unready one still needs.",
@@ -176,6 +180,7 @@ export const automationContract = {
    */
   getAutomationTemplate: proc({
     ai: {
+      title: "Get automation template",
       effect: "read",
       description:
         "Get one automation template with its full definition (triggers, conditions, actions) and requirements, to start a new automation from it. Find the id with {{tool:automation.listAutomationTemplates}}. Replace every REPLACE_ placeholder with a real value (a user, a connection, a system) before proposing.",
@@ -290,6 +295,7 @@ export const automationContract = {
       idempotent: true,
     },
     ai: {
+      title: "Delete automation",
       effect: "destructive",
       name: "automation.delete",
       description: "Delete an automation by id. Destructive and cannot be undone. Find the id with the automation read tools first.",
@@ -338,6 +344,7 @@ export const automationContract = {
       idempotent: true,
     },
     ai: {
+      title: "Toggle automation",
       effect: "mutate",
       description:
         "Enable or disable an automation by id. A disabled automation no longer fires on its triggers. Find the id with {{tool:automation.listAutomations}}.",
@@ -366,6 +373,7 @@ export const automationContract = {
 
   validateDefinition: proc({
     ai: {
+      title: "Validate automation definition",
       effect: "read",
       description:
         "Validate a drafted automation definition against the live trigger, action and artifact registries and return any errors. Persists nothing.",
@@ -402,6 +410,7 @@ export const automationContract = {
       idempotent: false,
     },
     ai: {
+      title: "Run automation manually",
       effect: "mutate",
       description:
         "Start a run of an automation now, with an optional trigger id and payload. This executes the automation's actions, which can have real side effects. Returns the run id; inspect it with {{tool:automation.getRun}}. Find the automation id with {{tool:automation.listAutomations}}.",
@@ -420,6 +429,7 @@ export const automationContract = {
 
   listRuns: proc({
     ai: {
+      title: "List automation runs",
       effect: "read",
       description:
         "List automation runs, newest first, optionally for one automation and filtered by status (for example failed). Use this to find a run id when debugging; each row carries the status and error message.",
@@ -437,6 +447,7 @@ export const automationContract = {
 
   listRunsForSystem: proc({
     ai: {
+      title: "List automation runs for system",
       effect: "read",
       description:
         "List the automation runs that ran for one system (runs whose context is the system), newest first, grouped by automation, with each run's status and error. Use it to see which automations acted on a system and which of them failed. Get the system id from {{tool:catalog.listSystems}}; open one run with {{tool:automation.getRun}}.",
@@ -461,6 +472,7 @@ export const automationContract = {
       ],
     },
     ai: {
+      title: "List automation artifacts",
       effect: "read",
       description:
         "List automation artifacts (incidents opened, Jira issues filed, messages sent by automation steps), newest first, filtered by automation, key (usually the system id the artifact is about), type and open/closed state. Use it to see what an automation is tracking for a system, or to check what find_artifact would match. Pass nextCursor as cursor for the next page. Automation ids come from {{tool:automation.listAutomations}}; artifact types from {{tool:automation.listCapabilities}}.",
@@ -476,6 +488,7 @@ export const automationContract = {
 
   getRun: proc({
     ai: {
+      title: "Get automation run",
       effect: "read",
       description:
         "Get one automation run with every step's status, error and result, plus the artifacts it produced. Use this to find why a run failed. Run ids come from {{tool:automation.listRuns}}; automationId is the owning automation.",
@@ -519,6 +532,7 @@ export const automationContract = {
       idempotent: true,
     },
     ai: {
+      title: "Cancel automation run",
       effect: "destructive",
       description:
         "Cancel an in-flight automation run. The run stops and its remaining steps do not execute; this cannot be resumed. Run ids come from {{tool:automation.listRuns}}.",
@@ -608,6 +622,7 @@ export const automationContract = {
         "Backs the target picker of outcome triggers and conditions. Options come from the target providers registered on this instance; with none registered the result is empty and says so. Only options the caller can see are returned.",
     },
     ai: {
+      title: "Search automation target options",
       effect: "read",
       description:
         "Find the ids to put in an automation target: search systems, groups, environments or teams by name (dimension plus query). Use it before {{tool:automation.previewTarget}} to build the target of an outcome trigger or outcome condition, e.g. 'all systems in group payments' or 'systems owned by team SRE'.",
@@ -628,6 +643,7 @@ export const automationContract = {
         "Resolves a target (systems, groups, environments, teams, exclude) the way dispatch does and lists the matching systems the caller can see, how many are hidden, and what each part contributed. With an outcomeId, only the dimensions that outcome supports are accepted and its instances are counted. Nothing is saved.",
     },
     ai: {
+      title: "Preview automation target",
       effect: "read",
       description:
         "Check which systems an automation target matches before proposing it: returns the matching systems by name, how many you cannot see, the instance count for an outcome, and one line per target part (group, environment, team, exclusion), plus any problem that would block saving. Find ids with {{tool:automation.searchTargetOptions}}; propose the automation with {{tool:automation.propose}}.",
@@ -652,6 +668,7 @@ export const automationContract = {
 
   listMigrationFailures: proc({
     ai: {
+      title: "List automation migration failures",
       effect: "read",
       description:
         "List legacy webhook subscriptions that could not be migrated into automations, with the reason for each. The raw legacy provider configuration is omitted. Recreate each one as an automation, then clear it with {{tool:automation.acknowledgeMigrationFailure}}.",
@@ -681,6 +698,7 @@ export const automationContract = {
 
   acknowledgeMigrationFailure: proc({
     ai: {
+      title: "Acknowledge automation migration failure",
       effect: "mutate",
       description:
         "Mark a migration failure as handled so it no longer appears in {{tool:automation.listMigrationFailures}}. Use it after recreating the legacy subscription as an automation.",
@@ -740,6 +758,7 @@ export const automationContract = {
    */
   getRunScopeForReplay: proc({
     ai: {
+      title: "Get automation run scope for replay",
       effect: "read",
       description:
         "Reconstruct the template context (trigger data, artifacts and, while the run is in flight, variables) a past run saw, with fields that look like secrets redacted exactly as in {{tool:automation.getExampleScope}}, so a script can be replayed against it with {{tool:automation.testScript}}. Run ids come from {{tool:automation.listRuns}}.",
@@ -758,6 +777,7 @@ export const automationContract = {
 
   explainRun: proc({
     ai: {
+      title: "Explain automation run",
       effect: "read",
       description:
         "Explain in plain language why an automation run succeeded, failed or stopped: which trigger fired and with what data, whether its filter matched (with the actual values), which condition stopped it (text and structured all / any / not / numeric / time / state conditions, part by part with actual versus expected values), and for each failed step the reason and a suggested fix. Prefer this over reading {{tool:automation.getRun}} when asked why a run failed. Run ids come from {{tool:automation.listRuns}}.",
@@ -773,6 +793,7 @@ export const automationContract = {
 
   checkEvent: proc({
     ai: {
+      title: "Check automation event",
       effect: "read",
       description:
         "Check an event against an automation's triggers and conditions and explain why it would or would not start a run (use this for 'why did it not fire?'). Pass a payload, or a run id, or nothing to use the automation's most recent real event (an example built from the trigger's schema if it never ran). Each failing filter or condition part shows the value the event actually had; structured conditions (all / any / not / numeric / time / state) are broken down part by part with actual versus expected values. Nothing is run or changed. Automation ids come from {{tool:automation.listAutomations}}.",
@@ -786,6 +807,7 @@ export const automationContract = {
 
   getExampleScope: proc({
     ai: {
+      title: "Get example automation scope",
       effect: "read",
       description:
         "Get example values for an automation's trigger payload and earlier step outputs, taken from its most recent real run (redacted), from a chosen past run when you pass runId (debug from a past run; run ids come from {{tool:automation.listRuns}}), or built from the trigger's schema when it never ran or the run is no longer stored. Use them to write templates and filters against real-looking data. Automation ids come from {{tool:automation.listAutomations}}.",
@@ -799,6 +821,7 @@ export const automationContract = {
 
   testStep: proc({
     ai: {
+      title: "Test automation step",
       effect: "mutate",
       description:
         "Test ONE action of an automation against a fake context (trigger payload and earlier step outputs) without running the whole automation. mode preview renders the exact inputs and runs nothing; mode dryRun simulates the action without side effects (only for actions that support it; the reply carries supportsDryRun and an error saying so otherwise; {{tool:automation.listActions}} lists which); mode execute really runs it and needs confirm true. Prefer preview, then dryRun. Automation ids come from {{tool:automation.listAutomations}}.",
@@ -820,6 +843,7 @@ export const automationContract = {
    */
   renderTemplate: proc({
     ai: {
+      title: "Render automation template",
       effect: "read",
       description:
         "Render a template string, or evaluate a condition, against a sample context and return the output or the error position. Persists nothing; use it to check expressions before saving an automation.",

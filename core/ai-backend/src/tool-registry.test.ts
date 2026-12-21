@@ -8,6 +8,7 @@ import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 function tool(overrides: Partial<RegisteredAiTool> = {}): RegisteredAiTool {
   return {
     name: "incident.list",
+    title: "Test tool",
     description: "List incidents.",
     effect: "read",
     input: z.object({}),

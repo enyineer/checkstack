@@ -54,7 +54,7 @@ import { VoiceApi } from "@checkstack/voice-common";
  * value is the contract's inferred client (`InferClient`).
  */
 export interface CheckstackClient {
-  ai: Omit<InferClient<typeof AiApi>, "applyTool" | "archiveConversation" | "createConversation" | "createSkill" | "deleteMemory" | "deleteSkill" | "getConversation" | "listChatIntegrations" | "listConversations" | "listMemories" | "listSkills" | "listTools" | "proposeTool" | "setMemoryAlwaysInject" | "updateConversation" | "updateSkill"> & {
+  ai: Omit<InferClient<typeof AiApi>, "applyTool" | "archiveConversation" | "createConversation" | "createSkill" | "deleteMemory" | "deleteSkill" | "getConversation" | "getToolTitles" | "listChatIntegrations" | "listConversations" | "listMemories" | "listSkills" | "listTools" | "proposeTool" | "setMemoryAlwaysInject" | "updateConversation" | "updateSkill"> & {
     /**
      * Commit a previously proposed AI tool call by its proposal token.
      * Side effects: Runs the proposed tool, with all of its own side effects. Consumes the token atomically.
@@ -89,6 +89,10 @@ export interface CheckstackClient {
      * Read one of the caller's conversations with its full message transcript.
      */
     getConversation: InferClient<typeof AiApi>["getConversation"];
+    /**
+     * Resolve tool names to their human titles.
+     */
+    getToolTitles: InferClient<typeof AiApi>["getToolTitles"];
     /**
      * List the AI provider connections a chat user can pick from.
      */

@@ -4,7 +4,9 @@ import {
   renderPreviewSummary,
   replaceAiToolPlaceholders,
   resolveProcedureGate,
+  isMessageRef,
   type AiPreviewSpec,
+  type Text,
 } from "@checkstack/common";
 import { computeFieldDiff, type AiToolTeamGate } from "@checkstack/ai-common";
 import type {
@@ -64,8 +66,15 @@ const PreviewSchema = z.object({
   diff: z.record(z.string(), z.string()).optional(),
 });
 
+/** A required human title: a non-empty string or a message ref. */
+const TitleSchema = z.union([
+  z.string().trim().min(1),
+  z.custom<Text>((value) => isMessageRef(value)),
+]);
+
 export const AiExposureSchema = z.union([
   z.object({
+    title: TitleSchema,
     effect: AiEffectSchema,
     description: z.string().trim().min(1),
     name: z.string().min(1).optional(),
@@ -405,6 +414,7 @@ export function buildProjectedTool({
     description: def.meta?.deprecated
       ? `DEPRECATED, avoid this tool${def.meta.deprecated.use ? ` and use ${def.meta.deprecated.use} instead` : ""}. ${exposure.description}`
       : exposure.description,
+    title: exposure.title,
     effect: exposure.effect,
     input,
     output: def.outputSchema,

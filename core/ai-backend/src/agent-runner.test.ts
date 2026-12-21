@@ -46,6 +46,7 @@ function unmetered(): AgentRunnerMeter {
 function readTool(name: string, exec: () => Promise<unknown>): RegisteredAiTool {
   return {
     name,
+    title: "Test tool",
     description: `read ${name}`,
     effect: "read",
     input: z.object({}),
@@ -67,6 +68,7 @@ describe("createAgentRunner", () => {
     // A destructive tool must NOT be offered.
     registry.register({
       name: "plugin_delete",
+      title: "Test tool",
       description: "delete",
       effect: "destructive",
       input: z.object({}),
@@ -126,6 +128,7 @@ describe("createAgentRunner", () => {
     const registry = createAiToolRegistry();
     registry.register({
       name: "plugin_history",
+      title: "Test tool",
       description: "history",
       effect: "read",
       input: z.object({ since: z.date() }),
@@ -184,6 +187,7 @@ describe("createAgentRunner", () => {
         pluginId: "incident",
         procedureKey: "listIncidents",
         exposure: {
+          title: "Test tool",
           effect: "read",
           description: "list incidents",
           name: "incident.list",
@@ -492,6 +496,7 @@ describe("createAgentRunner", () => {
     let received: unknown;
     registry.register({
       name: "ai_saveMemory",
+      title: "Test tool",
       description: "save",
       effect: "mutate",
       input: z.object({}).passthrough(),

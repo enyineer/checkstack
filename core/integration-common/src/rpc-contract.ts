@@ -30,6 +30,7 @@ export const integrationContract = {
   /** List all registered integration providers (connection-capable plugins) */
   listProviders: proc({
     ai: {
+      title: "List integration providers",
       effect: "read",
       description:
         "List the registered integration providers (Jira, webhook, Teams and so on) that can have connections. Use the provider id with {{tool:integration.listConnections}}.",
@@ -41,6 +42,7 @@ export const integrationContract = {
   /** Test a provider connection with given config */
   testProviderConnection: proc({
     ai: {
+      title: "Test integration provider connection",
       effect: "read",
       description:
         "Try a provider connection config against the live provider without saving anything, and report whether it works. Find provider ids with {{tool:integration.listProviders}}.",
@@ -67,6 +69,7 @@ export const integrationContract = {
   /** List all connections for a provider */
   listConnections: proc({
     ai: {
+      title: "List integration connections",
       effect: "read",
       description:
         "List the saved connections of one provider with a redacted config preview (secret fields removed). Find provider ids with {{tool:integration.listProviders}}.",
@@ -93,6 +96,7 @@ export const integrationContract = {
    */
   listConnectionSummaries: proc({
     ai: {
+      title: "List integration connection summaries",
       effect: "read",
       description:
         "List just the id and name of each connection of a provider, with no config. Use this to find the connectionId to wire into an integration action.",
@@ -111,6 +115,7 @@ export const integrationContract = {
   /** Get a single connection (redacted) */
   getConnection: proc({
     ai: {
+      title: "Get integration connection",
       effect: "read",
       description:
         "Get one saved connection with a redacted config preview (secret fields removed). Find connection ids with {{tool:integration.listConnections}}.",
@@ -142,6 +147,7 @@ export const integrationContract = {
       idempotent: false,
     },
     ai: {
+      title: "Create integration connection",
       effect: "mutate",
       description:
         "Create a provider connection from a config validated against the provider's schema. Find provider ids with {{tool:integration.listProviders}}.",
@@ -169,6 +175,7 @@ export const integrationContract = {
       idempotent: true,
     },
     ai: {
+      title: "Update integration connection",
       effect: "mutate",
       description:
         "Update a connection's name or config. Secret fields that are omitted keep their stored value. Find connection ids with {{tool:integration.listConnections}}.",
@@ -196,6 +203,7 @@ export const integrationContract = {
       idempotent: false,
     },
     ai: {
+      title: "Delete integration connection",
       effect: "destructive",
       description:
         "Delete a provider connection. Automations that use it will stop working. Find connection ids with {{tool:integration.listConnections}}.",
@@ -220,6 +228,7 @@ export const integrationContract = {
       ],
     },
     ai: {
+      title: "Test integration connection",
       effect: "read",
       description:
         "Test a saved connection against the live provider and report success or the error. Persists nothing. Find connection ids with {{tool:integration.listConnections}}.",
@@ -239,6 +248,7 @@ export const integrationContract = {
   /** Get dynamic options for cascading dropdowns (admin connection editor). */
   getConnectionOptions: proc({
     ai: {
+      title: "Get integration connection options",
       effect: "read",
       description:
         "Resolve the dynamic options (for example Jira projects or issue types) for a connection config field, as the connection editor does. Persists nothing.",
@@ -262,6 +272,7 @@ export const integrationContract = {
    */
   resolveConnectionOptions: proc({
     ai: {
+      title: "Resolve integration connection options",
       effect: "read",
       description:
         "Resolve the valid values for a dynamic config field (Jira projects, issue types and so on) from the live provider. Callable without integration admin rights; returns labels and values only.",

@@ -184,6 +184,7 @@ const StrategyIdInput = ResourceIdSchema.describe(
 export const identityProcedures = {
   getMyChannelIdentities: proc({
     ai: {
+      title: "Get my channel identities",
       effect: "read",
       description:
         "List the current user's addresses on channels that reach people by a personal address (for example their Backstage user): whether each is connected, waiting for them to confirm a suggestion, or paused, and how it was proven.",
@@ -294,6 +295,7 @@ export const identityProcedures = {
 
   disconnectChannelIdentity: proc({
     ai: {
+      title: "Disconnect channel identity",
       effect: "destructive",
       description:
         "Disconnect the current user's address on a personal channel (for example their Backstage user); alerts stop going there until they connect it again. Find channels with {{tool:notification.getMyChannelIdentities}}.",
@@ -306,6 +308,7 @@ export const identityProcedures = {
 
   getChannelIdentityAdmin: proc({
     ai: {
+      title: "Get channel identity overview",
       effect: "read",
       description:
         "For a channel that reaches people by a personal address (for example Backstage): how suggestions are found (by verified email, by a sign-in account id, or off), whether Sign in is available, and coverage (connected, waiting to confirm, paused, not found, conflicts). Find channel ids with {{tool:notification.getDeliveryStrategies}}.",
@@ -318,6 +321,7 @@ export const identityProcedures = {
 
   updateChannelIdentitySettings: proc({
     ai: {
+      title: "Update channel identity settings",
       effect: "mutate",
       description:
         "Change how a personal channel finds people: `off` turns suggestions off instance-wide; `email` matches a person's verified email to a directory field; `account` matches a sign-in account id (providerId, e.g. ldap) to a directory field and may vouch for the mapping so people connect without a code. Read the current settings and the available fields first with {{tool:notification.getChannelIdentityAdmin}}.",
@@ -358,6 +362,7 @@ export const identityProcedures = {
 
   syncChannelDirectory: proc({
     ai: {
+      title: "Sync channel directory",
       effect: "mutate",
       description:
         "Re-read a personal channel's directory now: refreshes suggestions, pauses addresses that no longer match, and updates coverage. It runs in the background; read the result with {{tool:notification.getChannelIdentityAdmin}}.",
@@ -370,6 +375,7 @@ export const identityProcedures = {
 
   inviteToChannel: proc({
     ai: {
+      title: "Invite to channel",
       effect: "mutate",
       description:
         "Invite everyone who has not connected a personal channel (for example Backstage) yet: each gets one in-app message that names their suggested address, if any, and links to their channel settings. Nothing is sent outside Checkstack.",

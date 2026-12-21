@@ -42,13 +42,13 @@ const widgetResource = defineResource(pluginMetadata, "widget", {
 const WidgetSchema = z.object({ id: z.string(), name: z.string() });
 const widgetContract = {
   listWidgets: proc({
-    ai: { effect: "read", description: "List widgets." },
+    ai: { title: "Test tool", effect: "read", description: "List widgets." },
     userType: "authenticated",
     access: [widgetResource.rules.read],
     instanceAccess: { by: "type" },
   }).output(z.object({ widgets: z.array(WidgetSchema) })),
   deleteWidget: proc({
-    ai: { effect: "destructive", description: "Delete a widget." },
+    ai: { title: "Test tool", effect: "destructive", description: "Delete a widget." },
     userType: "authenticated",
     access: [widgetResource.rules.manage],
     instanceAccess: { by: "id", param: "id" },

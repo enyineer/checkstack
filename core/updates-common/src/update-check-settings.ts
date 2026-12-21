@@ -42,8 +42,15 @@ export const updatesSettings = defineSettings({
   access: updatesAccess.settings,
   names: { get: "getUpdatesSettings", update: "updateUpdatesSettings" },
   ai: {
-    get: "Get the update check settings: whether this instance checks GitHub for a newer Checkstack release, which release line counts (stable or release candidates), and whether admins are notified.",
-    update:
-      "Change the update check settings: turn the daily check on or off, choose the release line (stable or release candidates), and turn admin notifications on or off.",
+    get: {
+      title: "Get update check settings",
+      description:
+        "Get the update check settings: whether this instance checks GitHub for a newer Checkstack release, which release line counts (stable or release candidates), and whether admins are notified.",
+    },
+    update: {
+      title: "Change update check settings",
+      description:
+        "Change the update check settings: turn the daily check on or off, choose the release line (stable or release candidates), and turn admin notifications on or off.",
+    },
   },
 });

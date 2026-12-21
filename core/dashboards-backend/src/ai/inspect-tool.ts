@@ -38,6 +38,7 @@ export function createInspectDashboardTool({
 }): RegisteredAiTool<InspectDashboardInput, InspectDashboardResult> {
   return {
     name: "dashboards.inspect",
+    title: "Inspect a dashboard",
     description:
       "Look at a dashboard you built or changed: returns a text picture of its layout, the URL to open it in a browser tool (plus a sign-in link that returns to it, and a public link for public dashboards) and the steps to check it visually with a screenshot. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
     effect: "read",

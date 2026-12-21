@@ -282,7 +282,7 @@ describe("generated dry run", () => {
     docs: { summary: "Create a connection" },
     access: [manage],
     instanceAccess: { by: "global" },
-    ai: { effect: "mutate", description: "Create a connection." },
+    ai: { title: "Create connection", effect: "mutate", description: "Create a connection." },
   } as never).input(CreateInput) as unknown as AnyContractProcedure;
 
   const principal = { type: "user" as const, id: "u1", accessRules: [] };
@@ -292,7 +292,7 @@ describe("generated dry run", () => {
       procedure: createConnection,
       pluginId: "test",
       procedureKey: "createConnection",
-      exposure: { effect: "mutate", description: "Create a connection." },
+      exposure: { title: "Test tool", effect: "mutate", description: "Create a connection." },
       registryValidators: validators,
     });
     const error = await Promise.resolve()
@@ -318,7 +318,7 @@ describe("generated dry run", () => {
       procedure: createConnection,
       pluginId: "test",
       procedureKey: "createConnection",
-      exposure: { effect: "mutate", description: "Create a connection." },
+      exposure: { title: "Test tool", effect: "mutate", description: "Create a connection." },
       registryValidators: validators,
     });
     const preview = await tool.dryRun?.({

@@ -28,8 +28,15 @@ export const problemRetentionSettings = defineSettings({
   access: problemsSettingsAccess,
   names: { get: "getRetentionSettings", update: "setRetentionSettings" },
   ai: {
-    get: "Get how many days closed problems (with their timeline and links) are kept before they are deleted.",
-    update:
-      "Change how many days closed problems are kept (7 to 3650). Open, recovering and flapping problems are never deleted.",
+    get: {
+      title: "Get problem retention",
+      description:
+        "Get how many days closed problems (with their timeline and links) are kept before they are deleted.",
+    },
+    update: {
+      title: "Update problem retention",
+      description:
+        "Change how many days closed problems are kept (7 to 3650). Open, recovering and flapping problems are never deleted.",
+    },
   },
 });

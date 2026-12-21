@@ -22,7 +22,7 @@ const AI_SKILL_TARGET_CHAT: "chat"
 
 ### AiApi
 ```ts
-const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=12206 sha1=c038acf44267]
+const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=12664 sha1=dcab943af723]
 ```
 
 ### AiChatIntegration
@@ -152,7 +152,7 @@ interface AiSpendCap { tokenBudget: number; windowMinutes: number; }
 
 ### AiTool
 ```ts
-interface AiTool<TInput = unknown, TOutput = unknown, TPrincipal = unknown, TRpc = unknown> { name: string; description: string; input: z.ZodType<TInput>; output?: z.ZodType<TOutput>; effect: AiToolEffect; requiredAccessRules: string[]; teamGate?: AiToolTeamGate; transports?: AiTransport[]; core?: boolean; callAssistant?: boolean; title?: Text; category?: Text; icon?: PluginIcon; projectResult?: (output: unknown) => unknown; dryRun?(args: { input: TInput; principal: TPrincipal; rpcClient: TRpc; transport?: AiTransport; }): Promise<AiProposalPreview>; execute(args: { input: TInput; principal: TPrincipal; rpcClient: TRpc; transport?: AiTransport; }): Promise<TOutput>; }
+interface AiTool<TInput = unknown, TOutput = unknown, TPrincipal = unknown, TRpc = unknown> { name: string; description: string; input: z.ZodType<TInput>; output?: z.ZodType<TOutput>; effect: AiToolEffect; requiredAccessRules: string[]; teamGate?: AiToolTeamGate; transports?: AiTransport[]; core?: boolean; callAssistant?: boolean; title: Text; category?: Text; icon?: PluginIcon; projectResult?: (output: unknown) => unknown; dryRun?(args: { input: TInput; principal: TPrincipal; rpcClient: TRpc; transport?: AiTransport; }): Promise<AiProposalPreview>; execute(args: { input: TInput; principal: TPrincipal; rpcClient: TRpc; transport?: AiTransport; }): Promise<TOutput>; }
 ```
 
 ### AiToolDescriptor
@@ -162,7 +162,7 @@ type AiToolDescriptor = z.infer<typeof AiToolDescriptorSchema>;
 
 ### AiToolDescriptorSchema
 ```ts
-const AiToolDescriptorSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAccessRules: z.ZodArray<z.ZodString>; transports: z.ZodOptional<z.ZodArray<z.ZodEnum<{ chat: "chat"; mcp: "mcp"; automation: "automation"; }>>>; core: z.ZodOptional<z.ZodBoolean>; title: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; }, z.core.$strip>
+const AiToolDescriptorSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAccessRules: z.ZodArray<z.ZodString>; transports: z.ZodOptional<z.ZodArray<z.ZodEnum<{ chat: "chat"; mcp: "mcp"; automation: "automation"; }>>>; core: z.ZodOptional<z.ZodBoolean>; title: z.ZodString; category: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; }, z.core.$strip>
 ```
 
 ### AiToolEffect
@@ -517,12 +517,12 @@ const aiCapabilities: Record<"useAssistant" | "manageMemory" | "manageSkills" | 
 
 ### aiClientDefinition
 ```ts
-const aiClientDefinition: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z. ...[len=12219 sha1=c38edb49af31]
+const aiClientDefinition: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z. ...[len=12677 sha1=fce9e114b706]
 ```
 
 ### aiContract
 ```ts
-const aiContract: { listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAcc ...[len=12193 sha1=29755dce7e70]
+const aiContract: { listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAcc ...[len=12651 sha1=6966660a4ed9]
 ```
 
 ### aiMemoryTools

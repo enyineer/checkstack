@@ -217,6 +217,7 @@ export function createHealthcheckUpdateTool(): RegisteredAiTool<
 
   return {
     name: healthcheckAiTools.update.name,
+    title: "Update a health check",
     description:
       "Update an existing health-check configuration by id with a partial body (only provided fields change). assignmentDefaults (thresholds, recovery, locations, environments, notifications, retention) applies to every assigned system that follows the defaults; systems that override a setting keep it. The merged result is validated like create (use {{tool:healthcheck.getCapabilitySchema}} for exact config fields and assertable result fields + operators). Find the id with the health-check read tools first.",
     effect: "mutate",

@@ -67,7 +67,7 @@ import {
   buildModeUpdate,
 } from "../lib/mode-toggle.logic";
 import type { ChatMessage, AssistantPart } from "../lib/chat-state";
-import { toolActivityLabel } from "../lib/tool-activity-label";
+import { collectToolNames, toolLabel } from "../lib/tool-title";
 
 /**
  * Seed prompts for the chat empty state. They double as orientation: the first
@@ -105,15 +105,15 @@ const PANEL_EXAMPLE_PROMPTS = [
  */
 function ToolStatusLine({
   part,
+  label,
   isLowPower,
 }: {
   part: Extract<AssistantPart, { kind: "tool" }>;
+  /** The plugin-supplied tool title (or a neutral label), never the tool id. */
+  label: string;
   isLowPower: boolean;
 }) {
   const isError = part.status === "error";
-  // Friendly verb phrase instead of the raw tool id ("Searching documentation"
-  // not "ai_searchDocs"), so the line reads as the assistant narrating its work.
-  const label = toolActivityLabel(part.toolName);
   return (
     <div
       className={cn(
@@ -151,12 +151,15 @@ function ToolStatusLine({
 /** One rendered message row: user bubble, or the assistant's ordered parts. */
 function MessageRow({
   message,
+  toolTitles,
   onDecision,
   onAnswer,
   busy,
   compact,
 }: {
   message: ChatMessage;
+  /** Tool name -> plugin-supplied title; `undefined` while it loads. */
+  toolTitles: Readonly<Record<string, string>> | undefined;
   onDecision: (decision: {
     token: string;
     decision: "apply" | "decline";
@@ -239,6 +242,10 @@ function MessageRow({
               <ConfirmCardView
                 key={part.toolCallId || index}
                 card={part.card}
+                toolTitle={toolLabel({
+                  toolName: part.card.toolName,
+                  titles: toolTitles,
+                })}
                 onDecision={onDecision}
               />
             );
@@ -248,6 +255,10 @@ function MessageRow({
               <AppliedCardView
                 key={part.toolCallId || index}
                 card={part.card}
+                toolTitle={toolLabel({
+                  toolName: part.card.toolName,
+                  titles: toolTitles,
+                })}
               />
             );
           }
@@ -265,6 +276,7 @@ function MessageRow({
             <ToolStatusLine
               key={part.toolCallId || index}
               part={part}
+              label={toolLabel({ toolName: part.toolName, titles: toolTitles })}
               isLowPower={isLowPower}
             />
           );
@@ -369,6 +381,17 @@ export function AssistantConversation({
     sendDecision,
     clearError,
   } = useChatTurn();
+
+  // Tool titles are owned by the plugins that define the tools: resolve every
+  // tool the conversation shows (a live turn or a stored one) through the
+  // registry instead of guessing a name from the id.
+  const toolNames = useMemo(() => collectToolNames({ messages }), [messages]);
+  const toolTitles = readyData(
+    ai.getToolTitles.useGatedQuery(
+      { names: toolNames },
+      { enabled: toolNames.length > 0 },
+    ),
+  )?.titles;
 
   // The chat body renders the integrations read's loading / error / denied
   // states before "No AI integration configured"; this feeds the pickers.
@@ -770,6 +793,7 @@ export function AssistantConversation({
             <MessageRow
               key={m.id}
               message={m}
+              toolTitles={toolTitles}
               onDecision={handleDecision}
               onAnswer={onAnswer}
               busy={streaming}

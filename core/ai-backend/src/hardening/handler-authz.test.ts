@@ -44,6 +44,7 @@ function readTool(
 ): RegisteredAiTool {
   return {
     name,
+    title: "Test tool",
     description: name,
     effect: "read",
     input: z.object({ q: z.string() }),
@@ -63,6 +64,7 @@ function mutateTool(
 ): RegisteredAiTool {
   return {
     name,
+    title: "Test tool",
     description: name,
     effect: "mutate",
     input: z.object({ amount: z.number().int().positive() }),

@@ -157,7 +157,7 @@ type BackstageAnnotationName = (typeof BACKSTAGE_ANNOTATIONS)[keyof typeof BACKS
 
 ### BackstageApi
 ```ts
-const BackstageApi: ClientDefinition<{ reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkRevie ...[len=9022 sha1=bd2d7308c593]
+const BackstageApi: ClientDefinition<{ reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkRevie ...[len=9187 sha1=ea2dfa558203]
 ```
 
 ### BackstageCatalogEntity
@@ -327,7 +327,7 @@ function backstageCatalogUrlFromRef({ base, entityRef, }: { base: string; entity
 
 ### backstageContract
 ```ts
-const backstageContract: { reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkReview: ContractP ...[len=9009 sha1=bdf606cbeb04]
+const backstageContract: { reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkReview: ContractP ...[len=9174 sha1=ada14c261c80]
 ```
 
 ### backstageDirectoryEntrySchema
@@ -402,7 +402,7 @@ const backstageLinkProvenanceSchema: z.ZodEnum<{ suggestion: "suggestion"; annot
 
 ### backstageLinksSettingsPage
 ```ts
-const backstageLinksSettingsPage: { readonly pluginId: string; readonly id: "backstage-links"; readonly group: "organization"; readonly label: "Backstage links"; readonly description: "Review the components that link to your systems, and reject a claim."; readonly icon: "Link"; readonly keywords: readonly ["backstage", "links", "annotation", "suggestions", "components"]; readonly order: 31; readon ...[len=1260 sha1=f1dda2e2dd37]
+const backstageLinksSettingsPage: { readonly pluginId: string; readonly id: "backstage-links"; readonly group: "organization"; readonly label: "Backstage links"; readonly description: "Review the components that link to your systems, and reject a claim."; readonly icon: "Link"; readonly keywords: readonly ["backstage", "links", "annotation", "suggestions", "components"]; readonly order: 31; readon ...[len=1275 sha1=6dc20b5a78db]
 ```
 
 ### backstageProviderName
@@ -412,17 +412,17 @@ function backstageProviderName({ config, target, }: { config?: Record<string, un
 
 ### backstageRoutes
 ```ts
-const backstageRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "backstage-links"; readonly group: "organization"; readonly label: "Backstage links"; readonly description: "Review the components that link to your systems, and reject a claim."; readonly icon: "Link"; readonly keywords: readonly ["backstage", "links", "annotation", "suggestions", "components"]; readonl ...[len=1281 sha1=d3ef0c283331]
+const backstageRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "backstage-links"; readonly group: "organization"; readonly label: "Backstage links"; readonly description: "Review the components that link to your systems, and reject a claim."; readonly icon: "Link"; readonly keywords: readonly ["backstage", "links", "annotation", "suggestions", "components"]; readonl ...[len=1296 sha1=5f20eb8e41cd]
 ```
 
 ### backstageSetupRoutes
 ```ts
-const backstageSetupRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "backstage-setup"; readonly group: "organization"; readonly label: "Backstage setup"; readonly description: "Preview the catalog import, sync Backstage owner groups to Checkstack teams, and map Backstage users to accounts."; readonly icon: "Settings"; readonly keywords: readonly ["backstage", "impor ...[len=3327 sha1=67e48e1eb1a2]
+const backstageSetupRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "backstage-setup"; readonly group: "organization"; readonly label: "Backstage setup"; readonly description: "Preview the catalog import, sync Backstage owner groups to Checkstack teams, and map Backstage users to accounts."; readonly icon: "Settings"; readonly keywords: readonly ["backstage", "impor ...[len=3372 sha1=0fcb2066f29d]
 ```
 
 ### backstageSetupSettingsPage
 ```ts
-const backstageSetupSettingsPage: { readonly pluginId: string; readonly id: "backstage-setup"; readonly group: "organization"; readonly label: "Backstage setup"; readonly description: "Preview the catalog import, sync Backstage owner groups to Checkstack teams, and map Backstage users to accounts."; readonly icon: "Settings"; readonly keywords: readonly ["backstage", "import", "teams", "identity", ...[len=3301 sha1=98c50dbe35d7]
+const backstageSetupSettingsPage: { readonly pluginId: string; readonly id: "backstage-setup"; readonly group: "organization"; readonly label: "Backstage setup"; readonly description: "Preview the catalog import, sync Backstage owner groups to Checkstack teams, and map Backstage users to accounts."; readonly icon: "Settings"; readonly keywords: readonly ["backstage", "import", "teams", "identity", ...[len=3346 sha1=15a88a7384ec]
 ```
 
 ### backstageSourceRef

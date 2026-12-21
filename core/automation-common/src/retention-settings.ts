@@ -35,8 +35,15 @@ export const runRetentionSettings = defineSettings({
   access: automationSettingsAccess,
   names: { get: "getRunRetentionSettings", update: "setRunRetentionSettings" },
   ai: {
-    get: "Get how long finished automation runs and their artifacts are kept before cleanup.",
-    update:
-      "Change automation run retention: whether finished runs (and their steps and artifacts) are deleted and after how many days. Waiting or running runs are never deleted. Only the fields you pass change.",
+    get: {
+      title: "Get automation run retention",
+      description:
+        "Get how long finished automation runs and their artifacts are kept before cleanup.",
+    },
+    update: {
+      title: "Update automation run retention",
+      description:
+        "Change automation run retention: whether finished runs (and their steps and artifacts) are deleted and after how many days. Waiting or running runs are never deleted. Only the fields you pass change.",
+    },
   },
 });

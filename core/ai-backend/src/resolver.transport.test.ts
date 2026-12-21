@@ -8,6 +8,7 @@ import { createAiToolResolver } from "./resolver";
 function tool(name: string, extra: Partial<RegisteredAiTool> = {}): RegisteredAiTool {
   return {
     name,
+    title: "Test tool",
     description: name,
     effect: "read",
     input: z.object({}),

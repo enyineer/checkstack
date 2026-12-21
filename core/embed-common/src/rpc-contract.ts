@@ -104,6 +104,7 @@ export const embedContract = {
       summary: "List the widgets a host surface shows for an entity.",
     },
     ai: {
+      title: "List embed widgets",
       effect: "read",
       description:
         "List the widgets a host surface (entity section, entity card, home) shows for an entity, each with its layout and the environment it resolves against. Then read one widget's data with the resolveWidgetData procedure.",
@@ -133,6 +134,7 @@ export const embedContract = {
       summary: "Resolve one widget's data for the signed-in viewer.",
     },
     ai: {
+      title: "Resolve embed widget data",
       effect: "read",
       description:
         "Resolve one widget's data for the signed-in viewer: the bounded payload plus a freshness timestamp and an openUrl deep link. Data is filtered to the systems the viewer may read. Get the widget id from the surface's widget list.",
@@ -167,6 +169,7 @@ export const embedContract = {
       summary: "Resolve the Checkstack systems a set of host entities is linked to.",
     },
     ai: {
+      title: "Resolve embed entity links",
       effect: "read",
       description:
         "Resolve the Checkstack systems one or more host entities are linked to, each with its provenance (linked by annotation, imported, or a suggestion). Suggestions are never applied automatically and are scoped to what the caller may read.",
@@ -202,6 +205,7 @@ export const embedContract = {
       summary: "List every embed widget registered on this instance.",
     },
     ai: {
+      title: "List embed widget types",
       effect: "read",
       description: "List every embed widget registered on this instance.",
     },

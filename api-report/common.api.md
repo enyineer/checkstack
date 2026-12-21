@@ -542,7 +542,7 @@ interface DefineHookInput<S extends z.ZodType> { id: string; payload: S; bestEff
 
 ### DefineSettingsOptions
 ```ts
-interface DefineSettingsOptions<TSchema extends z.ZodObject, TGet extends string, TUpdate extends string> { id: string; version: number; schema: TSchema; migrations?: MigrationChain<z.input<TSchema>>; default: z.infer<TSchema>; access?: AccessRule | { read: AccessRule; write: AccessRule; }; names?: { get: TGet; update: TUpdate; }; update?: "merge" | "replace"; ai?: { get: string; update: string; }; readScope?: "global" | "type"; }
+interface DefineSettingsOptions<TSchema extends z.ZodObject, TGet extends string, TUpdate extends string> { id: string; version: number; schema: TSchema; migrations?: MigrationChain<z.input<TSchema>>; default: z.infer<TSchema>; access?: AccessRule | { read: AccessRule; write: AccessRule; }; names?: { get: TGet; update: TUpdate; }; update?: "merge" | "replace"; ai?: { get: { title: Text; description: string; }; update: { title: Text; description: string; }; }; readScope?: "global" | "type"; }
 ```
 
 ### DeletesDeclaration

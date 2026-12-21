@@ -177,6 +177,7 @@ export function createStatusPageProposeTool({
 }): RegisteredAiTool<StatusPageProposeInput, StatusPageProposeResult> {
   return {
     name: statusPageAiTools.propose.name,
+    title: "Propose a status page",
     description:
       "Create a status page, or edit one (pass statusPageId), from a whole draft: title, slug, visibility, theme, subscription settings, published environments and the draft layout of widget blocks. First call {{tool:statuspage.listWidgetTypes}} for the widget types on this instance, their configSchema, exampleConfig and the resourceFields that need real ids, and look those ids up (never invent ids). For an edit, read the page with {{tool:statuspage.getStatusPage}} and send the complete new draftLayout, keeping the ids of blocks you did not change. The draft is validated (known widget types, every config against its schema, no placeholder ids, a free slug) and an invalid draft is rejected with every problem listed. The page stays unpublished, and layout edits stay in the draft, until {{tool:statuspage.publishStatusPage}}.",
     effect: "mutate",

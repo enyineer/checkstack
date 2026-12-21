@@ -3,6 +3,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
 import { resolveText } from "../core/common/src/index.ts";
+import {
+  buildRealToolSet,
+} from "./check-ai-surface";
+import { checkToolTitles } from "./check-ai-surface.logic";
+import type { SurfaceProblem } from "./check-ai-surface.logic";
 import { captureRegistrations } from "../core/scripts/src/doctor/capture-registrations.ts";
 
 /**
@@ -112,5 +117,24 @@ describe("display names are required", () => {
       else if (name.trim() === id && idKey !== "kind") problems.push(`${pluginId} ${method}: "${id}" is named by its own id`);
     }
     expect(problems.toSorted()).toEqual([]);
+  }, 120_000);
+
+  test("every AI tool (hand-authored and projected) has a plugin-supplied title that is not its id", async () => {
+    const problems: SurfaceProblem[] = [];
+    const { registry } = await buildRealToolSet({ problems });
+    const tools = registry.getTools();
+    // Not vacuous: the real tool set is large.
+    expect(tools.length).toBeGreaterThan(100);
+    const titleProblems = checkToolTitles({
+      tools: tools.map((tool) => ({
+        name: tool.name,
+        title: textOf(tool.title) ?? "",
+      })),
+    });
+    expect(titleProblems.map((p) => `${p.subject}: ${p.message}`)).toEqual([]);
+    // Fails when a title is blanked.
+    expect(
+      checkToolTitles({ tools: [{ name: tools[0]!.name, title: "" }] }),
+    ).toHaveLength(1);
   }, 120_000);
 });

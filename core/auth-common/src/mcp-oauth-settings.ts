@@ -313,8 +313,15 @@ export const mcpOAuthSettings = defineSettings({
   access: authAccess.strategies,
   names: { get: "getMcpOAuthSettings", update: "setMcpOAuthSettings" },
   ai: {
-    get: "Get the OAuth and MCP server settings: whether the MCP server is enabled, dynamic client registration and its rate limit, the write-tool cap and the token lifetimes.",
-    update:
-      "Change the OAuth and MCP server settings and reload authentication to apply them (for example enable the MCP server or cap the write tools). Only the fields you pass change.",
+    get: {
+      title: "Get MCP server settings",
+      description:
+        "Get the OAuth and MCP server settings: whether the MCP server is enabled, dynamic client registration and its rate limit, the write-tool cap and the token lifetimes.",
+    },
+    update: {
+      title: "Update MCP server settings",
+      description:
+        "Change the OAuth and MCP server settings and reload authentication to apply them (for example enable the MCP server or cap the write tools). Only the fields you pass change.",
+    },
   },
 });

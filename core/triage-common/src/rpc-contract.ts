@@ -136,6 +136,7 @@ export const triageContract = {
     },
     accessNote: { summary: ISSUES_TEAM_NOTE + ISSUES_ACCESS_NOTE },
     ai: {
+      title: "Gather system problems",
       effect: "read",
       callAssistant: true,
       name: SYSTEM_ISSUES_TOOL_NAME,
@@ -183,6 +184,7 @@ export const triageContract = {
     access: [triageAccess.acknowledge],
     instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
+      title: "Acknowledge system",
       effect: "mutate",
       description:
         "Acknowledge a system's current problems on Home so others see someone is on it. It is shared, does not silence notifications, and clears by itself when the system recovers or gets worse. Only acknowledge when the operator asks. Get the system id from {{tool:system.issues}} or {{tool:catalog.listSystems}}.",
@@ -196,6 +198,7 @@ export const triageContract = {
     access: [triageAccess.acknowledge],
     instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
+      title: "Unacknowledge system",
       effect: "mutate",
       description:
         "Remove the acknowledgement from a system on Home, so it shows as unhandled again. Get the system id from {{tool:system.issues}}.",
@@ -212,6 +215,7 @@ export const triageContract = {
     access: [triageAccess.issues],
     instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
+      title: "Snooze system",
       effect: "mutate",
       description:
         "Hide a system from your own Home until a time (at most 7 days ahead, RFC 3339 with offset); it comes back early if it gets worse. Snooze is personal: nobody else's Home changes. Get the system id from {{tool:system.issues}}.",
@@ -225,6 +229,7 @@ export const triageContract = {
     access: [triageAccess.issues],
     instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
+      title: "Unsnooze system",
       effect: "mutate",
       description:
         "End your own snooze of a system so it shows on your Home again. Get the system id from {{tool:system.issues}}.",
@@ -237,6 +242,7 @@ export const triageContract = {
     userType: "user",
     access: [],
     ai: {
+      title: "Get home preferences",
       effect: "read",
       callAssistant: true,
       description:
@@ -248,6 +254,7 @@ export const triageContract = {
     userType: "user",
     access: [],
     ai: {
+      title: "Set home preferences",
       effect: "mutate",
       description:
         "Change the current user's Home preferences: the triage scope (starred, teams for My teams, or all) and/or the hidden lower-band sections. It decides what the Home page, the Home badge and the browser tab icon show for this user on every device. Give only what changes. Read the current values with {{tool:triage.getHomePreferences}}.",
@@ -291,6 +298,7 @@ export const triageContract = {
         "Each task source is gated separately on its own global rule and the caller's team grants; a source the caller cannot read is listed in inaccessibleSources. A task naming a system is kept only when the caller may see issues for that system.",
     },
     ai: {
+      title: "Get my tasks",
       effect: "read",
       callAssistant: true,
       description:
@@ -328,6 +336,7 @@ export const triageContract = {
         "How many systems of the Home scope lack something a system should have: an owner team, a health check, an alert route. Plugins contribute each count; a count of zero is omitted. When one contributor fails, the others are still returned and `partial` is true.",
     },
     ai: {
+      title: "Get coverage gaps",
       effect: "read",
       callAssistant: true,
       description:
@@ -425,6 +434,7 @@ export const triageContract = {
     instanceAccess: { by: "global" },
     accessNote: { summary: WALL_LINK_PICKER_NOTE },
     ai: {
+      title: "Search wall link systems",
       effect: "read",
       callAssistant: true,
       description:
@@ -439,6 +449,7 @@ export const triageContract = {
     access: [triageAccess.wallLinks],
     instanceAccess: { by: "global" },
     ai: {
+      title: "List wall links",
       effect: "read",
       callAssistant: true,
       description:
@@ -453,6 +464,7 @@ export const triageContract = {
     access: [triageAccess.wallLinks],
     instanceAccess: { by: "global" },
     ai: {
+      title: "Revoke wall link",
       effect: "destructive",
       description:
         "Revoke a wall link by id from {{tool:triage.listWallLinks}}. Screens showing it go blank on their next refresh. Cannot be undone.",

@@ -88,7 +88,7 @@ export const fixtureContract = {
     userType: "user",
     access: [],
     docs: { summary: "List the things." },
-    ai: { effect: "read", description: "List the things." },
+    ai: { title: "List things", effect: "read", description: "List the things." },
   })
     .input(z.object({ query: z.string().max(100).describe("Search text.") }))
     .output(z.array(z.string())),
@@ -272,7 +272,7 @@ export const fixtureContract = {
     userType: "user",
     access: [],
     docs: { summary: "" },
-    ai: { effect: "read", description: "" },
+    ai: { title: "List things", effect: "read", description: "" },
   } as never)
     .input(z.object({ query: z.string() }))
     .output(z.array(z.string())),

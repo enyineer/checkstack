@@ -65,6 +65,7 @@ export const backstageContract = {
       summary: "List the component-to-system links a Backstage system manager reviews.",
     },
     ai: {
+      title: "List link review",
       effect: "read",
       description:
         "List the Backstage component-to-system links the caller reviews: annotation claims, name/repo-URL suggestions, and the rejected list. Suggestions are never applied automatically. Find a system id with {{tool:catalog.listSystems}}.",
@@ -90,6 +91,7 @@ export const backstageContract = {
       summary: "Reject a component-to-system annotation link.",
     },
     ai: {
+      title: "Reject entity link",
       effect: "mutate",
       description:
         "Reject a Backstage annotation link, adding it to the persisted rejected list so it is not re-applied. Find the entity ref and system id with {{tool:backstage.listLinkReview}}.",
@@ -119,6 +121,7 @@ export const backstageContract = {
       summary: "Restore a rejected component-to-system link.",
     },
     ai: {
+      title: "Restore entity link",
       effect: "mutate",
       description:
         "Restore a previously rejected Backstage link, removing it from the rejected list. Find it in {{tool:backstage.listLinkReview}} under the rejected links.",
@@ -150,6 +153,7 @@ export const backstageContract = {
       summary: "Accept a suggested component-to-system link.",
     },
     ai: {
+      title: "Accept suggested link",
       effect: "mutate",
       description:
         "Accept a suggested Backstage link, recording it as a confirmed link. Find suggestions with {{tool:backstage.listLinkReview}}.",
@@ -177,6 +181,7 @@ export const backstageContract = {
     },
     docs: { summary: "Get one component-to-system link claim." },
     ai: {
+      title: "Get link review entry",
       effect: "read",
       description: "Get one Backstage component-to-system link claim by entity ref and system id.",
     },
@@ -204,6 +209,7 @@ export const backstageContract = {
         "The providers of type `backstage`, with a readable name (the configured provider name, else the catalog host) and the catalog URL, for the setup page (team sync, identity mapping, import preview).",
     },
     ai: {
+      title: "List import providers",
       effect: "read",
       description:
         "List the Backstage import providers on this instance (id, name and catalog URL), to pass to {{tool:backstage.previewTeamSync}}, {{tool:backstage.previewIdentityMapping}} or {{tool:gitops.previewProviderSync}}.",
@@ -242,6 +248,7 @@ export const backstageContract = {
         "Reads a Backstage import provider's catalog and returns what a sync would create, update and orphan, with a per-entry deep link. Nothing is written.",
     },
     ai: {
+      title: "Preview import",
       effect: "read",
       description:
         "Preview the Backstage catalog import for a provider: what a sync would create, update and orphan, with a per-entry deep link. Find the provider id with {{tool:backstage.listImportProviders}}. Nothing is written; a real sync is {{tool:gitops.triggerSync}}.",
@@ -274,6 +281,7 @@ export const backstageContract = {
         "Reads the Backstage owner groups of an import provider and the Checkstack teams the import manages, and returns what a sync would create, update, add and remove. Nothing is written.",
     },
     ai: {
+      title: "Preview team sync",
       effect: "read",
       description:
         "Preview the team sync for a Backstage import provider: what a sync would create, update, add and remove, with the members it could not resolve. Find the provider id with {{tool:gitops.listProviders}} (type backstage). Nothing is written; apply with {{tool:backstage.applyTeamSync}}.",
@@ -297,6 +305,7 @@ export const backstageContract = {
         "Creates the teams the import manages and keeps their membership in step. A member a person added by hand is never removed; only members the import added. Preview first with previewTeamSync.",
     },
     ai: {
+      title: "Apply team sync",
       effect: "mutate",
       description:
         "Apply the Backstage team sync for a provider: create the teams and add/remove the members a sync would. It never removes a manually added member. Preview the plan first with {{tool:backstage.previewTeamSync}} and confirm before applying.",
@@ -326,6 +335,7 @@ export const backstageContract = {
         "Reads a Backstage catalog annotation and a Checkstack sign-in provider's account id and returns how many users match, how many are ambiguous and how many have no account. An ambiguous key never links.",
     },
     ai: {
+      title: "Preview identity mapping",
       effect: "read",
       description:
         "Preview the identity mapping for a Backstage import provider: pass method `directory` (a Backstage user annotation and a Checkstack sign-in provider's account id) or `same-idp` (both sides share the sign-in provider). Returns the counts (matched, no account, ambiguous) plus the matches. An ambiguous key never links. Nothing is written; confirm with {{tool:backstage.confirmIdentityMapping}}.",
@@ -364,6 +374,7 @@ export const backstageContract = {
         "Stores each confirmed match as an admin-mapped (vouched) link in the personal-identity store and writes an identity audit entry per link. It is not proof by the person: the label is 'linked by admin mapping'. Preview first with previewIdentityMapping.",
     },
     ai: {
+      title: "Confirm identity mapping",
       effect: "mutate",
       description:
         "Confirm Backstage to Checkstack identity matches in bulk: store each as an admin-mapped (vouched) link and audit it. It is not proof by the person. Get the matches from {{tool:backstage.previewIdentityMapping}} and confirm before applying.",

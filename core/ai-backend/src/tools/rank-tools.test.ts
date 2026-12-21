@@ -6,6 +6,7 @@ import { rankTools, tokenizeForToolSearch } from "./rank-tools";
 function tool(name: string, description: string): RegisteredAiTool {
   return {
     name,
+    title: "Test tool",
     description,
     effect: "read",
     input: z.object({}),

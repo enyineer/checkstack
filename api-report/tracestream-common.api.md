@@ -647,7 +647,7 @@ const TracesQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; mode
 
 ### TracestreamApi
 ```ts
-const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ hotRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; retainedTraceRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; summaryRetentionDays: ...[len=23036 sha1=1e59c42fa2fa]
+const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ hotRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; retainedTraceRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; summaryRetentionDays: ...[len=23366 sha1=4c1d4ef6ec08]
 ```
 
 ### TracestreamSignalEventType
@@ -822,7 +822,7 @@ const tracestreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### tracestreamContract
 ```ts
-const tracestreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ hotRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; retainedTraceRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; summaryRetentionDays: z.ZodOption ...[len=23023 sha1=a04b682c4a9b]
+const tracestreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ hotRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; retainedTraceRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; summaryRetentionDays: z.ZodOption ...[len=23353 sha1=1948f8b8d5ff]
 ```
 
 ### tracestreamProblemCollapseKey

@@ -1,5 +1,5 @@
 import { toInputJsonSchema, toJsonSchema } from "@checkstack/backend-api";
-import { resolveOptionalText } from "@checkstack/common";
+import { resolveOptionalText, resolveText } from "@checkstack/common";
 import type { AiTool, AiToolDescriptor } from "@checkstack/ai-common";
 
 /**
@@ -27,7 +27,7 @@ export function serializeTool({
     inputSchema: toInputJsonSchema(tool.input),
     outputSchema: tool.output ? toJsonSchema(tool.output) : undefined,
     requiredAccessRules: [...tool.requiredAccessRules],
-    title: resolveOptionalText(tool.title),
+    title: resolveText(tool.title),
     category: resolveOptionalText(tool.category),
     icon: tool.icon,
   };

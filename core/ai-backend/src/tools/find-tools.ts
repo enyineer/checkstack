@@ -34,6 +34,7 @@ export function createFindToolsTool({
 }): RegisteredAiTool<FindToolsInput, FindToolsOutput> {
   return {
     name: "findTools",
+    title: "Find tools",
     description:
       "Find tools by keyword. Only a small set of core tools is available at first; " +
       "use this whenever you need to read or change something and have no tool " +

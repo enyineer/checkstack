@@ -26,7 +26,7 @@ const demoSettings = defineSettings({
   default: { enabled: false, days: 7 },
   access: manageRule,
   names: { get: "getDemo", update: "setDemo" },
-  ai: { get: "Get the demo settings.", update: "Change the demo settings." },
+  ai: { get: { title: "Get settings", description: "Get the demo settings." }, update: { title: "Update settings", description: "Change the demo settings." } },
 });
 
 const replacingSettings = defineSettings({
@@ -40,7 +40,7 @@ const replacingSettings = defineSettings({
   update: "replace",
   access: manageRule,
   names: { get: "getReplace", update: "setReplace" },
-  ai: { get: "Get it.", update: "Replace it." },
+  ai: { get: { title: "Get settings", description: "Get it." }, update: { title: "Update settings", description: "Replace it." } },
 });
 
 function memoryConfig() {

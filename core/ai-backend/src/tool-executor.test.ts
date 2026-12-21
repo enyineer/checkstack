@@ -20,7 +20,7 @@ const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incide
 const listIncidents = proc({
   userType: "authenticated",
   access: [incidentRead],
-  ai: { effect: "read", description: "List incidents." },
+  ai: { title: "Test tool", effect: "read", description: "List incidents." },
 }).input(
   z.object({ since: z.date().optional() }),
 ) as unknown as AnyContractProcedure;
@@ -75,7 +75,7 @@ function projected(
     procedure: listIncidents,
     pluginId: "incident",
     procedureKey: "listIncidents",
-    exposure: { effect: "read", description: "List incidents.", ...overrides },
+    exposure: { title: "Test tool", effect: "read", description: "List incidents.", ...overrides },
   });
 }
 
@@ -118,6 +118,7 @@ describe("executeTool", () => {
     const calls: Call[] = [];
     const handAuthored: RegisteredAiTool = {
       name: "incident.summarize",
+      title: "Test tool",
       description: "hand-authored",
       effect: "read",
       input: z.object({}),
@@ -259,7 +260,7 @@ describe("executeTool", () => {
     const coerceProc = proc({
       userType: "authenticated",
       access: [incidentRead],
-      ai: { effect: "read", description: "Daily trend." },
+      ai: { title: "Test tool", effect: "read", description: "Daily trend." },
     }).input(
       z.object({ startDate: z.coerce.date(), endDate: z.coerce.date() }),
     ) as unknown as AnyContractProcedure;
@@ -267,7 +268,7 @@ describe("executeTool", () => {
       procedure: coerceProc,
       pluginId: "incident",
       procedureKey: "trend",
-      exposure: { effect: "read", description: "Daily trend." },
+      exposure: { title: "Test tool", effect: "read", description: "Daily trend." },
     });
     const calls: Call[] = [];
     await executeTool({
@@ -302,6 +303,7 @@ describe("executeTool", () => {
   test("a mutate result goes through projectResult for the model; the raw output is kept", async () => {
     const mutate: RegisteredAiTool = {
       name: "telemetry.createSource",
+      title: "Test tool",
       description: "Create a source.",
       effect: "mutate",
       input: z.object({}),
@@ -327,6 +329,7 @@ describe("executeTool", () => {
   test("a mutate result without projectResult is returned as is", async () => {
     const mutate: RegisteredAiTool = {
       name: "incident.resolve",
+      title: "Test tool",
       description: "Resolve.",
       effect: "mutate",
       input: z.object({}),

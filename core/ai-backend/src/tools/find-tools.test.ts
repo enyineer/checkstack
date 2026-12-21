@@ -14,6 +14,7 @@ function tool(
 ): RegisteredAiTool {
   return {
     name,
+    title: "Test tool",
     description,
     effect: "read",
     input: z.object({}),

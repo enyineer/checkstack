@@ -87,7 +87,7 @@ const TipIdSchema: z.ZodString
 
 ### TipsApi
 ```ts
-const TipsApi: ClientDefinition<{ getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; o ...[len=3382 sha1=8f25cd1495e0]
+const TipsApi: ClientDefinition<{ getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; o ...[len=3472 sha1=1b129e113cba]
 ```
 
 ### TourChapterDef
@@ -337,7 +337,7 @@ const tipsAppearanceSection: ContributedSettingsSection
 
 ### tipsContract
 ```ts
-const tipsContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "ope ...[len=3369 sha1=0d06caf4f140]
+const tipsContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "ope ...[len=3459 sha1=0c935e0ea294]
 ```
 
 ### tipsTourContribution
@@ -347,7 +347,7 @@ const tipsTourContribution: TourContribution
 
 ### tourContract
 ```ts
-const tourContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "ope ...[len=2544 sha1=52d5c9db3a54]
+const tourContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "ope ...[len=2589 sha1=560c1d146439]
 ```
 
 ### tourMuteTipLocalId

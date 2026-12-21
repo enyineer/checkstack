@@ -26,7 +26,6 @@ import {
   triageCapabilities,
   triageContract,
 } from "../core/triage-common/src/index.ts";
-import { toolActivityLabel } from "../core/ai-frontend/src/lib/tool-activity-label";
 import { PRESET_ROLES } from "../core/common/src/index.ts";
 import { problemsCapabilities } from "../core/problems-common/src/index.ts";
 import { buildCapabilityCatalog } from "../core/auth-backend/src/roles-service";
@@ -155,6 +154,7 @@ describe("Home words the things it counts as 'problems', never 'issues'", () => 
       lines.push(
         metaText(meta, "docs", "summary"),
         metaText(meta, "docs", "description"),
+        metaText(meta, "ai", "title"),
         metaText(meta, "ai", "description"),
         metaText(meta, "ai", "exclude"),
       );
@@ -165,11 +165,6 @@ describe("Home words the things it counts as 'problems', never 'issues'", () => 
     expect(metaText(procedures.get("getIssueCount")?.meta, "docs", "summary")).toBe(
       "Count current problems for the navigation badge (public)",
     );
-  });
-
-  it("labels the assistant's system.issues activity with the glossary", () => {
-    expect(toolActivityLabel("system.issues")).toBe("Gathering system problems");
-    expect(STANDALONE_ISSUE_WORD.test(toolActivityLabel("system.issues"))).toBe(false);
   });
 
   it("words the built-in role presets with the glossary", () => {

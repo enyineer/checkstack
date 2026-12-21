@@ -587,7 +587,7 @@ const TELEMETRY_STORY_SOURCE_KIND: "source"
 
 ### TelemetryApi
 ```ts
-const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=10450 sha1=f48d2c6a1522]
+const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=10585 sha1=4c94a452ece5]
 ```
 
 ### TelemetryCounterKindSchema
@@ -972,7 +972,7 @@ const telemetryCapabilities: Record<"view" | "edit" | "test" | "rotateCredential
 
 ### telemetryContract
 ```ts
-const telemetryContract: { listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptional<z.ZodTyp ...[len=10437 sha1=13a2d4cf2737]
+const telemetryContract: { listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptional<z.ZodTyp ...[len=10572 sha1=4a5784236ee8]
 ```
 
 ### telemetryCredentialManageRule
@@ -997,7 +997,7 @@ const telemetrySampleRateKind: FieldKind<number>
 
 ### telemetrySettingsPage
 ```ts
-const telemetrySettingsPage: { readonly pluginId: string; readonly id: "telemetry"; readonly group: "organization"; readonly label: "Telemetry"; readonly description: "Where logs, metrics and traces come in (sources) and the streams they land in."; readonly icon: "Cable"; readonly routes: { readonly page: "sources"; readonly section: "section"; readonly legacy: readonly ["/telemetry/sources", "/se ...[len=6229 sha1=8a0d29e39055]
+const telemetrySettingsPage: { readonly pluginId: string; readonly id: "telemetry"; readonly group: "organization"; readonly label: "Telemetry"; readonly description: "Where logs, metrics and traces come in (sources) and the streams they land in."; readonly icon: "Cable"; readonly routes: { readonly page: "sources"; readonly section: "section"; readonly legacy: readonly ["/telemetry/sources", "/se ...[len=6274 sha1=fdefa0727bb0]
 ```
 
 ### telemetrySourceCollapseKey

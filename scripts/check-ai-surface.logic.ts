@@ -14,6 +14,7 @@ import { extractErrorMessage } from "../core/common/src/error-utils.ts";
 
 export type SurfaceProblemKind =
   | "tool-name"
+  | "tool-title"
   | "alias-clash"
   | "unresolved-placeholder"
   | "bare-tool-reference"
@@ -65,6 +66,70 @@ export function checkProviderSafeNames({
       });
     }
     seen.add(name);
+  }
+  return problems;
+}
+
+/** `catalog_listSystems` -> `catalog list systems`: the id read as words. */
+function idAsWords({ name }: { name: string }): string {
+  return name
+    .replaceAll(/([a-z\d])([A-Z])/g, "$1 $2")
+    .replaceAll(/[_.-]+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Every tool carries a REQUIRED human title written by the plugin that owns it
+ * (rule R6: no fallback to the id). The title must be non-empty, must not be
+ * the id or the id read as words (`Catalog list systems`), must read as prose
+ * (no `_`, and a single word is not dotted or camelCase), and must be unique, because the chat status line,
+ * the approval card and the tool pickers all show it in place of the id.
+ */
+export function checkToolTitles({
+  tools,
+}: {
+  tools: ReadonlyArray<{ name: string; title: string }>;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  const owners = new Map<string, string>();
+  for (const { name, title } of tools) {
+    const text = title.trim();
+    if (text === "") {
+      problems.push({
+        kind: "tool-title",
+        subject: name,
+        message: "tool has an empty title; the owning plugin must name it",
+      });
+      continue;
+    }
+    const lowered = text.toLowerCase();
+    if (
+      lowered === name.toLowerCase() ||
+      lowered === idAsWords({ name })
+    ) {
+      problems.push({
+        kind: "tool-title",
+        subject: name,
+        message: `title "${text}" is just the tool id; write a real human name`,
+      });
+    } else if (text.includes("_") || (!/\s/.test(text) && /[.]|[a-z][A-Z]/.test(text))) {
+      problems.push({
+        kind: "tool-title",
+        subject: name,
+        message: `title "${text}" looks like an identifier; write a human name`,
+      });
+    }
+    const other = owners.get(lowered);
+    if (other === undefined) {
+      owners.set(lowered, name);
+    } else {
+      problems.push({
+        kind: "tool-title",
+        subject: name,
+        message: `title "${text}" is already used by ${other}; titles must be unique`,
+      });
+    }
   }
   return problems;
 }

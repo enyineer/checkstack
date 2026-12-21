@@ -88,6 +88,7 @@ export const oncallPagingSyncProcedures = {
         "The installed providers that can mirror pages to an external incident system.",
     },
     ai: {
+      title: "List paging sync providers",
       effect: "read",
       description:
         "List the installed paging-sync providers (for example PagerDuty) and what each can do.",
@@ -106,6 +107,7 @@ export const oncallPagingSyncProcedures = {
         "Names and ids only; secrets never leave the integration platform.",
     },
     ai: {
+      title: "List paging sync connections",
       effect: "read",
       description:
         "List the connections of a paging-sync provider, to pick one for a target. Find providers with {{tool:oncall.listPagingSyncProviders}}.",
@@ -124,6 +126,7 @@ export const oncallPagingSyncProcedures = {
         "Asks the provider live. Only providers that declare the services capability answer; an unreachable provider answers with an error naming the cause.",
     },
     ai: {
+      title: "List paging sync services",
       effect: "read",
       description:
         "List the services of the external incident system behind a paging-sync connection. Find connections with {{tool:oncall.listPagingSyncConnections}}.",
@@ -149,6 +152,7 @@ export const oncallPagingSyncProcedures = {
         "Runs the provider's own connection test. A completed check that fails answers ok: false with the reason; the result never contains a secret.",
     },
     ai: {
+      title: "Test paging sync connection",
       effect: "read",
       description:
         "Test a paging-sync provider connection and report why it fails. Find connections with {{tool:oncall.listPagingSyncConnections}}.",
@@ -168,6 +172,7 @@ export const oncallPagingSyncProcedures = {
     instanceAccess: { by: "global" },
     docs: { summary: "The targets pages are mirrored to." },
     ai: {
+      title: "List paging sync targets",
       effect: "read",
       description:
         "List the paging-sync targets: the external incident systems every on-call page is mirrored to.",
@@ -187,6 +192,7 @@ export const oncallPagingSyncProcedures = {
       ],
     },
     ai: {
+      title: "Create paging sync target",
       effect: "mutate",
       description:
         "Create a paging-sync target: pick a provider ({{tool:oncall.listPagingSyncProviders}}), one of its connections ({{tool:oncall.listPagingSyncConnections}}) and optionally a service ({{tool:oncall.listPagingSyncServices}}). Every page is then mirrored there.",
@@ -203,6 +209,7 @@ export const oncallPagingSyncProcedures = {
       summary: "Rename, re-point, enable or disable a paging-sync target.",
     },
     ai: {
+      title: "Update paging sync target",
       effect: "mutate",
       description:
         "Change a paging-sync target's name, connection, service or enabled flag. Find the id with {{tool:oncall.listPagingSyncTargets}}.",
@@ -221,6 +228,7 @@ export const oncallPagingSyncProcedures = {
       sideEffects: ["Deliveries still waiting for this target are dropped."],
     },
     ai: {
+      title: "Delete paging sync target",
       effect: "destructive",
       description:
         "Delete a paging-sync target and its waiting deliveries. Incidents already created in the external system stay there. Find the id with {{tool:oncall.listPagingSyncTargets}}.",

@@ -165,8 +165,15 @@ export const outboundProxySettings = defineSettings({
     update: "updateOutboundProxySettings",
   },
   ai: {
-    get: "Get the outbound network settings: the proxy URL (never returned), the no-proxy list, the extra trusted certificates, the mirror rules and the upstream fallback toggle.",
-    update:
-      "Change the outbound network settings: proxy, no-proxy list, trusted certificates (public PEM only), ordered mirror rules and the upstream fallback toggle. A rule or certificate list is replaced as a whole; an empty proxy URL keeps the stored value. Check a change with the download test first.",
+    get: {
+      title: "Get outbound network settings",
+      description:
+        "Get the outbound network settings: the proxy URL (never returned), the no-proxy list, the extra trusted certificates, the mirror rules and the upstream fallback toggle.",
+    },
+    update: {
+      title: "Update outbound network settings",
+      description:
+        "Change the outbound network settings: proxy, no-proxy list, trusted certificates (public PEM only), ordered mirror rules and the upstream fallback toggle. A rule or certificate list is replaced as a whole; an empty proxy URL keeps the stored value. Check a change with the download test first.",
+    },
   },
 });

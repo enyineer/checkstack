@@ -156,7 +156,7 @@ describe("defineSettings", () => {
       schema,
       default: { enabled: false, retentionDays: 30 },
       access: demoAccess,
-      ai: { get: "Get the demo settings.", update: "Change the demo settings." },
+      ai: { get: { title: "Get settings", description: "Get the demo settings." }, update: { title: "Update settings", description: "Change the demo settings." } },
     });
     expect(exposed.names).toEqual({
       get: "getExposedSettingsSettings",

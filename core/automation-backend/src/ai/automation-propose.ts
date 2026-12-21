@@ -137,6 +137,7 @@ export function createAutomationProposeTool(): RegisteredAiTool<
 
   return {
     name: automationAiTools.propose.name,
+    title: "Propose an automation",
     description:
       "Create an automation from a drafted definition (triggers, conditions, actions). The draft is validated first and an invalid one is rejected with the reasons. Use this to turn a natural-language automation request into a concrete, validated automation.",
     effect: "mutate",

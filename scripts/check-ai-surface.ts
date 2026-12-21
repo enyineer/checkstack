@@ -35,6 +35,7 @@
 
 import { Glob } from "bun";
 import { toInputJsonSchema, toJsonSchema } from "../core/common/src/schema-utils.ts";
+import { resolveText } from "../core/common/src/text.ts";
 import {
   isSettingsPageDescriptor,
   type PluginMetadata,
@@ -138,6 +139,7 @@ import {
   checkInstructionsLength,
   checkSchemaDescriptions,
   checkToolSchemas,
+  checkToolTitles,
   checkToolNameStability,
   buildToolNameSnapshot,
   ToolNameSnapshotSchema,
@@ -452,10 +454,16 @@ function promptSectionTexts({
   }));
 }
 
-async function main(): Promise<void> {
-  const problems: SurfaceProblem[] = [];
-
-  // 1. Real tool set: hand-authored first, then the contract projection.
+/**
+ * The REAL tool set the platform serves: every hand-authored tool, then the
+ * contract projection. Shared with the display-name guard
+ * (`scripts/display-name-required.test.ts`).
+ */
+export async function buildRealToolSet({
+  problems,
+}: {
+  problems: SurfaceProblem[];
+}) {
   const registry = createAiToolRegistry();
   const guidance = createGuidanceRegistry({
     resolveName: (name) => registry.resolveName(name),
@@ -475,6 +483,15 @@ async function main(): Promise<void> {
   });
   const report = sync.sync();
   problems.push(...problemsFromSyncReport({ report }));
+  return { registry, guidance, contracts, handAuthoredCount, report };
+}
+
+async function main(): Promise<void> {
+  const problems: SurfaceProblem[] = [];
+
+  // 1. Real tool set: hand-authored first, then the contract projection.
+  const { registry, guidance, contracts, handAuthoredCount, report } =
+    await buildRealToolSet({ problems });
 
   const tools = registry.getTools();
   const toolNames = new Set(tools.map((tool) => tool.name));
@@ -510,6 +527,12 @@ async function main(): Promise<void> {
     ...settingsProblems,
     ...checkSettingsAiTools({ pages: settingsPages, resolveName }),
     ...checkProviderSafeNames({ names: tools.map((tool) => tool.name) }),
+    ...checkToolTitles({
+      tools: tools.map((tool) => ({
+        name: tool.name,
+        title: resolveText(tool.title),
+      })),
+    }),
     ...checkAliases({ aliases: registry.listAliases(), toolNames }),
     ...checkReservedNames({
       names: [
@@ -684,4 +707,6 @@ function problemsFromGuidance(
   );
 }
 
-await main();
+if (import.meta.main) {
+  await main();
+}
