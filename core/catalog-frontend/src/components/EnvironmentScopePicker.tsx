@@ -98,7 +98,7 @@ export function EnvironmentScopePicker() {
           />
           <span className="hidden truncate sm:inline">{label}</span>
           <ChevronDown
-            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+            className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground sm:block"
             aria-hidden
           />
         </button>

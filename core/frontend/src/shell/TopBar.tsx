@@ -140,7 +140,10 @@ export function TopBar({
       <div className="min-w-0 max-w-md flex-1">
         <ExtensionSlot slot={TopBarSearchSlot} />
       </div>
-      <div className="ml-auto flex items-center gap-2">
+      {/* min-w-0 + the pickers' compact phone form (no chevron, bounded label)
+          keep this cluster inside the bar at 375px even with every picker
+          present; the search slot beside it yields first. */}
+      <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
         {showFreshness && <FreshnessMarker className="hidden lg:inline-flex" />}
         {scope.environment && <ExtensionSlot slot={TopBarScopeSlot} />}
         {scope.time && <TimeRangeControl />}

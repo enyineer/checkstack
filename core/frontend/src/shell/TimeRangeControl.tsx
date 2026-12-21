@@ -41,8 +41,13 @@ export function TimeRangeControl(): React.ReactElement {
           )}
         >
           <Clock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-          <span className="numeric max-w-[10rem] truncate">{label}</span>
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          <span className="numeric max-w-[6rem] truncate sm:max-w-[10rem]">
+            {label}
+          </span>
+          <ChevronDown
+            className="hidden h-3.5 w-3.5 text-muted-foreground sm:block"
+            aria-hidden
+          />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-2">
