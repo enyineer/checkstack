@@ -46,7 +46,7 @@ const STATE_SIGNAL: Record<
   { tone: SystemSignal["tone"]; label: string } | undefined
 > = {
   anomaly: { tone: "warn", label: "Anomaly detected" },
-  suspicious: { tone: "info", label: "Suspicious behaviour" },
+  suspicious: { tone: "info", label: "Suspicious behavior" },
   recovered: undefined,
 };
 

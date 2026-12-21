@@ -316,7 +316,7 @@ export async function reconcileHealthCheckJobs(props: {
     }
     for (const jobId of plan.toCancel) {
       await queue.cancelRecurring({ jobId });
-      logger.debug(`Reconcile: cancelled orphaned job ${jobId}`);
+      logger.debug(`Reconcile: canceled orphaned job ${jobId}`);
       // A slice that no longer runs (assignment removed, environment left the
       // system or the assignment) never reports again, so its problem would
       // stay open forever.
@@ -336,7 +336,7 @@ export async function reconcileHealthCheckJobs(props: {
     logger.debug(
       `Reconcile${systemId ? ` [system ${systemId}]` : ""}: ` +
         `${plan.toSchedule.length} scheduled, ${plan.toReschedule.length} rescheduled, ` +
-        `${plan.toCancel.length} cancelled (${desired.length} desired)`,
+        `${plan.toCancel.length} canceled (${desired.length} desired)`,
     );
   };
 

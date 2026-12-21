@@ -11,7 +11,7 @@ export const QueueCapabilitiesSchema = z.object({
     .boolean()
     .describe("Jobs are shared by every replica. False means one instance only."),
   persistent: z.boolean().describe("Pending jobs survive a restart."),
-  recurring: z.boolean().describe("Interval and cron schedules are honoured."),
+  recurring: z.boolean().describe("Interval and cron schedules are honored."),
   delay: z.boolean().describe("A start delay holds a job back."),
   priority: z.boolean().describe("Job priority orders processing."),
 });

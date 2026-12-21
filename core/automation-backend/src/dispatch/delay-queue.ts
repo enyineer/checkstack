@@ -42,7 +42,7 @@ export function createDelayQueueWorker(
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);
       if (!lock) {
         args.logger.debug(
-          `delay-queue: wait lock ${waitLockId} no longer exists (run cancelled or already resumed)`,
+          `delay-queue: wait lock ${waitLockId} no longer exists (run canceled or already resumed)`,
         );
         return;
       }

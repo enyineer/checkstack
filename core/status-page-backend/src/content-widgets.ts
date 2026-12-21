@@ -84,7 +84,7 @@ export function registerContentWidgets(registry: WidgetTypeRegistry): void {
     staticWidget({
       id: "links",
       label: "Links",
-      description: "A list of labelled links.",
+      description: "A list of labeled links.",
       example: {
         links: [
           { label: "Support", url: "https://example.com/support" },

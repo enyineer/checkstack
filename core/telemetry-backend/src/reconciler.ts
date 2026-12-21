@@ -162,7 +162,7 @@ export function createPullReconciler({
       ownsJobId: (jobId) => jobId.startsWith(PULL_JOB_PREFIX),
     });
     logger.debug(
-      `telemetry: pull reconcile - ${desired.length} desired, ${cancelled.length} cancelled`,
+      `telemetry: pull reconcile - ${desired.length} desired, ${cancelled.length} canceled`,
     );
   }
 

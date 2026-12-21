@@ -181,7 +181,7 @@ export function outcomeFromProcess({
     stderr: result.stderr,
   };
   if (aborted) {
-    return { ...base, reason: "aborted", message: "The check was cancelled." };
+    return { ...base, reason: "aborted", message: "The check was canceled." };
   }
   if (result.timedOut) {
     return {

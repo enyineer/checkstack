@@ -57,7 +57,7 @@ export const maintenanceHooks = {
     version: 1,
     outbox: true,
     description:
-      "A maintenance window ended: its scheduled end, or it was closed or cancelled while running.",
+      "A maintenance window ended: its scheduled end, or it was closed or canceled while running.",
     payload: MaintenanceWindowEndedPayloadSchema,
   }),
 } as const;

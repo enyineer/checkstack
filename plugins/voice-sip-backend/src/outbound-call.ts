@@ -399,7 +399,7 @@ export async function dial({
   signal,
 }: DialArgs): Promise<DialResult> {
   if (signal?.aborted)
-    return { kind: "failed", detail: "Call cancelled before dialing" };
+    return { kind: "failed", detail: "Call canceled before dialing" };
   let lease: EndpointLease;
   try {
     lease = await pool.acquire({ config });

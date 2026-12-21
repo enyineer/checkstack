@@ -84,7 +84,7 @@ export function dragAnnouncement({
         : moveAnnouncement({ noun, label, from: index, to: overIndex, count });
     }
     case "cancel": {
-      return `Move cancelled. ${who} is back at position ${index + 1} of ${count}.`;
+      return `Move canceled. ${who} is back at position ${index + 1} of ${count}.`;
     }
   }
 }

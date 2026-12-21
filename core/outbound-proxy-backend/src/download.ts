@@ -550,7 +550,7 @@ export class CredentialError extends Error {}
 function aborted(): ClassifiedError {
   return {
     kind: "aborted",
-    message: "The download was cancelled.",
+    message: "The download was canceled.",
     retriable: false,
   };
 }

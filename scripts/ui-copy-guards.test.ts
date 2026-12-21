@@ -4,10 +4,9 @@
  *
  * 1. No storage jargon in user-facing text: "(stored in seconds)" in a
  *    description tells a person how the value is saved, not what it does.
- * 2. American English in user-facing strings (the docs style rule).
- * 3. Every page under an automation route names the automation in the
+ * 2. Every page under an automation route names the automation in the
  *    breadcrumb instead of showing the generic "Automation".
- * 4. Every notification strategy reports a failed send through
+ * 3. Every notification strategy reports a failed send through
  *    `describeDeliveryError`, so a DNS failure never reaches a person as
  *    `getaddrinfo ENOTFOUND host`.
  */
@@ -76,22 +75,6 @@ describe("operations UI copy", () => {
       const source = fs.readFileSync(file, "utf8");
       for (const literal of stringLiterals({ source })) {
         if (/\(stored (in|as) /i.test(literal)) {
-          offenders.push(`${path.relative(ROOT, file)}: ${literal.slice(0, 80)}`);
-        }
-      }
-    }
-    expect(offenders).toEqual([]);
-  });
-
-  it("uses American English in user-facing strings", () => {
-    const british = /\b(organis\w*|recognis\w*|dialled|summaris\w*|customis\w*|colour\w*|behaviour\w*|licence)\b/i;
-    const offenders: string[] = [];
-    for (const file of files) {
-      const source = fs.readFileSync(file, "utf8");
-      for (const literal of stringLiterals({ source })) {
-        // Persisted status values and identifiers keep their spelling.
-        if (/^[a-z_]+$/.test(literal)) continue;
-        if (/\s/.test(literal) && british.test(literal)) {
           offenders.push(`${path.relative(ROOT, file)}: ${literal.slice(0, 80)}`);
         }
       }

@@ -77,7 +77,7 @@ export function classifyTransportError({
   if (code === "AbortError" || code === "ABORT_ERR") {
     return {
       kind: "aborted",
-      message: "The download was cancelled.",
+      message: "The download was canceled.",
       retriable: false,
     };
   }

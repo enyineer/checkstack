@@ -48,7 +48,7 @@ export interface StatusPillProps {
    *
    * Reach for `"neutral"` when the row already spends its colour on a more
    * important dimension: an incident's lifecycle is neutral because its
-   * SEVERITY owns the row's hue (see "at most one coloured dimension per row"
+   * SEVERITY owns the row's hue (see "at most one colored dimension per row"
    * above). The neutral variant drops the dot - with no hue to encode, a grey
    * dot adds nothing.
    */

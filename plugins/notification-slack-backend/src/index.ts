@@ -279,7 +279,7 @@ function subjectsMrkdwn({
 /**
  * Build the Slack Block Kit message: a header, the body, key/value fields, the
  * affected list, an image, a context line (severity, source, event time) and a
- * link button, wrapped in a severity-coloured attachment, with a plain
+ * link button, wrapped in a severity-colored attachment, with a plain
  * fallback `text`. Untrusted text is entity-escaped so it can never ping a
  * channel or forge a link, and Slack's block limits are enforced.
  */

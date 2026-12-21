@@ -83,7 +83,7 @@ export function downloadErrorHint({
       return "The download configuration is invalid. Check the mirror rules and the URL.";
     }
     case "aborted": {
-      return "The download was cancelled.";
+      return "The download was canceled.";
     }
     case "http": {
       return "The server answered with an unexpected status.";

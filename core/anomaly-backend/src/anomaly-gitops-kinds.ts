@@ -46,7 +46,7 @@ const healthcheckAnomalyExtensionSchema = AnomalySettingsSchema.extend({
     "Turn anomaly detection for this check on or off (default true).",
   ),
   baselineWindow: AnomalySettingsSchema.shape.baselineWindow.describe(
-    "How far back the baseline of normal behaviour looks, for example 7d (default 7d).",
+    "How far back the baseline of normal behavior looks, for example 7d (default 7d).",
   ),
   notify: AnomalySettingsSchema.shape.notify.describe(
     "Notify the system's followers when an anomaly is confirmed (default true).",

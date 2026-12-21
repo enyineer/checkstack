@@ -396,7 +396,7 @@ export async function createCommand({ argv }: { argv: string[] }) {
       },
     ]);
     if (!confirmed) {
-      console.log("\nCreation cancelled.\n");
+      console.log("\nCreation canceled.\n");
       process.exit(0);
     }
   }

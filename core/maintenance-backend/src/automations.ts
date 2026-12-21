@@ -147,7 +147,7 @@ export const maintenanceWindowEndedTrigger = defineTrigger({
   id: "window_ended",
   label: "Maintenance window ended",
   description:
-    "Fires once when a maintenance window ends: its scheduled end, or it was closed or cancelled while running. `endedEarly` tells the two apart",
+    "Fires once when a maintenance window ends: its scheduled end, or it was closed or canceled while running. `endedEarly` tells the two apart",
   category: "Maintenance",
   icon: "CalendarCheck",
   payloadSchema: windowEndedPayloadSchema,
@@ -395,7 +395,7 @@ export const maintenanceArtifactType = defineArtifactType({
   closesWhen: {
     entity: maintenanceEntity,
     idField: "maintenanceId",
-    description: "when the maintenance window completes, is cancelled or is deleted",
+    description: "when the maintenance window completes, is canceled or is deleted",
     isClosed: (state) =>
       state === null || state.status === "completed" || state.status === "cancelled",
   },

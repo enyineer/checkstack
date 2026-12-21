@@ -1031,7 +1031,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         },
       });
 
-      logger.info(`Cancelled automation run ${input.id}`);
+      logger.info(`Canceled automation run ${input.id}`);
       return { success: true };
     }),
 

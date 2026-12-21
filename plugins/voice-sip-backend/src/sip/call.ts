@@ -293,7 +293,7 @@ export class SipCall {
               kind: "no_answer",
               detail: "No answer within the ring timeout (CANCEL sent)",
             }
-          : { kind: "failed", detail: "Call cancelled" },
+          : { kind: "failed", detail: "Call canceled" },
       );
       return;
     }
@@ -413,7 +413,7 @@ export class SipCall {
         this.finish(
           reason === "no_answer"
             ? { kind: "no_answer", detail: "No answer within the ring timeout" }
-            : { kind: "failed", detail: "Call cancelled" },
+            : { kind: "failed", detail: "Call canceled" },
         ),
       );
       return;
@@ -436,7 +436,7 @@ export class SipCall {
         this.finish(
           reason === "no_answer"
             ? { kind: "no_answer", detail: "No answer within the ring timeout" }
-            : { kind: "failed", detail: "Call cancelled" },
+            : { kind: "failed", detail: "Call canceled" },
         ),
       Math.min(10 * this.options.endpoint.t1Ms, 5000),
     );

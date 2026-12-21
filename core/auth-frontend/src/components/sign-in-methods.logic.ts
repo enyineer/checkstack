@@ -217,7 +217,7 @@ export function describeAuthError({
     return {
       title: failed,
       message:
-        "Authorization was cancelled. Please try again if you wish to sign in.",
+        "Authorization was canceled. Please try again if you wish to sign in.",
       suggestConnect: false,
       linkPending: false,
     };

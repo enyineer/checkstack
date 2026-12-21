@@ -1080,7 +1080,7 @@ export default createBackendPlugin({
         }
         for (const { template, issues } of templateValidation.invalid) {
           logger.error(
-            `❌ Automation template "${template.id}" is INVALID against the current capability registries (interface drift?). It will be withheld from the catalogue. Issues: ${issues
+            `❌ Automation template "${template.id}" is INVALID against the current capability registries (interface drift?). It will be withheld from the catalog. Issues: ${issues
               .map((i) => `${i.path.join(".")}: ${i.message}`)
               .join("; ")}`,
           );

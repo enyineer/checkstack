@@ -339,7 +339,7 @@ async function cancelStaleDwells(
       if (currentStatus !== dwell.armedStatus) {
         await args.deps.dwellStore.delete(dwell.id);
         args.deps.logger.debug(
-          `Cancelled dwell ${dwell.id} (${automation.id}/${triggerId}): system ${args.contextKey} left status "${dwell.armedStatus}" (now "${currentStatus}")`,
+          `Canceled dwell ${dwell.id} (${automation.id}/${triggerId}): system ${args.contextKey} left status "${dwell.armedStatus}" (now "${currentStatus}")`,
         );
       }
     }
@@ -823,7 +823,7 @@ async function respectConcurrencyModeInner(
       );
       if (cancelled.length > 0) {
         args.deps.logger.debug(
-          `Restart mode: cancelled ${cancelled.length} prior run(s) for ${args.automationId}`,
+          `Restart mode: canceled ${cancelled.length} prior run(s) for ${args.automationId}`,
         );
       }
       break;

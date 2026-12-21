@@ -260,7 +260,7 @@ const systemHealthcheckExtensionSchema = z
        */
       notificationPolicy: NotificationPolicySchema.partial()
         .optional()
-        .describe("Notification behaviour for this assignment only; omitted fields use the platform default. Omit the whole block to follow the check's assignmentDefaults."),
+        .describe("Notification behavior for this assignment only; omitted fields use the platform default. Omit the whole block to follow the check's assignmentDefaults."),
     }),
   )
   .optional();
