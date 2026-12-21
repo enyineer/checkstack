@@ -79,15 +79,25 @@ export interface PageOptions {
   theme?: "dark" | "light";
   /** A phone: touch, mobile user agent and a mobile-sized layout. */
   mobile?: boolean;
+  /** Pixel ratio (default {@link DEVICE_SCALE_FACTOR}). */
+  deviceScaleFactor?: number;
+  /** Sign in as someone else than the seeded admin. */
+  credentials?: { email: string; password: string };
 }
 
 export async function openAuthenticatedPage(
   browser: Browser,
-  { viewport = VIEWPORT, theme = "dark", mobile = false }: PageOptions = {},
+  {
+    viewport = VIEWPORT,
+    theme = "dark",
+    mobile = false,
+    deviceScaleFactor = DEVICE_SCALE_FACTOR,
+    credentials = ADMIN,
+  }: PageOptions = {},
 ): Promise<Page> {
   const context = await browser.newContext({
     viewport,
-    deviceScaleFactor: DEVICE_SCALE_FACTOR,
+    deviceScaleFactor,
     isMobile: mobile,
     hasTouch: mobile,
     colorScheme: theme,
@@ -111,8 +121,8 @@ export async function openAuthenticatedPage(
 
   const page = await context.newPage();
   await page.goto("/auth/login");
-  await page.locator("#email").fill(ADMIN.email);
-  await page.locator("#password").fill(ADMIN.password);
+  await page.locator("#email").fill(credentials.email);
+  await page.locator("#password").fill(credentials.password);
   await page.locator("button[type=submit]").first().click();
   // Onboarding/login lands on the app shell; wait until we've left auth routes.
   await page.waitForURL((url) => !url.pathname.startsWith("/auth/"), {

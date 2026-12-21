@@ -9,6 +9,8 @@ import { captureRelease } from "./capture/release-capture.ts";
 import { convertPngsToWebp } from "./capture/webp.ts";
 import { OUT_DIR, REPO_ROOT } from "./config.ts";
 import { seed } from "./seed/index.ts";
+import { seedQa } from "./seed/qa.ts";
+import { captureQa } from "./capture/qa-capture.ts";
 
 /**
  * End-to-end screenshot pipeline:
@@ -82,14 +84,21 @@ async function main(): Promise<void> {
 
     console.log("Seeding demo world...");
     const onlyRelease = process.env.SHOTS_SET === "release";
-    const seeded = await seed({ databaseUrl, release: onlyRelease });
+    // SHOTS_SET=qa: the full pre-release visual QA inventory (see qa/).
+    const qaSet = process.env.SHOTS_SET === "qa";
+    const seeded = await seed({ databaseUrl, release: onlyRelease || qaSet });
     const { refs, satellite } = seeded;
     upstream = seeded.releaseHandle?.upstream;
 
     // SHOTS_SET=oncall: only the on-call handout shots, which need no satellite.
     const onlyOncall = process.env.SHOTS_SET === "oncall";
 
-    if (onlyRelease) {
+    if (qaSet) {
+      console.log("  qa: extending the demo world...");
+      await seedQa({ databaseUrl });
+    }
+
+    if (onlyRelease || qaSet) {
       // The release shots show the satellites page online: connect the agent.
       satelliteAgent = await bootSatellite({ credentials: satellite });
       await Bun.sleep(25_000);
@@ -102,6 +111,12 @@ async function main(): Promise<void> {
       await writeFile(HOLD_FILE, JSON.stringify({ databaseUrl }));
       console.log(`Seeded and holding at ${HOLD_FILE}; stop with SIGTERM.`);
       await untilStopped();
+      return;
+    }
+
+    if (qaSet) {
+      console.log("Capturing the QA inventory...");
+      await captureQa({ databaseUrl });
       return;
     }
 
