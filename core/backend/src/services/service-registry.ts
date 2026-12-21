@@ -1,7 +1,7 @@
 import { ServiceRef } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
+import type { PluginIdentity } from "@checkstack/common";
 
-type ServiceFactory<T> = (metadata: PluginMetadata) => T | Promise<T>;
+type ServiceFactory<T> = (metadata: PluginIdentity) => T | Promise<T>;
 
 export class ServiceRegistry {
   private services = new Map<string, unknown>();
@@ -45,7 +45,7 @@ export class ServiceRegistry {
     return this.factories.has(ref.id) || this.services.has(ref.id);
   }
 
-  async get<T>(ref: ServiceRef<T>, metadata: PluginMetadata): Promise<T> {
+  async get<T>(ref: ServiceRef<T>, metadata: PluginIdentity): Promise<T> {
     if (ref.scope === "host" && this.hostServiceDenied.has(metadata.pluginId)) {
       throw new Error(
         `Service '${ref.id}' is a host service and is not available to the runtime-installed plugin '${metadata.pluginId}'`,

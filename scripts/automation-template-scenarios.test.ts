@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "../core/common/src/plugin-metadata.ts";
 /**
  * END-TO-END SCENARIOS for the automation templates built on outcome
  * triggers and conditions.
@@ -368,7 +369,7 @@ function standInActions({
     return {
       pluginId,
       artifactType,
-      action: defineAction({
+      action: defineAction({ category: "Test",
         id,
         label: id,
         config: looseConfig,
@@ -392,7 +393,7 @@ function standInActions({
   const createIncident = {
     pluginId: "incident",
     artifactType: incidentArtifactType,
-    action: defineAction({
+    action: defineAction({ category: "Test",
       id: "create",
       label: "create",
       config: looseConfig,
@@ -516,7 +517,7 @@ function scenario(template: AutomationTemplateInput) {
 
   const outcomeRegistry = createOutcomeRegistry();
   for (const { pluginId, specs } of realOutcomes(world)) {
-    for (const spec of specs) outcomeRegistry.register(spec, { pluginId });
+    for (const spec of specs) outcomeRegistry.register(spec, testPluginMetadata({ pluginId }));
   }
   const triggers = createTriggerRegistry();
   const changeDerivers = createChangeDeriverRegistry();
@@ -530,7 +531,7 @@ function scenario(template: AutomationTemplateInput) {
   // What each plugin's `defineEntity` registers: its triggers, their
   // validated payload builders and the kind's domain payload mapper.
   for (const trigger of maintenanceTriggers) {
-    triggers.register(toTriggerDefinition(trigger), { pluginId: "maintenance" });
+    triggers.register(toTriggerDefinition(trigger), testPluginMetadata({ pluginId: "maintenance" }));
   }
   changeDerivers.register(
     entityChangeRegistration({
@@ -562,9 +563,9 @@ function scenario(template: AutomationTemplateInput) {
   const actions = createActionRegistry();
   const artifactTypes = createArtifactTypeRegistry();
   for (const { pluginId, action, artifactType } of standInActions({ calls, answers })) {
-    actions.register(action, { pluginId });
+    actions.register(action, testPluginMetadata({ pluginId }));
     // Register what each stand-in produces, like the real plugin does.
-    if (artifactType) artifactTypes.register(artifactType, { pluginId });
+    if (artifactType) artifactTypes.register(artifactType, testPluginMetadata({ pluginId }));
   }
 
   const harness = makeDispatchDeps({

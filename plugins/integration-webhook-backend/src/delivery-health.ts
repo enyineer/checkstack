@@ -3,10 +3,17 @@ import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { redactSecretsInText } from "@checkstack/automation-backend-api";
 import type { ProblemKindHandle } from "@checkstack/problems-backend-api";
-import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-common";
+import { countLabel, toStoredText } from "@checkstack/common";
+import { automationRunStoryLink } from "@checkstack/automation-common";
+import type {
+  ProblemEvidenceOf,
+  ProblemKeyOf,
+  ProblemStoryInput,
+} from "@checkstack/problems-common";
 import {
   WEBHOOK_FAILURE_THRESHOLD,
   webhookEndpointOf,
+  webhookProblemMessages,
   type webhookDeliveryProblem,
 } from "@checkstack/integration-webhook-common";
 import * as schema from "./schema";
@@ -143,6 +150,89 @@ export function evidenceError({
     : redacted;
 }
 
+/** Stable ids of the "Webhook deliveries failing" story. */
+export const WEBHOOK_STORY_GROUP_ID = "deliveries";
+
+/** What the receiver answered, in words (the raw status stays in the evidence). */
+export function describeLastResponse({ status }: { status: number | null }): string {
+  if (status === null) return "No response (timeout or connection error)";
+  if (status >= 500) return `HTTP ${status} (the receiver had an error)`;
+  if (status >= 400) return `HTTP ${status} (the receiver rejected the request)`;
+  return `HTTP ${status}`;
+}
+
+/**
+ * The plain-language story of a failing endpoint: the endpoint and the streak
+ * in the headline, one finding (the endpoint) with the last response and error,
+ * and a link to the last failed run.
+ */
+export function buildWebhookDeliveryStory({
+  endpoint,
+  failing,
+  consecutiveFailures,
+  lastStatus,
+  lastError,
+  automationId,
+  runId,
+}: {
+  endpoint: string;
+  failing: boolean;
+  consecutiveFailures: number;
+  lastStatus: number | null;
+  lastError: string | null;
+  automationId: string | null;
+  runId: string | null;
+}): ProblemStoryInput {
+  const m = webhookProblemMessages;
+  const quoted = `'${endpoint}'`;
+  return {
+    headline: failing
+      ? toStoredText({
+          ref: m.headline,
+          params: { endpoint: quoted, times: countLabel({ count: consecutiveFailures, singular: "time" }) },
+        })
+      : toStoredText({ ref: m.headlineRecovered, params: { endpoint: quoted } }),
+    findings: [
+      {
+        id: WEBHOOK_STORY_GROUP_ID,
+        symptom: toStoredText({ ref: failing ? m.symptom : m.symptomRecovered }),
+        items: [
+          {
+            id: endpoint,
+            label: toStoredText({ ref: m.itemEndpoint, params: { endpoint } }),
+            context: toStoredText({ ref: m.itemContext }),
+            state: failing ? "failing" : "ok",
+            facts: failing
+              ? [
+                  {
+                    field: toStoredText({ ref: m.factFailedInARow }),
+                    value: String(consecutiveFailures),
+                  },
+                  {
+                    field: toStoredText({ ref: m.factLastResponse }),
+                    value: describeLastResponse({ status: lastStatus }),
+                  },
+                  ...(lastError
+                    ? [
+                        {
+                          field: toStoredText({ ref: m.factLastError }),
+                          value: lastError.slice(0, 200),
+                        },
+                      ]
+                    : []),
+                ]
+              : [],
+          },
+        ],
+      },
+    ],
+    links:
+      automationId && runId
+        ? [{ ...automationRunStoryLink({ automationId, runId, role: "primary" }), label: toStoredText({ ref: m.linkOpenRun }) }]
+        : [],
+  };
+}
+
 /**
  * Turns delivery outcomes into "Webhook deliveries failing" reports: `bad`
  * from the {@link WEBHOOK_FAILURE_THRESHOLD}th failure in a row on (and for
@@ -195,6 +285,15 @@ export function createDeliveryHealthTracker({
               automationId,
               runId,
             },
+            story: buildWebhookDeliveryStory({
+              endpoint,
+              failing: false,
+              consecutiveFailures: 0,
+              lastStatus: outcome.status,
+              lastError: null,
+              automationId,
+              runId,
+            }),
             observedAt: at,
           });
           return;
@@ -226,6 +325,15 @@ export function createDeliveryHealthTracker({
             automationId,
             runId,
           },
+          story: buildWebhookDeliveryStory({
+            endpoint,
+            failing: true,
+            consecutiveFailures,
+            lastStatus: outcome.status,
+            lastError: error,
+            automationId,
+            runId,
+          }),
           observedAt: at,
         });
       } catch (error) {

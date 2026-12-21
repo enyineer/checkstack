@@ -176,13 +176,17 @@ export function describeTarget({
   target,
   capabilityTitle,
   objectName,
+  objectTypeLabel,
 }: {
   target: ExplainTarget;
   capabilityTitle?: string;
   objectName?: string;
+  /** The resource type's display name ("System"); never its qualified id. */
+  objectTypeLabel?: string;
 }): string {
   if ("capabilityId" in target) {
-    return `Hold the capability "${capabilityTitle ?? target.capabilityId}"`;
+    // Never the capability id: a neutral phrase when the title is not known.
+    return capabilityTitle ? `Hold the capability "${capabilityTitle}"` : "Hold this capability";
   }
   if ("procedure" in target) return `Call ${target.procedure}`;
   const verb: Record<CheckerAction, string> = {
@@ -191,7 +195,8 @@ export function describeTarget({
     manage: "Change",
     share: "Share",
   };
-  return `${verb[target.action]} ${objectName ?? target.objectId} (${target.objectType})`;
+  const what = objectName ?? "this resource";
+  return `${verb[target.action]} ${what}${objectTypeLabel ? ` (${objectTypeLabel})` : ""}`;
 }
 
 /**

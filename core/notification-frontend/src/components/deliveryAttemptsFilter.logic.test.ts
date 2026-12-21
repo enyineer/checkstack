@@ -62,7 +62,7 @@ describe("buildChannelNameLookup", () => {
   it("maps a qualified id to its display name", () => {
     expect(lookup("notification-smtp.smtp")).toBe("Email (SMTP)");
   });
-  it("falls back to the raw id for an unknown strategy", () => {
-    expect(lookup("notification-gone.gone")).toBe("notification-gone.gone");
+  it("says Unknown channel, never the raw id, for an unknown strategy", () => {
+    expect(lookup("notification-gone.gone")).toBe("Unknown channel");
   });
 });

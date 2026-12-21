@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   createFrontendPlugin,
@@ -18,7 +19,7 @@ const ActionSlot = createSlot<undefined, { run: () => void }>("test.actions");
 describe("branded extensions", () => {
   it("rejects a raw literal in FrontendPlugin.extensions", () => {
     createFrontendPlugin({
-      metadata: { pluginId: "raw" },
+      metadata: testPluginMetadata({ pluginId: "raw" }),
       extensions: [
         // @ts-expect-error - only createSlotExtension / define* output compiles
         { id: "raw.thing", slot: ShellHeadlessSlot, component: Noop },
@@ -96,7 +97,7 @@ describe("extensionScope", () => {
       metadata: { run: () => {} },
     });
     const headless = scope.headless({ id: "mention-registrar", component: Noop });
-    const widget = scope.dashboardWidget({ id: "upcoming", component: Noop });
+    const widget = scope.dashboardWidget({ id: "upcoming", title: "Upcoming", component: Noop });
     expect([slotExt, metaExt, headless, widget].map((e) => e.id)).toEqual([
       "incident.system-tab.incidents",
       "incident.system-action.declare",
@@ -125,7 +126,7 @@ describe("createFrontendPlugin", () => {
 
   it("keeps `apis` optional and carries no field for specific platform plugins", () => {
     const plugin = createFrontendPlugin({
-      metadata: { pluginId: "demo" },
+      metadata: testPluginMetadata({ pluginId: "demo" }),
       extensions: [defineHeadless({ id: "demo.sync", component: Noop })],
     });
     expect(plugin.apis).toBeUndefined();
@@ -133,7 +134,7 @@ describe("createFrontendPlugin", () => {
   });
 
   it("returns the plugin as declared", () => {
-    const plugin = createFrontendPlugin({ metadata: { pluginId: "plain" } });
+    const plugin = createFrontendPlugin({ metadata: testPluginMetadata({ pluginId: "plain" }) });
     expect(plugin.extensions).toBeUndefined();
   });
 
@@ -142,7 +143,7 @@ describe("createFrontendPlugin", () => {
     expect(getMentionProvider({ type: "demo.thing" })).toBeUndefined();
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "demo" },
+        metadata: testPluginMetadata({ pluginId: "demo" }),
         mentions: [{ type: "demo.thing", displayName: "Things", toRoute }],
       }),
     );

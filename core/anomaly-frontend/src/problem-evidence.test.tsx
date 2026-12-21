@@ -21,6 +21,16 @@ describe("metricAnomalyEvidence", () => {
     expect(text).toContain("+42.25");
   });
 
+  it("names the metric in words, never by its collector path", () => {
+    const { text } = renderProblemEvidence({
+      renderer: metricAnomalyEvidence,
+      evidence: {"systemName": "Payments API", "fieldPath": "collectors.healthcheck-http.request.responseTimeMs", "anomalyKind": "spike", "observedValue": "812", "baselineMean": 120.5, "projectedChange": null, "startedAt": "2026-03-01T12:00:00.000Z"},
+    });
+    expect(text).toContain("Response time");
+    expect(text).not.toContain("collectors.");
+    expect(text).not.toContain("healthcheck-http");
+  });
+
   it("renders the optional and nullable fields' fallbacks", () => {
     const { text, empty } = renderProblemEvidence({
       renderer: metricAnomalyEvidence,

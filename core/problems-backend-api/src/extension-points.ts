@@ -9,6 +9,8 @@ import type {
   ProblemMessage,
   ProblemSeverity,
   ProblemState,
+  ProblemStory,
+  ProblemStoryInput,
   ProblemSummary,
 } from "@checkstack/problems-common";
 
@@ -34,6 +36,12 @@ export interface ProblemSnapshot<
   evidenceAtOpen: TEvidence;
   evidenceLatest: TEvidence;
   evidenceAtClose: TEvidence | null;
+  /**
+   * The plain-language story to show now (the newest while open, the closing
+   * one afterwards; a default built from title and summary when the kind sends
+   * none), with the platform's `trend`. Use its `headline` in notifications.
+   */
+  story: ProblemStory;
   /** The permalink page path (`/problems/<id>`). */
   href: string;
 }
@@ -72,13 +80,11 @@ export interface ProblemKindRegistration<
   notify?: (context: ProblemNotifyContext<TKey, TEvidence>) => Promise<void>;
 }
 
-export interface ProblemReportInput<
+interface ProblemReportBase<
   TKey extends ProblemKey,
   TEvidence extends ProblemEvidence,
 > {
   key: TKey;
-  /** `bad`: the trouble is present. `clear`: it is gone (edge kinds). */
-  condition: "bad" | "clear";
   severity: ProblemSeverity;
   title: string;
   summary?: string;
@@ -101,6 +107,42 @@ export interface ProblemReportInput<
    */
   alreadyOngoing?: boolean;
 }
+
+/**
+ * The trouble is present. The `story` is REQUIRED: the plain-language
+ * headline, the grouped findings (stable ids) and the links, written by the
+ * owning kind at report time. The platform validates and size-caps it, stores
+ * it at open, as latest and at close, and computes the trend. Build texts with
+ * `defineMessages` + `toStoredText`.
+ */
+export interface ProblemBadReportInput<
+  TKey extends ProblemKey,
+  TEvidence extends ProblemEvidence,
+> extends ProblemReportBase<TKey, TEvidence> {
+  condition: "bad";
+  story: ProblemStoryInput;
+}
+
+/**
+ * The trouble is gone (edge kinds). A `clear` may omit the story: the platform
+ * then keeps the latest story the problem already has, and freezes exactly
+ * that as the story at close. Send one only when the closing state reads
+ * differently from the last bad report (for example "the last failed step").
+ */
+export interface ProblemClearReportInput<
+  TKey extends ProblemKey,
+  TEvidence extends ProblemEvidence,
+> extends ProblemReportBase<TKey, TEvidence> {
+  condition: "clear";
+  story?: ProblemStoryInput;
+}
+
+export type ProblemReportInput<
+  TKey extends ProblemKey,
+  TEvidence extends ProblemEvidence,
+> =
+  | ProblemBadReportInput<TKey, TEvidence>
+  | ProblemClearReportInput<TKey, TEvidence>;
 
 export interface ProblemReportResult {
   /** The problem the report applied to, or null (a clear with nothing open). */
@@ -194,7 +236,7 @@ export interface ProblemMuteSource {
    * "maintenance window" or "incident". The problem timeline reads
    * `Opened while silenced by the maintenance window "DB upgrade"`.
    */
-  noun?: Text;
+  noun: Text;
   /**
    * The mute covering a problem right now (by its system/environment), or
    * null. Read it from shared storage: the platform asks again on any pod

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { SignalServiceImpl } from "../src/signal-service-impl";
 import { SIGNAL_BROADCAST_HOOK, SIGNAL_USER_HOOK } from "../src/hooks";
@@ -6,17 +7,17 @@ import { z } from "zod";
 import type { EventBus, Logger } from "@checkstack/backend-api";
 
 // Test signals
-const testPluginMetadata = { pluginId: "test" };
+const fixturePlugin = testPluginMetadata({ pluginId: "test" });
 
 const TEST_BROADCAST_SIGNAL = createSignal({
-  pluginMetadata: testPluginMetadata,
+  pluginMetadata: fixturePlugin,
   event: "broadcast",
   scope: "plugin",
   payloadSchema: z.object({ message: z.string() }),
 });
 
 const TEST_USER_SIGNAL = createSignal({
-  pluginMetadata: testPluginMetadata,
+  pluginMetadata: fixturePlugin,
   event: "user",
   scope: "plugin",
   payloadSchema: z.object({ notification: z.string(), count: z.number() }),
@@ -267,7 +268,7 @@ describe("resilience: a signal failure never fails the caller's committed write"
         signal: TEST_USER_SIGNAL,
         userIds: ["u1"],
         payload: { notification: "n", count: 1 },
-        pluginMetadata: testPluginMetadata,
+        pluginMetadata: fixturePlugin,
         accessRule: { qualifiedId: "test.thing.read" },
       }),
     ).resolves.toBeUndefined();

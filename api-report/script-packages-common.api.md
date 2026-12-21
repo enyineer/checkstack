@@ -360,6 +360,11 @@ function sandboxPolicyToFormValue(policy: SandboxPolicy): SandboxPolicyFormValue
 const scriptPackageAdvisoryCollapseKey: (entityIds_0: string, ...entityIds: string[]) => string
 ```
 
+### scriptPackageProblemMessages
+```ts
+const scriptPackageProblemMessages: { readonly headline: MessageRef; readonly headlineNoTitle: MessageRef; readonly headlineResolved: MessageRef; readonly headlineResolvedNoTitle: MessageRef; readonly symptom: MessageRef; readonly symptomResolved: MessageRef; readonly itemAdvisory: MessageRef; readonly context: MessageRef; readonly factSeverity: MessageRef; readonly factInstalledVersion: MessageRef; readonly factAffectedVersions: MessageRef; readonly factScore: MessageRef; readonly linkPackage: MessageRef; readonly linkOpenPackages: MessageRef; }
+```
+
 ### scriptPackageVulnerabilityAlertType
 ```ts
 const scriptPackageVulnerabilityAlertType: AlertType<NotificationTarget<ScriptPackagesFollowResource, `${string}.packages`>>

@@ -139,7 +139,7 @@ export const QueryChain: React.FC<ChainProps> = (props) => {
           ...results,
           failedEntry({
             refId: query.refId,
-            message: `Data source "${query.dataSourceId}" is not installed`,
+            message: "The plugin that provides this data source is not installed",
           }),
         ]}
       />

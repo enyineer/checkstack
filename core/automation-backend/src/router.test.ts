@@ -32,7 +32,7 @@ import {
   type CreateAutomationInput,
   type UpdateAutomationInput,
 } from "@checkstack/automation-common";
-import { entityKind } from "@checkstack/common";
+import { entityKind, testPluginMetadata } from "@checkstack/common";
 
 import {
   createActionRegistry,
@@ -61,7 +61,7 @@ import { defineAction, defineTrigger } from "@checkstack/automation-backend-api"
 
 // ─── Test plugin metadata ────────────────────────────────────────────────
 
-const testPlugin = { pluginId: "test" } as const;
+const testPlugin = testPluginMetadata({ pluginId: "test" });
 
 // ─── Sample fixtures ─────────────────────────────────────────────────────
 
@@ -959,7 +959,7 @@ describe("Automation Router", () => {
     const asUser = (accessRules: string[]) =>
       createMockRpcContext({
         user: { type: "user", id: "u-1", accessRules },
-        pluginMetadata: { pluginId: "automation" },
+        pluginMetadata: testPluginMetadata({ pluginId: "automation" }),
         auth: {
           check: async ({ hasGlobalAccess }: { hasGlobalAccess: boolean }) => ({
             hasAccess: hasGlobalAccess,
@@ -1528,7 +1528,7 @@ describe("outcome targets", () => {
         anchor: ({ entityId }) => ({ systemIds: [entityId] }),
         instancesFor: async ({ systemIds }) => [...systemIds],
       },
-      { pluginId: "healthcheck" },
+      testPluginMetadata({ pluginId: "healthcheck" }),
     );
     const providers = Object.values(sampleCatalog({ readable }));
     return {

@@ -1,5 +1,5 @@
 import { extensionScope } from "@checkstack/frontend-api";
-import { pluginMetadata } from "@checkstack/anomaly-common";
+import { parseFieldPath, pluginMetadata } from "@checkstack/anomaly-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { metricAnomalyProblem } from "@checkstack/anomaly-common";
 import { FactList, formatDateTime } from "@checkstack/ui";
@@ -14,10 +14,8 @@ export const metricAnomalyEvidence = defineProblemEvidenceRenderer({
     <FactList
       facts={[
         { label: "System", value: evidence.systemName },
-        {
-          label: "Metric",
-          value: <code className="text-xs">{evidence.fieldPath}</code>,
-        },
+        // The metric's human name ("Response time"), never the raw collector path.
+        { label: "Metric", value: parseFieldPath(evidence.fieldPath).label },
         {
           label: "Type",
           value: evidence.anomalyKind === "drift" ? "Trend drift" : "Spike",

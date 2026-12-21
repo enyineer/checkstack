@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import {
   Versioned,
   unregisterAllRegistriesByOwner,
@@ -60,7 +61,7 @@ function registry(): TelemetrySourceRegistry {
         },
       },
     }),
-    { pluginId: "test" },
+    testPluginMetadata({ pluginId: "test" }),
   );
   return reg;
 }
@@ -79,7 +80,7 @@ function capturingSinks() {
       return { accepted: records.length, rejected: 0 };
     },
   };
-  sinks.register(sink, { pluginId: "metricstream" });
+  sinks.register(sink, testPluginMetadata({ pluginId: "metricstream" }));
   return { sinks, writes };
 }
 

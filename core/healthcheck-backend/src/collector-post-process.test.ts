@@ -28,8 +28,8 @@ const registered = {
     resultContract: defineCollectorResult({
       schema: resultSchema,
       assertable: {
-        statusCode: { label: "Status code", kind: "number" },
-        body: { label: "Response body", kind: "json" },
+        statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" },
+        body: { label: "Response body", symptom: "had an unexpected value", kind: "json" },
       },
     }),
   },
@@ -194,7 +194,7 @@ describe("config-derived rules (compileAssertions)", () => {
       result: { schema: derivedSchema },
       resultContract: defineCollectorResult({
         schema: derivedSchema,
-        assertable: { success: { label: "Success", kind: "number" } },
+        assertable: { success: { label: "Success", symptom: "had an unexpected value", kind: "number" } },
       }),
       compileAssertions: ({
         config,

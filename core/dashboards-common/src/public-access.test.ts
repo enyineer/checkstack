@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { defineResource, defineCapabilities } from "@checkstack/common";
+import { defineResource, defineCapabilities, testPluginMetadata } from "@checkstack/common";
 import {
   describePublicAccessGap,
   findPublicAccessGaps,
@@ -13,7 +13,7 @@ const dash = defineResource({ pluginId: "dashboards" }, "dashboard", { label: "D
 const registry = [
   ...Object.values(
     defineCapabilities(
-      { pluginId: "dashboards" },
+      testPluginMetadata({ pluginId: "dashboards" }),
       {
         viewPublished: {
           title: "View public dashboards",
@@ -27,7 +27,7 @@ const registry = [
   ),
   ...Object.values(
     defineCapabilities(
-      { pluginId: "metricstream" },
+      testPluginMetadata({ pluginId: "metricstream" }),
       {
         view: {
           title: "View metric streams",
@@ -40,7 +40,7 @@ const registry = [
   ),
   ...Object.values(
     defineCapabilities(
-      { pluginId: "healthcheck" },
+      testPluginMetadata({ pluginId: "healthcheck" }),
       {
         viewStatus: {
           title: "View health status",

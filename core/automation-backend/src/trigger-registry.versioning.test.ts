@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned, defineHook, migrationChain } from "@checkstack/backend-api";
@@ -5,7 +6,7 @@ import { defineTrigger } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "./trigger-registry";
 import { migrateTriggerPayload } from "./dispatch/trigger-payload-version";
 
-const plugin = { pluginId: "owner" } as const;
+const plugin = testPluginMetadata({ pluginId: "owner" });
 const hook = defineHook({
   id: "owner.thing",
   payload: z.object({ id: z.string() }),
@@ -15,7 +16,7 @@ describe("trigger aliases", () => {
   it("resolves a former qualified id to the current trigger", () => {
     const registry = createTriggerRegistry();
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "moved",
         label: "Moved",
         payloadSchema: z.object({ id: z.string() }),
@@ -35,16 +36,16 @@ describe("trigger aliases", () => {
   it("does not let an alias shadow a trigger registered under that id", () => {
     const registry = createTriggerRegistry();
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "a",
         label: "A",
         payloadSchema: z.object({ id: z.string() }),
         hook,
       }),
-      { pluginId: "automation" },
+      testPluginMetadata({ pluginId: "automation" }),
     );
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "b",
         label: "B",
         payloadSchema: z.object({ id: z.string() }),
@@ -74,7 +75,7 @@ describe("trigger payload versions", () => {
   it("defaults a bare zod payload to version 1 and keeps a Versioned one's version", () => {
     const registry = createTriggerRegistry();
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "plain",
         label: "Plain",
         payloadSchema: z.object({ id: z.string() }),
@@ -83,7 +84,7 @@ describe("trigger payload versions", () => {
       plugin,
     );
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "versioned",
         label: "Versioned",
         payloadSchema: v2,
@@ -101,7 +102,7 @@ describe("trigger payload versions", () => {
   it("migrates a stored payload older than the trigger's version, and only then", async () => {
     const registry = createTriggerRegistry();
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "versioned",
         label: "Versioned",
         payloadSchema: v2,

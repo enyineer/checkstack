@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
@@ -81,7 +82,7 @@ const tokenOf = (def: AutomationDefinition | undefined): unknown =>
 
 function harness() {
   const actionRegistry = createActionRegistry();
-  actionRegistry.register(hookAction, { pluginId: "test" });
+  actionRegistry.register(hookAction, testPluginMetadata({ pluginId: "test" }));
 
   const internalValues = new Map<string, string>();
   const internal: InternalSecretsService = {

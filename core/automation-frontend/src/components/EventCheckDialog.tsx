@@ -20,7 +20,7 @@ import {
   SelectValue,
   Textarea,
   formatDateTime,
-  IdText,
+  DefinitionName,
   FormGrid,
   FormRow,
 } from "@checkstack/ui";
@@ -228,7 +228,7 @@ const MemberCheckPicker: React.FC<{
               <SelectContent>
                 {triggers.map((t) => (
                   <SelectItem key={t.triggerId} value={t.triggerId}>
-                    <IdText value={t.triggerId} />
+                    <DefinitionName namespace="automationTrigger" id={t.event} />
                   </SelectItem>
                 ))}
               </SelectContent>

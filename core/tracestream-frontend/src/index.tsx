@@ -1,4 +1,7 @@
 import { traceErrorSpikeEvidence } from "./problem-evidence";
+import { defineStoryLinkResolver } from "@checkstack/problems-common";
+import { TRACESTREAM_STORY_NAMESPACE } from "@checkstack/tracestream-common";
+import { resolveTraceStreamLinks } from "./story-links";
 import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
@@ -56,6 +59,7 @@ export default createFrontendPlugin({
   extensions: [
     defineTourChapters({ scope: ext, contribution: tracestreamTourContribution }),
     traceErrorSpikeEvidence,
+    defineStoryLinkResolver({ scope: ext, namespace: TRACESTREAM_STORY_NAMESPACE, resolve: resolveTraceStreamLinks }),
     // The tail-sampling policy of the stream settings form.
     ext.slot(FieldRendererSlot, {
       id: "field-renderer.sampling-policy",

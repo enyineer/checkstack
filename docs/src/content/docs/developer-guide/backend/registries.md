@@ -37,7 +37,7 @@ interface RegistryDefinition<TConfig> {
   config: Versioned<TConfig>; // schema, version, migrations
   // optional, additive metadata every registry understands:
   docsUrl?: string;
-  category?: string; // open grouping id, never a closed enum (a strategy adds an optional categoryLabel)
+  category?: string; // open grouping id (a health-check strategy instead declares a required StrategyCategory)
   order?: number; // THE ordering name: ascending, ties by label
   deprecated?: { reason: Text; since?: string; replacedBy?: string };
   stability?: "stable" | "beta" | "experimental";
@@ -175,7 +175,7 @@ env.getExtensionPoint(healthCheckStrategyExtensionPoint).register({
 displayName: resolveText(strategy.label),
 ```
 
-Resolve a `Text` wherever you render, sort, search or interpolate it. The registered `id` is never translated. The same type is used for access resources, rules and capabilities (resolved when you call `defineResource`, `defineAccessRule` and `defineCapabilities`), settings descriptors and tour chapters.
+Resolve a `Text` wherever you render, sort, search or interpolate it. The registered `id` is never translated. The same type is used for access resources, rules and capabilities (resolved when you call `defineResource`, `defineAccessRule` and `defineCapabilities`), settings descriptors and tour chapters. `defineAccessRule` requires the resource `label` (the noun people read, for example "Health check"); `resourceLabelPlural` is optional and defaults to the label plus "s". Automation actions and triggers require a `category`, the group heading their picker shows.
 
 ## Bounds audit at registration
 

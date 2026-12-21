@@ -5,7 +5,7 @@ import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { defineAction, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { dispatchTrigger } from "./engine";
-import { defineAccessRule, definePluginMetadata } from "@checkstack/common";
+import { defineAccessRule, definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
@@ -42,7 +42,7 @@ function makeProbeAction(): {
   const seen: string[] = [];
   return {
     seen,
-    definition: defineAction({
+    definition: defineAction({ category: "Test",
       id: "probe",
       label: "Probe",
       config: new Versioned({ version: 1, schema: z.object({}) }),
@@ -145,8 +145,8 @@ describe("automation runs as its `runAs` service account", () => {
  * the ability to act on any integration.
  */
 const thingManageRule = defineAccessRule(
-  definePluginMetadata({ pluginId: "test" }),
-  { resource: "thing", level: "manage", description: "Manage things" },
+  definePluginMetadata(testPluginMetadata({ pluginId: "test" })),
+  { label: "Thing", resource: "thing", level: "manage", description: "Manage things" },
 );
 
 describe("action requiredAccessRules enforced against runAs", () => {
@@ -158,7 +158,7 @@ describe("action requiredAccessRules enforced against runAs", () => {
     const ran = { value: false };
     return {
       ran,
-      definition: defineAction({
+      definition: defineAction({ category: "Test",
         id: "gated",
         label: "Gated",
         config: new Versioned({ version: 1, schema: z.object({}) }),

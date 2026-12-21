@@ -21,7 +21,7 @@ describe("plugin filter registry", () => {
     const registry = setup();
     registry.contribute({
       owner: { pluginId: "alpha" },
-      definition: { id: "shout", filter: shout },
+      definition: { id: "shout", label: "Test label", filter: shout },
     });
     expect(registry.get("alpha.shout")?.("hi")).toBe("HI!");
     // The unqualified name never resolves: no plugin can squat a global name.
@@ -34,11 +34,11 @@ describe("plugin filter registry", () => {
     const registry = setup();
     registry.contribute({
       owner: { pluginId: "alpha-same" },
-      definition: { id: "shout", filter: shout },
+      definition: { id: "shout", label: "Test label", filter: shout },
     });
     registry.contribute({
       owner: { pluginId: "beta-same" },
-      definition: { id: "shout", filter: () => "beta" },
+      definition: { id: "shout", label: "Test label", filter: () => "beta" },
     });
     expect(registry.get("alpha-same.shout")?.("x")).toBe("X!");
     expect(registry.get("beta-same.shout")?.("x")).toBe("beta");
@@ -48,12 +48,12 @@ describe("plugin filter registry", () => {
     const registry = setup();
     registry.contribute({
       owner: { pluginId: "alpha-dup" },
-      definition: { id: "shout", filter: shout },
+      definition: { id: "shout", label: "Test label", filter: shout },
     });
     expect(() =>
       registry.contribute({
         owner: { pluginId: "alpha-dup" },
-        definition: { id: "shout", filter: shout },
+        definition: { id: "shout", label: "Test label", filter: shout },
       }),
     ).toThrow(/alpha-dup/);
   });
@@ -63,7 +63,7 @@ describe("plugin filter registry", () => {
     expect(() =>
       registry.contribute({
         owner: { pluginId: "alpha" },
-        definition: { id: "upper", filter: shout },
+        definition: { id: "upper", label: "Test label", filter: shout },
       }),
     ).toThrow(/built-in/);
   });
@@ -72,7 +72,7 @@ describe("plugin filter registry", () => {
     const registry = setup();
     registry.contribute({
       owner: { pluginId: "alpha-alias" },
-      definition: { id: "scream", aliases: ["shout"], filter: shout },
+      definition: { id: "scream", label: "Test label", aliases: ["shout"], filter: shout },
     });
     expect(registry.get("alpha-alias.shout")?.("a")).toBe("A!");
   });
@@ -81,7 +81,7 @@ describe("plugin filter registry", () => {
     const registry = setup();
     registry.contribute({
       owner: { pluginId: "my-plugin" },
-      definition: { id: "shout", filter: shout },
+      definition: { id: "shout", label: "Test label", filter: shout },
     });
     const out = render(
       parseTemplate("{{ name | my-plugin.shout }}"),
@@ -95,11 +95,11 @@ describe("plugin filter registry", () => {
     const registry = setup();
     registry.contribute({
       owner: { pluginId: "alpha-filters-uninstall" },
-      definition: { id: "shout_a", filter: shout },
+      definition: { id: "shout_a", label: "Test label", filter: shout },
     });
     registry.contribute({
       owner: { pluginId: "beta-filters-uninstall" },
-      definition: { id: "shout_b", filter: shout },
+      definition: { id: "shout_b", label: "Test label", filter: shout },
     });
     unregisterAllRegistriesByOwner({ pluginId: "alpha-filters-uninstall" });
     expect(registry.has("alpha-filters-uninstall.shout_a")).toBe(false);

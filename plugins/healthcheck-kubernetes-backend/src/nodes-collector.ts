@@ -102,12 +102,12 @@ const EMPTY_NODES: NodesResult = {
 export const nodesResultContract = defineCollectorResult({
   schema: nodesResultSchema,
   assertable: {
-    nodeCount: { label: "Nodes", kind: "number" },
-    readyCount: { label: "Ready nodes", kind: "number" },
-    notReadyCount: { label: "Not ready nodes", kind: "number" },
-    notReadyNodes: { label: "Not ready node names", kind: "list" },
-    unschedulableCount: { label: "Cordoned nodes", kind: "number" },
-    pressureCount: { label: "Nodes under pressure", kind: "number" },
+    nodeCount: { label: "Nodes", symptom: "has an unexpected number of nodes", kind: "number" },
+    readyCount: { label: "Ready nodes", symptom: "has too few ready members", kind: "number" },
+    notReadyCount: { label: "Not ready nodes", symptom: "has members that are not ready", kind: "number" },
+    notReadyNodes: { label: "Not ready node names", symptom: "has nodes that are not ready", kind: "list" },
+    unschedulableCount: { label: "Cordoned nodes", symptom: "has cordoned nodes", kind: "number" },
+    pressureCount: { label: "Nodes under pressure", symptom: "has nodes under pressure", kind: "number" },
   },
   defaults: [{ field: "notReadyCount", operator: "equals", value: 0, expectedType: "number" }],
 });
@@ -121,6 +121,7 @@ export class NodesCollector implements CollectorStrategy<
 > {
   id = "nodes";
   label = "Node readiness";
+  instanceNoun = { singular: "node", plural: "nodes" };
   description = "Check cluster nodes are ready and under no pressure";
 
   supportedPlugins = [kubernetesTransportPlugin];

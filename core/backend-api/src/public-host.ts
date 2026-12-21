@@ -1,4 +1,5 @@
 import { createExtensionPoint } from "./extension-point";
+import type { Text } from "@checkstack/common";
 
 /**
  * A match for an incoming `Host` header that belongs to a public, custom-domain
@@ -49,6 +50,8 @@ export interface PublicHostResolver {
    * platform qualifies it as `<pluginId>.<id>`.
    */
   id: string;
+  /** What people call this resolver ("Custom domains"), shown in diagnostics. */
+  label: Text;
   /**
    * Resolve a normalized (lowercased, port-stripped) Host header to a public
    * surface, or `null` if this resolver does not own the host. A host the

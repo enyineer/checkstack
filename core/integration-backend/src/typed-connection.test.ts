@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 /**
  * Typed connection access: `defineIntegrationProvider` erases a provider at the
  * registry boundary (parsing raw config through the provider's schema), and
@@ -77,12 +78,12 @@ function createMemoryConfigService(): ConfigService {
 
 function setup() {
   const registry = createIntegrationProviderRegistry();
-  registry.register(defineIntegrationProvider(tokenProvider), {
+  registry.register(defineIntegrationProvider(tokenProvider), testPluginMetadata({
     pluginId: "plug",
-  });
-  registry.register(defineIntegrationProvider(otherProvider), {
+  }));
+  registry.register(defineIntegrationProvider(otherProvider), testPluginMetadata({
     pluginId: "plug",
-  });
+  }));
   const store = createConnectionStore({
     configService: createMemoryConfigService(),
     providerRegistry: registry,

@@ -6,12 +6,14 @@ import {
   FormError,
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@checkstack/ui";
 import { ShieldCheck, AlertCircle, Trash} from "lucide-react";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, unknownDefinitionLabel, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage, type TeamRole } from "@checkstack/common";
 import { Badge } from "@checkstack/ui";
@@ -19,16 +21,12 @@ import { teamRoleLabel } from "../lib/team-roles.logic";
 import { grantName } from "../lib/grant-label.logic";
 import { ResourcePickerCombobox } from "./ResourcePickerCombobox";
 import { TeamRolePicker } from "./TeamRolePicker";
+import { useKindGroups } from "./kind-groups";
 
 interface Grant {
   resourceType: string;
   resourceId: string;
   role: string;
-}
-
-function humanizeType({ resourceType }: { resourceType: string }): string {
-  const noun = (resourceType.split(".").at(-1) ?? resourceType).replaceAll(/[-_]/g, " ");
-  return noun.charAt(0).toUpperCase() + noun.slice(1);
 }
 
 export interface TeamResourceGrantsEditorProps {
@@ -163,6 +161,13 @@ export const TeamResourceGrantsEditor: React.FC<
   const { refetch } = grantsRead;
   // Kinds only label groups and fill the type picker (neutral fallback).
   const kindsData = readyData(authClient.getResourceKinds.useGatedQuery({}));
+  // Grantable kinds grouped under their owning plugin (hooks run before any early return).
+  const kindGroups = useKindGroups({
+    kinds: React.useMemo(
+      () => (kindsData?.kinds ?? []).filter((k) => !excludeTypes.includes(k.resourceType)),
+      [kindsData, excludeTypes],
+    ),
+  });
 
   const addGrant = authClient.writeRelation.useMutation({
     toast: { ok: "Access granted" },
@@ -214,11 +219,11 @@ export const TeamResourceGrantsEditor: React.FC<
     }));
   const kinds = kindsData?.kinds ?? [];
   const labelByType = new Map(kinds.map((k) => [k.resourceType, k.label]));
-  // Never a raw type id: a type no plugin declares a kind for is named by its
-  // last segment ("widget-thing" -> "Widget thing").
+  // Never a raw type id: a type no plugin declares a kind for is "Unknown
+  // resource type" (and a neutral "Resources" while the kinds still load).
   const labelFor = (t: string) =>
     labelByType.get(t) ??
-    humanizeType({ resourceType: t });
+    (kindsData ? unknownDefinitionLabel({ noun: "resource type" }) : "Resources");
 
   const groups = new Map<string, Grant[]>();
   for (const g of grants) {
@@ -233,7 +238,7 @@ export const TeamResourceGrantsEditor: React.FC<
   // Resource types you can grant: every team-scopable kind that has a resolver
   // is implicitly supported; we offer all kinds and let the picker come up empty
   // for types without a resolver.
-  const grantableKinds = kinds.filter((k) => !excluded.has(k.resourceType));
+
   const excludeIdsForAddType = grants
     .filter((g) => g.resourceType === addType)
     .map((g) => g.resourceId);
@@ -272,10 +277,15 @@ export const TeamResourceGrantsEditor: React.FC<
                 <SelectValue placeholder="Resource type" />
               </SelectTrigger>
               <SelectContent>
-                {grantableKinds.map((k) => (
-                  <SelectItem key={k.resourceType} value={k.resourceType}>
-                    {k.label}
-                  </SelectItem>
+                {kindGroups.map((group) => (
+                  <SelectGroup key={group.ownerId}>
+                    <SelectLabel>{group.name}</SelectLabel>
+                    {group.kinds.map((k) => (
+                      <SelectItem key={k.resourceType} value={k.resourceType}>
+                        {k.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 ))}
               </SelectContent>
             </Select>

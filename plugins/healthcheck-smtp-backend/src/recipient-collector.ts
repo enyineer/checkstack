@@ -110,11 +110,11 @@ export type RecipientAggregatedResult = InferAggregatedResult<
 export const recipientResultContract = defineCollectorResult({
   schema: recipientResultSchema,
   assertable: {
-    rcptAccepted: { label: "Recipient accepted", kind: "boolean" },
-    mailFromCode: { label: "MAIL FROM code", kind: "number" },
-    rcptCode: { label: "RCPT TO code", kind: "number" },
-    rcptMessage: { label: "RCPT TO reply", kind: "string" },
-    responseTimeMs: { label: "Envelope time", kind: "duration", unit: "ms" },
+    rcptAccepted: { label: "Recipient accepted", symptom: "did not accept the recipient", kind: "boolean" },
+    mailFromCode: { label: "MAIL FROM code", symptom: "got an unexpected MAIL FROM reply", kind: "number" },
+    rcptCode: { label: "RCPT TO code", symptom: "got an unexpected RCPT TO reply", kind: "number" },
+    rcptMessage: { label: "RCPT TO reply", symptom: "got an unexpected RCPT TO reply", kind: "string" },
+    responseTimeMs: { label: "Envelope time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
   },
   defaults: [{ field: "rcptAccepted", operator: "isTrue" }],
 });
@@ -132,6 +132,7 @@ export class RecipientCollector implements CollectorStrategy<
 > {
   id = "recipient";
   label = "SMTP recipient check";
+  instanceNoun = { singular: "recipient", plural: "recipients" };
   description =
     "Check whether the server accepts mail for a recipient, without sending a message";
 

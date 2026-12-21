@@ -1384,7 +1384,7 @@ export interface CheckstackClient {
      */
     validateManifest: InferClient<typeof GitOpsApi>["validateManifest"];
   };
-  healthcheck: Omit<InferClient<typeof HealthCheckApi>, "associateSystem" | "createAndAssign" | "createConfiguration" | "deleteConfiguration" | "disassociateSystem" | "getAggregatedHistory" | "getBulkAssignedHealthCheckCounts" | "getBulkHealthState" | "getBulkRunStats" | "getBulkSystemHealthMatrix" | "getBulkSystemHealthStatus" | "getBulkSystemHeartbeat" | "getCollectors" | "getConfiguration" | "getConfigurationAssignments" | "getConfigurations" | "getDetailedAggregatedHistory" | "getDetailedHistory" | "getHealthState" | "getHistory" | "getPlatformNotificationDefaults" | "getRetentionConfig" | "getRunById" | "getRunCaptures" | "getRunStats" | "getRunsForAnalysis" | "getStrategies" | "getSystemAssociations" | "getSystemCheckHeartbeats" | "getSystemConfigurations" | "getSystemHealthOverview" | "getSystemHealthStatus" | "pauseConfiguration" | "resolveEnqueueEnvironments" | "resumeConfiguration" | "setPlatformNotificationDefaults" | "testCollectorScript" | "testNow" | "updateConfiguration" | "updateRetentionConfig" | "validateConfiguration"> & {
+  healthcheck: Omit<InferClient<typeof HealthCheckApi>, "associateSystem" | "createAndAssign" | "createConfiguration" | "deleteConfiguration" | "disassociateSystem" | "getAggregatedHistory" | "getBulkAssignedHealthCheckCounts" | "getBulkHealthState" | "getBulkRunStats" | "getBulkSystemHealthMatrix" | "getBulkSystemHealthStatus" | "getBulkSystemHeartbeat" | "getCollectors" | "getConfiguration" | "getConfigurationAssignments" | "getConfigurations" | "getDefinitionNames" | "getDetailedAggregatedHistory" | "getDetailedHistory" | "getHealthState" | "getHistory" | "getPlatformNotificationDefaults" | "getRetentionConfig" | "getRunById" | "getRunCaptures" | "getRunStats" | "getRunsForAnalysis" | "getStrategies" | "getSystemAssociations" | "getSystemCheckHeartbeats" | "getSystemConfigurations" | "getSystemHealthOverview" | "getSystemHealthStatus" | "pauseConfiguration" | "resolveEnqueueEnvironments" | "resumeConfiguration" | "setPlatformNotificationDefaults" | "testCollectorScript" | "testNow" | "updateConfiguration" | "updateRetentionConfig" | "validateConfiguration"> & {
     /**
      * Assign a health check to a system, or update the assignment.
      * Side effects: Creates or updates the assignment and records it in the configuration change log. When enabled, schedules the recurring run jobs for the system immediately. Recomputes the system's rollup health, emits the assignment-changed hook (satellite sync listens) and broadcasts a realtime refresh.
@@ -1454,6 +1454,10 @@ export interface CheckstackClient {
      * List the health checks and their current status, including which are failing or unhealthy.
      */
     getConfigurations: InferClient<typeof HealthCheckApi>["getConfigurations"];
+    /**
+     * Look up the display names of collectors, check types and result fields by id.
+     */
+    getDefinitionNames: InferClient<typeof HealthCheckApi>["getDefinitionNames"];
     /**
      * Get a bucketed time series with aggregated result data for one check on one system over a window, optionally for one source or environment.
      */
@@ -2691,7 +2695,11 @@ export interface CheckstackClient {
      */
     updateOutboundProxySettings: InferClient<typeof OutboundProxyApi>["updateOutboundProxySettings"];
   };
-  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "install" | "list" | "listEvents" | "listExtensionPoints" | "listInstallSources" | "previewInstall" | "previewUninstall" | "uninstall"> & {
+  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "getPluginTitles" | "install" | "list" | "listEvents" | "listExtensionPoints" | "listInstallSources" | "previewInstall" | "previewUninstall" | "uninstall"> & {
+    /**
+     * Look up the display names of plugins by plugin id (for example `integration-jira` is shown as "Jira integration").
+     */
+    getPluginTitles: InferClient<typeof PluginManagerApi>["getPluginTitles"];
     /**
      * Install a plugin or bundle from a source and load it on all instances.
      * Side effects: Writes data.

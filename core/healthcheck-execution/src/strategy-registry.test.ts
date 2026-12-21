@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { StrategyRegistry, StrategyTemplateStore } from "./strategy-registry";
 import { Versioned, secret } from "@checkstack/backend-api";
@@ -12,11 +13,12 @@ import type { PluginMetadata } from "@checkstack/common";
 describe("StrategyRegistry", () => {
   let registry: StrategyRegistry;
 
-  const mockOwner: PluginMetadata = { pluginId: "test-plugin" };
+  const mockOwner: PluginMetadata = testPluginMetadata({ pluginId: "test-plugin" });
 
   const mockStrategy1: HealthCheckStrategy = {
     id: "test-strategy-1",
     label: "Test Strategy 1",
+    category: "other",
     description: "A test strategy",
     config: new Versioned({
       version: 1,
@@ -49,6 +51,7 @@ describe("StrategyRegistry", () => {
   const mockStrategy2: HealthCheckStrategy = {
     id: "test-strategy-2",
     label: "Test Strategy 2",
+    category: "other",
     description: "Another test strategy",
     config: new Versioned({
       version: 1,
@@ -94,6 +97,7 @@ describe("StrategyRegistry", () => {
       const conflictingStrategy: HealthCheckStrategy = {
         id: "conflicting-strategy",
         label: "Conflicting",
+        category: "other",
         description: "Has a field that is both secret and templatable",
         config: new Versioned({
           version: 1,

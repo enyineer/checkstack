@@ -25,14 +25,14 @@ import { compileOutcomes } from "../outcomes/outcome-compiler";
 import type { EventOutcomeSpec } from "@checkstack/automation-backend-api";
 import { HEALTH_OUTCOME_ID, healthOutcome } from "./outcome-test-fixtures";
 import { resolveRunSubject, resolveSetSubject, subjectOfArtifact } from "./run-subject";
-import { entityKind } from "@checkstack/common";
+import { entityKind, testPluginMetadata } from "@checkstack/common";
 
-const plugin = { pluginId: "test" } as const;
+const plugin = testPluginMetadata({ pluginId: "test" });
 const noop = () => {};
 const logger = { debug: noop, info: noop, warn: noop, error: noop } as never;
 
 function hookTrigger(id: string, payloadSchema: z.ZodType) {
-  return defineTrigger({
+  return defineTrigger({ category: "Test",
     id,
     label: id,
     payloadSchema,
@@ -90,7 +90,7 @@ describe("providesSubject is derived for every kind of trigger", () => {
 
   it("entity-driven triggers: from their payload schema too", () => {
     const registry = createTriggerRegistry();
-    const aboutSystem = defineEntityTrigger({
+    const aboutSystem = defineEntityTrigger({ category: "Test",
       entity: testEntity,
       toPayload: (changed) => ({ systemId: changed.next?.systemId ?? changed.id }),
       id: "health_changed",
@@ -99,7 +99,7 @@ describe("providesSubject is derived for every kind of trigger", () => {
       payloadSchema: z.object({ systemId: entityRef("catalog.system") }),
       when: () => true,
     });
-    const aboutIncident = defineEntityTrigger({
+    const aboutIncident = defineEntityTrigger({ category: "Test",
       entity: testEntity,
       toPayload: (changed) => ({ incidentId: changed.next?.incidentId ?? changed.id }),
       id: "incident_updated",
@@ -116,7 +116,7 @@ describe("providesSubject is derived for every kind of trigger", () => {
 
   it("outcome triggers: always (the anchor), one unless the outcome says many", () => {
     const outcomes = createOutcomeRegistry();
-    outcomes.register(healthOutcome(), { pluginId: "healthcheck" });
+    outcomes.register(healthOutcome(), testPluginMetadata({ pluginId: "healthcheck" }));
     const maintenanceStarts: EventOutcomeSpec = {
       id: "maintenance_starts",
       shape: "event",
@@ -128,7 +128,7 @@ describe("providesSubject is derived for every kind of trigger", () => {
       matches: () => true,
       anchor: () => ({ systemIds: ["s1", "s2"] }),
     };
-    outcomes.register(maintenanceStarts, { pluginId: "maintenance" });
+    outcomes.register(maintenanceStarts, testPluginMetadata({ pluginId: "maintenance" }));
     const triggers = createTriggerRegistry();
     compileOutcomes({
       outcomes: outcomes.getOutcomes(),
@@ -179,7 +179,7 @@ describe("set_subject", () => {
         systemIds: entityRefArray("catalog.system"),
       }),
     }),
-    { pluginId: "incident" },
+    testPluginMetadata({ pluginId: "incident" }),
   );
   const definition: Pick<AutomationDefinition, "actions"> = {
     actions: [

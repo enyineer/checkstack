@@ -16,7 +16,7 @@ import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
 import { defineArtifactType, type ActionDefinition } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "../trigger-registry";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { lookupOf, sampleCatalog } from "../outcomes/fake-target-providers";
 import { createOutcomeRegistry } from "../outcomes/outcome-registry";
 import type { DispatchDeps } from "./types";
@@ -33,7 +33,7 @@ const incidentArtifact = defineArtifactType({
   schema: z.object({ id: z.string(), systemIds: entityRefArray("catalog.system") }),
 });
 
-const openIncident = defineAction({
+const openIncident = defineAction({ category: "Test",
   id: "open_incident",
   label: "Open incident",
   config: new Versioned({
@@ -69,7 +69,7 @@ function withMaintenanceOutcome(deps: DispatchDeps): void {
       anchor: ({ entityId }) => ({ systemIds: [entityId] }),
       instancesFor: async ({ systemIds }) => [...systemIds],
     },
-    definePluginMetadata({ pluginId: "maintenance" }),
+    definePluginMetadata(testPluginMetadata({ pluginId: "maintenance" })),
   );
   deps.outcomeConditions = { outcomes, targets: lookupOf(Object.values(sampleCatalog())) };
   deps.entityResolverFor = (kind) =>
@@ -84,7 +84,7 @@ function withMaintenanceOutcome(deps: DispatchDeps): void {
 function setup() {
   const triggers = createTriggerRegistry();
   triggers.register(
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "jira_issue",
       label: "Jira issue",
       payloadSchema: z.object({ issueKey: z.string() }),
@@ -93,7 +93,7 @@ function setup() {
     testPlugin,
   );
   triggers.register(
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "system_changed",
       label: "System changed",
       payloadSchema: z.object({ systemId: entityRef("catalog.system") }),

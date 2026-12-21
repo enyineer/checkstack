@@ -22,8 +22,8 @@ import { evaluateHealthStatus } from "./state-evaluator";
 const contract = defineCollectorResult({
   schema: z.object({ statusCode: z.number(), responseTimeMs: z.number() }),
   assertable: {
-    statusCode: { label: "Status code", kind: "number" },
-    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+    statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" },
+    responseTimeMs: { label: "Response time", symptom: "had an unexpected value", kind: "duration", unit: "ms" },
   },
 });
 

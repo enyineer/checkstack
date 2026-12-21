@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import { defineAccessRule, proc } from "@checkstack/common";
+import { defineAccessRule, proc, testPluginMetadata } from "@checkstack/common";
 import {
   coreServices,
   implementContract,
@@ -34,7 +34,7 @@ import { createApiRouteHandler, registerApiRoute } from "./api-router";
  * bypassed.
  */
 
-const manageRule = defineAccessRule({ pluginId: "target" }, { resource: "thing", level: "manage", description: "Manage things" });
+const manageRule = defineAccessRule(testPluginMetadata({ pluginId: "target" }), { label: "Thing", resource: "thing", level: "manage", description: "Manage things" });
 
 const targetContract = {
   // Gated by `thing.manage`. autoAuthMiddleware qualifies it to
@@ -146,7 +146,7 @@ const apiHandler = createApiRouteHandler({
   registry: buildRegistry(),
   pluginRpcRouters: new Map<string, unknown>([["target", buildTargetRouter()]]),
   pluginHttpHandlers: new Map(),
-  pluginMetadataRegistry: new Map([["target", { pluginId: "target" }]]),
+  pluginMetadataRegistry: new Map([["target", testPluginMetadata({ pluginId: "target" })]]),
 });
 registerApiRoute(app, apiHandler);
 

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
@@ -55,7 +56,7 @@ function registryWith(
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   // A pull-only type, to prove non-listener instances are skipped.
   registry.register(
@@ -67,7 +68,7 @@ function registryWith(
       config: new Versioned({ version: 1, schema: z.object({}) }),
       pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   return registry;
 }

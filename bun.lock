@@ -2449,6 +2449,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
         "@checkstack/outbound-proxy-common": "workspace:*",
       },
       "devDependencies": {
@@ -2604,6 +2605,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "core/queue-api": {
@@ -3487,6 +3489,7 @@
       "name": "@checkstack/telemetry-frontend",
       "version": "0.2.8",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -5324,6 +5327,7 @@
       "version": "0.1.50",
       "dependencies": {
         "@checkstack/automation-backend-api": "workspace:*",
+        "@checkstack/automation-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/integration-common": "workspace:*",

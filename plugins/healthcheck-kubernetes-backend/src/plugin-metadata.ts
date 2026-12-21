@@ -5,4 +5,5 @@ import { definePluginMetadata } from "@checkstack/common";
  */
 export const pluginMetadata = definePluginMetadata({
   pluginId: "healthcheck-kubernetes",
+  title: "Kubernetes health check",
 });

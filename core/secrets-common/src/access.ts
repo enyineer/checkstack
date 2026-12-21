@@ -42,7 +42,7 @@ export const secretsResource = defineResource(pluginMetadata, "secret", {
  * Qualified id: `secrets.secret-reference.operate`.
  */
 export const secretsReferenceRule = defineAccessRule(pluginMetadata, {
-  resource: "secret-reference",
+  resource: "secret-reference", label: "Secret reference",
   level: "operate",
   description:
     "Use secrets (${{ secrets.NAME }}) in configurations you author without global manage of that resource",

@@ -41,6 +41,7 @@ class PingStrategy extends HealthCheckStrategyBase<
   typeof aggregatedFields
 > {
   id = "ping";
+  category = "other" as const;
   label = "Ping";
   config = new Versioned({ version: 1, schema: pingConfigSchema });
   aggregatedResult = new VersionedAggregated({
@@ -101,6 +102,7 @@ describe("type level: collectors are checked against their strategy and fields",
     const base = {
       id: "c",
       label: "C",
+      instanceNoun: { singular: "check", plural: "checks" },
       config: new Versioned({ version: 1, schema: z.object({}) }),
       result: new Versioned({
         version: 1,
@@ -112,7 +114,7 @@ describe("type level: collectors are checked against their strategy and fields",
       }),
       resultContract: defineCollectorResult({
         schema: z.object({ alive: z.boolean() }),
-        assertable: { alive: { label: "Alive", kind: "boolean" } },
+        assertable: { alive: { label: "Alive", symptom: "had an unexpected value", kind: "boolean" } },
       }),
       execute: async () => ({ result: { alive: true } }),
     };

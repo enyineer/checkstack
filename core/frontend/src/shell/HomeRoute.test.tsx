@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import React, { useEffect } from "react";
@@ -86,21 +87,21 @@ const PinnedSection = () => (
 function registerHome({ withTitleSection }: { withTitleSection: boolean }) {
   pluginRegistry.register(
     createFrontendPlugin({
-      metadata: { pluginId: "home-test" },
+      metadata: testPluginMetadata({ pluginId: "home-test" }),
       extensions: [
         createSlotExtension(HomeTopSlot, { id: "home-test.top", component: GuestCard }),
         ...(withTitleSection
           ? [
               createSlotExtension(HomeSectionSlot, {
                 id: "home-test.title",
-                metadata: { id: "title", order: 0, pageTitle: true },
+                metadata: { id: "title", title: "Test title", order: 0, pageTitle: true },
                 component: TitleSection,
               }),
             ]
           : []),
         createSlotExtension(HomeSectionSlot, {
           id: "home-test.pinned",
-          metadata: { id: "pinned", order: 100 },
+          metadata: { id: "pinned", title: "Test title", order: 100 },
           component: PinnedSection,
         }),
       ],
@@ -161,7 +162,7 @@ describe("Home's title comes first", () => {
   it("renders the 'Home' title above the cards with no section at all", async () => {
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "home-test" },
+        metadata: testPluginMetadata({ pluginId: "home-test" }),
         extensions: [
           createSlotExtension(HomeTopSlot, { id: "home-test.top", component: GuestCard }),
         ],
@@ -234,11 +235,11 @@ const LayoutReporter = () => {
 function registerBands() {
   pluginRegistry.register(
     createFrontendPlugin({
-      metadata: { pluginId: "home-bands" },
+      metadata: testPluginMetadata({ pluginId: "home-bands" }),
       extensions: [
         createSlotExtension(HomeSectionSlot, {
           id: "home-bands.triage",
-          metadata: { id: "triage", order: 0, pageTitle: true },
+          metadata: { id: "triage", title: "Test title", order: 0, pageTitle: true },
           component: TriageStandIn,
         }),
         createSlotExtension(HomeSectionSlot, {
@@ -375,11 +376,11 @@ describe("Home does not shift while the title section's chunk loads", () => {
   }) {
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "home-lazy" },
+        metadata: testPluginMetadata({ pluginId: "home-lazy" }),
         extensions: [
           createSlotExtension(HomeSectionSlot, {
             id: "home-lazy.title",
-            metadata: { id: "title", order: 0, pageTitle: true, fallback },
+            metadata: { id: "title", title: "Test title", order: 0, pageTitle: true, fallback },
             load,
           }),
           createSlotExtension(HomeSectionSlot, {
@@ -480,11 +481,11 @@ describe("Home's lower band waits for the top band's data", () => {
   function registerSettling() {
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "home-settle" },
+        metadata: testPluginMetadata({ pluginId: "home-settle" }),
         extensions: [
           createSlotExtension(HomeSectionSlot, {
             id: "home-settle.title",
-            metadata: { id: "title", order: 0, pageTitle: true },
+            metadata: { id: "title", title: "Test title", order: 0, pageTitle: true },
             // Code-split like the real section, so the shell tracks its chunk.
             load: () => Promise.resolve({ default: SettlingTitle }),
           }),

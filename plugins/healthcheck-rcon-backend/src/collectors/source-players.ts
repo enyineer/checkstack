@@ -85,7 +85,7 @@ export type SourcePlayersAggregatedResult = InferAggregatedResult<
 export const sourcePlayersResultContract = defineCollectorResult({
   schema: sourcePlayersResultSchema,
   assertable: {
-    playerCount: { label: "Player count", kind: "number" },
+    playerCount: { label: "Player count", symptom: "has an unexpected number of players", kind: "number" },
   },
 });
 
@@ -105,6 +105,7 @@ export class SourcePlayersCollector implements CollectorStrategy<
 > {
   id = "source-players";
   label = "Source player list";
+  instanceNoun = { singular: "player list", plural: "player lists" };
   description =
     "Get player list from Source engine games (CS:GO, CS2, etc.) via RCON status";
 

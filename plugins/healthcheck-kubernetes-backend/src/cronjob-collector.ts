@@ -119,17 +119,18 @@ const MISSING_CRONJOB: CronJobResult = {
 export const cronJobResultContract = defineCollectorResult({
   schema: cronJobResultSchema,
   assertable: {
-    found: { label: "Exists", kind: "boolean" },
-    suspended: { label: "Suspended", kind: "boolean" },
-    lastSuccessAgeSeconds: { label: "Time since last success", kind: "number", unit: "s" },
-    lastScheduleAgeSeconds: { label: "Time since last schedule", kind: "number", unit: "s" },
-    activeJobs: { label: "Running jobs", kind: "number" },
+    found: { label: "Exists", symptom: "was not found", kind: "boolean" },
+    suspended: { label: "Suspended", symptom: "is suspended", kind: "boolean" },
+    lastSuccessAgeSeconds: { label: "Time since last success", symptom: "has not succeeded recently", kind: "number", unit: "s" },
+    lastScheduleAgeSeconds: { label: "Time since last schedule", symptom: "has not been scheduled recently", kind: "number", unit: "s" },
+    activeJobs: { label: "Running jobs", symptom: "has an unexpected number of running jobs", kind: "number" },
     lastJobStatus: {
       label: "Last job",
+      symptom: "had a failed last job",
       kind: "enum",
       options: ["succeeded", "failed", "running", "pending", "none"],
     },
-    lastJobName: { label: "Last job name", kind: "string" },
+    lastJobName: { label: "Last job name", symptom: "ran an unexpected job", kind: "string" },
   },
   defaults: [
     { field: "found", operator: "isTrue" },
@@ -150,6 +151,7 @@ export class CronJobCollector implements CollectorStrategy<
 > {
   id = "cronjob";
   label = "CronJob runs";
+  instanceNoun = { singular: "CronJob", plural: "CronJobs" };
   description = "Check a CronJob keeps succeeding on schedule";
 
   supportedPlugins = [kubernetesTransportPlugin];

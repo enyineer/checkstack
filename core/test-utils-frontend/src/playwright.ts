@@ -35,7 +35,10 @@ import {
   type Page,
   type PlaywrightTestConfig,
 } from "@playwright/test";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describeIdLeaks, findIdLeaks, type IdLeak } from "./id-leak";
+import { shippedPluginIds } from "./plugin-ids";
 import {
   DEV_PERSONAS,
   DEV_PERSONA_COOKIE,
@@ -218,9 +221,12 @@ export const test = baseTest.extend<{
       await provide();
       if (!idLeakGuard || testInfo.status !== testInfo.expectedStatus) return;
       const leaks: IdLeak[] = [];
+      const pluginIds = shippedPluginIds({
+        root: path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".."),
+      });
       for (const page of context.pages()) {
         try {
-          leaks.push(...(await findIdLeaks({ page })));
+          leaks.push(...(await findIdLeaks({ page, pluginIds })));
         } catch {
           // A page that navigated or closed mid-scan has nothing left to check.
         }

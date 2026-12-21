@@ -7,7 +7,7 @@
 
 ### ActionDefinition
 ```ts
-interface ActionDefinition<TConfig = unknown, TArtifact = unknown> extends RegistryDefinition<TConfig> { id: string; category?: string; config: Versioned<TConfig>; produces?: ArtifactTypeDefinition<TArtifact>; alsoProduces?: ReadonlyArray<ArtifactTypeDefinition<unknown>>; effect?: "read" | "write" | "destructive"; timeoutMs?: number; idempotent?: boolean; aliases?: readonly string[]; consumes?: ReadonlyArray<ArtifactTypeDefinition<unknown>>; connectionProviderId?: QualifiedProviderId; requiredAccessRules?: readonly AccessRule[]; dryRun?(context: ActionExecutionContext<TConfig>): Promise<ActionResult<NoInfer<TArtifact>>>; execute(context: ActionExecutionContext<TConfig>): Promise<ActionResult<NoInfer<TArtifact>>>; }
+interface ActionDefinition<TConfig = unknown, TArtifact = unknown> extends RegistryDefinition<TConfig> { id: string; category: string; config: Versioned<TConfig>; produces?: ArtifactTypeDefinition<TArtifact>; alsoProduces?: ReadonlyArray<ArtifactTypeDefinition<unknown>>; effect?: "read" | "write" | "destructive"; timeoutMs?: number; idempotent?: boolean; aliases?: readonly string[]; consumes?: ReadonlyArray<ArtifactTypeDefinition<unknown>>; connectionProviderId?: QualifiedProviderId; requiredAccessRules?: readonly AccessRule[]; dryRun?(context: ActionExecutionContext<TConfig>): Promise<ActionResult<NoInfer<TArtifact>>>; execute(context: ActionExecutionContext<TConfig>): Promise<ActionResult<NoInfer<TArtifact>>>; }
 ```
 
 ### ActionError
@@ -157,7 +157,7 @@ interface DefineEntityInput<TState extends Record<string, unknown>> extends Enti
 
 ### DefineNumericStateTriggerInput
 ```ts
-interface DefineNumericStateTriggerInput<TPayload extends NumericStatePayloadFields> { id: string; label: Text; description?: Text; category?: string; icon?: PluginIcon; hook: Hook<NoInfer<TPayload>>; payloadSchema: z.ZodType<TPayload>; readField(args: { payload: TPayload; field: string; }): number | null; contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"]; contextKeyLabel?: string; aliases?: readonly string[]; }
+interface DefineNumericStateTriggerInput<TPayload extends NumericStatePayloadFields> { id: string; label: Text; description?: Text; category: string; icon?: PluginIcon; hook: Hook<NoInfer<TPayload>>; payloadSchema: z.ZodType<TPayload>; readField(args: { payload: TPayload; field: string; }): number | null; contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"]; contextKeyLabel?: string; aliases?: readonly string[]; }
 ```
 
 ### DefinedAction
@@ -282,7 +282,7 @@ type EntityTriggerPayloadResult = { ok: true; payload: Record<string, unknown>; 
 
 ### EntityTriggerSpec
 ```ts
-interface EntityTriggerSpec<TState extends Record<string, unknown>, TPayload> { entity: EntityType<TState>; id: string; label: string; description: string; category?: string; icon?: TriggerDefinition["icon"]; payloadSchema: z.ZodType<TPayload>; toPayload(changed: EntityChangeOf<TState>): NoInfer<TPayload>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; when(changed: EntityChangeOf<TState>): boolean; }
+interface EntityTriggerSpec<TState extends Record<string, unknown>, TPayload> { entity: EntityType<TState>; id: string; label: string; description: string; category: string; icon?: TriggerDefinition["icon"]; payloadSchema: z.ZodType<TPayload>; toPayload(changed: EntityChangeOf<TState>): NoInfer<TPayload>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; when(changed: EntityChangeOf<TState>): boolean; }
 ```
 
 ### EntityType
@@ -307,7 +307,7 @@ interface FilterArgument { name: string; description?: Text; optional?: boolean;
 
 ### FilterDefinition
 ```ts
-interface FilterDefinition { id: string; label?: Text; filter(args: { value: unknown; args: readonly unknown[]; }): unknown; description?: Text; args?: readonly FilterArgument[]; returns?: string; example?: string; category?: string; aliases?: readonly string[]; }
+interface FilterDefinition { id: string; label: Text; filter(args: { value: unknown; args: readonly unknown[]; }): unknown; description?: Text; args?: readonly FilterArgument[]; returns?: string; example?: string; category?: string; aliases?: readonly string[]; }
 ```
 
 ### MaybePromise
@@ -447,7 +447,7 @@ interface TargetSystemsResolution { systemIds: ReadonlyArray<string>; unknownIds
 
 ### TriggerDefinition
 ```ts
-interface TriggerDefinition<TPayload = unknown, TConfig = void> extends Omit<RegistryDefinition<TConfig>, "config"> { id: string; category?: string; pickerGroup?: TriggerPickerGroup; aliases?: readonly string[]; payloadSchema: z.ZodType<TPayload> | Versioned<TPayload>; config?: Versioned<TConfig>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; providesSubject?: "one" | "many"; connectionProviderId?: QualifiedProviderId; hook?: Hook<NoInfer<TPayload>>; setup?(params: Parameters<TriggerSetupFn<TPayload, TConfig>>[0]): Promise<TriggerTeardown>; evaluateConfig?(args: { payload: TPayload; config: TConfig; }): MaybePromise<boolean>; projectPayload?(args: { payload: TPayload; config: TConfig; }): MaybePromise<TPayload>; outcome?: TriggerOutcomeDescriptor; }
+interface TriggerDefinition<TPayload = unknown, TConfig = void> extends Omit<RegistryDefinition<TConfig>, "config"> { id: string; category: string; pickerGroup?: TriggerPickerGroup; aliases?: readonly string[]; payloadSchema: z.ZodType<TPayload> | Versioned<TPayload>; config?: Versioned<TConfig>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; providesSubject?: "one" | "many"; connectionProviderId?: QualifiedProviderId; hook?: Hook<NoInfer<TPayload>>; setup?(params: Parameters<TriggerSetupFn<TPayload, TConfig>>[0]): Promise<TriggerTeardown>; evaluateConfig?(args: { payload: TPayload; config: TConfig; }): MaybePromise<boolean>; projectPayload?(args: { payload: TPayload; config: TConfig; }): MaybePromise<TPayload>; outcome?: TriggerOutcomeDescriptor; }
 ```
 
 ### TriggerOutcomeDescriptor

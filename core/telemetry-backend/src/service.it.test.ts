@@ -16,7 +16,7 @@ import {
   createMockLogger,
   createMockSignalService,
   type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
-import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
+import { SECRET_CLEAR_SENTINEL, testPluginMetadata } from "@checkstack/common";
 import { secret } from "@checkstack/backend-api";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
 import { createSourceTokenKit } from "@checkstack/ingest-utils";
@@ -214,8 +214,8 @@ function sinkRegistry() {
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
   };
-  registry.register(logsSink, { pluginId: "logstream" });
-  registry.register(metricsSink, { pluginId: "metricstream" });
+  registry.register(logsSink, testPluginMetadata({ pluginId: "logstream" }));
+  registry.register(metricsSink, testPluginMetadata({ pluginId: "metricstream" }));
   return registry;
 }
 
@@ -228,12 +228,12 @@ function build(
 ) {
   const { service: internalSecrets, store } = memInternalSecrets();
   const sourceRegistry = createTelemetrySourceRegistry();
-  sourceRegistry.register(sourceType, { pluginId: "p" });
-  sourceRegistry.register(capturingSourceType, { pluginId: "p" });
-  sourceRegistry.register(satelliteSourceType, { pluginId: "p" });
-  sourceRegistry.register(signedWebhookType, { pluginId: "p" });
-  sourceRegistry.register(pushSourceType, { pluginId: "p" });
-  sourceRegistry.register(pushMultiType, { pluginId: "p" });
+  sourceRegistry.register(sourceType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(capturingSourceType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(satelliteSourceType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(signedWebhookType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(pushSourceType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(pushMultiType, testPluginMetadata({ pluginId: "p" }));
   const bindableCalls: string[] = [];
   const notified: string[] = [];
   const scheduled: string[] = [];

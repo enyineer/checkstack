@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render, within } from "@testing-library/react";
@@ -31,7 +32,7 @@ describe("sign-in method rendering", () => {
     const ext = extensionScope({ pluginId: "acme" });
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "acme" },
+        metadata: testPluginMetadata({ pluginId: "acme" }),
         extensions: [
           ext.slot(SignInMethodSlot, {
             id: "passkey",

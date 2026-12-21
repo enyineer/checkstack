@@ -204,12 +204,12 @@ export type PingAggregatedResult = InferAggregatedResult<
 export const pingResultContract = defineCollectorResult({
   schema: pingResultSchema,
   assertable: {
-    packetsSent: { label: "Packets sent", kind: "number" },
-    packetsReceived: { label: "Packets received", kind: "number" },
-    packetLoss: { label: "Packet loss", kind: "percent", unit: "%" },
-    minLatency: { label: "Minimum latency", kind: "duration", unit: "ms" },
-    avgLatency: { label: "Average latency", kind: "duration", unit: "ms" },
-    maxLatency: { label: "Maximum latency", kind: "duration", unit: "ms" },
+    packetsSent: { label: "Packets sent", symptom: "sent an unexpected number of packets", kind: "number" },
+    packetsReceived: { label: "Packets received", symptom: "received fewer replies than expected", kind: "number" },
+    packetLoss: { label: "Packet loss", symptom: "lost packets", kind: "percent", unit: "%" },
+    minLatency: { label: "Minimum latency", symptom: "had high latency", kind: "duration", unit: "ms" },
+    avgLatency: { label: "Average latency", symptom: "had high latency", kind: "duration", unit: "ms" },
+    maxLatency: { label: "Maximum latency", symptom: "had high latency", kind: "duration", unit: "ms" },
   },
   defaults: [
     { field: "packetLoss", operator: "lessThan", value: 100, expectedType: "number" },
@@ -229,6 +229,7 @@ export class PingCollector implements CollectorStrategy<
 > {
   id = "ping";
   label = "ICMP ping";
+  instanceNoun = { singular: "ping", plural: "pings" };
   description = "Ping a host and check latency";
 
   supportedPlugins = [pingTransportPlugin];

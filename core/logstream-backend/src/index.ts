@@ -231,7 +231,16 @@ export default createBackendPlugin({
                 .from(schema.logStreams)
                 .where(eq(schema.logStreams.id, event.streamId))
                 .limit(1);
-              const report = stream ? logSpikeProblemReport({ event, stream }) : null;
+              const linkRows = stream
+                ? await db
+                    .select({ systemId: schema.logStreamSystemLinks.systemId })
+                    .from(schema.logStreamSystemLinks)
+                    .where(eq(schema.logStreamSystemLinks.streamId, event.streamId))
+                : [];
+              const linkedSystemIds = linkRows.map((row) => row.systemId);
+              const report = stream
+                ? logSpikeProblemReport({ event, stream, linkedSystemIds })
+                : null;
               if (report) await spikeProblems.report(report);
             } catch (error) {
               logger.warn(

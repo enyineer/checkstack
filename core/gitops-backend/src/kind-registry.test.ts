@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
-import { defineMessages, type PluginMetadata } from "@checkstack/common";
+import { defineMessages, type PluginMetadata, testPluginMetadata } from "@checkstack/common";
 import {
   createEntityKindRegistry,
   eraseKindDefinition,
@@ -17,7 +17,7 @@ describe("EntityKindRegistry", () => {
 
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
+      kind: "System", label: "System",
       specSchema,
       reconcile: async () => ({ entityId: "test-id" }),
     });
@@ -34,7 +34,7 @@ describe("EntityKindRegistry", () => {
     const registry = createEntityKindRegistry();
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
+      kind: "System", label: "System",
       specSchema: z.object({ description: z.string().optional() }),
       reconcile: async () => ({ entityId: "test-id" }),
     });
@@ -69,6 +69,7 @@ describe("EntityKindRegistry", () => {
     const def = {
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
+      label: "System",
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "test-id" }),
     };
@@ -82,7 +83,7 @@ describe("EntityKindRegistry", () => {
 
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
+      kind: "System", label: "System",
       specSchema: z.object({ description: z.string().optional() }),
       reconcile: async () => ({ entityId: "test-id" }),
     });
@@ -108,7 +109,7 @@ describe("EntityKindRegistry", () => {
 
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
+      kind: "System", label: "System",
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "test-id" }),
     });
@@ -142,7 +143,7 @@ describe("EntityKindRegistry", () => {
     // Kind after
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
+      kind: "System", label: "System",
       specSchema: z.object({ description: z.string().optional() }),
       reconcile: async () => ({ entityId: "test-id" }),
     });
@@ -165,7 +166,7 @@ describe("EntityKindRegistry", () => {
 
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
+      kind: "System", label: "System",
       specSchema: z.object({ description: z.string().optional() }),
       reconcile: async () => ({ entityId: "test-id" }),
     });
@@ -204,14 +205,14 @@ describe("EntityKindRegistry", () => {
 
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
+      kind: "System", label: "System",
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "test-id" }),
     });
 
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Healthcheck",
+      kind: "Healthcheck", label: "Healthcheck",
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "test-id" }),
     });
@@ -234,7 +235,7 @@ describe("EntityKindRegistry", () => {
 
       registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
-        kind: "System",
+        kind: "System", label: "System",
         specSchema: z.object({
           description: z.string().optional(),
           tier: z.enum(["critical", "standard"]),
@@ -265,7 +266,7 @@ describe("EntityKindRegistry", () => {
 
       registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
-        kind: "System",
+        kind: "System", label: "System",
         specSchema: z.object({ description: z.string().optional() }),
         reconcile: async () => ({ entityId: "test-id" }),
       });
@@ -308,7 +309,7 @@ describe("EntityKindRegistry", () => {
 
       registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
-        kind: "Healthcheck",
+        kind: "Healthcheck", label: "Healthcheck",
         specSchema: z.object({ config: z.unknown(), collectors: z.array(z.unknown()) }),
         reconcile: async () => ({ entityId: "test-id" }),
       });
@@ -385,7 +386,7 @@ describe("EntityKindRegistry", () => {
 
       registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
-        kind: "Healthcheck",
+        kind: "Healthcheck", label: "Healthcheck",
         specSchema: z.object({ config: z.unknown() }),
         reconcile: async () => ({ entityId: "test-id" }),
       });
@@ -403,7 +404,7 @@ describe("EntityKindRegistry", () => {
 
       registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
-        kind: "Automation",
+        kind: "Automation", label: "Automation",
         specSchema: z.object({ actions: z.array(z.unknown()) }),
         reconcile: async () => ({ entityId: "test-id" }),
       });
@@ -441,7 +442,7 @@ describe("EntityKindRegistry", () => {
 
       registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
-        kind: "Automation",
+        kind: "Automation", label: "Automation",
         specSchema: z.object({
           triggers: z.array(z.unknown()),
           actions: z.array(z.unknown()),
@@ -514,7 +515,7 @@ describe("erasing kind definitions", () => {
     const seen: unknown[] = [];
     const erased = eraseKindDefinition({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Widget",
+      kind: "Widget", label: "Widget",
       specSchema,
       reconcile: async ({ entity }) => {
         seen.push(entity.spec);
@@ -531,7 +532,7 @@ describe("erasing kind definitions", () => {
   it("rejects a spec its schema does not accept", async () => {
     const erased = eraseKindDefinition({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Widget",
+      kind: "Widget", label: "Widget",
       specSchema,
       reconcile: async () => ({ entityId: "id" }),
     });
@@ -567,7 +568,7 @@ describe("erasing kind definitions", () => {
     const registry = createEntityKindRegistry();
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Widget",
+      kind: "Widget", label: "Widget",
       specSchema,
       reconcile: async ({ entity }) => {
         // @ts-expect-error `weight` is not a field of the spec schema
@@ -577,7 +578,7 @@ describe("erasing kind definitions", () => {
     });
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Widget2",
+      kind: "Widget2", label: "Widget2",
       specSchema,
       reconcile: async ({ entity }) => {
         // @ts-expect-error `color` is optional as authored (it has a default): parse to read the default
@@ -599,6 +600,7 @@ describe("EntityKindRegistry ownership", () => {
   const kindDef = (kind: string) => ({
     apiVersion: CHECKSTACK_API_VERSION,
     kind,
+    label: kind,
     specSchema: z.object({}),
     reconcile: async () => ({ entityId: "x" }),
   });
@@ -648,10 +650,11 @@ describe("EntityKindRegistry ownership", () => {
 });
 
 describe("EntityKindRegistry namespaces and Text docs", () => {
-  const owner = (pluginId: string): PluginMetadata => ({ pluginId });
+  const owner = (pluginId: string): PluginMetadata => (testPluginMetadata({ pluginId }));
   const base = {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "System",
+    label: "System",
     specSchema: z.object({ description: z.string().optional() }),
     reconcile: async () => ({ entityId: "id" }),
   };
@@ -733,17 +736,18 @@ describe("EntityKindRegistry namespaces and Text docs", () => {
 });
 
 describe("EntityKindRegistry reserved first-party namespace", () => {
-  const firstParty = (pluginId: string): PluginMetadata => ({
+  const firstParty = (pluginId: string): PluginMetadata => (testPluginMetadata({
     pluginId,
     firstParty: true,
-  });
-  const thirdParty = (pluginId: string): PluginMetadata => ({
+  }));
+  const thirdParty = (pluginId: string): PluginMetadata => (testPluginMetadata({
     pluginId,
     firstParty: false,
-  });
+  }));
   const systemKind = {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "System",
+    label: "System",
     specSchema: z.object({ description: z.string().optional() }),
     reconcile: async () => ({ entityId: "id" }),
   };
@@ -757,23 +761,23 @@ describe("EntityKindRegistry reserved first-party namespace", () => {
   it("rejects a third-party plugin registering a first-party kind, with a clear error", () => {
     const registry = setup();
     expect(() =>
-      registry.register({ ...systemKind, kind: "System" }, thirdParty("acme")),
+      registry.register({ ...systemKind, kind: "System", label: "System", }, thirdParty("acme")),
     ).toThrow(/third-party plugin and cannot register a kind named like the first-party kind "System"/);
   });
 
   it("rejects a name that impersonates a first-party kind (case and separators)", () => {
     const registry = setup();
     expect(() =>
-      registry.register({ ...systemKind, kind: "S-ystem" }, thirdParty("acme")),
+      registry.register({ ...systemKind, kind: "S-ystem", label: "S-ystem", }, thirdParty("acme")),
     ).toThrow(/first-party kind "System"/);
     expect(() =>
-      registry.register({ ...systemKind, kind: "SYSTEM" }, thirdParty("acme")),
+      registry.register({ ...systemKind, kind: "SYSTEM", label: "SYSTEM", }, thirdParty("acme")),
     ).toThrow(/reserved/);
   });
 
   it("lets a third-party plugin register a kind that does not look like a first-party one", () => {
     const registry = setup();
-    registry.register({ ...systemKind, kind: "Widget" }, thirdParty("acme"));
+    registry.register({ ...systemKind, kind: "Widget", label: "Widget", }, thirdParty("acme"));
     expect(
       registry.getKind({ apiVersion: CHECKSTACK_API_VERSION, kind: "Widget" }),
     ).toBeDefined();
@@ -864,8 +868,8 @@ describe("EntityKindRegistry reserved first-party namespace", () => {
 
   it("a first-party plugin that loads later takes its name back from a third-party plugin", () => {
     const registry = createEntityKindRegistry();
-    registry.register({ ...systemKind, kind: "Dashboard" }, thirdParty("acme"));
-    registry.register({ ...systemKind, kind: "Dashboard" }, firstParty("dashboards"));
+    registry.register({ ...systemKind, kind: "Dashboard", label: "Dashboard", }, thirdParty("acme"));
+    registry.register({ ...systemKind, kind: "Dashboard", label: "Dashboard", }, firstParty("dashboards"));
     expect(registry.displacedRegistrations()).toEqual([
       { what: "kind", name: "Dashboard", pluginId: "acme", displacedBy: "dashboards" },
     ]);
@@ -876,7 +880,7 @@ describe("EntityKindRegistry reserved first-party namespace", () => {
     const registry = setup();
     // No marker (unit tests, harnesses): the usual duplicate check still applies.
     expect(() =>
-      registry.register({ ...systemKind }, { pluginId: "other" }),
+      registry.register({ ...systemKind }, testPluginMetadata({ pluginId: "other" })),
     ).toThrow(/already registered|catalog/i);
   });
 });

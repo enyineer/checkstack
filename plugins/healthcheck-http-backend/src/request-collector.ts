@@ -235,21 +235,22 @@ export type RequestResult = z.infer<typeof requestResultSchema>;
 export const requestResultContract = defineCollectorResult({
   schema: requestResultSchema,
   assertable: {
-    statusCode: { label: "Status code", kind: "number" },
-    statusText: { label: "Status text", kind: "string" },
-    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
-    body: { label: "Response body", kind: "json" },
-    bodyLength: { label: "Body size", kind: "bytes", unit: "bytes" },
+    statusCode: { label: "Status code", symptom: "returned an unexpected status code", kind: "number" },
+    statusText: { label: "Status text", symptom: "returned unexpected status text", kind: "string" },
+    responseTimeMs: { label: "Response time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
+    body: { label: "Response body", symptom: "returned an unexpected response body", kind: "json" },
+    bodyLength: { label: "Body size", symptom: "returned an unexpected body size", kind: "bytes", unit: "bytes" },
     bodySha256: {
       label: "Body SHA-256",
+      symptom: "returned changed content",
       kind: "string",
       description:
         "Hash of the whole response body. Compare it to a pinned value to detect content changes.",
     },
-    bodyTruncated: { label: "Body truncated", kind: "boolean" },
-    headers: { label: "Response headers", kind: "json" },
-    success: { label: "HTTP success (2xx/3xx)", kind: "boolean" },
-    traceId: { label: "Trace ID", kind: "string" },
+    bodyTruncated: { label: "Body truncated", symptom: "returned a body that was cut off", kind: "boolean" },
+    headers: { label: "Response headers", symptom: "returned unexpected response headers", kind: "json" },
+    success: { label: "HTTP success (2xx/3xx)", symptom: "returned an error status", kind: "boolean" },
+    traceId: { label: "Trace ID", symptom: "returned an unexpected trace ID", kind: "string" },
   },
   defaults: [
     { field: "statusCode", operator: "lessThan", value: 400, expectedType: "number" },
@@ -309,6 +310,7 @@ export class RequestCollector implements CollectorStrategy<
 > {
   id = "request";
   label = "HTTP request";
+  instanceNoun = { singular: "request", plural: "requests" };
   description = "Make an HTTP request and check the response";
 
   supportedPlugins = [httpTransportPlugin];

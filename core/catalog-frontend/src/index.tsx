@@ -3,6 +3,9 @@ import {
   AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER,
 } from "@checkstack/automation-common";
 import { defineTourChapters } from "@checkstack/tips-common";
+import { defineStoryLinkResolver } from "@checkstack/problems-common";
+import { CATALOG_STORY_NAMESPACE } from "@checkstack/catalog-common";
+import { resolveCatalogStoryLinks } from "./story-links";
 import { resolveStateEntityOptions } from "./automation-options-resolvers";
 import { buildCatalogEntityLinkResolvers } from "./automation-entity-links";
 import {
@@ -144,6 +147,11 @@ export const catalogPlugin = createFrontendPlugin({
   // and the old per-system incident / maintenance history pages.
   redirects: [...catalogLegacyRedirects],
   extensions: [
+    defineStoryLinkResolver({
+      scope: ext,
+      namespace: CATALOG_STORY_NAMESPACE,
+      resolve: resolveCatalogStoryLinks,
+    }),
     defineTourChapters({ scope: ext, contribution: catalogTourContribution, stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem } }),
     // System hub: the Problems tab (open problems of every kind on the system).
     ...problemsSystemHubExtensions,

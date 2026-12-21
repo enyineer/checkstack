@@ -1,9 +1,10 @@
+import { unknownDefinitionLabel } from "@checkstack/frontend-api";
 import type { SatelliteStrategyReadinessMap } from "@checkstack/satellite-common";
 
 /** One check type a satellite reported it cannot run. */
 export interface UnreadyStrategy {
   id: string;
-  /** The check type's display name; the id only when the agent sent none. */
+  /** The check type's display name; "Unknown check type" when the agent sent none (never the id). */
   label: string;
   reason: string;
 }
@@ -21,7 +22,7 @@ export function unreadyStrategies({
   const unready: UnreadyStrategy[] = [];
   for (const [id, verdict] of Object.entries(strategyReadiness)) {
     if (verdict.ready) continue;
-    unready.push({ id, label: verdict.label ?? id, reason: verdict.reason });
+    unready.push({ id, label: verdict.label ?? unknownDefinitionLabel({ noun: "check type" }), reason: verdict.reason });
   }
   return unready.toSorted((a, b) => a.label.localeCompare(b.label));
 }

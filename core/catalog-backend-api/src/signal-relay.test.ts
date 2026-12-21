@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
@@ -5,13 +6,13 @@ import { createSignal, type SignalService } from "@checkstack/signal-common";
 import { situationRelay, withSystemSituationRelay } from "./signal-relay";
 
 const DOMAIN_SIGNAL = createSignal({
-  pluginMetadata: { pluginId: "demo" },
+  pluginMetadata: testPluginMetadata({ pluginId: "demo" }),
   event: "changed",
   scope: "plugin",
   payloadSchema: z.object({ systemId: z.string() }),
 });
 const OTHER_SIGNAL = createSignal({
-  pluginMetadata: { pluginId: "demo" },
+  pluginMetadata: testPluginMetadata({ pluginId: "demo" }),
   event: "other",
   scope: "plugin",
   payloadSchema: z.object({ systemId: z.string() }),

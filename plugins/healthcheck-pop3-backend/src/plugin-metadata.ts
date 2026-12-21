@@ -5,4 +5,5 @@ import { definePluginMetadata } from "@checkstack/common";
  */
 export const pluginMetadata = definePluginMetadata({
   pluginId: "healthcheck-pop3",
+  title: "POP3 health check",
 });

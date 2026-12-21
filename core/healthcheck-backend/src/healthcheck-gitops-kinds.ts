@@ -328,6 +328,7 @@ export function buildHealthcheckKind(
   return {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "Healthcheck",
+    label: "Health check",
     specSchema: healthcheckSpecSchema,
     readAccess: healthCheckAccess.configuration.read,
     docs: healthcheckKindDocs,

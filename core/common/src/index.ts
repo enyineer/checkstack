@@ -64,6 +64,7 @@ export * from "./registry-meta";
 export * from "./qualified-id";
 export * from "./connection-test";
 export * from "./text";
+export * from "./stored-text";
 export * from "./dev-personas";
 export * from "./assertions";
 export * from "./result-envelope";

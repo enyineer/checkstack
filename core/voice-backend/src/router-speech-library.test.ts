@@ -43,7 +43,7 @@ function memoryConfig() {
 }
 
 const engine: CallConversationEngine = {
-  id: "fake-ai",
+  id: "fake-ai", displayName: "Test displayName",
   isAvailable: async () => true,
   listConnections: async () => [],
   compose: async () => ({ text: "x" }),

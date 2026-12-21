@@ -3,6 +3,7 @@ import type {
   PluginIcon,
   RegistryCapabilities,
   RegistryDefinition,
+  StoredText,
   Text,
   TransportClient,
   TransportPluginRef,
@@ -17,6 +18,7 @@ import type {
   AggregatedResultShape,
   InferAggregatedResult,
 } from "./aggregated-result";
+import type { StrategyCategory } from "@checkstack/healthcheck-common";
 import type { BaseStrategyConfig } from "./base-strategy-config";
 import type { CollectorRegistry } from "./collector-registry";
 import type { HealthCheckExecution, PushRunRecorder } from "./push-execution";
@@ -152,6 +154,31 @@ export type StrategyReadiness =
   | { ready: false; reason: string };
 
 /**
+ * A link a strategy or collector adds to the problem story of a failing check:
+ * "where to look next". Same shape as the platform's story links (resolved to
+ * a current name and page by the owning plugin's frontend), narrowed to the two
+ * roles a contribution may use. The check's own links ("Open check", the run)
+ * are the platform's; a contribution never replaces them.
+ */
+export interface HealthStoryLink {
+  /** The story-link namespace of the plugin that resolves it ("metricstream"). */
+  namespace: string;
+  /** What the link points at within that namespace ("stream"). */
+  kindId: string;
+  /** The qualified resource type, so the viewer's read access gates the link. */
+  resourceType: string;
+  resourceId: string;
+  /** Short action label: "Open stream". */
+  label: StoredText;
+  /**
+   * `primary` is the ONE next step the problem page offers first; when a
+   * contribution gives one, the platform demotes "Open check" to related.
+   * `related` links are listed under "Related".
+   */
+  role: "primary" | "related";
+}
+
+/**
  * Health check strategy definition with typed config and transport client.
  *
  * Strategies provide a `createClient` function that establishes a connection
@@ -173,17 +200,11 @@ export interface HealthCheckStrategy<
   TAggregatedFields extends AggregatedResultShape = AggregatedResultShape,
 > extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> {
   /**
-   * Open grouping id for the strategy picker (`"networking"`, `"database"`, a
-   * plugin's own `"mainframe"`). Never a closed enum: the well-known ids carry
-   * a label and order owned by the health-check plugin; an unknown id is
-   * grouped under a label derived from the id unless {@link categoryLabel} names it.
+   * REQUIRED grouping id for the strategy picker. One of the platform's
+   * {@link StrategyCategory} ids; the platform owns each label, so a category is
+   * never shown from its id.
    */
-  category?: string;
-  /**
-   * The label of {@link category} when it is not one of the well-known ids.
-   * Ignored for a well-known category (the platform's label wins).
-   */
-  categoryLabel?: Text;
+  category: StrategyCategory;
   /**
    * Optional operator setup guide, in Markdown. Rendered as a collapsible
    * "Setup guide" callout above the strategy config fields in the health-check
@@ -192,6 +213,14 @@ export interface HealthCheckStrategy<
    * Keep it concise and link to the full docs page for depth.
    */
   setupInstructions?: Text;
+
+  /**
+   * Links to add to the problem story of a failing check of this strategy, from
+   * its stored config (read it defensively: it may be of an older shape). A
+   * stream strategy returns "Open stream" as primary, so the problem page leads
+   * with the thing to look at rather than the check's settings. Pure and cheap.
+   */
+  storyLinks?(params: { config: Record<string, unknown> }): HealthStoryLink[];
 
   /**
    * Starting points the health-check editor offers as "What to check" type
@@ -443,13 +472,13 @@ export abstract class HealthCheckStrategyBase<
 > implements HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields> {
   abstract id: string;
   abstract label: Text;
+  /** REQUIRED: the strategy picker group (see {@link HealthCheckStrategy.category}). */
+  abstract category: StrategyCategory;
   // `declare`: typed for subclasses, never emitted, so the base defines no own
   // `undefined` properties that would shadow nothing but still show up on the
   // instance.
   declare description?: Text;
   declare icon?: PluginIcon;
-  declare category?: string;
-  declare categoryLabel?: Text;
   declare setupInstructions?: Text;
   declare templates?: ReadonlyArray<StrategyTemplate>;
   declare createObservationClient?: (

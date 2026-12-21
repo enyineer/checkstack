@@ -142,12 +142,12 @@ export type MailboxAggregatedResult = InferAggregatedResult<typeof mailboxAggreg
 export const mailboxResultContract = defineCollectorResult({
   schema: mailboxResultSchema,
   assertable: {
-    mailboxExists: { label: "Mailbox exists", kind: "boolean" },
-    messages: { label: "Messages", kind: "number" },
-    unseen: { label: "Unread messages", kind: "number" },
-    matchingCount: { label: "Matching messages", kind: "number" },
-    newestMatchAgeSeconds: { label: "Newest match age", kind: "duration", unit: "s" },
-    responseTimeMs: { label: "Read time", kind: "duration", unit: "ms" },
+    mailboxExists: { label: "Mailbox exists", symptom: "has no such mailbox", kind: "boolean" },
+    messages: { label: "Messages", symptom: "has an unexpected number of messages", kind: "number" },
+    unseen: { label: "Unread messages", symptom: "has an unexpected number of unread messages", kind: "number" },
+    matchingCount: { label: "Matching messages", symptom: "has an unexpected number of matching messages", kind: "number" },
+    newestMatchAgeSeconds: { label: "Newest match age", symptom: "has no recent matching message", kind: "duration", unit: "s" },
+    responseTimeMs: { label: "Read time", symptom: "took too long to read the mailbox", kind: "duration", unit: "ms" },
   },
   defaults: [{ field: "mailboxExists", operator: "isTrue" }],
 });
@@ -166,6 +166,7 @@ export class MailboxCollector implements CollectorStrategy<
 > {
   id = "mailbox";
   label = "IMAP mailbox";
+  instanceNoun = { singular: "mailbox", plural: "mailboxes" };
   description = "Message count and matching messages in a mailbox";
   supportedPlugins = [imapTransportPlugin];
   allowMultiple = true;

@@ -93,17 +93,19 @@ export const pingResultContract = defineCollectorResult({
   assertable: {
     status: {
       label: "Reported status",
+      symptom: "reported a failure",
       kind: "enum",
       enumLabels: { ok: "Success", fail: "Failure" },
       description: "What the job reported: ok, or fail when it called /fail or exited non-zero.",
     },
-    ok: { label: "Job reported success", kind: "boolean" },
-    exitCode: { label: "Exit code", kind: "number" },
-    durationMs: { label: "Job duration", kind: "duration", unit: "ms" },
-    message: { label: "Message", kind: "string" },
-    payload: { label: "Payload (JSON)", kind: "json" },
+    ok: { label: "Job reported success", symptom: "reported a failure", kind: "boolean" },
+    exitCode: { label: "Exit code", symptom: "reported a failure code", kind: "number" },
+    durationMs: { label: "Job duration", symptom: "ran too long", kind: "duration", unit: "ms" },
+    message: { label: "Message", symptom: "reported an unexpected message", kind: "string" },
+    payload: { label: "Payload (JSON)", symptom: "received an unexpected payload", kind: "json" },
     sincePreviousPingSeconds: {
       label: "Time since previous call",
+      symptom: "has not called in on time",
       kind: "number",
       unit: "s",
     },
@@ -171,6 +173,7 @@ export class PingCollector
 {
   id = "ping";
   label = "Job ping";
+  instanceNoun = { singular: "job", plural: "jobs" };
   description =
     "What the job reported when it called Checkstack: status, exit code, duration, message and a small JSON payload.";
 

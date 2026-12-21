@@ -18,7 +18,11 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 
-export { useQueryClient } from "@tanstack/react-query";
+export {
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./api-context";
 import { rpcApiRef, accessApiRef } from "./core-apis";
@@ -392,7 +396,43 @@ export function usePluginClient<T extends ClientDefinition>(
   definition: T,
 ): WrappedClient<NonNullable<T["__contractType"]>, InferClient<T>> {
   const orpcUtils = useOrpcUtils();
+  return buildPluginClient({ orpcUtils, definition });
+}
 
+/** Resolves a plugin client from a definition, for code that runs outside a render. */
+export type PluginClientFactory = <T extends ClientDefinition>(
+  definition: T,
+) => PluginClient<T>;
+
+/**
+ * A stable factory for plugin clients, for async code that cannot call hooks
+ * (a display-name batch resolver). Use `client(Def).proc.call(input)`.
+ */
+export function usePluginClientFactory(): PluginClientFactory {
+  const orpcUtils = useContext(OrpcQueryContext);
+  return useMemo(
+    () =>
+      (<T extends ClientDefinition>(definition: T) => {
+        // Lazy: a tree without the provider only fails when a resolver
+        // actually asks for a client.
+        if (!orpcUtils) {
+          throw new Error(
+            "A plugin client was requested outside OrpcQueryProvider.",
+          );
+        }
+        return buildPluginClient({ orpcUtils, definition });
+      }) as PluginClientFactory,
+    [orpcUtils],
+  );
+}
+
+function buildPluginClient<T extends ClientDefinition>({
+  orpcUtils,
+  definition,
+}: {
+  orpcUtils: OrpcUtils;
+  definition: T;
+}): WrappedClient<NonNullable<T["__contractType"]>, InferClient<T>> {
   const pluginUtils = (orpcUtils as Record<string, unknown>)[
     definition.pluginId
   ] as Record<string, unknown> | undefined;

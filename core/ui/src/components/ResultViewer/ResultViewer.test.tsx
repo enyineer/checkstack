@@ -107,7 +107,7 @@ describe("ResultViewer", () => {
       sections: [
         { kind: "value", id: "metrics", label: "Metrics", value: { statusCode: 200 } },
       ],
-      assertable: [{ field: "statusCode", label: "Status code", kind: "number", sectionId: "metrics" }],
+      assertable: [{ field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number", sectionId: "metrics" }],
     };
     const { getAllByRole } = render(<ResultViewer result={metrics} />);
     const row = getAllByRole("treeitem").find((item) => item.dataset.path === "$.statusCode")!;

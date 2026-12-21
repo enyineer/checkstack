@@ -1,3 +1,4 @@
+import { corePluginMetadata } from "@checkstack/common";
 import { z } from "zod";
 import type {
   AccessRule,
@@ -297,7 +298,7 @@ export interface SignalService {
  * The "core" pluginId reserves a top-level namespace; no plugin may register itself
  * with that id.
  */
-const coreSignalsPluginMetadata: PluginMetadata = { pluginId: "core" };
+const coreSignalsPluginMetadata: PluginMetadata = corePluginMetadata;
 
 /**
  * Broadcast to all frontends when a plugin's FRONTEND remote has been installed

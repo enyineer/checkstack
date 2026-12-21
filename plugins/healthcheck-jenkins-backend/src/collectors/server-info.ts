@@ -108,12 +108,12 @@ export type ServerInfoAggregatedResult = InferAggregatedResult<
 export const serverInfoResultContract = defineCollectorResult({
   schema: serverInfoResultSchema,
   assertable: {
-    jenkinsVersion: { label: "Jenkins version", kind: "string" },
-    mode: { label: "Server mode", kind: "string" },
-    numExecutors: { label: "Executors", kind: "number" },
-    usableWorkers: { label: "Usable workers", kind: "number" },
-    totalJobs: { label: "Total jobs", kind: "number" },
-    uptime: { label: "Uptime", kind: "number", unit: "hours" },
+    jenkinsVersion: { label: "Jenkins version", symptom: "runs an unexpected version", kind: "string" },
+    mode: { label: "Server mode", symptom: "runs in an unexpected mode", kind: "string" },
+    numExecutors: { label: "Executors", symptom: "has an unexpected number of executors", kind: "number" },
+    usableWorkers: { label: "Usable workers", symptom: "has too few usable workers", kind: "number" },
+    totalJobs: { label: "Total jobs", symptom: "has an unexpected number of jobs", kind: "number" },
+    uptime: { label: "Uptime", symptom: "has an unexpected uptime", kind: "number", unit: "hours" },
   },
 });
 
@@ -129,6 +129,7 @@ export class ServerInfoCollector implements CollectorStrategy<
 > {
   id = "server-info";
   label = "Server info";
+  instanceNoun = { singular: "server", plural: "servers" };
   description = "Collects Jenkins server information and health metrics";
 
   supportedPlugins = [jenkinsTransportPlugin];

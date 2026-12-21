@@ -57,6 +57,22 @@ const loadTeamChannelSetup = () =>
 
 export const notificationPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
+  // The name of every delivery channel (strategy), for `DefinitionName`.
+  displayNames: [
+    {
+      namespace: "notificationStrategy",
+      noun: "channel",
+      resolve: async ({ ids, client }) => {
+        const strategies = await client(NotificationApi).getDeliveryStrategies.call({});
+        const wanted = new Set(ids);
+        return Object.fromEntries(
+          strategies
+            .filter((strategy) => wanted.has(strategy.qualifiedId))
+            .map((strategy) => [strategy.qualifiedId, strategy.displayName]),
+        );
+      },
+    },
+  ],
   routes: [
     {
       route: notificationRoutes.routes.home,

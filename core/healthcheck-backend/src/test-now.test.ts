@@ -122,13 +122,14 @@ function buildDeps({
   const collector = {
     id: "request",
     label: "HTTP request",
+    instanceNoun: { singular: "request", plural: "requests" },
     config: new Versioned({ version: 1, schema: z.object({ path: z.string().optional() }) }),
     result: new Versioned({ version: 1, schema: resultSchema }),
     resultContract: defineCollectorResult({
       schema: resultSchema,
       assertable: {
-        statusCode: { label: "Status code", kind: "number" },
-        body: { label: "Response body", kind: "string" },
+        statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" },
+        body: { label: "Response body", symptom: "had an unexpected value", kind: "string" },
       },
     }),
     execute: mock(execute),

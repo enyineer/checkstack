@@ -2,6 +2,8 @@
   "extends": "../core/tsconfig/backend.json",
   "compilerOptions": {
     "composite": false,
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
     "rootDir": "..",
     "noEmit": true,
     "declaration": false,

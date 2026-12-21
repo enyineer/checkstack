@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { type RpcContext } from "@checkstack/backend-api";
@@ -143,7 +144,7 @@ function buildRouter() {
 
 function teamScopedContext(granted: string[]): RpcContext {
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "maintenance" },
+    pluginMetadata: testPluginMetadata({ pluginId: "maintenance" }),
     user: { type: "user", id: "u1", accessRules: [] },
   });
   return {

@@ -27,6 +27,7 @@ const problem = {
   evidenceAtOpen: {},
   evidenceLatest: {},
   evidenceVersion: 1,
+  story: { headline: { key: "problems.story.default-headline", default: "x" }, findings: [], links: [] },
   keyVersion: 1,
   evidenceAtClose: {},
   href: "/problems/p-1",

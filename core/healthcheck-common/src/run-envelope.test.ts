@@ -4,8 +4,8 @@ import { runToResultEnvelope } from "./run-envelope";
 
 const contract = {
   assertable: [
-    { field: "statusCode", label: "Status code", kind: "number" as const },
-    { field: "body", label: "Response body", kind: "json" as const },
+    { field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" as const },
+    { field: "body", label: "Response body", symptom: "had an unexpected value", kind: "json" as const },
   ],
   defaults: [],
 };
@@ -81,7 +81,7 @@ describe("runToResultEnvelope", () => {
           label: "HTTP request",
           contract: {
             ...contract,
-            assertable: [...contract.assertable, { field: "timeMs", label: "Time", kind: "duration" as const, unit: "ms" }],
+            assertable: [...contract.assertable, { field: "timeMs", label: "Time", symptom: "had an unexpected value", kind: "duration" as const, unit: "ms" }],
           },
         },
       ],

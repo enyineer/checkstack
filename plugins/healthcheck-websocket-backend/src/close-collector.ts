@@ -109,11 +109,11 @@ export type CloseAggregatedResult = InferAggregatedResult<typeof closeAggregated
 export const closeResultContract = defineCollectorResult({
   schema: closeResultSchema,
   assertable: {
-    closed: { label: "Closed cleanly", kind: "boolean" },
-    closeCode: { label: "Close code", kind: "number" },
-    closeReason: { label: "Close reason", kind: "string" },
-    closedByServer: { label: "Closed by the server first", kind: "boolean" },
-    closeMs: { label: "Close time", kind: "duration", unit: "ms" },
+    closed: { label: "Closed cleanly", symptom: "did not close cleanly", kind: "boolean" },
+    closeCode: { label: "Close code", symptom: "closed with an unexpected code", kind: "number" },
+    closeReason: { label: "Close reason", symptom: "closed for an unexpected reason", kind: "string" },
+    closedByServer: { label: "Closed by the server first", symptom: "was closed by the server first", kind: "boolean" },
+    closeMs: { label: "Close time", symptom: "took too long to close", kind: "duration", unit: "ms" },
   },
   defaults: [],
 });
@@ -131,6 +131,7 @@ export class CloseCollector implements CollectorStrategy<
 > {
   id = "close";
   label = "WebSocket close";
+  instanceNoun = { singular: "close check", plural: "close checks" };
   description = "Close the connection and report the close code";
   supportedPlugins = [webSocketTransportPlugin];
   allowMultiple = false;

@@ -219,6 +219,46 @@ describe("reportHealthCheckProblem", () => {
     expect(reports[0]).toMatchObject({ condition: "bad", alreadyOngoing: true });
   });
 
+  it("sends the story of the failing run with a bad report, and none with a clear", async () => {
+    const { handle, reports } = fakeHandle();
+    const registry = {
+      getCollector: () => undefined,
+    };
+    const failingRun = {
+      status: "unhealthy",
+      metadata: { collectors: { http: { _collectorId: "healthcheck-http.request", _collectorError: "connection refused" } } },
+    };
+    await reportHealthCheckProblem({
+      db: fakeDb([{ intervalSeconds: 60, recoverySeconds: null, collectors: [{ id: "http", collectorId: "healthcheck-http.request", config: {}, assertions: [] }] } as never]),
+      logger: silentLogger,
+      handle,
+      key,
+      previousCheckStatus: "healthy",
+      checkStatus: "unhealthy",
+      environmentName: null,
+      ...baseRun,
+      result: failingRun,
+      collectorRegistry: registry,
+      runId: "run-9",
+    });
+    expect(reports[0]?.story?.headline.default).toBe("{check} is down: {reason}");
+    expect(reports[0]?.story?.links.map((link) => link.role)).toEqual(["subject", "primary", "related", "related"]);
+    await reportHealthCheckProblem({
+      db: fakeDb([{ intervalSeconds: 60, recoverySeconds: null }]),
+      logger: silentLogger,
+      handle,
+      key,
+      previousCheckStatus: "unhealthy",
+      checkStatus: "healthy",
+      environmentName: null,
+      ...baseRun,
+      runStatus: "healthy",
+      collectorRegistry: registry,
+    });
+    expect(reports[1]?.condition).toBe("clear");
+    expect(reports[1]?.story).toBeUndefined();
+  });
+
   it("does not mark a failure that starts with this run", async () => {
     const { handle, reports } = fakeHandle();
     await reportHealthCheckProblem({

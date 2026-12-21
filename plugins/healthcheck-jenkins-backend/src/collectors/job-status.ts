@@ -182,15 +182,15 @@ export type JobStatusAggregatedResult = InferAggregatedResult<
 export const jobStatusResultContract = defineCollectorResult({
   schema: jobStatusResultSchema,
   assertable: {
-    jobName: { label: "Job name", kind: "string" },
-    buildable: { label: "Buildable", kind: "boolean" },
-    lastBuildNumber: { label: "Last build number", kind: "number" },
-    lastBuildResult: { label: "Last build result", kind: "enum", enumLabels: {"SUCCESS": "Success", "FAILURE": "Failure", "UNSTABLE": "Unstable", "ABORTED": "Aborted", "NOT_BUILT": "Not built"} },
-    lastBuildDurationMs: { label: "Build duration", kind: "duration", unit: "ms" },
-    lastBuildTimestamp: { label: "Last build time", kind: "number" },
-    timeSinceLastBuildMs: { label: "Time since last build", kind: "duration", unit: "ms" },
-    inQueue: { label: "In queue", kind: "boolean" },
-    color: { label: "Status color", kind: "string" },
+    jobName: { label: "Job name", symptom: "has an unexpected job name", kind: "string" },
+    buildable: { label: "Buildable", symptom: "cannot be built", kind: "boolean" },
+    lastBuildNumber: { label: "Last build number", symptom: "has an unexpected last build", kind: "number" },
+    lastBuildResult: { label: "Last build result", symptom: "had an unexpected last build result", kind: "enum", enumLabels: {"SUCCESS": "Success", "FAILURE": "Failure", "UNSTABLE": "Unstable", "ABORTED": "Aborted", "NOT_BUILT": "Not built"} },
+    lastBuildDurationMs: { label: "Build duration", symptom: "had a slow last build", kind: "duration", unit: "ms" },
+    lastBuildTimestamp: { label: "Last build time", symptom: "has an unexpected last build time", kind: "number" },
+    timeSinceLastBuildMs: { label: "Time since last build", symptom: "has not built recently", kind: "duration", unit: "ms" },
+    inQueue: { label: "In queue", symptom: "is stuck in the queue", kind: "boolean" },
+    color: { label: "Status color", symptom: "has an unexpected status color", kind: "string" },
   },
   defaults: [
     { field: "lastBuildResult", operator: "equals", value: "SUCCESS", expectedType: "string" },
@@ -209,6 +209,7 @@ export class JobStatusCollector implements CollectorStrategy<
 > {
   id = "job-status";
   label = "Job status";
+  instanceNoun = { singular: "job", plural: "jobs" };
   description = "Monitor Jenkins job status and last build information";
 
   supportedPlugins = [jenkinsTransportPlugin];

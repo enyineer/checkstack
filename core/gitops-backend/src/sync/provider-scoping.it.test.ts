@@ -67,7 +67,7 @@ function buildWorld({
   const kindRegistry = createEntityKindRegistry();
   kindRegistry.register({
     apiVersion: CHECKSTACK_API_VERSION,
-    kind: "System",
+    kind: "System", label: "System",
     specSchema: z.object({}),
     readAccess: systems.rules.read,
     reconcile: async ({ entity, existingEntityId }) => {

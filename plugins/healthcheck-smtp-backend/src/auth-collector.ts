@@ -109,13 +109,13 @@ export type AuthAggregatedResult = InferAggregatedResult<
 export const authResultContract = defineCollectorResult({
   schema: authResultSchema,
   assertable: {
-    authenticated: { label: "Signed in", kind: "boolean" },
-    attempted: { label: "Credentials sent", kind: "boolean" },
-    authCode: { label: "AUTH reply code", kind: "number" },
-    authMessage: { label: "AUTH reply", kind: "string" },
-    mechanism: { label: "Mechanism", kind: "string" },
-    skippedReason: { label: "Why nothing was sent", kind: "string" },
-    authMs: { label: "Sign-in time", kind: "duration", unit: "ms" },
+    authenticated: { label: "Signed in", symptom: "could not sign in", kind: "boolean" },
+    attempted: { label: "Credentials sent", symptom: "did not send credentials", kind: "boolean" },
+    authCode: { label: "AUTH reply code", symptom: "got an unexpected AUTH reply", kind: "number" },
+    authMessage: { label: "AUTH reply", symptom: "got an unexpected AUTH reply", kind: "string" },
+    mechanism: { label: "Mechanism", symptom: "used an unexpected sign-in mechanism", kind: "string" },
+    skippedReason: { label: "Why nothing was sent", symptom: "skipped sending credentials", kind: "string" },
+    authMs: { label: "Sign-in time", symptom: "took too long to sign in", kind: "duration", unit: "ms" },
   },
   defaults: [{ field: "authenticated", operator: "isTrue" }],
 });
@@ -133,6 +133,7 @@ export class AuthCollector implements CollectorStrategy<
 > {
   id = "auth";
   label = "SMTP sign-in";
+  instanceNoun = { singular: "sign-in", plural: "sign-ins" };
   description =
     "Sign in with the configured credentials and report whether the server accepted them";
 

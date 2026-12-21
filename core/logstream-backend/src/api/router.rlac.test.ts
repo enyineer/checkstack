@@ -2,7 +2,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { RpcContext } from "@checkstack/backend-api";
-import { filterIdsByReadScope, type ReadScope } from "@checkstack/common";
+import { filterIdsByReadScope, type ReadScope, testPluginMetadata } from "@checkstack/common";
 import {
   DEFAULT_LOG_STREAM_CONFIG,
   bandFromSeverityNumber,
@@ -449,7 +449,7 @@ describe("createStream (create mode)", () => {
     );
     const context = createMockRpcContext({
       user: teamUser,
-      pluginMetadata: { pluginId: "logstream" },
+      pluginMetadata: testPluginMetadata({ pluginId: "logstream" }),
       auth: {
         authorizeCreate: mock(async () => ({
           ownerTeamId: "team-42",

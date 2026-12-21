@@ -21,8 +21,12 @@ import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  type ProblemStoryInput,
 } from "@checkstack/problems-common";
 import {
+  automationProblemMessages,
+  automationRunStoryLink,
+  automationStoryLink,
   AUTOMATION_PROBLEM_KEY_MAX,
   automationProblem,
   automationProblemCollapseKey,
@@ -32,7 +36,8 @@ import {
   deriveAutomationProblemKey,
   type automationRunFailingProblem,
 } from "@checkstack/automation-common";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute, toStoredText, type StoredText } from "@checkstack/common";
+import type { RunFailureContext } from "./run-failure-context";
 import { automationRoutes } from "@checkstack/automation-common";
 import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
 import { dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";
@@ -63,6 +68,118 @@ export interface FinishedRun {
   triggerEventId: string | null;
 }
 
+/** Stable ids of the "Automation failing" story. */
+export const RUN_FAILING_STORY_GROUP_ID = "failed-step";
+/** Item id when the failing step is not known (a run that failed outside a step). */
+export const RUN_FAILING_STORY_RUN_ITEM_ID = "run";
+
+const MAX_FACT_VALUE_CHARS = 200;
+
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+function timesLabel({ count }: { count: number }): string {
+  return countLabel({ count, singular: "time" });
+}
+
+function failingHeadline({
+  automation,
+  stepName,
+  count,
+}: {
+  automation: string;
+  stepName: string | null;
+  count: number;
+}): StoredText {
+  const m = automationProblemMessages;
+  if (stepName && count > 1) {
+    return toStoredText({ ref: m.failedRepeatedAtStep, params: { automation, times: timesLabel({ count }), step: stepName } });
+  }
+  if (stepName) return toStoredText({ ref: m.failedAtStep, params: { automation, step: stepName } });
+  if (count > 1) return toStoredText({ ref: m.failedRepeated, params: { automation, times: timesLabel({ count }) } });
+  return toStoredText({ ref: m.failed, params: { automation } });
+}
+
+/**
+ * The plain-language story of an automation's latest failed run: the
+ * automation and the failed step in the headline, how many runs failed in a
+ * row, one finding (the failed step) with its error, and links to the run and
+ * the automation. Only a failing run has a story: when a later run succeeds the
+ * reporter sends none, so the platform keeps this one and freezes it at close
+ * (the closed problem still names the step that failed).
+ */
+export function buildRunFailingStory({
+  automationId,
+  automationName,
+  runId,
+  error,
+  failure,
+}: {
+  automationId: string;
+  automationName: string;
+  runId: string;
+  error: string | null;
+  failure: RunFailureContext | null;
+}): ProblemStoryInput {
+  const m = automationProblemMessages;
+  const automation = `'${automationName}'`;
+  const stepLabel = failure?.failedStep?.label ?? null;
+  const count = failure?.consecutiveFailures ?? 1;
+  const stepName = stepLabel ? (stepLabel.params?.["name"] ?? stepLabel.default) : null;
+  const headline: StoredText = failingHeadline({
+    automation,
+    stepName: stepLabel ? `'${stepName}'` : null,
+    count,
+  });
+  const itemId = failure?.failedStep?.path ?? RUN_FAILING_STORY_RUN_ITEM_ID;
+  const itemLabel: StoredText =
+    stepLabel ??
+    toStoredText({
+      ref: failure?.failedStep ? m.itemBuiltInStep : m.itemRun,
+    });
+  return {
+    headline,
+    findings: [
+      {
+        id: RUN_FAILING_STORY_GROUP_ID,
+        symptom: toStoredText({ ref: m.symptomStepFailed }),
+        items: [
+          {
+            id: itemId,
+            label: itemLabel,
+            context: toStoredText({ ref: m.itemStepContext, params: { automation } }),
+            state: "failing",
+            facts: [
+              ...(error
+                ? [
+                    {
+                      field: toStoredText({ ref: m.factError }),
+                      value: clip(error, MAX_FACT_VALUE_CHARS),
+                    },
+                  ]
+                : []),
+              ...(count > 1
+                ? [{ field: toStoredText({ ref: m.factFailedInARow }), value: String(count) }]
+                : []),
+            ],
+          },
+        ],
+      },
+    ],
+    links: [
+      automationStoryLink({ automationId, automationName, role: "subject" }),
+      automationRunStoryLink({ automationId, runId, role: "primary" }),
+      automationStoryLink({
+        automationId,
+        automationName,
+        role: "related",
+        label: toStoredText({ ref: m.linkOpenAutomation }),
+      }),
+    ],
+  };
+}
+
 /**
  * Turn finished runs into "Automation failing" reports: `failed` reports
  * bad, `success` clear; cancelled and skipped runs say nothing about health.
@@ -71,10 +188,13 @@ export interface FinishedRun {
 export function createRunFailingReporter({
   handle,
   loadAutomationName,
+  loadFailureContext,
   now = () => new Date(),
 }: {
   handle: Pick<ProblemKindHandle<RunFailingKey, RunFailingEvidence>, "report">;
   loadAutomationName: (automationId: string) => Promise<string | null>;
+  /** The failed step and the failure streak of a failed run (best-effort: a throw just drops them from the story). */
+  loadFailureContext?: (args: { automationId: string; runId: string }) => Promise<RunFailureContext>;
   now?: () => Date;
 }) {
   return async (run: FinishedRun): Promise<void> => {
@@ -82,10 +202,16 @@ export function createRunFailingReporter({
     const name = await loadAutomationName(run.automationId);
     if (name === null) return;
     const error = truncate(run.errorMessage, MAX_ERROR_CHARS);
-    await handle.report({
+    const condition = run.status === "failed" ? "bad" : "clear";
+    const failure =
+      condition === "bad" && loadFailureContext
+        ? await loadFailureContext({ automationId: run.automationId, runId: run.runId }).catch(
+            () => null,
+          )
+        : null;
+    const report = {
       key: { automationId: run.automationId },
-      condition: run.status === "failed" ? "bad" : "clear",
-      severity: "error",
+      severity: "error" as const,
       title: `Automation failing: ${name}`,
       summary:
         `The latest run of automation **${name}** failed.` + (error ? `\n\nError: ${error}` : ""),
@@ -97,7 +223,90 @@ export function createRunFailingReporter({
       },
       observedAt: now(),
       sourceEventId: `${run.runId}:${run.status}`,
-    });
+    };
+    // No story on a clear: the platform keeps the failed-step story and freezes it at close.
+    await handle.report(
+      condition === "bad"
+        ? {
+            ...report,
+            condition,
+            story: buildRunFailingStory({
+              automationId: run.automationId,
+              automationName: name,
+              runId: run.runId,
+              error,
+              failure,
+            }),
+          }
+        : { ...report, condition },
+    );
+  };
+}
+
+/** Stable ids of the "Automation problem" story. */
+export const AUTOMATION_PROBLEM_STORY_GROUP_ID = "reported";
+export const AUTOMATION_PROBLEM_STORY_ITEM_ID = "details";
+
+/** A fact name as stored text with a stable per-name key (so before/now match by name). */
+function factField({ name }: { name: string }): StoredText {
+  return {
+    key: `automation.fact.${name.slice(0, 100)}`,
+    default: "{name}",
+    params: { name: name.slice(0, 100) },
+  };
+}
+
+/**
+ * The story of a problem an automation opened: the user's own title as the
+ * headline, the facts the step attached as one finding, and links to the
+ * automation and the run that last touched it.
+ */
+export function buildAutomationProblemStory({
+  automationId,
+  automationName,
+  runId,
+  title,
+  facts,
+  condition,
+}: {
+  automationId: string;
+  automationName: string;
+  runId: string;
+  title: string;
+  facts: Record<string, string | number | boolean | null>;
+  condition: "bad" | "clear";
+}): ProblemStoryInput {
+  const m = automationProblemMessages;
+  const entries = Object.entries(facts).slice(0, 6);
+  return {
+    headline: toStoredText({ ref: m.userProblemTitle, params: { title: clip(title, 300) } }),
+    findings:
+      entries.length === 0
+        ? []
+        : [
+            {
+              id: AUTOMATION_PROBLEM_STORY_GROUP_ID,
+              symptom: toStoredText({
+                ref: m.userSymptom,
+                params: { automation: `'${automationName}'` },
+              }),
+              items: [
+                {
+                  id: AUTOMATION_PROBLEM_STORY_ITEM_ID,
+                  label: toStoredText({ ref: m.userItemDetails }),
+                  state: condition === "bad" ? "failing" : "ok",
+                  facts: entries.map(([name, value]) => ({
+                    field: factField({ name }),
+                    value: clip(value === null ? "-" : String(value), MAX_FACT_VALUE_CHARS),
+                  })),
+                },
+              ],
+            },
+          ],
+    links: [
+      automationStoryLink({ automationId, automationName, role: "subject" }),
+      automationRunStoryLink({ automationId, runId, role: "primary" }),
+    ],
   };
 }
 
@@ -382,7 +591,7 @@ export function createOpenProblemAction({ handle, loadAutomationName, now = () =
       const { key, issues } = resolveProblemSubject({ automationId, config });
       const problems = [...issues, ...factIssues(config.facts)];
       if (problems.length > 0) return { success: false, error: problems.join(" ") };
-      const automationName = (await loadAutomationName(automationId)) ?? automationId;
+      const automationName = (await loadAutomationName(automationId)) ?? "Unknown automation";
       const result = await handle.report({
         key,
         condition: "bad",
@@ -390,6 +599,14 @@ export function createOpenProblemAction({ handle, loadAutomationName, now = () =
         title: config.title,
         ...(blankToNull(config.summary) ? { summary: config.summary } : {}),
         evidence: { automationName, runId, facts: config.facts ?? {} },
+        story: buildAutomationProblemStory({
+          automationId,
+          automationName,
+          runId,
+          title: config.title,
+          facts: config.facts ?? {},
+          condition: "bad",
+        }),
         observedAt: now(),
         sourceEventId: `${runId}:open:${key.key}`,
       });
@@ -452,13 +669,21 @@ export function createCloseProblemAction({ handle, loadAutomationName, now = () 
           artifact: artifactOf({ key, result: { problemId: null, href: null, state: null }, title: null }),
         };
       }
-      const automationName = (await loadAutomationName(automationId)) ?? automationId;
+      const automationName = (await loadAutomationName(automationId)) ?? "Unknown automation";
       const result = await handle.report({
         key,
         condition: "clear",
         severity: active.severity,
         title: active.title,
         evidence: { automationName, runId, facts: config.facts ?? {} },
+        story: buildAutomationProblemStory({
+          automationId,
+          automationName,
+          runId,
+          title: active.title,
+          facts: config.facts ?? {},
+          condition: "clear",
+        }),
         observedAt: now(),
         sourceEventId: `${runId}:close:${key.key}`,
         recoveryMs: config.recoveryMinutes * 60_000,

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
@@ -46,7 +47,7 @@ const CONSUMER_PLUGIN_ID = "automation";
 /** Build the dispatch `getService` exactly as the plugin loader's `env`. */
 function makeRegistryBackedGetService(registry: ServiceRegistry) {
   return <T>(ref: { id: string; T: T; toString(): string }): Promise<T> =>
-    registry.get(ref, { pluginId: CONSUMER_PLUGIN_ID });
+    registry.get(ref, testPluginMetadata({ pluginId: CONSUMER_PLUGIN_ID }));
 }
 
 /** A provider-style fake connection store keyed by the real ref id. */
@@ -91,7 +92,7 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
   });
   return {
     artifactType,
-    definition: defineAction({
+    definition: defineAction({ category: "Test",
       id: "create_issue",
       label: "Create Issue (fake provider)",
       produces: artifactType,
@@ -286,7 +287,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
 describe("assembleDispatchGetService (production dispatchDeps.getService)", () => {
   function envGetServiceFor(registry: ServiceRegistry) {
     return <T>(ref: { id: string; T: T; toString(): string }): Promise<T> =>
-      registry.get(ref, { pluginId: CONSUMER_PLUGIN_ID });
+      registry.get(ref, testPluginMetadata({ pluginId: CONSUMER_PLUGIN_ID }));
   }
 
   it("is NOT a throwing stub — resolves a registered ref", async () => {

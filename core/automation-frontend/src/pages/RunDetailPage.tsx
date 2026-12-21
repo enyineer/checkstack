@@ -39,6 +39,7 @@ import {
   AlertDescription,
   cn,
   QueryBoundary,
+  DefinitionName,
   IdText,
 } from "@checkstack/ui";
 import { formatDistanceToNow } from "date-fns";
@@ -281,10 +282,14 @@ const RunDetailContent: React.FC = () => {
                       className="rounded border border-border bg-surface-inset"
                     >
                       <summary className="flex cursor-pointer items-center justify-between px-2 py-1 text-xs">
-                        <Badge variant="outline" className="font-mono">
-                          {artifact.artifactType}
+                        <Badge variant="outline">
+                          <DefinitionName
+                            namespace="artifactType"
+                            id={artifact.artifactType}
+                          />
                         </Badge>
                         {artifact.actionId && (
+                          // id-display: the author-chosen step id (user-authored), not a plugin definition id
                           <IdText value={artifact.actionId} className="text-muted-foreground" />
                         )}
                       </summary>
@@ -378,6 +383,7 @@ const StepRow: React.FC<{
             </span>
             {step.actionId && (
               <Badge variant="secondary" className="text-[10px]">
+                {/* id-display: the author-chosen step id (user-authored), not a plugin definition id */}
                 id: <IdText value={step.actionId} />
               </Badge>
             )}

@@ -11,7 +11,7 @@ const testKind = (id: string) =>
 
 const rule = defineAccessRule(
   { pluginId: "logstream" },
-  { resource: "stream", level: "read", description: "x" },
+  { label: "Stream", resource: "stream", level: "read", description: "x" },
 );
 const events = {
   spike: { severity: "warn" as const, title: "Log error spike" },
@@ -68,6 +68,7 @@ describe("createLinkedStreamTriageSource", () => {
     let called = false;
     const source = createLinkedStreamTriageSource({
       sourceId: "logstream.issues",
+      title: "Log streams",
       kind: testKind("logstream.log_pattern"),
       accessRule: rule,
       resourceType: "logstream.stream",
@@ -88,6 +89,7 @@ describe("createLinkedStreamTriageSource", () => {
     const asked: string[][] = [];
     const source = createLinkedStreamTriageSource({
       sourceId: "logstream.issues",
+      title: "Log streams",
       kind: testKind("logstream.log_pattern"),
       accessRule: rule,
       resourceType: "logstream.stream",

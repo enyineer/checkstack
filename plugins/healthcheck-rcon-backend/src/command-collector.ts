@@ -111,8 +111,8 @@ export type CommandAggregatedResult = InferAggregatedResult<
 export const commandResultContract = defineCollectorResult({
   schema: commandResultSchema,
   assertable: {
-    response: { label: "Response", kind: "string" },
-    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+    response: { label: "Response", symptom: "returned an unexpected response", kind: "string" },
+    executionTimeMs: { label: "Execution time", symptom: "ran too long", kind: "duration", unit: "ms" },
   },
 });
 
@@ -128,6 +128,7 @@ export class CommandCollector implements CollectorStrategy<
 > {
   id = "command";
   label = "RCON command";
+  instanceNoun = { singular: "command", plural: "commands" };
   description = "Execute an arbitrary RCON command and check the result";
 
   supportedPlugins = [rconTransportPlugin];

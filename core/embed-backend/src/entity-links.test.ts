@@ -6,6 +6,7 @@ import { createEntityLinkProviderRegistry } from "./entity-links";
 function provider(id: string): EntityLinkProvider {
   return {
     id,
+    label: "Test provider",
     resolve: async () => ({ links: [], subjects: [] }),
     openUrl: async () => ({ url: "/" }),
   };

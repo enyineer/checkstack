@@ -63,10 +63,10 @@ describe("classifyBackendPosture", () => {
 });
 
 describe("backendLabel", () => {
-  it("uses the label the backend registered, falling back to its id", () => {
+  it("uses the label the backend registered, never falling back to its id", () => {
     expect(backendLabel({ config: externalConfig(), backendId: "external" })).toBe("External store");
-    expect(backendLabel({ config: externalConfig(), backendId: "gone" })).toBe("gone");
-    expect(backendLabel({ config: undefined, backendId: "local" })).toBe("local");
+    expect(backendLabel({ config: externalConfig(), backendId: "gone" })).toBe("Unknown storage backend");
+    expect(backendLabel({ config: undefined, backendId: "local" })).toBe("Unknown storage backend");
   });
 });
 

@@ -54,8 +54,8 @@ export interface EntityTriggerSpec<
   /** Name for the editor's trigger catalog. */
   label: string;
   description: string;
-  /** UI grouping. Defaults to "Uncategorized". */
-  category?: string;
+  /** UI grouping heading in the pickers: the domain it belongs to ("Health", "Incidents"). Required. */
+  category: string;
   /** Lucide icon name for the editor. */
   icon?: TriggerDefinition["icon"];
   /** Schema of the domain-named `trigger.payload` this trigger exposes. */

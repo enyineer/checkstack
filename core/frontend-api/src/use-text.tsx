@@ -1,5 +1,11 @@
-import { createContext, useContext, type ReactNode } from "react";
-import { resolveText, type Text } from "@checkstack/common";
+import { createContext, useCallback, useContext, type ReactNode } from "react";
+import {
+  fillTextParams,
+  resolveText,
+  type MessageRef,
+  type StoredText,
+  type Text,
+} from "@checkstack/common";
 
 /** Turns a `Text` (plain string or message ref) into the string to show. */
 export type TextResolver = (text: Text) => string;
@@ -26,7 +32,7 @@ export function TextResolverProvider({
 }
 
 /**
- * The resolver for definition labels (`ia.label`, capability titles, strategy
+ * The resolver for definition labels and stored texts (`ia.label`, capability titles, strategy
  * names, ...). Call it wherever a `Text` is rendered, sorted or searched:
  *
  * ```tsx
@@ -34,6 +40,20 @@ export function TextResolverProvider({
  * return <span>{t(route.ia.label)}</span>;
  * ```
  */
-export function useText(): TextResolver {
-  return useContext(TextResolverContext);
+export function useText(): (text: Text | StoredText) => string {
+  const resolver = useContext(TextResolverContext);
+  return useCallback(
+    (text: Text | StoredText): string => {
+      if (typeof text === "string") return resolver(text);
+      const params = (text as StoredText).params;
+      if (params === undefined) return resolver(text as MessageRef);
+      // A stored text: the key goes through the translation provider, then
+      // the stored parameters are filled into whatever it returned.
+      return fillTextParams({
+        template: resolver({ key: text.key, default: text.default } as MessageRef),
+        params,
+      });
+    },
+    [resolver],
+  );
 }

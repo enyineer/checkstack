@@ -4,8 +4,7 @@ import {
   defineAccessRule,
   defineSettings,
   definePluginMetadata,
-  secret,
-} from "@checkstack/common";
+  secret, testPluginMetadata } from "@checkstack/common";
 import type { ConfigService } from "./config-service";
 import { createSettingsService } from "./settings-service";
 
@@ -15,7 +14,7 @@ const schema = z.object({
   apiKey: secret().optional(),
 });
 
-const demoAccess = defineAccessRule(definePluginMetadata({ pluginId: "demo" }), {
+const demoAccess = defineAccessRule(definePluginMetadata(testPluginMetadata({ pluginId: "demo" })), { label: "Settings",
   resource: "settings",
   level: "manage",
   description: "Change demo settings",

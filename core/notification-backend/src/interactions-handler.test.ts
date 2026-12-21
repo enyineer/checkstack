@@ -84,6 +84,7 @@ function setup({
     plugin: { pluginId: "triage" } as never,
   }).register({
       id: "triage.acknowledge",
+      label: "Acknowledge",
       params: new Versioned({ version: 1, schema: z.object({ systemIds: z.array(z.string()).min(1) }) }),
       execute: async ({ params, userId, rpcClient }) => {
         executed.push({

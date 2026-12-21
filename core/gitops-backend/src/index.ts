@@ -12,7 +12,7 @@ import {
   gitopsSettingsPage,
   gitopsKindRegistrySection,
 } from "@checkstack/gitops-common";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, resolveText } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
   entityKindExtensionPoint,
@@ -337,7 +337,9 @@ export default createBackendPlugin({
                   .from(schema.providers)
                   .where(eq(schema.providers.id, providerId))
                   .limit(1);
-                return row ?? null;
+                if (!row) return null;
+                const typeLabel = providerTypes.get(row.type)?.label;
+                return { ...row, typeLabel: typeLabel ? resolveText(typeLabel) : "a Git host" };
               },
             }),
           }),

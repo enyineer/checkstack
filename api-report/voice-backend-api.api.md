@@ -27,7 +27,7 @@ interface CallConversationContext { connectionId: string | undefined; variables:
 
 ### CallConversationEngine
 ```ts
-interface CallConversationEngine { id: string; displayName?: Text; isAvailable(args: { connectionId: string | undefined; }): Promise<boolean>; listConnections(): Promise<ReadonlyArray<CallConversationConnection>>; compose(args: CallConversationComposeArgs): Promise<{ text: string; }>; respond(args: CallConversationRespondArgs): Promise<CallConversationReply>; }
+interface CallConversationEngine { id: string; displayName: Text; isAvailable(args: { connectionId: string | undefined; }): Promise<boolean>; listConnections(): Promise<ReadonlyArray<CallConversationConnection>>; compose(args: CallConversationComposeArgs): Promise<{ text: string; }>; respond(args: CallConversationRespondArgs): Promise<CallConversationReply>; }
 ```
 
 ### CallConversationEngineExtensionPoint

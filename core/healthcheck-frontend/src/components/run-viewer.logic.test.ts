@@ -135,6 +135,9 @@ describe("the server's explanation", () => {
         deciding: true,
         rule: "Occurrences is less than 1",
         text: "“Player <*> was kicked” pattern: occurrences 1, expected less than 1",
+        field: "occurrenceCount",
+        fieldLabel: "Occurrences",
+        failing: true,
       },
       {
         ruleId: "ra",
@@ -145,6 +148,9 @@ describe("the server's explanation", () => {
         deciding: false,
         rule: "Occurrences is less than 3",
         text: "“Player <*> joined” pattern: Occurrences is less than 3",
+        field: "occurrenceCount",
+        fieldLabel: "Occurrences",
+        failing: false,
       },
     ],
   };
@@ -239,6 +245,6 @@ describe("collector info", () => {
     const result = failingResult();
     expect(collectorInfosForRun({ result, collectors })[0]).toMatchObject({ entryId: "e1", label: "HTTP request" });
     expect(viewerKindsForRun({ result, collectors }).get("e1")).toBe("sqlResultGrid");
-    expect(collectorInfosForRun({ result, collectors: [] })[0]?.label).toBe("request");
+    expect(collectorInfosForRun({ result, collectors: [] })[0]?.label).toBe("Unknown check item");
   });
 });

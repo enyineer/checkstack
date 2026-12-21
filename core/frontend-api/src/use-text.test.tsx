@@ -36,3 +36,26 @@ describe("useText", () => {
     expect(getByTestId("label").textContent).toBe("Systeme");
   });
 });
+
+describe("useText with a StoredText", () => {
+  it("fills stored params into the default", () => {
+    const { getByTestId } = render(
+      <Label text={{ key: "demo.n", default: "{count} items", params: { count: 3 } }} />,
+    );
+    expect(getByTestId("label").textContent).toBe("3 items");
+  });
+
+  it("translates the key first, then fills params", () => {
+    const catalog: Record<string, string> = { "demo.n": "{count} Elemente" };
+    const { getByTestId } = render(
+      <TextResolverProvider
+        resolver={(text) =>
+          typeof text === "string" ? text : (catalog[text.key] ?? text.default)
+        }
+      >
+        <Label text={{ key: "demo.n", default: "{count} items", params: { count: 3 } }} />
+      </TextResolverProvider>,
+    );
+    expect(getByTestId("label").textContent).toBe("3 Elemente");
+  });
+});

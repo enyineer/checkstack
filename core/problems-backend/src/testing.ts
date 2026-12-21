@@ -138,6 +138,8 @@ export {
 
 import {
   clampRecoveryMs,
+  defaultProblemStory,
+  normalizeStory,
   plainProblemSummary,
   type ProblemEvidence,
   type ProblemKey,
@@ -229,6 +231,11 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
     evidenceAtClose: row.record.evidenceAtClose
       ? kind.evidence.validate(row.record.evidenceAtClose)
       : null,
+    story:
+      (row.record.state === "closed"
+        ? (row.record.storyAtClose ?? row.record.storyLatest)
+        : row.record.storyLatest) ??
+      defaultProblemStory({ title: row.record.title, summary: row.record.summary }),
     href: `/problems/${row.record.id}`,
   });
 
@@ -315,6 +322,7 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
             title: input.title,
             summary: plainProblemSummary({ summary: input.summary }),
             evidence,
+            ...(input.story ? { story: normalizeStory({ story: input.story }) } : {}),
             observedAt: input.observedAt,
             recoveryMs: clampRecoveryMs({ recoveryMs: input.recoveryMs ?? kind.recovery.defaultMs }),
             flapLookbackMs: input.flapLookbackMs ?? kind.flap.lookbackMs,
@@ -367,6 +375,12 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
     messages,
     /** Every problem row (closed ones included), oldest first. */
     problems: () => rows.map((row) => summaryOf(row)),
+    /**
+     * The full snapshot of every problem row, oldest first: what a kind's
+     * `notify` sees, including the stored `story` (the newest while open, the
+     * one frozen at close once closed) and both evidence moments.
+     */
+    snapshots: () => rows.map((row) => snapshot(row)),
     /** The current test clock (ms since epoch). */
     now: () => clock,
     /** A Date at the current test clock. */

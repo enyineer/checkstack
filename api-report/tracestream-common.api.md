@@ -420,6 +420,16 @@ const TRACESTREAM_SERVICE_OPTIONS_RESOLVER: OptionsResolverRef
 const TRACESTREAM_SIGNAL_EVENT_TYPES: readonly ["error_spike"]
 ```
 
+### TRACESTREAM_STORY_NAMESPACE
+```ts
+const TRACESTREAM_STORY_NAMESPACE: "tracestream"
+```
+
+### TRACESTREAM_STORY_STREAM_KIND
+```ts
+const TRACESTREAM_STORY_STREAM_KIND: "stream"
+```
+
 ### TRACESTREAM_STRATEGY_ID
 ```ts
 const TRACESTREAM_STRATEGY_ID: "tracestream"
@@ -838,6 +848,11 @@ const tracestreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<"
 ### tracestreamSettingsSection
 ```ts
 const tracestreamSettingsSection: ContributedSettingsSection
+```
+
+### tracestreamStreamStoryLink
+```ts
+function tracestreamStreamStoryLink({ streamId, role, label, }: { streamId: string; role?: "primary" | "related"; label?: StoredText; }): { namespace: string; kindId: string; label: StoredText; resourceType: string; resourceId: string; role: "primary" | "related"; }
 ```
 
 ### tracestreamTourContribution

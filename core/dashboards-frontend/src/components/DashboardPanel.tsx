@@ -355,7 +355,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                   <PanelMessage
                     icon={<AlertTriangle className="h-6 w-6" />}
                     title="Unknown visualization"
-                    description={`"${panel.type}" is not installed.`}
+                    description="The plugin that provides this visualization is not installed."
                   />
                 )}
               </div>

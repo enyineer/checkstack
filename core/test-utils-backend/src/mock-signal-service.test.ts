@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, beforeEach } from "bun:test";
 import {
   createMockSignalService,
@@ -7,17 +8,17 @@ import { createSignal } from "@checkstack/signal-common";
 import { z } from "zod";
 
 // Test signals
-const testPluginMetadata = { pluginId: "test" };
+const fixturePlugin = testPluginMetadata({ pluginId: "test" });
 
 const TEST_SIGNAL_A = createSignal({
-  pluginMetadata: testPluginMetadata,
+  pluginMetadata: fixturePlugin,
   event: "signalA",
   scope: "plugin",
   payloadSchema: z.object({ value: z.string() }),
 });
 
 const TEST_SIGNAL_B = createSignal({
-  pluginMetadata: testPluginMetadata,
+  pluginMetadata: fixturePlugin,
   event: "signalB",
   scope: "plugin",
   payloadSchema: z.object({ count: z.number() }),

@@ -10,8 +10,8 @@ import type { ProcedureMetadata } from "./types";
 
 const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
 const queueAccess = {
-  read: defineAccessRule({ pluginId: "queue" }, { resource: "settings", level: "read", description: "read" }),
-  manage: defineAccessRule({ pluginId: "queue" }, { resource: "settings", level: "manage", description: "manage" }),
+  read: defineAccessRule({ pluginId: "queue" }, { label: "Setting", resource: "settings", level: "read", description: "read" }),
+  manage: defineAccessRule({ pluginId: "queue" }, { label: "Setting", resource: "settings", level: "manage", description: "manage" }),
 };
 
 function procedure({
@@ -118,7 +118,7 @@ describe("describeAccessRuleAction", () => {
 
 describe("describeWhoCanChange wording", () => {
   const rule = (resource: string, level: "read" | "operate" | "manage") =>
-    defineAccessRule({ pluginId: "auth" }, { resource: resource, level: level, description: resource });
+    defineAccessRule({ pluginId: "auth" }, { label: resource, resource: resource, level: level, description: resource });
 
   it("groups several nouns under one verb", () => {
     expect(

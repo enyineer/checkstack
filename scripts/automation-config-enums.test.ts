@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "../core/common/src/plugin-metadata.ts";
 /**
  * Guard (AI parity of automation configs): for EVERY automation action and
  * trigger a plugin registers, an enum config field is validated by the same
@@ -47,7 +48,7 @@ async function buildRegistries() {
   const actionRegistry = createActionRegistry();
   const triggerRegistry = createTriggerRegistry();
   for (const { pluginId, definition } of captured.definitions) {
-    const meta = definePluginMetadata({ pluginId });
+    const meta = definePluginMetadata(testPluginMetadata({ pluginId }));
     if (isActionDefinition(definition)) {
       actionRegistry.register(definition as unknown as DefinedAction, meta);
     } else if (isTriggerDefinition(definition)) {

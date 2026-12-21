@@ -29,7 +29,7 @@ const proc = (meta: object) => typedProc(meta as never);
 
 const proposeTool = defineAiToolRef({ pluginId: "automation", name: "propose" });
 
-const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
+const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", resource: "incident", level: "read", description: "View incidents" });
 
 function exposure(overrides: Partial<AiToolExposure> = {}): AiToolExposure {
   return { effect: "read", description: "List incidents.", ...overrides };
@@ -417,7 +417,7 @@ describe("collectContractExposures", () => {
 });
 
 describe("deriveTeamGate", () => {
-  const hcManage = defineAccessRule({ pluginId: "healthcheck" }, { resource: "healthcheck", level: "manage", description: "Manage" });
+  const hcManage = defineAccessRule({ pluginId: "healthcheck" }, { label: "Healthcheck", resource: "healthcheck", level: "manage", description: "Manage" });
   const make = ({
     instanceAccess,
   }: {
@@ -465,7 +465,7 @@ describe("deriveTeamGate", () => {
   });
 
   test("an operate-level procedure gates on the operate team action", () => {
-    const incOperate = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "operate", description: "Operate" });
+    const incOperate = defineAccessRule({ pluginId: "incident" }, { label: "Incident", resource: "incident", level: "operate", description: "Operate" });
     const procedure = proc({
       operationType: "mutation",
       userType: "authenticated",

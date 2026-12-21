@@ -9,7 +9,8 @@
       "webhookDeliveryAlertType": "const",
       "webhookDeliveryCollapseKey": "const",
       "webhookDeliveryProblem": "const",
-      "webhookEndpointOf": "function"
+      "webhookEndpointOf": "function",
+      "webhookProblemMessages": "const"
     }
   },
   "patterns": []

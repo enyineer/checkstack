@@ -21,7 +21,7 @@ Core layout slots - no context required
 Metadata (`DashboardSectionMetadata`, extends SlotOrdering):
 
 ```ts
-title?: Text;
+title: Text;
 description?: Text;
 icon?: React.ComponentType<{ className?: string }>;
 defaultSize?: { w: number; h: number };
@@ -202,8 +202,8 @@ gate?: Gate;
 pageTitle?: boolean;
 /** `"top"` (default, fixed) or `"lower"` (collapsible, hideable). */
 band?: "top" | "lower";
-/** Label of the collapsed row and the Customize menu. Default: the id. */
-title?: Text;
+/** Label of the collapsed row and the Customize menu. */
+title: Text;
 /** Lower band only: may the user hide it. Default `true`. */
 hideable?: boolean;
 /** pageTitle: eager loading frame. */

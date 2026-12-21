@@ -22,6 +22,8 @@
       "SLO_SIGNAL_SOURCE_ID": "const",
       "SLO_STATUS_CHANGED": "const",
       "SLO_STATUS_COLUMNS": "const",
+      "SLO_STORY_NAMESPACE": "const",
+      "SLO_STORY_OBJECTIVE_KIND": "const",
       "SLO_SUMMARY_TEMPLATE": "const",
       "SLO_TIER_WORD": "const",
       "SloAchievement": "type",

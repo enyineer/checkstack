@@ -1,4 +1,8 @@
 import { telemetrySourceFailingEvidence } from "./problem-evidence";
+import { defineStoryLinkResolver } from "@checkstack/problems-common";
+import { TELEMETRY_STORY_NAMESPACE } from "@checkstack/telemetry-common";
+import { TELEMETRY_SOURCE_TYPE_NAMES } from "./story-links";
+import { resolveSourceTypeNames, resolveTelemetryLinks } from "./story-links";
 import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
@@ -59,6 +63,14 @@ const loadSignalsPage = () =>
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  // The names of the source types ("Prometheus scrape"), for `DefinitionName`.
+  displayNames: [
+    {
+      namespace: TELEMETRY_SOURCE_TYPE_NAMES,
+      noun: "source type",
+      resolve: ({ client }) => resolveSourceTypeNames({ client }),
+    },
+  ],
   settings: {
     pages: [
       {
@@ -99,6 +111,7 @@ export default createFrontendPlugin({
   extensions: [
     defineTourChapters({ scope: ext, contribution: telemetryTourContribution }),
     telemetrySourceFailingEvidence,
+    defineStoryLinkResolver({ scope: ext, namespace: TELEMETRY_STORY_NAMESPACE, resolve: resolveTelemetryLinks }),
     // Every sample rate (a fraction stored 0 to 1) is edited as a percentage.
     ext.slot(FieldRendererSlot, {
       id: "field-renderer.sample-rate",

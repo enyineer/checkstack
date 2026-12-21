@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "../../core/common/src/plugin-metadata.ts";
 import { createWidgetTypeRegistry } from "../../core/status-page-backend/src/widget-registry";
 import { registerContentWidgets } from "../../core/status-page-backend/src/content-widgets";
 import { registerBuiltinTriggers } from "../../core/automation-backend/src/builtin-triggers";
@@ -20,7 +21,7 @@ export async function captureBuiltins(): Promise<
   const triggers: DefinedTrigger[] = [];
   registerBuiltinTriggers({
     queueManager: {} as never,
-    pluginMetadata: definePluginMetadata({ pluginId: "automation" }),
+    pluginMetadata: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })),
     registerTrigger: (trigger) => {
       triggers.push(trigger);
     },

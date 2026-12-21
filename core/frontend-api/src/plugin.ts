@@ -15,6 +15,7 @@ import type {
   ResourceType,
 } from "@checkstack/common";
 import type { MentionProvider } from "./mentions";
+import type { DisplayNameNamespace } from "./display-names";
 
 /**
  * Extract the context type from a SlotDefinition.
@@ -412,6 +413,14 @@ export interface FrontendPlugin {
    * Installed when the plugin registers; no module-scope call needed.
    */
   mentions?: PluginMention[];
+
+  /**
+   * Display-name namespaces for the plugin-defined ids this plugin owns (its
+   * collectors, strategies, problem kinds, ...). Each carries the REQUIRED
+   * noun and a batch resolver; the UI shows "Unknown {noun}" only for ids
+   * that no longer exist. Installed when the plugin registers.
+   */
+  displayNames?: DisplayNameNamespace[];
 
   /**
    * Settings pages this plugin owns and sections it contributes to other

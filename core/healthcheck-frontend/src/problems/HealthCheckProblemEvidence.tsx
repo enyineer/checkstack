@@ -8,7 +8,7 @@ import {
   defineProblemEvidenceRenderer,
   type ProblemEvidenceRendererProps,
 } from "@checkstack/problems-common";
-import { StatusGlyph, StatusPill, formatRelativeTime, IdText} from "@checkstack/ui";
+import { DefinitionName, StatusGlyph, StatusPill, formatRelativeTime } from "@checkstack/ui";
 import {
   checkStatusWord,
   statusToKind,
@@ -69,7 +69,10 @@ export function HealthCheckProblemEvidence({
                       : RESULT_VERDICT_WORD.failed
                   }
                 />
-                <IdText value={row.collectorId} />
+                <span>
+                  <DefinitionName namespace="collector" id={row.collectorId} />
+                  {row.ordinal ? ` #${row.ordinal}` : ""}
+                </span>
               </span>
               {row.lines.map((line) => (
                 <p key={line} className="ml-4 text-xs text-muted-foreground">

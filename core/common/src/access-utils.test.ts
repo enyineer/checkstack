@@ -5,8 +5,8 @@ describe("isAccessRuleSatisfied - qualified ids", () => {
   // Granted ids are stored fully-qualified (`{pluginId}.{ruleId}`); rules carry
   // their owning pluginId so the check qualifies before matching. This prevents
   // collisions when two plugins define the same short rule id.
-  const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "" });
-  const incidentManage = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "manage", description: "" });
+  const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", resource: "incident", level: "read", description: "" });
+  const incidentManage = defineAccessRule({ pluginId: "incident" }, { label: "Incident", resource: "incident", level: "manage", description: "" });
 
   test("matches a qualified granted id", () => {
     expect(
@@ -22,8 +22,8 @@ describe("isAccessRuleSatisfied - qualified ids", () => {
 
   test("does not collide across plugins with the same short id", () => {
     // Plugin A granted; plugin B's identically-named rule must NOT be satisfied.
-    const ruleA = defineAccessRule({ pluginId: "plugin-a" }, { resource: "thing", level: "read", description: "" });
-    const ruleB = defineAccessRule({ pluginId: "plugin-b" }, { resource: "thing", level: "read", description: "" });
+    const ruleA = defineAccessRule({ pluginId: "plugin-a" }, { label: "Thing", resource: "thing", level: "read", description: "" });
+    const ruleB = defineAccessRule({ pluginId: "plugin-b" }, { label: "Thing", resource: "thing", level: "read", description: "" });
     const granted = ["plugin-a.thing.read"];
     expect(isAccessRuleSatisfied(granted, ruleA)).toBe(true);
     expect(isAccessRuleSatisfied(granted, ruleB)).toBe(false);
@@ -56,7 +56,7 @@ describe("isAccessRuleSatisfied - qualified ids", () => {
   });
 
   test("only the qualified form is ever matched (no unqualified fallback)", () => {
-    const rule = defineAccessRule({ pluginId: "auth" }, { resource: "teams", level: "read", description: "" });
+    const rule = defineAccessRule({ pluginId: "auth" }, { label: "Teams", resource: "teams", level: "read", description: "" });
     expect(isAccessRuleSatisfied(["auth.teams.read"], rule)).toBe(true);
     // A bare, unqualified grant must NEVER satisfy a qualified rule.
     expect(isAccessRuleSatisfied(["teams.read"], rule)).toBe(false);
@@ -112,7 +112,7 @@ describe("isRuleGranted - level implication", () => {
   });
 
   test("accepts a rule object and never matches a bare id", () => {
-    const rule = defineAccessRule({ pluginId: "foo" }, { resource: "bar", level: "read", description: "" });
+    const rule = defineAccessRule({ pluginId: "foo" }, { label: "Bar", resource: "bar", level: "read", description: "" });
     expect(isRuleGranted({ granted: ["foo.bar.manage"], rule })).toBe(true);
     expect(isRuleGranted({ granted: ["bar.read"], rule })).toBe(false);
     expect(isRuleGranted({ granted: [], rule })).toBe(false);

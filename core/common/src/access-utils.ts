@@ -96,13 +96,13 @@ export interface AccessRule {
 
   /**
    * Singular, sentence-case name of the resource TYPE people see in the UI and
-   * AI output ("Health check", "Status page", "SLO"). Declare it once on the
-   * resource (`defineResource(..., { label })`); the
-   * Teams UI, the grant lists and the orphan-grant labels all read it through
-   * `auth.getResourceKinds`. Without it the kind falls back to a humanized
-   * resource noun.
+   * AI output ("Health check", "Status page", "SLO"). REQUIRED: declare it
+   * once on the resource (`defineResource(..., { label })`) or on the rule
+   * (`defineAccessRule(..., { label })`); the Teams UI, the grant lists and the
+   * orphan-grant labels all read it through `auth.getResourceKinds`. There is
+   * no fallback derived from the resource id.
    */
-  readonly resourceLabel?: string;
+  readonly resourceLabel: string;
 
   /** Plural of {@link resourceLabel}; defaults to the label plus "s". */
   readonly resourceLabelPlural?: string;
@@ -337,7 +337,7 @@ function assertNoun({
  * @example
  * ```typescript
  * export const queueSettingsRead = defineAccessRule(pluginMetadata, {
- *   resource: "queue",
+ *   resource: "queue", label: "Queue setting",
  *   level: "read",
  *   description: "Read queue settings",
  * });
@@ -360,8 +360,8 @@ export function defineAccessRule(
     description: Text;
     /** Whether this rule is granted to anonymous/public users ("anonymous" role). */
     isPublic?: boolean;
-    /** Singular sentence-case noun shown in "who can change this" text. */
-    label?: Text;
+    /** Singular sentence-case name of the resource type ("Queue setting"), shown in "who can change this" text. REQUIRED. */
+    label: Text;
     /** Plural of `label`; defaults to the label plus "s". */
     labelPlural?: Text;
   },
@@ -370,7 +370,7 @@ export function defineAccessRule(
     id: `${resource}.${level}`,
     qualifiedId: `${pluginMetadata.pluginId}.${resource}.${level}`,
     resource,
-    resourceLabel: resolveOptionalText(label),
+    resourceLabel: resolveText(label),
     resourceLabelPlural: resolveOptionalText(labelPlural),
     level,
     description: resolveText(description),

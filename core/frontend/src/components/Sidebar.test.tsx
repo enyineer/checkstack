@@ -8,8 +8,7 @@ import {
   PUBLIC_GATE,
   createRoutes,
   type GatePrincipal,
-  type RouteDefinition,
-} from "@checkstack/common";
+  type RouteDefinition, testPluginMetadata } from "@checkstack/common";
 import {
   ApiProvider,
   ApiRegistryBuilder,
@@ -68,7 +67,7 @@ function pluginOf({
   routes: RouteDefinition[];
 }): FrontendPlugin {
   return {
-    metadata: { pluginId },
+    metadata: testPluginMetadata({ pluginId }),
     routes: routes.map((route) => ({
       route,
       gate: PUBLIC_GATE,

@@ -8,8 +8,7 @@ import {
   defineResource,
   defineSettings,
   proc,
-  type PluginMetadata,
-} from "@checkstack/common";
+  type PluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { z } from "zod";
 import {
   anonymousPrincipal,
@@ -22,7 +21,7 @@ import {
 } from "./call-router";
 import { createTestPlugin } from "./create-test-plugin";
 
-const pluginMetadata: PluginMetadata = { pluginId: "gadgets" };
+const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "gadgets" });
 const gadgetResource = defineResource(pluginMetadata, "gadget", {
   label: "Gadget",
   levels: {

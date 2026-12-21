@@ -70,7 +70,7 @@ describe("defineResource", () => {
 
 describe("defineAccessRule", () => {
   test("creates one standalone rule with the owning plugin id", () => {
-    const rule = defineAccessRule(meta, {
+    const rule = defineAccessRule(meta, { label: "Settings",
       resource: "settings",
       level: "manage",
       description: "Change settings",
@@ -83,7 +83,7 @@ describe("defineAccessRule", () => {
 
 describe("flattenAccessRules", () => {
   test("collects nested rules once, whatever the record shape", () => {
-    const standalone = defineAccessRule(meta, {
+    const standalone = defineAccessRule(meta, { label: "Extra",
       resource: "extra",
       level: "read",
       description: "Extra",

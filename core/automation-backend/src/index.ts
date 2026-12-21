@@ -47,6 +47,7 @@ import {
   createRunFailingReporter,
   problemArtifactType,
 } from "./problems";
+import { loadRunFailureContext } from "./run-failure-context";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import {
   aiToolExtensionPoint,
@@ -459,6 +460,14 @@ export default createBackendPlugin({
         const reportRunOutcome = createRunFailingReporter({
           handle: runFailingProblems,
           loadAutomationName,
+          loadFailureContext: ({ automationId, runId }) =>
+            loadRunFailureContext({
+              db: typedDb,
+              automationId,
+              runId,
+              actionLabelOf: (qualifiedActionId) =>
+                actionRegistry.getAction(qualifiedActionId)?.label,
+            }),
         });
         // A deleted automation takes its problems with it.
         const deleteProblemsOf = async (automationId: string) => {

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { defineHook, type HookSubscribeOptions } from "@checkstack/backend-api";
@@ -26,7 +27,7 @@ import { makeDispatchDeps } from "./test-fixtures";
 
 function triggerFor(id: string): DefinedTriggerOf<{ id: string }, void> {
   const payloadSchema = z.object({ id: z.string() });
-  return defineTrigger({
+  return defineTrigger({ category: "Test",
     id,
     label: id,
     payloadSchema,
@@ -63,8 +64,8 @@ const noopLogger = {
 describe("trigger fan-in — single-consumer (work-queue) contract", () => {
   it("subscribes every hook-backed trigger in work-queue mode with a per-trigger workerGroup", async () => {
     const triggers = createTriggerRegistry();
-    triggers.register(triggerFor("alpha"), { pluginId: "plug" });
-    triggers.register(triggerFor("beta"), { pluginId: "plug" });
+    triggers.register(triggerFor("alpha"), testPluginMetadata({ pluginId: "plug" }));
+    triggers.register(triggerFor("beta"), testPluginMetadata({ pluginId: "plug" }));
 
     const { deps } = makeDispatchDeps({ triggers });
 

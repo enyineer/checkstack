@@ -27,7 +27,7 @@ const ticketType = defineArtifactType({
  * typed as producing `unknown`, so the RUNTIME validation is what is tested.
  */
 function producingAction(artifact: unknown): DefinedAction {
-  return defineAction<Record<string, never>, unknown>({
+  return defineAction<Record<string, never>, unknown>({ category: "Test",
     id: "make_ticket",
     label: "Make ticket",
     config: new Versioned({

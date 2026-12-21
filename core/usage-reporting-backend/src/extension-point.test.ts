@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import { createUsageMetricsRegistry } from "./extension-point";
@@ -13,7 +14,7 @@ function handleFor({
   registry: ReturnType<typeof createUsageMetricsRegistry>;
   pluginId: string;
 }) {
-  return registry.extensionPoint({ plugin: { pluginId } });
+  return registry.extensionPoint({ plugin: testPluginMetadata({ pluginId }) });
 }
 
 describe("usage metrics registry", () => {

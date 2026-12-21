@@ -35,6 +35,7 @@ import {
   pluginMetadata,
   LOGSTREAM_STRATEGY_ID as LOGSTREAM_STRATEGY_ID_SHARED,
   logstreamResourceTypes,
+  logstreamStreamStoryLink,
 } from "@checkstack/logstream-common";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
@@ -140,6 +141,13 @@ export class LogStreamHealthStrategy
   // string, any plugin may declare its own with `categoryLabel`.
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
   setupInstructions = SETUP_INSTRUCTIONS;
+
+  /** The stream the check reads is where to look next: "Open stream" leads the problem page. */
+  storyLinks({ config }: { config: Record<string, unknown> }) {
+    return typeof config.streamId === "string" && config.streamId
+      ? [logstreamStreamStoryLink({ streamId: config.streamId, role: "primary" })]
+      : [];
+  }
 
   private readonly db: SafeDatabase<typeof schema>;
   private readonly storage: Storage;

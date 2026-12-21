@@ -29,16 +29,16 @@ import {
 export const snmpTableResultContract = defineCollectorResult({
   schema: snmpTableResultSchema,
   assertable: {
-    entryCount: { label: "OIDs returned", kind: "number" },
-    missingCount: { label: "OIDs without a value", kind: "number" },
-    truncated: { label: "Walk capped", kind: "boolean" },
-    numericCount: { label: "Numeric values", kind: "number" },
-    sum: { label: "Sum of values", kind: "number" },
-    min: { label: "Lowest value", kind: "number" },
-    max: { label: "Highest value", kind: "number" },
-    avg: { label: "Average value", kind: "number" },
-    entries: { label: "OID values", kind: "json" },
-    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+    entryCount: { label: "OIDs returned", symptom: "returned an unexpected number of values", kind: "number" },
+    missingCount: { label: "OIDs without a value", symptom: "had OIDs without a value", kind: "number" },
+    truncated: { label: "Walk capped", symptom: "returned more than could be listed", kind: "boolean" },
+    numericCount: { label: "Numeric values", symptom: "returned an unexpected number of numeric values", kind: "number" },
+    sum: { label: "Sum of values", symptom: "had an unexpected sum", kind: "number" },
+    min: { label: "Lowest value", symptom: "had an unexpectedly low value", kind: "number" },
+    max: { label: "Highest value", symptom: "had an unexpectedly high value", kind: "number" },
+    avg: { label: "Average value", symptom: "had an unexpected average", kind: "number" },
+    entries: { label: "OID values", symptom: "returned unexpected entries", kind: "json" },
+    responseTimeMs: { label: "Response time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
   },
 });
 
@@ -79,6 +79,7 @@ export class SnmpMultiCollector implements CollectorStrategy<
 > {
   id = "snmp-multi";
   label = "SNMP multiple OIDs";
+  instanceNoun = { singular: "OID lookup", plural: "OID lookups" };
   description = "Read several SNMP OIDs at once and check their values";
 
   supportedPlugins = [snmpTransportPlugin];
@@ -194,6 +195,7 @@ export class SnmpWalkCollector implements CollectorStrategy<
 > {
   id = "snmp-walk";
   label = "SNMP walk";
+  instanceNoun = { singular: "walk", plural: "walks" };
   description = "Walk an SNMP subtree (capped) and check the rows it returns";
 
   supportedPlugins = [snmpTransportPlugin];

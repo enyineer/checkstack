@@ -288,11 +288,11 @@ function normaliseScriptReturn(raw: unknown): NormalisedScriptResult {
 export const inlineScriptResultContract = defineCollectorResult({
   schema: inlineScriptResultSchema,
   assertable: {
-    success: { label: "Success", kind: "boolean" },
-    message: { label: "Message", kind: "string" },
-    value: { label: "Value", kind: "number" },
-    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
-    timedOut: { label: "Timed out", kind: "boolean" },
+    success: { label: "Success", symptom: "reported a failure", kind: "boolean" },
+    message: { label: "Message", symptom: "reported an unexpected message", kind: "string" },
+    value: { label: "Value", symptom: "had an unexpected value", kind: "number" },
+    executionTimeMs: { label: "Execution time", symptom: "ran too long", kind: "duration", unit: "ms" },
+    timedOut: { label: "Timed out", symptom: "ran into its time limit", kind: "boolean" },
   },
 });
 
@@ -338,6 +338,7 @@ export class InlineScriptCollector implements CollectorStrategy<
 > {
   id = "inline-script";
   label = "Inline script";
+  instanceNoun = { singular: "script", plural: "scripts" };
   description = "Run TypeScript or JavaScript code and check what it returns";
 
   supportedPlugins = [scriptTransportPlugin];

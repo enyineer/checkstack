@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import { SYSTEM_ACTOR, testPluginMetadata } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   type EntityChanged,
@@ -200,7 +200,7 @@ export function makeOutcomeHarness({
 } = {}) {
   const outcome = healthOutcome();
   const outcomeRegistry = createOutcomeRegistry();
-  outcomeRegistry.register(outcome, { pluginId: "healthcheck" });
+  outcomeRegistry.register(outcome, testPluginMetadata({ pluginId: "healthcheck" }));
   const triggers = createTriggerRegistry();
   const changeDerivers = createChangeDeriverRegistry();
   compileOutcomes({

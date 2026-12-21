@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
-import { entityKind } from "@checkstack/common";
+import { entityKind, testPluginMetadata } from "@checkstack/common";
 
 import { createTriggerRegistry } from "../trigger-registry";
 import { createChangeDeriverRegistry } from "../entity/change-derivers";
@@ -33,8 +33,8 @@ const incidentOpened: EventOutcomeSpec = {
 
 function compiled() {
   const outcomes = createOutcomeRegistry();
-  outcomes.register(healthOutcome(), { pluginId: "healthcheck" });
-  outcomes.register(incidentOpened, { pluginId: "incident" });
+  outcomes.register(healthOutcome(), testPluginMetadata({ pluginId: "healthcheck" }));
+  outcomes.register(incidentOpened, testPluginMetadata({ pluginId: "incident" }));
   const triggers = createTriggerRegistry();
   const changeDerivers = createChangeDeriverRegistry();
   const result = compileOutcomes({
@@ -116,7 +116,7 @@ describe("compileOutcomes", () => {
         id: "system_is_unhealthy_only",
         conditionOnly: true,
       },
-      { pluginId: "healthcheck" },
+      testPluginMetadata({ pluginId: "healthcheck" }),
     );
     const triggers = createTriggerRegistry();
     const changeDerivers = createChangeDeriverRegistry();
@@ -139,17 +139,17 @@ describe("compileOutcomes", () => {
 
   it("skips an outcome whose id collides with a registered trigger", () => {
     const outcomes = createOutcomeRegistry();
-    outcomes.register(healthOutcome(), { pluginId: "healthcheck" });
+    outcomes.register(healthOutcome(), testPluginMetadata({ pluginId: "healthcheck" }));
     const triggers = createTriggerRegistry();
     triggers.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "system_becomes_unhealthy",
         label: "Plain",
         description: "Plain",
         payloadSchema: z.object({}),
         setup: makeEntityDrivenTriggerSetup(),
       }),
-      { pluginId: "healthcheck" },
+      testPluginMetadata({ pluginId: "healthcheck" }),
     );
     const result = compileOutcomes({
       outcomes: outcomes.getOutcomes(),
@@ -166,14 +166,14 @@ describe("compileOutcomes", () => {
 describe("collectOutcomeTriggerIssues", () => {
   const { triggers } = compiled();
   triggers.register(
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "plain",
       label: "Plain",
       description: "Plain",
       payloadSchema: z.object({}),
       setup: makeEntityDrivenTriggerSetup(),
     }),
-    { pluginId: "test" },
+    testPluginMetadata({ pluginId: "test" }),
   );
   const issuesFor = (trigger: Record<string, unknown>) =>
     collectOutcomeTriggerIssues({

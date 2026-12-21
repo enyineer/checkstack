@@ -1,9 +1,10 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { createServiceRef } from "@checkstack/backend-api";
 import type { PluginMetadata } from "@checkstack/common";
 import { ServiceRegistry } from "./service-registry";
 
-const metadata: PluginMetadata = { pluginId: "core" };
+const metadata: PluginMetadata = testPluginMetadata({ pluginId: "core" });
 
 describe("ServiceRegistry resolution precedence", () => {
   it("resolves a factory before a plain instance for the same ref", async () => {

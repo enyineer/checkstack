@@ -76,7 +76,7 @@ describe("problems registry", () => {
 
   it("throws on a duplicate mute source", () => {
     const registry = createProblemsRegistry();
-    const source = { id: "window", mutedFor: async () => null };
+    const source = { id: "window", noun: "maintenance window", mutedFor: async () => null };
     expect(registry.addMuteSource({ source, pluginId: "maint" })).toBe(
       "maint.window",
     );
@@ -109,7 +109,7 @@ describe("problems registry", () => {
       registration: {},
     });
     registry.addMuteSource({
-      source: { id: "window", mutedFor: async () => null },
+      source: { id: "window", noun: "Test noun", mutedFor: async () => null },
       pluginId: "fakehealth",
     });
 
@@ -168,6 +168,7 @@ describe("problems registry", () => {
         key: { systemId: "s1" },
         keyVersion: 1,
         evidenceVersion: 1,
+        story: { headline: { key: "problems.story.default-headline", default: "x" }, findings: [], links: [] },
         title: "t",
         summary: null,
         severity: "error",

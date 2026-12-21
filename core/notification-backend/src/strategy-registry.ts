@@ -105,6 +105,7 @@ export function createNotificationStrategyRegistry({
         { pluginId: plugin.pluginId },
         {
           resource: `strategy.${strategy.id}`,
+          label: strategy.label,
           level: "manage",
           description:
             strategy.access?.description ??

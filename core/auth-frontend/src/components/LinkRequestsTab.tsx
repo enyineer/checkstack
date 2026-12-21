@@ -22,6 +22,7 @@ import {
   LoadingSpinner,
   QueryBoundary,
   QueryErrorState,
+  DefinitionName,
   IdText,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -142,7 +143,7 @@ export const LinkRequestsTab: React.FC = () => {
       cell: (r) => (
         <div className="flex min-w-0 flex-col">
           <span className="text-sm font-medium">
-            <IdText value={`${r.providerId}: ${r.accountId}`} />
+            <DefinitionName namespace="authProvider" id={r.providerId} />: <IdText value={r.accountId} />
           </span>
           <span className="text-xs text-muted-foreground">
             asserts {r.assertedEmail}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { defineAccessRule } from "@checkstack/common";
+import { defineAccessRule, testPluginMetadata } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import type { TriageAckStore } from "./ack-store";
 import type { TriageWallCreator } from "@checkstack/triage-backend-api";
@@ -15,8 +15,8 @@ import { testKind } from "./kinds.test-utils";
  * pin that: the same system, the same issues, a different verdict per creator.
  */
 
-const incidentRule = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "i" });
-const checkRule = defineAccessRule({ pluginId: "healthcheck" }, { resource: "status", level: "read", description: "s" });
+const incidentRule = defineAccessRule(testPluginMetadata({ pluginId: "incident" }), { label: "Incident", resource: "incident", level: "read", description: "i" });
+const checkRule = defineAccessRule(testPluginMetadata({ pluginId: "healthcheck" }), { label: "Status", resource: "status", level: "read", description: "s" });
 
 const store = {
   listAcks: async () => new Map(),
@@ -31,18 +31,18 @@ const cache: TriageSourceCache = {
 
 function serviceWith({ teamGrants }: { teamGrants: string[] }) {
   const registry = createTriageRegistry();
-  const meta = { pluginId: "test" };
+  const meta = testPluginMetadata({ pluginId: "test" });
   const drafts = (title: string): TriageIssueDraft[] => [
     { systemId: "s1", dedupeKey: title, severity: "error", title },
   ];
   registry.addSource({ source: {
-      sourceId: "test.healthcheck",
+      sourceId: "test.healthcheck", title: "Test title",
       kinds: [testKind("test.check")],
       accessRule: checkRule,
       readAll: async () => [],
     }, owner: meta });
   registry.addSource({ source: {
-      sourceId: "test.incident",
+      sourceId: "test.incident", title: "Test title",
       kinds: [testKind("test.incident")],
       accessRule: incidentRule,
       readAll: async () => drafts("Checkout outage"),

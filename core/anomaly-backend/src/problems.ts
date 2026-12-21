@@ -21,6 +21,7 @@ import type {
   ProblemReportInput,
 } from "@checkstack/problems-backend-api";
 import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-common";
+import { anomalyProblemStory } from "./problem-story";
 
 type Key = ProblemKeyOf<typeof metricAnomalyProblem>;
 type Evidence = ProblemEvidenceOf<typeof metricAnomalyProblem>;
@@ -111,6 +112,16 @@ export function anomalyProblemReport({
       projectedChange: projectedChange ?? null,
       startedAt: startedAt.toISOString(),
     },
+    story: anomalyProblemStory({
+      anomalyKind,
+      systemId,
+      systemName,
+      fieldPath,
+      observedValue,
+      baselineMean,
+      projectedChange: projectedChange ?? null,
+      outcome: bad ? "bad" : edge === "suppressed" ? "accepted" : "recovered",
+    }),
     observedAt,
   };
 }
@@ -134,7 +145,8 @@ export async function reportAnomalyProblem({
     await problems.report(
       anomalyProblemReport({
         ...input,
-        systemName: system?.name ?? input.systemId,
+        // A system that is gone has no name; never put its id in the story.
+        systemName: system?.name ?? "Unknown system",
         observedAt: new Date(),
       }),
     );

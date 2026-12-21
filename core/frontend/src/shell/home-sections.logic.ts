@@ -53,7 +53,7 @@ export function homeSections({
     gate?: Gate;
     pageTitle?: boolean;
     band?: HomeBand;
-    title?: Text;
+    title: Text;
     hideable?: boolean;
     fallback?: ComponentType;
   }>;
@@ -81,7 +81,7 @@ export function homeSections({
       gate: section.gate,
       pageTitle: section.pageTitle === true,
       band,
-      title: resolveText(section.title ?? section.id),
+      title: resolveText(section.title),
       hideable: band === "lower" && section.hideable !== false,
       fallback: section.fallback,
     });

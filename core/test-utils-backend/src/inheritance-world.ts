@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import type { RpcContext } from "@checkstack/backend-api";
 import type { InheritanceKind, ObjectTuple } from "@checkstack/common";
 import { createFakeAuth, INHERITANCE_PARENT_TYPE } from "./fake-auth";
@@ -71,7 +72,7 @@ export function createInheritanceWorld({
     setLinks: fake.setLinks,
     caller: ({ userId, rules = [], pluginId }) => {
       const context = createMockRpcContext({
-        pluginMetadata: { pluginId },
+        pluginMetadata: testPluginMetadata({ pluginId }),
         user: { type: "user", id: userId, accessRules: rules },
       });
       return { ...context, auth: fake.auth };

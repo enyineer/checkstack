@@ -196,10 +196,10 @@ export type LookupAggregatedResult = InferAggregatedResult<
 export const lookupResultContract = defineCollectorResult({
   schema: lookupResultSchema,
   assertable: {
-    values: { label: "Resolved values", kind: "list" },
-    recordCount: { label: "Record count", kind: "number" },
-    dnssecValidated: { label: "DNSSEC validated", kind: "boolean" },
-    resolutionTimeMs: { label: "Resolution time", kind: "duration", unit: "ms" },
+    values: { label: "Resolved values", symptom: "resolved to unexpected values", kind: "list" },
+    recordCount: { label: "Record count", symptom: "returned an unexpected number of records", kind: "number" },
+    dnssecValidated: { label: "DNSSEC validated", symptom: "failed DNSSEC validation", kind: "boolean" },
+    resolutionTimeMs: { label: "Resolution time", symptom: "resolved too slowly", kind: "duration", unit: "ms" },
   },
   viewer: dnsRecordsViewer,
   defaults: [
@@ -219,6 +219,7 @@ export class LookupCollector implements CollectorStrategy<
 > {
   id = "lookup";
   label = "DNS lookup";
+  instanceNoun = { singular: "lookup", plural: "lookups" };
   description = "Resolve DNS records and check the results";
 
   supportedPlugins = [dnsTransportPlugin];

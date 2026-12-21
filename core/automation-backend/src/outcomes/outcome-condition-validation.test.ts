@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   type ConditionInput,
@@ -18,7 +18,7 @@ import {
 } from "./outcome-condition-validation";
 import { entityKind } from "@checkstack/common";
 
-const plugin = definePluginMetadata({ pluginId: "maint" });
+const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "maint" }));
 
 const stateOutcome: StateOutcomeSpec<{ active: boolean }, { minMinutes: number }> = {
   id: "system_in_maintenance",

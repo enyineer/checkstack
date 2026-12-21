@@ -55,6 +55,21 @@ const ANOMALY_SIGNAL_SOURCE_ID: "anomaly"
 const ANOMALY_STATE_CHANGED: Signal<{ systemId: string; anomalyId: string; newState: "suspicious" | "anomaly" | "recovered" | "cleared"; }>
 ```
 
+### ANOMALY_STORY_NAMESPACE
+```ts
+const ANOMALY_STORY_NAMESPACE: "anomaly"
+```
+
+### ANOMALY_STORY_RESOURCE_TYPE
+```ts
+const ANOMALY_STORY_RESOURCE_TYPE: "anomaly.feed"
+```
+
+### ANOMALY_STORY_SYSTEM_FEED_KIND
+```ts
+const ANOMALY_STORY_SYSTEM_FEED_KIND: "system-anomalies"
+```
+
 ### ANOMALY_TREND_DETECTED
 ```ts
 const ANOMALY_TREND_DETECTED: Signal<{ systemId: string; anomalyId: string; fieldPath: string; }>

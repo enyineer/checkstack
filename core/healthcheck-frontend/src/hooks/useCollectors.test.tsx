@@ -1,7 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { createRoutes, IaNodes } from "@checkstack/common";
+import { createRoutes, IaNodes, testPluginMetadata } from "@checkstack/common";
 import {
   HealthCheckApi,
   healthCheckAccess,
@@ -48,7 +48,7 @@ function Probe() {
 }
 
 const probePlugin = createFrontendPlugin({
-  metadata: { pluginId: "collectorprobe" },
+  metadata: testPluginMetadata({ pluginId: "collectorprobe" }),
   routes: [{ route: routes.routes.page, gate: { signedIn: true }, element: <Probe /> }],
 });
 

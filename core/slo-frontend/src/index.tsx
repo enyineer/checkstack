@@ -18,6 +18,9 @@ import { SloLandingStat } from "./components/SloLandingStat";
 import { sloObjectivesDataSource } from "./dashboards/extensions";
 import { sloOverviewTemplatePanels } from "./dashboards/template-panels";
 import { sloBreachEvidence } from "./problem-evidence";
+import { defineStoryLinkResolver } from "@checkstack/problems-common";
+import { SLO_STORY_NAMESPACE } from "@checkstack/slo-common";
+import { resolveSloLinks } from "./story-links";
 import {
   SystemStateBadgesSlot,
   CatalogBrowseDataBoundarySlot,
@@ -84,6 +87,7 @@ export default createFrontendPlugin({
   extensions: [
     defineTourChapters({ scope: ext, contribution: sloTourContribution }),
     sloBreachEvidence,
+    defineStoryLinkResolver({ scope: ext, namespace: SLO_STORY_NAMESPACE, resolve: resolveSloLinks }),
     // Home's "Reliability" region (lower band): SLOs of the systems in view by
     // error budget left, recurring problems and the next maintenance windows.
     // The section is the SLO list; recurring problems, maintenance and system

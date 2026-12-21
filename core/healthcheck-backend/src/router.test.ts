@@ -171,15 +171,14 @@ describe("HealthCheck Router", () => {
     expect(result[0].templates?.[1]?.collectors[0]?.assertions).toEqual(contributed.collectors[0]?.assertions);
   });
 
-  it("getStrategies serves a plugin's own category and the registry metadata without failing the picker", async () => {
+  it("getStrategies serves the platform-owned category label and the registry metadata without failing the picker", async () => {
     Object.assign(mockRegistry, {
       getStrategiesWithMeta: mock().mockReturnValue([
         {
           strategy: {
             id: "mainframe",
             label: "Mainframe",
-            category: "mainframe",
-            categoryLabel: "Mainframes",
+            category: "database",
             setupInstructions: "Install the agent first.",
             docsUrl: "https://docs.example.test/mainframe",
             order: 5,
@@ -198,9 +197,9 @@ describe("HealthCheck Router", () => {
     const result = await call(router.getStrategies, undefined, { context });
     expect(result[0]).toMatchObject({
       id: "acme.mainframe",
-      category: "mainframe",
-      categoryLabel: "Mainframes",
-      categoryOrder: 50,
+      category: "database",
+      categoryLabel: "Databases",
+      categoryOrder: 1,
       setupInstructions: "Install the agent first.",
       docsUrl: "https://docs.example.test/mainframe",
       order: 5,
@@ -223,7 +222,7 @@ describe("HealthCheck Router", () => {
         aggregatedResult: { version: 1, schema: z.object({}) },
         resultContract: defineCollectorResult({
           schema: z.object({ rows: z.number() }),
-          assertable: { rows: { label: "Rows", kind: "percent", unit: "%" } },
+          assertable: { rows: { label: "Rows", symptom: "had an unexpected value", kind: "percent", unit: "%" } },
         }),
       },
       ownerPlugin: { pluginId: "collector-sql" },
@@ -285,7 +284,7 @@ describe("HealthCheck Router", () => {
         aggregatedResult: { version: 1, schema: z.object({}) },
         resultContract: defineCollectorResult({
           schema: z.object({ usage: z.number() }),
-          assertable: { usage: { label: "CPU usage", kind: "percent", unit: "%" } },
+          assertable: { usage: { label: "CPU usage", symptom: "had an unexpected value", kind: "percent", unit: "%" } },
         }),
       },
       ownerPlugin: { pluginId: "collector-hardware" },

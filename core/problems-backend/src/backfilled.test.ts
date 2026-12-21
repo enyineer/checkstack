@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { fixtureStory } from "@checkstack/problems-common/testing";
 import { z } from "zod";
 import { defineAccessRule, Versioned } from "@checkstack/common";
 import { defineProblemKind } from "@checkstack/problems-common";
@@ -103,6 +104,9 @@ describe("backfilled problems (the condition predates tracking)", () => {
       evidenceAtClose: null,
       evidenceLatest: {},
       evidenceVersion: 1,
+      storyAtOpen: null,
+      storyLatest: null,
+      storyAtClose: null,
       observedAt: T0,
       mutedByKind: null,
       mutedById: null,
@@ -131,13 +135,13 @@ describe("backfilled problems (the condition predates tracking)", () => {
       evidence: new Versioned({ version: 1, schema: z.object({}) }),
       gate: {
         by: "rule",
-        rule: defineAccessRule(meta, { resource: "check", level: "read", description: "Read" }),
+        rule: defineAccessRule(meta, { label: "Check", resource: "check", level: "read", description: "Read" }),
       },
       gateId: (key) => key.checkId,
       recovery: { defaultMs: 2 * MIN },
     });
     const sim = createInMemoryProblems({ kind: fakeKind });
-    const base = { severity: "error" as const, title: "Check failing", evidence: {}, condition: "bad" as const };
+    const base = { severity: "error" as const, title: "Check failing", evidence: {}, condition: "bad" as const, story: fixtureStory() };
     await sim.handle.report({ ...base, key: { checkId: "old" }, observedAt: sim.date(), alreadyOngoing: true });
     await sim.handle.report({ ...base, key: { checkId: "new" }, observedAt: sim.date() });
     expect(sim.problems().map((problem) => problem.backfilled)).toEqual([true, false]);

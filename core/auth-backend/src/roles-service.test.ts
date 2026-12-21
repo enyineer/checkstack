@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { defineAccessRule, defineCapabilities } from "@checkstack/common";
+import { defineAccessRule, defineCapabilities, testPluginMetadata } from "@checkstack/common";
 import {
   assertCallerMayGrant,
   assertValidDraft,
@@ -10,12 +10,12 @@ import {
 } from "./roles-service";
 import type { RoleRecord, RoleRepository } from "./role-repository";
 
-const read = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "read", description: "Read" });
-const operate = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "operate", description: "Operate" });
-const manage = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "manage", description: "Manage" });
-const pageRead = defineAccessRule({ pluginId: "blog" }, { resource: "page", level: "read", description: "Pages" });
+const read = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "read", description: "Read" });
+const operate = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "operate", description: "Operate" });
+const manage = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "manage", description: "Manage" });
+const pageRead = defineAccessRule({ pluginId: "blog" }, { label: "Page", resource: "page", level: "read", description: "Pages" });
 const caps = defineCapabilities(
-  { pluginId: "blog" },
+  testPluginMetadata({ pluginId: "blog" }),
   {
     view: { title: "View", description: "d", level: "view", rules: [read] },
     respond: { title: "Respond", description: "d", level: "operate", rules: [operate], requires: ["view"] },

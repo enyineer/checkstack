@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import type { RpcContext } from "@checkstack/backend-api";
@@ -134,7 +135,7 @@ function buildRouter({ readable }: { readable: string[] }) {
 /** A global incident responder and manager (the access middleware lets it in). */
 function responder(): RpcContext {
   return createMockRpcContext({
-    pluginMetadata: { pluginId: "incident" },
+    pluginMetadata: testPluginMetadata({ pluginId: "incident" }),
     user: {
       type: "user",
       id: "u1",

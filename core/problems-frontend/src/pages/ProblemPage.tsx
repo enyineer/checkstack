@@ -1,37 +1,30 @@
 import { formatDuration } from "@checkstack/common";
 import { Link, useParams } from "react-router";
+import { useMemo } from "react";
 import {
-  ExtensionComponent,
-  ExtensionSlot,
-  usePluginClient,
-  useSlotExtensions,
-} from "@checkstack/frontend-api";
-import {
-  ProblemActionsSlot,
-  ProblemEvidenceSlot,
-  ProblemsApi,
+  diffStories,
+  storyHasFindings,
   type ProblemDetail,
-  type ProblemEvidenceMoment,
 } from "@checkstack/problems-common";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  Disclosure,
   EmptyState,
   PageLayout,
   StatusPill,
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
   formatDateTime,
   formatRelativeTime,
   useNow,
 } from "@checkstack/ui";
+import { usePluginClient } from "@checkstack/frontend-api";
+import { ProblemsApi } from "@checkstack/problems-common";
 import { ResponderControl } from "../components/ResponderControl";
+import { ActionBar } from "../components/story/ActionBar";
+import { FindingsSection } from "../components/story/FindingsSection";
+import { HeadlineCard } from "../components/story/HeadlineCard";
+import { EvidencePanel, TechnicalDetails } from "../components/story/TechnicalDetails";
+import { WhereToLook } from "../components/story/WhereToLook";
+import { useStoryLinks } from "../hooks/useStoryLinks";
 import {
-  flattenEvidence,
   problemDurationMs,
   problemEventLabel,
   problemFlappingLine,
@@ -42,15 +35,21 @@ import {
   problemStateLabel,
   problemStateStatus,
 } from "../logic/problem-display.logic";
+import { partitionLinks } from "../logic/problem-story.logic";
 
 /** Durations on this page use the shared compact style ("2h 5m"). */
 const compactDuration = (ms: number): string =>
   formatDuration({ ms, style: "compact" });
 
+/** How many timeline events the page shows before folding the rest. */
+const TIMELINE_VISIBLE = 5;
+
 /**
  * The problem permalink (`/problems/:problemId`): every notification about a
- * problem links here. It keeps what was known when the problem started (and
- * ended) after the live data is gone.
+ * problem links here. It tells what is wrong in plain language first (the
+ * kind's story), what to do next, and keeps the technical detail one fold
+ * away. It also keeps what was known when the problem started (and ended)
+ * after the live data is gone.
  */
 export function ProblemPage() {
   const { problemId = "" } = useParams<{ problemId: string }>();
@@ -72,32 +71,129 @@ export function ProblemPage() {
       </PageLayout>
     );
   }
-  const problem = read.data;
+  return <ProblemView problem={read.data} />;
+}
+
+function ProblemView({ problem }: { problem: ProblemDetail }) {
+  const closed = problem.state === "closed";
+  const storyLinks = useStoryLinks({ problemId: problem.id, story: problem.story });
+  const resolved =
+    storyLinks.state === "ready" ? storyLinks.data : { links: [], incomplete: false };
+  const { subjects, primary, related } = partitionLinks({ links: resolved.links });
+  const hasFindings = storyHasFindings({ story: problem.story });
+  const diff = useMemo(
+    () =>
+      hasFindings
+        ? diffStories({
+            // The story at open is the baseline; a problem opened before stories existed has none.
+            atOpen: problem.storyAtOpen,
+            later: problem.story,
+          })
+        : null,
+    [hasFindings, problem.story, problem.storyAtOpen],
+  );
+  const openTitle = problemOpenedWording({ problem }).evidenceAtOpenTitle;
+  const recoveryLine = problemRecoveryLine({
+    recoveryMs: problem.recoveryMs,
+    formatDuration: compactDuration,
+  });
+  const relatedExpected = problem.story.links.filter((link) => link.role === "related").length;
 
   return (
-    <PageLayout
-      title={problem.title}
-      meta={<ProblemMeta problem={problem} />}
-      actions={
-        <div className="flex items-center gap-2">
-          <ExtensionSlot slot={ProblemActionsSlot} context={{ problem }} />
+    <PageLayout title={problem.title} meta={<ProblemMeta problem={problem} />}>
+      {subjects.length > 0 && (
+        <ul className="mb-3 flex flex-wrap gap-2" aria-label="Affected" data-testid="problem-subjects">
+          {subjects.map(({ link, name, href }) => (
+            <li key={`${link.namespace}:${link.resourceId}`}>
+              <Link
+                to={href}
+                className="inline-flex max-w-full items-center rounded border border-border bg-card px-2 py-0.5 text-xs text-foreground [overflow-wrap:anywhere] hover:bg-hover"
+              >
+                {name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_auto_auto_1fr]">
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <HeadlineCard story={problem.story} diff={diff} closed={closed} />
         </div>
-      }
-    >
-      <div className="grid gap-4">
-        <LifecycleCard problem={problem} />
-        <EvidenceCard problem={problem} />
-        <TimelineCard problem={problem} />
-        {problem.links.length > 0 && <LinksCard problem={problem} />}
-        {problem.previousOccurrences.length > 0 && <PreviousCard problem={problem} />}
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <ActionBar problem={problem} primary={primary} />
+        </div>
+        <div className="min-w-0 lg:col-start-1 lg:row-start-3">
+          {diff ? (
+            <FindingsSection diff={diff} />
+          ) : (
+            <EvidenceFindings problem={problem} openTitle={openTitle} />
+          )}
+        </div>
+        <aside
+          aria-label="Details"
+          data-nav-ok="the page's own side column, not navigation"
+          className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-4 lg:row-start-1"
+        >
+          <WhereToLook
+            state={storyLinks.state === "ready" ? "ready" : storyLinks.state === "loading" ? "loading" : storyLinks.state === "error" ? "error" : "idle"}
+            links={related}
+            incomplete={resolved.incomplete}
+            expected={relatedExpected}
+          />
+          <LifecycleCard problem={problem} />
+          <LinksCard problem={problem} />
+          <TimelineCard problem={problem} />
+          {problem.previousOccurrences.length > 0 && <PreviousCard problem={problem} />}
+        </aside>
+        <div className="min-w-0 self-start lg:col-start-1 lg:row-start-4">
+          <TechnicalDetails
+            problem={problem}
+            recoveryLine={recoveryLine}
+            openTitle={openTitle}
+            withRenderers={hasFindings}
+          />
+        </div>
       </div>
     </PageLayout>
   );
 }
 
-function ProblemMeta({ problem }: { problem: ProblemDetail }) {
+/**
+ * Kinds that ship no story with findings (old rows, kinds not migrated yet):
+ * the kind's own evidence renderer fills the Findings position, as the page
+ * always did, with a labelled table when there is none.
+ */
+function EvidenceFindings({
+  problem,
+  openTitle,
+}: {
+  problem: ProblemDetail;
+  openTitle: string;
+}) {
+  const closed = problem.state === "closed";
+  const later = closed ? problem.evidenceAtClose : problem.evidenceLatest;
   return (
-    <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+    <section aria-labelledby="problem-evidence-title" data-testid="problem-findings">
+      <h2 id="problem-evidence-title" className="mb-2 text-sm font-semibold text-foreground">
+        What happened
+      </h2>
+      <div className="grid gap-3 md:grid-cols-2">
+        <EvidencePanel title={openTitle} kindId={problem.kindId} evidence={problem.evidenceAtOpen} moment="open" />
+        <EvidencePanel
+          title={closed ? "When it closed" : "Now"}
+          kindId={problem.kindId}
+          evidence={later}
+          moment={closed ? "close" : "latest"}
+        />
+      </div>
+    </section>
+  );
+}
+
+function ProblemMeta({ problem }: { problem: ProblemDetail }) {
+  const now = useNow({ intervalMs: 30_000 });
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
       <StatusPill status={problemStateStatus({ state: problem.state })} size="sm">
         {problemStateLabel({ state: problem.state })}
       </StatusPill>
@@ -106,34 +202,41 @@ function ProblemMeta({ problem }: { problem: ProblemDetail }) {
       <span>
         · {problemOpenedWording({ problem }).verb} {formatRelativeTime(problem.openedAt)}
       </span>
+      <span>· {compactDuration(problemDurationMs({ problem, now }))}</span>
       {problem.occurrence > 1 && <span>· occurrence {problem.occurrence}</span>}
     </span>
+  );
+}
+
+function SideCard({
+  title,
+  children,
+  testId,
+}: {
+  title: string;
+  children: React.ReactNode;
+  testId?: string;
+}) {
+  return (
+    <section className="rounded-lg border border-border bg-card p-3" data-testid={testId}>
+      <h2 className="mb-2 text-sm font-semibold text-foreground">{title}</h2>
+      {children}
+    </section>
   );
 }
 
 function LifecycleCard({ problem }: { problem: ProblemDetail }) {
   const now = useNow({ intervalMs: 30_000 });
   return (
-    <Card className="bg-card">
-      <CardHeader>
-        <CardTitle>Status</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2 text-sm">
+    <SideCard title="Status" testId="problem-status">
+      <div className="space-y-2 text-sm">
         <p>{problemLifecycleLine({ problem, formatTime: (value) => formatDateTime(value) })}</p>
-        {problem.summary && <p className="text-muted-foreground">{problem.summary}</p>}
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-muted-foreground">
+        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-muted-foreground">
           <dt>{problemOpenedWording({ problem }).durationLabel}</dt>
           <dd>{compactDuration(problemDurationMs({ problem, now }))}</dd>
           <dt>Responder</dt>
-          <dd>
+          <dd className="text-foreground">
             <ResponderControl problem={problem} />
-          </dd>
-          <dt>Recovery time</dt>
-          <dd>
-            {problemRecoveryLine({
-              recoveryMs: problem.recoveryMs,
-              formatDuration: compactDuration,
-            })}
           </dd>
           {problem.flapCount > 0 && (
             <>
@@ -155,144 +258,69 @@ function LifecycleCard({ problem }: { problem: ProblemDetail }) {
             </>
           )}
         </dl>
-      </CardContent>
-    </Card>
-  );
-}
-
-/** Then vs now: evidence frozen at open next to the latest (or the close). */
-function EvidenceCard({ problem }: { problem: ProblemDetail }) {
-  const closed = problem.state === "closed";
-  const later = closed ? problem.evidenceAtClose : problem.evidenceLatest;
-  return (
-    <Card className="bg-card">
-      <CardHeader>
-        <CardTitle>What happened</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4 md:grid-cols-2">
-        <EvidencePanel
-          title={problemOpenedWording({ problem }).evidenceAtOpenTitle}
-          kindId={problem.kindId}
-          evidence={problem.evidenceAtOpen}
-          moment="open"
-        />
-        <EvidencePanel
-          title={closed ? "When it closed" : "Now"}
-          kindId={problem.kindId}
-          evidence={later}
-          moment={closed ? "close" : "latest"}
-        />
-      </CardContent>
-    </Card>
-  );
-}
-
-function EvidencePanel({
-  title,
-  kindId,
-  evidence,
-  moment,
-}: {
-  title: string;
-  kindId: string;
-  evidence: Record<string, unknown> | null;
-  moment: ProblemEvidenceMoment;
-}) {
-  const renderers = useSlotExtensions(ProblemEvidenceSlot).filter(
-    (extension) => extension.metadata.kindId === kindId,
-  );
-  const rows = flattenEvidence({ evidence });
-  return (
-    <section className="rounded border border-border bg-surface p-3">
-      <h3 className="mb-2 text-xs font-medium text-muted-foreground">{title}</h3>
-      {evidence === null ? (
-        <p className="text-sm text-muted-foreground">Nothing recorded.</p>
-      ) : renderers.length > 0 ? (
-        renderers.map((extension) => (
-          <ExtensionComponent
-            key={extension.id}
-            extension={extension}
-            context={{ kindId, evidence, moment }}
-          />
-        ))
-      ) : (
-        <Table>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.key}>
-                <TableCell className="text-muted-foreground">{row.key}</TableCell>
-                <TableCell>{row.value}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-    </section>
+      </div>
+    </SideCard>
   );
 }
 
 function TimelineCard({ problem }: { problem: ProblemDetail }) {
+  const recent = problem.events.slice(-TIMELINE_VISIBLE);
+  const earlier = problem.events.slice(0, -TIMELINE_VISIBLE);
+  const row = (event: ProblemDetail["events"][number]) => (
+    <li key={event.seq} className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+      <time className="shrink-0 text-xs text-muted-foreground sm:w-36" dateTime={event.at.toISOString()}>
+        {formatDateTime(event.at)}
+      </time>
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        {problemEventLabel({ type: event.type, backfilled: problem.backfilled })}
+        {event.note ? <span className="text-muted-foreground">: {event.note}</span> : null}
+      </span>
+    </li>
+  );
   return (
-    <Card className="bg-card">
-      <CardHeader>
-        <CardTitle>Timeline</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {problem.eventsTruncated && (
-          <p className="mb-2 text-xs text-muted-foreground">Showing the latest events.</p>
-        )}
-        <ol className="space-y-2 text-sm" data-testid="problem-timeline">
-          {problem.events.map((event) => (
-            <li key={event.seq} className="flex gap-3">
-              <time className="w-40 shrink-0 text-muted-foreground" dateTime={event.at.toISOString()}>
-                {formatDateTime(event.at)}
-              </time>
-              <span>
-                {problemEventLabel({ type: event.type, backfilled: problem.backfilled })}
-                {event.note ? <span className="text-muted-foreground">: {event.note}</span> : null}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </CardContent>
-    </Card>
+    <SideCard title="Timeline" testId="problem-timeline-card">
+      {problem.eventsTruncated && (
+        <p className="mb-2 text-xs text-muted-foreground">Showing the latest events.</p>
+      )}
+      <ol className="space-y-2 text-sm" data-testid="problem-timeline">
+        {recent.map((event) => row(event))}
+      </ol>
+      {earlier.length > 0 && (
+        <Disclosure className="mt-2" label="Earlier events" summary={`${earlier.length}`}>
+          <ol className="mt-2 space-y-2 text-sm">{earlier.map((event) => row(event))}</ol>
+        </Disclosure>
+      )}
+    </SideCard>
   );
 }
 
 function LinksCard({ problem }: { problem: ProblemDetail }) {
+  if (problem.links.length === 0) return null;
   return (
-    <Card className="bg-card">
-      <CardHeader>
-        <CardTitle>Linked</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul className="space-y-1 text-sm">
-          {problem.links.map((link) => (
-            <li key={`${link.linkTypeId}:${link.objectId}`}>
-              <span className="text-muted-foreground">{link.linkTypeLabel}: </span>
-              {link.href ? (
-                <Link className="text-link hover:underline" to={link.href}>
-                  {link.label ?? "Unknown item"}
-                </Link>
-              ) : (
-                (link.label ?? "Unknown item")
-              )}
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <SideCard title="Linked">
+      <ul className="space-y-1 text-sm">
+        {problem.links.map((link) => (
+          <li key={`${link.linkTypeId}:${link.objectId}`}>
+            <span className="text-muted-foreground">{link.linkTypeLabel}: </span>
+            {link.href ? (
+              <Link className="text-link hover:underline" to={link.href}>
+                {link.label ?? "Unknown item"}
+              </Link>
+            ) : (
+              (link.label ?? "Unknown item")
+            )}
+          </li>
+        ))}
+      </ul>
+    </SideCard>
   );
 }
 
 function PreviousCard({ problem }: { problem: ProblemDetail }) {
   return (
-    <Card className="bg-card">
-      <CardHeader>
-        <CardTitle>Earlier occurrences</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul className="space-y-1 text-sm">
+    <section className="rounded-lg border border-border bg-card p-3">
+      <Disclosure label="Earlier occurrences" summary={`${problem.previousOccurrences.length}`}>
+        <ul className="mt-2 space-y-1 text-sm">
           {problem.previousOccurrences.map((previous) => (
             <li key={previous.id}>
               <Link className="text-link hover:underline" to={previous.href}>
@@ -311,7 +339,7 @@ function PreviousCard({ problem }: { problem: ProblemDetail }) {
             </li>
           ))}
         </ul>
-      </CardContent>
-    </Card>
+      </Disclosure>
+    </section>
   );
 }

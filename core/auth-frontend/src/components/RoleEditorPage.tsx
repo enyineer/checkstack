@@ -24,7 +24,7 @@ import {
   useEditorSections,
   useSaveShortcut,
   useUnsavedChangesGuard,
-  IdText,
+  DefinitionName,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -343,7 +343,9 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
   const nameError = showErrors ? issues.find((issue) => issue.anchor === ROLE_NAME_FIELD_ID) : undefined;
   const availableRules = accessRulesList
     .filter((rule) => !state.extraRules.includes(rule.id))
-    .toSorted((a, b) => a.id.localeCompare(b.id));
+    .toSorted((a, b) =>
+      (a.description ?? "").localeCompare(b.description ?? ""),
+    );
 
   const title =
     mode === "edit"
@@ -497,7 +499,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
                   key={ruleId}
                   className="flex items-center justify-between gap-2 text-xs"
                 >
-                  <IdText value={ruleId} />
+                  <DefinitionName namespace="accessRule" id={ruleId} />
                   <Button
                     type="button"
                     variant="ghost"
@@ -532,8 +534,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
               <SelectContent>
                 {availableRules.map((rule) => (
                   <SelectItem key={rule.id} value={rule.id}>
-                    <IdText value={rule.id} />
-                    {rule.description ? ` - ${rule.description}` : ""}
+                    <DefinitionName namespace="accessRule" id={rule.id} />
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import {
   createServiceRef,
@@ -51,8 +52,8 @@ describe("PluginManager", () => {
     interface TestExtensionPoint {
       addThing(name: string): void;
     }
-    const contributor = { pluginId: "contributor" };
-    const otherContributor = { pluginId: "other" };
+    const contributor = testPluginMetadata({ pluginId: "contributor" });
+    const otherContributor = testPluginMetadata({ pluginId: "other" });
 
     it("should bind the handle to the calling plugin", () => {
       const testEPRef = createExtensionPoint<TestExtensionPoint>({ id: "test.ep" });
@@ -126,15 +127,15 @@ describe("PluginManager", () => {
 
       const pendingInits = [
         {
-          metadata: { pluginId: "consumer" },
+          metadata: testPluginMetadata({ pluginId: "consumer" }),
           deps: { d1: s1, d2: s2 } as Record<string, ServiceRef<unknown>>,
         },
         {
-          metadata: { pluginId: "provider-1" },
+          metadata: testPluginMetadata({ pluginId: "provider-1" }),
           deps: {} as Record<string, ServiceRef<unknown>>,
         },
         {
-          metadata: { pluginId: "provider-2" },
+          metadata: testPluginMetadata({ pluginId: "provider-2" }),
           deps: { d1: s1 } as Record<string, ServiceRef<unknown>>,
         },
       ];
@@ -168,8 +169,8 @@ describe("PluginManager", () => {
       const s2 = createServiceRef<unknown>("service-2");
 
       const pendingInits = [
-        { metadata: { pluginId: "p1" }, deps: { d: s2 } },
-        { metadata: { pluginId: "p2" }, deps: { d: s1 } },
+        { metadata: testPluginMetadata({ pluginId: "p1" }), deps: { d: s2 } },
+        { metadata: testPluginMetadata({ pluginId: "p2" }), deps: { d: s1 } },
       ];
 
       const providedBy = new Map([
@@ -190,14 +191,14 @@ describe("PluginManager", () => {
 
         const pendingInits = [
           {
-            metadata: { pluginId: "queue-consumer" },
+            metadata: testPluginMetadata({ pluginId: "queue-consumer" }),
             deps: { queueManager: queueManagerRef } as Record<
               string,
               ServiceRef<unknown>
             >,
           },
           {
-            metadata: { pluginId: "queue-provider" },
+            metadata: testPluginMetadata({ pluginId: "queue-provider" }),
             deps: {} as Record<string, ServiceRef<unknown>>,
             contributes: [queueBackendExtensionPoint],
           },
@@ -224,31 +225,31 @@ describe("PluginManager", () => {
 
         const pendingInits = [
           {
-            metadata: { pluginId: "consumer-1" },
+            metadata: testPluginMetadata({ pluginId: "consumer-1" }),
             deps: { queueManager: queueManagerRef } as Record<
               string,
               ServiceRef<unknown>
             >,
           },
           {
-            metadata: { pluginId: "provider-1" },
+            metadata: testPluginMetadata({ pluginId: "provider-1" }),
             deps: {} as Record<string, ServiceRef<unknown>>,
             contributes: [queueBackendExtensionPoint],
           },
           {
-            metadata: { pluginId: "consumer-2" },
+            metadata: testPluginMetadata({ pluginId: "consumer-2" }),
             deps: { queueManager: queueManagerRef } as Record<
               string,
               ServiceRef<unknown>
             >,
           },
           {
-            metadata: { pluginId: "provider-2" },
+            metadata: testPluginMetadata({ pluginId: "provider-2" }),
             deps: {} as Record<string, ServiceRef<unknown>>,
             contributes: [queueBackendExtensionPoint],
           },
           {
-            metadata: { pluginId: "unrelated" },
+            metadata: testPluginMetadata({ pluginId: "unrelated" }),
             deps: { logger: loggerRef } as Record<string, ServiceRef<unknown>>,
           },
         ];
@@ -281,19 +282,19 @@ describe("PluginManager", () => {
 
         const pendingInits = [
           {
-            metadata: { pluginId: "queue-consumer" },
+            metadata: testPluginMetadata({ pluginId: "queue-consumer" }),
             deps: {
               queueManager: queueManagerRef,
               customService: customServiceRef,
             } as Record<string, ServiceRef<unknown>>,
           },
           {
-            metadata: { pluginId: "queue-provider" },
+            metadata: testPluginMetadata({ pluginId: "queue-provider" }),
             deps: {} as Record<string, ServiceRef<unknown>>,
             contributes: [queueBackendExtensionPoint],
           },
           {
-            metadata: { pluginId: "provider-plugin" },
+            metadata: testPluginMetadata({ pluginId: "provider-plugin" }),
             deps: { logger: loggerRef } as Record<string, ServiceRef<unknown>>,
           },
         ];
@@ -325,14 +326,14 @@ describe("PluginManager", () => {
 
         const pendingInits = [
           {
-            metadata: { pluginId: "dual-plugin" },
+            metadata: testPluginMetadata({ pluginId: "dual-plugin" }),
             deps: {
               queueManager: queueManagerRef,
             } as Record<string, ServiceRef<unknown>>,
             contributes: [queueBackendExtensionPoint],
           },
           {
-            metadata: { pluginId: "consumer-only" },
+            metadata: testPluginMetadata({ pluginId: "consumer-only" }),
             deps: { queueManager: queueManagerRef } as Record<
               string,
               ServiceRef<unknown>
@@ -360,12 +361,12 @@ describe("PluginManager", () => {
 
         const pendingInits = [
           {
-            metadata: { pluginId: "queue-provider" },
+            metadata: testPluginMetadata({ pluginId: "queue-provider" }),
             deps: {} as Record<string, ServiceRef<unknown>>,
             contributes: [queueBackendExtensionPoint],
           },
           {
-            metadata: { pluginId: "queue-consumer" },
+            metadata: testPluginMetadata({ pluginId: "queue-consumer" }),
             deps: { queueManager: queueManagerRef } as Record<
               string,
               ServiceRef<unknown>
@@ -469,7 +470,7 @@ describe("PluginManager", () => {
       const testBackendInit = mock(async () => {});
 
       const testPlugin = createBackendPlugin({
-        metadata: { pluginId: "test-backend" },
+        metadata: testPluginMetadata({ pluginId: "test-backend" }),
         register(env) {
           env.registerInit({ deps: {}, init: testBackendInit });
         },
@@ -504,7 +505,7 @@ describe("PluginManager", () => {
       const initOrder: string[] = [];
       const makePlugin = (pluginId: string) =>
         createBackendPlugin({
-          metadata: { pluginId },
+          metadata: testPluginMetadata({ pluginId }),
           register(env) {
             env.registerInit({
               deps: {},
@@ -554,7 +555,7 @@ describe("PluginManager", () => {
         registerCoreMocks();
         const received: Array<{ item: string; plugin: string }> = [];
         const owner = createBackendPlugin({
-          metadata: { pluginId: "zz-owner" },
+          metadata: testPluginMetadata({ pluginId: "zz-owner" }),
           register(env) {
             env.registerExtensionPoint({
               ref: testPoint,
@@ -566,7 +567,7 @@ describe("PluginManager", () => {
           },
         });
         const contributor = createBackendPlugin({
-          metadata: { pluginId: "aa-contributor" },
+          metadata: testPluginMetadata({ pluginId: "aa-contributor" }),
           register(env) {
             env.registerInit({
               deps: {},
@@ -591,7 +592,7 @@ describe("PluginManager", () => {
         registerCoreMocks();
         const seen: unknown[] = [];
         const plugin = createBackendPlugin({
-          metadata: { pluginId: "init-result" },
+          metadata: testPluginMetadata({ pluginId: "init-result" }),
           register(env) {
             env.registerInit({
               deps: {},
@@ -613,7 +614,7 @@ describe("PluginManager", () => {
       it("rejects getExtensionPoint during register()", async () => {
         registerCoreMocks();
         const plugin = createBackendPlugin({
-          metadata: { pluginId: "early-getter" },
+          metadata: testPluginMetadata({ pluginId: "early-getter" }),
           register(env) {
             env.getExtensionPoint(testPoint);
           },

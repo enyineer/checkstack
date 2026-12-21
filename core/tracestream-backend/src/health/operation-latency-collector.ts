@@ -217,12 +217,12 @@ export type OperationLatencyAggregatedResult = InferAggregatedResult<
 export const operationLatencyResultContract = defineCollectorResult({
   schema: operationLatencyResultSchema,
   assertable: {
-    p95Ms: { label: "Latency (p95)", kind: "duration", unit: "ms" },
-    avgMs: { label: "Average latency", kind: "duration", unit: "ms" },
-    maxMs: { label: "Maximum latency", kind: "duration", unit: "ms" },
-    spanCount: { label: "Spans", kind: "number" },
-    errorCount: { label: "Error spans", kind: "number" },
-    errorRate: { label: "Error rate", kind: "percent" },
+    p95Ms: { label: "Latency (p95)", symptom: "had high p95 latency", kind: "duration", unit: "ms" },
+    avgMs: { label: "Average latency", symptom: "had high average latency", kind: "duration", unit: "ms" },
+    maxMs: { label: "Maximum latency", symptom: "had high peak latency", kind: "duration", unit: "ms" },
+    spanCount: { label: "Spans", symptom: "had an unexpected number of spans", kind: "number" },
+    errorCount: { label: "Error spans", symptom: "logged errors", kind: "number" },
+    errorRate: { label: "Error rate", symptom: "had a high error rate", kind: "percent" },
   },
 });
 
@@ -237,6 +237,7 @@ export class OperationLatencyCollector
 {
   id = OPERATION_LATENCY_COLLECTOR_ID;
   label = "Operation latency";
+  instanceNoun = { singular: "operation", plural: "operations" };
   description =
     "Windowed p95/avg latency + error rate for one service/operation";
 

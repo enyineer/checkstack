@@ -41,6 +41,7 @@ function harness({ systemIds = ["sys-1"] }: { systemIds?: string[] } = {}) {
           ...event,
         },
         stream,
+        systemIds: [],
       }),
     );
   return { sim, sent, health };
@@ -92,6 +93,7 @@ describe("Metric scrape failing problem", () => {
         at: new Date(0),
       },
       stream,
+      systemIds: [],
     });
     expect(report.evidence.lastError).toHaveLength(MAX_SCRAPE_ERROR_CHARS);
   });

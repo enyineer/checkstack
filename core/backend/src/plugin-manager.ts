@@ -1,3 +1,4 @@
+import { corePluginMetadata } from "@checkstack/common";
 import { hostServices } from "@checkstack/backend-api/host";
 import type { VerificationServiceImpl } from "./services/verification-service";
 import { bodyLimitFor } from "./plugin-manager/http-body-limits";
@@ -345,7 +346,7 @@ export class PluginManager {
     this.registeredAccessRules.push(...added);
     if (!this.accessRulesAnnounced) return;
     void this.registry
-      .get(hostServices.eventBus, { pluginId: "core" })
+      .get(hostServices.eventBus, corePluginMetadata)
       .then((eventBus) =>
         eventBus.emit({
           hook: coreHooks.accessRulesRegistered,
@@ -758,9 +759,7 @@ export class PluginManager {
   async deregisterPluginInProcess(packageName: string): Promise<void> {
     rootLogger.info(`🔄 Deregistering plugin in-process: ${packageName}...`);
 
-    const eventBus = await this.registry.get(hostServices.eventBus, {
-      pluginId: "core",
-    });
+    const eventBus = await this.registry.get(hostServices.eventBus, corePluginMetadata);
     // Decide from the SHARED `plugins` row (still present: `deletePluginData`
     // runs after this broadcast settles), read BEFORE teardown, so the
     // browser signal never depends on this pod's local state or a name suffix.
@@ -945,7 +944,7 @@ export class PluginManager {
 
     const artifactStore = await this.registry.get(
       hostServices.pluginArtifactStore,
-      { pluginId: "core" },
+      corePluginMetadata,
     );
     if (bundleId) {
       await artifactStore.deleteByBundle({ bundleId });
@@ -986,9 +985,7 @@ export class PluginManager {
    */
   async broadcastDeregistration(packageNames: string[]): Promise<void> {
     rootLogger.info(`📢 Broadcasting deregistration: ${packageNames.join(", ")}`);
-    const eventBus = await this.registry.get(hostServices.eventBus, {
-      pluginId: "core",
-    });
+    const eventBus = await this.registry.get(hostServices.eventBus, corePluginMetadata);
     for (const packageName of packageNames) {
       await eventBus.emit({
         hook: coreHooks.pluginDeregistrationRequested,
@@ -1006,9 +1003,7 @@ export class PluginManager {
    */
   async broadcastInstallation(pluginIds: string[]): Promise<void> {
     rootLogger.info(`📢 Broadcasting installation: ${pluginIds.join(", ")}`);
-    const eventBus = await this.registry.get(hostServices.eventBus, {
-      pluginId: "core",
-    });
+    const eventBus = await this.registry.get(hostServices.eventBus, corePluginMetadata);
     for (const pluginId of pluginIds) {
       await eventBus.emit({
         hook: coreHooks.pluginInstallationRequested,
@@ -1025,9 +1020,7 @@ export class PluginManager {
    * Must be called after EventBus is available (after loadPlugins).
    */
   async setupLifecycleListeners(): Promise<void> {
-    const eventBus = await this.registry.get(hostServices.eventBus, {
-      pluginId: "core",
-    });
+    const eventBus = await this.registry.get(hostServices.eventBus, corePluginMetadata);
 
     // Listen for deregistration broadcasts (from any instance) — every
     // instance does in-process teardown only. Originator separately runs
@@ -1093,7 +1086,7 @@ export class PluginManager {
 
   async getService<T>(ref: ServiceRef<T>): Promise<T | undefined> {
     try {
-      return await this.registry.get(ref, { pluginId: "core" });
+      return await this.registry.get(ref, corePluginMetadata);
     } catch {
       return undefined;
     }
@@ -1177,7 +1170,7 @@ export class PluginManager {
       } else {
         const artifactStore = await this.registry.get(
           hostServices.pluginArtifactStore,
-          { pluginId: "core" },
+          corePluginMetadata,
         );
         const artifact = await artifactStore.fetch({
           pluginName: pluginId,
@@ -1204,7 +1197,7 @@ export class PluginManager {
 
         const installerRegistry = await this.registry.get(
           hostServices.pluginInstallerRegistry,
-          { pluginId: "core" },
+          corePluginMetadata,
         );
         // Any installer's installFromArtifact does the same thing (delegates
         // to the shared install-from-tarball helper) — pick npm.
@@ -1248,9 +1241,7 @@ export class PluginManager {
       isUninstallable: boolean;
     };
   }): Promise<void> {
-    const eventBus = await this.registry.get(hostServices.eventBus, {
-      pluginId: "core",
-    });
+    const eventBus = await this.registry.get(hostServices.eventBus, corePluginMetadata);
     await eventBus.emit({
       hook: coreHooks.pluginInstalled,
       payload: {
@@ -1295,7 +1286,7 @@ export class PluginManager {
 
     const artifactStore = await this.registry.get(
       hostServices.pluginArtifactStore,
-      { pluginId: "core" },
+      corePluginMetadata,
     );
     const packages: Array<{ tarball: Uint8Array; pluginName: string }> = [];
     for (const sib of siblings) {
@@ -1349,9 +1340,7 @@ export class PluginManager {
   ): Promise<void> {
     rootLogger.info(`🔌 Loading plugin at runtime: ${pluginId}`);
 
-    const eventBus = await this.registry.get(hostServices.eventBus, {
-      pluginId: "core",
-    });
+    const eventBus = await this.registry.get(hostServices.eventBus, corePluginMetadata);
     await eventBus.emitLocal({
       hook: coreHooks.pluginInstalling,
       payload: {
@@ -1439,14 +1428,12 @@ export class PluginManager {
         // plugin is denied host services, and resolving as that plugin made
         // every runtime install fail to load.
         getResolverRegistry: () =>
-          this.registry.get(hostServices.resourceResolverRegistry, {
-            pluginId: "core",
-          }),
+          this.registry.get(hostServices.resourceResolverRegistry, corePluginMetadata),
       });
 
       const queueManager = await this.registry.get(
         coreServices.queueManager,
-        { pluginId: "core" },
+        corePluginMetadata,
       );
       const jobs = createPluginJobs({
         pluginId: metaPluginId,
@@ -1519,7 +1506,7 @@ export class PluginManager {
               ? async () => {
                   const eventBus = await this.registry.get(
                     hostServices.eventBus,
-                    { pluginId: "core" },
+                    corePluginMetadata,
                   );
                   await erased.afterPluginsReady?.(
                     buildAfterPluginsReadyContext({

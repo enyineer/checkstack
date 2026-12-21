@@ -1430,6 +1430,7 @@ const init = async () => {
     owner: { pluginId: "core" },
     check: {
       name: "core.init",
+      label: "Platform initialization has finished",
       critical: true,
       check: async () => ({ ok: initialized, message: initialized ? undefined : "init not complete" }),
     },

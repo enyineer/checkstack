@@ -162,14 +162,14 @@ export type SearchAggregatedResult = InferAggregatedResult<typeof searchAggregat
 export const searchResultContract = defineCollectorResult({
   schema: searchResultSchema,
   assertable: {
-    searchOk: { label: "Search succeeded", kind: "boolean" },
-    resultCode: { label: "Search result code", kind: "number" },
-    message: { label: "Server message", kind: "string" },
-    resultCount: { label: "Entries found", kind: "number" },
-    sizeLimitExceeded: { label: "Size limit reached", kind: "boolean" },
-    entries: { label: "Entries (JSON)", kind: "json" },
-    values: { label: "Attribute values", kind: "list" },
-    searchTimeMs: { label: "Search time", kind: "duration", unit: "ms" },
+    searchOk: { label: "Search succeeded", symptom: "could not complete the search", kind: "boolean" },
+    resultCode: { label: "Search result code", symptom: "returned an unexpected result code", kind: "number" },
+    message: { label: "Server message", symptom: "got an unexpected answer", kind: "string" },
+    resultCount: { label: "Entries found", symptom: "returned an unexpected number of entries", kind: "number" },
+    sizeLimitExceeded: { label: "Size limit reached", symptom: "hit the size limit", kind: "boolean" },
+    entries: { label: "Entries (JSON)", symptom: "returned unexpected entries", kind: "json" },
+    values: { label: "Attribute values", symptom: "returned unexpected values", kind: "list" },
+    searchTimeMs: { label: "Search time", symptom: "searched too slowly", kind: "duration", unit: "ms" },
   },
   defaults: [{ field: "searchOk", operator: "isTrue" }],
 });
@@ -188,6 +188,7 @@ export class SearchCollector implements CollectorStrategy<
 > {
   id = "search";
   label = "LDAP search";
+  instanceNoun = { singular: "search", plural: "searches" };
   description = "Search the directory and check the entries that come back";
   supportedPlugins = [ldapTransportPlugin];
   allowMultiple = true;

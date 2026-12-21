@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
@@ -76,7 +77,7 @@ function build() {
 
 function ctx(userId: string) {
   return createMockRpcContext({
-    pluginMetadata: { pluginId: "notification" },
+    pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
     user: { type: "user" as const, id: userId, accessRules: [] },
   });
 }

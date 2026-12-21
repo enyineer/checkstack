@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { Versioned } from "@checkstack/backend-api";
 /**
  * The "telemetry-pull" capability handler (integration): drives the REAL handler
@@ -81,8 +82,8 @@ const coreOnlyType = defineTelemetrySourceType({
 
 function sourceRegistry() {
   const registry = createTelemetrySourceRegistry();
-  registry.register(edgeType, { pluginId: "p" });
-  registry.register(coreOnlyType, { pluginId: "p" });
+  registry.register(edgeType, testPluginMetadata({ pluginId: "p" }));
+  registry.register(coreOnlyType, testPluginMetadata({ pluginId: "p" }));
   return registry;
 }
 
@@ -117,7 +118,7 @@ function hookedSourceRegistry(hookCalls: HookCalls) {
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   return registry;
 }
@@ -140,7 +141,7 @@ function recordingSinks(): {
       return { accepted: records.length, rejected: 0 };
     },
   };
-  registry.register(logsSink, { pluginId: "logstream" });
+  registry.register(logsSink, testPluginMetadata({ pluginId: "logstream" }));
   return { registry, calls };
 }
 

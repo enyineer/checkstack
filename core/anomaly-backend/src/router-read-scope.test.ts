@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
@@ -38,7 +39,7 @@ function build({ readable }: { readable: string[] }) {
   } as unknown as AnomalyRouterCache;
   const router = createRouter(service, createMockRpcContext().logger, cache);
   const context = createMockRpcContext({
-    pluginMetadata: { pluginId: "anomaly" },
+    pluginMetadata: testPluginMetadata({ pluginId: "anomaly" }),
     user: { type: "user", id: "u1", accessRules: READ_RULES },
     auth: {
       ...createMockRpcContext().auth,
@@ -152,7 +153,7 @@ describe("anomaly suppression is system-scoped", () => {
     );
     const base = createMockRpcContext();
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "anomaly" },
+      pluginMetadata: testPluginMetadata({ pluginId: "anomaly" }),
       user: { type: "user", id: "u1", accessRules: [] },
       auth: { ...base.auth, check: mock(async () => ({ hasAccess: granted })) },
     });

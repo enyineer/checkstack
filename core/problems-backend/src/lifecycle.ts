@@ -1,11 +1,13 @@
 import {
   compareSeverity,
   deriveProblemWindows,
+  diffStories,
   type ProblemClear,
   type ProblemEventType,
   type ProblemMessage,
   type ProblemSeverity,
   type ProblemState,
+  type ProblemStory,
 } from "@checkstack/problems-common";
 import { countLabel } from "@checkstack/common";
 
@@ -84,6 +86,10 @@ export interface ProblemRecord {
   evidenceLatest: Record<string, unknown>;
   /** Schema version of the three evidence blobs. */
   evidenceVersion: number;
+  /** The story frozen at open, the newest one, and the one at close (null: none was ever sent). */
+  storyAtOpen: ProblemStory | null;
+  storyLatest: ProblemStory | null;
+  storyAtClose: ProblemStory | null;
 }
 
 export interface LifecycleReport {
@@ -94,6 +100,11 @@ export interface LifecycleReport {
   evidence: Record<string, unknown>;
   /** The evidence schema version `evidence` is at (default 1). */
   evidenceVersion?: number;
+  /**
+   * The kind's story for this observation (already validated). A report
+   * without one keeps the story the problem already has.
+   */
+  story?: ProblemStory;
   observedAt: Date;
   /** R for this source (kind default or the source's override), already clamped. */
   recoveryMs: number;
@@ -170,6 +181,23 @@ export function flapSummary({
   return `flapped ${times} in ${minutes(until.getTime() - record.flapStartedAt.getTime())}`;
 }
 
+/**
+ * `story` with the platform's `trend` (diffStories against the story at open).
+ * The reporter never sets the trend; it is recomputed on every write so every
+ * reader (notifications, AI tools, the page) gets it without diffing.
+ */
+export function withTrend({
+  story,
+  atOpen,
+}: {
+  story: ProblemStory | null;
+  atOpen: ProblemStory | null;
+}): ProblemStory | null {
+  if (!story) return null;
+  const { trend } = diffStories({ atOpen, later: story });
+  return { ...story, trend };
+}
+
 class Recorder {
   readonly events: TimelineEvent[] = [];
   readonly messages: OutboxMessage[] = [];
@@ -211,6 +239,7 @@ function closeRecord({
     closedAt: at,
     closeAt: null,
     evidenceAtClose: record.evidenceLatest,
+    storyAtClose: record.storyLatest,
     seq: rec.lastSeq,
   };
 }
@@ -309,6 +338,9 @@ function createProblem({
       evidenceAtClose: null,
       evidenceLatest: report.evidence,
       evidenceVersion: report.evidenceVersion ?? 1,
+      storyAtOpen: report.story ? withTrend({ story: report.story, atOpen: report.story }) : null,
+      storyLatest: report.story ? withTrend({ story: report.story, atOpen: report.story }) : null,
+      storyAtClose: null,
     },
     events: rec.events,
     messages: rec.messages,
@@ -372,6 +404,12 @@ function reopenAsFlapping({
       evidenceAtClose: null,
       evidenceLatest: report.evidence,
       evidenceVersion: report.evidenceVersion ?? latest.evidenceVersion,
+      storyAtOpen: latest.storyAtOpen ?? report.story ?? null,
+      storyLatest: withTrend({
+        story: report.story ?? latest.storyLatest,
+        atOpen: latest.storyAtOpen ?? report.story ?? null,
+      }),
+      storyAtClose: null,
     },
     events: rec.events,
     messages: rec.messages,
@@ -402,6 +440,13 @@ function applyToActive({
     observedAt: at,
     evidenceLatest: report.evidence,
     evidenceVersion: report.evidenceVersion ?? current.evidenceVersion,
+    // A problem opened by an older release has no story at open: the first
+    // story it receives becomes the baseline.
+    storyAtOpen: current.storyAtOpen ?? report.story ?? null,
+    storyLatest: withTrend({
+      story: report.story ?? current.storyLatest,
+      atOpen: current.storyAtOpen ?? report.story ?? null,
+    }),
   };
 
   if (report.condition === "clear") {

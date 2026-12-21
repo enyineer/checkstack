@@ -169,7 +169,7 @@ describe("createAgentRunner", () => {
   });
 
   it("runs a contract-projected tool through the principal's client", async () => {
-    const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
+    const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", resource: "incident", level: "read", description: "View incidents" });
     const listIncidents = proc({
       operationType: "query",
       userType: "authenticated",

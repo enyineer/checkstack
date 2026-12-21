@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import type { CleanupHandler } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import {
@@ -54,7 +55,7 @@ function makeDeps(registry: ServiceRegistry): PluginLoaderDeps {
 async function captureEnv(deps: PluginLoaderDeps): Promise<BackendPluginRegistry> {
   let captured: BackendPluginRegistry | undefined;
   const plugin = createBackendPlugin({
-    metadata: { pluginId: "consumer-plugin" },
+    metadata: testPluginMetadata({ pluginId: "consumer-plugin" }),
     register: (env) => {
       captured = env;
     },
@@ -82,7 +83,7 @@ describe("registerPlugin pluginPath threading (migrations)", () => {
   async function registerWithPath(pluginPath: string): Promise<PendingInit[]> {
     const pendingInits: PendingInit[] = [];
     const plugin = createBackendPlugin({
-      metadata: { pluginId: "widget" },
+      metadata: testPluginMetadata({ pluginId: "widget" }),
       register: (env) => {
         env.registerInit({ deps: {}, init: async () => {} });
       },
@@ -159,7 +160,7 @@ describe("plugin env.registerServiceFactory", () => {
     const ref = createServiceRef<{ owner: string }>("bound.service");
     const providedBy = new Map<string, string>();
     const provider = createBackendPlugin({
-      metadata: { pluginId: "provider-plugin" },
+      metadata: testPluginMetadata({ pluginId: "provider-plugin" }),
       register: (env) => {
         env.registerServiceFactory({
           ref,
@@ -177,8 +178,8 @@ describe("plugin env.registerServiceFactory", () => {
 
     // Dependency ordering sees the provider like any other service provider.
     expect(providedBy.get(ref.id)).toBe("provider-plugin");
-    expect(await registry.get(ref, { pluginId: "alpha" })).toEqual({ owner: "alpha" });
-    expect(await registry.get(ref, { pluginId: "beta" })).toEqual({ owner: "beta" });
+    expect(await registry.get(ref, testPluginMetadata({ pluginId: "alpha" }))).toEqual({ owner: "alpha" });
+    expect(await registry.get(ref, testPluginMetadata({ pluginId: "beta" }))).toEqual({ owner: "beta" });
   });
 
   it("is resolved for the plugin that asks through env.getService", async () => {

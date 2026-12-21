@@ -85,7 +85,7 @@ export function createActionRegistry(): ActionRegistry {
     getActionsByCategory(): Map<string, RegisteredAction[]> {
       const byCategory = new Map<string, RegisteredAction[]>();
       for (const action of actions.list()) {
-        const category = action.category ?? "Uncategorized";
+        const category = action.category;
         const existing = byCategory.get(category) ?? [];
         existing.push(action);
         byCategory.set(category, existing);

@@ -89,7 +89,7 @@ describe("definitions that take Text", () => {
     expect(resource.labelPlural).toBe("Widgets");
     expect(resource.rules.read.description).toBe("See widgets");
     expect(resource.rules.read.resourceLabel).toBe("Widget");
-    const rule = defineAccessRule(metadata, {
+    const rule = defineAccessRule(metadata, { label: "Thing",
       resource: "thing",
       level: "read",
       description: messages.read,
@@ -99,7 +99,7 @@ describe("definitions that take Text", () => {
   });
 
   it("resolves a capability title and description", () => {
-    const rule = defineAccessRule(metadata, {
+    const rule = defineAccessRule(metadata, { label: "Thing",
       resource: "thing",
       level: "read",
       description: "r",

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 /**
  * END-TO-END SIMULATION: "Mirror Jira issues as incidents".
  *
@@ -67,7 +68,7 @@ function createIncidentPlugin() {
   const incidents: FakeIncident[] = [];
   const byId = (id: string | undefined) => incidents.find((i) => i.id === id);
 
-  const create = defineAction({
+  const create = defineAction({ category: "Test",
     id: "create",
     label: "Create incident",
     produces: incidentArtifact,
@@ -105,7 +106,7 @@ function createIncidentPlugin() {
     },
   });
 
-  const addUpdate = defineAction({
+  const addUpdate = defineAction({ category: "Test",
     id: "add_update",
     label: "Add incident update",
     consumes: [incidentArtifact],
@@ -124,7 +125,7 @@ function createIncidentPlugin() {
     },
   });
 
-  const resolve = defineAction({
+  const resolve = defineAction({ category: "Test",
     id: "resolve",
     label: "Resolve incident",
     consumes: [incidentArtifact],
@@ -239,10 +240,10 @@ async function setupWorld() {
   for (const t of createJiraIssueTriggers()) triggers.register(t, pluginMetadata);
   const incidentPlugin = createIncidentPlugin();
   const actions = createActionRegistry();
-  for (const a of incidentPlugin.actions) actions.register(a, { pluginId: "incident" });
+  for (const a of incidentPlugin.actions) actions.register(a, testPluginMetadata({ pluginId: "incident" }));
   // The engine validates every produced artifact against its registered type.
   const artifactTypes = createArtifactTypeRegistry();
-  artifactTypes.register(incidentArtifact, { pluginId: "incident" });
+  artifactTypes.register(incidentArtifact, testPluginMetadata({ pluginId: "incident" }));
 
   const { deps, runs } = makeDispatchDeps({ actions, triggers, artifactTypes });
   const automation = automationFromTemplate();

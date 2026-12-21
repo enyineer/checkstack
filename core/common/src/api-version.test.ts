@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { oc } from "@orpc/contract";
@@ -75,25 +76,25 @@ describe("client path building", () => {
   const contract = { ping: oc.output(z.string()) };
 
   test("a client definition carries the declared plugin version", () => {
-    const def = createClientDefinition(contract, { pluginId: "pathtest", apiVersion: 2 });
+    const def = createClientDefinition(contract, testPluginMetadata({ pluginId: "pathtest", apiVersion: 2 }));
     expect(def.version).toBe(2);
     expect(clientDefinitionVersion({ def })).toBe(2);
     expect(getDeclaredClientApiVersion({ pluginId: "pathtest" })).toBe(2);
   });
 
   test("an explicit version overrides the metadata version", () => {
-    const def = createClientDefinition(contract, { pluginId: "pathtest2" }, { version: 3 });
+    const def = createClientDefinition(contract, testPluginMetadata({ pluginId: "pathtest2" }), { version: 3 });
     expect(def.version).toBe(3);
   });
 
   test("a definition without a declared version is v1", () => {
-    const def = createClientDefinition(contract, { pluginId: "pathtest3" });
+    const def = createClientDefinition(contract, testPluginMetadata({ pluginId: "pathtest3" }));
     expect(def.version).toBe(1);
     expect(clientDefinitionVersion({ def: {} })).toBe(1);
   });
 
   test("the frontend root client URL is rewritten to the declared version", () => {
-    createClientDefinition(contract, { pluginId: "pathtest4", apiVersion: 2 });
+    createClientDefinition(contract, testPluginMetadata({ pluginId: "pathtest4", apiVersion: 2 }));
     const rewritten = versionApiUrl({
       url: new URL("http://host/api/pathtest4/ping"),
       apiBasePath: "/api",

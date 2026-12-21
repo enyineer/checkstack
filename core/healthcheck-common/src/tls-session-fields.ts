@@ -80,14 +80,15 @@ export function tlsSessionResultFields() {
 
 /** The assertable declarations that go with {@link tlsSessionResultFields}. */
 export const tlsSessionAssertable = {
-  tlsEstablished: { label: "Encrypted (TLS)", kind: "boolean" },
-  tlsProtocol: { label: "TLS version", kind: "string" },
-  certValid: { label: "Certificate valid", kind: "boolean" },
-  certSelfSigned: { label: "Certificate self-signed", kind: "boolean" },
-  certSubject: { label: "Certificate subject", kind: "string" },
-  certIssuer: { label: "Certificate issuer", kind: "string" },
+  tlsEstablished: { label: "Encrypted (TLS)", symptom: "is not encrypted", kind: "boolean" },
+  tlsProtocol: { label: "TLS version", symptom: "uses an unexpected TLS version", kind: "string" },
+  certValid: { label: "Certificate valid", symptom: "has an invalid certificate", kind: "boolean" },
+  certSelfSigned: { label: "Certificate self-signed", symptom: "has a self-signed certificate", kind: "boolean" },
+  certSubject: { label: "Certificate subject", symptom: "has an unexpected certificate subject", kind: "string" },
+  certIssuer: { label: "Certificate issuer", symptom: "has an unexpected certificate issuer", kind: "string" },
   certDaysRemaining: {
     label: "Certificate days remaining",
+    symptom: "has a certificate close to expiring",
     kind: "number",
     unit: "days",
   },

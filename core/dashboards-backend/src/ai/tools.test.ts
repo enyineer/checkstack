@@ -13,7 +13,7 @@ import {
   publicAccessWarnings,
   type DashboardsProposeInput,
 } from "./propose-tool";
-import { defineCapabilities } from "@checkstack/common";
+import { defineCapabilities, testPluginMetadata } from "@checkstack/common";
 import { buildDashboardsGuidance } from "./guidance";
 import { createInspectDashboardTool } from "./inspect-tool";
 import { appBaseUrl } from "./view-links";
@@ -62,7 +62,7 @@ describe("describeBuildingBlocks: what each data source needs", () => {
   it("names the capabilities a viewer needs, as the data source declares them", () => {
     const capabilities = Object.values(
       defineCapabilities(
-        { pluginId: "metricstream" },
+        testPluginMetadata({ pluginId: "metricstream" }),
         {
           view: {
             title: "View metric streams",

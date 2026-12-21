@@ -1,4 +1,7 @@
 import { logErrorSpikeEvidence } from "./problem-evidence";
+import { defineStoryLinkResolver } from "@checkstack/problems-common";
+import { LOGSTREAM_STORY_NAMESPACE } from "@checkstack/logstream-common";
+import { resolveLogStreamLinks } from "./story-links";
 import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
@@ -44,6 +47,7 @@ export default createFrontendPlugin({
   extensions: [
     defineTourChapters({ scope: ext, contribution: logstreamTourContribution }),
     logErrorSpikeEvidence,
+    defineStoryLinkResolver({ scope: ext, namespace: LOGSTREAM_STORY_NAMESPACE, resolve: resolveLogStreamLinks }),
     // The Logs tab of Explore > Signals (multi-stream reads).
     // "N log streams" on the Explore > Signals landing card.
     ext.slot(IaLandingStatSlot, {

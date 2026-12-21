@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createClientDefinition } from "@checkstack/common";
+import { createClientDefinition, testPluginMetadata } from "@checkstack/common";
 import {
   createMockRpcClient,
   mockApi,
@@ -8,8 +8,8 @@ import {
   type MockRpcCall,
 } from "./mock-rpc-client";
 
-const AlphaApi = createClientDefinition({}, { pluginId: "alpha" });
-const BetaApi = createClientDefinition({}, { pluginId: "beta" });
+const AlphaApi = createClientDefinition({}, testPluginMetadata({ pluginId: "alpha" }));
+const BetaApi = createClientDefinition({}, testPluginMetadata({ pluginId: "beta" }));
 
 // The definitions here carry no procedures, so a test implementation is typed
 // loosely; real callers get their API's procedure types.

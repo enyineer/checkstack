@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { pluginIconSchema, ResourceIdSchema } from "@checkstack/common";
+import { pluginIconSchema, ResourceIdSchema, StoredTextSchema } from "@checkstack/common";
 import { JsonObjectSchema } from "./kind";
+import { ProblemStorySchema, StoryTrendSchema } from "./story";
 
 /**
  * - `open`: failing.
@@ -125,6 +126,17 @@ export const ProblemSummarySchema = z.object({
   responderUserId: z.string().nullable().optional(),
   /** Display name of the responder, resolved at read time. */
   responderName: z.string().nullable().optional(),
+  /**
+   * How the problem developed since it opened (worse / same / better), from
+   * its story; null when the kind sends no story.
+   */
+  trend: StoryTrendSchema.nullable().optional(),
+  /**
+   * The one-sentence "what is wrong" of the story the problem page leads with
+   * (stored text, resolved by the reader); null when the kind sent no story.
+   * Lists show it under the title so a row says what the issue is.
+   */
+  headline: StoredTextSchema.nullable().optional(),
   /** The permalink page path. */
   href: z.string(),
 });
@@ -144,6 +156,16 @@ export const ProblemDetailSchema = ProblemSummarySchema.extend({
   evidenceAtOpen: JsonObjectSchema,
   evidenceAtClose: JsonObjectSchema.nullable(),
   evidenceLatest: JsonObjectSchema,
+  /**
+   * The story to show: the newest while the problem is not closed, the one
+   * frozen at close afterwards. A problem without a stored story gets a default
+   * one built from its title and summary (no findings, no ids).
+   */
+  story: ProblemStorySchema,
+  /** The story when the problem opened (null: none was stored); `diffStories` compares it with `story`. */
+  storyAtOpen: ProblemStorySchema.nullable(),
+  /** True when `story` was sent by the kind (false: the default story). */
+  hasStory: z.boolean(),
   recoveryMs: z.number().int(),
   flapLookbackMs: z.number().int(),
   stableMs: z.number().int(),

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { Versioned, type AuthUser, type RpcClient } from "@checkstack/backend-api";
-import { field, foreignResourceType } from "@checkstack/common";
+import { field, foreignResourceType, testPluginMetadata } from "@checkstack/common";
 import {
   StatusPageProposeInputSchema,
   type StatusPage,
@@ -44,7 +44,7 @@ function registry() {
         config.systemIds.map((id) => ({ resourceType: "catalog.system", resourceId: id })),
       resolvePublic: async () => ({}),
     }),
-    pluginMetadata: { pluginId: "statuspage" },
+    pluginMetadata: testPluginMetadata({ pluginId: "statuspage" }),
   });
   return r;
 }

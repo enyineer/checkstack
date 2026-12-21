@@ -13,7 +13,7 @@ export const gitopsSyncFailingEvidence = defineProblemEvidenceRenderer({
   component: ({ evidence }) => (
     <FactList
       facts={[
-        { label: "Provider", value: evidence.providerType },
+        // The provider type id is a plugin id: it is never shown (the repository names the provider).
         { label: "Repository", value: evidence.target },
         {
           label: "Sync interval",

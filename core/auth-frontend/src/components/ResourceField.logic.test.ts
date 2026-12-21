@@ -20,8 +20,9 @@ describe("ResourceField logic", () => {
   });
 
   it("names the resource for people", () => {
-    expect(resourceNoun("catalog.system")).toBe("system");
-    expect(resourceNoun("healthcheck.healthCheck")).toBe("health check");
+    expect(resourceNoun({ label: "Health check" })).toBe("health check");
+    // A type id is never parsed for a noun.
+    expect(resourceNoun({ label: undefined })).toBe("resource");
   });
 
   it("shows templates as templates and honours the person's choice", () => {

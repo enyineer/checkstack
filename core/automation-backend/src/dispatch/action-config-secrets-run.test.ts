@@ -41,7 +41,7 @@ function createHookAction(): {
   const sent: HookConfig[] = [];
   return {
     sent,
-    definition: defineAction({
+    definition: defineAction({ category: "Test",
       id: "hook",
       label: "Hook",
       config: new Versioned({ version: 1, schema: hookSchema }),

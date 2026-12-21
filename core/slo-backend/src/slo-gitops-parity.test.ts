@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
@@ -99,7 +100,7 @@ function harness() {
 
 const rpcContext = () =>
   createMockRpcContext({
-    pluginMetadata: { pluginId: "slo" },
+    pluginMetadata: testPluginMetadata({ pluginId: "slo" }),
     user: {
       type: "user",
       id: "admin",

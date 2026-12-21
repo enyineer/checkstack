@@ -14,8 +14,7 @@ import {
 import {
   resolveText,
   pluginPackageTypeSchema,
-  pluginSourceSchema,
-} from "@checkstack/common";
+  pluginSourceSchema, corePluginMetadata } from "@checkstack/common";
 import type { PluginManager } from "../plugin-manager";
 import type { ServiceRegistry } from "./service-registry";
 import type { PluginEventRecorder } from "./plugin-event-recorder";
@@ -116,10 +115,20 @@ export function createPluginManagerRouter({
       extensionPoints: pluginManager.listExtensionPoints(),
     })),
 
+    getPluginTitles: impl.getPluginTitles.handler(({ input }) => {
+      const all = pluginManager.getPluginTitles();
+      const titles: Record<string, string> = {};
+      for (const pluginId of input.pluginIds) {
+        const title = all.get(pluginId);
+        // `getPluginTitles` falls back to the id for a plugin with no title:
+        // that is not a name, so leave it out ("Unknown plugin" in the UI).
+        if (title !== undefined && title !== pluginId) titles[pluginId] = title;
+      }
+      return { titles };
+    }),
+
     listInstallSources: impl.listInstallSources.handler(async () => {
-      const installers = await registry.get(hostServices.pluginInstallerRegistry, {
-        pluginId: "core",
-      });
+      const installers = await registry.get(hostServices.pluginInstallerRegistry, corePluginMetadata);
       return {
         sources: installers.list().map((installer) => ({
           id: installer.id,

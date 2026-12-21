@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
@@ -22,7 +23,7 @@ const UptimeConfig = z.object({
 
 function registry() {
   const r = createWidgetTypeRegistry();
-  const meta: PluginMetadata = { pluginId: "statuspage" };
+  const meta: PluginMetadata = testPluginMetadata({ pluginId: "statuspage" });
   r.register({
     definition: defineWidgetType({
       id: "uptime",

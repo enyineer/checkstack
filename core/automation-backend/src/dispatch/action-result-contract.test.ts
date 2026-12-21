@@ -67,7 +67,7 @@ describe("action result contract", () => {
   it("fails the step with a structured error and records its code and retry hint", async () => {
     const actions = createActionRegistry();
     actions.register(
-      defineAction({
+      defineAction({ category: "Test",
         id: "boom",
         label: "Boom",
         config: new Versioned({ version: 1, schema: z.object({}) }),
@@ -99,7 +99,7 @@ describe("action result contract", () => {
     types.register(commentType, testPlugin);
     const actions = createActionRegistry();
     actions.register(
-      defineAction({
+      defineAction({ category: "Test",
         id: "open",
         label: "Open",
         config: new Versioned({ version: 1, schema: z.object({}) }),
@@ -134,7 +134,7 @@ describe("action result contract", () => {
     types.register(commentType, testPlugin);
     const actions = createActionRegistry();
     actions.register(
-      defineAction({
+      defineAction({ category: "Test",
         id: "sneaky",
         label: "Sneaky",
         config: new Versioned({ version: 1, schema: z.object({}) }),

@@ -773,6 +773,7 @@ describe("aggregation-utils", () => {
         getStrategy: mock(() => ({
           id: "test-strategy",
           label: "Test",
+          category: "other" as const,
           description: "Test",
           config: { version: 1 } as never,
           result: { version: 1 } as never,
@@ -866,6 +867,7 @@ describe("aggregation-utils", () => {
         getStrategy: mock(() => ({
           id: "test-strategy",
           label: "Test",
+          category: "other" as const,
           description: "Test",
           config: { version: 1 } as never,
           result: { version: 1 } as never,

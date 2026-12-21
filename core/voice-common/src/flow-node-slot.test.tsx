@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { extensionScope } from "@checkstack/frontend-api";
 import {
   FlowNodeEditorSlot,
@@ -13,7 +13,7 @@ import {
 } from "./flow-node-type";
 import { newFlowNode } from "./graph";
 
-const pluginMetadata = definePluginMetadata({ pluginId: "flowtest" });
+const pluginMetadata = definePluginMetadata(testPluginMetadata({ pluginId: "flowtest" }));
 
 const info = (overrides: Partial<FlowNodeTypeInfo> = {}): FlowNodeTypeInfo => ({
   id: "flowtest.menu",

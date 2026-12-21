@@ -29,8 +29,7 @@ import {
   fixtureSystemType,
   LEAK_MATRIX_SYSTEM,
   leakMatrixCallers,
-  type FixtureCaller,
-} from "@checkstack/problems-common/testing";
+  type FixtureCaller, fixtureStory, fixtureCondition } from "@checkstack/problems-common/testing";
 import {
   defineProblemKind,
   type ProblemEvidence,
@@ -103,6 +102,7 @@ function setup({ now }: { now: { value: Date } }) {
   const mutedSystems = new Set<string>();
   const muteSource = {
     id: "window",
+    noun: "maintenance window",
     mutedFor: async ({ systemId }: { systemId: string | null }) =>
       systemId && mutedSystems.has(systemId) ? { id: "mw-1" } : null,
   };
@@ -166,6 +166,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     const opened = await env.health.report({
       key: systemKey,
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "Checkout failing",
       evidence: { failingChecks: ["http"] },
@@ -210,6 +211,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.health.report({
       key: systemKey,
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "Checkout failing",
       evidence: { failingChecks: ["http"] },
@@ -247,6 +249,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await handle.report({
       key: systemKey,
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "Checkout failing",
       evidence: { failingChecks: ["http", "tcp"], total: 2 },
@@ -268,6 +271,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     const opened = await env.health.report({
       key: systemKey,
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "Checkout failing",
       evidence: { failingChecks: ["http"] },
@@ -295,7 +299,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     const report = (condition: "bad" | "clear") =>
       env.health.report({
         key: systemKey,
-        condition,
+        ...fixtureCondition(condition),
         severity: "error",
         title: "Flappy",
         evidence: { failingChecks: condition === "bad" ? ["http"] : [] },
@@ -324,7 +328,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     const report = (condition: "bad" | "clear", severity: "error" | "critical" = "error") =>
       env.health.report({
         key: systemKey,
-        condition,
+        ...fixtureCondition(condition),
         severity,
         title: "Checkout failing",
         evidence: { failingChecks: condition === "bad" ? ["http"] : [] },
@@ -388,6 +392,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     const input = {
       key: systemKey,
       condition: "bad" as const,
+      story: fixtureStory(),
       severity: "error" as const,
       title: "Down",
       evidence: { failingChecks: ["http"] },
@@ -446,6 +451,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     const { problemId } = await env.health.report({
       key: systemKey,
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "Down",
       evidence: { failingChecks: ["http"] },
@@ -471,6 +477,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
       await env.health.report({
         key: { systemId: `sys-${i}`, environmentId: null },
         condition: "bad",
+        story: fixtureStory(),
         severity: "error",
         title: "Down",
         evidence: { failingChecks: ["http"] },
@@ -493,6 +500,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.satellite.report({
       key: { satelliteId: "sat-1" },
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "Satellite gone",
       evidence: { lastSeenAt: "2026-06-01T00:00:00Z" },
@@ -509,6 +517,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.health.report({
       key,
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "health",
       evidence: { failingChecks: ["x"] },
@@ -517,6 +526,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.anomaly.report({
       key: { ...key, series: "latency" },
       condition: "bad",
+      story: fixtureStory(),
       severity: "warning",
       title: "anomaly",
       evidence: { value: 3 },
@@ -526,6 +536,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.health.report({
       key: { systemId: "other-system", environmentId: null },
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "other",
       evidence: { failingChecks: ["x"] },
@@ -534,6 +545,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.satellite.report({
       key: { satelliteId: "sat-1" },
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "sat",
       evidence: { lastSeenAt: "x" },
@@ -598,6 +610,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.satellite.report({
       key: { satelliteId: "sat-1" },
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "sat",
       evidence: { lastSeenAt: "x" },
@@ -606,6 +619,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.health.report({
       key: systemKey,
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "health",
       evidence: { failingChecks: ["x"] },
@@ -626,6 +640,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.health.report({
       key: systemKey,
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "old",
       evidence: { failingChecks: ["x"] },
@@ -634,6 +649,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.health.report({
       key: { systemId: "sys-2", environmentId: null },
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "open",
       evidence: { failingChecks: ["x"] },
@@ -656,6 +672,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.health.report({
       key: systemKey,
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "During maintenance",
       evidence: { failingChecks: ["x"] },
@@ -677,6 +694,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await env.health.report({
       key: systemKey,
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "Short blip",
       evidence: { failingChecks: ["x"] },

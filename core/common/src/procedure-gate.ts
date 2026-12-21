@@ -189,6 +189,10 @@ function syntheticRule(
     id: `${resource}.${level}`,
     qualifiedId: `${pluginId}.${resource}.${level}`,
     resource,
+    // Never rendered: this rule only feeds the global RBAC check, which reads
+    // ids and the level. It is rebuilt from a qualified type string, so there
+    // is no declared label to carry.
+    resourceLabel: resource,
     pluginId,
     level,
     description: "",

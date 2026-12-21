@@ -3,12 +3,12 @@ import {
   createExtensionPoint,
   createSingleOwnerExtensionPoint,
 } from "@checkstack/backend-api";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { createExtensionPointManager } from "./extension-points";
 
-const owner = definePluginMetadata({ pluginId: "owner" });
-const alpha = definePluginMetadata({ pluginId: "alpha" });
-const beta = definePluginMetadata({ pluginId: "beta" });
+const owner = definePluginMetadata(testPluginMetadata({ pluginId: "owner" }));
+const alpha = definePluginMetadata(testPluginMetadata({ pluginId: "alpha" }));
+const beta = definePluginMetadata(testPluginMetadata({ pluginId: "beta" }));
 
 interface Handle {
   register(definition: { id: string }): void;

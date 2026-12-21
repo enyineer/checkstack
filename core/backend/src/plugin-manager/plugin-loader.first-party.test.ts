@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import {
   createBackendPlugin,
@@ -38,11 +39,11 @@ async function metadataSeenByExtensionPoint({
 
   let env: BackendPluginRegistry | undefined;
   const contributor = createBackendPlugin({
-    metadata: {
+    metadata: testPluginMetadata({
       pluginId: "contributor",
       // A plugin cannot vouch for itself.
       ...(claimed === undefined ? {} : { firstParty: claimed }),
-    },
+    }),
     register: (captured) => {
       env = captured;
     },

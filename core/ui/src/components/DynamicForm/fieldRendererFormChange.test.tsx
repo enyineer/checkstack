@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it } from "bun:test";
 import React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { z } from "zod";
-import { defineFieldKind, defineForm, field } from "@checkstack/common";
+import { defineFieldKind, defineForm, field, testPluginMetadata } from "@checkstack/common";
 import {
   FieldRendererSlot,
   createFrontendPlugin,
@@ -64,7 +64,7 @@ const PatchField: React.FC<FieldRendererProps<string[]>> = ({
 
 pluginRegistry.register(
   createFrontendPlugin({
-    metadata: { pluginId: "test-patch" },
+    metadata: testPluginMetadata({ pluginId: "test-patch" }),
     extensions: [
       createSlotExtension(FieldRendererSlot, {
         id: "field-renderer.test-patch",

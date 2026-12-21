@@ -9,7 +9,7 @@ The problems platform turns a stream of "this is bad" / "this is fine again" sig
 
 | Package | Contents |
 | --- | --- |
-| `@checkstack/problems-common` | `defineProblemKind`, `defineProblemLinkType`, `defineProblemEvidenceRenderer`, the slots, the window math, routes, the RPC contract and the schemas. |
+| `@checkstack/problems-common` | `defineProblemKind`, `defineProblemLinkType`, `defineProblemEvidenceRenderer`, `defineStoryLinkResolver`, `ProblemStorySchema`, `diffStories`, the slots, the window math, routes, the RPC contract and the schemas. |
 | `@checkstack/problems-backend-api` | The contract a contributing plugin imports: the three extension points `problemKindExtensionPoint`, `problemLinkTypeExtensionPoint` and `problemMuteSourceExtensionPoint` (each with the one verb `register`), the handles, `deferProblemKind` and the notify types. |
 | `@checkstack/problems-backend` | The implementation: the lifecycle engine, storage, queue jobs, the outbox dispatcher and the read API. Contributors never import it, except its `/testing` harness in tests. |
 | `@checkstack/problems-frontend` | The problems list page (`/problems`), the permalink page (`/problems/:problemId`), Settings > Platform > Problems and the reusable `ProblemsList` component. |
@@ -251,9 +251,151 @@ The subscription is removed automatically when your plugin is uninstalled.
 > [!IMPORTANT]
 > Pass `idempotencyKey` to `notifyFollowers`. The dispatcher marks a message sent only after `notify` returns; if the process dies in between, the retry carries the same key and the notification backend sends nothing twice. The key also dedupes the external status-page sinks and, when one of them fails, `notifyFollowers` throws after the in-app deliveries so the outbox retry reaches only the sinks that did not deliver.
 
+## Tell the story
+
+A problem page leads with a **story**, not with evidence: one plain-language headline, the symptoms grouped, and where to look next. Your kind writes the story; the platform stores it, compares it with the story at open and renders it. The page never shows a raw id, so every name in a story is text (`StoredText`) or a resolved link.
+
+Pass `story` as a top-level field of `report()`. It is **required** on a `condition: "bad"` report, at the type level (`ProblemBadReportInput`), so a kind that forgets it does not compile. It is recomputed on every bad report. A `condition: "clear"` report may omit it: the platform keeps the latest story and freezes it at close, so a recovered problem still reads "what broke" (do not build a "recovered" story just to have one). A problem stored before stories existed has no story and keeps the renderer fallback described below.
+
+```ts
+import { defineMessages, toStoredText } from "@checkstack/common";
+
+const messages = defineMessages("metricstream", {
+  headline: { default: "{stalled} of {total} metrics stopped reporting" },
+  stalled: { default: "Stopped receiving samples" },
+  age: { default: "Last sample age" },
+});
+
+await metricWindowKind.report({
+  key: { streamId },
+  evidence,
+  story: {
+    headline: toStoredText({ ref: messages.headline, params: { stalled: 4, total: 5 } }),
+    findings: [
+      {
+        id: "stalled",
+        symptom: toStoredText({ ref: messages.stalled }),
+        items: [
+          {
+            id: metric.name,
+            label: toStoredText({ ref: messages.metricLabel, params: { name: metric.displayName } }),
+            state: "failing",
+            facts: [{ field: toStoredText({ ref: messages.age }), value: "786 s", expected: "under 60 s" }],
+          },
+        ],
+      },
+    ],
+    links: [
+      { namespace: "metricstream", kindId: "stream", label: toStoredText({ ref: messages.openStream }),
+        resourceType: "metricstream.stream", resourceId: streamId, role: "primary" },
+    ],
+  },
+});
+```
+
+| Field | Meaning |
+| --- | --- |
+| `headline` | One sentence: what is wrong. Required. |
+| `findings[]` | Groups of one symptom each, with `items[]`. An item has a stable `id` (unique inside the story, the key the comparison uses), a `label`, a `state` of `failing` or `ok`, and `facts[]`. |
+| `facts[]` | `{ field, value, expected? }`. `field` is `StoredText`; `value` is the already-formatted current value. The "then" value comes from the story at open, matched by `field.key`. |
+| `links[]` | Namespaced references, never URLs or names: `{ namespace, kindId, label, resourceType, resourceId, role }`. `role` is `subject` (a chip in the header), `primary` (the page's main button) or `related` (listed under "Where to look"). |
+
+Stories are capped (`STORY_LIMITS`): extra groups, items, facts and links are cut, not rejected. Item ids must be unique across the story.
+
+### StoredText
+
+Persisted text cannot hold a function or a `MessageRef`, so a story stores `StoredText` (`{ key, default, params? }`). `toStoredText({ ref, params })` builds it from a `defineMessages` entry; `useText()` in the frontend resolves it through the active locale and falls back to `default` with the params filled in. `resolveStoredText()` does the same on the backend.
+
+### Trend and the comparison with the start
+
+The platform stores the story at open, the latest story and the story at close, and computes `trend` (`worse`, `same`, `better`) with the pure `diffStories({ atOpen, later })` from `@checkstack/problems-common`. The diff marks each item `new`, `failing`, `recovered` or `ok` and carries `before -> now` per fact. A problem opened before stories existed has no story at open: the first story it receives becomes its baseline. Problems with no story at all read back a default story (the summary or title as headline) and the page falls back to the kind's evidence renderer.
+
+### Links resolve through their owner
+
+A stored link keeps only identity. At page load the platform resolves all links in one batched call per namespace through a resolver the **owning** plugin contributes, so `problems` never imports a domain package. The resolver returns the current name and href, or `null` when the viewer cannot read the target (the link is then hidden).
+
+```tsx
+import { defineStoryLinkResolver } from "@checkstack/problems-common";
+
+export const metricstreamStoryLinks = defineStoryLinkResolver({
+  scope,
+  namespace: "metricstream",
+  resolve: async ({ links, client }) => {
+    const streams = await client(MetricstreamApi).listStreamsForPicker.call({});
+    return Object.fromEntries(
+      links.map((link) => {
+        const stream = streams.find((candidate) => candidate.id === link.resourceId);
+        return [storyLinkKey(link), stream ? { name: stream.name, href: `/metrics/${stream.id}` } : null];
+      }),
+    );
+  },
+});
+```
+
+A resolver hides a link only when the target is not available to the viewer: the server refused them (`FORBIDDEN`) or the target is gone (`NOT_FOUND`). Use `hideUnavailableTarget` (`.catch(hideUnavailableTarget)` on a target read) or `isAccessDeniedError`, both from `@checkstack/problems-common`, and let every other failure propagate: the page then says it could not resolve links instead of showing none. A link that opens an editor must resolve to `null` for a viewer who can only read (the telemetry source link checks the update permission).
+
+### Story links from health-check strategies and collectors
+
+A health-check story is built by the platform from the stored run. A strategy or collector adds "where to look next" through the optional `storyLinks` hook (`HealthStoryLink` in `@checkstack/healthcheck-backend-api`). A stream strategy leads with "Open stream":
+
+```ts
+storyLinks({ config }: { config: Record<string, unknown> }) {
+  return typeof config.streamId === "string"
+    ? [metricstreamStreamStoryLink({ streamId: config.streamId, role: "primary" })]
+    : [];
+}
+```
+
+The first `primary` contribution becomes the story's primary link and "Open check" is demoted to related; the catalog system is always linked as related. Collectors count their failing instances in their own noun ("4 of 5 requests"): `instanceNoun: { singular, plural }` is required on every `CollectorStrategy`.
+
+### Stories of the platform kinds
+
+The kinds the platform ships write their stories the same way. Use them as examples; each builder is a pure function with unit tests next to it.
+
+| Kind | Headline | Finding item | Link namespace |
+| --- | --- | --- | --- |
+| Queue lag | "{n} jobs are waiting in the job queue, so background work runs late" | The job queue, with jobs waiting against the warning level | `queue` (queue settings) |
+| Satellite offline | "Satellite 'office-berlin' has not reported for 9 minutes" | The satellite, with last heartbeat and region | `satellite` |
+| Script package vulnerability | "Script package 'axios' has a critical security advisory: ..." | The advisory (its id is the item id), with severity and affected versions | `script-packages` |
+| GitOps sync failing | "GitOps sync from 'acme/infra' on GitHub failed" | The repository, with the error and the sync interval | `gitops` |
+| Automation failing | "Automation 'Page on-call' failed 3 times in a row at step 'Send Slack message'" | The failed step (its path is the item id), named by the action's display name | `automation` (automation and run) |
+| Automation problem | The title the automation set | The facts the step attached, one finding | `automation` |
+| Webhook deliveries failing | "Webhook deliveries to 'https://hooks.example.com' failed 3 times in a row" | The endpoint, with the last response and error | `automation` (last failed run) |
+
+```ts
+import { automationRunStoryLink } from "@checkstack/automation-common";
+
+// A plugin that links into another plugin's namespace builds the link with the owner's helper.
+links: [automationRunStoryLink({ automationId, runId, role: "primary" })];
+```
+
+### Display names for ids
+
+See [Display names for ids](/checkstack/developer-guide/frontend/display-names/) for the full rule and every namespace.
+
+Anywhere a page would show a plugin-defined id (a collector, a strategy, a problem kind), show `<DefinitionName namespace id />` from `@checkstack/ui` instead. The owning plugin registers a namespace once; lookups are batched per namespace and deduplicated by react-query.
+
+```ts
+export default createFrontendPlugin({
+  metadata: { pluginId: "healthcheck" },
+  displayNames: [
+    {
+      namespace: "collector",
+      noun: "collector", // required: used for "Unknown collector #2"
+      resolve: async ({ ids, client }) => {
+        const collectors = await client(HealthCheckApi).getCollectors.call({});
+        return Object.fromEntries(collectors.map((collector) => [collector.id, collector.displayName]));
+      },
+    },
+  ],
+});
+```
+
+The resolution order is the stored label, then the registry, then "Unknown {noun}" (numbered when several distinct ids are unknown in one list). A skeleton shows while the batch loads, and the raw id is only ever a hover tooltip.
+
 ## Render the evidence
 
-The permalink page shows the evidence at open next to the latest (or the close). Without a renderer it shows a key/value table. Contribute a renderer typed from the kind:
+The permalink page shows the evidence at open next to the latest (or the close). When the problem has no story with findings, this fills the Findings position; otherwise it sits under "Technical details". Without a renderer it shows a labelled table. Contribute a renderer typed from the kind:
 
 ```tsx
 // plugins/queue-watch-frontend/src/index.tsx
@@ -493,7 +635,7 @@ const facts = staticGateFacts({
 expect(canReadProblemOfKind({ kind: queueStuckProblem, key, facts })).toBe(false);
 ```
 
-`createInMemoryProblems` runs the same pure lifecycle as the Postgres store, so flapping, quiet closes and relapses behave as in production.
+`createInMemoryProblems` runs the same pure lifecycle as the Postgres store, so flapping, quiet closes and relapses behave as in production. A `story` passed to `report` is normalized and stored the same way, and `problems()` and the notification `context.problem.story` expose it, so you can assert headlines, finding ids and links in a unit test.
 
 ## Kinds that ship
 

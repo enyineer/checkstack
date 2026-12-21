@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import type { RpcContext } from "@checkstack/backend-api";
@@ -83,7 +84,7 @@ function scenario() {
     entityHandle: {} as never,
   });
   const anonymous: RpcContext = {
-    ...createMockRpcContext({ pluginMetadata: { pluginId: "maintenance" } }),
+    ...createMockRpcContext({ pluginMetadata: testPluginMetadata({ pluginId: "maintenance" }) }),
     user: undefined,
     auth: {
       ...world.auth,
@@ -92,7 +93,7 @@ function scenario() {
   };
   const service: RpcContext = {
     ...createMockRpcContext({
-      pluginMetadata: { pluginId: "maintenance" },
+      pluginMetadata: testPluginMetadata({ pluginId: "maintenance" }),
       user: { type: "service", pluginId: "status-page" },
     }),
     auth: world.auth,

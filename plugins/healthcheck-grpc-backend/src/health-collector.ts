@@ -129,9 +129,9 @@ export type HealthAggregatedResult = InferAggregatedResult<
 export const grpcHealthResultContract = defineCollectorResult({
   schema: grpcHealthResultSchema,
   assertable: {
-    status: { label: "Status", kind: "enum", enumLabels: {"SERVING": "Serving", "NOT_SERVING": "Not serving", "UNKNOWN": "Unknown", "SERVICE_UNKNOWN": "Service unknown"} },
-    serving: { label: "Serving", kind: "boolean" },
-    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+    status: { label: "Status", symptom: "reported an unhealthy status", kind: "enum", enumLabels: {"SERVING": "Serving", "NOT_SERVING": "Not serving", "UNKNOWN": "Unknown", "SERVICE_UNKNOWN": "Service unknown"} },
+    serving: { label: "Serving", symptom: "is not serving", kind: "boolean" },
+    responseTimeMs: { label: "Response time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
   },
   defaults: [
     { field: "status", operator: "equals", value: "SERVING", expectedType: "string" },
@@ -150,6 +150,7 @@ export class HealthCollector implements CollectorStrategy<
 > {
   id = "health";
   label = "gRPC health";
+  instanceNoun = { singular: "health check", plural: "health checks" };
   description = "Ask a gRPC service for its health status";
 
   supportedPlugins = [grpcTransportPlugin];

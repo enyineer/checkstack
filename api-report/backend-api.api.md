@@ -102,7 +102,7 @@ type BackendPlugin = { metadata: PluginMetadata; register: (env: BackendPluginRe
 
 ### BackendPluginRegistry
 ```ts
-type BackendPluginRegistry = { registerInit: <D extends Deps, S extends Record<string, unknown> | undefined = undefined, R = void, C extends ClientsSpec = Record<never, never>>(args: { deps: D; clients?: C; schema?: S; contributes?: ExtensionPoint<unknown>[]; init: (deps: ResolvedDeps<D> & DatabaseDeps<S> & ClientsContext<C>) => Promise<R>; afterPluginsReady?: (deps: ResolvedDeps<D> & DatabaseDeps ...[len=1922 sha1=1286347f8270]
+type BackendPluginRegistry = { registerInit: <D extends Deps, S extends Record<string, unknown> | undefined = undefined, R = void, C extends ClientsSpec = Record<never, never>>(args: { deps: D; clients?: C; schema?: S; contributes?: ExtensionPoint<unknown>[]; init: (deps: ResolvedDeps<D> & DatabaseDeps<S> & ClientsContext<C>) => Promise<R>; afterPluginsReady?: (deps: ResolvedDeps<D> & DatabaseDeps ...[len=1922 sha1=4931c30c406f]
 ```
 
 ### BroadcastSignalFn
@@ -582,7 +582,7 @@ interface PluginInstallerExtensionPoint { register(installer: PluginInstaller): 
 
 ### PluginReadinessCheck
 ```ts
-type PluginReadinessCheck = { name: string; label?: Text; critical?: boolean; check: (context: { signal: AbortSignal; }) => Promise<{ ok: boolean; message?: string; }>; };
+type PluginReadinessCheck = { name: string; label: Text; critical?: boolean; check: (context: { signal: AbortSignal; }) => Promise<{ ok: boolean; message?: string; }>; };
 ```
 
 ### ProcedureMetadata
@@ -602,7 +602,7 @@ type PublicHostResolution = Omit<PublicHostMatch, "pluginId">;
 
 ### PublicHostResolver
 ```ts
-interface PublicHostResolver { id: string; resolve(args: { host: string; }): Promise<PublicHostResolution | null>; }
+interface PublicHostResolver { id: string; label: Text; resolve(args: { host: string; }): Promise<PublicHostResolution | null>; }
 ```
 
 ### PublicHostResolverExtensionPoint
@@ -1042,7 +1042,7 @@ function containsPattern(value: string): string
 
 ### coreHooks
 ```ts
-const coreHooks: { readonly accessRulesRegistered: Hook<{ pluginId: string; accessRules: { id: string; resource: string; pluginId: string; qualifiedId: string; level: "read" | "operate" | "manage"; description: string; resourceLabel?: string | undefined; resourceLabelPlural?: string | undefined; isPublic?: boolean | undefined; teamScopable?: true | undefined; }[]; }>; readonly configUpdated: Hook< ...[len=1597 sha1=1926043a248d]
+const coreHooks: { readonly accessRulesRegistered: Hook<{ pluginId: string; accessRules: { id: string; resource: string; resourceLabel: string; pluginId: string; qualifiedId: string; level: "read" | "operate" | "manage"; description: string; resourceLabelPlural?: string | undefined; isPublic?: boolean | undefined; teamScopable?: true | undefined; }[]; }>; readonly configUpdated: Hook<{ pluginId: s ...[len=1584 sha1=e20f47a3e841]
 ```
 
 ### coreServices
@@ -1656,7 +1656,7 @@ const RATE_LIMIT_MAX_WINDOW_MS: 3600000
 
 ### ReadinessCheck
 ```ts
-interface ReadinessCheck { name: string; label?: Text; critical?: boolean; check: () => Promise<ReadinessCheckResult>; }
+interface ReadinessCheck { name: string; label: Text; critical?: boolean; check: () => Promise<ReadinessCheckResult>; }
 ```
 
 ### ReadinessCheckResult

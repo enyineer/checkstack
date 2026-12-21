@@ -255,6 +255,19 @@ export default tseslint.config(
       "checkstack/no-raw-id-display": "error",
     },
   },
+  // The same rule for pure view-model code, narrowed to plugin-DEFINED ids
+  // (collector, strategy, kind, ...): `*.logic.ts` builds the labels components show.
+  {
+    files: [
+      "core/*-frontend/src/**/*.logic.ts",
+      "plugins/*-frontend/src/**/*.logic.ts",
+      "core/ui/src/**/*.logic.ts",
+    ],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "checkstack/no-raw-id-display": ["error", { definitionOnly: true }],
+    },
+  },
   // Domain frontends are leaves: a domain plugin's `*-frontend` must not import
   // another domain plugin's `*-frontend` (.claude/rules/dependencies.md). The
   // rule reads the domain/platform lists from the same module as

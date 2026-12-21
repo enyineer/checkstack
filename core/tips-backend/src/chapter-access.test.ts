@@ -2,8 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   defineResource,
   definePluginMetadata,
-  type ProcedureWithMeta,
-} from "@checkstack/common";
+  type ProcedureWithMeta, testPluginMetadata } from "@checkstack/common";
 import {
   defineContributedTourChapter,
   defineTourChapter,
@@ -13,7 +12,7 @@ import {
 } from "@checkstack/tips-common";
 import { resolveChapterAccess, type TeamFetchers } from "./chapter-access";
 
-const plugin = definePluginMetadata({ pluginId: "demo" });
+const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
 const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", levels: {
     read: { description: "r" },
     operate: { description: "o" },

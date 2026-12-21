@@ -32,8 +32,7 @@ import {
   countLabel,
   isFirstPartyPackage,
   type AccessRule,
-  type InstanceAccess,
-} from "@checkstack/common";
+  type InstanceAccess, corePluginMetadata } from "@checkstack/common";
 import {
   auditContractInputBounds,
   extractErrorMessage,
@@ -293,9 +292,7 @@ export async function registerPlugin({
     // Read as core: the platform publishes on the plugin's behalf (see the
     // runtime install path in plugin-manager.ts).
     getResolverRegistry: () =>
-      deps.registry.get(hostServices.resourceResolverRegistry, {
-        pluginId: "core",
-      }),
+      deps.registry.get(hostServices.resourceResolverRegistry, corePluginMetadata),
   });
 
   // Jobs, workers and user-deleted cleanups registered through `env`; handed to
@@ -628,9 +625,7 @@ export async function loadPlugins({
   // service, registered before any plugin loads).
   let queueManager: QueueManager | undefined;
   try {
-    queueManager = await deps.registry.get(coreServices.queueManager, {
-      pluginId: "core",
-    });
+    queueManager = await deps.registry.get(coreServices.queueManager, corePluginMetadata);
   } catch {
     // A registry without a queue manager (some tests): jobs cannot be started.
   }
@@ -738,9 +733,7 @@ export async function loadPlugins({
   // without the plugin's search_path. `runPluginMigrations` pins a connection
   // too, so each measure is independently sufficient; together they make boot
   // robust regardless of what touches the pool.
-  const logger = await deps.registry.get(coreServices.logger, {
-    pluginId: "core",
-  });
+  const logger = await deps.registry.get(coreServices.logger, corePluginMetadata);
   // Plugin clients (`registerInit({ clients })`) order the provider first and
   // fail the boot on a required client of a plugin that is not installed.
   const installedPluginIds = new Set([
@@ -958,9 +951,7 @@ export async function loadPlugins({
 
   // Emit pluginInitialized hooks for all plugins after Phase 2 completes
   // (EventBus is now available)
-  const eventBus = await deps.registry.get(hostServices.eventBus, {
-    pluginId: "core",
-  });
+  const eventBus = await deps.registry.get(hostServices.eventBus, corePluginMetadata);
   /**
    * Boot-time hook policy for `pluginInitialized`: HALT on subscriber
    * failure.
@@ -1136,9 +1127,7 @@ export async function loadPlugins({
 
         resolvedDeps["clients"] = await resolveClientsFor({ p });
 
-        const eventBus = await deps.registry.get(hostServices.eventBus, {
-          pluginId: "core",
-        });
+        const eventBus = await deps.registry.get(hostServices.eventBus, corePluginMetadata);
         await p.afterPluginsReady(
           buildAfterPluginsReadyContext({
             resolvedDeps,
@@ -1497,10 +1486,10 @@ async function bootstrapRuntimePlugins({
   skipNames: ReadonlySet<string>;
 }): Promise<void> {
   const installerRegistry = await registry
-    .get(hostServices.pluginInstallerRegistry, { pluginId: "core" })
+    .get(hostServices.pluginInstallerRegistry, corePluginMetadata)
     .catch(() => {});
   const artifactStore = await registry
-    .get(hostServices.pluginArtifactStore, { pluginId: "core" })
+    .get(hostServices.pluginArtifactStore, corePluginMetadata)
     .catch(() => {});
   if (!installerRegistry || !artifactStore) {
     rootLogger.debug(

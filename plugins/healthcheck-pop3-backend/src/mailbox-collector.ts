@@ -72,9 +72,9 @@ export type MailboxAggregatedResult = InferAggregatedResult<typeof mailboxAggreg
 export const mailboxResultContract = defineCollectorResult({
   schema: mailboxResultSchema,
   assertable: {
-    messages: { label: "Messages", kind: "number" },
-    sizeBytes: { label: "Mailbox size", kind: "bytes", unit: "bytes" },
-    responseTimeMs: { label: "STAT time", kind: "duration", unit: "ms" },
+    messages: { label: "Messages", symptom: "has an unexpected number of messages", kind: "number" },
+    sizeBytes: { label: "Mailbox size", symptom: "has an unexpected size", kind: "bytes", unit: "bytes" },
+    responseTimeMs: { label: "STAT time", symptom: "took too long to read the mailbox", kind: "duration", unit: "ms" },
   },
   defaults: [],
 });
@@ -91,6 +91,7 @@ export class MailboxCollector implements CollectorStrategy<
 > {
   id = "mailbox";
   label = "POP3 mailbox";
+  instanceNoun = { singular: "mailbox", plural: "mailboxes" };
   description = "Message count and size of the maildrop";
   supportedPlugins = [pop3TransportPlugin];
   allowMultiple = false;

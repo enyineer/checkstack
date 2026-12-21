@@ -158,7 +158,7 @@ describe("consumed artifacts (consumes)", () => {
     const rec = makeRecordingAction({ produces: true });
     actions.register(rec.definition, testPlugin);
     const consumed: Array<Record<string, unknown>> = [];
-    const consumer = defineAction({
+    const consumer = defineAction({ category: "Test",
       id: "consume",
       label: "Consume",
       config: new Versioned({ version: 1, schema: z.object({}) }),

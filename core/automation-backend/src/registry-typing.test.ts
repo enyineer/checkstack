@@ -9,7 +9,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { defineHook, Versioned } from "@checkstack/backend-api";
-import { entityKind } from "@checkstack/common";
+import { entityKind, testPluginMetadata } from "@checkstack/common";
 
 import { defineAction, defineArtifactType, defineTrigger, type DefinedAction, type DefinedTrigger } from "@checkstack/automation-backend-api";
 import { defineEntityTrigger } from "@checkstack/automation-backend-api";
@@ -37,7 +37,7 @@ const typedEntity = defineEntityType({
 
 describe("defineAction typing", () => {
   it("accepts an artifact of the produced type", () => {
-    const action = defineAction({
+    const action = defineAction({ category: "Test",
       id: "close",
       label: "Close",
       config,
@@ -49,7 +49,7 @@ describe("defineAction typing", () => {
     });
     const erased: DefinedAction = action;
     const registry = createActionRegistry();
-    registry.register(erased, { pluginId: "typing" });
+    registry.register(erased, testPluginMetadata({ pluginId: "typing" }));
     expect(registry.getAction("typing.close")?.produces).toBe("typing.window");
   });
 
@@ -81,7 +81,7 @@ describe("defineAction typing", () => {
   });
 
   it("rejects reading a config field the schema does not declare", () => {
-    defineAction({
+    defineAction({ category: "Test",
       id: "bad_config",
       label: "Bad config",
       config,
@@ -109,7 +109,7 @@ describe("defineTrigger typing", () => {
   const payloadSchema = z.object({ incidentId: z.string() });
 
   it("types contextKey from payloadSchema and registers erased", () => {
-    const trigger = defineTrigger({
+    const trigger = defineTrigger({ category: "Test",
       id: "opened",
       label: "Opened",
       payloadSchema,
@@ -118,12 +118,12 @@ describe("defineTrigger typing", () => {
     });
     const erased: DefinedTrigger = trigger;
     const registry = createTriggerRegistry();
-    registry.register(erased, { pluginId: "typing" });
+    registry.register(erased, testPluginMetadata({ pluginId: "typing" }));
     expect(registry.hasTrigger("typing.opened")).toBe(true);
   });
 
   it("rejects a contextKey reading a field the payload does not declare", () => {
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "opened_wrong",
       label: "Opened",
       payloadSchema,
@@ -149,7 +149,7 @@ describe("defineTrigger typing", () => {
   });
 
   it("rejects a setup that fires a payload of the wrong shape", () => {
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "setup_mismatch",
       label: "Mismatch",
       payloadSchema,
@@ -167,7 +167,7 @@ describe("defineEntityTrigger typing", () => {
   const payloadSchema = z.object({ incidentId: z.string(), status: z.string() });
 
   it("types toPayload and when from the entity state and payload schema", () => {
-    const trigger = defineEntityTrigger({
+    const trigger = defineEntityTrigger({ category: "Test",
       entity: typedEntity,
       id: "closed",
       label: "Closed",
@@ -197,7 +197,7 @@ describe("defineEntityTrigger typing", () => {
   });
 
   it("rejects reading a field the entity state does not have", () => {
-    defineEntityTrigger({
+    defineEntityTrigger({ category: "Test",
       entity: typedEntity,
       id: "closed_state",
       label: "Closed",
@@ -227,7 +227,7 @@ describe("defineOutcome typing", () => {
       holds: ({ state, params }) => params.onlyOpen && state.status === "open",
     });
     const registry = createOutcomeRegistry();
-    registry.register(outcome, { pluginId: "typing" });
+    registry.register(outcome, testPluginMetadata({ pluginId: "typing" }));
     expect(outcome.entityKind).toBe(entityKind("typing-test"));
   });
 

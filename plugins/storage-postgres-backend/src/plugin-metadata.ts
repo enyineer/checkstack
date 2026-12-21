@@ -3,6 +3,7 @@ import { definePluginMetadata, qualifyId } from "@checkstack/common";
 /** Plugin metadata of the Postgres storage adapter. */
 export const pluginMetadata = definePluginMetadata({
   pluginId: "storage-postgres",
+  title: "Postgres storage",
 });
 
 /**

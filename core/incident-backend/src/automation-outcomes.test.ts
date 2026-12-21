@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { createOutcomeRegistry } from "@checkstack/automation-backend/src/outcomes/outcome-registry";
 import type { DefinedOutcome, EntityChanged, EventOutcomeSpec, StateOutcomeSpec } from "@checkstack/automation-backend-api";
@@ -129,7 +130,7 @@ describe("incident outcomes", () => {
     const registry = createOutcomeRegistry();
     registerIncidentOutcomes({
       outcomes: {
-        register: (spec) => registry.register(spec, { pluginId: "incident" }),
+        register: (spec) => registry.register(spec, testPluginMetadata({ pluginId: "incident" })),
       },
       deps: fakeDeps(),
     });

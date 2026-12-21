@@ -104,13 +104,13 @@ export type BindAggregatedResult = InferAggregatedResult<typeof bindAggregatedFi
 export const bindResultContract = defineCollectorResult({
   schema: bindResultSchema,
   assertable: {
-    bound: { label: "Bound", kind: "boolean" },
-    attempted: { label: "Credentials sent", kind: "boolean" },
-    resultCode: { label: "Bind result code", kind: "number" },
-    message: { label: "Server message", kind: "string" },
-    skippedReason: { label: "Why nothing was sent", kind: "string" },
-    starttlsRefusedCode: { label: "StartTLS refusal code", kind: "number" },
-    bindTimeMs: { label: "Bind time", kind: "duration", unit: "ms" },
+    bound: { label: "Bound", symptom: "could not bind", kind: "boolean" },
+    attempted: { label: "Credentials sent", symptom: "did not send credentials", kind: "boolean" },
+    resultCode: { label: "Bind result code", symptom: "returned an unexpected result code", kind: "number" },
+    message: { label: "Server message", symptom: "got an unexpected answer", kind: "string" },
+    skippedReason: { label: "Why nothing was sent", symptom: "skipped sending credentials", kind: "string" },
+    starttlsRefusedCode: { label: "StartTLS refusal code", symptom: "had StartTLS refused", kind: "number" },
+    bindTimeMs: { label: "Bind time", symptom: "took too long to bind", kind: "duration", unit: "ms" },
     ...tlsSessionAssertable,
   },
   defaults: [{ field: "bound", operator: "isTrue" }],
@@ -130,6 +130,7 @@ export class BindCollector implements CollectorStrategy<
 > {
   id = "bind";
   label = "LDAP bind";
+  instanceNoun = { singular: "bind", plural: "binds" };
   description = "Bind result, bind time and TLS of the directory connection";
   supportedPlugins = [ldapTransportPlugin];
   allowMultiple = false;

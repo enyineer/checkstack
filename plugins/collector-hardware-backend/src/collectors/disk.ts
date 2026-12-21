@@ -133,12 +133,12 @@ export type DiskAggregatedResult = InferAggregatedResult<
 export const diskResultContract = defineCollectorResult({
   schema: diskResultSchema,
   assertable: {
-    filesystem: { label: "Filesystem", kind: "string" },
-    totalGb: { label: "Total disk space", kind: "number", unit: "GB" },
-    usedGb: { label: "Used disk space", kind: "number", unit: "GB" },
-    availableGb: { label: "Available disk space", kind: "number", unit: "GB" },
-    usedPercent: { label: "Disk usage", kind: "percent", unit: "%" },
-    mountPoint: { label: "Mount point", kind: "string" },
+    filesystem: { label: "Filesystem", symptom: "has an unexpected filesystem", kind: "string" },
+    totalGb: { label: "Total disk space", symptom: "has an unexpected disk size", kind: "number", unit: "GB" },
+    usedGb: { label: "Used disk space", symptom: "is using too much disk space", kind: "number", unit: "GB" },
+    availableGb: { label: "Available disk space", symptom: "is running out of disk space", kind: "number", unit: "GB" },
+    usedPercent: { label: "Disk usage", symptom: "is running out of disk space", kind: "percent", unit: "%" },
+    mountPoint: { label: "Mount point", symptom: "has an unexpected mount point", kind: "string" },
   },
   defaults: [
     { field: "usedPercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },
@@ -153,6 +153,7 @@ export class DiskCollector implements CollectorStrategy<
 > {
   id = "disk";
   label = "Disk metrics";
+  instanceNoun = { singular: "metric", plural: "metrics" };
   description = "Collects disk usage for a specific mount point via SSH";
 
   supportedPlugins = [sshTransportPlugin];

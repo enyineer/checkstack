@@ -94,7 +94,7 @@ function assertKindsQualified({
 }: {
   sourceId: string;
   kinds: readonly { id: string }[];
-  owner: PluginMetadata;
+  owner: Pick<PluginMetadata, "pluginId">;
 }): void {
   if (kinds.length === 0) {
     throw new Error(`triage source "${sourceId}" declares no kind`);

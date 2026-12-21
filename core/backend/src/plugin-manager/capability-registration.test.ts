@@ -5,8 +5,7 @@ import {
   defineCapabilities,
   type AccessRule,
   type CapabilityDefinition,
-  type PluginMetadata,
-} from "@checkstack/common";
+  type PluginMetadata, testPluginMetadata } from "@checkstack/common";
 import type { AnyContractRouter } from "@orpc/contract";
 import { ServiceRegistry } from "../services/service-registry";
 import { createExtensionPointManager } from "./extension-points";
@@ -15,11 +14,11 @@ import { assertCapabilitiesOwnedBy } from "./capability-registration";
 import type { PendingInit } from "./types";
 
 const own = defineCapabilities(
-  { pluginId: "mine" },
+  testPluginMetadata({ pluginId: "mine" }),
   { view: { title: "View", description: "See.", level: "view", rules: [] } },
 );
 const other = defineCapabilities(
-  { pluginId: "theirs" },
+  testPluginMetadata({ pluginId: "theirs" }),
   { view: { title: "View", description: "See.", level: "view", rules: [] } },
 );
 
@@ -75,7 +74,7 @@ describe("env.registerCapabilities (plugin loader)", () => {
       pluginContractRegistry: new Map<string, AnyContractRouter>(),
     };
     const plugin = createBackendPlugin({
-      metadata: { pluginId },
+      metadata: testPluginMetadata({ pluginId }),
       register: (env) => {
         env.registerCapabilities(capabilities);
       },

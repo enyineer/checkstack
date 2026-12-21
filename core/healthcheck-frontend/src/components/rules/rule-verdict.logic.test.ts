@@ -4,9 +4,9 @@ import { evaluateDraft, isEvaluable } from "./rule-verdict.logic";
 import type { AssertionItemInput } from "./rule-tree.logic";
 
 const assertable: AssertableFieldDto[] = [
-  { field: "statusCode", label: "Status code", kind: "number" },
-  { field: "responseTimeMs", label: "Response time", kind: "duration", unit: "ms" },
-  { field: "body", label: "Response body", kind: "json" },
+  { field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" },
+  { field: "responseTimeMs", label: "Response time", symptom: "had an unexpected value", kind: "duration", unit: "ms" },
+  { field: "body", label: "Response body", symptom: "had an unexpected value", kind: "json" },
 ];
 const values = { statusCode: 503, responseTimeMs: 120, body: JSON.stringify({ status: "down", items: [{ ok: true }, { ok: false }] }) };
 

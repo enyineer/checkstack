@@ -142,17 +142,17 @@ export type SessionAggregatedResult = InferAggregatedResult<
 export const sessionResultContract = defineCollectorResult({
   schema: sessionResultSchema,
   assertable: {
-    ready: { label: "Ready for mail", kind: "boolean" },
-    bannerCode: { label: "Banner code", kind: "number" },
-    banner: { label: "Banner", kind: "string" },
-    ehloCode: { label: "EHLO code", kind: "number" },
-    capabilities: { label: "Capabilities", kind: "list" },
-    supportsStarttls: { label: "Offers STARTTLS", kind: "boolean" },
-    starttlsCode: { label: "STARTTLS reply code", kind: "number" },
-    authMechanisms: { label: "AUTH mechanisms", kind: "list" },
-    maxMessageSizeBytes: { label: "Maximum message size", kind: "bytes", unit: "bytes" },
-    greetingMs: { label: "Time to banner", kind: "duration", unit: "ms" },
-    responseTimeMs: { label: "Session setup time", kind: "duration", unit: "ms" },
+    ready: { label: "Ready for mail", symptom: "is not ready for mail", kind: "boolean" },
+    bannerCode: { label: "Banner code", symptom: "got an unexpected banner code", kind: "number" },
+    banner: { label: "Banner", symptom: "sent an unexpected banner", kind: "string" },
+    ehloCode: { label: "EHLO code", symptom: "got an unexpected EHLO reply", kind: "number" },
+    capabilities: { label: "Capabilities", symptom: "offers unexpected capabilities", kind: "list" },
+    supportsStarttls: { label: "Offers STARTTLS", symptom: "does not offer STARTTLS", kind: "boolean" },
+    starttlsCode: { label: "STARTTLS reply code", symptom: "got an unexpected STARTTLS reply", kind: "number" },
+    authMechanisms: { label: "AUTH mechanisms", symptom: "offers unexpected sign-in mechanisms", kind: "list" },
+    maxMessageSizeBytes: { label: "Maximum message size", symptom: "allows an unexpected message size", kind: "bytes", unit: "bytes" },
+    greetingMs: { label: "Time to banner", symptom: "took too long to send its banner", kind: "duration", unit: "ms" },
+    responseTimeMs: { label: "Session setup time", symptom: "took too long to set up the session", kind: "duration", unit: "ms" },
     ...tlsSessionAssertable,
   },
   defaults: [{ field: "ready", operator: "isTrue" }],
@@ -172,6 +172,7 @@ export class SessionCollector implements CollectorStrategy<
 > {
   id = "session";
   label = "SMTP session";
+  instanceNoun = { singular: "session", plural: "sessions" };
   description =
     "Banner, EHLO capabilities and TLS of the mail server";
 

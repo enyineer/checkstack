@@ -8,9 +8,9 @@ import {
   formatAudit,
 } from "./capabilities.logic";
 
-const read = defineAccessRule({ pluginId: "w" }, { resource: "widget", level: "read", description: "See" });
-const manage = defineAccessRule({ pluginId: "w" }, { resource: "widget", level: "manage", description: "Change" });
-const orphan = defineAccessRule({ pluginId: "w" }, { resource: "gadget", level: "read", description: "See" });
+const read = defineAccessRule({ pluginId: "w" }, { label: "Widget", resource: "widget", level: "read", description: "See" });
+const manage = defineAccessRule({ pluginId: "w" }, { label: "Widget", resource: "widget", level: "manage", description: "Change" });
+const orphan = defineAccessRule({ pluginId: "w" }, { label: "Gadget", resource: "gadget", level: "read", description: "See" });
 
 const caps = defineCapabilities(
   { pluginId: "w", title: "W" },

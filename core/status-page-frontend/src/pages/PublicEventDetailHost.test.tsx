@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
@@ -53,7 +54,7 @@ const PAGE = {
 /** A plugin as its lean public remote would register it. */
 const deploysPlugin = () =>
   createFrontendPlugin({
-    metadata: { pluginId: "acme-deploys" },
+    metadata: testPluginMetadata({ pluginId: "acme-deploys" }),
     extensions: [
       extensionScope({ pluginId: "acme-deploys" }).slot(PublicEventDetailSlot, {
         id: "public-detail.deploy",

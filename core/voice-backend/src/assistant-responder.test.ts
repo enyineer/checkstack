@@ -61,7 +61,7 @@ function engineReturning(
   seen: Array<Parameters<CallConversationEngine["respond"]>[0]> = [],
 ): CallConversationEngine {
   return {
-    id: "fake",
+    id: "fake", displayName: "Test displayName",
     isAvailable: async () => true,
     listConnections: async () => [],
     compose: async () => ({ text: "" }),

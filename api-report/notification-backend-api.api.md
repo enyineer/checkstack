@@ -47,7 +47,7 @@ const NOTIFICATION_ACCESS_IDS_PER_CALL: 500
 
 ### NotificationAcknowledgeAction
 ```ts
-interface NotificationAcknowledgeAction<TParams = unknown> { id: string; params: Versioned<TParams>; label?: Text; execute(args: { params: TParams; userId: string; rpcClient: RpcClient; logger: Logger; }): Promise<NotificationAcknowledgeResult>; }
+interface NotificationAcknowledgeAction<TParams = unknown> { id: string; params: Versioned<TParams>; label: Text; execute(args: { params: TParams; userId: string; rpcClient: RpcClient; logger: Logger; }): Promise<NotificationAcknowledgeResult>; }
 ```
 
 ### NotificationAcknowledgeActionExtensionPoint

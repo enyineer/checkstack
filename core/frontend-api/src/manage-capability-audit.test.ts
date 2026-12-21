@@ -3,8 +3,7 @@ import {
   defineResource,
   defineSettingsPage,
   type Gate,
-  type ProcedureWithMeta,
-} from "@checkstack/common";
+  type ProcedureWithMeta, testPluginMetadata } from "@checkstack/common";
 import { auditManageCapabilities } from "./manage-capability-audit";
 import type { FrontendPlugin } from "./plugin";
 
@@ -39,7 +38,7 @@ const teamScopedWrite: ProcedureWithMeta = {
 
 function plugin({ gate }: { gate: Gate }): FrontendPlugin {
   return {
-    metadata: { pluginId: "catalog" },
+    metadata: testPluginMetadata({ pluginId: "catalog" }),
     routes: [
       {
         route: {
@@ -108,7 +107,7 @@ describe("auditManageCapabilities", () => {
       teamScopableTypes: TEAM_SCOPABLE,
       plugins: [
         {
-          metadata: { pluginId: "catalog" },
+          metadata: testPluginMetadata({ pluginId: "catalog" }),
           settings: {
             pages: [
               { descriptor: page, load: async () => ({ default: () => null }) },

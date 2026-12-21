@@ -147,11 +147,12 @@ export type QueryAggregatedResult = InferAggregatedResult<
 export const queryResultContract = defineCollectorResult({
   schema: queryResultSchema,
   assertable: {
-    rowCount: { label: "Row count", kind: "number" },
-    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
-    success: { label: "Success", kind: "boolean" },
+    rowCount: { label: "Row count", symptom: "returned an unexpected number of rows", kind: "number" },
+    executionTimeMs: { label: "Execution time", symptom: "ran too long", kind: "duration", unit: "ms" },
+    success: { label: "Success", symptom: "could not run the query", kind: "boolean" },
     rows: {
       label: "Returned rows",
+      symptom: "returned unexpected rows",
       kind: "json",
       description: "The first 50 rows as JSON; use a JSONPath like $[0].status",
     },
@@ -171,6 +172,7 @@ export class QueryCollector implements CollectorStrategy<
 > {
   id = "query";
   label = "SQL query";
+  instanceNoun = { singular: "query", plural: "queries" };
   description = "Execute a SQL query and check the result";
 
   supportedPlugins = [postgresTransportPlugin];

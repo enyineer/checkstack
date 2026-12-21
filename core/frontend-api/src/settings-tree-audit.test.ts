@@ -5,8 +5,7 @@ import {
   settingsRoutes,
   type Gate,
   type ProcedureWithMeta,
-  type SettingsGroup,
-} from "@checkstack/common";
+  type SettingsGroup, testPluginMetadata } from "@checkstack/common";
 import type { FrontendPlugin } from "./plugin";
 import { auditSettingsTreeRoutes } from "./settings-tree-audit";
 
@@ -54,7 +53,7 @@ function plugins({
   const pageRouteId = settingsRoutes(descriptor).page.id;
   return [
     {
-      metadata: { pluginId: "logs" },
+      metadata: testPluginMetadata({ pluginId: "logs" }),
       settings: { pages: [{ descriptor, load }] },
       routes: [
         {

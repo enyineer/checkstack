@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, mock, beforeEach, afterAll } from "bun:test";
 import { PluginManager } from "./plugin-manager";
 import { coreServices, os, createBackendPlugin } from "@checkstack/backend-api";
@@ -63,7 +64,7 @@ describe("oRPC router registration + mounting wiring", () => {
     // router — exactly how a plugin does it during init().
     const rpcService = await pluginManager
       .getRegistry()
-      .get(coreServices.rpc, { pluginId: "auth" });
+      .get(coreServices.rpc, testPluginMetadata({ pluginId: "auth" }));
     rpcService.registerRouter({ router: authRouter, contract });
 
     // The contract MUST land in the shared registry the API route handler
@@ -79,18 +80,18 @@ describe("oRPC router registration + mounting wiring", () => {
     });
     const rpcService = await pluginManager
       .getRegistry()
-      .get(coreServices.rpc, { pluginId: "auth" });
+      .get(coreServices.rpc, testPluginMetadata({ pluginId: "auth" }));
     rpcService.registerRouter({
       router: authRouter,
       contract: { accessRules: {} },
     });
-    pluginManager.registerCorePluginMetadata({ pluginId: "auth" });
+    pluginManager.registerCorePluginMetadata(testPluginMetadata({ pluginId: "auth" }));
 
     // At least one (manual) plugin is required for loadPlugins to proceed
     // past its "no plugins" early-return and actually mount the
     // `/api/:pluginId/*` route.
     const noopPlugin = createBackendPlugin({
-      metadata: { pluginId: "noop" },
+      metadata: testPluginMetadata({ pluginId: "noop" }),
       register: () => {},
     });
     await pluginManager.loadPlugins(app, [noopPlugin], { skipDiscovery: true });

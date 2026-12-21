@@ -5,7 +5,7 @@ import { assertTargetsReadable, listOutcomeInfos } from "./router-outcomes";
 import { healthOutcome, HEALTH_OUTCOME_ID } from "../dispatch/outcome-test-fixtures";
 import { fakeReader, lookupOf, sampleCatalog } from "./fake-target-providers";
 import type { EventOutcomeSpec } from "@checkstack/automation-backend-api";
-import { entityKind } from "@checkstack/common";
+import { entityKind, testPluginMetadata } from "@checkstack/common";
 
 const incidentOpened: EventOutcomeSpec = {
   id: "incident_opened",
@@ -21,8 +21,8 @@ const incidentOpened: EventOutcomeSpec = {
 describe("listOutcomeInfos", () => {
   const registry = () => {
     const outcomes = createOutcomeRegistry();
-    outcomes.register(healthOutcome(), { pluginId: "healthcheck" });
-    outcomes.register(incidentOpened, { pluginId: "incident" });
+    outcomes.register(healthOutcome(), testPluginMetadata({ pluginId: "healthcheck" }));
+    outcomes.register(incidentOpened, testPluginMetadata({ pluginId: "incident" }));
     return outcomes;
   };
 

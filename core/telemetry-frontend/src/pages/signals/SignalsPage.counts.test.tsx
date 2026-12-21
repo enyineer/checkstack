@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
@@ -82,7 +83,7 @@ function registerTabs({
   });
   pluginRegistry.register(
     createFrontendPlugin({
-      metadata: { pluginId: "signals-count-test" },
+      metadata: testPluginMetadata({ pluginId: "signals-count-test" }),
       extensions: tabs,
     }),
   );

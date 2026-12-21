@@ -80,6 +80,11 @@ interface CollectorFailure { message: string; kind?: CollectorFailureKind; stage
 type CollectorFailureKind = "timeout" | "refused" | "unreachable" | "tls" | "protocol" | "config" | "spawn" | "aborted" | (string & {});
 ```
 
+### CollectorInstanceNoun
+```ts
+interface CollectorInstanceNoun { singular: Text; plural: Text; }
+```
+
 ### CollectorRegistry
 ```ts
 interface CollectorRegistry { getCollector(id: string): RegisteredCollector | undefined; getCollectorsForPlugin({ pluginId, }: { pluginId: string; }): RegisteredCollector[]; getCollectors(): RegisteredCollector[]; }
@@ -97,7 +102,7 @@ interface CollectorRunContext { check: { id: string; name: string; intervalSecon
 
 ### CollectorStrategy
 ```ts
-interface CollectorStrategy<TClient extends TransportClient<unknown, unknown>, TConfig = unknown, TResult = Record<string, unknown>, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig> { supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>; requiresCapabilities?: ReadonlyArray<string>; defaultRulesWhenUnruled?: boolean; allowMultiple ...[len=1760 sha1=cd8f0a5c5724]
+interface CollectorStrategy<TClient extends TransportClient<unknown, unknown>, TConfig = unknown, TResult = Record<string, unknown>, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig> { supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>; requiresCapabilities?: ReadonlyArray<string>; defaultRulesWhenUnruled?: boolean; instanceNoun: ...[len=1916 sha1=176b81d38a9e]
 ```
 
 ### ConnectedClient
@@ -167,12 +172,12 @@ interface HealthCheckRunForAggregation<TResultMetadata = Record<string, unknown>
 
 ### HealthCheckStrategy
 ```ts
-interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category?: string; categoryLabel?: Text; setupInstructions?: Text; templates?: ReadonlyArray<StrategyTemplate>; readiness?(): StrategyReadiness | Promise<StrategyReadiness>; result?: Versioned<TResult>; createObservationClient?(observation: unknown): ConnectedClient<TClient>; expectedIntervalSeconds?(config: unknown): number | undefined; loadLastObservation?(args: { configurationId: string; systemId: string; environmentId: string | null; }): Promise<{ observation: unknown; receivedAt: Date; } | undefined>; aggregatedResult: VersionedAggregated<TAggregatedFields>; createClient(params: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; mergeResult(params: HealthCheckMergeResultParams<Record<string, unknown>, TResult>): Record<string, unknown>; }
+interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategory; setupInstructions?: Text; storyLinks?(params: { config: Record<string, unknown>; }): HealthStoryLink[]; templates?: ReadonlyArray<StrategyTemplate>; readiness?(): StrategyReadiness | Promise<StrategyReadiness>; result?: Versioned<TResult>; createObservationClient?(observation: unknown): ConnectedClient<TClient>; expectedIntervalSeconds?(config: unknown): number | undefined; loadLastObservation?(args: { configurationId: string; systemId: string; environmentId: string | null; }): Promise<{ observation: unknown; receivedAt: Date; } | undefined>; aggregatedResult: VersionedAggregated<TAggregatedFields>; createClient(params: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; mergeResult(params: HealthCheckMergeResultParams<Record<string, unknown>, TResult>): Record<string, unknown>; }
 ```
 
 ### HealthCheckStrategyBase
 ```ts
-class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { aggregatedResult: VersionedAggregated<TAggregatedFields>; category?: string | undefined; categoryLabel?: Text | undefined; config: Versioned<TConfig, unknown>; constructor(); createClient({ config, signal, }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; createObservationClient?: ((observation: unkno ...[len=1227 sha1=a59c003c72c3]
+class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { aggregatedResult: VersionedAggregated<TAggregatedFields>; category: StrategyCategory; config: Versioned<TConfig, unknown>; constructor(); createClient({ config, signal, }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; createObservationClient?: ((observation: unknown) => ConnectedClient<TClient>) | undefined; description?: Text | undefined; expectedIntervalSeconds?: ((config: unknown) => number | undefined) | undefined; icon?: PluginIcon | undefined; id: string; label: Text; loadLastObservation?: ((args: { configurationId: string; systemId: string; environmentId: string | null; }) => Promise<{ observation: unknown; receivedAt: Date; } | undefined>) | undefined; mergeResult(params: HealthCheckMergeResultParams<InferAggregatedResult<TAggregatedFields>, TResult>): InferAggregatedResult<TAggregatedFields>; protected connect(params: HealthCheckConnectParams<TConfig>): Promise<ConnectedClient<TClient>>; result?: Versioned<TResult, unknown> | undefined; setupInstructions?: Text | undefined; templates?: readonly StrategyTemplate[] | undefined; transport: TransportPluginRef<TClient> }
 ```
 
 ### HealthCheckStrategyCapabilities
@@ -188,6 +193,11 @@ interface HealthCheckStrategyExtensionPoint { register<S extends HealthCheckStra
 ### HealthCheckTemplateExtensionPoint
 ```ts
 interface HealthCheckTemplateExtensionPoint { registerTemplates(args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; }): { dispose(): void; }; }
+```
+
+### HealthStoryLink
+```ts
+interface HealthStoryLink { namespace: string; kindId: string; resourceType: string; resourceId: string; label: StoredText; role: "primary" | "related"; }
 ```
 
 ### InferAggregatedResult

@@ -150,6 +150,7 @@ describe("voice backend", () => {
 
     const assistant = {
       id: "assistant",
+      displayName: "Assistant",
       isAvailable: async () => true,
       listConnections: async () => [],
       compose: async () => ({ text: "" }),

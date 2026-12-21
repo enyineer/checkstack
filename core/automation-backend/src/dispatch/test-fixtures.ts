@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 /**
  * In-memory test fixtures for the dispatch engine.
  *
@@ -889,7 +890,7 @@ function defaultTestArtifactTypes(): ArtifactTypeRegistry {
   return registry;
 }
 
-export const testPlugin = { pluginId: "test" } as const;
+export const testPlugin = testPluginMetadata({ pluginId: "test" });
 
 /**
  * A no-op action that just records its config and returns success.
@@ -917,7 +918,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
   }> = [];
   const produces = opts?.produces ?? false;
   return {
-    definition: defineAction({
+    definition: defineAction({ category: "Test",
       id: "record",
       label: "Record",
       config: new Versioned({
@@ -946,7 +947,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
  * A failing action — always returns success: false.
  */
 export function makeFailingAction(): DefinedActionOf<{ reason: string }, never> {
-  return defineAction({
+  return defineAction({ category: "Test",
     id: "fail",
     label: "Fail",
     config: new Versioned({

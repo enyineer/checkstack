@@ -39,6 +39,7 @@ export function createHeartbeatTimelineProvider({
 }): TriageTimelineProvider {
   return {
     sourceId: "healthcheck.timeline",
+    title: "Health checks",
     accessRule: healthCheckAccess.status,
     readTimelines: async ({ systemIds, window, environmentId }) => {
       const strips = await reader.read({

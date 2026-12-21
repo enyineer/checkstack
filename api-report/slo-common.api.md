@@ -100,6 +100,16 @@ const SLO_STATUS_CHANGED: Signal<{ systemId: string; objectiveId: string; budget
 const SLO_STATUS_COLUMNS: TableColumn[]
 ```
 
+### SLO_STORY_NAMESPACE
+```ts
+const SLO_STORY_NAMESPACE: "slo"
+```
+
+### SLO_STORY_OBJECTIVE_KIND
+```ts
+const SLO_STORY_OBJECTIVE_KIND: "objective"
+```
+
 ### SLO_SUMMARY_TEMPLATE
 ```ts
 const SLO_SUMMARY_TEMPLATE: "{input.target}% of checks healthy over {input.windowDays} days"

@@ -30,6 +30,22 @@ ruleTester.run("no-raw-id-display", noRawIdDisplay, {
     // The escape hatch component: the id goes in a value prop.
     { code: `const A = () => <IdText value={request.id} />;` },
     { code: `const A = () => <CopyableValue label="Request id" value={requestId} />;` },
+    // Plugin-defined ids: allowlisted with a reason (element attribute or comment).
+    {
+      code: `const A = () => <IdText value={row.collectorId} data-id-display="technical details" />;`,
+    },
+    {
+      code: `const A = () => (\n  // id-display: the raw key is the point of this view\n  <IdText value={row.kindId} />\n);`,
+    },
+    // `split(".")` on a non-id is fine; allowlisted on an id.
+    { code: `const parts = path.split(".");` },
+    {
+      code: `// id-display: parses a stored dotted path, not a name\nconst parts = resourceType.split(".");`,
+    },
+    // A raw id with an `// id-display:` reason is allowlisted.
+    {
+      code: `// id-display: error message for developers\nconst label = \`Renderer \${renderer.id}\`;`,
+    },
     // A fallback to a constant is fine.
     { code: `const label = person.name ?? "Unknown person";` },
     // Both sides are ids: plain id plumbing, not display.
@@ -135,6 +151,64 @@ ruleTester.run("no-raw-id-display", noRawIdDisplay, {
     // Picker options.
     {
       code: `const o = items.map((s) => ({ value: s.id, label: s.id }));`,
+      errors: [{ messageId: "rawId" }],
+    },
+    // A plugin-defined id used as the label of an IdText / CopyableValue.
+    {
+      code: `const A = () => <IdText value={row.collectorId} />;`,
+      errors: [{ messageId: "definitionIdLabel" }],
+    },
+    {
+      code: `const A = () => <IdText value={template.ownerPluginId} />;`,
+      errors: [{ messageId: "definitionIdLabel" }],
+    },
+    {
+      code: `const A = () => <CopyableValue value={step.actionId} />;`,
+      errors: [{ messageId: "definitionIdLabel" }],
+    },
+    // An empty reason does not allowlist.
+    {
+      code: `const A = () => <IdText value={row.kindId} data-id-display="" />;`,
+      errors: [{ messageId: "definitionIdLabel" }],
+    },
+    // A noun guessed from a plugin-defined id.
+    {
+      code: `const noun = resourceType.split(".").at(-1);`,
+      errors: [{ messageId: "splitDefinitionId" }],
+    },
+    {
+      code: `const [pluginId] = qualifiedId.split(".");`,
+      errors: [{ messageId: "splitDefinitionId" }],
+    },
+    // `label ?? <x>Id` fallbacks.
+    {
+      code: `const label = verdict.label ?? strategyId;`,
+      errors: [{ messageId: "idFallback" }],
+    },
+  ],
+});
+
+// Pure `*.logic.ts` view-model code: only plugin-DEFINED ids are flagged.
+ruleTester.run("no-raw-id-display (definitionOnly)", noRawIdDisplay, {
+  valid: [
+    // A record id is a component concern, not flagged in logic code.
+    { code: `const label = person.name ?? person.userId;`, options: [{ definitionOnly: true }] },
+    { code: "const text = `Team ${teamId}`;", options: [{ definitionOnly: true }] },
+    // Allowlisted with a reason.
+    {
+      code: `// id-display: the id is the point\nconst label = verdict.label ?? strategyId;`,
+      options: [{ definitionOnly: true }],
+    },
+  ],
+  invalid: [
+    {
+      code: `const label = verdict.label ?? strategyId;`,
+      options: [{ definitionOnly: true }],
+      errors: [{ messageId: "idFallback" }],
+    },
+    {
+      code: `const label = { title: row.collectorId };`,
+      options: [{ definitionOnly: true }],
       errors: [{ messageId: "rawId" }],
     },
   ],

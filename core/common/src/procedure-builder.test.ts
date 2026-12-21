@@ -6,7 +6,7 @@ import { proc, resolveOperationType } from "./procedure-builder";
 
 const rule = defineAccessRule(
   { pluginId: "demo" },
-  { resource: "thing", level: "manage", description: "Manage things" },
+  { label: "Thing", resource: "thing", level: "manage", description: "Manage things" },
 );
 
 type OperationOf<T> = T extends {

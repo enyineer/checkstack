@@ -21,7 +21,7 @@ export const scriptPackagesAccess = {
    * and for editor IntelliSense + runtime reconcilers the desired manifest,
    * blob download and package `.d.ts`.
    */
-  read: defineAccessRule(pluginMetadata, { resource: "script-packages", level: "read", description: "Read installed script packages, manifest, and types" }),
+  read: defineAccessRule(pluginMetadata, { resource: "script-packages", label: "Script package", level: "read", description: "Read installed script packages, manifest, and types" }),
 
   /**
    * Management access: edit the allowlist, registry config,
@@ -29,7 +29,7 @@ export const scriptPackagesAccess = {
    * permission because installing packages can execute code at install
    * time.
    */
-  manage: defineAccessRule(pluginMetadata, { resource: "script-packages", level: "manage", description: "Manage script packages (allowlist, registry, installs)" }),
+  manage: defineAccessRule(pluginMetadata, { resource: "script-packages", label: "Script package", level: "manage", description: "Manage script packages (allowlist, registry, installs)" }),
 };
 
 /**
@@ -54,5 +54,5 @@ export const scriptSandboxAccess = {
    * View AND edit the global script-sandbox policy. Admin-only; not granted to
    * regular authenticated users by default.
    */
-  manage: defineAccessRule(pluginMetadata, { resource: "script-sandbox", level: "manage", description: "View and edit the global script-sandbox policy (resource caps, filesystem, network egress, privilege)" }),
+  manage: defineAccessRule(pluginMetadata, { resource: "script-sandbox", label: "Script sandbox", level: "manage", description: "View and edit the global script-sandbox policy (resource caps, filesystem, network egress, privilege)" }),
 };

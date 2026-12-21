@@ -7,8 +7,7 @@ import {
   filterIdsByReadScope,
   type ObjectAccessAction,
   type ObjectTuple,
-  type ReadScope,
-} from "@checkstack/common";
+  type ReadScope, testPluginMetadata } from "@checkstack/common";
 import { createRouter } from "./router";
 
 /**
@@ -345,7 +344,7 @@ function caller({
   rules?: string[];
 }) {
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "incident" },
+    pluginMetadata: testPluginMetadata({ pluginId: "incident" }),
     user: { type: "user", id: userId, accessRules: rules },
   });
   return { ...base, auth: fakeAuth(world) as unknown as RpcContext["auth"] };

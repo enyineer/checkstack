@@ -17,7 +17,7 @@
       "ProblemMuteSource": "interface",
       "ProblemMuteSourceExtensionPoint": "interface",
       "ProblemNotifyContext": "interface",
-      "ProblemReportInput": "interface",
+      "ProblemReportInput": "type",
       "ProblemReportResult": "interface",
       "ProblemSnapshot": "interface",
       "deferProblemKind": "function",

@@ -9,7 +9,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ## Listings
 
-- [Frontend slots](/checkstack/developer-guide/reference/extension-catalog/all-slots/): 71 definitions, one line each.
+- [Frontend slots](/checkstack/developer-guide/reference/extension-catalog/all-slots/): 72 definitions, one line each.
 - [Backend extension points](/checkstack/developer-guide/reference/extension-catalog/all-extension-points/): 67 definitions, one line each.
 
 ## Plugins
@@ -39,7 +39,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - [notification-backend-api](/checkstack/developer-guide/reference/extension-catalog/notification-backend-api/): 0 slots, 5 extension points
 - [oncall-backend-api](/checkstack/developer-guide/reference/extension-catalog/oncall-backend-api/): 0 slots, 2 extension points
 - [outbound-proxy-backend-api](/checkstack/developer-guide/reference/extension-catalog/outbound-proxy-backend-api/): 0 slots, 1 extension point
-- [problems](/checkstack/developer-guide/reference/extension-catalog/problems/): 2 slots, 0 extension points
+- [problems](/checkstack/developer-guide/reference/extension-catalog/problems/): 3 slots, 0 extension points
 - [problems-backend-api](/checkstack/developer-guide/reference/extension-catalog/problems-backend-api/): 0 slots, 3 extension points
 - [satellite-backend-api](/checkstack/developer-guide/reference/extension-catalog/satellite-backend-api/): 0 slots, 1 extension point
 - [secrets-backend-api](/checkstack/developer-guide/reference/extension-catalog/secrets-backend-api/): 0 slots, 2 extension points

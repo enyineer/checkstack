@@ -19,7 +19,9 @@ export const queueLagEvidence = defineProblemEvidenceRenderer({
           value:
             evidence.lagSeverity === "none"
               ? "Below warning"
-              : evidence.lagSeverity,
+              : evidence.lagSeverity === "critical"
+                ? "Critical"
+                : "Warning",
         },
         { label: "Warning at", value: evidence.warningThreshold },
         { label: "Critical at", value: evidence.criticalThreshold },

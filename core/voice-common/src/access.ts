@@ -26,7 +26,7 @@ export const voiceCallFlowResource = defineResource(
  * instance-wide decision, not a team's.
  */
 export const voiceProviderManageRule = defineAccessRule(pluginMetadata, {
-  resource: "provider",
+  resource: "provider", label: "Voice provider",
   level: "manage",
   description: "Choose the voice provider and manage its credentials",
 });

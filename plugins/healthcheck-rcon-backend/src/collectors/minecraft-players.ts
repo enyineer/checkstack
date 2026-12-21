@@ -95,8 +95,8 @@ export type MinecraftPlayersAggregatedResult = InferAggregatedResult<
 export const minecraftPlayersResultContract = defineCollectorResult({
   schema: minecraftPlayersResultSchema,
   assertable: {
-    onlinePlayers: { label: "Online players", kind: "number" },
-    maxPlayers: { label: "Max players", kind: "number" },
+    onlinePlayers: { label: "Online players", symptom: "has an unexpected number of players online", kind: "number" },
+    maxPlayers: { label: "Max players", symptom: "has an unexpected player limit", kind: "number" },
   },
 });
 
@@ -115,6 +115,7 @@ export class MinecraftPlayersCollector implements CollectorStrategy<
 > {
   id = "minecraft-players";
   label = "Minecraft players";
+  instanceNoun = { singular: "player list", plural: "player lists" };
   description =
     "Get player count and list from Minecraft server via RCON list command";
 

@@ -119,11 +119,11 @@ export type MessageAggregatedResult = InferAggregatedResult<typeof messageAggreg
 export const messageResultContract = defineCollectorResult({
   schema: messageResultSchema,
   assertable: {
-    received: { label: "Message received", kind: "boolean" },
-    message: { label: "Message", kind: "string" },
-    messageBytes: { label: "Message size", kind: "bytes", unit: "bytes" },
-    firstMessageMs: { label: "Time to first message", kind: "duration", unit: "ms" },
-    closeCode: { label: "Close code", kind: "number" },
+    received: { label: "Message received", symptom: "received no message", kind: "boolean" },
+    message: { label: "Message", symptom: "received an unexpected message", kind: "string" },
+    messageBytes: { label: "Message size", symptom: "received an unexpected message size", kind: "bytes", unit: "bytes" },
+    firstMessageMs: { label: "Time to first message", symptom: "took too long to receive the first message", kind: "duration", unit: "ms" },
+    closeCode: { label: "Close code", symptom: "closed with an unexpected code", kind: "number" },
   },
   defaults: [{ field: "received", operator: "isTrue" }],
 });
@@ -142,6 +142,7 @@ export class MessageCollector implements CollectorStrategy<
 > {
   id = "message";
   label = "WebSocket message";
+  instanceNoun = { singular: "message", plural: "messages" };
   description = "Send a message (optional) and check the first message that comes back";
   supportedPlugins = [webSocketTransportPlugin];
   allowMultiple = true;

@@ -18,8 +18,7 @@ import {
   fixtureScopeOf,
   fixtureSystemType,
   leakMatrixCallers,
-  type FixtureCaller,
-} from "@checkstack/problems-common/testing";
+  type FixtureCaller, fixtureStory, fixtureCondition } from "@checkstack/problems-common/testing";
 import * as schema from "./schema";
 import { createProblemsRegistry } from "./registry";
 import { createProblemsService } from "./service";
@@ -132,7 +131,7 @@ describe.skipIf(!isIntegrationEnabled())("problems Home reads (Postgres)", () =>
   }) =>
     env.health.report({
       key: { systemId, environmentId: null },
-      condition,
+      ...fixtureCondition(condition),
       severity,
       title: `Checkout failing on ${systemId}`,
       evidence: { failingChecks: condition === "bad" ? ["http"] : [] },
@@ -240,6 +239,7 @@ describe.skipIf(!isIntegrationEnabled())("problems Home reads (Postgres)", () =>
       await env.satellite.report({
         key: { satelliteId: "sat-1" },
         condition: "bad",
+        story: fixtureStory(),
         severity: "error",
         title: "Satellite sat-1 disconnected",
         evidence: { lastSeenAt: "x" },

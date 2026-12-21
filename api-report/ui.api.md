@@ -545,6 +545,26 @@ function DateTimeText({ value, mode, className, }: DateTimeTextProps): React.Rea
 interface DateTimeTextProps { value: DateInput | null | undefined; mode?: "relative" | "datetime" | "date"; className?: string; }
 ```
 
+### DefinitionLabel
+```ts
+interface DefinitionLabel { loading: boolean; label: string; known: boolean; }
+```
+
+### DefinitionName
+```ts
+const DefinitionName: React.FC<DefinitionNameProps>
+```
+
+### DefinitionNameInput
+```ts
+interface DefinitionNameInput { id: string; saved?: Text | StoredText | null; }
+```
+
+### DefinitionNameProps
+```ts
+interface DefinitionNameProps { namespace: string; id: string; saved?: Text | StoredText | null; className?: string; }
+```
+
 ### DeltaDirection
 ```ts
 type DeltaDirection = "up" | "down" | "flat";
@@ -4148,6 +4168,16 @@ function useDataTableFilters({ facetIds, paramPrefix, debounceMs, }: { facetIds:
 ### useDebouncedValue
 ```ts
 function useDebouncedValue<T>(value: T, delayMs: number): T
+```
+
+### useDefinitionName
+```ts
+function useDefinitionName({ namespace, id, saved, }: { namespace: string; id: string; saved?: Text | StoredText | null; }): DefinitionLabel
+```
+
+### useDefinitionNames
+```ts
+function useDefinitionNames({ namespace, items, }: { namespace: string; items: DefinitionNameInput[]; }): DefinitionLabel[]
 ```
 
 ### useDensity

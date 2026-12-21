@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
@@ -21,7 +22,7 @@ function build({ success, announce }: { success: boolean; announce: () => Promis
     { onSuppressionChanged },
   );
   const context = createMockRpcContext({
-    pluginMetadata: { pluginId: "anomaly" },
+    pluginMetadata: testPluginMetadata({ pluginId: "anomaly" }),
     user: { type: "service", pluginId: "test" },
   });
   return { router, context, onSuppressionChanged };

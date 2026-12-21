@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { defineAccessRule } from "./access-utils";
 import {
@@ -11,7 +12,7 @@ import {
 } from "./capabilities";
 
 const rule = ({ pluginId, resource, level }: { pluginId: string; resource: string; level: "read" | "operate" | "manage" }) =>
-  defineAccessRule({ pluginId: pluginId }, { resource: resource, level: level, description: "x" });
+  defineAccessRule({ pluginId: pluginId }, { label: "Test", resource: resource, level: level, description: "x" });
 
 const catalog = defineCapabilities(
   { pluginId: "catalog", title: "Catalog" },
@@ -170,7 +171,7 @@ describe("validateCapabilityRegistry", () => {
 
   test("a plugin without a display title is reported with a fix", () => {
     const untitled = defineCapabilities(
-      { pluginId: "raw" },
+      { pluginId: "raw", title: "" },
       { a: { title: "A", description: "A", level: "view", rules: [] } },
     );
     const issues = validateCapabilityRegistry({ capabilities: [untitled.a] });

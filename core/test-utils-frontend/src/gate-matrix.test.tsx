@@ -9,8 +9,7 @@ import {
   defineResource,
   IaNodes,
   proc,
-  type PluginMetadata,
-} from "@checkstack/common";
+  type PluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { z } from "zod";
 import {
   buildGateMatrix,
@@ -20,7 +19,7 @@ import {
   personasOfRoute,
 } from "./gate-matrix";
 
-const pluginMetadata: PluginMetadata = { pluginId: "widgets" };
+const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
 const widget = defineResource(pluginMetadata, "widget", {
   label: "Widget",
   levels: {
@@ -28,12 +27,12 @@ const widget = defineResource(pluginMetadata, "widget", {
     manage: { description: "Edit widgets" },
   },
 });
-const adminRule = defineAccessRule(pluginMetadata, {
+const adminRule = defineAccessRule(pluginMetadata, { label: "Admin",
   resource: "admin",
   level: "manage",
   description: "Administer widgets",
 });
-const publicRule = defineAccessRule(pluginMetadata, {
+const publicRule = defineAccessRule(pluginMetadata, { label: "Board",
   resource: "board",
   level: "read",
   description: "See the public board",

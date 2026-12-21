@@ -52,7 +52,7 @@ interface AccessModeDescriptor<K extends InstanceAccessMode> { by: K; describe(c
 
 ### AccessRule
 ```ts
-interface AccessRule { readonly id: string; readonly resource: string; readonly resourceLabel?: string; readonly resourceLabelPlural?: string; readonly pluginId: string; readonly qualifiedId: string; readonly level: AccessLevel; readonly description: string; readonly isPublic?: boolean; readonly teamScopable?: true; }
+interface AccessRule { readonly id: string; readonly resource: string; readonly resourceLabel: string; readonly resourceLabelPlural?: string; readonly pluginId: string; readonly qualifiedId: string; readonly level: AccessLevel; readonly description: string; readonly isPublic?: boolean; readonly teamScopable?: true; }
 ```
 
 ### Actor
@@ -130,6 +130,11 @@ interface AiWriteTool extends AiExposedToolBase { effect: "mutate" | "destructiv
 type AnomalySensitivityMultiplier = (typeof ANOMALY_SENSITIVITY_MULTIPLIERS)[number];
 ```
 
+### AnyText
+```ts
+type AnyText = Text | StoredText;
+```
+
 ### ApiProtocolPrefix
 ```ts
 type ApiProtocolPrefix = "/api" | "/rest";
@@ -152,7 +157,7 @@ interface AssertMigrationChainOptions { version: number; migrations: readonly Pi
 
 ### AssertableField
 ```ts
-interface AssertableField<K extends AssertableKind = AssertableKind> { label: string; kind: K; unit?: string; description?: string; enumLabels?: Record<string, string>; }
+interface AssertableField<K extends AssertableKind = AssertableKind> { label: string; symptom: string; kind: K; unit?: string; description?: string; enumLabels?: Record<string, string>; }
 ```
 
 ### AssertableFieldDto
@@ -162,7 +167,7 @@ type AssertableFieldDto = z.infer<typeof AssertableFieldDtoSchema>;
 
 ### AssertableFieldDtoSchema
 ```ts
-const AssertableFieldDtoSchema: z.ZodObject<{ field: z.ZodString; label: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; duration: "duration"; bytes: "bytes"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; enumLabels: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
+const AssertableFieldDtoSchema: z.ZodObject<{ field: z.ZodString; label: z.ZodString; symptom: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; duration: "duration"; bytes: "bytes"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; enumLabels: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
 ```
 
 ### AssertableFieldOf
@@ -417,7 +422,7 @@ interface CollectorResultContractDto { assertable: AssertableFieldDto[]; viewer?
 
 ### CollectorResultContractDtoSchema
 ```ts
-const CollectorResultContractDtoSchema: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ field: z.ZodString; label: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; duration: "duration"; bytes: "bytes"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; enumLabels: z.Zo ...[len=3227 sha1=eb4167b88588]
+const CollectorResultContractDtoSchema: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ field: z.ZodString; label: z.ZodString; symptom: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; duration: "duration"; bytes: "bytes"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodStr ...[len=3249 sha1=fd8f9ccfefcf]
 ```
 
 ### ConfigMeta
@@ -1236,9 +1241,14 @@ type PluginCheckstackBlock = z.infer<typeof pluginCheckstackBlockSchema>;
 type PluginIcon = IconName | SvgIcon | UrlIcon;
 ```
 
+### PluginIdentity
+```ts
+type PluginIdentity = Pick<PluginMetadata, "pluginId" | "previousPluginIds">;
+```
+
 ### PluginMetadata
 ```ts
-interface PluginMetadata { pluginId: string; title?: string; readonly firstParty?: boolean; previousPluginIds?: string[]; apiVersion?: number; }
+interface PluginMetadata { pluginId: string; title: string; readonly firstParty?: boolean; previousPluginIds?: string[]; apiVersion?: number; }
 ```
 
 ### PluginPackageType
@@ -1568,7 +1578,7 @@ type ResultEnvelope = z.infer<typeof ResultEnvelopeSchema>;
 
 ### ResultEnvelopeSchema
 ```ts
-const ResultEnvelopeSchema: z.ZodObject<{ verdict: z.ZodEnum<{ failed: "failed"; error: "error"; degraded: "degraded"; passed: "passed"; transportFailure: "transportFailure"; }>; summary: z.ZodString; durationMs: z.ZodOptional<z.ZodNumber>; at: z.ZodOptional<z.ZodString>; location: z.ZodOptional<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; label: z.ZodString; }, z.core.$strip>>; environment: z.Zo ...[len=4821 sha1=28808e0429e8]
+const ResultEnvelopeSchema: z.ZodObject<{ verdict: z.ZodEnum<{ failed: "failed"; error: "error"; degraded: "degraded"; passed: "passed"; transportFailure: "transportFailure"; }>; summary: z.ZodString; durationMs: z.ZodOptional<z.ZodNumber>; at: z.ZodOptional<z.ZodString>; location: z.ZodOptional<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; label: z.ZodString; }, z.core.$strip>>; environment: z.Zo ...[len=4843 sha1=c6383f49cbb6]
 ```
 
 ### ResultGroupOutcome
@@ -1966,6 +1976,16 @@ type StatusKind = z.infer<typeof statusKindSchema>;
 type StatusOrNeutral = StatusKind | NeutralStatus;
 ```
 
+### StoredText
+```ts
+type StoredText = z.infer<typeof StoredTextSchema>;
+```
+
+### StoredTextSchema
+```ts
+const StoredTextSchema: z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>
+```
+
 ### SvgIcon
 ```ts
 interface SvgIcon { svg: string; }
@@ -2351,6 +2371,11 @@ function configString(meta: PlainConfigMeta): z.ZodString
 const connectionTestResultSchema: z.ZodObject<{ ok: z.ZodBoolean; message: z.ZodString; details: z.ZodOptional<z.ZodString>; durationMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
+### corePluginMetadata
+```ts
+const corePluginMetadata: PluginMetadata
+```
+
 ### countLabel
 ```ts
 function countLabel({ count, singular, plural, }: { count: number; singular: string; plural?: string; }): string
@@ -2378,7 +2403,7 @@ function declareClientApiVersion({ pluginId, version, }: { pluginId: string; ver
 
 ### defineAccessRule
 ```ts
-function defineAccessRule(pluginMetadata: Pick<PluginMetadata, "pluginId">, { resource, level, description, isPublic, label, labelPlural, }: { resource: string; level: AccessLevel; description: Text; isPublic?: boolean; label?: Text; labelPlural?: Text; }): AccessRule
+function defineAccessRule(pluginMetadata: Pick<PluginMetadata, "pluginId">, { resource, level, description, isPublic, label, labelPlural, }: { resource: string; level: AccessLevel; description: Text; isPublic?: boolean; label: Text; labelPlural?: Text; }): AccessRule
 ```
 
 ### defineAiToolRef
@@ -2604,6 +2629,11 @@ const filesystemPolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ off: 
 ### fillRoutePath
 ```ts
 function fillRoutePath({ path, params, }: { path: string; params?: Record<string, string>; }): string
+```
+
+### fillTextParams
+```ts
+function fillTextParams({ template, params, }: { template: string; params?: Record<string, string | number>; }): string
 ```
 
 ### filterIdsByReadScope
@@ -2939,6 +2969,11 @@ function isSettingsPageDescriptor(value: unknown): value is SettingsPageDescript
 ### isStoredSecretMarker
 ```ts
 function isStoredSecretMarker(value: unknown): value is string
+```
+
+### isStoredText
+```ts
+function isStoredText(value: unknown): value is StoredText
 ```
 
 ### isTeamRole
@@ -3316,6 +3351,11 @@ function requireDurationLiteral(literal: string): number
 function resolveAiToolPlaceholders({ text, resolve, }: { text: string; resolve: (name: string) => string | undefined; }): { text: string; unresolved: string[]; }
 ```
 
+### resolveAnyText
+```ts
+function resolveAnyText(text: AnyText): string
+```
+
 ### resolveApiVersion
 ```ts
 function resolveApiVersion({ metadata, }: { metadata: Pick<PluginMetadata, "apiVersion">; }): number
@@ -3365,6 +3405,11 @@ function resolveRoute<TParams extends string>(route: RouteDefinition<TParams>, p
 ### resolveSettingsPath
 ```ts
 function resolveSettingsPath({ page, section, subRoute, field, }: { page: Pick<SettingsPageDescriptor, "id">; section?: string; subRoute?: { path: string; params?: Record<string, string>; }; field?: string; }): string
+```
+
+### resolveStoredText
+```ts
+function resolveStoredText(text: StoredText): string
 ```
 
 ### resolveText
@@ -3562,6 +3607,11 @@ function teamRoleSatisfies({ role, action, }: { role: string; action: ObjectAcce
 function teamRolesSatisfying({ action, }: { action: ObjectAccessAction; }): readonly TeamRole[]
 ```
 
+### testPluginMetadata
+```ts
+function testPluginMetadata<T extends { pluginId: string; } & Partial<PluginMetadata>>(metadata: T): T & { title: string; }
+```
+
 ### toConnectionTestResult
 ```ts
 function toConnectionTestResult({ outcome, durationMs, }: { outcome: ConnectionTestOutcome; durationMs?: number; }): ConnectionTestResult
@@ -3585,6 +3635,11 @@ function toRecord<T extends object>(value: T): Record<string, unknown>
 ### toRegistryMetaDto
 ```ts
 function toRegistryMetaDto({ definition, id, }: { definition: MetaSource; id?: string; }): RegistryMetaDto
+```
+
+### toStoredText
+```ts
+function toStoredText({ ref, params, }: { ref: MessageRef; params?: Record<string, string | number>; }): StoredText
 ```
 
 ### transportStageSteps

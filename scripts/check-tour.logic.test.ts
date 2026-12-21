@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "../core/common/src/plugin-metadata.ts";
 import { describe, expect, it } from "bun:test";
 import {
   createRoutes,
@@ -22,7 +23,7 @@ import { anchorRevealProblem, auditTour, extractSourceAnchors } from "./check-to
 import { z } from "zod";
 import { proc } from "../core/common/src/index.ts";
 
-const metadata = definePluginMetadata({ pluginId: "demo" });
+const metadata = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
 const routes = createRoutes("demo", {
   list: {
     path: "/",
@@ -42,7 +43,7 @@ const routes = createRoutes("demo", {
   },
 }, { mount: "/demo" });
 
-const thingRead = defineAccessRule(metadata, {
+const thingRead = defineAccessRule(metadata, { label: "Thing",
   resource: "thing",
   level: "read",
   description: "r",
@@ -177,7 +178,7 @@ describe("auditTour", () => {
 });
 
 describe("auditTour: contributed steps", () => {
-  const platform = definePluginMetadata({ pluginId: "tips" });
+  const platform = definePluginMetadata(testPluginMetadata({ pluginId: "tips" }));
   const base = defineContributedTourChapter({
     plugin: platform,
     key: "first-steps",

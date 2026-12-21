@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { entityKind } from "@checkstack/common";
+import { entityKind, testPluginMetadata } from "@checkstack/common";
 import {
   closeArtifactsForChange,
   lifecycleTypesByKind,
@@ -28,7 +28,7 @@ function registered(
   const registry = createArtifactTypeRegistry();
   registry.register(
     defineArtifactType({ id, label: qualifiedId, schema: z.object({ incidentId: z.string() }) }),
-    { pluginId },
+    testPluginMetadata({ pluginId }),
   );
   const type = registry.getArtifactType(qualifiedId)!;
   return lifecycle ? { ...type, lifecycle } : type;

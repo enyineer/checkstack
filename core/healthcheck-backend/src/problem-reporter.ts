@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { CollectorRegistry, HealthCheckRegistry } from "@checkstack/healthcheck-backend-api";
 import type { ProblemKindHandle } from "@checkstack/problems-backend-api";
 import {
   collectorErrorOf,
@@ -16,6 +17,8 @@ import {
 import * as schema from "./schema";
 import { healthCheckConfigurations, systemHealthChecks } from "./schema";
 import { summarizeRunFailure } from "./run-failure-summary";
+import { envelopeCollectorsFor } from "./run-explanation";
+import { buildHealthProblemStory, collectContributedLinks } from "./problem-story";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Health-check problems
@@ -231,6 +234,9 @@ export async function reportHealthCheckProblem({
   latencyMs,
   sourceLabel,
   result,
+  collectorRegistry,
+  strategyRegistry,
+  runId,
 }: {
   db: SafeDatabase<typeof schema>;
   logger: Logger;
@@ -247,6 +253,12 @@ export async function reportHealthCheckProblem({
   latencyMs?: number;
   sourceLabel?: string;
   result?: Record<string, unknown>;
+  /** Names the check's items for the story (`describeInstance`); without it every item reads "Unknown check item". */
+  collectorRegistry?: Pick<CollectorRegistry, "getCollector">;
+  /** Reads the check's strategy for its story links (`storyLinks`); without it none are added. */
+  strategyRegistry?: Pick<HealthCheckRegistry, "getStrategy">;
+  /** The stored run this report is about, when it stored one (links "Open this run"). */
+  runId?: string;
 }): Promise<void> {
   if (!handle || checkStatus === undefined || checkStatus === "unknown") return;
   try {
@@ -257,6 +269,9 @@ export async function reportHealthCheckProblem({
       .select({
         intervalSeconds: healthCheckConfigurations.intervalSeconds,
         recoverySeconds: systemHealthChecks.recoverySeconds,
+        collectors: healthCheckConfigurations.collectors,
+        strategyId: healthCheckConfigurations.strategyId,
+        strategyConfig: healthCheckConfigurations.config,
       })
       .from(systemHealthChecks)
       .innerJoin(
@@ -281,9 +296,8 @@ export async function reportHealthCheckProblem({
       sourceLabel,
       result,
     });
-    await handle.report({
+    const report = {
       key,
-      condition: plan === "bad" ? "bad" : "clear",
       severity:
         checkStatus === "healthy" ? "info" : healthProblemSeverity({ status: checkStatus }),
       title: `${checkName} failing on ${environmentName ? `${systemName} (${environmentName})` : systemName}`,
@@ -301,7 +315,39 @@ export async function reportHealthCheckProblem({
             }),
           }
         : {}),
-    });
+    } as const;
+    // A clear keeps the story of the last bad report; the platform freezes it at close.
+    await handle.report(
+      plan === "bad"
+        ? {
+            ...report,
+            condition: "bad",
+            story: buildHealthProblemStory({
+              checkName,
+              configurationId: key.configurationId,
+              systemId: key.systemId,
+              ...(runId ? { runId } : {}),
+              run: result,
+              collectors: collectorRegistry
+                ? await envelopeCollectorsFor({
+                    entries: assignment?.collectors ?? [],
+                    result,
+                    collectorRegistry,
+                  })
+                : [],
+              contributedLinks:
+                assignment && collectorRegistry
+                  ? collectContributedLinks({
+                      strategy: strategyRegistry?.getStrategy(assignment.strategyId),
+                      strategyConfig: assignment.strategyConfig,
+                      entries: assignment.collectors ?? [],
+                      collectorRegistry,
+                    })
+                  : [],
+            }),
+          }
+        : { ...report, condition: "clear" },
+    );
   } catch (error) {
     logger.warn(
       `Failed to report the problem of check ${key.configurationId} on ${key.systemId}` +

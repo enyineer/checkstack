@@ -109,10 +109,8 @@ export abstract class HealthCheckStrategyBase<
   abstract label: Text;
   declare description?: Text;
   declare icon?: LucideIconName;
-  /** Open category id for UI grouping in the picker (see below) */
-  declare category?: string;
-  /** Label of `category` when it is not a well-known id */
-  declare categoryLabel?: Text;
+  /** Category for UI grouping in the picker (REQUIRED, see below) */
+  abstract category: StrategyCategory;
   /** Optional Markdown operator setup guide shown above the config fields. */
   declare setupInstructions?: Text;
   declare templates?: ReadonlyArray<StrategyTemplate>;
@@ -149,7 +147,7 @@ export abstract class HealthCheckStrategyBase<
 
 ### Category, metadata and capabilities
 
-`category` is an open string id that groups the strategy in the picker. The well-known ids live in `StrategyCategory` of `@checkstack/healthcheck-common` (`networking`, `database`, ...) and carry a label and an order owned by the health-check plugin. Any other id is allowed: set `categoryLabel` (a `Text`) to name it, otherwise the label is derived from the id. The strategy DTO carries `category`, `categoryLabel` and `categoryOrder`; there is no closed enum. `setupInstructions` is a `Text` too, so it can be localized.
+`category` is required and groups the strategy in the picker. It is one of the well-known ids in `StrategyCategory` of `@checkstack/healthcheck-common` (`networking`, `database`, ..., `other`); the health-check plugin owns each category's label and order, so a strategy never supplies one. The strategy DTO carries `category`, `categoryLabel` and `categoryOrder`, all derived by the platform. `setupInstructions` is a `Text` too, so it can be localized.
 
 A strategy is a `RegistryDefinition`, so it inherits the shared metadata (`docsUrl`, `order`, `deprecated`, `stability`, `since`, `keywords`, `capabilities`) and that metadata travels on the DTOs. A deprecated strategy is hidden from the new-check picker, while stored checks of that kind keep working. `capabilities` is typed for strategies:
 

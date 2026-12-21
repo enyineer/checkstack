@@ -25,6 +25,16 @@ const CATALOG_CONFIGURE_PARAM: "configure"
 const CATALOG_CREATED_PARAM: "created"
 ```
 
+### CATALOG_STORY_NAMESPACE
+```ts
+const CATALOG_STORY_NAMESPACE: "catalog"
+```
+
+### CATALOG_STORY_SYSTEM_KIND
+```ts
+const CATALOG_STORY_SYSTEM_KIND: "system"
+```
+
 ### CatalogAccessAuth
 ```ts
 interface CatalogAccessAuth { getAnonymousAccessRules(): Promise<string[]>; listAccessibleObjectIds(params: { userId: string; userType: "user" | "application"; objectType: string; objectIds: string[]; action: "read" | "operate" | "manage"; hasGlobalAccess: boolean; }): Promise<string[]>; filterPublicObjectIds(params: { objectType: string; objectIds: string[]; }): Promise<string[]>; }
@@ -618,6 +628,11 @@ const catalogRoutes: PluginRoutes<{ readonly home: RouteDefinition<never>; reado
 ### catalogSystemResource
 ```ts
 const catalogSystemResource: ResourceDefinition<{ readonly read: { readonly description: "View systems in catalog"; }; readonly manage: { readonly description: "Create, update, and delete systems"; }; }>
+```
+
+### catalogSystemStoryLink
+```ts
+function catalogSystemStoryLink({ systemId, role, label, }: { systemId: string; role?: "subject" | "primary" | "related"; label?: StoredText; }): { namespace: string; kindId: string; label: StoredText; resourceType: string; resourceId: string; role: "subject" | "primary" | "related"; }
 ```
 
 ### catalogSystemTarget

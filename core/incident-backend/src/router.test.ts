@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { type RpcContext } from "@checkstack/backend-api";
@@ -260,7 +261,7 @@ function buildRouter() {
 /** Team-scoped context: no global rule; only `granted` ids are grant-covered. */
 function teamScopedContext(granted: string[]): RpcContext {
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "incident" },
+    pluginMetadata: testPluginMetadata({ pluginId: "incident" }),
     user: { type: "user", id: "u1", accessRules: [] },
   });
   return {
@@ -823,7 +824,7 @@ describe("incident router resolveIncidentRefs", () => {
 /** Global reader: holds incident.incident.read; `visible` are the non-private ids. */
 function globalReaderContext(visible: string[]): RpcContext {
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "incident" },
+    pluginMetadata: testPluginMetadata({ pluginId: "incident" }),
     user: { type: "user", id: "u1", accessRules: ["incident.incident.read"] },
   });
   return {

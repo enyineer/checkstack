@@ -101,12 +101,12 @@ export type SessionAggregatedResult = InferAggregatedResult<typeof sessionAggreg
 export const sessionResultContract = defineCollectorResult({
   schema: sessionResultSchema,
   assertable: {
-    accepted: { label: "Connection accepted", kind: "boolean" },
-    refusalCode: { label: "Refusal code", kind: "number" },
-    refusalMessage: { label: "Refusal", kind: "string" },
-    credentialsSent: { label: "Credentials sent", kind: "boolean" },
-    credentialsSkippedReason: { label: "Why nothing was sent", kind: "string" },
-    connectMs: { label: "Connect time", kind: "duration", unit: "ms" },
+    accepted: { label: "Connection accepted", symptom: "was refused by the broker", kind: "boolean" },
+    refusalCode: { label: "Refusal code", symptom: "was refused", kind: "number" },
+    refusalMessage: { label: "Refusal", symptom: "was refused", kind: "string" },
+    credentialsSent: { label: "Credentials sent", symptom: "did not send credentials", kind: "boolean" },
+    credentialsSkippedReason: { label: "Why nothing was sent", symptom: "skipped sending credentials", kind: "string" },
+    connectMs: { label: "Connect time", symptom: "took too long to connect", kind: "duration", unit: "ms" },
     ...tlsSessionAssertable,
   },
   defaults: [{ field: "accepted", operator: "isTrue" }],
@@ -126,6 +126,7 @@ export class SessionCollector implements CollectorStrategy<
 > {
   id = "session";
   label = "MQTT connection";
+  instanceNoun = { singular: "connection", plural: "connections" };
   description = "Broker connection, sign-in and TLS";
   supportedPlugins = [mqttTransportPlugin];
   allowMultiple = false;

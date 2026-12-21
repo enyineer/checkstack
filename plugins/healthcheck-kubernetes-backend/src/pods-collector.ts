@@ -179,18 +179,18 @@ const EMPTY_PODS: PodsResult = {
 export const podsResultContract = defineCollectorResult({
   schema: podsResultSchema,
   assertable: {
-    podCount: { label: "Pods", kind: "number" },
-    readyCount: { label: "Ready pods", kind: "number" },
-    notReadyCount: { label: "Not ready pods", kind: "number" },
-    notReadyPods: { label: "Not ready pod names", kind: "list" },
-    pendingCount: { label: "Pending pods", kind: "number" },
-    failedCount: { label: "Failed pods", kind: "number" },
-    totalRestarts: { label: "Total restarts", kind: "number" },
-    maxRestarts: { label: "Most restarts of one pod", kind: "number" },
-    recentRestarts: { label: "Recent restarts", kind: "number" },
-    crashLoopingCount: { label: "Crash-looping pods", kind: "number" },
-    oomKilledRecentCount: { label: "Recent OOM kills", kind: "number" },
-    truncated: { label: "List capped", kind: "boolean" },
+    podCount: { label: "Pods", symptom: "has an unexpected number of pods", kind: "number" },
+    readyCount: { label: "Ready pods", symptom: "has too few ready members", kind: "number" },
+    notReadyCount: { label: "Not ready pods", symptom: "has members that are not ready", kind: "number" },
+    notReadyPods: { label: "Not ready pod names", symptom: "has pods that are not ready", kind: "list" },
+    pendingCount: { label: "Pending pods", symptom: "has pods stuck pending", kind: "number" },
+    failedCount: { label: "Failed pods", symptom: "has failed pods", kind: "number" },
+    totalRestarts: { label: "Total restarts", symptom: "restarted too often", kind: "number" },
+    maxRestarts: { label: "Most restarts of one pod", symptom: "has a pod that restarted too often", kind: "number" },
+    recentRestarts: { label: "Recent restarts", symptom: "restarted recently", kind: "number" },
+    crashLoopingCount: { label: "Crash-looping pods", symptom: "has crash-looping pods", kind: "number" },
+    oomKilledRecentCount: { label: "Recent OOM kills", symptom: "had pods killed for running out of memory", kind: "number" },
+    truncated: { label: "List capped", symptom: "returned more than could be listed", kind: "boolean" },
   },
   defaults: [
     { field: "notReadyCount", operator: "equals", value: 0, expectedType: "number" },
@@ -211,6 +211,7 @@ export class PodsCollector implements CollectorStrategy<
 > {
   id = "pods";
   label = "Pod health";
+  instanceNoun = { singular: "pod", plural: "pods" };
   description = "Check pods matching a label are ready and not restarting";
 
   supportedPlugins = [kubernetesTransportPlugin];

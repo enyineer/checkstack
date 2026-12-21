@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import type { RpcContext } from "@checkstack/backend-api";
@@ -118,13 +119,13 @@ function scenario() {
     }),
   });
   const anonymous: RpcContext = {
-    ...createMockRpcContext({ pluginMetadata: { pluginId: "slo" } }),
+    ...createMockRpcContext({ pluginMetadata: testPluginMetadata({ pluginId: "slo" }) }),
     user: undefined,
     auth: { ...world.auth, getAnonymousAccessRules: async () => READ_RULES },
   };
   const serviceCaller: RpcContext = {
     ...createMockRpcContext({
-      pluginMetadata: { pluginId: "slo" },
+      pluginMetadata: testPluginMetadata({ pluginId: "slo" }),
       user: { type: "service", pluginId: "catalog" },
     }),
     auth: world.auth,

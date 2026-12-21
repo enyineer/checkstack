@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { fixtureStory } from "@checkstack/problems-common/testing";
 import { z } from "zod";
 import { defineAccessRule, Versioned } from "@checkstack/common";
 import { defineProblemKind } from "@checkstack/problems-common";
@@ -16,7 +17,7 @@ const fixtureSatelliteKind = defineProblemKind({
   evidence: new Versioned({ version: 1, schema: z.object({ lastSeenAt: z.string() }) }),
   gate: {
     by: "rule",
-    rule: defineAccessRule(meta, { resource: "satellite", level: "read", description: "Read" }),
+    rule: defineAccessRule(meta, { label: "Satellite", resource: "satellite", level: "read", description: "Read" }),
   },
   gateId: (key) => key.satelliteId,
   recovery: { defaultMs: 2 * MIN },
@@ -34,7 +35,7 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
       title: "Satellite offline",
       evidence: { lastSeenAt: "x" },
     };
-    const opened = await sim.handle.report({ ...base, condition: "bad", observedAt: sim.date() });
+    const opened = await sim.handle.report({ ...base, condition: "bad", story: fixtureStory(), observedAt: sim.date() });
     expect(opened.state).toBe("open");
     await sim.advance(MIN);
     const recovering = await sim.handle.report({ ...base, condition: "clear", observedAt: sim.date() });
@@ -45,6 +46,24 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
     expect(notified).toEqual(["opened:sat-1", "recovered:sat-1"]);
   });
 
+  it("stores the story a report sends, so a kind's story builder can be tested through the harness", async () => {
+    const stories: string[] = [];
+    const sim = createInMemoryProblems({ kind: fixtureSatelliteKind, notify: async ({ problem }) => {
+        stories.push(problem.story.headline.default);
+      } });
+    await sim.handle.report({
+      key: { satelliteId: "sat-1" },
+      severity: "error",
+      title: "Satellite offline",
+      evidence: { lastSeenAt: "x" },
+      story: { headline: { key: "t.h", default: "Satellite Berlin is offline" }, findings: [], links: [] },
+      condition: "bad",
+      observedAt: sim.date(),
+    });
+    await sim.advance(0);
+    expect(stories).toEqual(["Satellite Berlin is offline"]);
+  });
+
   it("findActiveMany maps each key that has an open problem, and omits the rest", async () => {
     const sim = createInMemoryProblems({ kind: fixtureSatelliteKind });
     await sim.handle.report({
@@ -53,6 +72,7 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
       title: "Satellite offline",
       evidence: { lastSeenAt: "x" },
       condition: "bad",
+      story: fixtureStory(),
       observedAt: sim.date(),
     });
     const found = await sim.handle.findActiveMany([
@@ -75,6 +95,7 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
       summary: "**eu-west** stopped sending `heartbeat` messages",
       evidence: { lastSeenAt: "x" },
       condition: "bad",
+      story: fixtureStory(),
       observedAt: sim.date(),
     });
     expect(sim.problems()[0]!.summary).toBe("eu-west stopped sending heartbeat messages");
@@ -88,11 +109,11 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
       title: "Satellite offline",
       evidence: { lastSeenAt: "x" },
     };
-    await sim.handle.report({ ...base, condition: "bad", observedAt: sim.date() });
+    await sim.handle.report({ ...base, condition: "bad", story: fixtureStory(), observedAt: sim.date() });
     await sim.advance(MIN);
     await sim.handle.report({ ...base, condition: "clear", observedAt: sim.date() });
     await sim.advance(MIN / 2);
-    await sim.handle.report({ ...base, condition: "bad", observedAt: sim.date() });
+    await sim.handle.report({ ...base, condition: "bad", story: fixtureStory(), observedAt: sim.date() });
     expect(sim.messages.map((m) => m.message)).toEqual(["opened"]);
     expect(sim.problems()).toHaveLength(1);
     expect(await sim.handle.deleteForSubject({ satelliteId: "sat-1" })).toBe(1);

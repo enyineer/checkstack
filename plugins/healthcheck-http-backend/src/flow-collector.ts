@@ -210,18 +210,19 @@ function describeStepField({
 const baseContract = defineCollectorResult({
   schema: flowResultSchema,
   assertable: {
-    success: { label: "Flow completed", kind: "boolean" },
-    stepsPassed: { label: "Steps passed", kind: "number" },
-    stepsTotal: { label: "Steps", kind: "number" },
-    totalMs: { label: "Flow duration", kind: "duration", unit: "ms" },
-    failedStep: { label: "Failed step", kind: "string" },
+    success: { label: "Flow completed", symptom: "did not complete its flow", kind: "boolean" },
+    stepsPassed: { label: "Steps passed", symptom: "passed too few steps", kind: "number" },
+    stepsTotal: { label: "Steps", symptom: "ran an unexpected number of steps", kind: "number" },
+    totalMs: { label: "Flow duration", symptom: "took too long", kind: "duration", unit: "ms" },
+    failedStep: { label: "Failed step", symptom: "failed at a step", kind: "string" },
     failureClass: {
       label: "Failure class",
+      symptom: "failed in an unexpected way",
       kind: "string",
       description:
         "assertion, extract, transport, timeout or config: what stopped the flow.",
     },
-    failureReason: { label: "Failure reason", kind: "string" },
+    failureReason: { label: "Failure reason", symptom: "failed for an unexpected reason", kind: "string" },
   },
   // The per-step rules are compiled from the steps themselves.
   defaults: [],
@@ -315,6 +316,7 @@ export class FlowCollector
 {
   id = "flow";
   label = "HTTP flow";
+  instanceNoun = { singular: "flow", plural: "flows" };
   description =
     "Run several HTTP requests in order, pass values from one to the next, and check each step";
 

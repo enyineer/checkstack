@@ -105,8 +105,8 @@ export type MinecraftServerAggregatedResult = InferAggregatedResult<
 export const minecraftServerResultContract = defineCollectorResult({
   schema: minecraftServerResultSchema,
   assertable: {
-    motd: { label: "Message of the day", kind: "string" },
-    tps: { label: "Ticks per second", kind: "number" },
+    motd: { label: "Message of the day", symptom: "shows an unexpected message of the day", kind: "string" },
+    tps: { label: "Ticks per second", symptom: "is running slowly", kind: "number" },
   },
 });
 
@@ -122,6 +122,7 @@ export class MinecraftServerCollector implements CollectorStrategy<
 > {
   id = "minecraft-server";
   label = "Minecraft server";
+  instanceNoun = { singular: "server status", plural: "server statuses" };
   description =
     "Get server info from Minecraft server, optionally including TPS for Paper/Spigot";
 

@@ -9,6 +9,7 @@ import {
   type ReadScope,
   type ResourceType, Versioned } from "@checkstack/common";
 import { defineProblemKind } from "./kind";
+import type { ProblemStoryInput } from "./story";
 import type { ProblemGateFacts } from "./scope";
 
 /**
@@ -29,13 +30,13 @@ export const fixtureSystemResource = defineResource(fakeCatalog, "system", {
 export const fixtureSystemType: ResourceType = fixtureSystemResource.type;
 export const fixtureSystemRead: AccessRule = fixtureSystemResource.rules.read;
 
-export const fixtureAnomalyRule = defineAccessRule(fakeAnomaly, {
+export const fixtureAnomalyRule = defineAccessRule(fakeAnomaly, { label: "Anomaly feed",
   resource: "anomaly_feed",
   level: "read",
   description: "Read anomalies",
 });
 
-export const fixtureSatelliteRule = defineAccessRule(fakeSatellite, {
+export const fixtureSatelliteRule = defineAccessRule(fakeSatellite, { label: "Satellite",
   resource: "satellite",
   level: "read",
   description: "Read satellites",
@@ -144,3 +145,19 @@ export const leakMatrixCallers: Array<{ caller: FixtureCaller; expected: string[
     expected: [fixtureHealthKind.kindId, fixtureAnomalyKind.kindId],
   },
 ];
+
+/** The smallest valid story, for tests that report a `bad` condition (a story is required there). */
+export function fixtureStory({ headline = "Something is failing" }: { headline?: string } = {}): ProblemStoryInput {
+  return {
+    headline: { key: "fixture.headline", default: headline },
+    findings: [],
+    links: [],
+  };
+}
+
+/** `{ condition, story }` for a report whose condition is a variable: `bad` carries the required story. */
+export function fixtureCondition(condition: "bad" | "clear") {
+  return condition === "bad"
+    ? { condition: "bad" as const, story: fixtureStory() }
+    : { condition: "clear" as const };
+}

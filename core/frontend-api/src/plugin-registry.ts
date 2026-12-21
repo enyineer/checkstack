@@ -16,6 +16,10 @@ import { buildIaTree, type IaTree } from "./ia-tree";
 import { buildRedirectRules, type RedirectRule } from "./legacy-redirects";
 import { normalizePattern } from "./route-match";
 import { registerMentionRoutes, unregisterMentionRoutes } from "./mentions";
+import {
+  registerDisplayNameNamespace,
+  unregisterDisplayNameNamespace,
+} from "./display-names";
 import { assertApisProvidable } from "./api-resolver";
 import {
   setSettingsRegistrySource,
@@ -500,6 +504,9 @@ class PluginRegistry {
     // The routing half of the plugin's mention providers, so already-written
     // mentions resolve as soon as the plugin loads (no module-scope call).
     for (const mention of plugin.mentions ?? []) registerMentionRoutes(mention);
+    for (const def of plugin.displayNames ?? []) {
+      registerDisplayNameNamespace({ def, pluginId: plugin.metadata.pluginId });
+    }
     this.incrementVersion();
   }
 
@@ -539,6 +546,9 @@ class PluginRegistry {
 
     for (const mention of plugin.mentions ?? []) {
       unregisterMentionRoutes({ type: mention.type });
+    }
+    for (const def of plugin.displayNames ?? []) {
+      unregisterDisplayNameNamespace({ namespace: def.namespace });
     }
 
     this.incrementVersion();
@@ -702,6 +712,9 @@ class PluginRegistry {
     for (const plugin of this.plugins) {
       for (const mention of plugin.mentions ?? []) {
         unregisterMentionRoutes({ type: mention.type });
+      }
+      for (const def of plugin.displayNames ?? []) {
+        unregisterDisplayNameNamespace({ namespace: def.namespace });
       }
     }
     this.plugins = [];

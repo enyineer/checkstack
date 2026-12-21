@@ -132,7 +132,7 @@ const DEFAULT_TIME_RANGE: { from: string; to: string; }
 
 ### DashboardSectionMetadata
 ```ts
-interface DashboardSectionMetadata extends SlotOrdering { title?: Text; description?: Text; icon?: React.ComponentType<{ className?: string; }>; defaultSize?: { w: number; h: number; }; }
+interface DashboardSectionMetadata extends SlotOrdering { title: Text; description?: Text; icon?: React.ComponentType<{ className?: string; }>; defaultSize?: { w: number; h: number; }; }
 ```
 
 ### DashboardSlot
@@ -148,6 +148,21 @@ type DashboardWidgetInput = { id: string; } & DashboardSectionMetadata & Extensi
 ### DefaultEnvironmentSource
 ```ts
 type DefaultEnvironmentSource = "user" | "organization";
+```
+
+### DefinitionNameEntry
+```ts
+type DefinitionNameEntry = { status: "loading"; } | { status: "known"; name: Text | StoredText; } | { status: "unknown"; };
+```
+
+### DefinitionNameRequest
+```ts
+interface DefinitionNameRequest { id: string; saved?: Text | StoredText | null; }
+```
+
+### DisplayNameNamespace
+```ts
+interface DisplayNameNamespace { namespace: string; noun: Text; resolve: (args: { ids: string[]; client: PluginClientFactory; }) => Promise<Record<string, Text | StoredText>>; }
 ```
 
 ### EnvironmentEntry
@@ -247,7 +262,7 @@ interface FrontendBootstrap { config: RuntimeConfig; enabledPlugins: { name: str
 
 ### FrontendPlugin
 ```ts
-interface FrontendPlugin { metadata: PluginMetadata; extensions?: Extension[]; apis?: { ref: ApiRef<unknown>; factory: (deps: { get: <T>(ref: ApiRef<T>) => T; }) => unknown; }[]; routes?: PluginRoute[]; redirects?: LegacyRedirect[]; mentions?: PluginMention[]; settings?: FrontendSettingsRegistrations; }
+interface FrontendPlugin { metadata: PluginMetadata; extensions?: Extension[]; apis?: { ref: ApiRef<unknown>; factory: (deps: { get: <T>(ref: ApiRef<T>) => T; }) => unknown; }[]; routes?: PluginRoute[]; redirects?: LegacyRedirect[]; mentions?: PluginMention[]; displayNames?: DisplayNameNamespace[]; settings?: FrontendSettingsRegistrations; }
 ```
 
 ### FrontendSettingsRegistrations
@@ -327,7 +342,7 @@ interface HomeSectionContext { collapsed: boolean; setCollapsed: (collapsed: boo
 
 ### HomeSectionMetadata
 ```ts
-interface HomeSectionMetadata extends SlotOrdering { id: string; gate?: Gate; pageTitle?: boolean; band?: "top" | "lower"; title?: Text; hideable?: boolean; fallback?: React.ComponentType; }
+interface HomeSectionMetadata extends SlotOrdering { id: string; gate?: Gate; pageTitle?: boolean; band?: "top" | "lower"; title: Text; hideable?: boolean; fallback?: React.ComponentType; }
 ```
 
 ### HomeSectionSlot
@@ -615,6 +630,11 @@ const PlaceholderApiBoundary: ({ children, }: { children: ReactNode; }) => React
 type PluginClient<T extends ClientDefinition> = WrappedClient<NonNullable<T["__contractType"]>, InferClient<T>>;
 ```
 
+### PluginClientFactory
+```ts
+type PluginClientFactory = <T extends ClientDefinition>(definition: T) => PluginClient<T>;
+```
+
 ### PluginErrorBoundary
 ```ts
 class PluginErrorBoundary { UNSAFE_componentWillMount?: (() => void) | undefined; UNSAFE_componentWillReceiveProps?: ((nextProps: Readonly<PluginErrorBoundaryProps>, nextContext: any) => void) | undefined; UNSAFE_componentWillUpdate?: ((nextProps: Readonly<PluginErrorBoundaryProps>, nextState: Readonly<PluginErrorBoundaryState>, nextContext: any) => void) | undefined; componentDidCatch(error: unkn ...[len=2151 sha1=f6a73e692ed4]
@@ -633,6 +653,16 @@ type PluginMention = Pick<MentionProvider, "type" | "displayName" | "toRoute">;
 ### PluginRoute
 ```ts
 type PluginRoute = PluginRouteBase & ({ load: () => Promise<{ default: React.ComponentType; }>; element?: never; } | { element: React.ReactNode; load?: never; });
+```
+
+### QueryClient
+```ts
+class QueryClient { #private: any; cancelQueries<TTaggedQueryKey extends QueryKey = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, cancelOptions?: CancelOptions): Promise<void>; clear(): void; constructor(config: QueryClientConfig | undefined); defaultMutationOptions<T extends MutationOptions<any, any, any, any>>(options?: T): T; defaultQueryOptions<TQueryFnData = unknown, TError = E ...[len=6057 sha1=072177117955]
+```
+
+### QueryClientProvider
+```ts
+const QueryClientProvider: ({ client, children }: QueryClientProviderProps) => React.JSX.Element
 ```
 
 ### QueryProcedure
@@ -688,6 +718,11 @@ interface RegisteredSettings { pages: readonly SettingsPageRegistration[]; secti
 ### ReservedContextKey
 ```ts
 type ReservedContextKey = "key" | "ref";
+```
+
+### ResolvedDefinitionName
+```ts
+type ResolvedDefinitionName = { loading: true; } | { loading: false; name: Text | StoredText; known: true; } | { loading: false; name: string; known: false; };
 ```
 
 ### ResolvedNavEntry
@@ -1030,6 +1065,11 @@ function createApiRef<T>(id: string): ApiRef<T>
 function createApiResolver(): { resolve(args: { hostApis: readonly HostApi[]; plugins: readonly FrontendPlugin[]; }): ApiRegistry; }
 ```
 
+### createBatchLoader
+```ts
+function createBatchLoader<V>({ batch, }: { batch: (ids: string[]) => Promise<Map<string, V>>; }): { load: (id: string) => Promise<V | undefined>; }
+```
+
 ### createFrontendPlugin
 ```ts
 function createFrontendPlugin(plugin: FrontendPlugin): FrontendPlugin
@@ -1138,6 +1178,11 @@ function gatedQueryEnabled({ callerEnabled, gateAllowed, }: { callerEnabled: unk
 ### getCachedRuntimeConfig
 ```ts
 function getCachedRuntimeConfig(): RuntimeConfig | undefined
+```
+
+### getDisplayNameNamespace
+```ts
+function getDisplayNameNamespace({ namespace, }: { namespace: string; }): DisplayNameNamespace | undefined
 ```
 
 ### getExtensionOwner
@@ -1250,6 +1295,11 @@ function mentionRefsKey({ refs }: { refs: MentionRef[]; }): string
 function mergeReads<TData, TMerged>({ reads, combine, }: { reads: readonly GatedRead<TData>[]; combine: (datas: TData[]) => TMerged; }): GatedRead<TMerged>
 ```
 
+### namespaceNoun
+```ts
+function namespaceNoun({ namespace }: { namespace: string; }): string | undefined
+```
+
 ### normalizePattern
 ```ts
 function normalizePattern(path: string): string
@@ -1310,6 +1360,11 @@ function readScopeParams({ params, }: { params: URLSearchParams; }): ScopeUrlSta
 function readyData<TData>(read: ReadState<TData>): TData | undefined
 ```
 
+### registerDisplayNameNamespace
+```ts
+function registerDisplayNameNamespace({ def, pluginId, }: { def: DisplayNameNamespace; pluginId: string; }): void
+```
+
 ### registerMentionRoutes
 ```ts
 function registerMentionRoutes({ type, displayName, toRoute, }: Pick<MentionProvider, "type" | "displayName" | "toRoute">): void
@@ -1343,6 +1398,11 @@ function resolveAppRoute(route: PluginRoute): AppRoute
 ### resolveDefaultEnvironment
 ```ts
 function resolveDefaultEnvironment({ user, organization, }: { user: string | undefined; organization: string | undefined; }): string | undefined
+```
+
+### resolveDefinitionNames
+```ts
+function resolveDefinitionNames({ requests, entries, noun, }: { requests: DefinitionNameRequest[]; entries: Map<string, DefinitionNameEntry>; noun: string | undefined; }): ResolvedDefinitionName[]
 ```
 
 ### resolveMentionRoute
@@ -1440,6 +1500,16 @@ function subscribeFindabilityEvents(listener: FindabilityListener): () => void
 function truncateToastMessage({ message }: { message: string; }): string
 ```
 
+### unknownDefinitionLabel
+```ts
+function unknownDefinitionLabel({ noun, index, }: { noun: string | undefined; index?: number; }): string
+```
+
+### unregisterDisplayNameNamespace
+```ts
+function unregisterDisplayNameNamespace({ namespace }: { namespace: string; }): void
+```
+
 ### unregisterMentionRoutes
 ```ts
 function unregisterMentionRoutes({ type }: { type: string; }): void
@@ -1473,6 +1543,11 @@ function useCrossAreaLink(): (to: string) => { to: string; state: OriginHistoryS
 ### useDeclarePageSubjects
 ```ts
 function useDeclarePageSubjects(subjects: PageSubject[]): void
+```
+
+### useDefinitionNameLookup
+```ts
+function useDefinitionNameLookup({ namespace, requests, }: { namespace: string; requests: DefinitionNameRequest[]; }): ResolvedDefinitionName[]
 ```
 
 ### useEnvironmentDirectory
@@ -1565,6 +1640,11 @@ function usePageContext(): PageContextValue
 function usePluginClient<T extends ClientDefinition>(definition: T): WrappedClient<NonNullable<T["__contractType"]>, InferClient<T>>
 ```
 
+### usePluginClientFactory
+```ts
+function usePluginClientFactory(): PluginClientFactory
+```
+
 ### useQueryClient
 ```ts
 const useQueryClient: (queryClient?: QueryClient) => QueryClient
@@ -1647,7 +1727,7 @@ function useSlotExtensions<TSlot extends SlotDefinition<unknown, unknown>>(slot:
 
 ### useText
 ```ts
-function useText(): TextResolver
+function useText(): (text: Text | StoredText) => string
 ```
 
 ### wrapInSuspense

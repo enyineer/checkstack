@@ -292,8 +292,8 @@ export interface TriggerDefinition<
 > extends Omit<RegistryDefinition<TConfig>, "config"> {
   /** Local id; namespaced on registration to `{pluginId}.{id}`. */
   id: string;
-  /** UI grouping. Defaults to "Uncategorized". */
-  category?: string;
+  /** UI grouping heading in the pickers: the domain it belongs to ("Health", "Incidents"). Required. */
+  category: string;
   /**
    * Where the editor's trigger picker lists this trigger (surfaced as
    * `TriggerInfo.pickerGroup`): `"outcomes"` for a moment users care about
@@ -732,8 +732,8 @@ export interface ActionDefinition<
 > extends RegistryDefinition<TConfig> {
   /** Local id; namespaced on registration to `{pluginId}.{id}`. */
   id: string;
-  /** UI grouping. Defaults to "Uncategorized". */
-  category?: string;
+  /** UI grouping heading in the pickers: the domain it belongs to ("Health", "Incidents"). Required. */
+  category: string;
 
   /** Per-invocation configuration schema. Versioned for safe migration. */
   config: Versioned<TConfig>;

@@ -127,3 +127,36 @@ export function healthCheckRecoveryMs({
   if (recoverySeconds !== null) return recoverySeconds * 1000;
   return automaticRecoveryMs({ intervalMs: intervalSeconds * 1000 });
 }
+
+/** The link namespace of a health-check problem story (resolved by the health-check frontend). */
+export const HEALTH_STORY_LINK_NAMESPACE = "healthcheck";
+
+/** Link kinds within {@link HEALTH_STORY_LINK_NAMESPACE}. */
+export const HEALTH_STORY_LINK_KINDS = { check: "check", run: "run" } as const;
+
+/** The resource type of a run link. */
+export const HEALTH_RUN_LINK_RESOURCE_TYPE = "healthcheck.run";
+
+/** A run link's resource id: `<configurationId>/<systemId>/<runId>`. */
+export function healthRunLinkId({
+  configurationId,
+  systemId,
+  runId,
+}: {
+  configurationId: string;
+  systemId: string;
+  runId: string;
+}): string {
+  return `${configurationId}/${systemId}/${runId}`;
+}
+
+/** Split a {@link healthRunLinkId}; `undefined` when it is not one. */
+export function parseHealthRunLinkId({
+  resourceId,
+}: {
+  resourceId: string;
+}): { configId: string; systemId: string; runId: string } | undefined {
+  const [configId, systemId, runId, ...rest] = resourceId.split("/");
+  if (!configId || !systemId || !runId || rest.length > 0) return undefined;
+  return { configId, systemId, runId };
+}

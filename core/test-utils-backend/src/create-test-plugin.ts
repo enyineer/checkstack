@@ -25,7 +25,7 @@ import {
   type WorkerDefinition,
   type WorkerHandle,
 } from "@checkstack/backend-api";
-import { isSecretSchema } from "@checkstack/common";
+import { isSecretSchema, testPluginMetadata } from "@checkstack/common";
 import { z } from "zod";
 import type {
   AccessRule,
@@ -660,7 +660,7 @@ export function createTestPlugin({
       contributions.filter((entry) => entry.extensionPoint === ref.id),
     extensionPointHandle: <T,>({
       ref,
-      contributor = { pluginId: "test-contributor" },
+      contributor = testPluginMetadata({ pluginId: "test-contributor" }),
     }: {
       ref: ExtensionPoint<T>;
       contributor?: PluginMetadata;

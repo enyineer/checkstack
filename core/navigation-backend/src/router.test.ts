@@ -39,7 +39,7 @@ function setup({
   const systemResolver: ResourceResolver = {
     readAccess: defineAccessRule(
       { pluginId: "catalog" },
-      { resource: "system", level: "read", description: "Read systems" },
+      { label: "System", resource: "system", level: "read", description: "Read systems" },
     ),
     resolve: async ({ ids }) =>
       new Map(

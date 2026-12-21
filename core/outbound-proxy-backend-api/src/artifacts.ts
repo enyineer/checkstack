@@ -1,4 +1,5 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
+import type { Text } from "@checkstack/common";
 import type { PinnedArtifactInput } from "@checkstack/outbound-proxy-common";
 
 /**
@@ -11,6 +12,8 @@ import type { PinnedArtifactInput } from "@checkstack/outbound-proxy-common";
 export interface PinnedArtifactProvider {
   /** Local id, unique within the contributing plugin (`"speech-models"`). */
   id: string;
+  /** What people call this catalog ("Speech models"), shown in the offline bundle export. */
+  label: Text;
   list(args: {
     /** Aborts when the export gives up on this provider. */
     signal: AbortSignal;

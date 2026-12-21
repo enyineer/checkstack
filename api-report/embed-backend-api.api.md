@@ -32,7 +32,7 @@ interface EmbedWidgetSpec<TDto> { id: string; surface: WidgetSurface; title: Tex
 
 ### EntityLinkProvider
 ```ts
-interface EntityLinkProvider { id: string; resolve(args: EntityLinkResolveArgs): Promise<EntityLinkResolution>; openUrl(args: { subject?: { type: string; id: string; }; }): Promise<{ url: string; }>; }
+interface EntityLinkProvider { id: string; label: Text; resolve(args: EntityLinkResolveArgs): Promise<EntityLinkResolution>; openUrl(args: { subject?: { type: string; id: string; }; }): Promise<{ url: string; }>; }
 ```
 
 ### EntityLinkProviderExtensionPoint

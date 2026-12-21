@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import type { AutomationTemplateInput } from "@checkstack/automation-common";
 import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
@@ -31,7 +32,7 @@ const silentLogger = {
 } as never;
 
 /** The automation platform's own plugin id (owner of the built-in primitives). */
-const AUTOMATION_PLUGIN: PluginMetadata = { pluginId: "automation" };
+const AUTOMATION_PLUGIN: PluginMetadata = testPluginMetadata({ pluginId: "automation" });
 
 /**
  * What one plugin contributes to the automation registries, for a template
@@ -146,7 +147,7 @@ export async function validateTemplateContributions({
   }
 
   for (const contribution of contributions) {
-    const metadata: PluginMetadata = { pluginId: contribution.pluginId };
+    const metadata: PluginMetadata = testPluginMetadata({ pluginId: contribution.pluginId });
     for (const trigger of contribution.triggers ?? []) {
       triggerRegistry.register(trigger, metadata);
     }
@@ -175,7 +176,7 @@ export async function validateTemplateContributions({
 
   const templateRegistry = createAutomationTemplateRegistry();
   for (const { pluginId, template } of templates) {
-    templateRegistry.register(template, { pluginId });
+    templateRegistry.register(template, testPluginMetadata({ pluginId }));
   }
 
   return validateTemplates({

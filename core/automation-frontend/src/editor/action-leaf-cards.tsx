@@ -437,7 +437,7 @@ export const FindArtifactActionBody: React.FC<{
           <SelectContent>
             {artifactTypes.map((type) => (
               <SelectItem key={type.qualifiedId} value={type.qualifiedId}>
-                {type.displayName} (<IdText value={type.qualifiedId} />)
+                {type.displayName}
               </SelectItem>
             ))}
           </SelectContent>

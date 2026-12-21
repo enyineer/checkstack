@@ -8,7 +8,7 @@ const readRuleOf = (qualifiedId: string) => {
   const [pluginId = "x", resource = "y"] = qualifiedId.split(".");
   return defineAccessRule(
     { pluginId },
-    { resource, level: "read", description: "Read" },
+    { label: "Test", resource, level: "read", description: "Read" },
   );
 };
 const resolver = (readAccessRuleId?: string): ResourceResolver => ({

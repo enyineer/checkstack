@@ -64,6 +64,7 @@ export function buildSatelliteKind(
   return {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "Satellite",
+    label: "Satellite",
     specSchema: satelliteSpecSchema,
     readAccess: satelliteAccess.satellite.read,
     docs: satelliteKindDocs,

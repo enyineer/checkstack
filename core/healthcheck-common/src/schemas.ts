@@ -140,6 +140,22 @@ export const CollectorDtoSchema = z.object({
 
 export type CollectorDto = z.infer<typeof CollectorDtoSchema>;
 
+/** The display names of installed definitions (see `getDefinitionNames`). */
+export const DefinitionNamesSchema = z.object({
+  /** Collector id -> its name and the label of each of its result fields. */
+  collectors: z.record(
+    z.string(),
+    z.object({
+      displayName: z.string(),
+      /** Result field key -> label ("secondsSinceLastSample" -> "Time since last sample"). */
+      fields: z.record(z.string(), z.string()),
+    }),
+  ),
+  /** Strategy id -> its name. */
+  strategies: z.record(z.string(), z.string()),
+});
+export type DefinitionNames = z.infer<typeof DefinitionNamesSchema>;
+
 /**
  * A collector's assertion set (model v2): rules and All of / Any of / None of
  * groups, top level = All of. Authored ids are optional (assigned on save);
