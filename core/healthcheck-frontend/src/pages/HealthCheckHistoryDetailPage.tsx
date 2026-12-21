@@ -328,7 +328,9 @@ const HealthCheckHistoryDetailPageContent = () => {
   const canPrev = adjacentFor("prev").kind !== "none";
   const canNext = adjacentFor("next").kind !== "none";
 
-  const defaultRange = getDefaultDateRange();
+  // The default range is computed ONCE: a fresh one every render differs by a
+  // few milliseconds, which made "Clear filters" show with no filter set.
+  const [defaultRange] = useState(getDefaultDateRange);
   // The date range is a filter too, but it is not part of the facet state, so
   // the page keeps its own Clear button (and the bar renders none) - otherwise
   // a widened range alone would leave nothing to reset it with.

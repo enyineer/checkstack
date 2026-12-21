@@ -308,7 +308,7 @@ export function EnvironmentsEditor({
         options={[
           { value: "all", label: "All" },
           { value: "specific", label: "Only these" },
-          { value: "none", label: "None" },
+          { value: "none", label: "No environment" },
         ]}
         onValueChange={setMode}
       />

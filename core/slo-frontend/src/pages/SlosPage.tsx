@@ -377,7 +377,7 @@ const SlosPageContent: React.FC = () => {
             <EmptyState
               ownsCreateAction
               title="No SLOs yet"
-              description="An SLO turns uptime into a target you hold a system to, such as healthy 99.9% of the time over 30 days. Checkstack tracks the error budget from your health check history."
+              description="An SLO (service level objective) is a reliability target for a system, such as healthy 99.9% of the time over 30 days. Checkstack tracks how much downtime is left from your health check history."
               actions={
                 canCreate ? (
                   <Button onClick={openCreate}>

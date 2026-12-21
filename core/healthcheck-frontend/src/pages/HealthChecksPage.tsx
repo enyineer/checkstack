@@ -481,8 +481,8 @@ const HealthChecksPageContent = ({
                     Each check decides what healthy means for your systems: an
                     HTTP endpoint returning 200, a TCP port being open, a
                     Postgres query succeeding. Failed checks change the
-                    system's status, notify followers and burn SLO error
-                    budget. They do not open incidents.{" "}
+                    system's status and notify followers. They do not open
+                    incidents.{" "}
                     <HealthCheckLearnMore />
                   </>
                 }
@@ -533,8 +533,7 @@ const HealthChecksPageContent = ({
           <>
             A health check is a probe that runs on a schedule and decides whether
             one of your systems is healthy. Failing checks change that system's
-            status, notify followers and burn SLO error budget, but they do
-            not open incidents. <HealthCheckLearnMore />
+            status and notify followers, but they do not open incidents. <HealthCheckLearnMore />
           </>
         }
       />
@@ -560,7 +559,7 @@ const HealthChecksPageContent = ({
           // A filtered list (team grants) that is empty is "none you can
           // see", never a global "no health checks yet".
           scope={scope}
-          description="Pick what to check from the featured types, fill in the essentials, then save it or pick a system and start it right away."
+          description="Choose what to check (for example a website), add its address, then pick the system it belongs to."
           actions={
             canManage ? (
               <Button onClick={handleCreate}>

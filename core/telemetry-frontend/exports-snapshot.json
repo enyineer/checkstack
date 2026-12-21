@@ -10,6 +10,7 @@
       "LinkedStreamItem": "interface",
       "LinkedStreamsCard": "function",
       "LinkedStreamsCardProps": "interface",
+      "NoStreamsState": "function",
       "SampleRateInput": "function",
       "SampleRateInputProps": "interface",
       "SignalsScopeNotice": "function",

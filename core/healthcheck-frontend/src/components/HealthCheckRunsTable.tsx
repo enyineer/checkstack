@@ -327,7 +327,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
     ...subjectColumns,
     // The rule (or transport error) that decided a non-passing run, when the
     // list carries results (the manager Runs tab); blank for passing runs.
-    ...(runs.some((run) => run.result !== undefined)
+    ...(runs.some((run) => run.result !== undefined && decidingRuleText(run))
       ? [
           {
             id: "decidedBy",

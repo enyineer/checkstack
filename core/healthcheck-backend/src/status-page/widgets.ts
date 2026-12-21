@@ -375,6 +375,24 @@ const banner = defineWidgetType({
   },
 });
 
+/**
+ * The public label of each system a system-health widget shows: the page
+ * author's own label for the row, never the catalog name. Only items that carry
+ * a label appear. Registered as the widget's `publicSystemLabels` hook once the
+ * status-page `WidgetResolveContext.publicSystemLabels` seam is on this branch.
+ */
+export function systemHealthPublicLabels({
+  config,
+}: {
+  config: SystemHealthConfig;
+}): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const item of config.items) {
+    if (item.label) labels[item.systemId] = item.label;
+  }
+  return labels;
+}
+
 const systemHealth = defineWidgetType({
   // Persisted page configs reference `statuspage.<id>`.
   idNamespace: statusPagePluginMetadata.pluginId,

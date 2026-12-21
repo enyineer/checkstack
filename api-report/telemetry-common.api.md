@@ -285,6 +285,11 @@ type PushInfo = z.infer<typeof PushInfoSchema>;
 const PushInfoSchema: z.ZodObject<{ token: z.ZodString; endpoints: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ otlp: "otlp"; native: "native"; }>; path: z.ZodString; label: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
+### RATE_FRESHNESS_MS
+```ts
+const RATE_FRESHNESS_MS: number
+```
+
 ### SIGNALS_EXPLORER_BASE_PATH
 ```ts
 const SIGNALS_EXPLORER_BASE_PATH: string
@@ -863,6 +868,11 @@ function countWireRecords(records: WirePullRecords): number
 ### createTelemetrySourceSubject
 ```ts
 const createTelemetrySourceSubject: (props: { id: string; name: string; url?: string; status?: NotificationSubject["status"]; }) => NotificationSubject
+```
+
+### currentRatePerMinute
+```ts
+function currentRatePerMinute({ rate, lastReceivedAt, now, }: { rate: number | null | undefined; lastReceivedAt: Date | string | null | undefined; now?: number; }): number
 ```
 
 ### decideStreamReadScope
