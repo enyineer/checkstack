@@ -19,17 +19,17 @@ export const embedSettingsPage = defineSettingsPage({
   group: "organization",
   label: "Embeds",
   description:
-    "Choose which widgets each host surface (entity sections, entity cards, the home page) shows.",
+    "Choose which widgets appear on Backstage entity tabs, entity cards and the home page.",
   icon: "LayoutGrid",
   keywords: ["widgets", "backstage", "surfaces", "embed", "home page"],
   order: 30,
   sections: [
     {
       id: "surfaces",
-      label: "Surfaces",
+      label: "Where widgets appear",
       description:
-        "Turn a surface on or off, and switch individual widgets off on it. New widgets are on by default.",
-      keywords: ["entity section", "entity card", "home page", "widgets"],
+        "Turn a place on or off, and hide individual widgets there. New widgets show up automatically.",
+      keywords: ["entity tab", "entity section", "entity card", "home page", "widgets"],
       gate: { procedure: embedContract.setSurfaces },
       aiTools: [
         "embed.listWidgetTypes",

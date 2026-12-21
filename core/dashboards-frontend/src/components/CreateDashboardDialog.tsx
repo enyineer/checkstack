@@ -245,7 +245,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
             <FormRow
               label="System"
               htmlFor={`${ids}-system`}
-              required
+              required={!allowGlobal || !!fixedSystemId}
               error={
                 manageable.length === 0 && !allowGlobal
                   ? "You don't manage any system yet, so you can't add a dashboard."
@@ -367,7 +367,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
               >
                 <span className="flex items-center gap-2 text-sm font-medium">
                   <FileJson className="h-4 w-4 text-muted-foreground" />
-                  Import JSON
+                  Import from file
                 </span>
                 <span className="mt-1 block text-xs text-muted-foreground">
                   Paste a dashboard exported from another system.

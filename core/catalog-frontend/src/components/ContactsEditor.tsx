@@ -214,7 +214,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
                 onClick={() => handleRemoveContact(contact.id)}
                 disabled={removeContactMutation.isPending}
               >
-                <Trash className="h-4 w-4" />
+                <Trash className="h-4 w-4 text-destructive" />
               </Button>
             </div>
           ))}

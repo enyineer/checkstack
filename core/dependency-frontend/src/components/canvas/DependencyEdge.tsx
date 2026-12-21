@@ -92,7 +92,7 @@ export function DependencyEdgeComponent({
           className="pointer-events-none overflow-visible"
         >
           <div className="flex justify-center">
-            <span className="text-[10px] bg-background/90 border border-border rounded px-1.5 py-0.5 text-muted-foreground whitespace-nowrap">
+            <span className="text-xs bg-background/90 border border-border rounded px-1.5 py-0.5 text-muted-foreground whitespace-nowrap">
               {data.label}
             </span>
           </div>

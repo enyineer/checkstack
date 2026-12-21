@@ -230,6 +230,10 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
     [system.id, environmentId, canManageSystem],
   );
   const hubTabs = useSystemHubTabs({ input, systemKey: system.id });
+  const availableTabIds = useMemo(
+    () => new Set(hubTabs.items.map((item) => item.id)),
+    [hubTabs.items],
+  );
   const hubActions = useSystemHubActions({ system, situation });
   const primary = pickPrimaryAction(hubActions.actions);
 
@@ -349,6 +353,8 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
           <SystemOverviewTab
             system={system}
             environmentId={environmentId}
+            canManageSystem={canManageSystem}
+            availableTabs={availableTabIds}
             rail={
               <SystemRail
                 system={system}
@@ -535,7 +541,7 @@ export const SystemHubPage: React.FC = () => {
   }
   if (systemRead.state === "idle" || (systemRead.state === "ready" && !system)) {
     return (
-      <PageLayout title="System">
+      <PageLayout title="System not found">
         <NotFound message="This system doesn't exist or has been removed." />
       </PageLayout>
     );

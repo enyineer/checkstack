@@ -160,7 +160,7 @@ describe("TriageQueue", () => {
     expect(checkout.getByText("34m")).toBeTruthy();
     expect(checkout.getByText("Payments")).toBeTruthy();
     expect(
-      checkout.getByRole("link", { name: "Open system: checkout-api" }).getAttribute("href"),
+      checkout.getByRole("link", { name: "View system: checkout-api" }).getAttribute("href"),
     ).toBe("/systems/s1");
     expect(within(rowOf(view, "b")).getByText("Acked by Nico")).toBeTruthy();
   });
@@ -193,7 +193,7 @@ describe("TriageQueue", () => {
     const view = await renderQueue({ data });
     const row = within(rowOf(view, "a"));
     expect(row.getByText("Latency above normal (prod)")).toBeTruthy();
-    const open = row.getByRole("link", { name: "Open problem: checkout-api" });
+    const open = row.getByRole("link", { name: "View problem: checkout-api" });
     expect(open.getAttribute("href")).toBe("/problems/p1");
   });
 
@@ -346,7 +346,7 @@ describe("TriageQueue", () => {
     const view = await renderQueue({ data, onShowAll: () => (shown += 1) });
     expect(view.getByText(/3 systems have early signals/)).toBeTruthy();
     expect(view.getByRole("link", { name: "Review" }).getAttribute("href")).toBe("/anomalies");
-    expect(view.getByText(/2 more Down systems outside My teams/)).toBeTruthy();
+    expect(view.getByText(/2 more systems are down outside My teams/)).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Show" }));
     expect(shown).toBe(1);
   });
@@ -357,7 +357,7 @@ describe("TriageQueue", () => {
       outsideScope: { down: 1, degraded: 0 },
     });
     const view = await renderQueue({ data });
-    expect(view.getByText(/1 more Down system outside My teams/)).toBeTruthy();
+    expect(view.getByText(/1 more system is down outside My teams/)).toBeTruthy();
     expect(view.container.querySelector("tr[data-system-id]")).toBeNull();
   });
 });

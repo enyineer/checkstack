@@ -41,6 +41,7 @@ import {
   catalogDraftPayload,
   catalogFieldAnchors,
   customFieldsSummary,
+  saveSummaryLine,
   draftFromSource,
   EMPTY_CATALOG_DRAFT,
   isDraftDirty,
@@ -99,7 +100,7 @@ export const SystemCreatePage: React.FC = () => {
     const source = readyData(sourceRead);
     if (sourceRead.state === "ready" && !source) {
       return (
-        <PageLayout title={title}>
+        <PageLayout title="System not found">
           <NotFound message="The system to clone doesn't exist or has been removed." />
         </PageLayout>
       );
@@ -262,7 +263,7 @@ const SystemCreateForm: React.FC<{
         <EditorSection
           {...editor.sectionProps("fields")}
           summary={customFieldsSummary({ fields: draft.fields })}
-          description="Optional details such as an owner or a base URL. Health-check settings can read them, so one check fits many systems."
+          description="Optional details such as an owner or a base URL. Use them in health-check settings so one check works for many systems."
         >
           <CustomFieldsEditor
             id={ANCHORS.fields}
@@ -295,7 +296,7 @@ const SystemCreateForm: React.FC<{
           mode="create"
           createLabel="Add system"
           summary={[
-            `Creates "${draft.name.trim() || "untitled"}" with ${customFieldsSummary({ fields: draft.fields }).toLowerCase()}.`,
+            saveSummaryLine({ mode: "create", noun: "system", name: draft.name, fields: draft.fields }),
             "Next, add a health check so its status reflects reality.",
           ]}
           issues={issues}

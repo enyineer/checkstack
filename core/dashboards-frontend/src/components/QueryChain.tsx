@@ -16,6 +16,23 @@ import type { RegisteredDataSource } from "../hooks/registries";
 export interface QueryResultEntry {
   refId: string;
   read: GatedRead<DataFrame[]>;
+  /** The query waits for the reader to choose something (see `PanelQueryRead`). */
+  needsInput?: string;
+}
+
+/** A query that cannot run until the reader picks something: a prompt, not an error. */
+function needsInputEntry({
+  refId,
+  message,
+}: {
+  refId: string;
+  message: string;
+}): QueryResultEntry {
+  return {
+    refId,
+    read: staticRead({ state: "idle" }),
+    needsInput: message,
+  };
 }
 
 /** A query that cannot run at all (no system picked, source not installed). */
@@ -122,9 +139,9 @@ export const QueryChain: React.FC<ChainProps> = (props) => {
         index={index + 1}
         results={[
           ...results,
-          failedEntry({
+          needsInputEntry({
             refId: query.refId,
-            message: "Pick a system for this query",
+            message: "Pick a system to see data.",
           }),
         ]}
       />

@@ -220,7 +220,6 @@ export function scopeSentence({
   return environmentName ? `${subject} · ${environmentName}` : subject;
 }
 
-const noun = (count: number) => (count === 1 ? "system" : "systems");
 
 /** "2 more Down systems outside My teams": the hint under the table, or null. */
 export function outsideScopeHint({
@@ -232,12 +231,16 @@ export function outsideScopeHint({
 }): string | null {
   if (!outsideScope) return null;
   const parts: string[] = [];
-  if (outsideScope.down > 0) {
-    parts.push(`${outsideScope.down} more ${VERDICT_WORDS.down} ${noun(outsideScope.down)}`);
+  const { down, degraded } = outsideScope;
+  if (down > 0) {
+    parts.push(`${down} more ${down === 1 ? "system is" : "systems are"} down`);
   }
-  if (outsideScope.degraded > 0) {
+  if (degraded > 0) {
+    // "1 more system is down and 4 are degraded": the noun is said once.
+    const lead =
+      down > 0 ? "" : `more ${degraded === 1 ? "system" : "systems"} `;
     parts.push(
-      `${outsideScope.degraded} more ${VERDICT_WORDS.degraded} ${noun(outsideScope.degraded)}`,
+      `${degraded} ${lead}${degraded === 1 ? "is" : "are"} degraded`.replace("  ", " "),
     );
   }
   if (parts.length === 0) return null;

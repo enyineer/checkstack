@@ -1,3 +1,4 @@
+import { triageContract } from "@checkstack/triage-common";
 import { resourceManagedByReads } from "@checkstack/auth-frontend";
 import { defineTourChapters } from "@checkstack/tips-common";
 import {
@@ -221,7 +222,10 @@ export default createFrontendPlugin({
     ext.slot(NavItemDecoratorSlot, {
       id: "nav-item.system-health",
       component: NavItemHealthDecorator,
-      reads: [healthCheckContract.getBulkSystemHealthStatus],
+      reads: [
+        healthCheckContract.getBulkSystemHealthStatus,
+        triageContract.getIssues,
+      ],
       metadata: { resourceType: catalogResourceTypes.system },
     }),
     // System dashboard data sources (dashboards plugin slot).

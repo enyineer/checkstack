@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { SystemContact } from "@checkstack/catalog-common";
-import { railContacts } from "./systemRail.logic";
+import { ownerLineState, railContacts } from "./systemRail.logic";
 
 const createdAt = new Date("2026-01-01T00:00:00Z");
 
@@ -47,5 +47,20 @@ describe("railContacts", () => {
       { id: "y", systemId: "s", type: "mailbox", email: "y@example.com", label: "On-call", createdAt },
     ];
     expect(railContacts(contacts).map((c) => c.id)).toEqual(["x", "y"]);
+  });
+});
+
+describe("ownerLineState", () => {
+  const base = { canReadTeams: true, loading: false, hasOwnership: true, hasOwnerPhrase: true };
+  it("a denied team read never claims there is no owner", () => {
+    expect(ownerLineState({ ...base, canReadTeams: false, hasOwnership: false, hasOwnerPhrase: false })).toBe("hidden");
+  });
+  it("loading and failed reads make no claim", () => {
+    expect(ownerLineState({ ...base, loading: true, hasOwnership: false, hasOwnerPhrase: false })).toBe("loading");
+    expect(ownerLineState({ ...base, hasOwnership: false, hasOwnerPhrase: false })).toBe("unavailable");
+  });
+  it("only a successful empty read says nobody owns it", () => {
+    expect(ownerLineState({ ...base, hasOwnerPhrase: false })).toBe("unowned");
+    expect(ownerLineState(base)).toBe("owned");
   });
 });

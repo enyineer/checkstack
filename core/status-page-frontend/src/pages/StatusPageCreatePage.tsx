@@ -142,7 +142,7 @@ export const StatusPageCreatePage: React.FC = () => {
   return (
     <PageLayout
       title="New status page"
-      subtitle="Name the page and pick its address. You add widgets and publish it in the builder next."
+      subtitle="Name the page and pick its address. You add blocks and publish it in the builder next."
       maxWidth="full"
       allowed={createAccess.allowed}
       loading={createAccess.loading}
@@ -151,7 +151,7 @@ export const StatusPageCreatePage: React.FC = () => {
         <EditorSection
           {...editor.sectionProps("basics")}
           description="What visitors see in the page header, and where the page lives."
-          summary={draft.title ? `${draft.title} at ${publicPath}` : "Untitled"}
+          summary={draft.title ? `${draft.title} at ${publicPath}` : `New page at ${publicPath}`}
         >
           <FormGrid>
             <FormRow label="Title" htmlFor={CREATE_FIELD_IDS.title}>
@@ -166,7 +166,7 @@ export const StatusPageCreatePage: React.FC = () => {
                 placeholder="Acme Status"
               />
             </FormRow>
-            <FormRow label="URL slug" htmlFor={CREATE_FIELD_IDS.slug} help="Filled in from the title until you change it.">
+            <FormRow label="Address" htmlFor={CREATE_FIELD_IDS.slug} help="Filled in from the title until you change it.">
               <Input
                 id={CREATE_FIELD_IDS.slug}
                 value={draft.slug}

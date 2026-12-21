@@ -18,19 +18,31 @@ import {
 } from "@checkstack/catalog-common";
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
+  cn,
   StatusRow,
   Skeleton,
   formatCompactSpan,
   statusMetaText,
   formatDateTime,
 } from "@checkstack/ui";
-import { railContacts } from "./systemRail.logic";
+import { ownerLineState, railContacts } from "./systemRail.logic";
 
 const RailSection: React.FC<{
   title: string;
   children: React.ReactNode;
-}> = ({ title, children }) => (
-  <section className="space-y-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
+  /**
+   * A contributed section whose body renders nothing (e.g. "Depends on" for a
+   * system without upstream dependencies) hides its heading too, instead of
+   * leaving a title with nothing under it.
+   */
+  hideWhenEmpty?: boolean;
+}> = ({ title, children, hideWhenEmpty = false }) => (
+  <section
+    className={cn(
+      "space-y-2 border-t border-border pt-3 first:border-t-0 first:pt-0",
+      hideWhenEmpty && "[&:has(>div:empty)]:hidden",
+    )}
+  >
     <h2 className="text-sm font-semibold text-foreground">{title}</h2>
     {children}
   </section>
@@ -52,6 +64,14 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   const phrase = ownershipPhrase({
     ownership: current && { kind: current.summary.kind, teams: current.teams },
   });
+  // "No team" is only claimed after a successful read: a viewer who cannot
+  // read teams must not be told a team-owned system has no team.
+  const ownerState = ownerLineState({
+    canReadTeams: ownership.canReadTeams,
+    loading: ownership.loading,
+    hasOwnership: current !== undefined,
+    hasOwnerPhrase: phrase !== undefined,
+  });
   // Contacts carry PII and need a signed-in caller (the gate is derived from
   // the procedure's `authenticated` user type, so guests never call it).
   const contactsRead = client.listSystemContacts.useGatedQuery({
@@ -62,11 +82,11 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   const people = railContacts(readyData(contactsRead) ?? []);
   return (
     <RailSection title="Owner and contacts">
-      {phrase ? (
+      {ownerState === "loading" && <Skeleton className="h-4 w-1/2" />}
+      {ownerState === "owned" && phrase && (
         <p className="text-sm text-foreground">{phrase.text}</p>
-      ) : (
-        <Muted>No team looks after this system</Muted>
       )}
+      {ownerState === "unowned" && <Muted>No team looks after this system</Muted>}
       {people.length > 0 && (
         <ul className="space-y-1">
           {people.map((person) => (
@@ -292,11 +312,17 @@ const RailExtensions: React.FC<{
   return (
     <>
       {ordered.map((extension) => (
-        <RailSection key={extension.id} title={resolveText(extension.metadata?.title ?? "")}>
-          <ExtensionComponent
-            extension={extension}
-            context={{ system, situation }}
-          />
+        <RailSection
+          key={extension.id}
+          title={resolveText(extension.metadata?.title ?? "")}
+          hideWhenEmpty
+        >
+          <div className="min-w-0 empty:hidden">
+            <ExtensionComponent
+              extension={extension}
+              context={{ system, situation }}
+            />
+          </div>
         </RailSection>
       ))}
     </>

@@ -91,7 +91,7 @@ const IssueRow: React.FC<{
  * {@link TriageGroupDetailSlot} fillers. Opaque (`bg-card`) so it reads the
  * same in the table and in a phone card.
  *
- * It never renders the row's primary action ("Open system" / "Open problem"):
+ * It never renders the row's primary action ("View system" / "View problem"):
  * the row header (`PrimaryButton` in `TriageTable`) owns it in every layout and
  * expanded state, so it appears exactly once per row. There is deliberately no
  * primary-action prop here to forget to switch off.

@@ -4,6 +4,7 @@ import {
   panelSystemId,
   pickVisualization,
   seedPanel,
+  withDefaultSystem,
 } from "./explore-query";
 
 const logsSource = {
@@ -117,5 +118,34 @@ describe("panelSystemId", () => {
       queries: [...base.queries, { ...first, refId: "B", systemId: "b" }],
     };
     expect(panelSystemId({ panel: mixed })).toBeUndefined();
+  });
+});
+
+describe("withDefaultSystem", () => {
+  const empty = seedPanel({
+    seed: { dataSourceId: "logstream.logs", query: {} },
+    dataSource: logsSource,
+    visualizations,
+  });
+
+  it("gives a fresh explorer panel the first system", () => {
+    const panel = withDefaultSystem({
+      panel: empty,
+      systemId: "sys-1",
+      dataSource: logsSource,
+    });
+    expect(panel.queries[0]?.systemId).toBe("sys-1");
+    expect(panel.queries[0]?.query).toEqual({ mode: "volume", streamId: "" });
+  });
+
+  it("never changes a panel that already names a system", () => {
+    const named = seedPanel({
+      seed: { dataSourceId: "logstream.logs", query: {}, systemId: "mine" },
+      dataSource: logsSource,
+      visualizations,
+    });
+    expect(
+      withDefaultSystem({ panel: named, systemId: "sys-1", dataSource: logsSource }),
+    ).toBe(named);
   });
 });

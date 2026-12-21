@@ -20,7 +20,11 @@ const SOURCES = [
   "core/*/src/**/*.{ts,tsx}",
   "plugins/*/src/**/*.{ts,tsx}",
 ];
-const DEFAULT_TO_UP = /(?:\?\?|\|\|)\s*"(?:up|healthy)"/;
+// Also `operational` (the dependency map's own vocabulary) and a status
+// variable initialised to up (`let selfStatus = "operational"`, which the
+// dependency map used until every system without a health check read "Up").
+const DEFAULT_TO_UP =
+  /(?:\?\?|\|\|)\s*"(?:up|healthy|operational)"|let\s+\w*[sS]tatus\w*(?::[^=]+)?=\s*"(?:up|healthy|operational)"/;
 
 /** `file:line` -> why a default to healthy is right there. */
 const ALLOWED: Record<string, string> = {
@@ -29,6 +33,18 @@ const ALLOWED: Record<string, string> = {
 };
 
 describe("no missing status defaults to Up", () => {
+  test("the pattern catches the dependency map's old default", () => {
+    expect(
+      DEFAULT_TO_UP.test(
+        'let selfStatus: "operational" | "down" = "operational";',
+      ),
+    ).toBe(true);
+    expect(DEFAULT_TO_UP.test('const s = data.status ?? "operational";')).toBe(
+      true,
+    );
+    expect(DEFAULT_TO_UP.test('const s = data.status ?? "nodata";')).toBe(false);
+  });
+
   test("no source defaults an absent status to up or healthy", async () => {
     const offenders: string[] = [];
     let scanned = 0;

@@ -56,6 +56,7 @@ const CatalogLearnMore = () => (
 import { newSystemNextStepHref } from "@checkstack/catalog-common";
 import { GroupEditor } from "../GroupEditor";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
+import { groupDeleteDescription } from "./deleteCopy.logic";
 import { CatalogBrowseToolbar } from "../browse/CatalogBrowseToolbar";
 import { CatalogBrowseHealth } from "../browse/CatalogBrowseHealth";
 import {
@@ -341,7 +342,10 @@ export const CatalogManagement = ({
     const group = groups.find((g) => g.id === id);
     void confirmDelete({
       title: "Delete group",
-      description: `Are you sure you want to delete "${group?.name}"? This action cannot be undone.`,
+      description: groupDeleteDescription({
+        name: group?.name,
+        systemCount: group?.systemIds?.length ?? 0,
+      }),
       onConfirm: () => deleteGroupMutation.mutate({ id }),
     });
   };
@@ -540,6 +544,7 @@ export const CatalogManagement = ({
             groups={groups}
             tagOptions={tagOptions}
             healthEnabled={healthEnabled}
+            subject={section}
           />
         </div>
       )}

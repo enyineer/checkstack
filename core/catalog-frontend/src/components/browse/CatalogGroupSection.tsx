@@ -1,4 +1,5 @@
 import React from "react";
+import type { StatusKind } from "@checkstack/common";
 import { StatusBadge, cn, usePerformance } from "@checkstack/ui";
 import { ChevronDown, FolderTree, Layers } from "lucide-react";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -12,6 +13,10 @@ export interface CatalogGroupSectionProps {
   section: GroupSection;
   density: Density;
   onToggle: (id: string, open: boolean) => void;
+  /** Each system's own status; omitted while no health source reported. */
+  statusBySystemId?: ReadonlyMap<string, StatusKind>;
+  /** Whether a search or filter is narrowing the list (wording of the empty row). */
+  filtersActive?: boolean;
 }
 
 /**
@@ -73,6 +78,8 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
   section,
   density,
   onToggle,
+  statusBySystemId,
+  filtersActive = false,
 }) => {
   const { isLowPower } = usePerformance();
   const Icon = section.isUngrouped ? Layers : FolderTree;
@@ -102,10 +109,19 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
             className="h-4 w-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
-          <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
-            {section.name}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold text-foreground">
+              {section.name}
+            </span>
+            {/* The rollup sits under the title on phone so the title keeps the
+                width; from `sm` up it is inline. */}
+            <span className="mt-1 block sm:hidden">
+              <HealthRollupBadge rollup={section.rollup} />
+            </span>
           </span>
-          <HealthRollupBadge rollup={section.rollup} />
+          <span className="hidden sm:inline-flex">
+            <HealthRollupBadge rollup={section.rollup} />
+          </span>
           {/* Number-led hero: the member count is the group's headline figure. */}
           <span className="flex shrink-0 flex-col items-end leading-none">
             <span className="font-mono text-2xl font-bold leading-none numeric text-foreground">
@@ -137,7 +153,9 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
         >
           {section.systems.length === 0 ? (
             <p className="px-3 py-2 text-xs text-muted-foreground">
-              No systems match the current filters.
+              {filtersActive
+                ? "No systems in this group match the current filters."
+                : "No systems in this group yet."}
             </p>
           ) : (
             section.systems.map((system) => (
@@ -145,6 +163,7 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
                 key={system.id}
                 system={system}
                 density={density}
+                status={statusBySystemId?.get(system.id)}
               />
             ))
           )}

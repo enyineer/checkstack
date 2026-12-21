@@ -19,6 +19,7 @@ import {
   incidentHooks,
   incidentResourceTypes,
   incidentRoutes,
+  INCIDENT_STATUS_LABELS,
   type IncidentHealthOverride,
   type IncidentWithSystems,
 } from "@checkstack/incident-common";
@@ -31,6 +32,14 @@ const OVERRIDE_TO_STATUS: Record<IncidentHealthOverride, StatusKind> = {
   degraded: "degraded",
   unhealthy: "down",
 };
+
+/** The reader-facing word of a stored incident status. */
+function incidentStatusWord(status: string): string {
+  return (
+    (INCIDENT_STATUS_LABELS as Readonly<Record<string, string>>)[status] ??
+    status
+  );
+}
 
 function incidentHref(incidentId: string): string {
   return resolveRoute(incidentRoutes.routes.detail, { incidentId });
@@ -53,6 +62,7 @@ export function buildIncidentSituation({
     reference: incident.reference,
     title: incident.title,
     status: incident.status,
+    statusLabel: INCIDENT_STATUS_LABELS[incident.status],
     severity: incident.severity,
     forcesStatus: incident.healthOverride !== null,
     lastUpdateAt: lastUpdateAt.get(incident.id) ?? incident.updatedAt,
@@ -108,7 +118,7 @@ export function buildIncidentActivity({
     sourceId: INCIDENT_HUB_SOURCE_ID,
     kind: "incident",
     at: row.createdAt,
-    title: `${formatIncidentReference({ number: row.number })} opened: ${row.title}`,
+    title: `Incident ${formatIncidentReference({ number: row.number })} opened: ${row.title}`,
     status: null,
     actor: null,
     href: incidentHref(row.id),
@@ -118,9 +128,10 @@ export function buildIncidentActivity({
     sourceId: INCIDENT_HUB_SOURCE_ID,
     kind: "incident",
     at: row.createdAt,
-    title: `${formatIncidentReference({ number: row.number })} ${
-      row.statusChange === "resolved" ? "resolved" : `is ${row.statusChange}`
-    }: ${row.title}`,
+    title:
+      row.statusChange === "resolved"
+        ? `Incident ${formatIncidentReference({ number: row.number })} resolved: ${row.title}`
+        : `Incident status changed to ${incidentStatusWord(row.statusChange)}: ${row.title}`,
     status: row.statusChange === "resolved" ? "up" : null,
     actor: null,
     href: incidentHref(row.incidentId),

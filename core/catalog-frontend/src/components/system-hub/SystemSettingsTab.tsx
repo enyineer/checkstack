@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   ExtensionComponent,
   useApi,
@@ -20,6 +20,7 @@ import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   Button,
   EditorSaveBar,
+  formatDateTime,
   QueryBoundary,
   scrollToEditorAnchor,
   Skeleton,
@@ -28,7 +29,6 @@ import {
   useUnsavedChangesGuard,
   type EditorSaveResult,
 } from "@checkstack/ui";
-import { formatDate } from "../../utils/formatDate.logic";
 import { normalizeMetadata } from "../../utils/normalizeMetadata.logic";
 import { ContactsEditor } from "../ContactsEditor";
 import { SystemLinksEditor } from "../SystemLinksEditor";
@@ -39,7 +39,7 @@ import {
   catalogDraftIssues,
   catalogDraftPayload,
   catalogFieldAnchors,
-  customFieldsSummary,
+  saveSummaryLine,
   draftFromSource,
   isDraftDirty,
   type CatalogDraft,
@@ -134,9 +134,9 @@ const SystemDates: React.FC<{ system: System; withMetadata: boolean }> = ({
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
       <dt className="text-muted-foreground">Created</dt>
-      <dd className="numeric">{formatDate(system.createdAt)}</dd>
+      <dd className="numeric">{formatDateTime(system.createdAt)}</dd>
       <dt className="text-muted-foreground">Updated</dt>
-      <dd className="numeric">{formatDate(system.updatedAt)}</dd>
+      <dd className="numeric">{formatDateTime(system.updatedAt)}</dd>
       {metadata.map(({ key, displayValue }) => (
         <React.Fragment key={key}>
           <dt className="text-muted-foreground">{key}</dt>
@@ -338,7 +338,7 @@ export const SystemSettingsTab: React.FC<{
         title="About"
         description={
           canEditAbout
-            ? "Name, description and custom fields. Save applies them together."
+            ? "Name, description and custom fields. Changes are saved with the Save bar that appears at the bottom."
             : undefined
         }
       >
@@ -441,6 +441,14 @@ export const SystemSettingsTab: React.FC<{
           </p>
           )}
         </QueryBoundary>
+        {canEdit && (
+          <Link
+            to={resolveRoute(catalogRoutes.routes.groups)}
+            className="text-sm text-link hover:underline"
+          >
+            Change groups
+          </Link>
+        )}
       </SettingsSection>
       )}
 
@@ -478,7 +486,7 @@ export const SystemSettingsTab: React.FC<{
           mode="edit"
           saveLabel="Save changes"
           summary={[
-            `Updates "${about.draft.name.trim() || "untitled"}" with ${customFieldsSummary({ fields: about.draft.fields }).toLowerCase()}.`,
+            saveSummaryLine({ mode: "update", noun: "system", name: about.draft.name, fields: about.draft.fields }),
           ]}
           issues={about.issues}
           dirty={about.dirty}

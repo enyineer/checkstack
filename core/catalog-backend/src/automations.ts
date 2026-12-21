@@ -211,6 +211,14 @@ export interface CatalogActionDeps {
   emitHook?: EmitHookFn;
 }
 
+/**
+ * What a run's failure says when the system a step points at no longer exists.
+ * The id is internal and never shown to readers: the step's own config (in
+ * Technical details) still names it.
+ */
+export const SYSTEM_GONE_MESSAGE =
+  "The system this step points to no longer exists. Pick another system in the automation.";
+
 export function createCatalogActions(
   deps: CatalogActionDeps,
 ): DefinedAction[] {
@@ -231,7 +239,7 @@ export function createCatalogActions(
       const existing = await deps.entityService.getSystem(config.systemId);
       if (!existing) {
         return dryRunProblems({
-          problems: [`System not found: ${config.systemId}.`],
+          problems: [SYSTEM_GONE_MESSAGE],
         });
       }
       const before =
@@ -259,7 +267,7 @@ export function createCatalogActions(
       if (!existing) {
         return {
           success: false,
-          error: `System not found: ${config.systemId}`,
+          error: SYSTEM_GONE_MESSAGE,
         };
       }
 

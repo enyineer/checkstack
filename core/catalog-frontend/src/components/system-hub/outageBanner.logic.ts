@@ -18,6 +18,12 @@ export function formatAgoLong({ from, now }: { from: Date; now: Date }): string 
   return `${outageDuration(ms)} ago`;
 }
 
+/** "identified" -> "Identified" (a fallback; contributors send a label). */
+function sentenceCase(value: string): string {
+  const spaced = value.replaceAll("_", " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
@@ -35,7 +41,7 @@ export type BannerFactId = "since" | "failing" | "response" | "reach";
  */
 export interface BannerFact {
   id: BannerFactId;
-  /** "Down for", "Failing", "Response", "Reach". */
+  /** "Down for", "Failing", "Incident", "Impact". */
   label: string;
   /** Mono, bold: the number the eye lands on ("34 min"). */
   lead?: string;
@@ -146,9 +152,9 @@ function responseFact({
   const more = incidents.length > 1 ? ` · ${incidents.length - 1} more open` : "";
   return {
     id: "response",
-    label: "Response",
+    label: "Incident",
     link: { text: incident.reference, href: incident.href },
-    text: `${incident.status}${updated}${more}`,
+    text: `${incident.title} (${incident.statusLabel ?? sentenceCase(incident.status)})${updated}${more}`,
   };
 }
 
@@ -159,25 +165,23 @@ function reachFact(situation: SystemSituation | undefined): BannerFact | null {
   const systems = downstream.length + hiddenDownstreamCount;
   const parts: string[] = [];
   if (systems > 0) {
-    parts.push(plural(systems, "dependent system", "dependent systems"));
+    parts.push(
+      `${plural(systems, "system depends", "systems depend")} on it`,
+    );
   }
   if (statusPageComponents.length > 0) {
     parts.push(
-      plural(
-        statusPageComponents.length,
-        "status page component",
-        "status page components",
-      ),
+      `shown on ${plural(statusPageComponents.length, "status page", "status pages")}`,
     );
   }
   return parts.length > 0
-    ? { id: "reach", label: "Reach", text: parts.join(" · ") }
+    ? { id: "reach", label: "Impact", text: parts.join(" · ") }
     : null;
 }
 
 const defaultFormatTime = (date: Date) =>
   date.toLocaleTimeString(undefined, {
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
     timeZone: getDisplayIntlZone(),
   });

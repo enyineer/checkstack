@@ -912,7 +912,7 @@ function wallLinkViewProblems({ view, scope, }: { view: WallLinkView; scope: Wal
 
 ### wallLinksSettingsPage
 ```ts
-const wallLinksSettingsPage: { readonly pluginId: string; readonly id: "wall-links"; readonly group: "organization"; readonly label: "Wall links"; readonly description: "Anonymous, read-only kiosk links that show Home's wall screen for chosen systems, or one dashboard, on a TV without signing in."; readonly icon: "Tv"; readonly routes: { readonly page: "wallLinks"; }; readonly keywords: readonly [ ...[len=2015 sha1=b88c90011d8a]
+const wallLinksSettingsPage: { readonly pluginId: string; readonly id: "wall-links"; readonly group: "organization"; readonly label: "Wall links"; readonly description: "Read-only links that show a wall screen for chosen systems, or one dashboard, on a TV without signing in."; readonly icon: "Tv"; readonly routes: { readonly page: "wallLinks"; }; readonly keywords: readonly ["kiosk", "wall screen" ...[len=1993 sha1=7a5a72ddd716]
 ```
 
 ### worseSeverity

@@ -9,7 +9,9 @@ import { resolveCatalogStoryLinks } from "./story-links";
 import { resolveStateEntityOptions } from "./automation-options-resolvers";
 import { buildCatalogEntityLinkResolvers } from "./automation-entity-links";
 import {
+  accessApiRef,
   createFrontendPlugin,
+  useApi,
   defineOptionsResolverExtension,
   extensionScope,
   OptionsResolverSlot,
@@ -25,9 +27,12 @@ import {
   CatalogSystemBulkActionsSlot,
   catalogLegacyRedirects,
   SystemSettingsSectionsSlot,
+  SystemActionsSlot,
   SystemTabIds,
   SystemTabsSlot,
+  type SystemActionState,
 } from "@checkstack/catalog-common";
+import { resolveRoute } from "@checkstack/common";
 import { StatusPageScopeSourceSlot } from "@checkstack/status-page-common";
 import {
   TriageOwnerAssignSlot,
@@ -39,7 +44,11 @@ import {
 } from "@checkstack/auth-frontend";
 import { OwnerAssignLink } from "./components/OwnerAssignLink";
 import { StreamSystemLinksFiller } from "./components/StreamSystemLinksFiller";
-import { StreamSystemLinksSlot } from "@checkstack/telemetry-common";
+import {
+  StreamSystemLinksSlot,
+  telemetryContract,
+  telemetryRoutes,
+} from "@checkstack/telemetry-common";
 import { WallLinkEnvironmentPicker } from "./components/WallLinkEnvironmentPicker";
 import { loadSystemMemoryButton } from "@checkstack/ai-frontend";
 import { AiApi } from "@checkstack/ai-common";
@@ -60,6 +69,29 @@ import { useHasSystem } from "./first-steps-done";
 import { catalogTourContribution } from "@checkstack/catalog-common";
 
 const ext = extensionScope(pluginMetadata);
+
+/** Who may add a telemetry source is who may start feeding signals. */
+function useAddTelemetrySourceAction(): SystemActionState {
+  const accessApi = useApi(accessApiRef);
+  const { allowed } = accessApi.useGateAccess({
+    procedure: telemetryContract.createSource,
+  });
+  return {
+    visible: allowed,
+    label: "Add a telemetry source",
+    href: resolveRoute(telemetryRoutes.routes.sources),
+  };
+}
+
+const addTelemetrySourceAction = ext.metadata(SystemActionsSlot, {
+  id: "system-action.add-telemetry-source",
+  metadata: {
+    placement: "menu",
+    order: 20,
+    group: "monitor",
+    useAction: useAddTelemetrySourceAction,
+  },
+});
 
 const loadSystemHub = () =>
   import("./components/system-hub/SystemHubPage").then((m) => ({
@@ -269,6 +301,12 @@ export const catalogPlugin = createFrontendPlugin({
         order: 60,
         kind: "container",
         configurable: true,
+        emptyState: {
+          title: "No signals linked yet",
+          description:
+            "No logs, metrics or traces are linked to this system. Open a stream's settings and add this system under Linked systems to see its signals here.",
+          action: addTelemetrySourceAction,
+        },
       },
     }),
     // Permission-gated "Assistant memories" button (hidden without

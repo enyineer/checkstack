@@ -84,6 +84,7 @@ export const dependencySystemHubExtensions = [
       CatalogApi.contract.listSystems,
       CatalogApi.contract.listSystemEnvironments,
       HealthCheckApi.contract.getBulkSystemHealthStatus,
+      TriageApi.contract.getIssues,
       HealthCheckApi.contract.getSystemAssociations,
       AuthApi.contract.pickResources,
       GitOpsApi.contract.getProvenance,

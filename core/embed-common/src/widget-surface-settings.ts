@@ -23,7 +23,7 @@ export const embedSurfaceToggleSchema = z.object({
   enabled: field
     .boolean({ label: "Show widgets" })
     .default(true)
-    .describe("Whether this host surface shows any widgets."),
+    .describe("Turn this off to hide every widget here."),
   disabledWidgetIds: field
     .resource({
       type: embedResourceTypes.widget,
@@ -34,7 +34,7 @@ export const embedSurfaceToggleSchema = z.object({
     .max(WIDGET_DATA_LIMITS.maxArrayItems * 5)
     .default([])
     .describe(
-      "Widgets turned off on this surface. New widgets are on by default, so only the ids an admin switched off are listed.",
+      "Widgets you turned off here. New widgets show up automatically.",
     ),
 });
 export type EmbedSurfaceToggle = z.infer<typeof embedSurfaceToggleSchema>;
@@ -43,13 +43,16 @@ export type EmbedSurfaceToggle = z.infer<typeof embedSurfaceToggleSchema>;
 export const embedWidgetSurfaceSettingsSchema = z.object({
   entitySection: embedSurfaceToggleSchema
     .default({ enabled: true, disabledWidgetIds: [] })
-    .describe("Widgets on a host entity section (a tab on the entity page)."),
+    .meta({ title: "Backstage entity tab" })
+    .describe("Widgets on the tab of a Backstage entity page."),
   entityCard: embedSurfaceToggleSchema
     .default({ enabled: true, disabledWidgetIds: [] })
-    .describe("Widgets on a host entity card (a status card on the entity overview)."),
+    .meta({ title: "Backstage entity card" })
+    .describe("Widgets on the status card of a Backstage entity overview."),
   home: embedSurfaceToggleSchema
     .default({ enabled: true, disabledWidgetIds: [] })
-    .describe("Widgets on the host home page."),
+    .meta({ title: "Backstage home page" })
+    .describe("Widgets on the Backstage home page."),
 });
 export type EmbedWidgetSurfaceSettings = z.infer<
   typeof embedWidgetSurfaceSettingsSchema

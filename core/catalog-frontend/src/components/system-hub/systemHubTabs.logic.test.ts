@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import type { SystemTabState } from "@checkstack/catalog-common";
 import {
   buildHubTabBar,
   mergeTabState,
@@ -256,13 +257,42 @@ describe("shouldShowTabEmptyState", () => {
     ).toBe(false);
   });
 
-  it("ignores sections of other tabs and container tabs", () => {
+  it("shows the empty state of a container tab once every section is empty", () => {
+    const sectionOf = (state: SystemTabState | undefined) => [
+      { tabId: "signals", state },
+    ];
+    expect(
+      shouldShowTabEmptyState({
+        ...base,
+        tab: signals,
+        ownState: undefined,
+        sections: sectionOf({ visible: false, loading: false }),
+      }),
+    ).toBe(true);
+    expect(
+      shouldShowTabEmptyState({
+        ...base,
+        tab: signals,
+        ownState: undefined,
+        sections: sectionOf({ visible: true, loading: false }),
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowTabEmptyState({
+        ...base,
+        tab: signals,
+        ownState: undefined,
+        sections: sectionOf(undefined),
+      }),
+    ).toBe(false);
+  });
+
+  it("ignores sections of other tabs", () => {
     expect(
       shouldShowTabEmptyState({
         ...base,
         sections: [{ tabId: "incidents", state: { visible: true, loading: false } }],
       }),
     ).toBe(true);
-    expect(shouldShowTabEmptyState({ ...base, tab: signals })).toBe(false);
   });
 });

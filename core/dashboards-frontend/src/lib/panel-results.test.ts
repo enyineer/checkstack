@@ -90,3 +90,21 @@ describe("panelHeaderState", () => {
     });
   });
 });
+
+describe("panelBodyState: a query waiting for input", () => {
+  it("is a neutral prompt, never an error", () => {
+    const body = panelBodyState({
+      results: [
+        {
+          refId: "A",
+          read: staticRead({ state: "idle" }),
+          needsInput: "Pick a system to see data.",
+        },
+      ],
+    });
+    expect(body).toEqual({
+      kind: "needs-input",
+      message: "Pick a system to see data.",
+    });
+  });
+});

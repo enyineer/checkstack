@@ -979,7 +979,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                 <>
                   {" "}
                   <strong>Publish</strong> makes the current draft public at{" "}
-                  <code>/statuspage/view/{slug || "your-slug"}</code>.
+                  <code>/statuspage/view/{slug || "your-address"}</code>.
                 </>
               ) : (
                 <> Someone with the Publish status pages permission publishes it.</>
@@ -994,7 +994,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                     onChange={(e) => setTitle(e.target.value)}
                   />
                 </FormRow>
-                <FormRow label="Slug" htmlFor="status-page-slug">
+                <FormRow label="Address" htmlFor="status-page-slug">
                   <Input
                     id="status-page-slug"
                     value={slug}
@@ -1019,14 +1019,14 @@ export const StatusPageBuilderPage: React.FC = () => {
                     </SelectContent>
                   </Select>
                 </FormRow>
-                <FormRow label="Link colour" htmlFor="status-page-brand-color" help="Your brand colour, used for links and the focus ring. Status colours and buttons stay unchanged.">
+                <FormRow label="Link color" htmlFor="status-page-brand-color" help="Your brand color, used for links and the focus ring. Status colors and buttons stay unchanged.">
                   <BrandColorField
                     id="status-page-brand-color"
                     hsl={brandColor}
                     onChange={setBrandColor}
                   />
                 </FormRow>
-                <FormRow label="Logo URL" htmlFor="status-page-logo-url" className="sm:col-span-2">
+                <FormRow label="Logo image URL (PNG or SVG)" htmlFor="status-page-logo-url" className="sm:col-span-2">
                   <Input
                     id="status-page-logo-url"
                     value={logoUrl}
@@ -1328,7 +1328,7 @@ const BrandColorField: React.FC<{
     <ColorPicker
       id={id}
       value={text}
-      placeholder="Hex colour, like 24409e"
+      placeholder="Hex color, like 24409e"
       onChange={(next) => {
         setText(next);
         if (next.trim() === "") {

@@ -97,7 +97,7 @@ export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
       <div
         role="group"
         aria-label="Health verdict"
-        className="flex items-center gap-1 max-md:flex-nowrap max-md:overflow-x-auto md:flex-wrap"
+        className="flex flex-wrap items-center gap-1"
       >
         {buckets.map((item) => {
           const active = activeTone === item.tone;

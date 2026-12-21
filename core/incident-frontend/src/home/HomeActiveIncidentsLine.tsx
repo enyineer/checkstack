@@ -98,7 +98,7 @@ export const HomeActiveIncidentsLine: React.FC = () => {
                 <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   {line.reference}
                 </span>
-                <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                <span className="min-w-0 font-medium text-foreground max-sm:line-clamp-2 max-sm:basis-[calc(100%-5rem)] sm:flex-1 sm:truncate">
                   {line.title}
                 </span>
                 {getIncidentSeverityBadge(line.severity)}

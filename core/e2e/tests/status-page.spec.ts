@@ -53,7 +53,7 @@ test.describe("Status pages", () => {
     await expect(page).toHaveURL(/\/status-pages\/new$/, { timeout: 30_000 });
     await page.getByLabel("Title", { exact: true }).fill(UNPUBLISHED_TITLE);
     // The slug auto-follows the title; override it to a known value.
-    await page.getByLabel("URL slug", { exact: true }).fill(UNPUBLISHED_SLUG);
+    await page.getByLabel("Address", { exact: true }).fill(UNPUBLISHED_SLUG);
     await page.getByRole("button", { name: "Create status page" }).click();
 
     // Lands on the builder for the new page.
@@ -78,7 +78,7 @@ test.describe("Status pages", () => {
 
     await expect(page).toHaveURL(/\/status-pages\/new$/, { timeout: 30_000 });
     await page.getByLabel("Title", { exact: true }).fill(PAGE_TITLE);
-    await page.getByLabel("URL slug", { exact: true }).fill(PAGE_SLUG);
+    await page.getByLabel("Address", { exact: true }).fill(PAGE_SLUG);
     await page.getByRole("button", { name: "Create status page" }).click();
 
     // 2. In the builder, add a Heading content widget and fill its text.

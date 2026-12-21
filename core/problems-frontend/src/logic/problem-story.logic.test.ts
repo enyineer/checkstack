@@ -3,6 +3,7 @@ import { diffStories, type ProblemStory, type ResolvedStoryLink } from "@checkst
 import {
   chipOverflow,
   factValueText,
+  findingStateLabel,
   groupSummary,
   headlineFacts,
   healthyFoldLabel,
@@ -54,8 +55,20 @@ describe("problem story logic", () => {
   });
 
   it("words the trend for an open and a closed problem", () => {
-    expect(trendLabel({ trend: "worse", closed: false })).toBe("Getting worse");
+    expect(trendLabel({ trend: "worse", closed: false })).toBe("Trend: getting worse");
+    expect(trendLabel({ trend: "same", closed: false })).toBe("Trend: unchanged since it opened");
     expect(trendLabel({ trend: "better", closed: true })).toBe("Ended better than it began");
+  });
+
+  it("words a closed problem's still-failing items as history, not a live failure", () => {
+    expect(findingStateLabel({ state: "failing", closed: true })).toBe("Was failing");
+    expect(findingStateLabel({ state: "failing" })).toBe("Failing");
+    expect(findingStateLabel({ state: "recovered", closed: true })).toBe("Recovered");
+    const group = { counts: { failing: 1, new: 0, recovered: 0, ok: 0 } } as Parameters<
+      typeof groupSummary
+    >[0]["group"];
+    expect(groupSummary({ group, closed: true })).toBe("1 affected");
+    expect(groupSummary({ group })).toBe("1 failing");
   });
 
   it("limits chips", () => {

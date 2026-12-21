@@ -27,7 +27,7 @@ type WidgetBindingKind = string;
 
 ### WidgetResolveContext
 ```ts
-interface WidgetResolveContext { rpcClient: RpcClient; cache<T>(args: { key: string; loader: () => Promise<T>; }): Promise<T>; locale: string; now: Date; signal?: AbortSignal; publishedEnvironmentIds?: string[]; }
+interface WidgetResolveContext { rpcClient: RpcClient; cache<T>(args: { key: string; loader: () => Promise<T>; }): Promise<T>; locale: string; now: Date; signal?: AbortSignal; publishedEnvironmentIds?: string[]; publicSystemLabels?: Readonly<Record<string, string>>; }
 ```
 
 ### WidgetSubscriptionCategory
@@ -37,7 +37,7 @@ interface WidgetSubscriptionCategory { id: string; label: Text; defaultEnabled?:
 
 ### WidgetTypeDefinition
 ```ts
-interface WidgetTypeDefinition extends RegistryDefinition<unknown> { id: string; description: Text; category: string; binding: WidgetBindingKind; rendererRemote?: string; previewFromConfig?: boolean; example?: Record<string, unknown>; config: Versioned<unknown>; dtoSchema: z.ZodType<unknown>; dtoVersion: number; boundResources(config: unknown): BoundResource[]; resolvePublic(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<unknown>; resolveDetail?(args: { id: string; config: unknown; ctx: WidgetResolveContext; }): Promise<unknown | null>; mentionType?: string; detailKind?: string; assertBindingsReadable?(args: { userClient: RpcClient; config: unknown; }): Promise<void>; resolveScopedSystems?(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<Set<string>>; resolveScopedSystemsDetailed?(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<Array<{ id: string; name: string; }>>; subscriptionCategory?: WidgetSubscriptionCategory; idNamespace?: string; }
+interface WidgetTypeDefinition extends RegistryDefinition<unknown> { id: string; description: Text; category: string; binding: WidgetBindingKind; rendererRemote?: string; previewFromConfig?: boolean; example?: Record<string, unknown>; config: Versioned<unknown>; dtoSchema: z.ZodType<unknown>; dtoVersion: number; boundResources(config: unknown): BoundResource[]; resolvePublic(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<unknown>; resolveDetail?(args: { id: string; config: unknown; ctx: WidgetResolveContext; }): Promise<unknown | null>; mentionType?: string; detailKind?: string; assertBindingsReadable?(args: { userClient: RpcClient; config: unknown; }): Promise<void>; resolveScopedSystems?(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<Set<string>>; publicSystemLabels?(args: { config: unknown; }): Record<string, string>; resolveScopedSystemsDetailed?(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<Array<{ id: string; name: string; }>>; subscriptionCategory?: WidgetSubscriptionCategory; idNamespace?: string; }
 ```
 
 ### WidgetTypeRegistration

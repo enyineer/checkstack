@@ -130,14 +130,14 @@ describe("buildOutageBanner", () => {
         },
         {
           id: "response",
-          label: "Response",
+          label: "Incident",
           link: { text: "INC-208", href: "/incidents/i1" },
-          text: "investigating · updated 6m ago",
+          text: "Checkout down (Investigating) · updated 6m ago",
         },
         {
           id: "reach",
-          label: "Reach",
-          text: "4 dependent systems · 1 status page component",
+          label: "Impact",
+          text: "4 systems depend on it · shown on 1 status page",
         },
       ],
     });
@@ -178,7 +178,7 @@ describe("buildOutageBanner", () => {
     );
     // The incident forcing the status wins over the first one.
     expect(byId("response")?.link?.text).toBe("INC-2");
-    expect(byId("response")?.text).toBe("investigating · 1 more open");
+    expect(byId("response")?.text).toBe("Checkout down (Investigating) · 1 more open");
   });
 
   it("uses the maintenance variant", () => {

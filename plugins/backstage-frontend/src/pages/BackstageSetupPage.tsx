@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { directoryKeyLabel, entityDisplayName } from "./entity-display";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { countLabel } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
@@ -290,7 +291,7 @@ function ImportPlanRow({ entry }: { entry: BackstageImportPlanEntry }): React.Re
           {entry.action}
         </Badge>
       </TableCell>
-      <TableCell className="font-mono text-xs">
+      <TableCell className="text-sm" title={entry.entityRef}>
         {entry.sourceUrl ? (
           <a
             href={entry.sourceUrl}
@@ -298,10 +299,10 @@ function ImportPlanRow({ entry }: { entry: BackstageImportPlanEntry }): React.Re
             rel="noreferrer"
             className="underline underline-offset-2"
           >
-            {entry.entityRef}
+            {entityDisplayName({ entityRef: entry.entityRef })}
           </a>
         ) : (
-          entry.entityRef
+          entityDisplayName({ entityRef: entry.entityRef })
         )}
       </TableCell>
       <TableCell>
@@ -579,7 +580,7 @@ function IdentitySection({
             <SelectContent>
               {keyOptions.map((key) => (
                 <SelectItem key={key} value={key}>
-                  <span className="font-mono text-xs">{key}</span>
+                  <span className="text-sm">{directoryKeyLabel({ key })}</span>
                 </SelectItem>
               ))}
             </SelectContent>

@@ -8,6 +8,7 @@ import {
   Lock,
   Maximize2,
   MoreVertical,
+  MousePointerClick,
   Pencil,
   Trash,
 } from "lucide-react";
@@ -156,13 +157,25 @@ const PanelBody: React.FC<{
       />
     );
   }
+  if (body.kind === "needs-input") {
+    return (
+      <PanelMessage
+        icon={<MousePointerClick className="h-6 w-6" />}
+        title="Pick a system to see data"
+        description={body.message}
+      />
+    );
+  }
   if (body.kind === "error") {
+    // The query's letter ("A:") is internal: it only names a query when the
+    // panel has several.
+    const several = panel.queries.filter((query) => !query.hidden).length > 1;
     return (
       <PanelMessage
         icon={<AlertTriangle className="h-6 w-6" />}
         title="Could not load this panel"
         description={body.problems
-          .map((p) => `${p.refId}: ${p.message}`)
+          .map((p) => (several ? `${p.refId}: ${p.message}` : p.message))
           .join("\n")}
       />
     );
@@ -289,7 +302,11 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                 {errors.length > 0 && (
                   <Tooltip
                     content={errors
-                      .map((e) => `${e.refId}: ${e.message}`)
+                      .map((e) =>
+                        panel.queries.filter((query) => !query.hidden).length > 1
+                          ? `${e.refId}: ${e.message}`
+                          : e.message,
+                      )
                       .join("\n")}
                   >
                     <span className="text-destructive" aria-label="Query error">

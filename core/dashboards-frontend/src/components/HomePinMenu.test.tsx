@@ -71,11 +71,10 @@ describe("HomePinMenu", () => {
       as: userPersona({ rules: [READ] }),
       apis: [dashboardsApi({ dashboards: ["a"] })],
     });
-    fireEvent.click(await view.findByRole("button", { name: "Pin" }));
-    await view.findByText("Pin to home");
+    fireEvent.click(await view.findByRole("button", { name: "Pin to home" }));
     // Without the home rule there is no "for everyone".
     expect(view.queryByText("Pin for everyone")).toBeNull();
-    fireEvent.click(view.getByText("Pin to home"));
+    fireEvent.click(view.getAllByText("Pin to home").at(-1)!);
     await waitFor(() =>
       expect(pinCalls(view.calls)).toEqual([
         ["setMyHomePins", { dashboardIds: ["a", "d"] }],
@@ -89,7 +88,7 @@ describe("HomePinMenu", () => {
       as: userPersona({ rules: [READ] }),
       apis: [dashboardsApi({ dashboards: ["d", "a"] })],
     });
-    fireEvent.click(await view.findByRole("button", { name: "Pinned" }));
+    fireEvent.click(await view.findByRole("button", { name: "Pinned to home" }));
     fireEvent.click(await view.findByText("Unpin from home"));
     await waitFor(() =>
       expect(pinCalls(view.calls)).toEqual([
@@ -104,7 +103,7 @@ describe("HomePinMenu", () => {
       as: userPersona({ rules: [READ, HOME] }),
       apis: [dashboardsApi({ dashboards: [], globalDashboards: ["x"] })],
     });
-    fireEvent.click(await view.findByRole("button", { name: "Pin" }));
+    fireEvent.click(await view.findByRole("button", { name: "Pin to home" }));
     fireEvent.click(await view.findByText("Pin for everyone"));
     await waitFor(() =>
       expect(pinCalls(view.calls)).toEqual([

@@ -27,6 +27,7 @@
       "UpdatesTimeline": "const",
       "buildInAppDetailHref": "function",
       "formatAt": "const",
+      "formatAtRange": "const",
       "shortDate": "const",
       "useDocumentTitle": "function",
       "usePublicMentions": "function"

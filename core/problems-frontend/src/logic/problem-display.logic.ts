@@ -35,15 +35,28 @@ const EVENT_LABELS: Record<ProblemEventType, string> = {
   responder: "Responder changed",
 };
 
-/** "Ada is handling it" or "Nobody is handling it yet": the responder line of the status card. */
+/**
+ * The responder line of the status card: "Ada is handling it", "You are
+ * handling it" (the viewer), or "Nobody is handling it yet". A CLOSED problem
+ * is past tense ("Handled by Ada", "Nobody took it"): there is nothing left to
+ * handle.
+ */
 export function problemResponderLine({
   responderUserId,
   responderName,
+  viewerId,
+  closed = false,
 }: {
   responderUserId?: string | null;
   responderName?: string | null;
+  viewerId?: string;
+  closed?: boolean;
 }): string {
-  if (!responderUserId) return "Nobody is handling it yet";
+  if (!responderUserId) return closed ? "Nobody took it" : "Nobody is handling it yet";
+  if (viewerId !== undefined && viewerId === responderUserId) {
+    return closed ? "Handled by you" : "You are handling it";
+  }
+  if (closed) return responderName ? `Handled by ${responderName}` : "Handled by someone";
   return responderName ? `${responderName} is handling it` : "Someone is handling it";
 }
 

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { entityDisplayName } from "./entity-display";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   BackstageApi,
@@ -142,7 +143,7 @@ function ReviewBody({
         <TableBody>
           {claims.map((claim) => (
             <TableRow key={`${claim.entityRef}-${claim.systemId}`}>
-              <TableCell className="font-mono text-xs">{claim.entityRef}</TableCell>
+              <TableCell className="text-sm" title={claim.entityRef}>{entityDisplayName({ entityRef: claim.entityRef })}</TableCell>
               <TableCell>{claim.systemName}</TableCell>
               <TableCell className="text-muted-foreground">
                 {claim.sourceUrl && isAllowedLinkSourceUrl({ url: claim.sourceUrl }) ? (
@@ -197,7 +198,7 @@ function ReviewBody({
         <TableBody>
           {suggestions.map((suggestion) => (
             <TableRow key={`${suggestion.entityRef}-${suggestion.systemId}`}>
-              <TableCell className="font-mono text-xs">{suggestion.entityRef}</TableCell>
+              <TableCell className="text-sm" title={suggestion.entityRef}>{entityDisplayName({ entityRef: suggestion.entityRef })}</TableCell>
               <TableCell>{suggestion.systemName}</TableCell>
               <TableCell>
                 <Badge variant="secondary">{suggestionReasonLabel({ reason: suggestion.reason })}</Badge>
@@ -232,7 +233,7 @@ function ReviewBody({
       <TableBody>
         {ignored.map((claim) => (
           <TableRow key={`${claim.entityRef}-${claim.systemId}`}>
-            <TableCell className="font-mono text-xs">{claim.entityRef}</TableCell>
+            <TableCell className="text-sm" title={claim.entityRef}>{entityDisplayName({ entityRef: claim.entityRef })}</TableCell>
             <TableCell>{claim.systemName}</TableCell>
             <TableCell className="text-muted-foreground">
               {claim.ignoredBy ?? "unknown"}

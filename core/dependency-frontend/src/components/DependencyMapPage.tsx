@@ -17,6 +17,7 @@ import "@xyflow/react/dist/style.css";
 import {
   mergeReads,
   readyData,
+  useGlobalScopeOptional,
   usePluginClient,
   wrapInSuspense,
   useApi,
@@ -26,8 +27,17 @@ import {
   CatalogApi,
   catalogAccess,
   catalogResourceTypes,
+  catalogRoutes,
 } from "@checkstack/catalog-common";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import {
+  HealthCheckApi,
+  healthStatusToKind,
+} from "@checkstack/healthcheck-common";
+import {
+  TriageApi,
+  resolveSystemStatus,
+  verdictsFromGroups,
+} from "@checkstack/triage-common";
 import {
   DependencyApi,
   dependencyAlertType,
@@ -38,6 +48,7 @@ import { FollowButton } from "@checkstack/notification-frontend";
 import {
   AccessDenied,
   Button,
+  EmptyState,
   LoadingSpinner,
   PageLayout,
   QueryErrorState,
@@ -62,12 +73,15 @@ import {
   type DependencyEdgeData,
 } from "./canvas/DependencyEdge";
 import { impactLegendSwatch } from "./canvas/dependencyEdge.logic";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { Link } from "react-router";
 import {
   autoLayout,
   centerLayout,
+  combineStatus,
   FIT_VIEW_OPTIONS,
   layoutSaveStatusText,
+  nodeStatusFromKind,
   sugiyamaLayout,
   type DependencyEdgeInput,
   type NodePositionMap,
@@ -81,6 +95,8 @@ function DependencyMapContent() {
   const depClient = usePluginClient(DependencyApi);
   const catalogClient = usePluginClient(CatalogApi);
   const healthCheckClient = usePluginClient(HealthCheckApi);
+  const triageClient = usePluginClient(TriageApi);
+  const globalScope = useGlobalScopeOptional();
   const { fitView } = useReactFlow();
   // GitOps owns the *source* system's `dependencies` extension. We use the
   // bulk hook to gate edge mutations per edge based on the source's lock.
@@ -127,6 +143,7 @@ function DependencyMapContent() {
   // layout and no Save button.
   const accessApi = useApi(accessApiRef);
   const { isAuthenticated } = accessApi.useIsAuthenticated();
+  // false-all-clear-safe: saved positions are optional; a failed read falls back to the automatic layout, never an empty map.
   const positionsRead = depClient.getNodePositions.useGatedQuery(undefined, {
     enabled: isAuthenticated,
   });
@@ -151,6 +168,7 @@ function DependencyMapContent() {
 
   // Node warnings and statuses are enrichment: without them a box shows no
   // warning and "no data", never "healthy".
+  // false-all-clear-safe: warnings only decorate boxes; a failed read shows no warning and "No data" status, never an empty map.
   const warningsRead = depClient.getBulkWarnings.useGatedQuery(
     { systemIds },
     { enabled: systemIds.length > 0 },
@@ -175,6 +193,28 @@ function DependencyMapContent() {
       { systemIds },
       { enabled: systemIds.length > 0 },
     ),
+  );
+
+  // The triage verdict (open incidents, breaching SLOs, ...): the same status
+  // the Systems list and Home show, so a box never reads "Up" while the rest
+  // of the app says "Down".
+  const issuesData = readyData(
+    triageClient.getIssues.useGatedQuery(
+      {
+        systemIds,
+        environmentId: globalScope?.environmentId ?? null,
+        includeAcknowledged: true,
+        includeSnoozed: true,
+      },
+      { enabled: systemIds.length > 0 },
+    ),
+  );
+  const verdicts = useMemo(
+    () =>
+      issuesData
+        ? verdictsFromGroups({ groups: issuesData.groups })
+        : undefined,
+    [issuesData],
   );
 
   // Save positions mutation
@@ -333,16 +373,17 @@ function DependencyMapContent() {
 
       const warning = warnings[system.id];
 
-      // Map real health status to node status
+      // One status model: measured health plus the triage verdict. A system
+      // nothing reported on is "no data", never "up".
       const healthStatus = healthStatuses[system.id];
-      let selfStatus: "operational" | "degraded" | "down" = "operational";
-      if (healthStatus) {
-        if (healthStatus.status === "unhealthy") {
-          selfStatus = "down";
-        } else if (healthStatus.status === "degraded") {
-          selfStatus = "degraded";
-        }
-      }
+      const selfStatus = nodeStatusFromKind({
+        kind: resolveSystemStatus({
+          issueStatus: verdicts?.get(system.id) ?? null,
+          healthStatus: healthStatus
+            ? healthStatusToKind({ status: healthStatus.status })
+            : "nodata",
+        }),
+      });
 
       const nodeData: SystemNodeData = {
         label: system.name,
@@ -370,6 +411,7 @@ function DependencyMapContent() {
     posData,
     warningsData,
     healthData,
+    verdicts,
     depsData,
     canManageSystem,
     setNodes,
@@ -528,6 +570,26 @@ function DependencyMapContent() {
     );
   }
 
+  // No systems at all: nothing to map, say so and point at the first step.
+  // (The toolbar and minimap are not drawn over an empty canvas.)
+  if ((systemsData?.systems.length ?? 0) === 0) {
+    return (
+      <EmptyState
+        icon={<Network className="h-10 w-10" />}
+        title="No systems to map yet"
+        description="The map shows how your systems depend on each other. Add systems first, then link them from a system's Dependencies tab."
+        actions={
+          <Button asChild>
+            <Link to={resolveRoute(catalogRoutes.routes.createSystem)}>
+              Add system
+            </Link>
+          </Button>
+        }
+      />
+    );
+  }
+  const hasNoDependencies = (depsData?.dependencies.length ?? 0) === 0;
+
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2">
       {/* The toolbar sits above the canvas so it never covers a box (UX
@@ -642,18 +704,22 @@ function DependencyMapContent() {
               className="!bg-card !border-border !shadow-float"
               nodeColor={(n) => {
                 const data = n.data as SystemNodeData;
-                const status =
-                  data.derivedState ?? data.status ?? "operational";
+                const status = combineStatus({
+                  status: data.status,
+                  derivedState: data.derivedState,
+                });
                 if (status === "down") return "hsl(var(--status-down))";
                 if (status === "degraded") return "hsl(var(--status-degraded))";
+                if (status === "nodata") return "hsl(var(--muted-foreground))";
                 return "hsl(var(--status-up))";
               }}
-              maskColor="hsl(var(--foreground) / 0.12)"
+              maskColor="hsl(var(--background) / 0.7)"
             />
           )}
 
-          {/* Bottom-left legend */}
-          <Panel position="bottom-left">
+          {/* Top-left legend: the zoom controls own the bottom-left corner, so
+              the two can never overlap. */}
+          <Panel position="top-left">
             <div
               className={cn(
                 "border border-border rounded-lg p-3 shadow-float max-w-[calc(100vw-2rem)] sm:max-w-64 bg-card",
@@ -749,6 +815,15 @@ function DependencyMapContent() {
               </details>
             </div>
           </Panel>
+
+          {hasNoDependencies && (
+            <Panel position="top-center">
+              <p className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground shadow-float">
+                No dependencies yet. Drag from the dot on the right of a box to
+                another box, or add one from a system's Dependencies tab.
+              </p>
+            </Panel>
+          )}
 
           {/* Edge editor panel */}
           {selectedEdge &&
@@ -876,7 +951,7 @@ const DependencyMapPageContent = () => {
   return (
     <PageLayout
       title="Dependency map"
-      subtitle="How your systems depend on each other. Drag a box to move it; your layout saves on its own."
+      subtitle="How your systems depend on each other. Drag a box to move it."
       fillHeight
       actions={<FollowButton everything alertType={dependencyAlertType} />}
     >

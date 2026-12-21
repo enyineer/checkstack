@@ -46,6 +46,7 @@ import {
   catalogDraftPayload,
   catalogFieldAnchors,
   customFieldsSummary,
+  saveSummaryLine,
   draftFromSource,
   EMPTY_CATALOG_DRAFT,
   isDraftDirty,
@@ -125,7 +126,7 @@ export const EnvironmentEditorPage: React.FC = () => {
   }
   if (sourceRead.state === "ready" && !source) {
     return (
-      <PageLayout title={title}>
+      <PageLayout title="Environment not found">
         <NotFound message="This environment doesn't exist or has been removed." />
       </PageLayout>
     );
@@ -256,16 +257,15 @@ const EnvironmentForm: React.FC<{
   const fieldsError = submitAttempted
     ? issues.find((issue) => issue.anchor === ANCHORS.fields)?.message
     : undefined;
-  const fieldsLine = customFieldsSummary({ fields: draft.fields }).toLowerCase();
   const attachedCount = editing ? source.systemIds.length : 0;
   const summary = editing
     ? [
-        `Updates "${draft.name.trim() || "untitled"}" with ${fieldsLine}.`,
+        saveSummaryLine({ mode: "update", noun: "environment", name: draft.name, fields: draft.fields }),
         attachedCount === 0
           ? "No systems are attached yet."
           : `Checks on ${attachedCount === 1 ? "1 attached system" : `${attachedCount} attached systems`} read the new values on their next run.`,
       ]
-    : [`Creates "${draft.name.trim() || "untitled"}" with ${fieldsLine}.`, "Attach systems from the Environments list after saving."];
+    : [saveSummaryLine({ mode: "create", noun: "environment", name: draft.name, fields: draft.fields }), "Attach systems from the Environments list after saving."];
 
   return (
     <PageLayout
@@ -276,7 +276,10 @@ const EnvironmentForm: React.FC<{
             ? "Clone environment"
             : "New environment"
       }
-      subtitle="Where systems run, such as production, staging or a region, with its own custom fields."
+      subtitle={
+        (editing && source.description?.trim()) ||
+        "Where systems run, such as production, staging or a region, with its own custom fields."
+      }
       maxWidth="full"
       loading={gate.accessLoading}
       allowed={gate.allowed}
@@ -314,7 +317,7 @@ const EnvironmentForm: React.FC<{
         <EditorSection
           {...editor.sectionProps("fields")}
           summary={customFieldsSummary({ fields: draft.fields })}
-          description="Values such as baseUrl, region or tier. Health checks on systems in this environment read them, so one check covers every environment."
+          description="Values such as a base URL, region or tier. Health checks on systems in this environment can use them, so one check works in every environment."
         >
           {locked ? (
             <p className="text-sm text-muted-foreground">

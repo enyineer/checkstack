@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
@@ -246,8 +246,48 @@ const ExpandButton: React.FC<{
  */
 export const TriageTable: React.FC<TriageTableProps> = (props) => {
   const isMobile = useIsMobile();
-  return isMobile ? <TriageCards {...props} /> : <TriageRowsTable {...props} />;
+  // The layout follows the width of the CARD, not the viewport: an open side
+  // panel (Assistant, Tour) narrows the content column on a wide screen, and
+  // a table that no longer fits would otherwise clip its action column.
+  const { ref, fits } = useTableFits();
+  return (
+    <div ref={ref}>
+      {isMobile || !fits ? (
+        <TriageCards {...props} />
+      ) : (
+        <TriageRowsTable {...props} />
+      )}
+    </div>
+  );
 };
+
+/** Rem of the table's minimum width (the sum of its declared columns). */
+const MIN_TABLE_REM = TRIAGE_TABLE_COLUMNS.reduce(
+  (sum, column) => sum + (column.width ? Number.parseFloat(column.width) : 12),
+  0,
+);
+
+/**
+ * Whether the container is wide enough for the table (true until measured, so
+ * the first paint on a desktop is the table).
+ */
+function useTableFits(): { ref: React.RefObject<HTMLDivElement | null>; fits: boolean } {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [fits, setFits] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const rootPx =
+      Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry?.contentRect.width ?? 0;
+      if (width > 0) setFits(width >= MIN_TABLE_REM * rootPx);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, fits };
+}
 
 const TriageRowsTable: React.FC<TriageTableProps> = ({
   groups,

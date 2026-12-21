@@ -25,8 +25,8 @@ export const HOME_SHORTCUT_HELP: ReadonlyArray<{
   keys: string;
   description: string;
 }> = [
-  { keys: "j / k", description: "Move to the next / previous problem" },
-  { keys: "Enter", description: "Open the selected problem" },
+  { keys: "j / k", description: "Move to the next or previous row" },
+  { keys: "Enter", description: "Open the selected row" },
   { keys: "x", description: "Expand or collapse the selected row" },
   { keys: "a", description: "Acknowledge the selected system" },
   { keys: "s", description: "Snooze the selected system" },

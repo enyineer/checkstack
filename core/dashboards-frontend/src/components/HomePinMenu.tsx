@@ -41,7 +41,7 @@ export const HomePinMenu: React.FC<{ dashboardId: string }> = ({ dashboardId }) 
       <PopoverTrigger asChild>
         <Button variant="secondary" size="sm" className="gap-1.5">
           <Pin className="h-4 w-4" />
-          {pinnedForMe ? "Pinned" : "Pin"}
+          {pinnedForMe ? "Pinned to home" : "Pin to home"}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-1">

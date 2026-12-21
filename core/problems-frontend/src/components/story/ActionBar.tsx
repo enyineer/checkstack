@@ -16,10 +16,10 @@ import {
 import { Button, useDisclosure } from "@checkstack/ui";
 
 /**
- * The next step: "Take it" (become the responder), the kind's primary step
+ * The next step: "Assign to me" (become the responder), the kind's primary step
  * from its story links ("Open check"), and the contributed actions (link an
  * incident, page on-call) behind "More". Sticky at the bottom on phones so the
- * thumb reaches it; inline from `md` up. "Take it" is offered only to a caller
+ * thumb reaches it; inline from `md` up. "Assign to me" is offered only to a caller
  * the contract lets assign responders and never for a closed problem.
  */
 export const ActionBar: React.FC<{
@@ -41,6 +41,9 @@ export const ActionBar: React.FC<{
     problem.responderUserId !== me;
   const youHandleIt = me !== undefined && problem.responderUserId === me && problem.state !== "closed";
 
+  // A closed problem with no primary step would show only "More": no bar.
+  if (problem.state === "closed" && !primary) return null;
+
   return (
     <div
       data-testid="problem-actions"
@@ -53,7 +56,7 @@ export const ActionBar: React.FC<{
             disabled={take.isPending}
             onClick={() => take.mutate({ id: problem.id, userId: me })}
           >
-            Take it
+            Assign to me
           </Button>
         )}
         {youHandleIt && <span className="text-sm text-muted-foreground">You are handling it</span>}
@@ -69,7 +72,7 @@ export const ActionBar: React.FC<{
           aria-label="More actions"
           {...more.triggerProps}
         >
-          More
+          More actions
         </Button>
       </div>
       <div {...more.panelProps}>

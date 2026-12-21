@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { usePluginClient, useSlotExtensions } from "@checkstack/frontend-api";
+import { resolveRoute } from "@checkstack/common";
 import {
   TriageApi,
+  triageRoutes,
   WallLinkViewSlot,
   type WallLinkViewProps,
 } from "@checkstack/triage-common";
@@ -71,8 +73,21 @@ const PublicWallBody: React.FC = () => {
     return (
       <WallMessage
         title="Wall link incomplete"
-        detail="This address has no wall token. Open the full link you were given."
-      />
+        detail="This wall link is missing part of its address. Copy the full link again from Settings > Wall links."
+      >
+        {/* Plain anchors: this page also renders outside the signed-in shell. */}
+        <p className="flex flex-wrap justify-center gap-4 text-base">
+          <a href="/?kiosk" className="text-link hover:underline">
+            Open the wall for my systems
+          </a>
+          <a
+            href={resolveRoute(triageRoutes.routes.wallLinks)}
+            className="text-link hover:underline"
+          >
+            Manage wall links
+          </a>
+        </p>
+      </WallMessage>
     );
   }
   if (query.state === "denied") {

@@ -35,6 +35,7 @@ import {
   filterManagementLists,
 } from "../browse/filterEntities.logic";
 import { healthStatusesEqual } from "../browse/healthStatuses.logic";
+import { hasCatalogFilters } from "../browse/browseState.logic";
 import { CatalogManagement } from "../manage/CatalogManagement";
 import { CoverageFilterBar } from "./CoverageFilterBar";
 import {
@@ -179,6 +180,20 @@ const SystemsBrowse: React.FC<{
       verdicts,
     });
   }, [systems, groups, state, statusesWithVerdicts, healthStatuses, verdicts]);
+
+  // Every system's own status for the grouped rows, the same value the table
+  // shows. Undefined while no health source reported (rows show no status).
+  const statusBySystemId = useMemo(() => {
+    if (!healthStatuses) return;
+    return new Map(
+      buildSystemsTableRows({
+        systems,
+        groups,
+        statuses: healthStatuses,
+        verdicts,
+      }).map((row) => [row.system.id, row.status] as const),
+    );
+  }, [systems, groups, healthStatuses, verdicts]);
 
   const setParam = (key: string, value: string | null) =>
     setSearchParams((prev) => {
@@ -335,6 +350,8 @@ const SystemsBrowse: React.FC<{
                     section={section}
                     density={model.density}
                     onToggle={browse.setSectionOpen}
+                    statusBySystemId={statusBySystemId}
+                    filtersActive={hasCatalogFilters(browse.applied)}
                   />
                 ))}
               </div>

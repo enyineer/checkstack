@@ -2,6 +2,7 @@ import React from "react";
 import {
   accessApiRef,
   useApi,
+  readyData,
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
@@ -55,15 +56,20 @@ function useUserSearch(): {
  * previous responder on screen (the problem is refetched, never guessed).
  */
 export const ResponderControl: React.FC<{
-  problem: Pick<ProblemDetail, "id" | "responderUserId" | "responderName">;
+  problem: Pick<ProblemDetail, "id" | "responderUserId" | "responderName" | "state">;
 }> = ({ problem }) => {
+  const viewerId = readyData(
+    usePluginClient(AuthApi).getCurrentUserProfile.useGatedQuery({}),
+  )?.id;
+  const closed = problem.state === "closed";
   const client = usePluginClient(ProblemsApi);
   const set = client.setProblemResponder.useGatedMutation({
     toast: { ok: "Responder updated", fail: "Failed to change the responder" },
   });
   const { search, remember } = useUserSearch();
   const [editing, setEditing] = React.useState(false);
-  const canChange = !set.accessLoading && set.allowed;
+  // A closed problem has nothing left to handle: the row is read-only.
+  const canChange = !set.accessLoading && set.allowed && !closed;
 
   const resolveSelected = React.useCallback(
     async (ids: string[]) =>
@@ -78,7 +84,12 @@ export const ResponderControl: React.FC<{
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span data-testid="problem-responder">
-        {problemResponderLine({ ...problem })}
+        {problemResponderLine({
+          responderUserId: problem.responderUserId,
+          responderName: problem.responderName,
+          viewerId,
+          closed,
+        })}
       </span>
       {canChange && !editing && (
         <>

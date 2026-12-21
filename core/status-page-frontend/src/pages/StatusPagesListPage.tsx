@@ -12,8 +12,9 @@ import {
   LoadingSpinner,
   QueryBoundary,
   useConfirm,
+  useToast,
 } from "@checkstack/ui";
-import { Plus, ExternalLink, Trash, Pencil } from "lucide-react";
+import { Plus, ExternalLink, Trash, Pencil, Copy } from "lucide-react";
 import {
   emptyStateTitle,
   readyData,
@@ -30,6 +31,7 @@ import {
   statusPageResourceTypes,
   type StatusPageSummary,
 } from "@checkstack/status-page-common";
+import { statusPageAddress } from "./status-page-address.logic";
 
 export const StatusPagesListPage: React.FC = () => {
   const client = usePluginClient(StatusPageApi);
@@ -72,11 +74,28 @@ export const StatusPagesListPage: React.FC = () => {
 
   const publicHref = (page: StatusPageSummary) =>
     resolveRoute(statusPublicRoutes.routes.page, { slug: page.slug });
+  const toast = useToast();
+  const fullAddress = (page: StatusPageSummary) =>
+    statusPageAddress({
+      origin: globalThis.location?.origin ?? "",
+      path: publicHref(page),
+    });
+  const copyAddress = (page: StatusPageSummary) => {
+    void navigator.clipboard
+      .writeText(fullAddress(page))
+      .then(() => toast.success("Address copied"))
+      .catch(() => toast.error("Could not copy the address"));
+  };
   const builderHref = (page: StatusPageSummary) =>
     resolveRoute(statusPageRoutes.routes.builder, { id: page.id });
 
   const rowActions = (page: StatusPageSummary) => (
     <RowActions>
+      <RowAction
+        icon={Copy}
+        label={`Copy address of ${page.title}`}
+        onClick={() => copyAddress(page)}
+      />
       {page.published && (
         <RowAction
           icon={ExternalLink}
@@ -139,8 +158,20 @@ export const StatusPagesListPage: React.FC = () => {
     {
       id: "url",
       header: "Address",
-      cellClassName: "font-mono text-sm text-muted-foreground",
-      cell: (page) => publicHref(page),
+      cellClassName: "text-sm text-muted-foreground",
+      cell: (page) =>
+        page.published ? (
+          <a
+            href={publicHref(page)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-link hover:underline break-all"
+          >
+            {fullAddress(page)}
+          </a>
+        ) : (
+          <span className="break-all">{fullAddress(page)}</span>
+        ),
     },
     {
       id: "actions",
@@ -153,7 +184,7 @@ export const StatusPagesListPage: React.FC = () => {
   return (
     <PageLayout
       title="Status pages"
-      subtitle="Public and internal pages built from health, incident and maintenance widgets"
+      subtitle="Public and internal pages built from health, incident and maintenance blocks"
       actions={
         canCreate ? (
           <Button
@@ -186,7 +217,7 @@ export const StatusPagesListPage: React.FC = () => {
                 resource: "status pages",
                 scope: listQuery.state === "ready" ? listQuery.scope : "all",
               })}
-              description="Build a public page from health, incident and maintenance widgets."
+              description="Build a public page from health, incident and maintenance blocks."
             />
           }
           noResultsState={
@@ -203,8 +234,8 @@ export const StatusPagesListPage: React.FC = () => {
                   {page.published ? "Published" : "Draft"}
                 </span>
               </div>
-              <p className="mt-1 font-mono text-xs text-muted-foreground">
-                {publicHref(page)}
+              <p className="mt-1 break-all text-xs text-muted-foreground">
+                {fullAddress(page)}
               </p>
               <div className="mt-3">{rowActions(page)}</div>
             </div>

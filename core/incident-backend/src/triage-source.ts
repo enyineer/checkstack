@@ -30,7 +30,7 @@ export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
   id: "incident.incident",
   label: "Incident",
   reason: "Open incident",
-  primaryActionLabel: "Open incident",
+  primaryActionLabel: "View incident",
   // healthcheck's kind: ignored when health checks are not installed.
   absorbs: ["healthcheck.check"],
 });

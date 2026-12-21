@@ -1,9 +1,11 @@
 import React from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { LayoutDashboard } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { DashboardsApi } from "@checkstack/dashboards-common";
-import { EmptyState, ErrorState, Skeleton } from "@checkstack/ui";
+import { Button, EmptyState, ErrorState, Skeleton } from "@checkstack/ui";
+import { authRoutes } from "@checkstack/auth-common";
+import { resolveRoute } from "@checkstack/common";
 import { DashboardView } from "../components/DashboardView";
 
 const noSave = async () => {};
@@ -40,7 +42,12 @@ export const PublicDashboardPage: React.FC = () => {
         <EmptyState
           icon={<LayoutDashboard className="h-10 w-10" />}
           title="Dashboard not available"
-          description="This dashboard does not exist or is not published publicly."
+          description="This dashboard does not exist, or it is not shared with everyone. If you have an account, sign in to check."
+          actions={
+            <Button asChild>
+              <Link to={resolveRoute(authRoutes.routes.login)}>Sign in</Link>
+            </Button>
+          }
         />
       )}
     </div>

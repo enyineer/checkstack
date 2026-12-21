@@ -35,6 +35,8 @@ const SUMMARY_LINE_PX = 18;
  * so the page itself never needs a scrollbar.
  */
 const PAGE_PADDING = "3rem";
+/** Below this body width (px) the wall stacks its tiles in one column. */
+const WALL_STACK_BELOW_PX = 640;
 
 const WallTile: React.FC<{
   panel: Panel;
@@ -42,7 +44,9 @@ const WallTile: React.FC<{
   snapshot: Parameters<typeof wallTileContent>[0]["snapshot"];
   visualizations: ReadonlyMap<string, RegisteredVisualization>;
   timeRange: ResolvedTimeRange;
-}> = ({ panel, gridPos, snapshot, visualizations, timeRange }) => {
+  /** Phone: one full-width tile per row, as tall as its grid height. */
+  stacked: boolean;
+}> = ({ panel, gridPos, snapshot, visualizations, timeRange, stacked }) => {
   const { ref, width: cardWidth, height: cardHeight } = useElementSize<HTMLDivElement>();
   const own = visualizations.get(panel.type);
   const content = wallTileContent({
@@ -75,7 +79,11 @@ const WallTile: React.FC<{
         "relative flex h-full w-full min-w-0 flex-col overflow-hidden",
         chromeless ? "" : "rounded-md border border-border bg-surface",
       )}
-      style={wallTilePlacement({ panel: { gridPos } })}
+      style={
+        stacked
+          ? { height: wallGridHeightPx({ rows: gridPos.h }) }
+          : wallTilePlacement({ panel: { gridPos } })
+      }
       data-panel-id={panel.id}
     >
       {!headerless && (
@@ -185,9 +193,21 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
       />
     );
   }
+  // On a phone the 24-column grid is unreadable: one column, in reading order
+  // (top to bottom, left to right), scrolled instead of scaled down.
+  const stacked = bodyWidth > 0 && bodyWidth < WALL_STACK_BELOW_PX;
   const rows = Math.max(1, wallRows({ positions }));
   const naturalHeight = wallGridHeightPx({ rows });
-  const scale = wallScale({ naturalHeight, availableHeight: bodyHeight });
+  const scale = stacked
+    ? 1
+    : wallScale({ naturalHeight, availableHeight: bodyHeight });
+  const readingOrder = stacked
+    ? payload.dashboard.panels.toSorted((a, b) => {
+        const pa = positions.get(a.id) ?? a.gridPos;
+        const pb = positions.get(b.id) ?? b.gridPos;
+        return pa.y - pb.y || pa.x - pb.x;
+      })
+    : payload.dashboard.panels;
   return (
     <div
       className="flex flex-col gap-3 overflow-hidden [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden"
@@ -212,12 +232,15 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
           This dashboard has no panels.
         </p>
       ) : (
-        <div ref={bodyRef} className="min-h-0 flex-1 overflow-hidden">
+        <div
+          ref={bodyRef}
+          className={cn("min-h-0 flex-1", stacked ? "overflow-y-auto" : "overflow-hidden")}
+        >
           <div
-            className="grid"
+            className={stacked ? "flex flex-col gap-2" : "grid"}
             data-testid="dashboard-wall-grid"
             data-scale={scale}
-            style={{
+            style={stacked ? undefined : {
               // Laid out at `1 / scale` of the screen and scaled down, so a tall
               // dashboard keeps its proportions and fits without scrolling.
               width: scale < 1 && bodyWidth > 0 ? bodyWidth / scale : undefined,
@@ -229,7 +252,7 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
               gap: `${WALL_GAP_PX}px`,
             }}
           >
-            {payload.dashboard.panels.map((panel) => {
+            {readingOrder.map((panel) => {
               const gridPos = positions.get(panel.id) ?? panel.gridPos;
               // A widget with nothing to show takes no space (as in the app).
               if (gridPos.h <= 0) return null;
@@ -241,6 +264,7 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
                   snapshot={snapshots.get(panel.id)}
                   visualizations={visualizations}
                   timeRange={timeRange}
+                  stacked={stacked}
                 />
               );
             })}

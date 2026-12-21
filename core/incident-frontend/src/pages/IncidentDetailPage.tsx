@@ -45,7 +45,12 @@ import {
   resolveSystemLabel,
   VisibilityBadge,
   QueryErrorState,
+  formatDateTime,
 } from "@checkstack/ui";
+import {
+  incidentDuration,
+  incidentResolvedAt,
+} from "./incidentDuration.logic";
 import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
 import { followRef } from "@checkstack/notification-common";
@@ -58,7 +63,6 @@ import {
   ExternalLink,
   HeartPulse,
 } from "lucide-react";
-import { format, formatDistanceToNow } from "date-fns";
 import { IncidentUpdatesSection } from "../components/IncidentUpdatesSection";
 import { IncidentLinkedProblems } from "../components/IncidentLinkedProblems";
 import {
@@ -227,6 +231,21 @@ const IncidentDetailPageContent: React.FC = () => {
   // Editing the incident itself, deleting it and its team access need Manage.
   const canAdminister = canManageIncident(incident.id);
   const canResolve = canManage && incident.status !== "resolved";
+  // A resolved incident's duration is fixed at its resolve time; it never
+  // keeps growing from "now".
+  const resolvedAt = incidentResolvedAt({
+    status: incident.status,
+    updatedAt: new Date(incident.updatedAt),
+    updates: incident.updates.map((update) => ({
+      statusChange: update.statusChange,
+      createdAt: new Date(update.createdAt),
+    })),
+  });
+  const duration = incidentDuration({
+    createdAt: new Date(incident.createdAt),
+    resolvedAt,
+    now: new Date(),
+  });
   // Use 'from' query param for back navigation, fallback to first affected system
   const sourceSystemId = readFromSystemParam({ params: searchParams }) ?? incident.systemIds[0];
 
@@ -309,11 +328,11 @@ const IncidentDetailPageContent: React.FC = () => {
                   {getIncidentStatusBadge(incident.status)}
                 </div>
                 <p className="mt-3 text-3xl font-bold leading-none tabular-nums text-foreground">
-                  {formatDistanceToNow(new Date(incident.createdAt), {
-                    addSuffix: false,
-                  })}
+                  {duration.text}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">Duration</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {duration.ended ? "Resolved after" : "Duration so far"}
+                </p>
               </div>
               {canResolve && (
                 <Button
@@ -377,9 +396,21 @@ const IncidentDetailPageContent: React.FC = () => {
                 </h4>
                 <div className="flex items-center gap-2 text-sm text-foreground">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
-                  <span>{format(new Date(incident.createdAt), "PPpp")}</span>
+                  <span>{formatDateTime(incident.createdAt)}</span>
                 </div>
               </div>
+
+              {resolvedAt && (
+                <div className="border-t border-border/60 pt-4">
+                  <h4 className="text-xs font-medium text-muted-foreground mb-1">
+                    Resolved
+                  </h4>
+                  <div className="flex items-center gap-2 text-sm text-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-status-up-text" />
+                    <span>{formatDateTime(resolvedAt)}</span>
+                  </div>
+                </div>
+              )}
 
               <div className="border-t border-border/60 pt-4">
                 <h4 className="text-xs font-medium text-muted-foreground mb-2">

@@ -45,7 +45,7 @@ export const statusPageTourContribution = defineTourContribution({
       {
         id: "create",
         title: "Create a page",
-        text: "Choose a name and a slug, then add widgets for health, incidents, maintenance and announcements.",
+        text: "Choose a name and an address, then add blocks for health, incidents, maintenance and announcements.",
         anchor: navAnchor(statusPageRoutes.routes.list),
         route: statusPageRoutes.routes.list,
         action: { label: "Open status pages", gate: statusPageContract.createStatusPage, href: resolveRoute(statusPageRoutes.routes.list) },

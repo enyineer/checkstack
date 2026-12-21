@@ -51,7 +51,7 @@ export function pickBannerIncident({
 }
 
 /**
- * Whether the banner should offer "Declare incident": the system is down or
+ * Whether the banner should offer "Report incident": the system is down or
  * degraded and nobody has declared one yet.
  */
 export function shouldOfferDeclare({

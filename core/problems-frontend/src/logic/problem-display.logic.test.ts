@@ -141,4 +141,14 @@ describe("responder line", () => {
     expect(problemResponderLine({})).toBe("Nobody is handling it yet");
     expect(problemEventLabel({ type: "responder" })).toBe("Responder changed");
   });
+
+  it("speaks to the viewer and goes past tense once the problem is closed", () => {
+    expect(
+      problemResponderLine({ responderUserId: "me", responderName: "Ada", viewerId: "me" }),
+    ).toBe("You are handling it");
+    expect(
+      problemResponderLine({ responderUserId: "u1", responderName: "Ada", closed: true }),
+    ).toBe("Handled by Ada");
+    expect(problemResponderLine({ closed: true })).toBe("Nobody took it");
+  });
 });
