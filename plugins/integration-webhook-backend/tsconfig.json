@@ -8,6 +8,9 @@
       "path": "../../core/automation-backend-api"
     },
     {
+      "path": "../../core/automation-common"
+    },
+    {
       "path": "../../core/backend-api"
     },
     {
