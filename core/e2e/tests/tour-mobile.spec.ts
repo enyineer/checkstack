@@ -133,8 +133,25 @@ for (const viewport of VIEWPORTS) {
 
       const ring = page.getByTestId("tour-highlight");
       await expect(ring).toBeVisible({ timeout: 10_000 });
-      // Wait for a drawer slide-in to settle before measuring.
-      await page.waitForTimeout(600);
+      // Wait for a drawer slide-in to settle before measuring: poll until the
+      // ring's centre sits on a tour anchor instead of guessing a duration.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const rect = document
+                .querySelector("[data-testid='tour-highlight']")
+                ?.getBoundingClientRect();
+              if (!rect) return false;
+              const element = document.elementFromPoint(
+                rect.left + rect.width / 2,
+                rect.top + rect.height / 2,
+              );
+              return Boolean(element?.closest("[data-tour]"));
+            }),
+          { timeout: 5000 },
+        )
+        .toBe(true);
 
       // The dock folded away so it does not cover what it points at.
       await expect(dock(page)).toHaveAttribute("data-collapsed", "true");
