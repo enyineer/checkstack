@@ -846,6 +846,9 @@ jobs:
         uses: ./.github/actions/bun-install
 
       # `--wait` returns once every service's healthcheck passes.
+      - name: Pull the protocol service images (with retries)
+        run: scripts/compose-pull-retry.sh -f docker-compose-it.yml
+
       - name: Start the protocol services
         run: docker compose -f docker-compose-it.yml up -d --wait --wait-timeout 600 2>&1 | tee -a /tmp/protocol-integration-output.txt
 
@@ -945,6 +948,7 @@ jobs:
       - name: Start k3s
         run: |
           mkdir -p test-fixtures/it/k3s
+          scripts/compose-pull-retry.sh -f docker-compose-it.yml --profile kubernetes k3s
           docker compose -f docker-compose-it.yml --profile kubernetes up -d --wait --wait-timeout 300 k3s 2>&1 | tee -a /tmp/kubernetes-integration-output.txt
 
       - name: Run Kubernetes integration tests
@@ -1176,7 +1180,9 @@ jobs:
       # CHECKSTACK_E2E_GOALERT_URL is unset. The compose file publishes it on
       # 25083 and sets GOALERT_PUBLIC_URL to match.
       - name: Start GoAlert for the on-call E2E spec
-        run: docker compose -f docker-compose-it.yml up -d --wait --wait-timeout 300 goalert 2>&1 | tee "$OUT"
+        run: |
+          scripts/compose-pull-retry.sh -f docker-compose-it.yml goalert
+          docker compose -f docker-compose-it.yml up -d --wait --wait-timeout 300 goalert 2>&1 | tee "$OUT"
 
       # The exact command `bun run test:e2e` runs locally.
       - name: Run E2E suite
