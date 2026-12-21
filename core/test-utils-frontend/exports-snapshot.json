@@ -74,6 +74,7 @@
       "findIdLeaks": "function",
       "findUuids": "function",
       "observeRoute": "function",
+      "seedOncePerWorker": "function",
       "setPersonaCookie": "function",
       "test": "const"
     },

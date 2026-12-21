@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { BrowserContext, Page } from "@playwright/test";
 import { DEV_PERSONA_COOKIE } from "@checkstack/common";
-import { asPersona, setPersonaCookie } from "./playwright";
+import { asPersona, seedOncePerWorker, setPersonaCookie } from "./playwright";
 
 interface Cookie {
   name: string;
@@ -84,5 +84,32 @@ describe("asPersona", () => {
     const { page, reloads } = fakePage({ url: "about:blank" });
     await expect(asPersona({ page, persona: "admin" })).rejects.toThrow(/baseURL/);
     expect(reloads).toHaveLength(0);
+  });
+});
+
+describe("seedOncePerWorker", () => {
+  it("runs the seed once however many tests of the worker ask for it", async () => {
+    let runs = 0;
+    const seedOnce = seedOncePerWorker();
+    const seed = async () => {
+      runs += 1;
+    };
+    await seedOnce(seed);
+    await seedOnce(seed);
+    await Promise.all([seedOnce(seed), seedOnce(seed)]);
+    expect(runs).toBe(1);
+  });
+
+  it("does not remember a failed seed", async () => {
+    let runs = 0;
+    const seedOnce = seedOncePerWorker();
+    const seed = async () => {
+      runs += 1;
+      if (runs === 1) throw new Error("boom");
+    };
+    await expect(seedOnce(seed)).rejects.toThrow("boom");
+    await seedOnce(seed);
+    await seedOnce(seed);
+    expect(runs).toBe(2);
   });
 });

@@ -1,4 +1,4 @@
-import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { test, expect, seedOncePerWorker } from "@checkstack/test-utils-frontend/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 /**
@@ -48,25 +48,30 @@ async function assertHeaderInsideTimeline({ page }: { page: Page }): Promise<voi
 test.describe("schedule timeline layout", () => {
   let scheduleId = "";
 
+  // Seed once per worker: `fullyParallel` re-runs beforeAll per test in the same
+  // process, where the module-level NS (and so every name) is unchanged.
+  const seedOnce = seedOncePerWorker();
   test.beforeAll(async ({ request }) => {
-    const me = await orpc<{ id: string }>(request, "auth", "getCurrentUserProfile");
-    const schedule = await orpc<{ id: string }>(request, "oncall", "createSchedule", {
-      name: `Timeline layout ${NS}`,
-      timeZone: "UTC",
-      layers: [
-        {
-          name: "Daily",
-          startDate: "2026-01-05",
-          handoffTime: "09:00",
-          rotationLength: 1,
-          rotationUnit: "days",
-          simultaneous: false,
-          participants: [me.id],
-          restrictions: [],
-        },
-      ],
+    await seedOnce(async () => {
+      const me = await orpc<{ id: string }>(request, "auth", "getCurrentUserProfile");
+      const schedule = await orpc<{ id: string }>(request, "oncall", "createSchedule", {
+        name: `Timeline layout ${NS}`,
+        timeZone: "UTC",
+        layers: [
+          {
+            name: "Daily",
+            startDate: "2026-01-05",
+            handoffTime: "09:00",
+            rotationLength: 1,
+            rotationUnit: "days",
+            simultaneous: false,
+            participants: [me.id],
+            restrictions: [],
+          },
+        ],
+      });
+      scheduleId = schedule.id;
     });
-    scheduleId = schedule.id;
   });
 
   for (const size of [

@@ -1,4 +1,4 @@
-import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { test, expect, seedOncePerWorker } from "@checkstack/test-utils-frontend/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 /**
@@ -34,26 +34,30 @@ async function horizontalOverflow({ page }: { page: Page }): Promise<number> {
 test.describe("problem page layout", () => {
   let problemId = "";
 
+  // Seed once per worker: `fullyParallel` re-runs beforeAll per test in the same
+  // process, where the module-level NS (and so every name) is unchanged.
+  const seedOnce = seedOncePerWorker();
   test.beforeAll(async ({ request }) => {
-    const system = await orpc<{ id: string }>(request, "catalog", "createSystem", {
-      name: `Problem layout ${NS}`,
-    });
-    await orpc(request, "healthcheck", "createAndAssign", {
-      configuration: {
-        name: `A check with a rather long name to test wrapping ${NS}`,
-        strategyId: "healthcheck-tcp.tcp",
-        config: { host: "127.0.0.1", port: 1, timeout: 1000 },
-        intervalSeconds: 10,
-        collectors: [],
-      },
-      systemId: system.id,
-      enabled: true,
-      stateThresholds: {
-        mode: "consecutive",
-        healthy: { minSuccessCount: 1 },
-        degraded: { minFailureCount: 1 },
-        unhealthy: { minFailureCount: 1 },
-      },
+    await seedOnce(async () => {
+      const system = await orpc<{ id: string }>(request, "catalog", "createSystem", {
+        name: `Problem layout ${NS}`,
+      });
+      await orpc(request, "healthcheck", "createAndAssign", {
+        configuration: {
+          name: `A check with a rather long name to test wrapping ${NS}`,
+          strategyId: "healthcheck-tcp.tcp",
+          config: { host: "127.0.0.1", port: 1, timeout: 1000 },
+          intervalSeconds: 10,
+          collectors: [],
+    },
+    systemId: system.id,
+    enabled: true,
+    stateThresholds: {
+      mode: "consecutive",
+      healthy: { minSuccessCount: 1 },
+      degraded: { minFailureCount: 1 },
+      unhealthy: { minFailureCount: 1 },
+    },
     });
     await expect
       .poll(
@@ -70,6 +74,7 @@ test.describe("problem page layout", () => {
         { timeout: 120_000, intervals: [2000] },
       )
       .not.toBe("");
+    });
   });
 
   for (const width of WIDTHS) {

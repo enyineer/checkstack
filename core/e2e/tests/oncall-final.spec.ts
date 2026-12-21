@@ -206,7 +206,8 @@ test("a failing check opens a problem and a page; the responder control and the 
   ).toBeVisible({ timeout: NAV });
   await shoot(page, "responder-control");
 
-  // The Page on-call dialog.
+  // The Page on-call dialog: the contributed actions sit behind "More".
+  await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Page on-call" }).first().click();
   await expect(
     page.getByRole("heading", { name: "Page the people on call?" }),

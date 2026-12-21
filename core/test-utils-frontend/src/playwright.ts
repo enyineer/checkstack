@@ -254,6 +254,39 @@ export {
 export { findDuplicateActions, type DuplicateAction } from "./duplicate-actions";
 export { DEV_PERSONAS, type DevPersona } from "@checkstack/common";
 
+/**
+ * Make a `test.beforeAll` seed run once per worker process.
+ *
+ * Under `fullyParallel` Playwright re-runs `beforeAll` every time a worker picks
+ * up another test of the same describe, but the spec module (and its module
+ * level unique suffix) is evaluated once per process. A seed that creates
+ * entities under that suffix then hits "already exists" (HTTP 409) on its second
+ * run in the same worker. Pass the seed through the function this returns and it
+ * runs once; a failed seed is not remembered, so a retry may seed again.
+ *
+ * ```ts
+ * const seedOnce = seedOncePerWorker();
+ * test.beforeAll(async ({ request }) => {
+ *   await seedOnce(async () => { ... use request ... });
+ * });
+ * ```
+ *
+ * (Playwright insists on a destructured fixture argument, so the guard wraps the
+ * seed rather than the hook.)
+ */
+export function seedOncePerWorker(): (
+  seed: () => Promise<void>,
+) => Promise<void> {
+  let seeded: Promise<void> | undefined;
+  return (seed) => {
+    seeded ??= seed().catch((error: unknown) => {
+      seeded = undefined;
+      throw error;
+    });
+    return seeded;
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Route visibility per persona
 // ---------------------------------------------------------------------------

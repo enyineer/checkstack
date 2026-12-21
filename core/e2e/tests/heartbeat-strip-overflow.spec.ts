@@ -1,4 +1,4 @@
-import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { test, expect, seedOncePerWorker } from "@checkstack/test-utils-frontend/playwright";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 /**
@@ -50,24 +50,29 @@ async function assertStripsInsideCard({ page }: { page: Page }): Promise<void> {
 test.describe("heartbeat strip layout", () => {
   let systemId = "";
 
+  // Seed once per worker: `fullyParallel` re-runs beforeAll per test in the same
+  // process, where the module-level NS (and so every name) is unchanged.
+  const seedOnce = seedOncePerWorker();
   test.beforeAll(async ({ request }) => {
-    const system = await orpc<{ id: string }>(request, "catalog", "createSystem", {
-      name: `Strip layout ${NS}`,
-    });
-    systemId = system.id;
-    for (const name of ["alpha", "a-much-longer-check-name-that-has-to-truncate"]) {
-      await orpc(request, "healthcheck", "createAndAssign", {
-        configuration: {
-          name: `${name} ${NS}`,
-          strategyId: "healthcheck-tcp.tcp",
-          config: { host: "127.0.0.1", port: 1, timeout: 1000 },
-          intervalSeconds: 60,
-          collectors: [],
-        },
-        systemId,
-        enabled: true,
+    await seedOnce(async () => {
+      const system = await orpc<{ id: string }>(request, "catalog", "createSystem", {
+        name: `Strip layout ${NS}`,
       });
-    }
+      systemId = system.id;
+      for (const name of ["alpha", "a-much-longer-check-name-that-has-to-truncate"]) {
+        await orpc(request, "healthcheck", "createAndAssign", {
+          configuration: {
+            name: `${name} ${NS}`,
+            strategyId: "healthcheck-tcp.tcp",
+            config: { host: "127.0.0.1", port: 1, timeout: 1000 },
+            intervalSeconds: 60,
+            collectors: [],
+          },
+          systemId,
+          enabled: true,
+        });
+      }
+    });
   });
 
   test("strips stay inside the card on a phone (390x844)", async ({ page }) => {

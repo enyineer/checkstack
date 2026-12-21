@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
-import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { test, expect, seedOncePerWorker } from "@checkstack/test-utils-frontend/playwright";
 
 /**
  * Old-style pattern runs read by their REAL pattern, not "Pattern occurrence #1".
@@ -134,7 +134,8 @@ async function seed(): Promise<void> {
 }
 
 test.describe("an old pattern run explains itself", () => {
-  test.beforeAll(seed);
+  const seedOnce = seedOncePerWorker();
+  test.beforeAll(() => seedOnce(seed));
 
   test("the run detail names the item by its current pattern, not a number", async ({
     page,

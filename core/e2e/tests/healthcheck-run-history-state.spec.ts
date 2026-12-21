@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
-import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { test, expect, seedOncePerWorker } from "@checkstack/test-utils-frontend/playwright";
 
 /**
  * Opening a run keeps the run history as it was: its filters (in the URL), its
@@ -82,7 +82,8 @@ async function seed(): Promise<void> {
 }
 
 test.describe("opening a run keeps the run history", () => {
-  test.beforeAll(seed);
+  const seedOnce = seedOncePerWorker();
+  test.beforeAll(() => seedOnce(seed));
 
   test("filters, page and list stay as they were", async ({ page }) => {
     await page.goto(`/health-checks/${CONFIG_ID}/systems/${SYSTEM_ID}?status=failing`, {

@@ -35,7 +35,8 @@ export function findUuids({ text }: { text: string }): string[] {
 /**
  * Source of a regex matching `<pluginId>.<slug>` for the given loaded plugin
  * ids. The slug is a lowercase/camel identifier and must not continue as a
- * domain or file name (`.com`, `.json`), nor sit inside a path, address or URL.
+ * domain or file name (`.com`, `.json`), nor sit inside a path, address or URL (`backstage.io/oidc-sub` is a
+ * domain-qualified key, not a plugin id).
  */
 export function definitionIdPattern({
   pluginIds,
@@ -47,7 +48,7 @@ export function definitionIdPattern({
     .toSorted((a, b) => b.length - a.length)
     .map((id) => id.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`));
   if (ids.length === 0) return undefined;
-  return String.raw`(?<![\w./@:-])(?:${ids.join("|")})\.(?!(?:json|ya?ml|tsx?|jsx?|mjs|md|txt|csv|html?|css|log|sql|zip|png|svg|jpe?g|pdf)(?![\w-]))[a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*(?![\w-]*\.[a-zA-Z]|[\w-])`;
+  return String.raw`(?<![\w./@:-])(?:${ids.join("|")})\.(?!(?:json|ya?ml|tsx?|jsx?|mjs|md|txt|csv|html?|css|log|sql|zip|png|svg|jpe?g|pdf)(?![\w-]))[a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*(?![\w-]*\.[a-zA-Z]|[\w-]|\/[\w-])`;
 }
 
 /** One id shown where it should not be. */

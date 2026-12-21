@@ -52,6 +52,14 @@ describe("definitionIdPattern", () => {
     expect(definitionIdPattern({ pluginIds: [] })).toBeUndefined();
   });
 
+  it("ignores a domain-qualified key such as an entity annotation", () => {
+    const withBackstage = definitionIdPattern({ pluginIds: ["backstage", "catalog"] });
+    const found = (text: string) => text.match(new RegExp(withBackstage ?? "", "g")) ?? [];
+    expect(found("backstage.io/oidc-sub")).toEqual([]);
+    expect(found("catalog.example/path")).toEqual([]);
+    expect(found("Kind catalog.system opened")).toEqual(["catalog.system"]);
+  });
+
   it("matches a leaked plugin-defined id", () => {
     expect(matches("Kind metricstream.metric-window opened")).toEqual([
       "metricstream.metric-window",
