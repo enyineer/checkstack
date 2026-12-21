@@ -4,6 +4,7 @@ import {
   satelliteSettingsPage,
 } from "@checkstack/satellite-common";
 import { satelliteOfflineEvidence } from "./problem-evidence";
+import { satelliteStoryLinkResolver } from "./story-links";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -22,5 +23,5 @@ export default createFrontendPlugin({
       },
     ],
   },
-  extensions: [satelliteOfflineEvidence],
+  extensions: [satelliteOfflineEvidence, satelliteStoryLinkResolver],
 });

@@ -1,10 +1,11 @@
-import { resolveRoute } from "@checkstack/common";
+import { formatDuration, resolveRoute, toStoredText } from "@checkstack/common";
 import type { ProblemNotifyContext, ProblemReportInput } from "@checkstack/problems-backend-api";
-import { severityImportance } from "@checkstack/problems-common";
+import { severityImportance, type ProblemStoryInput } from "@checkstack/problems-common";
 import {
   createSatelliteSubject,
   satelliteAlertType,
   satelliteCollapseKey,
+  satelliteProblemMessages,
   satelliteRoutes,
   satelliteTarget,
   type satelliteOfflineProblem,
@@ -13,6 +14,79 @@ import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-commo
 
 type Key = ProblemKeyOf<typeof satelliteOfflineProblem>;
 type Evidence = ProblemEvidenceOf<typeof satelliteOfflineProblem>;
+
+/** Stable ids of the "Satellite offline" story. */
+export const SATELLITE_STORY_IDS = { group: "heartbeats", item: "heartbeat" } as const;
+
+/**
+ * The plain-language story of one satellite going quiet: headline with the
+ * satellite's name and how long it has been silent, one finding (its
+ * heartbeat) with human facts, and links to the satellite.
+ */
+export function buildSatelliteStory({
+  satelliteId,
+  name,
+  region,
+  lastHeartbeatAt,
+  condition,
+  observedAt,
+}: {
+  satelliteId: string;
+  name: string;
+  region: string;
+  lastHeartbeatAt: Date | null;
+  condition: "bad" | "clear";
+  observedAt: Date;
+}): ProblemStoryInput {
+  const m = satelliteProblemMessages;
+  const quoted = `'${name}'`;
+  const silentMs = lastHeartbeatAt ? Math.max(0, observedAt.getTime() - lastHeartbeatAt.getTime()) : null;
+  const silence = silentMs === null ? null : formatDuration({ ms: silentMs, smallest: "min", maxParts: 2 });
+  const failing = condition === "bad";
+  const headline = !failing
+    ? toStoredText({ ref: m.backOnlineHeadline, params: { name: quoted } })
+    : silence === null
+      ? toStoredText({ ref: m.offlineHeadlineNever, params: { name: quoted } })
+      : toStoredText({ ref: m.offlineHeadline, params: { name: quoted, silence } });
+  const link = (role: "subject" | "primary", ref: typeof m.linkSatellite) => ({
+    namespace: "satellite",
+    kindId: "satellite",
+    label: toStoredText({ ref, params: { name: quoted } }),
+    resourceType: "satellite.satellite",
+    resourceId: satelliteId,
+    role,
+  });
+  return {
+    headline,
+    findings: [
+      {
+        id: SATELLITE_STORY_IDS.group,
+        symptom: toStoredText({ ref: failing ? m.symptom : m.symptomBack }),
+        items: [
+          {
+            id: SATELLITE_STORY_IDS.item,
+            label: toStoredText({ ref: m.itemName, params: { name } }),
+            context: toStoredText({ ref: m.context }),
+            state: failing ? "failing" : "ok",
+            facts: [
+              {
+                field: toStoredText({ ref: m.factLastHeartbeat }),
+                value: lastHeartbeatAt
+                  ? `${lastHeartbeatAt.toISOString().slice(0, 16).replace("T", " ")} UTC`
+                  : "Never",
+              },
+              ...(silence === null
+                ? []
+                : [{ field: toStoredText({ ref: m.factSilentFor }), value: silence }]),
+              { field: toStoredText({ ref: m.factRegion }), value: region },
+            ],
+          },
+        ],
+      },
+    ],
+    links: [link("subject", m.linkSatellite), link("primary", m.linkOpen)],
+  };
+}
 
 /**
  * The report for one satellite connection edge. `bad` on the heartbeat-lost
@@ -49,6 +123,7 @@ export function satelliteProblemReport({
       region,
       lastHeartbeatAt: lastHeartbeatAt ? lastHeartbeatAt.toISOString() : null,
     },
+    story: buildSatelliteStory({ satelliteId, name, region, lastHeartbeatAt, condition, observedAt }),
     observedAt,
   };
 }
