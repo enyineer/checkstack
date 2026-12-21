@@ -74,8 +74,9 @@ export const EventFeedScopeEditor: React.FC<
       <div>
         <Label id={labelId}>Systems and groups</Label>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          A selected group includes members added later. Untick a member to
-          leave it out.
+          Choose what this block reports on. With nothing selected, it shows
+          nothing. A selected group includes members added later. Untick a
+          member to leave it out.
         </p>
       </div>
       <div
@@ -170,8 +171,8 @@ export const EventFeedScopeEditor: React.FC<
             Public labels (optional)
           </p>
           <p className="text-[11px] text-muted-foreground">
-            Shown publicly instead of the system name (incl. on the detail
-            page). Leave empty to use the catalog name.
+            Shown publicly instead of the system name, also on the detail
+            page. Leave empty to use the system&apos;s own name.
           </p>
           {includedSystems.map((s) => (
             <div key={s.id} className="flex items-center gap-2">

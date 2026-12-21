@@ -23,7 +23,12 @@ import {
   scopeCellErrors,
 } from "./dependencyEditor.logic";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import {
+  STATUS_WORD,
+  extractErrorMessage,
+  resolveRoute,
+  type StatusKind,
+} from "@checkstack/common";
 import {
   ScopedResourcePicker,
   useResourceNames,
@@ -34,11 +39,13 @@ import {
   Button,
   CountPill,
   FormError,
+  StatusGlyph,
   Label,
   LoadingSpinner,
   QueryErrorState,
 } from "@checkstack/ui";
 import { ImpactBadge } from "./ImpactBadge";
+import { useNeighbourStatuses } from "./useNeighbourStatuses";
 import {
   ArrowUpRight,
   ArrowDownRight,
@@ -129,6 +136,12 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   const { names: systemNameMap } = useResourceNames({
     resourceType: catalogResourceTypes.system,
     ids: otherSystemIds,
+  });
+
+  // Live status of the OTHER system of each row (same model as the rail).
+  const neighbourStatuses = useNeighbourStatuses({
+    systemIds: otherSystemIds,
+    enabled: depsRead.state === "ready",
   });
 
   // An edge connects TWO systems and inherits access through both: it is
@@ -346,6 +359,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
                   systemNameMap.get(dep.targetSystemId) ?? "Unknown system"
                 }
                 direction="upstream"
+                status={neighbourStatuses.get(dep.targetSystemId)}
                 onDelete={() => handleDelete(dep)}
                 onUpdate={handleUpdate}
                 isUpdating={updateMutation.isPending}
@@ -386,6 +400,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
                     systemNameMap.get(dep.sourceSystemId) ?? "Unknown system"
                   }
                   direction="downstream"
+                  status={neighbourStatuses.get(dep.sourceSystemId)}
                   onDelete={() => handleDelete(dep)}
                   onUpdate={handleUpdate}
                   isUpdating={updateMutation.isPending}
@@ -436,6 +451,7 @@ function DependencyRow({
   dependency,
   systemName,
   direction,
+  status,
   onDelete,
   onUpdate,
   isUpdating,
@@ -446,6 +462,8 @@ function DependencyRow({
   dependency: Dependency;
   systemName: string;
   direction: "upstream" | "downstream";
+  /** The other system's real status (never the impact); undefined while unknown. */
+  status?: StatusKind | null;
   onDelete: () => void;
   onUpdate: (args: {
     dep: Dependency;
@@ -600,6 +618,9 @@ function DependencyRow({
             className="h-3 w-3 shrink-0 text-primary"
             aria-label="Managed by GitOps"
           />
+        )}
+        {status && (
+          <StatusGlyph status={status} label={STATUS_WORD[status]} />
         )}
         <span className="truncate text-sm font-medium">{systemName}</span>
         {dependency.label && (

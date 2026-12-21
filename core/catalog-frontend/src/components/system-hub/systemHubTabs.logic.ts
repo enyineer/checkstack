@@ -134,7 +134,8 @@ export function mergeTabState({
  * Whether a tab opened by a manager should render the shared "add the first X"
  * empty state instead of its (blank) body: the tab declares one, the caller
  * manages the system, every report (own and sections) has settled, and none
- * of them has content. Read-only viewers never reach an empty tab (it is
+ * of them has content (a container tab reports through its sections only).
+ * Read-only viewers never reach an empty tab (it is
  * hidden for them), and a pending tab keeps its body so nothing flashes.
  */
 export function shouldShowTabEmptyState({
@@ -150,13 +151,13 @@ export function shouldShowTabEmptyState({
   sections: readonly HubSectionReport[];
   canManageSystem: boolean;
 }): boolean {
-  if (!hasEmptyState || !canManageSystem || tab.kind === "container") {
-    return false;
-  }
-  const reports = [
-    ownState,
-    ...sections.filter((s) => s.tabId === tab.id).map((s) => s.state),
-  ];
+  if (!hasEmptyState || !canManageSystem) return false;
+  // A container tab has no body of its own: only its sections report.
+  const sectionStates = sections
+    .filter((s) => s.tabId === tab.id)
+    .map((s) => s.state);
+  const reports =
+    tab.kind === "container" ? sectionStates : [ownState, ...sectionStates];
   const known = reports.filter(
     (state): state is SystemTabState => state !== undefined,
   );

@@ -64,7 +64,6 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
     <LinksEditor
       // Hosted by the "Manage links" dialog, whose title names the surface.
       hideTitle
-      description="Jira boards, ticket tools, dashboards, or any URL related to this system."
       links={links}
       canManage={canManage}
       busy={

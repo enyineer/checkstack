@@ -68,13 +68,13 @@ export function createIssues({
     issues.push({
       section: "basics",
       anchor: CREATE_FIELD_IDS.slug,
-      message: "Enter a URL slug",
+      message: "Enter an address",
     });
   } else if (!StatusPageSlugSchema.safeParse(draft.slug).success) {
     issues.push({
       section: "basics",
       anchor: CREATE_FIELD_IDS.slug,
-      message: "Use lowercase letters, numbers and dashes in the slug",
+      message: "Use lowercase letters, numbers and dashes in the address",
     });
   }
   if (requireTeam && !draft.teamId) {
@@ -90,7 +90,7 @@ export function createIssues({
 /** The path the page will be served at once published (`/statuspage/view/<slug>`). */
 export function publicPathFor({ slug }: { slug: string }): string {
   return resolveRoute(statusPublicRoutes.routes.page, {
-    slug: slug.trim() === "" ? "your-slug" : slug,
+    slug: slug.trim() === "" ? "your-address" : slug,
   });
 }
 

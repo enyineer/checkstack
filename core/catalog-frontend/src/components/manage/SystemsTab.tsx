@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
 import {
   Button,
   Card,
@@ -512,17 +513,19 @@ function SystemActions({
   onClone,
   onDelete,
 }: SystemActionsProps): React.ReactElement {
-  const lockTitle = isLocked ? "Managed by GitOps" : undefined;
+  const lockTitle = isLocked ? MANAGED_IN_GIT_TITLE : undefined;
   return (
     <RowActions>
-      <ExtensionSlot
-        slot={CatalogSystemActionsSlot}
-        context={{
-          systemId: system.id,
-          systemName: system.name,
-          visibleSystemIds,
-        }}
-      />
+      <RowActionSlotCell widthClass="w-[4.75rem]">
+        <ExtensionSlot
+          slot={CatalogSystemActionsSlot}
+          context={{
+            systemId: system.id,
+            systemName: system.name,
+            visibleSystemIds,
+          }}
+        />
+      </RowActionSlotCell>
       {canManage && (
         <RowAction
           icon={Pencil}

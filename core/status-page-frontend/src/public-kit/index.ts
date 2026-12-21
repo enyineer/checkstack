@@ -20,7 +20,7 @@ export {
   type PublicUpdate,
   type StatusChangePresenter,
 } from "./UpdatesTimeline";
-export { formatAt, shortDate } from "./format-at";
+export { formatAt, formatAtRange, shortDate } from "./format-at";
 export {
   BackLink,
   DetailShell,

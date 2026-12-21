@@ -245,7 +245,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
             <FormRow
               label="System"
               htmlFor={`${ids}-system`}
-              required
+              required={!allowGlobal || !!fixedSystemId}
               error={
                 manageable.length === 0 && !allowGlobal
                   ? "You don't manage any system yet, so you can't add a dashboard."

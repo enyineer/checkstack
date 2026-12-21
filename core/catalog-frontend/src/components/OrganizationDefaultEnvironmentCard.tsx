@@ -48,9 +48,8 @@ export function OrganizationDefaultEnvironmentCard() {
           Default environment
         </p>
         <p className="text-xs text-muted-foreground">
-          Pre-selected in the top bar for everyone who has not chosen their own
-          default. Wall and kiosk views use it too. Leave it empty to start on
-          all environments.
+          Pre-selected in the top bar for everyone who has not chosen their own.
+          Wall displays use it too. Choose All environments to start unfiltered.
         </p>
       </div>
       <Select

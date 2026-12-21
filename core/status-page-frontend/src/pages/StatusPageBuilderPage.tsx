@@ -979,7 +979,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                 <>
                   {" "}
                   <strong>Publish</strong> makes the current draft public at{" "}
-                  <code>/statuspage/view/{slug || "your-slug"}</code>.
+                  <code>/statuspage/view/{slug || "your-address"}</code>.
                 </>
               ) : (
                 <> Someone with the Publish status pages permission publishes it.</>

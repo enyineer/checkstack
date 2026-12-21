@@ -9,7 +9,7 @@ import {
   type SloQueryMode,
   type SloObjectivesQuery,
 } from "./dashboard-data-source";
-import { classifySloStatus } from "./status-kind";
+import { SLO_TIER_WORD, classifySloStatus } from "./status-kind";
 
 /**
  * Pure mapping for the `slo.objectives` dashboard data source:
@@ -79,7 +79,8 @@ export function sloDashboardStatus({
 
 export const SLO_STATUS_COLUMNS: TableColumn[] = [
   { key: "objective", label: "Objective", type: "string" },
-  { key: "status", label: "Status", type: "status" },
+  // An SLO is met or breached, never "down": the tier word, not the health enum.
+  { key: "status", label: "Status", type: "string" },
   { key: "availability", label: "Availability", type: "number", unit: "percent" },
   { key: "target", label: "Target", type: "number", unit: "percent" },
   {
@@ -97,7 +98,7 @@ export function buildSloStatusFrame({ items }: { items: SloItem[] }): TableFrame
     columns: SLO_STATUS_COLUMNS,
     rows: items.map((item) => ({
       objective: objectiveLabel(item.objective),
-      status: sloDashboardStatus({ status: item.status }),
+      status: SLO_TIER_WORD[classifySloStatus(item.status)],
       availability: item.status.currentAvailability,
       target: item.objective.target,
       budgetRemaining: item.status.errorBudgetRemainingPercent,

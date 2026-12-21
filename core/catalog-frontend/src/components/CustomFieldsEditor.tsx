@@ -1,5 +1,11 @@
 import React from "react";
-import { FormError, KeyValueEditor } from "@checkstack/ui";
+import {
+  CopyableValue,
+  FormError,
+  KeyValueEditor,
+  useDisclosure,
+} from "@checkstack/ui";
+import { ChevronRight } from "lucide-react";
 import type { CustomFieldRow } from "./environment-fields.logic";
 import {
   customFieldReferences,
@@ -23,8 +29,8 @@ interface CustomFieldsEditorProps {
  * Free-form key/value custom fields of a system or environment, rendered with
  * the shared key-value editor (the renderer of `field.keyValue`), so custom
  * fields look and validate like every other key-value field: a repeated key
- * is flagged on its row. Below the rows, an inline preview lists the template
- * expressions health-check settings can use to read each field. Controlled:
+ * is flagged on its row. Below the rows, a disclosure lists the references
+ * (with a copy button) health-check settings can use to read each field. Controlled:
  * the parent serializes (`catalogDraftPayload`) and blocks the save on a
  * repeated key. The heading and description come from the editor section.
  */
@@ -36,6 +42,7 @@ export const CustomFieldsEditor: React.FC<CustomFieldsEditorProps> = ({
   error,
 }) => {
   const references = customFieldReferences({ fields, scope });
+  const howTo = useDisclosure();
   return (
     <div id={id} className="space-y-3">
       <div role="group" aria-label="Custom fields">
@@ -53,15 +60,31 @@ export const CustomFieldsEditor: React.FC<CustomFieldsEditorProps> = ({
       </div>
       <FormError>{error}</FormError>
       {references.length > 0 && (
-        <div className="rounded-md border border-border bg-surface-inset px-3 py-2 text-xs">
-          <p className="text-muted-foreground">Use in health-check settings as:</p>
-          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-            {references.map((reference) => (
-              <li key={reference}>
-                <code className="font-mono">{reference}</code>
-              </li>
-            ))}
-          </ul>
+        <div className="rounded-md border border-border bg-surface-inset px-3 py-2 text-sm">
+          <button
+            {...howTo.triggerProps}
+            className="inline-flex items-center gap-1 text-sm font-medium text-foreground hover:underline"
+          >
+            <ChevronRight
+              className={`h-4 w-4 transition-transform ${howTo.open ? "rotate-90" : ""}`}
+              aria-hidden="true"
+            />
+            How to use these in a health check
+          </button>
+          <div {...howTo.panelProps} className="mt-2 space-y-2">
+            <p className="text-muted-foreground">
+              Type a field&apos;s reference into a health check setting, for
+              example its URL, and each system or environment fills in its own
+              value.
+            </p>
+            <ul className="space-y-1.5">
+              {references.map((reference) => (
+                <li key={reference}>
+                  <CopyableValue value={reference} label="Reference" />
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
     </div>

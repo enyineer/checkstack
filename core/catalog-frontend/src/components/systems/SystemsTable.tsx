@@ -5,7 +5,6 @@ import { FollowButton } from "@checkstack/notification-frontend";
 import { resolveRoute } from "@checkstack/common";
 import {
   catalogResourceTypes,
-  catalogGroupTarget,
   catalogRoutes,
   catalogSystemTarget,
   SystemStateBadgesSlot,
@@ -95,20 +94,11 @@ export const SystemsTable: React.FC<{
                 {groups.length > 0 ? (
                   <ul className="flex flex-wrap items-center gap-1">
                     {groups.map((group) => (
-                      // One chip per group: the name and its Follow button
-                      // never wrap apart.
                       <li
                         key={group.id}
-                        className="inline-flex h-6 items-center gap-0.5 whitespace-nowrap rounded border border-border bg-card pl-2 text-xs"
+                        className="inline-flex h-6 items-center whitespace-nowrap rounded border border-border bg-card px-2 text-xs"
                       >
                         <span className="max-w-32 truncate">{group.name}</span>
-                        <FollowButton
-                          target={catalogGroupTarget}
-                          resourceKey={group.id}
-                          label={group.name}
-                          compact
-                          className="size-5 [&_svg]:size-3"
-                        />
                       </li>
                     ))}
                   </ul>
@@ -122,7 +112,8 @@ export const SystemsTable: React.FC<{
                 </TableCell>
               )}
               <TableCell>
-                <div className="flex items-center gap-1">
+                {/* An empty cell shows the same "-" as the other columns. */}
+                <div className="flex items-center gap-1 text-sm text-muted-foreground empty:after:content-['-']">
                   <ExtensionSlot
                     slot={SystemStateBadgesSlot}
                     context={{ system, resolvedStatus: status }}

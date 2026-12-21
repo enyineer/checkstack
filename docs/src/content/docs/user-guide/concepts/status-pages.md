@@ -3,7 +3,7 @@ title: Status pages
 description: Public or internal pages built from health, incident, maintenance and announcement widgets, published under a slug or your own domain.
 ---
 
-A status page tells the people who depend on your systems whether those systems are working, without giving them access to Checkstack itself. You build it from widgets, publish it, and it serves a read-only view at `/statuspage/view/<slug>` or on a custom domain.
+A status page tells the people who depend on your systems whether those systems are working, without giving them access to Checkstack itself. You build it from blocks, publish it, and it serves a read-only view at `/statuspage/view/<slug>` or on a custom domain.
 
 ## Where to find them
 
@@ -13,11 +13,11 @@ Status pages live under **Incidents > Status pages** (`/status-pages`). The list
 
 **New status page** opens a full-page editor at `/status-pages/new`. It asks only for what a page needs to exist:
 
-- **Basics**: the title and the URL slug. The slug fills in from the title until you change it, and the editor shows the full public address the page will have once published.
+- **Basics**: the title and the address. The address fills in from the title until you change it, and the editor shows the full public address the page will have once published.
 - **Environments**: optionally limit the page to some environments. Leave it empty to show all of them.
 - **Ownership**: the team that owns the page. You must pick one when you create pages through a team rather than with the global manage permission.
 
-**Create status page** saves the page as an unpublished draft and opens its builder, where you add widgets, set who can view it and publish it. If something is missing, the save bar lists it and jumps to the field. Press Ctrl+S (Cmd+S on macOS) to create from the keyboard.
+**Create status page** saves the page as an unpublished draft and opens its builder, where you add blocks, set who can view it and publish it. If something is missing, the save bar lists it and jumps to the field. Press Ctrl+S (Cmd+S on macOS) to create from the keyboard.
 
 ## Building a page
 
@@ -39,7 +39,7 @@ The **Preview** beside the builder shows the saved draft with real data, exactly
 
 The **Custom domain** and **Email subscribers** sections are not part of the draft. They are marked **Applies immediately** and take effect as soon as you change them, without **Save draft** or **Publish**.
 
-**Link colour** is your brand colour. Pick it with the colour swatch or type a hex value such as `24409e`; it is stored as an HSL triple (`226 63% 38%`), which is also what the API takes. It colours the page's links and focus ring only. Buttons and status colours stay the same on every page, so a brand colour can never make a down system look healthy.
+**Link color** is your brand color. Pick it with the color swatch or type a hex value such as `24409e`; it is stored as an HSL triple (`226 63% 38%`), which is also what the API takes. It colours the page's links and focus ring only. Buttons and status colours stay the same on every page, so a brand colour can never make a down system look healthy.
 
 ```text
 /statuspage/view/acme                  the published page

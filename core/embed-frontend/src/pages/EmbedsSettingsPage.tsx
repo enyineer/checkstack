@@ -25,15 +25,15 @@ export function EmbedsSettingsPage(): React.ReactElement {
   const client = usePluginClient(EmbedApi);
   const settings = client.getSurfaces.useGatedQuery({}, { gcTime: 0 });
   const update = client.setSurfaces.useMutation({
-    toast: { ok: "Surface settings saved", fail: "Could not save the settings" },
+    toast: { ok: "Settings saved", fail: "Could not save the settings" },
   });
 
   return (
     <SettingsPageLayout title="Embeds">
       <SettingsSection
         id="surfaces"
-        title="Surfaces"
-        description="Turn a surface on or off, and switch individual widgets off on it. New widgets are on by default."
+        title="Where widgets appear"
+        description="Turn a place on or off, and hide individual widgets there. New widgets show up automatically."
       >
         <QueryBoundary
           query={settings}
@@ -47,7 +47,7 @@ export function EmbedsSettingsPage(): React.ReactElement {
               value={current}
               onSave={(value) => update.mutateAsync(value)}
               saving={update.isPending}
-              saveLabel="Save surface settings"
+              saveLabel="Save changes"
             />
           )}
         </QueryBoundary>

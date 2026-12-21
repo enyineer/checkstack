@@ -475,7 +475,7 @@ describe("system hub service: activity", () => {
     expect(run.status).toBe("down");
     expect(run.href).toBe("/automations/auto-1/runs/run-1");
     expect(page.items[2].title).toBe(
-      "Synced from acme/infra/systems/checkout.yaml @abcdef1",
+      "Synced from systems/checkout.yaml (acme/infra) @abcdef1",
     );
     expect(page.coverage.checkedSources).toEqual([
       "automation",

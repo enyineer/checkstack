@@ -47,13 +47,13 @@ describe("buildSloStatusFrame", () => {
     });
     expect(frame.columns.slice(0, 2).map((c) => [c.key, c.type])).toEqual([
       ["objective", "string"],
-      ["status", "status"],
+      ["status", "string"],
     ]);
     expect(frame.columns.find((c) => c.key === "availability")?.unit).toBe("percent");
     expect(frame.rows).toEqual([
       {
         objective: "99.9% / 30d",
-        status: "healthy",
+        status: "On track",
         availability: 99.95,
         target: 99.9,
         budgetRemaining: 60,
@@ -61,7 +61,7 @@ describe("buildSloStatusFrame", () => {
       },
       {
         objective: "99.9% / 30d",
-        status: "unhealthy",
+        status: "Breaching",
         availability: null,
         target: 99.9,
         budgetRemaining: 60,

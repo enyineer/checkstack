@@ -8,6 +8,7 @@ import {
   draftFromSource,
   isCreateMode,
   isDraftDirty,
+  saveSummaryLine,
   EMPTY_CATALOG_DRAFT,
 } from "./catalog-editor-page.logic";
 
@@ -154,5 +155,30 @@ describe("customFieldsSummary", () => {
         ],
       }),
     ).toBe("2 custom fields");
+  });
+});
+
+describe("saveSummaryLine", () => {
+  test("never quotes a placeholder when the name is empty", () => {
+    const line = saveSummaryLine({
+      mode: "create",
+      noun: "system",
+      name: "  ",
+      fields: [],
+    });
+    expect(line).toBe("Creates a new system with no custom fields.");
+    expect(line.toLowerCase()).not.toContain("untitled");
+  });
+
+  test("quotes the typed name", () => {
+    expect(
+      saveSummaryLine({ mode: "update", noun: "environment", name: "Canary", fields: [] }),
+    ).toBe('Updates "Canary" with no custom fields.');
+  });
+
+  test("an empty name on update speaks of this item", () => {
+    expect(
+      saveSummaryLine({ mode: "update", noun: "environment", name: "", fields: [] }),
+    ).toBe("Updates this environment with no custom fields.");
   });
 });

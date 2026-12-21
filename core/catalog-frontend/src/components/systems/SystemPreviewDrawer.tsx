@@ -7,7 +7,7 @@ import {
   usePluginClient,
   readyData,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { STATUS_WORD, resolveRoute } from "@checkstack/common";
 import {
   CatalogApi,
   catalogAccess,
@@ -36,6 +36,7 @@ import {
   bannerFactLine,
   buildOutageBanner,
 } from "../system-hub/outageBanner.logic";
+import { failingKindLabel, tabCountTitle } from "./systemPreview.logic";
 import { useSystemHubTabs } from "../system-hub/useSystemHubTabs";
 
 const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
@@ -108,8 +109,12 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
                     key={environment.environmentId}
                     className="inline-flex items-center gap-1.5"
                   >
+                    <StatusGlyph
+                      status={environment.status}
+                      size={8}
+                      label={STATUS_WORD[environment.status]}
+                    />
                     {environment.name}
-                    <StatusGlyph status={environment.status} size={8} />
                   </span>
                 ))}
               </p>
@@ -140,20 +145,30 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
           <h3 className="text-sm font-semibold text-foreground">Failing</h3>
           <ul className="space-y-1">
             {situation.failing.slice(0, 3).map((item) => (
-              <li key={`${item.sourceId}:${item.id}`} className="flex items-center gap-2 text-sm">
-                <StatusGlyph status={item.status} size={8} />
-                {item.href ? (
-                  <Link to={item.href} className="truncate hover:underline">
-                    {item.name}
-                  </Link>
-                ) : (
-                  <span className="truncate">{item.name}</span>
-                )}
-                {item.lastResult && (
-                  <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                    {item.lastResult}
+              <li
+                key={`${item.sourceId}:${item.id}`}
+                className="flex items-start gap-2 text-sm"
+              >
+                <span className="mt-1.5 shrink-0">
+                  <StatusGlyph status={item.status} size={8} />
+                </span>
+                <span className="min-w-0 break-words">
+                  <span className="text-muted-foreground">
+                    {failingKindLabel({ kind: item.kind })}:{" "}
                   </span>
-                )}
+                  {item.href ? (
+                    <Link to={item.href} className="hover:underline">
+                      {item.name}
+                    </Link>
+                  ) : (
+                    <span>{item.name}</span>
+                  )}
+                  {item.lastResult && (
+                    <span className="block text-xs text-muted-foreground">
+                      {item.lastResult}
+                    </span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
@@ -173,10 +188,17 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
             >
               {item.label}
               {item.count && (
-                <CountPill
-                  total={item.count.total}
-                  problems={item.count.problems}
-                />
+                <span
+                  title={tabCountTitle({
+                    total: item.count.total,
+                    problems: item.count.problems,
+                  })}
+                >
+                  <CountPill
+                    total={item.count.total}
+                    problems={item.count.problems}
+                  />
+                </span>
               )}
             </Link>
           ))}

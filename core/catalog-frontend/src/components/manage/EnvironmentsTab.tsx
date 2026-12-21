@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
 import {
   Button,
   Card,
@@ -158,11 +159,8 @@ export function EnvironmentsTab(
           </span>
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Environments carry free-form custom fields and can be attached to any
-          system. They are shared across the instance and everyone can see
-          them. If you can attach a system, you can view every
-          environment&apos;s fields. Only the owning team (or a global admin)
-          can edit or delete one.
+          Everyone can see environments and attach their systems to them. Only
+          the owning team or an administrator can edit or delete one.
         </p>
       </div>
       {canCreate && createScope.visible && (
@@ -289,12 +287,11 @@ export function EnvironmentsTab(
   if (totalCount === 0) {
     return (
       <CreateActionOwnerContext.Provider value={createScope.value}>
-        {header}
         <EmptyState
           ownsCreateAction
           icon={<Boxes className="size-10" />}
           title="No environments yet"
-          description="Environments (prod, staging, eu-west, …) hold custom fields you can attach to systems and reference in templates."
+          description="An environment is a place your systems run, such as production, staging or a region. Add one, then attach systems to it."
           actions={
             canCreate ? (
               <Button onClick={onAddEnvironment}>
@@ -553,21 +550,23 @@ function EnvironmentActions({
   });
   // A GitOps-managed environment is edited/deleted through its source repo; the
   // backend rejects both here, so disable them rather than 409 on click.
-  const lockTitle = isLocked ? "Managed by GitOps" : undefined;
+  const lockTitle = isLocked ? MANAGED_IN_GIT_TITLE : undefined;
   return (
     <RowActions>
-      <ScopeToTeamAction
-        resourceType={catalogResourceTypes.environment}
-        resourceId={environment.id}
-        resourceName={environment.name}
-      />
-      {fieldsAccess === "view" && (
-        <RowAction
-          icon={Eye}
-          label={`View fields of ${environment.name}`}
-          onClick={() => onViewEnvironment(environment)}
+      <RowActionSlotCell widthClass="w-[3.75rem]">
+        <ScopeToTeamAction
+          resourceType={catalogResourceTypes.environment}
+          resourceId={environment.id}
+          resourceName={environment.name}
         />
-      )}
+        {fieldsAccess === "view" && (
+          <RowAction
+            icon={Eye}
+            label={`View fields of ${environment.name}`}
+            onClick={() => onViewEnvironment(environment)}
+          />
+        )}
+      </RowActionSlotCell>
       {canManage && (
         <RowAction
           icon={Pencil}

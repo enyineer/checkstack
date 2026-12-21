@@ -161,3 +161,31 @@ export function customFieldsSummary({
   if (count === 0) return "No custom fields";
   return count === 1 ? "1 custom field" : `${count} custom fields`;
 }
+
+/**
+ * The save-bar line for a system or environment editor. A name that is not
+ * typed yet is never quoted as a placeholder: the line speaks of "a new
+ * system" / "this system" instead.
+ */
+export function saveSummaryLine({
+  mode,
+  noun,
+  name,
+  fields,
+}: {
+  mode: "create" | "update";
+  noun: "system" | "environment";
+  name: string;
+  fields: ReadonlyArray<CustomFieldRow>;
+}): string {
+  const trimmed = name.trim();
+  const fieldsLine = customFieldsSummary({ fields }).toLowerCase();
+  if (mode === "create") {
+    return trimmed === ""
+      ? `Creates a new ${noun} with ${fieldsLine}.`
+      : `Creates "${trimmed}" with ${fieldsLine}.`;
+  }
+  return trimmed === ""
+    ? `Updates this ${noun} with ${fieldsLine}.`
+    : `Updates "${trimmed}" with ${fieldsLine}.`;
+}

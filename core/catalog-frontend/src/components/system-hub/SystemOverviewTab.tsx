@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Link } from "react-router";
 import {
   ExtensionComponent,
   useSlotExtensions,
@@ -11,8 +18,9 @@ import {
   type System,
   type SystemOverviewCardContext,
 } from "@checkstack/catalog-common";
-import { Skeleton, cn } from "@checkstack/ui";
+import { Button, EmptyState, Skeleton, cn } from "@checkstack/ui";
 import { useHubReadAccess } from "./hubReadGate";
+import { setupShortcuts } from "./setupMonitoring.logic";
 
 /** Cards that never report are revealed anyway after this long. */
 const CARD_GRACE_MS = 8000;
@@ -35,6 +43,28 @@ const GatedCard: React.FC<{
 };
 
 /**
+ * Whether any child of the container rendered something. Cards that have
+ * nothing to show render nothing (their wrapper is `empty`), so a container
+ * of only such wrappers is visually blank.
+ */
+function useHasRenderedCards(ref: React.RefObject<HTMLElement | null>) {
+  const [hasContent, setHasContent] = useState(true);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () =>
+      setHasContent(
+        [...element.children].some((child) => child.childElementCount > 0),
+      );
+    measure();
+    const observer = new MutationObserver(measure);
+    observer.observe(element, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [ref]);
+  return hasContent;
+}
+
+/**
  * Overview: summary cards contributed through `SystemOverviewCardsSlot`
  * (full or half width), revealed together once every card settled so they
  * do not pop in one by one.
@@ -43,7 +73,13 @@ export const SystemOverviewTab: React.FC<{
   system: System;
   environmentId: string | null;
   rail: React.ReactNode;
-}> = ({ system, environmentId, rail }) => {
+  /** The caller can manage this system (offers the first setup steps). */
+  canManageSystem: boolean;
+  /** Ids of the tabs the hub shows, to offer only links that exist. */
+  availableTabs: ReadonlySet<string>;
+}> = ({ system, environmentId, rail, canManageSystem, availableTabs }) => {
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const hasCards = useHasRenderedCards(cardsRef);
   const cards = useSlotExtensions(SystemOverviewCardsSlot);
   const ordered = useMemo(
     () =>
@@ -98,7 +134,10 @@ export const SystemOverviewTab: React.FC<{
             <Skeleton variant="card" />
           </div>
         )}
-        <div className={pending ? "hidden" : "grid gap-4 md:grid-cols-2"}>
+        <div
+          ref={cardsRef}
+          className={pending ? "hidden" : "grid gap-4 md:grid-cols-2"}
+        >
           {ordered.map((extension) => {
             const context: SystemOverviewCardContext = {
               system,
@@ -127,14 +166,53 @@ export const SystemOverviewTab: React.FC<{
             );
           })}
         </div>
-        {!pending && expected === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No summaries yet. Add health checks, SLOs or dashboards to this
-            system and they show up here.
-          </p>
+        {!pending && (expected === 0 || !hasCards) && (
+          <SetupMonitoringCard
+            canManageSystem={canManageSystem}
+            availableTabs={availableTabs}
+            tabHref={tabHref}
+          />
         )}
       </div>
       {rail}
     </div>
+  );
+};
+
+/** What an Overview with no cards says: nothing is monitored yet, and the first steps. */
+const SetupMonitoringCard: React.FC<{
+  canManageSystem: boolean;
+  availableTabs: ReadonlySet<string>;
+  tabHref: (tabId: string) => string;
+}> = ({ canManageSystem, availableTabs, tabHref }) => {
+  const shortcuts = setupShortcuts({ availableTabs, canManageSystem });
+  return (
+    <EmptyState
+      title="Set up monitoring"
+      description={
+        canManageSystem
+          ? "Nothing is monitored on this system yet, so there is no status to show. Start with one of these."
+          : "Nothing is monitored on this system yet, so there is no status to show."
+      }
+      data-testid="system-overview-setup"
+      actions={
+        shortcuts.length > 0 ? (
+          <div className="flex flex-wrap justify-center gap-2">
+            {shortcuts.map((shortcut, index) => (
+              <Button
+                key={shortcut.id}
+                asChild
+                size="sm"
+                variant={index === 0 ? "primary" : "secondary"}
+              >
+                <Link to={`${tabHref(shortcut.tabId)}${shortcut.search ?? ""}`}>
+                  {shortcut.label}
+                </Link>
+              </Button>
+            ))}
+          </div>
+        ) : undefined
+      }
+    />
   );
 };

@@ -18,6 +18,7 @@ import {
 } from "@checkstack/catalog-common";
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
+  cn,
   StatusRow,
   Skeleton,
   formatCompactSpan,
@@ -29,8 +30,19 @@ import { ownerLineState, railContacts } from "./systemRail.logic";
 const RailSection: React.FC<{
   title: string;
   children: React.ReactNode;
-}> = ({ title, children }) => (
-  <section className="space-y-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
+  /**
+   * A contributed section whose body renders nothing (e.g. "Depends on" for a
+   * system without upstream dependencies) hides its heading too, instead of
+   * leaving a title with nothing under it.
+   */
+  hideWhenEmpty?: boolean;
+}> = ({ title, children, hideWhenEmpty = false }) => (
+  <section
+    className={cn(
+      "space-y-2 border-t border-border pt-3 first:border-t-0 first:pt-0",
+      hideWhenEmpty && "[&:has(>div:empty)]:hidden",
+    )}
+  >
     <h2 className="text-sm font-semibold text-foreground">{title}</h2>
     {children}
   </section>
@@ -300,11 +312,17 @@ const RailExtensions: React.FC<{
   return (
     <>
       {ordered.map((extension) => (
-        <RailSection key={extension.id} title={resolveText(extension.metadata?.title ?? "")}>
-          <ExtensionComponent
-            extension={extension}
-            context={{ system, situation }}
-          />
+        <RailSection
+          key={extension.id}
+          title={resolveText(extension.metadata?.title ?? "")}
+          hideWhenEmpty
+        >
+          <div className="min-w-0 empty:hidden">
+            <ExtensionComponent
+              extension={extension}
+              context={{ system, situation }}
+            />
+          </div>
         </RailSection>
       ))}
     </>

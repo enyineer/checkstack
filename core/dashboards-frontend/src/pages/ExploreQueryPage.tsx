@@ -1,5 +1,5 @@
 import { resolveText } from "@checkstack/common";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Database, Save } from "lucide-react";
 import {
@@ -32,7 +32,12 @@ import { useDataSources, useVisualizations } from "../hooks/registries";
 import { DashboardPanel } from "../components/DashboardPanel";
 import { QueryRow } from "../components/PanelEditor";
 import { CreateDashboardDialog } from "../components/CreateDashboardDialog";
-import { isSavablePanel, panelSystemId, seedPanel } from "../lib/explore-query";
+import {
+  isSavablePanel,
+  panelSystemId,
+  seedPanel,
+  withDefaultSystem,
+} from "../lib/explore-query";
 
 /**
  * Explore > Dashboards > Query: one data-source query, previewed without a
@@ -81,6 +86,26 @@ export function ExploreQueryPage(): React.ReactElement {
       }),
     });
   });
+
+  // A fresh explorer opens on the first system, not on an empty prompt. A
+  // seeded link (it names its own system or query) is never changed.
+  const firstSystemId = systems[0]?.id;
+  const needsDefaultSystem =
+    seed === undefined && draft !== undefined && !draft.panel.queries[0]?.systemId;
+  useEffect(() => {
+    if (!needsDefaultSystem || !firstSystemId || !dataSource) return;
+    setDraft((current) =>
+      current
+        ? {
+            panel: withDefaultSystem({
+              panel: current.panel,
+              systemId: firstSystemId,
+              dataSource: dataSource.metadata,
+            }),
+          }
+        : current,
+    );
+  }, [needsDefaultSystem, firstSystemId, dataSource]);
 
   const [saveOpen, setSaveOpen] = useState(false);
   const panel = draft?.panel;

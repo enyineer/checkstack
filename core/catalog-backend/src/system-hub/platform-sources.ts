@@ -110,9 +110,30 @@ export async function readAutomationActivity({
   return { accessible: true, value: items };
 }
 
+/** A catalog entity reference such as `component:default/ledger-service`. */
+const ENTITY_REF = /^[A-Za-z]+:[^/]+\/(?<name>.+)$/;
+
+/**
+ * A readable name for where a synced entity comes from. An imported catalog
+ * entity (`host:port/component:default/ledger-service`) reads as its own name;
+ * a manifest file reads as `file (repository)`. The raw host and reference
+ * never reach the activity list.
+ */
+export function gitopsSourceLabel({
+  repository,
+  filePath,
+}: {
+  repository: string;
+  filePath: string;
+}): string {
+  const ref = ENTITY_REF.exec(filePath);
+  if (ref?.groups?.name) return ref.groups.name;
+  return `${filePath} (${repository})`;
+}
+
 /** One-line title of a GitOps sync event. */
 export function gitopsEventTitle(event: ProvenanceEvent): string {
-  const source = `${event.repository}/${event.filePath}`;
+  const source = gitopsSourceLabel(event);
   const hash = event.hash ? ` @${event.hash.slice(0, 7)}` : "";
   switch (event.outcome) {
     case "created": {

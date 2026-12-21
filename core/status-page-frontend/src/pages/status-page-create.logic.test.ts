@@ -46,7 +46,7 @@ describe("createIssues", () => {
 describe("publicPathFor", () => {
   it("previews the public address, with a placeholder for an empty slug", () => {
     expect(publicPathFor({ slug: "acme" })).toBe("/statuspage/view/acme");
-    expect(publicPathFor({ slug: "" })).toBe("/statuspage/view/your-slug");
+    expect(publicPathFor({ slug: "" })).toBe("/statuspage/view/your-address");
   });
 });
 

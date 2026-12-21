@@ -117,3 +117,33 @@ export function panelSystemId({ panel }: { panel: Panel }): string | undefined {
   );
   return ids.size === 1 ? [...ids][0] : undefined;
 }
+
+/**
+ * A fresh explorer (no seed) opens on a system instead of an empty prompt:
+ * the first query that names no system gets `systemId`, with the data
+ * source's default query for it. A panel that already names a system (a seeded
+ * link, or the user's pick) is returned unchanged.
+ */
+export function withDefaultSystem({
+  panel,
+  systemId,
+  dataSource,
+}: {
+  panel: Panel;
+  systemId: string;
+  dataSource: Pick<DashboardDataSourceMetadata, "defaultQuery">;
+}): Panel {
+  const [first, ...rest] = panel.queries;
+  if (!first || first.systemId) return panel;
+  return {
+    ...panel,
+    queries: [
+      {
+        ...first,
+        systemId,
+        query: dataSource.defaultQuery({ systemId }),
+      },
+      ...rest,
+    ],
+  };
+}

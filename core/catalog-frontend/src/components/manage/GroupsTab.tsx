@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
 import {
   Button,
   Card,
@@ -213,8 +214,8 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
           </span>
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Groups are shared across the instance and everyone can see them. Only
-          the owning team (or a global admin) can rename or delete a group.
+          Everyone can see groups. Only the owning team or an administrator can
+          rename or delete one.
         </p>
       </div>
       {canCreateGroup && createScope.visible && (
@@ -343,15 +344,14 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
   if (totalCount === 0) {
     return (
       <CreateActionOwnerContext.Provider value={createScope.value}>
-        {header}
         <EmptyState
           ownsCreateAction
           icon={<LayoutGrid className="size-10" />}
           title="No groups yet"
-          description="Groups roll up the health of related systems into one status - useful per team, product, or environment."
+          description="Groups roll up the health of related systems into one status. Use one per team, product or environment."
           steps={[
-            "Click “Add Group” and give it a meaningful name.",
-            "Add systems to the group from here or the Systems tab.",
+            "Click Add group and name it after the team or product.",
+            "Add systems to it here or from the Systems page.",
             "Follow the group to hear about incidents and health changes on any of its systems.",
           ]}
           actions={
@@ -639,25 +639,27 @@ function GroupActions({
   onEdit: (group: Group) => void;
   onDelete: (id: string) => void;
 }): React.ReactElement {
-  const lockTitle = isLocked ? "Managed by GitOps" : undefined;
+  const lockTitle = isLocked ? MANAGED_IN_GIT_TITLE : undefined;
   return (
     <RowActions>
-      {/* Follow the group: covers every system in it (server-side). Hidden for
-          guests; state comes from the tab's FollowStatesProvider. */}
-      <FollowButton
-        target={catalogGroupTarget}
-        resourceKey={group.id}
-        label={group.name}
-        compact
-      />
-      {/* Managing the group's owning team is a teams-admin action (self-gated),
-          independent of managing the group itself - so it can appear even for a
-          team admin who doesn't own this group. */}
-      <ScopeToTeamAction
-        resourceType={catalogResourceTypes.group}
-        resourceId={group.id}
-        resourceName={group.name}
-      />
+      <RowActionSlotCell widthClass="w-[4rem]">
+        {/* Follow the group: covers every system in it (server-side). Hidden for
+            guests; state comes from the tab's FollowStatesProvider. */}
+        <FollowButton
+          target={catalogGroupTarget}
+          resourceKey={group.id}
+          label={group.name}
+          compact
+        />
+        {/* Managing the group's owning team is a teams-admin action (self-gated),
+            independent of managing the group itself - so it can appear even for a
+            team admin who doesn't own this group. */}
+        <ScopeToTeamAction
+          resourceType={catalogResourceTypes.group}
+          resourceId={group.id}
+          resourceName={group.name}
+        />
+      </RowActionSlotCell>
       {/* Edit/delete need MANAGE on THIS group (the backend rejects otherwise). */}
       {canManage && (
         <RowAction

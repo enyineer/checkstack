@@ -145,7 +145,8 @@ export function ProblemsList({
                 />
               }
               title={problem.title}
-              secondary={`${problem.kindLabel} · ${problemSeverityLabel({ severity: problem.severity })}`}
+              // The kind is in the icon and usually the title; the meta line adds only the severity.
+              secondary={problemSeverityLabel({ severity: problem.severity })}
               trailing={
                 <StatusPill
                   status={problemStateStatus({ state: problem.state })}
