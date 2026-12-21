@@ -122,6 +122,7 @@ export class MinecraftServerCollector implements CollectorStrategy<
 > {
   id = "minecraft-server";
   label = "Minecraft server";
+  instanceNoun = { singular: "server status", plural: "server statuses" };
   description =
     "Get server info from Minecraft server, optionally including TPS for Paper/Spigot";
 

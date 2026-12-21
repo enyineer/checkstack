@@ -16,7 +16,9 @@
  *
  * Pure: no IO. The reporter resolves the collector infos.
  */
-import { defineMessages, type StoredText } from "@checkstack/common";
+import { countLabel, defineMessages, type StoredText } from "@checkstack/common";
+import { catalogSystemStoryLink } from "@checkstack/catalog-common";
+import type { CollectorRegistry, HealthStoryLink } from "@checkstack/healthcheck-backend-api";
 import {
   HEALTH_RUN_LINK_RESOURCE_TYPE,
   HEALTH_STORY_LINK_KINDS,
@@ -43,12 +45,12 @@ const FACT_VALUE_MAX = 200;
 const messages = defineMessages(pluginMetadata, {
   headlineSingle: "{check} {symptom}",
   headlineOneOfMany: "“{item}” in {check} {symptom}",
-  headlineSomeOfMany: "{failing} of {total} items in {check} {symptom}",
+  headlineSomeOfMany: "{count} in {check} {symptom}",
   headlineMixedOne: "“{item}” in {check} is failing",
-  headlineMixedMany: "{failing} of {total} items in {check} are failing",
+  headlineMixedMany: "{count} in {check} are failing",
   headlineMixedSingle: "{check} {symptom} (and {more} more problems)",
   headlineDown: "{check} is down: {reason}",
-  headlineDownMany: "{failing} of {total} items in {check} could not complete",
+  headlineDownMany: "{count} in {check} could not complete",
   headlineGeneric: "{check} is failing: {reason}",
   headlineBare: "{check} is failing",
   problemStoryItem: "{name}",
@@ -189,6 +191,7 @@ export function buildHealthProblemStory({
   runId,
   run,
   collectors,
+  contributedLinks = [],
 }: {
   checkName: string;
   configurationId: string;
@@ -197,6 +200,8 @@ export function buildHealthProblemStory({
   runId?: string;
   run: Record<string, unknown> | undefined;
   collectors: ReadonlyArray<EnvelopeCollectorInfo>;
+  /** Links the check's strategy and collectors contribute ({@link collectContributedLinks}). */
+  contributedLinks?: ReadonlyArray<HealthStoryLink>;
 }): ProblemStoryInput {
   const explanation = explainRun({ run, collectors });
   const infoById = new Map(collectors.map((info) => [info.entryId, info]));
@@ -298,9 +303,10 @@ export function buildHealthProblemStory({
       erroredItems,
       groups: [...groups.values()],
       itemById,
+      nouns: explanation.items.map((item) => infoById.get(item.entryId)?.instanceNoun),
     }),
     findings,
-    links: linksOf({ checkName, configurationId, systemId, runId }),
+    links: linksOf({ checkName, configurationId, systemId, runId, contributedLinks }),
   };
 }
 
@@ -311,6 +317,7 @@ function headlineOf({
   erroredItems,
   groups,
   itemById,
+  nouns,
 }: {
   checkName: string;
   explanationHeadline: string | undefined;
@@ -318,6 +325,8 @@ function headlineOf({
   erroredItems: ReadonlyArray<RunExplanationItem>;
   groups: ReadonlyArray<FailingGroup>;
   itemById: ReadonlyMap<string, RunExplanationItem>;
+  /** The instance noun of each item of the run (undefined: collector not installed). */
+  nouns: ReadonlyArray<{ singular: string; plural: string } | undefined>;
 }): StoredText {
   const check = clip({ text: checkName, max: 120 });
   const failingIds = new Set<string>(erroredItems.map((item) => item.entryId));
@@ -326,6 +335,15 @@ function headlineOf({
   }
   const failing = failingIds.size;
   const total = Math.max(totalItems, failing);
+  // "4 of 5 requests": the collectors' own noun when every item is the same
+  // kind of thing, else the generic "items".
+  const nounKinds = new Set(nouns.map((noun) => (noun ? `${noun.singular}|${noun.plural}` : "")));
+  const sharedNoun = nouns.length > 0 && nounKinds.size === 1 ? nouns[0] : undefined;
+  const count = `${failing} of ${countLabel({
+    count: total,
+    singular: sharedNoun?.singular ?? "item",
+    plural: sharedNoun?.plural ?? "items",
+  })}`;
   const nameOf = (entryId: string) => clip({ text: itemById.get(entryId)?.label ?? "", max: 80 });
 
   if (failing === 0) {
@@ -345,7 +363,7 @@ function headlineOf({
         params: { check, reason: clip({ text: erroredItems[0]?.error ?? "", max: 300 }) },
       });
     }
-    return say({ key: "headlineDownMany", params: { check, failing, total } });
+    return say({ key: "headlineDownMany", params: { check, count } });
   }
 
   const phrases = new Set(groups.map((group) => group.symptomPhrase ?? ""));
@@ -358,7 +376,7 @@ function headlineOf({
         params: { check, item: nameOf([...failingIds][0] ?? ""), symptom: onlyPhrase },
       });
     }
-    return say({ key: "headlineSomeOfMany", params: { check, failing, total, symptom: onlyPhrase } });
+    return say({ key: "headlineSomeOfMany", params: { check, count, symptom: onlyPhrase } });
   }
 
   if (failing === 1 && total === 1) {
@@ -374,7 +392,7 @@ function headlineOf({
   if (failing === 1) {
     return say({ key: "headlineMixedOne", params: { check, item: nameOf([...failingIds][0] ?? "") } });
   }
-  return say({ key: "headlineMixedMany", params: { check, failing, total } });
+  return say({ key: "headlineMixedMany", params: { check, count } });
 }
 
 /** Where to look: the check (subject and next step) and, when the run was stored, the run. */
@@ -383,12 +401,17 @@ export function linksOf({
   configurationId,
   systemId,
   runId,
+  contributedLinks = [],
 }: {
   checkName: string;
   configurationId: string;
   systemId: string;
   runId?: string;
+  contributedLinks?: ReadonlyArray<HealthStoryLink>;
 }): StoryLinkInput[] {
+  // ONE primary next step: the first contributed one (a stream check leads with
+  // "Open stream"), else the check. Any further primary reads as related.
+  const contributedPrimary = contributedLinks.findIndex((link) => link.role === "primary");
   const check = {
     namespace: HEALTH_STORY_LINK_NAMESPACE,
     kindId: HEALTH_STORY_LINK_KINDS.check,
@@ -401,7 +424,16 @@ export function linksOf({
       label: say({ key: "problemStoryCheckName", params: { name: clip({ text: checkName, max: 120 }) } }),
       role: "subject",
     },
-    { ...check, label: say({ key: "problemStoryOpenCheck" }), role: "primary" },
+    {
+      ...check,
+      label: say({ key: "problemStoryOpenCheck" }),
+      role: contributedPrimary === -1 ? "primary" : "related",
+    },
+    ...contributedLinks.map((link, index) => ({
+      ...link,
+      role: link.role === "primary" && index !== contributedPrimary ? ("related" as const) : link.role,
+    })),
+    catalogSystemStoryLink({ systemId, role: "related" }),
   ];
   if (runId) {
     links.push({
@@ -414,4 +446,46 @@ export function linksOf({
     });
   }
   return links;
+}
+
+/**
+ * The story links the check's strategy and collectors contribute (their
+ * `storyLinks` hooks), de-duplicated by target. A hook that throws is skipped:
+ * a story must never fail to build because one plugin's hook did.
+ */
+export function collectContributedLinks({
+  strategy,
+  strategyConfig,
+  entries,
+  collectorRegistry,
+}: {
+  strategy: { storyLinks?(params: { config: Record<string, unknown> }): HealthStoryLink[] } | undefined;
+  strategyConfig: Record<string, unknown>;
+  entries: ReadonlyArray<{ collectorId: string; config: unknown }>;
+  collectorRegistry: Pick<CollectorRegistry, "getCollector">;
+}): HealthStoryLink[] {
+  const found: HealthStoryLink[] = [];
+  const attempt = (read: () => HealthStoryLink[] | undefined) => {
+    try {
+      found.push(...(read() ?? []));
+    } catch {
+      // A broken hook contributes nothing.
+    }
+  };
+  attempt(() => strategy?.storyLinks?.({ config: strategyConfig }));
+  for (const entry of entries) {
+    const collector = collectorRegistry.getCollector(entry.collectorId)?.collector;
+    const config =
+      typeof entry.config === "object" && entry.config !== null
+        ? (entry.config as Record<string, unknown>)
+        : {};
+    attempt(() => collector?.storyLinks?.({ config, strategyConfig }));
+  }
+  const seen = new Set<string>();
+  return found.filter((link) => {
+    const key = `${link.namespace}|${link.kindId}|${link.resourceId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

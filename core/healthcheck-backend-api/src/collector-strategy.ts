@@ -4,9 +4,10 @@ import type {
   TransportClient,
   TransportPluginRef,
   TransportStageId,
+  Text,
 } from "@checkstack/common";
 import type { Versioned } from "@checkstack/backend-api";
-import type { HealthCheckMergeResultParams } from "./health-check";
+import type { HealthCheckMergeResultParams, HealthStoryLink } from "./health-check";
 import type {
   VersionedAggregated,
   AggregatedResultShape,
@@ -181,6 +182,12 @@ export interface CollectorConfigIssue {
   message: string;
 }
 
+/** The noun that counts one instance of a collector ("request" / "requests"). */
+export interface CollectorInstanceNoun {
+  singular: Text;
+  plural: Text;
+}
+
 /**
  * Generic collector strategy interface.
  *
@@ -233,6 +240,28 @@ export interface CollectorStrategy<
    * healthy.
    */
   defaultRulesWhenUnruled?: boolean;
+
+  /**
+   * What ONE instance of this collector is, as a noun people count: "request"
+   * for an HTTP request, "metric" for a metric window, "pod" for a pod check.
+   * REQUIRED: the problem page counts a check's failing instances in it ("4 of
+   * 5 requests in Checkout are slow"), so a collector that omits it does not
+   * compile. Both forms are given, so an irregular plural ("query"/"queries")
+   * is never guessed from the singular.
+   */
+  instanceNoun: CollectorInstanceNoun;
+
+  /**
+   * Links to add to the problem story of a failing check that has this
+   * collector, from the entry's stored config and the check's stored strategy
+   * config (read both defensively). Same contract as the strategy's
+   * `storyLinks`; use it when the target is named by the collector (a pattern's
+   * stream) rather than the strategy. Pure and cheap.
+   */
+  storyLinks?(params: {
+    config: Record<string, unknown>;
+    strategyConfig: Record<string, unknown>;
+  }): HealthStoryLink[];
 
   /**
    * Whether multiple instances of this collector can be added to one config.

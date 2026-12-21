@@ -199,6 +199,7 @@ export class NodeHealthCollector implements CollectorStrategy<
 > {
   id = "node-health";
   label = "Node health";
+  instanceNoun = { singular: "node", plural: "nodes" };
   description = "Monitor Jenkins agent/node availability and executor usage";
 
   supportedPlugins = [jenkinsTransportPlugin];

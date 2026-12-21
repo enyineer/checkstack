@@ -130,6 +130,7 @@ export class BindCollector implements CollectorStrategy<
 > {
   id = "bind";
   label = "LDAP bind";
+  instanceNoun = { singular: "bind", plural: "binds" };
   description = "Bind result, bind time and TLS of the directory connection";
   supportedPlugins = [ldapTransportPlugin];
   allowMultiple = false;

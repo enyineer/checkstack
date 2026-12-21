@@ -150,6 +150,7 @@ export class HealthCollector implements CollectorStrategy<
 > {
   id = "health";
   label = "gRPC health";
+  instanceNoun = { singular: "health check", plural: "health checks" };
   description = "Ask a gRPC service for its health status";
 
   supportedPlugins = [grpcTransportPlugin];

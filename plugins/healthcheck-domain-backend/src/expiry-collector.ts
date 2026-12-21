@@ -182,6 +182,7 @@ export class ExpiryCollector implements CollectorStrategy<
 > {
   id = "expiry";
   label = "Domain expiry";
+  instanceNoun = { singular: "domain", plural: "domains" };
   description =
     "Check a domain's registration: days until it expires, registrar, status codes and nameservers";
 

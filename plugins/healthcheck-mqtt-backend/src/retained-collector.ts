@@ -152,6 +152,7 @@ export class RetainedCollector implements CollectorStrategy<
 > {
   id = "retained";
   label = "MQTT topic value";
+  instanceNoun = { singular: "topic", plural: "topics" };
   description = "Read the retained (or next) message of a topic";
   supportedPlugins = [mqttTransportPlugin];
   allowMultiple = true;

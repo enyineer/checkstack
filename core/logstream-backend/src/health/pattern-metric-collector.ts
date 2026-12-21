@@ -233,6 +233,7 @@ export class PatternMetricCollector
 {
   id = PATTERN_METRIC_COLLECTOR_ID;
   label = "Pattern metric";
+  instanceNoun = { singular: "pattern", plural: "patterns" };
   description =
     "Aggregate one log pattern's numeric `<*>` value over a window";
 

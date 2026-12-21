@@ -79,6 +79,7 @@ export class SnmpMultiCollector implements CollectorStrategy<
 > {
   id = "snmp-multi";
   label = "SNMP multiple OIDs";
+  instanceNoun = { singular: "OID lookup", plural: "OID lookups" };
   description = "Read several SNMP OIDs at once and check their values";
 
   supportedPlugins = [snmpTransportPlugin];
@@ -194,6 +195,7 @@ export class SnmpWalkCollector implements CollectorStrategy<
 > {
   id = "snmp-walk";
   label = "SNMP walk";
+  instanceNoun = { singular: "walk", plural: "walks" };
   description = "Walk an SNMP subtree (capped) and check the rows it returns";
 
   supportedPlugins = [snmpTransportPlugin];

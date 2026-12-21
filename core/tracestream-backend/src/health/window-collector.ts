@@ -234,6 +234,7 @@ export class TraceWindowCollector
 {
   id = TRACE_WINDOW_COLLECTOR_ID;
   label = "Window metrics";
+  instanceNoun = { singular: "trace window", plural: "trace windows" };
   description =
     "Windowed trace span + error metrics for a stream";
 

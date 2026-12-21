@@ -720,6 +720,7 @@ export async function persistRunAndReact(params: {
       sourceLabel,
       result,
       collectorRegistry,
+      strategyRegistry: service,
       ...(storedRunId ? { runId: storedRunId } : {}),
     });
   }
@@ -1447,6 +1448,7 @@ async function executeHealthCheckJob(props: {
             sourceLabel: "Local",
             result: { ...result } as Record<string, unknown>,
             collectorRegistry,
+            strategyRegistry: service,
           });
 
           // This environment's run is done (failed). Continue to the next
@@ -1714,6 +1716,7 @@ async function executeHealthCheckJob(props: {
       sourceLabel: "Local",
       result: { error: maskRunText(String(error)) },
       collectorRegistry,
+      strategyRegistry: service,
     });
 
     // Note: No manual rescheduling needed - recurring job handles it automatically

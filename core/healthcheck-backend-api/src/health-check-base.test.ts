@@ -102,6 +102,7 @@ describe("type level: collectors are checked against their strategy and fields",
     const base = {
       id: "c",
       label: "C",
+      instanceNoun: { singular: "check", plural: "checks" },
       config: new Versioned({ version: 1, schema: z.object({}) }),
       result: new Versioned({
         version: 1,

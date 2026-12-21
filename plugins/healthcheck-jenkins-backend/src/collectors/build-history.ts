@@ -219,6 +219,7 @@ export class BuildHistoryCollector implements CollectorStrategy<
 > {
   id = "build-history";
   label = "Build history";
+  instanceNoun = { singular: "build history", plural: "build histories" };
   description = "Analyze recent build trends for a Jenkins job";
 
   supportedPlugins = [jenkinsTransportPlugin];

@@ -270,6 +270,7 @@ export class SnmpInterfacesCollector implements CollectorStrategy<
 > {
   id = "snmp-interfaces";
   label = "SNMP interfaces";
+  instanceNoun = { singular: "interface", plural: "interfaces" };
   description =
     "Interface status, traffic and errors from IF-MIB, with rates over a short sample";
 

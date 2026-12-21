@@ -126,6 +126,7 @@ export class SessionCollector implements CollectorStrategy<
 > {
   id = "session";
   label = "MQTT connection";
+  instanceNoun = { singular: "connection", plural: "connections" };
   description = "Broker connection, sign-in and TLS";
   supportedPlugins = [mqttTransportPlugin];
   allowMultiple = false;

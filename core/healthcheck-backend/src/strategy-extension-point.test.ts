@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, mock } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
@@ -89,7 +90,7 @@ describe("health-check strategy and collector extension points", () => {
     const { points, services } = bootHealthcheckRegister();
     const strategy = strategyOf("test-strategy");
     const handle = points.get(healthCheckStrategyExtensionPoint.id)?.({
-      plugin: { pluginId: "test-plugin" },
+      plugin: testPluginMetadata({ pluginId: "test-plugin" }),
     }) as { register(strategy: HealthCheckStrategy): { dispose(): void } };
     handle.register(strategy);
 
@@ -103,7 +104,7 @@ describe("health-check strategy and collector extension points", () => {
   it("withdraws a strategy through the handle register returned", () => {
     const { points, services } = bootHealthcheckRegister();
     const handle = points.get(healthCheckStrategyExtensionPoint.id)?.({
-      plugin: { pluginId: "test-plugin" },
+      plugin: testPluginMetadata({ pluginId: "test-plugin" }),
     }) as { register(strategy: HealthCheckStrategy): { dispose(): void } };
     const registration = handle.register(strategyOf("test-strategy"));
     registration.dispose();

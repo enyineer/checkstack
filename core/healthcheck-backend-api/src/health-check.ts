@@ -3,6 +3,7 @@ import type {
   PluginIcon,
   RegistryCapabilities,
   RegistryDefinition,
+  StoredText,
   Text,
   TransportClient,
   TransportPluginRef,
@@ -153,6 +154,31 @@ export type StrategyReadiness =
   | { ready: false; reason: string };
 
 /**
+ * A link a strategy or collector adds to the problem story of a failing check:
+ * "where to look next". Same shape as the platform's story links (resolved to
+ * a current name and page by the owning plugin's frontend), narrowed to the two
+ * roles a contribution may use. The check's own links ("Open check", the run)
+ * are the platform's; a contribution never replaces them.
+ */
+export interface HealthStoryLink {
+  /** The story-link namespace of the plugin that resolves it ("metricstream"). */
+  namespace: string;
+  /** What the link points at within that namespace ("stream"). */
+  kindId: string;
+  /** The qualified resource type, so the viewer's read access gates the link. */
+  resourceType: string;
+  resourceId: string;
+  /** Short action label: "Open stream". */
+  label: StoredText;
+  /**
+   * `primary` is the ONE next step the problem page offers first; when a
+   * contribution gives one, the platform demotes "Open check" to related.
+   * `related` links are listed under "Related".
+   */
+  role: "primary" | "related";
+}
+
+/**
  * Health check strategy definition with typed config and transport client.
  *
  * Strategies provide a `createClient` function that establishes a connection
@@ -187,6 +213,14 @@ export interface HealthCheckStrategy<
    * Keep it concise and link to the full docs page for depth.
    */
   setupInstructions?: Text;
+
+  /**
+   * Links to add to the problem story of a failing check of this strategy, from
+   * its stored config (read it defensively: it may be of an older shape). A
+   * stream strategy returns "Open stream" as primary, so the problem page leads
+   * with the thing to look at rather than the check's settings. Pure and cheap.
+   */
+  storyLinks?(params: { config: Record<string, unknown> }): HealthStoryLink[];
 
   /**
    * Starting points the health-check editor offers as "What to check" type

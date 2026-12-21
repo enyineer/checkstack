@@ -188,6 +188,7 @@ export class SearchCollector implements CollectorStrategy<
 > {
   id = "search";
   label = "LDAP search";
+  instanceNoun = { singular: "search", plural: "searches" };
   description = "Search the directory and check the entries that come back";
   supportedPlugins = [ldapTransportPlugin];
   allowMultiple = true;

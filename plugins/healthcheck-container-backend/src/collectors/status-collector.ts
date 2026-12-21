@@ -143,6 +143,7 @@ export class ContainerStatusCollector
 {
   id = "container-status";
   label = "Container status";
+  instanceNoun = { singular: "container", plural: "containers" };
   description =
     "State, health, exit code and restart count of the container";
 

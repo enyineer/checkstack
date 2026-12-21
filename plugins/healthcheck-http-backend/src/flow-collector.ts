@@ -316,6 +316,7 @@ export class FlowCollector
 {
   id = "flow";
   label = "HTTP flow";
+  instanceNoun = { singular: "flow", plural: "flows" };
   description =
     "Run several HTTP requests in order, pass values from one to the next, and check each step";
 

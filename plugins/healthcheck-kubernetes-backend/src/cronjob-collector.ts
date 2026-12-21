@@ -151,6 +151,7 @@ export class CronJobCollector implements CollectorStrategy<
 > {
   id = "cronjob";
   label = "CronJob runs";
+  instanceNoun = { singular: "CronJob", plural: "CronJobs" };
   description = "Check a CronJob keeps succeeding on schedule";
 
   supportedPlugins = [kubernetesTransportPlugin];

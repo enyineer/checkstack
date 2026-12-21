@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { resolveStoredText, type CollectorResultContractDto, type StoredText } from "@checkstack/common";
 import { ProblemStorySchema, normalizeStory, type ProblemStoryInput } from "@checkstack/problems-common";
 import type { EnvelopeCollectorInfo } from "@checkstack/healthcheck-common";
-import { buildHealthProblemStory } from "./problem-story";
+import { buildHealthProblemStory, collectContributedLinks } from "./problem-story";
 
 const COLLECTOR_ID = "metricstream.metric-window";
 
@@ -61,6 +61,7 @@ const infos: EnvelopeCollectorInfo[] = SERIES.map((name, order) => ({
   label: "Metric window",
   instanceLabel: `up{job="${name}"}`,
   collectorId: COLLECTOR_ID,
+  instanceNoun: { singular: "metric", plural: "metrics" },
   order,
   contract: metricContract,
 }));
@@ -108,7 +109,7 @@ describe("buildHealthProblemStory: the metric stream case", () => {
 
   it("says in one sentence what broke, naming the check", () => {
     expect(resolveStoredText(story.headline)).toBe(
-      "4 of 5 items in Centrifugo & scrape targets stopped receiving samples",
+      "4 of 5 metrics in Centrifugo & scrape targets stopped receiving samples",
     );
   });
 
@@ -154,10 +155,11 @@ describe("buildHealthProblemStory: the metric stream case", () => {
     }
   });
 
-  it("links the check as subject and next step, and the stored run", () => {
+  it("links the check as subject and next step, the stored run, and the system", () => {
     expect(story.links.map((link) => [link.role, link.kindId, link.resourceId])).toEqual([
       ["subject", "check", "cfg-1"],
       ["primary", "check", "cfg-1"],
+      ["related", "system", "sys-1"],
       ["related", "run", "cfg-1/sys-1/run-1"],
     ]);
     expect(resolveStoredText(story.links[1]!.label)).toBe("Open check");
@@ -191,7 +193,7 @@ describe("buildHealthProblemStory: grouping and headlines", () => {
       "Had an unexpected value",
     ]);
     expect(new Set(story.findings.map((group) => group.id)).size).toBe(2);
-    expect(resolveStoredText(story.headline)).toBe("2 of 5 items in Centrifugo are failing");
+    expect(resolveStoredText(story.headline)).toBe("2 of 5 metrics in Centrifugo are failing");
     // No run was stored: no run link.
     expect(story.links.some((link) => link.kindId === "run")).toBe(false);
   });
@@ -273,5 +275,96 @@ describe("buildHealthProblemStory: grouping and headlines", () => {
     expect(first.findings[0]!.id.length).toBeLessThanOrEqual(200);
     expect(first.findings[0]!.id).toBe(second.findings[0]!.id);
     expect(() => normalizeStory({ story: first })).not.toThrow();
+  });
+});
+
+describe("the headline counts items in the collector's own noun", () => {
+  const run = userCaseRun({ ages: [786, 786, 786, 786, 40] });
+  const build = (collectors: EnvelopeCollectorInfo[]) =>
+    resolveStoredText(
+      buildHealthProblemStory({ checkName: "C", configurationId: "c", systemId: "s", run, collectors }).headline,
+    );
+
+  it("says requests for a request collector", () => {
+    const requests = infos.map((info) => ({ ...info, instanceNoun: { singular: "request", plural: "requests" } }));
+    expect(build(requests)).toBe("4 of 5 requests in C stopped receiving samples");
+  });
+
+  it("falls back to items when the items are different kinds of thing", () => {
+    const mixed = infos.map((info, index) =>
+      index === 0 ? { ...info, instanceNoun: { singular: "pod", plural: "pods" } } : info,
+    );
+    expect(build(mixed)).toBe("4 of 5 items in C stopped receiving samples");
+  });
+
+  it("falls back to items when no collector definition is installed", () => {
+    expect(build(infos.map(({ instanceNoun: _noun, ...rest }) => rest))).toBe(
+      "4 of 5 items in C stopped receiving samples",
+    );
+  });
+});
+
+describe("story links contributed by the check's strategy and collectors", () => {
+  const stream = (streamId: string, role: "primary" | "related" = "primary") => ({
+    namespace: "metricstream",
+    kindId: "stream",
+    resourceType: "metricstream.stream",
+    resourceId: streamId,
+    label: { key: "metricstream.openStream", default: "Open stream" },
+    role,
+  });
+  const run = userCaseRun({ ages: [786, 786, 786, 786, 40] });
+  const build = (contributedLinks: ReturnType<typeof stream>[]) =>
+    buildHealthProblemStory({
+      checkName: "C",
+      configurationId: "cfg",
+      systemId: "sys",
+      run,
+      collectors: infos,
+      contributedLinks,
+    });
+
+  it("leads with the contributed link and demotes Open check to related", () => {
+    const links = build([stream("s1")]).links;
+    expect(links.map((link) => [link.role, link.kindId, link.resourceId])).toEqual([
+      ["subject", "check", "cfg"],
+      ["related", "check", "cfg"],
+      ["primary", "stream", "s1"],
+      ["related", "system", "sys"],
+    ]);
+    expect(links.filter((link) => link.role === "primary")).toHaveLength(1);
+  });
+
+  it("keeps only the first primary when several are contributed", () => {
+    const links = build([stream("s1"), stream("s2")]).links;
+    expect(links.filter((link) => link.role === "primary").map((link) => link.resourceId)).toEqual(["s1"]);
+    expect(links.find((link) => link.resourceId === "s2")?.role).toBe("related");
+  });
+
+  it("collects from the strategy and the collectors, de-duplicates, and skips a hook that throws", () => {
+    const collected = collectContributedLinks({
+      strategy: { storyLinks: ({ config }) => [stream(String(config.streamId))] },
+      strategyConfig: { streamId: "s1" },
+      entries: [
+        { collectorId: "a", config: { x: 1 } },
+        { collectorId: "b", config: {} },
+        { collectorId: "missing", config: {} },
+      ],
+      collectorRegistry: {
+        getCollector: (id: string) =>
+          id === "a"
+            ? ({ collector: { storyLinks: () => [stream("s1"), stream("s3", "related")] } } as never)
+            : id === "b"
+              ? ({
+                  collector: {
+                    storyLinks: () => {
+                      throw new Error("boom");
+                    },
+                  },
+                } as never)
+              : undefined,
+      },
+    });
+    expect(collected.map((link) => link.resourceId)).toEqual(["s1", "s3"]);
   });
 });

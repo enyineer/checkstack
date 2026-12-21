@@ -132,6 +132,7 @@ export class RecipientCollector implements CollectorStrategy<
 > {
   id = "recipient";
   label = "SMTP recipient check";
+  instanceNoun = { singular: "recipient", plural: "recipients" };
   description =
     "Check whether the server accepts mail for a recipient, without sending a message";
 

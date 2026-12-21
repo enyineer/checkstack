@@ -170,6 +170,7 @@ export class DeliveryCollector implements CollectorStrategy<
 > {
   id = "delivery";
   label = "Mail delivery";
+  instanceNoun = { singular: "delivery", plural: "deliveries" };
   description = "Send a probe mail and measure how long it takes to arrive";
   supportedPlugins = [mailRoundTripTransportPlugin];
   allowMultiple = false;

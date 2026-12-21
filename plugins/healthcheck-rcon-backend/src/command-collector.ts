@@ -128,6 +128,7 @@ export class CommandCollector implements CollectorStrategy<
 > {
   id = "command";
   label = "RCON command";
+  instanceNoun = { singular: "command", plural: "commands" };
   description = "Execute an arbitrary RCON command and check the result";
 
   supportedPlugins = [rconTransportPlugin];

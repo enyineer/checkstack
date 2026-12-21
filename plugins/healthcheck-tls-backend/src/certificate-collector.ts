@@ -217,6 +217,7 @@ export class CertificateCollector implements CollectorStrategy<
 > {
   id = "certificate";
   label = "TLS certificate";
+  instanceNoun = { singular: "certificate", plural: "certificates" };
   description = "Check TLS certificate validity and expiration";
 
   supportedPlugins = [tlsTransportPlugin];

@@ -219,6 +219,7 @@ export class LookupCollector implements CollectorStrategy<
 > {
   id = "lookup";
   label = "DNS lookup";
+  instanceNoun = { singular: "lookup", plural: "lookups" };
   description = "Resolve DNS records and check the results";
 
   supportedPlugins = [dnsTransportPlugin];

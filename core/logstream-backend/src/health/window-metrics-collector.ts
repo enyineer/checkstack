@@ -267,6 +267,7 @@ export class WindowMetricsCollector
 {
   id = WINDOW_METRICS_COLLECTOR_ID;
   label = "Window metrics";
+  instanceNoun = { singular: "log window", plural: "log windows" };
   description =
     "Windowed log severity + pattern metrics for a stream";
 

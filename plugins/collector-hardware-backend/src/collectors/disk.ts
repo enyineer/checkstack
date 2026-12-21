@@ -153,6 +153,7 @@ export class DiskCollector implements CollectorStrategy<
 > {
   id = "disk";
   label = "Disk metrics";
+  instanceNoun = { singular: "metric", plural: "metrics" };
   description = "Collects disk usage for a specific mount point via SSH";
 
   supportedPlugins = [sshTransportPlugin];

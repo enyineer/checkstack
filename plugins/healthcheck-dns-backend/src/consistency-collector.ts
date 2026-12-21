@@ -234,6 +234,7 @@ export class ConsistencyCollector implements CollectorStrategy<
 > {
   id = "consistency";
   label = "Nameserver consistency";
+  instanceNoun = { singular: "nameserver check", plural: "nameserver checks" };
   description =
     "Ask every authoritative nameserver of a zone and check they all give the same answer";
 

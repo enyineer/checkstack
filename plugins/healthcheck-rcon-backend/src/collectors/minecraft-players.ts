@@ -115,6 +115,7 @@ export class MinecraftPlayersCollector implements CollectorStrategy<
 > {
   id = "minecraft-players";
   label = "Minecraft players";
+  instanceNoun = { singular: "player list", plural: "player lists" };
   description =
     "Get player count and list from Minecraft server via RCON list command";
 

@@ -7,7 +7,7 @@ import type {
   RegisteredStrategy,
   RegisteredCollector,
 } from "@checkstack/healthcheck-backend-api";
-import { defineCollectorResult } from "@checkstack/common";
+import { defineCollectorResult, testPluginMetadata } from "@checkstack/common";
 import {
   healthResultJSONPath,
   type CollectorConfigEntry,
@@ -93,7 +93,7 @@ function makeRegistries({
   const registeredCollector: RegisteredCollector = {
     qualifiedId: "collector-file.file",
     collector,
-    ownerPlugin: { pluginId: "collector-file" },
+    ownerPlugin: testPluginMetadata({ pluginId: "collector-file" }),
   };
 
   const registry: HealthCheckRegistry = {

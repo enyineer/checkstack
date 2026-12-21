@@ -169,6 +169,7 @@ export class MemoryCollector implements CollectorStrategy<
 > {
   id = "memory";
   label = "Memory metrics";
+  instanceNoun = { singular: "metric", plural: "metrics" };
   description = "Collects RAM and swap usage via SSH";
 
   supportedPlugins = [sshTransportPlugin];

@@ -121,6 +121,7 @@ export class NodesCollector implements CollectorStrategy<
 > {
   id = "nodes";
   label = "Node readiness";
+  instanceNoun = { singular: "node", plural: "nodes" };
   description = "Check cluster nodes are ready and under no pressure";
 
   supportedPlugins = [kubernetesTransportPlugin];

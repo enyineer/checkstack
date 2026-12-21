@@ -131,6 +131,7 @@ export class CloseCollector implements CollectorStrategy<
 > {
   id = "close";
   label = "WebSocket close";
+  instanceNoun = { singular: "close check", plural: "close checks" };
   description = "Close the connection and report the close code";
   supportedPlugins = [webSocketTransportPlugin];
   allowMultiple = false;

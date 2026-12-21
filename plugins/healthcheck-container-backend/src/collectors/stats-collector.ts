@@ -123,6 +123,7 @@ export class ContainerStatsCollector
 {
   id = "container-stats";
   label = "Container stats";
+  instanceNoun = { singular: "container", plural: "containers" };
   description = "CPU and memory usage of the container";
 
   supportedPlugins = [containerTransportPlugin];

@@ -142,6 +142,7 @@ export class MessageCollector implements CollectorStrategy<
 > {
   id = "message";
   label = "WebSocket message";
+  instanceNoun = { singular: "message", plural: "messages" };
   description = "Send a message (optional) and check the first message that comes back";
   supportedPlugins = [webSocketTransportPlugin];
   allowMultiple = true;

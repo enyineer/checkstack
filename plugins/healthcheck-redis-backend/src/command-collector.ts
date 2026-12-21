@@ -155,6 +155,7 @@ export class CommandCollector implements CollectorStrategy<
 > {
   id = "command";
   label = "Redis command";
+  instanceNoun = { singular: "command", plural: "commands" };
   description = "Execute a Redis command and check the result";
 
   supportedPlugins = [redisTransportPlugin];

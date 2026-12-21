@@ -172,6 +172,7 @@ export class SessionCollector implements CollectorStrategy<
 > {
   id = "session";
   label = "SMTP session";
+  instanceNoun = { singular: "session", plural: "sessions" };
   description =
     "Banner, EHLO capabilities and TLS of the mail server";
 

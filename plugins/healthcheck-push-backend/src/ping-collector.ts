@@ -173,6 +173,7 @@ export class PingCollector
 {
   id = "ping";
   label = "Job ping";
+  instanceNoun = { singular: "job", plural: "jobs" };
   description =
     "What the job reported when it called Checkstack: status, exit code, duration, message and a small JSON payload.";
 

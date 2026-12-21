@@ -168,6 +168,7 @@ export class QueryCollector implements CollectorStrategy<
 > {
   id = "query";
   label = "SQL query";
+  instanceNoun = { singular: "query", plural: "queries" };
   description = "Execute a SQL query and check the result";
 
   supportedPlugins = [mysqlTransportPlugin];

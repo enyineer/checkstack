@@ -14,7 +14,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { defineCollectorResult, defineTransportPlugin } from "@checkstack/common";
+import { defineCollectorResult, defineTransportPlugin, testPluginMetadata } from "@checkstack/common";
 import type { TransportClient } from "@checkstack/common";
 import { Versioned } from "@checkstack/backend-api";
 import {
@@ -42,7 +42,7 @@ import * as schema from "./schema";
 import { HealthCheckService } from "./service";
 import { createPushRunRecorder } from "./push-run-recorder";
 
-const meta = definePluginMetadata({ pluginId: "healthcheck-pushstub" });
+const meta = definePluginMetadata(testPluginMetadata({ pluginId: "healthcheck-pushstub" }));
 const CONFIG_ID = "00000000-0000-4000-8000-0000000000e1";
 const SYSTEM_ID = "sys-1";
 
@@ -89,6 +89,7 @@ class StubStrategy extends HealthCheckStrategyBase<
 class StubCollector implements CollectorStrategy<StubClient, Record<string, never>, z.infer<typeof resultSchema>, typeof aggregatedFields> {
   id = "ping";
   label = "Stub ping";
+  instanceNoun = { singular: "ping", plural: "pings" };
   supportedPlugins = [stubTransport];
   config = new Versioned({ version: 1, schema: z.object({}) as unknown as z.ZodType<Record<string, never>> });
   result = new Versioned({ version: 1, schema: resultSchema });

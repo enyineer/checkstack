@@ -122,6 +122,7 @@ export class ConnectionCollector implements CollectorStrategy<
 > {
   id = "connection";
   label = "WebSocket connection";
+  instanceNoun = { singular: "connection", plural: "connections" };
   description = "Handshake result, subprotocol and TLS";
   supportedPlugins = [webSocketTransportPlugin];
   allowMultiple = false;

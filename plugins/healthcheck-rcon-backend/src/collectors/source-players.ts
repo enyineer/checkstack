@@ -105,6 +105,7 @@ export class SourcePlayersCollector implements CollectorStrategy<
 > {
   id = "source-players";
   label = "Source player list";
+  instanceNoun = { singular: "player list", plural: "player lists" };
   description =
     "Get player list from Source engine games (CS:GO, CS2, etc.) via RCON status";
 

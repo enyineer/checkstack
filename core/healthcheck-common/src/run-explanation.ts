@@ -108,6 +108,13 @@ export interface EnvelopeCollectorInfo {
   instanceLabel?: string;
   /** Fully-qualified collector id. */
   collectorId?: string;
+  /**
+   * What one instance of the collector is called ("request" / "requests"), from
+   * the collector definition (`instanceNoun`, required there). Absent only for
+   * an entry whose collector is not installed, so there is no definition to
+   * ask; counts then say "items".
+   */
+  instanceNoun?: { singular: string; plural: string };
   /** Position of the entry in the check's config, for stable numbering. */
   order?: number;
   contract?: CollectorResultContractDto;

@@ -310,6 +310,7 @@ export class RequestCollector implements CollectorStrategy<
 > {
   id = "request";
   label = "HTTP request";
+  instanceNoun = { singular: "request", plural: "requests" };
   description = "Make an HTTP request and check the response";
 
   supportedPlugins = [httpTransportPlugin];

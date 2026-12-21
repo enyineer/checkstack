@@ -129,6 +129,7 @@ export class ServerInfoCollector implements CollectorStrategy<
 > {
   id = "server-info";
   label = "Server info";
+  instanceNoun = { singular: "server", plural: "servers" };
   description = "Collects Jenkins server information and health metrics";
 
   supportedPlugins = [jenkinsTransportPlugin];

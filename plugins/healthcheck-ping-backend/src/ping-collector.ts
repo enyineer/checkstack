@@ -229,6 +229,7 @@ export class PingCollector implements CollectorStrategy<
 > {
   id = "ping";
   label = "ICMP ping";
+  instanceNoun = { singular: "ping", plural: "pings" };
   description = "Ping a host and check latency";
 
   supportedPlugins = [pingTransportPlugin];

@@ -22,6 +22,7 @@ const resultSchema = z.object({ statusCode: z.number() });
 const http = {
   id: "request",
   label: "HTTP request",
+  instanceNoun: { singular: "request", plural: "requests" },
   allowMultiple: true,
   config: new Versioned({ version: 1, schema: configSchema }),
   result: new Versioned({ version: 1, schema: resultSchema }),
@@ -165,6 +166,7 @@ let resolveCalls = 0;
 const pattern = {
   id: "pattern-occurrence",
   label: "Pattern occurrence",
+  instanceNoun: { singular: "pattern", plural: "patterns" },
   allowMultiple: true,
   config: new Versioned({ version: 1, schema: patternConfigSchema }),
   result: new Versioned({ version: 1, schema: patternResultSchema }),

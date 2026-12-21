@@ -85,6 +85,7 @@ export class SnmpCollector implements CollectorStrategy<
 > {
   id = "snmp";
   label = "SNMP GET";
+  instanceNoun = { singular: "OID", plural: "OIDs" };
   description = "Read an SNMP OID and check its value";
 
   supportedPlugins = [snmpTransportPlugin];

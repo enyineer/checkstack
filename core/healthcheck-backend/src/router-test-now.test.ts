@@ -70,6 +70,7 @@ function build({ storedRow }: { storedRow?: Record<string, unknown> } = {}) {
   const collector = {
     id: "request",
     label: "HTTP request",
+    instanceNoun: { singular: "request", plural: "requests" },
     config: new Versioned({ version: 1, schema: z.object({}) }),
     result: new Versioned({ version: 1, schema: resultSchema }),
     resultContract: defineCollectorResult({

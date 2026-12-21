@@ -133,6 +133,7 @@ export class AuthCollector implements CollectorStrategy<
 > {
   id = "auth";
   label = "SMTP sign-in";
+  instanceNoun = { singular: "sign-in", plural: "sign-ins" };
   description =
     "Sign in with the configured credentials and report whether the server accepted them";
 

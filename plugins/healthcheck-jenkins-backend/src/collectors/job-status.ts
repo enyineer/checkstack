@@ -209,6 +209,7 @@ export class JobStatusCollector implements CollectorStrategy<
 > {
   id = "job-status";
   label = "Job status";
+  instanceNoun = { singular: "job", plural: "jobs" };
   description = "Monitor Jenkins job status and last build information";
 
   supportedPlugins = [jenkinsTransportPlugin];

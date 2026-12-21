@@ -563,6 +563,7 @@ export class BrowserFlowCollector implements CollectorStrategy<
 > {
   id = "flow";
   label = "Browser flow";
+  instanceNoun = { singular: "flow", plural: "flows" };
   description =
     "Run the steps in a real browser and check the page, with a screenshot of every step";
   supportedPlugins = [browserTransportPlugin];

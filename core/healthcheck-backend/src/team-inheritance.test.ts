@@ -5,8 +5,7 @@ import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import {
   evaluateAccess,
   type ObjectAccessAction,
-  type ObjectTuple,
-} from "@checkstack/common";
+  type ObjectTuple, testPluginMetadata } from "@checkstack/common";
 import { createHealthCheckRouter } from "./router";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 
@@ -266,7 +265,7 @@ function caller({
   rules?: string[];
 }) {
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "healthcheck" },
+    pluginMetadata: testPluginMetadata({ pluginId: "healthcheck" }),
     user: { type: "user", id: userId, accessRules: rules },
   });
   return { ...base, auth: fakeAuth(world) as unknown as RpcContext["auth"] };

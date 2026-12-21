@@ -242,7 +242,7 @@ describe("reportHealthCheckProblem", () => {
       runId: "run-9",
     });
     expect(reports[0]?.story?.headline.default).toBe("{check} is down: {reason}");
-    expect(reports[0]?.story?.links.map((link) => link.role)).toEqual(["subject", "primary", "related"]);
+    expect(reports[0]?.story?.links.map((link) => link.role)).toEqual(["subject", "primary", "related", "related"]);
     await reportHealthCheckProblem({
       db: fakeDb([{ intervalSeconds: 60, recoverySeconds: null }]),
       logger: silentLogger,

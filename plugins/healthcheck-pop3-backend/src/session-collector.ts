@@ -190,6 +190,7 @@ export class SessionCollector implements CollectorStrategy<
 > {
   id = "session";
   label = "POP3 session";
+  instanceNoun = { singular: "session", plural: "sessions" };
   description =
     "Connect, TLS and sign-in of the mailbox server";
 

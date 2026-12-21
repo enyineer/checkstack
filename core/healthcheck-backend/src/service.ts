@@ -347,6 +347,11 @@ export class HealthCheckService {
     }
   }
 
+  /** The registered strategy of a stored check (for its problem-story links). */
+  getStrategy(strategyId: string): ReturnType<HealthCheckRegistry["getStrategy"]> {
+    return this.registry.getStrategy(strategyId);
+  }
+
   /** Schema lookup for a strategy, or undefined when unregistered. */
   private getStrategySchema(strategyId: string) {
     return this.registry.getStrategy(strategyId)?.config.schema;

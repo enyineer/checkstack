@@ -207,6 +207,7 @@ export class PatternOccurrenceCollector
 {
   id = PATTERN_OCCURRENCE_COLLECTOR_ID;
   label = "Pattern occurrence";
+  instanceNoun = { singular: "pattern", plural: "patterns" };
   description =
     "Count occurrences of one log pattern over a window. The " +
     "pattern can be a custom one defined before it has ever occurred.";

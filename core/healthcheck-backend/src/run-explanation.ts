@@ -205,6 +205,14 @@ async function infoFor({
     collectorId,
     label: registered ? resolveText(registered.collector.label) : collectorId,
     ...(instanceLabel ? { instanceLabel } : {}),
+    ...(registered
+      ? {
+          instanceNoun: {
+            singular: resolveText(registered.collector.instanceNoun.singular),
+            plural: resolveText(registered.collector.instanceNoun.plural),
+          },
+        }
+      : {}),
     ...(order === undefined ? {} : { order }),
     ...(registered ? { contract: registered.collector.resultContract.toDto() } : {}),
   };

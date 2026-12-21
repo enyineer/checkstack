@@ -91,6 +91,7 @@ export class MailboxCollector implements CollectorStrategy<
 > {
   id = "mailbox";
   label = "POP3 mailbox";
+  instanceNoun = { singular: "mailbox", plural: "mailboxes" };
   description = "Message count and size of the maildrop";
   supportedPlugins = [pop3TransportPlugin];
   allowMultiple = false;

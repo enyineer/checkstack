@@ -163,6 +163,7 @@ export class CpuCollector implements CollectorStrategy<
 > {
   id = "cpu";
   label = "CPU metrics";
+  instanceNoun = { singular: "metric", plural: "metrics" };
   description = "Collects CPU usage, load averages, and core count via SSH";
 
   supportedPlugins = [sshTransportPlugin];

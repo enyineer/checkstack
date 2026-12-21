@@ -140,6 +140,7 @@ export class RoundTripCollector implements CollectorStrategy<
 > {
   id = "roundtrip";
   label = "MQTT publish and subscribe";
+  instanceNoun = { singular: "round trip", plural: "round trips" };
   description = "Publish a message and wait for the broker to deliver it back";
   supportedPlugins = [mqttTransportPlugin];
   allowMultiple = true;

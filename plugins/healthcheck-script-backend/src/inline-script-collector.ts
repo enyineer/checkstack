@@ -338,6 +338,7 @@ export class InlineScriptCollector implements CollectorStrategy<
 > {
   id = "inline-script";
   label = "Inline script";
+  instanceNoun = { singular: "script", plural: "scripts" };
   description = "Run TypeScript or JavaScript code and check what it returns";
 
   supportedPlugins = [scriptTransportPlugin];

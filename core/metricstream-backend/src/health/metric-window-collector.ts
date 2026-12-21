@@ -693,6 +693,7 @@ export class MetricWindowCollector
 {
   id = METRIC_WINDOW_COLLECTOR_ID;
   label = "Metric window";
+  instanceNoun = { singular: "metric", plural: "metrics" };
   description =
     "Windowed metric values for a stream selection, aggregated. " +
     "Optionally divides by a second (denominator) selection for error rates, " +

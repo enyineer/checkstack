@@ -134,6 +134,7 @@ export class SourceStatusCollector implements CollectorStrategy<
 > {
   id = "source-status";
   label = "Source server status";
+  instanceNoun = { singular: "server status", plural: "server statuses" };
   description =
     "Get server status from Source engine games (CS:GO, CS2, etc.) via RCON";
 

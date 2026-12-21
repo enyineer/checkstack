@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { createOutcomeRegistry } from "@checkstack/automation-backend/src/outcomes/outcome-registry";
 import {
@@ -176,7 +177,7 @@ describe("health outcomes", () => {
     const registry = createOutcomeRegistry();
     registerHealthOutcomes({
       outcomes: {
-        register: (spec) => registry.register(spec, { pluginId: "healthcheck" }),
+        register: (spec) => registry.register(spec, testPluginMetadata({ pluginId: "healthcheck" })),
       },
       deps: fakeDeps(),
     });

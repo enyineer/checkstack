@@ -34,6 +34,7 @@ import {
   pluginMetadata,
   TRACESTREAM_STRATEGY_ID as TRACESTREAM_STRATEGY_ID_SHARED,
   tracestreamResourceTypes,
+  tracestreamStreamStoryLink,
 } from "@checkstack/tracestream-common";
 import type { Storage } from "../storage";
 import {
@@ -138,6 +139,13 @@ export class TraceStreamHealthStrategy
   // string, any plugin may declare its own with `categoryLabel`.
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
   setupInstructions = SETUP_INSTRUCTIONS;
+
+  /** The stream the check reads is where to look next: "Open stream" leads the problem page. */
+  storyLinks({ config }: { config: Record<string, unknown> }) {
+    return typeof config.streamId === "string" && config.streamId
+      ? [tracestreamStreamStoryLink({ streamId: config.streamId, role: "primary" })]
+      : [];
+  }
 
   private readonly storage: Storage;
 

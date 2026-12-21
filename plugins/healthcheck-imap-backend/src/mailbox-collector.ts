@@ -166,6 +166,7 @@ export class MailboxCollector implements CollectorStrategy<
 > {
   id = "mailbox";
   label = "IMAP mailbox";
+  instanceNoun = { singular: "mailbox", plural: "mailboxes" };
   description = "Message count and matching messages in a mailbox";
   supportedPlugins = [imapTransportPlugin];
   allowMultiple = true;

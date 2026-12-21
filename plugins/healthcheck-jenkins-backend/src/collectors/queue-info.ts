@@ -165,6 +165,7 @@ export class QueueInfoCollector implements CollectorStrategy<
 > {
   id = "queue-info";
   label = "Queue info";
+  instanceNoun = { singular: "queue", plural: "queues" };
   description = "Monitor Jenkins build queue length and wait times";
 
   supportedPlugins = [jenkinsTransportPlugin];

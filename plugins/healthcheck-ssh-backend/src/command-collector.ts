@@ -169,6 +169,7 @@ export class CommandCollector implements CollectorStrategy<
    */
   id = "command";
   label = "Shell command";
+  instanceNoun = { singular: "command", plural: "commands" };
   description = "Execute a shell command and check the result";
 
   supportedPlugins = [sshTransportPlugin];

@@ -138,6 +138,7 @@ export class BannerCollector implements CollectorStrategy<
 > {
   id = "banner";
   label = "TCP banner";
+  instanceNoun = { singular: "banner", plural: "banners" };
   description = "Read the initial banner/greeting from the server";
 
   supportedPlugins = [tcpTransportPlugin];

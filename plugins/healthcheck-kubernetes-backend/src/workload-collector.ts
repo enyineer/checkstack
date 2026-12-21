@@ -171,6 +171,7 @@ export class WorkloadCollector implements CollectorStrategy<
 > {
   id = "workload";
   label = "Workload readiness";
+  instanceNoun = { singular: "workload", plural: "workloads" };
   description = "Check a Deployment, StatefulSet or DaemonSet is rolled out and ready";
 
   supportedPlugins = [kubernetesTransportPlugin];

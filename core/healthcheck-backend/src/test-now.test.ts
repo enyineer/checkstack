@@ -122,6 +122,7 @@ function buildDeps({
   const collector = {
     id: "request",
     label: "HTTP request",
+    instanceNoun: { singular: "request", plural: "requests" },
     config: new Versioned({ version: 1, schema: z.object({ path: z.string().optional() }) }),
     result: new Versioned({ version: 1, schema: resultSchema }),
     resultContract: defineCollectorResult({

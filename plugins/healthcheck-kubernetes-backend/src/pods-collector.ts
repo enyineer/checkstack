@@ -211,6 +211,7 @@ export class PodsCollector implements CollectorStrategy<
 > {
   id = "pods";
   label = "Pod health";
+  instanceNoun = { singular: "pod", plural: "pods" };
   description = "Check pods matching a label are ready and not restarting";
 
   supportedPlugins = [kubernetesTransportPlugin];

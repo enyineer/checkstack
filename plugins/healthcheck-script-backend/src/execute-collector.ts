@@ -378,6 +378,7 @@ export class ExecuteCollector implements CollectorStrategy<
 > {
   id = "execute";
   label = "Shell script";
+  instanceNoun = { singular: "script", plural: "scripts" };
   description =
     "Run a shell script and check its exit code and output";
 
