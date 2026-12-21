@@ -399,7 +399,7 @@ export interface TriageTaskKindDefinition {
   rank?: number;
   /**
    * Noun of the countdown a task with `dueAt` shows ("Maintenance" reads
-   * "Maintenance in 2 h"). Omit for a task that shows only its label.
+   * "Maintenance in 2h"). Omit for a task that shows only its label.
    */
   dueNoun?: Text;
 }

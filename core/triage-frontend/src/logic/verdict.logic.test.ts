@@ -6,7 +6,6 @@ import {
   isRed,
   outsideScopeHint,
   scopeSentence,
-  updatedAgoText,
   verdictCounts,
   verdictHeadline,
 } from "./verdict.logic";
@@ -110,21 +109,16 @@ describe("verdictHeadline", () => {
     expect(verdictHeadline({ data: makeIssuesOutput({ healthy: { count: null, noData: 0 } }) }).tone).toBe("neutral");
     expect(verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 0, noData: 0 } }) }).tone).toBe("neutral");
   });
+
+  it("never claims 'No problems found' when nothing is watched yet", () => {
+    const empty = verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 0, noData: 0 } }) });
+    expect(empty.text).toBeNull();
+    const unmeasured = verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 0, noData: 3 } }) });
+    expect(unmeasured.tone).toBe("neutral");
+    expect(unmeasured.text).toBe("3 systems have no data yet");
+  });
 });
 
-describe("updatedAgoText", () => {
-  const generatedAt = "2026-12-08T12:00:00.000Z";
-  const at = (seconds: number) => new Date(Date.parse(generatedAt) + seconds * 1000);
-  it("counts up live", () => {
-    expect(updatedAgoText({ generatedAt, now: at(2) })).toBe("Updated just now");
-    expect(updatedAgoText({ generatedAt, now: at(8) })).toBe("Updated 8s ago");
-    expect(updatedAgoText({ generatedAt, now: at(125) })).toBe("Updated 2m ago");
-    expect(updatedAgoText({ generatedAt, now: at(7300) })).toBe("Updated 2h ago");
-  });
-  it("is empty for an unreadable time", () => {
-    expect(updatedAgoText({ generatedAt: "nope", now: new Date() })).toBe("");
-  });
-});
 
 describe("scopeSentence", () => {
   const base = { systemCount: 14, environmentName: undefined };

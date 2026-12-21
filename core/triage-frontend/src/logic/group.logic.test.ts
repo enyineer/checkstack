@@ -225,13 +225,13 @@ describe("taskKindText", () => {
   it("counts down to a due time with the kind's own noun", () => {
     const at = (ms: number) => new Date(now.getTime() + ms).toISOString();
     expect(taskKindText({ task: { ...soon, dueAt: at(2 * 3_600_000) }, now })).toBe(
-      "Maintenance in 2 h",
+      "Maintenance in 2h",
     );
     expect(taskKindText({ task: { ...soon, dueAt: at(20 * 60_000) }, now })).toBe(
-      "Maintenance in 20 min",
+      "Maintenance in 20m",
     );
     expect(taskKindText({ task: { ...soon, dueAt: at(3 * 24 * 3_600_000) }, now })).toBe(
-      "Maintenance in 3 d",
+      "Maintenance in 3d",
     );
     expect(taskKindText({ task: { ...soon, dueAt: at(-1000) }, now })).toBe(
       "Maintenance starting now",

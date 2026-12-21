@@ -8,10 +8,15 @@ import {
 // Shared with every frontend that lists problems.
 export { problemOpenedVerb, problemStateLabel, problemStateStatus } from "@checkstack/problems-common";
 
+/**
+ * One severity scale across problems and notifications: Critical / Warning /
+ * Info. A problem's "error" is a failure that needs a person, which reads
+ * "Critical" everywhere else in the product.
+ */
 const SEVERITY_LABELS: Record<ProblemSeverity, string> = {
   info: "Info",
   warning: "Warning",
-  error: "Error",
+  error: "Critical",
   critical: "Critical",
 };
 

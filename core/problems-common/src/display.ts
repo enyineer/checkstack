@@ -1,5 +1,5 @@
 import type { StatusOrNeutral } from "@checkstack/common";
-import type { ProblemState, ProblemSummary } from "./schemas";
+import type { ProblemSeverity, ProblemState, ProblemSummary } from "./schemas";
 
 /**
  * How a problem's state reads and which colour it carries, shared by every
@@ -31,11 +31,23 @@ export function problemOpenedVerb({
   return problem.backfilled === true ? "first seen" : "opened";
 }
 
-/** The state carries the row's colour; severity is a plain word next to it. */
-export function problemStateStatus({ state }: { state: ProblemState }): StatusOrNeutral {
+/**
+ * The state carries the row's colour, tempered by severity: an open problem
+ * is red only when it is serious. A warning reads amber and an informational
+ * problem neutral, so red keeps meaning "critical" like everywhere else.
+ */
+export function problemStateStatus({
+  state,
+  severity,
+}: {
+  state: ProblemState;
+  severity?: ProblemSeverity;
+}): StatusOrNeutral {
   switch (state) {
     case "open":
     case "flapping": {
+      if (severity === "warning") return "degraded";
+      if (severity === "info") return "neutral";
       return "down";
     }
     case "recovering": {

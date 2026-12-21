@@ -22,12 +22,12 @@ export function deriveWindowHero({
     const remaining = Math.max(0, new Date(endAt).getTime() - now);
     return {
       figure: formatWindowDuration(remaining),
-      caption: "time remaining",
+      caption: "Time remaining",
     };
   }
   return {
     figure: formatWindowDuration(windowLengthMs({ startAt, endAt })),
-    caption: "window length",
+    caption: "Window length",
   };
 }
 

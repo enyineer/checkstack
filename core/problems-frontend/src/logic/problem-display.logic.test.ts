@@ -9,6 +9,7 @@ import {
   problemResponderLine,
   problemRecoveryLine,
   problemStateLabel,
+  problemSeverityLabel,
   problemStateStatus,
 } from "./problem-display.logic";
 
@@ -22,6 +23,21 @@ describe("problem display", () => {
     expect(problemStateStatus({ state: "recovering" })).toBe("degraded");
     expect(problemStateStatus({ state: "closed" })).toBe("up");
     expect(problemEventLabel({ type: "relapsed" })).toBe("Failed again while recovering");
+  });
+
+  it("tempers an open problem's colour by its severity", () => {
+    expect(problemStateStatus({ state: "open", severity: "critical" })).toBe("down");
+    expect(problemStateStatus({ state: "open", severity: "error" })).toBe("down");
+    expect(problemStateStatus({ state: "open", severity: "warning" })).toBe("degraded");
+    expect(problemStateStatus({ state: "flapping", severity: "info" })).toBe("neutral");
+    expect(problemStateStatus({ state: "closed", severity: "critical" })).toBe("up");
+  });
+
+  it("uses one severity scale: Critical, Warning, Info", () => {
+    expect(problemSeverityLabel({ severity: "error" })).toBe("Critical");
+    expect(problemSeverityLabel({ severity: "critical" })).toBe("Critical");
+    expect(problemSeverityLabel({ severity: "warning" })).toBe("Warning");
+    expect(problemSeverityLabel({ severity: "info" })).toBe("Info");
   });
 
   it("explains each lifecycle state in one sentence", () => {

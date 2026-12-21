@@ -290,7 +290,7 @@ const IncidentDetailPageContent: React.FC = () => {
                 )
               }
             >
-              Back to system
+              {`Back to ${getSystemName(sourceSystemId)}`}
             </BackLink>
           )}
         </div>
@@ -315,7 +315,7 @@ const IncidentDetailPageContent: React.FC = () => {
         {/* Incident summary panel: severity-led hero with a duration figure,
             status carried by the severity glyph and word, and a quiet
             metadata zone beneath. Static depth - this is a detail page. */}
-        <div className="relative overflow-hidden rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
+        <div className="relative overflow-hidden rounded-lg border border-border/70 bg-card p-6">
           <div>
             <h3 className="mb-3 text-xs font-semibold text-muted-foreground">
               Incident details
@@ -443,12 +443,12 @@ const IncidentDetailPageContent: React.FC = () => {
                   </div>
                 )}
 
-              {/* Read-only hotlinks for viewers who cannot manage. Managers get
+              {/* Read-only links for viewers who cannot manage. Managers get
                   the self-persisting LinksEditor card below instead. */}
               {!canManage && incident.links.length > 0 && (
                 <div className="border-t border-border/60 pt-4">
                   <h4 className="text-xs font-medium text-muted-foreground mb-2">
-                    Hotlinks
+                    Links
                   </h4>
                   <div className="flex flex-wrap gap-2">
                     {incident.links.map((link) => (
@@ -488,13 +488,13 @@ const IncidentDetailPageContent: React.FC = () => {
         {/* Problems behind the incident (internal; readers of the problems only). */}
         <IncidentLinkedProblems incidentId={incident.id} />
 
-        {/* Hotlinks editor - self-persisting, managers only. Moved off the edit
+        {/* Links editor - self-persisting, managers only. Moved off the edit
             dialog so the living data lives on the detail page. */}
         {canManage && (
           <Card>
             <CardContent className="p-6">
               <LinksEditor
-                title="Hotlinks"
+                title="Links"
                 description="Attach Jira tickets, runbooks, dashboards, or any URL relevant to this incident."
                 links={incident.links}
                 visibility={{

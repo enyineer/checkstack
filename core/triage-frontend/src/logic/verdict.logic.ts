@@ -134,8 +134,8 @@ export interface VerdictHeadline {
  * - Down or Degraded systems: red, the counts speak.
  * - Only Watch: amber.
  * - Nothing listed and every source answered: green "All 12 systems you can
- *   see are up" (neutral "No problems found" when the scope size is unknown or
- *   empty).
+ *   see are up" (neutral "No problems found" when the scope size is unknown,
+ *   and NO headline at all when nothing is watched yet: never an all-clear).
  * - Nothing listed but coverage is incomplete: NEVER green. Amber, and the
  *   headline says only what could be checked.
  */
@@ -157,10 +157,18 @@ export function verdictHeadline({
     };
   }
   const up = data.healthy.count;
-  if (up === null || up === 0) {
-    return { tone: "neutral", text: "No problems found" };
-  }
   const noData = data.healthy.noData ?? 0;
+  // Nothing watched at all is not an all-clear: no "No problems found" claim
+  // (the empty-scope row says what to do first).
+  if (up === 0 && noData === 0) return { tone: "neutral", text: null };
+  if (up === null) return { tone: "neutral", text: "No problems found" };
+  if (up === 0) {
+    // Systems exist but nothing measures them: say so instead of a green word.
+    return {
+      tone: "neutral",
+      text: `${noData.toLocaleString("en-US")} ${noData === 1 ? "system has" : "systems have"} no data yet`,
+    };
+  }
   if (noData > 0) {
     // Systems without data are not up: the all-clear says what was measured.
     return {
@@ -175,24 +183,6 @@ export function verdictHeadline({
         ? "The 1 system you can see is up"
         : `All ${up.toLocaleString("en-US")} systems you can see are up`,
   };
-}
-
-/** "Updated 8s ago" from the answer's `generatedAt`; "Updated just now" under 5 s. */
-export function updatedAgoText({
-  generatedAt,
-  now,
-}: {
-  generatedAt: string;
-  now: Date;
-}): string {
-  const generated = Date.parse(generatedAt);
-  if (Number.isNaN(generated)) return "";
-  const seconds = Math.max(0, Math.floor((now.getTime() - generated) / 1000));
-  if (seconds < 5) return "Updated just now";
-  if (seconds < 60) return `Updated ${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `Updated ${minutes}m ago`;
-  return `Updated ${Math.floor(minutes / 60)}h ago`;
 }
 
 /** What the scope sentence needs; each part may be unknown. */

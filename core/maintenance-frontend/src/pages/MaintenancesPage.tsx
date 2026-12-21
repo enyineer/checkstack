@@ -50,6 +50,7 @@ import {
   resolveSystemLabel,
   QueryBoundary,
   Label,
+  useIsMobile,
 } from "@checkstack/ui";
 import { Plus, Wrench, Trash, Edit2, CheckCircle2 } from "lucide-react";
 import {
@@ -58,7 +59,6 @@ import {
 } from "../utils/badges";
 import { formatWindowDuration, windowLengthMs } from "../utils/duration";
 import {
-  canComplete,
   summarizeSystemNames,
   selectableMaintenanceIds,
   completableMaintenanceIds,
@@ -128,7 +128,20 @@ const MaintenancesPageContent: React.FC = () => {
   });
   // Completed windows are hidden by default; this WIDENS the list, so it is
   // not a facet.
-  const [showCompleted, setShowCompleted] = useState(false);
+  // Kept in the URL (`?completed=1`) so the view can be shared and survives a
+  // reload, like the facets.
+  const showCompleted = searchParams.get("completed") === "1";
+  const setShowCompleted = (next: boolean) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next) params.set("completed", "1");
+        else params.delete("completed");
+        return params;
+      },
+      { replace: true },
+    );
+  const isMobile = useIsMobile();
   const systemFilter = readSystemFilter({ searchParams });
 
   const confirm = useConfirm();
@@ -268,9 +281,10 @@ const MaintenancesPageContent: React.FC = () => {
     });
 
   const handleDelete = async (id: string) => {
+    const title = maintenances.find((m) => m.id === id)?.title;
     const confirmed = await confirm({
       title: "Delete maintenance",
-      description: "Delete this maintenance window? This cannot be undone.",
+      description: `Delete ${title ? `"${title}"` : "this maintenance window"}? This cannot be undone.`,
       confirmLabel: "Delete",
       variant: "danger",
     });
@@ -278,9 +292,10 @@ const MaintenancesPageContent: React.FC = () => {
   };
 
   const handleComplete = async (id: string) => {
+    const title = maintenances.find((m) => m.id === id)?.title;
     const confirmed = await confirm({
       title: "Complete maintenance",
-      description: "Mark this maintenance window as completed?",
+      description: `End ${title ? `"${title}"` : "this maintenance window"} now? Followers get a completed update.`,
       confirmLabel: "Complete",
       variant: "info",
     });
@@ -371,7 +386,9 @@ const MaintenancesPageContent: React.FC = () => {
             onClick={() => handleEdit(maintenance)}
           />
         )}
-        {canComplete({ status: maintenance.status }) && (
+        {/* Only a running window can be ended from the list; a scheduled one
+            is edited or deleted instead. */}
+        {maintenance.status === "in_progress" && (
           <RowAction
             icon={CheckCircle2}
             label={`Complete ${maintenance.title}`}
@@ -396,7 +413,14 @@ const MaintenancesPageContent: React.FC = () => {
           {
             id: "select",
             width: "2rem",
-            header: "",
+            // Select all lives in the table header, with the row checkboxes.
+            header: (
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={toggleSelectAll}
+                aria-label="Select all maintenances"
+              />
+            ),
             cellClassName: "pr-0",
             cell: (maintenance: MaintenanceWithSystems) =>
               canAccess(maintenance.id) ? (
@@ -428,6 +452,7 @@ const MaintenancesPageContent: React.FC = () => {
         <div className="min-w-0">
           <Link
             to={detailHref(maintenance)}
+            title={maintenance.title}
             className="font-medium text-foreground hover:underline"
           >
             {maintenance.title}
@@ -443,7 +468,7 @@ const MaintenancesPageContent: React.FC = () => {
     {
       id: "systems",
       header: "Systems",
-      cellClassName: "font-mono text-sm text-muted-foreground",
+      cellClassName: "text-sm text-muted-foreground",
       searchValue: (maintenance) =>
         summarizeSystemNames({ systemIds: maintenance.systemIds, systems }),
       cell: (maintenance) =>
@@ -503,7 +528,7 @@ const MaintenancesPageContent: React.FC = () => {
       {systemFilter && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">System</span>
-          <span className="font-mono">
+          <span className="font-medium">
             {resolveSystemLabel({ systems, systemId: systemFilter })}
           </span>
           <Button
@@ -531,7 +556,9 @@ const MaintenancesPageContent: React.FC = () => {
       >
         {() => (
         <>
-          {canManageAny && (
+          {/* The bulk bar only exists while something is selected; a phone
+              has no table header, so it also carries "Select all". */}
+          {canManageAny && (selectedIds.size > 0 || isMobile) && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-2">
               <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
                 <Checkbox
@@ -616,7 +643,7 @@ const MaintenancesPageContent: React.FC = () => {
                     }
                     description={
                       canCreate
-                        ? "A maintenance window tells Checkstack a system is expected to be down or degraded for a set period. Checks still run, the status page shows the system as under maintenance, and notifications about it are held back."
+                        ? "A maintenance window marks a system as expected to be down or degraded for a set period. Checks keep running, the status page shows it as under maintenance, and its alerts are held back."
                         : listScope === "visible"
                           ? "No maintenance you can see is planned right now."
                           : "No maintenance is planned right now."
@@ -679,7 +706,7 @@ const MaintenancesPageContent: React.FC = () => {
                     </span>
                   </p>
                   {maintenance.systemIds.length > 0 && (
-                    <p className="mt-1 font-mono text-xs text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {summarizeSystemNames({
                         systemIds: maintenance.systemIds,
                         systems,

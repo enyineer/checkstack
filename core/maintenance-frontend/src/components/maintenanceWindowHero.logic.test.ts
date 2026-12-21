@@ -12,7 +12,7 @@ describe("deriveWindowHero", () => {
       status: "scheduled",
       now: Date.now(),
     });
-    expect(hero).toEqual({ figure: "2h", caption: "window length" });
+    expect(hero).toEqual({ figure: "2h", caption: "Window length" });
   });
 
   it("shows window length for completed windows", () => {
@@ -22,7 +22,7 @@ describe("deriveWindowHero", () => {
       status: "completed",
       now: Date.now(),
     });
-    expect(hero.caption).toBe("window length");
+    expect(hero.caption).toBe("Window length");
     expect(hero.figure).toBe("2h");
   });
 
@@ -34,7 +34,7 @@ describe("deriveWindowHero", () => {
       status: "in_progress",
       now,
     });
-    expect(hero).toEqual({ figure: "30m", caption: "time remaining" });
+    expect(hero).toEqual({ figure: "30m", caption: "Time remaining" });
   });
 
   it("clamps remaining time to zero when the window has elapsed", () => {
@@ -45,6 +45,6 @@ describe("deriveWindowHero", () => {
       status: "in_progress",
       now,
     });
-    expect(hero).toEqual({ figure: "0m", caption: "time remaining" });
+    expect(hero).toEqual({ figure: "0m", caption: "Time remaining" });
   });
 });

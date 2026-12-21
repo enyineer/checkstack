@@ -1,3 +1,4 @@
+import type React from "react";
 import { Link } from "react-router";
 import { usePluginClient, useText, type ReadScope } from "@checkstack/frontend-api";
 import {
@@ -46,6 +47,8 @@ export interface ProblemsListProps {
    */
   emptyTitle?: string;
   emptyDescription?: string;
+  /** The next step offered by the empty state (a link to where problems come from). */
+  emptyActions?: React.ReactNode;
   /**
    * How "nothing matches" renders: the full empty state (default), or one
    * muted line where the page around it already says all is well (Home).
@@ -76,6 +79,7 @@ export function ProblemsList({
   limit = 50,
   emptyTitle = "No problems",
   emptyDescription = "Nothing is failing here right now.",
+  emptyActions,
   emptyVariant = "state",
   embedded = false,
 }: ProblemsListProps) {
@@ -128,7 +132,14 @@ export function ProblemsList({
     if (emptyVariant === "line") {
       return <p className="text-sm text-muted-foreground">{title}.</p>;
     }
-    return <EmptyState title={title} description={emptyDescription} />;
+    return (
+      <EmptyState
+        icon={<DynamicIcon name="CircleExclamationPoint" className="size-10" />}
+        title={title}
+        description={emptyDescription}
+        actions={emptyActions}
+      />
+    );
   }
   if (embedded) {
     return (
@@ -148,7 +159,7 @@ export function ProblemsList({
               secondary={`${problem.kindLabel} · ${problemSeverityLabel({ severity: problem.severity })}`}
               trailing={
                 <StatusPill
-                  status={problemStateStatus({ state: problem.state })}
+                  status={problemStateStatus({ state: problem.state, severity: problem.severity })}
                   size="sm"
                 >
                   {problemStateLabel({ state: problem.state })}
@@ -231,7 +242,7 @@ function ProblemRow({
           </span>
           {/* Phone: the state sits on the meta line instead of squeezing the title. */}
           <StatusPill
-            status={problemStateStatus({ state: problem.state })}
+            status={problemStateStatus({ state: problem.state, severity: problem.severity })}
             size="sm"
             className="sm:hidden"
           >
@@ -241,7 +252,7 @@ function ProblemRow({
       </div>
       {showAllEnvironments && <Badge variant="outline">All environments</Badge>}
       <StatusPill
-        status={problemStateStatus({ state: problem.state })}
+        status={problemStateStatus({ state: problem.state, severity: problem.severity })}
         size="sm"
         className="hidden sm:inline-flex"
       >

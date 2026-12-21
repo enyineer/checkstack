@@ -53,6 +53,7 @@ import {
   resolveSystemLabel,
   VisibilityBadge,
   QueryErrorState,
+  formatDateTime,
 } from "@checkstack/ui";
 import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -67,7 +68,6 @@ import {
   ExternalLink,
   Pencil,
 } from "lucide-react";
-import { format } from "date-fns";
 import { MaintenanceUpdatesSection } from "../components/MaintenanceUpdatesSection";
 import { MaintenanceWindowHero } from "../components/MaintenanceWindowHero";
 import {
@@ -272,7 +272,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                 )
               }
             >
-              Back to system
+              {`Back to ${getSystemName(sourceSystemId)}`}
             </BackLink>
           )}
         </div>
@@ -334,7 +334,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
             />
             {maintenance.description && (
               <div>
-                <h4 className="text-sm font-medium text-muted-foreground mb-1">
+                <h4 className="text-xs font-medium text-muted-foreground mb-1">
                   Description
                 </h4>
                 <MarkdownBlock
@@ -370,26 +370,29 @@ const MaintenanceDetailPageContent: React.FC = () => {
             />
 
             <div className="grid grid-cols-2 gap-4">
+              {/* Label above the value, like the incident page. */}
               <div>
-                <div className="flex items-center gap-2 text-sm text-foreground">
-                  <Calendar className="h-4 w-4 text-muted-foreground" />
-                  <span>{format(new Date(maintenance.startAt), "PPpp")}</span>
-                </div>
-                <h4 className="mt-1 text-xs text-muted-foreground">
+                <h4 className="mb-1 text-xs font-medium text-muted-foreground">
                   Start time
                 </h4>
+                <div className="flex items-center gap-2 text-sm text-foreground">
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                  <span>{formatDateTime(maintenance.startAt)}</span>
+                </div>
               </div>
               <div>
+                <h4 className="mb-1 text-xs font-medium text-muted-foreground">
+                  End time
+                </h4>
                 <div className="flex items-center gap-2 text-sm text-foreground">
                   <Clock className="h-4 w-4 text-muted-foreground" />
-                  <span>{format(new Date(maintenance.endAt), "PPpp")}</span>
+                  <span>{formatDateTime(maintenance.endAt)}</span>
                 </div>
-                <h4 className="mt-1 text-xs text-muted-foreground">End time</h4>
               </div>
             </div>
 
             <div>
-              <h4 className="text-sm font-medium text-muted-foreground mb-2">
+              <h4 className="text-xs font-medium text-muted-foreground mb-2">
                 Affected systems
               </h4>
               <div className="flex flex-wrap gap-2">
@@ -412,12 +415,12 @@ const MaintenanceDetailPageContent: React.FC = () => {
               </div>
             </div>
 
-            {/* Read-only hotlinks for viewers who cannot manage. Managers get
+            {/* Read-only links for viewers who cannot manage. Managers get
                 the self-persisting LinksEditor card below instead. */}
             {!canManage && maintenance.links.length > 0 && (
               <div>
-                <h4 className="text-sm font-medium text-muted-foreground mb-2">
-                  Hotlinks
+                <h4 className="text-xs font-medium text-muted-foreground mb-2">
+                  Links
                 </h4>
                 <div className="flex flex-wrap gap-2">
                   {maintenance.links.map((link) => (
@@ -452,13 +455,13 @@ const MaintenanceDetailPageContent: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Hotlinks editor - self-persisting, managers only. Moved off the edit
+        {/* Links editor - self-persisting, managers only. Moved off the edit
             dialog so the living data lives on the detail page. */}
         {canManage && (
           <Card>
             <CardContent className="p-6">
               <LinksEditor
-                title="Hotlinks"
+                title="Links"
                 description="Attach change tickets, runbooks, dashboards, or any URL relevant to this maintenance."
                 links={maintenance.links}
                 visibility={{

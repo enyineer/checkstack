@@ -369,7 +369,7 @@ const TriageRowsTable: React.FC<TriageTableProps> = ({
                     <OwnerCell group={group} visibleSystemIds={visibleSystemIds} />
                   </TableCell>
                   <TableCell>
-                    <PrimaryButton group={group} grantedRules={grantedRules} />
+                    <PrimaryButton group={group} grantedRules={grantedRules} fullWidth />
                   </TableCell>
                   <TableCell className="text-right">
                     <ExpandButton
@@ -441,31 +441,33 @@ const TriageCards: React.FC<TriageTableProps> = ({
           >
             {/* clickable-ok: pointer shortcut; the focusable <li> above is the keyboard stop (roving tabindex, Enter toggles through the page's keyboard handler) */}
             <div
-              className="flex cursor-pointer items-start gap-2 px-4 py-2.5"
+              className="cursor-pointer space-y-1.5 px-4 py-2.5"
               onClick={(event) => {
                 onActivate(group.systemId);
                 if (!isOwnControl({ event })) onToggle(group.systemId);
               }}
             >
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  {group.status && <StatusGlyph status={group.status} size={10} />}
-                  <SystemName group={group} />
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {groupStateWord({ group })} · <SinceText group={group} now={now} />
-                  </span>
-                </div>
-                <IssueChips group={group} environmentNames={environmentNames} />
-                <p className="text-xs">
-                  <OwnerCell group={group} visibleSystemIds={visibleSystemIds} />
-                </p>
-                <PrimaryButton group={group} grantedRules={grantedRules} fullWidth />
+              {/* The chevron sits on the title line so the primary button
+                  below spans the card's full width. */}
+              <div className="flex min-w-0 items-center gap-2">
+                {group.status && <StatusGlyph status={group.status} size={10} />}
+                <SystemName group={group} />
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {groupStateWord({ group })} · <SinceText group={group} now={now} />
+                </span>
+                <span className="ml-auto">
+                  <ExpandButton
+                    group={group}
+                    expanded={expanded}
+                    onToggle={() => onToggle(group.systemId)}
+                  />
+                </span>
               </div>
-              <ExpandButton
-                group={group}
-                expanded={expanded}
-                onToggle={() => onToggle(group.systemId)}
-              />
+              <IssueChips group={group} environmentNames={environmentNames} />
+              <p className="text-xs">
+                <OwnerCell group={group} visibleSystemIds={visibleSystemIds} />
+              </p>
+              <PrimaryButton group={group} grantedRules={grantedRules} fullWidth />
             </div>
             {expanded && (
               <div id={detailsId(group.systemId)} data-details-for={group.systemId}>

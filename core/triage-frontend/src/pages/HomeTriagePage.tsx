@@ -27,7 +27,6 @@ import {
   SectionCardMessage,
   SegmentedControl,
   useNow,
-  usePerformance,
 } from "@checkstack/ui";
 import { useExpandedRows } from "../hooks/useExpandedRows";
 import { useHomeScope } from "../hooks/useHomeScope";
@@ -38,7 +37,6 @@ import {
 import {
   isRed,
   scopeSentence,
-  updatedAgoText,
   verdictCounts,
 } from "../logic/verdict.logic";
 import {
@@ -58,13 +56,6 @@ const SYSTEMS_HREF = iaNodeLanding(IaNodes.systems);
 
 /** Safety refetch on top of the `TRIAGE_ISSUES_CHANGED` live updates. */
 const SAFETY_REFETCH_MS = 60_000;
-
-/** "Updated 8s ago", live (a shared one-second ticker; slower on low power). */
-const UpdatedAgo: React.FC<{ generatedAt: string }> = ({ generatedAt }) => {
-  const { isLowPower } = usePerformance();
-  const now = useNow({ intervalMs: isLowPower ? 10_000 : 1000 });
-  return <span>{updatedAgoText({ generatedAt, now })}</span>;
-};
 
 /** Why a personal scope is empty, with the way out (never an all-clear). */
 const EmptyScopeRow: React.FC<{
@@ -177,6 +168,7 @@ const HomeTriageQueue: React.FC = () => {
   // does not push the body down (it stays absent when the read FAILED).
   const meta =
     data && shownScope ? (
+      // The freshness ("Live · updated 8s ago") lives once, in the top bar.
       <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
         <span>
           {scopeSentence({
@@ -191,7 +183,6 @@ const HomeTriageQueue: React.FC = () => {
             environmentName,
           })}
         </span>
-        <UpdatedAgo generatedAt={data.generatedAt} />
       </span>
     ) : issuesQuery.state === "error" ? undefined : (
       <HomeMetaSkeleton />

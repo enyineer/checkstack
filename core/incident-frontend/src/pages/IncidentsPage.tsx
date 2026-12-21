@@ -54,6 +54,7 @@ import {
   resolveSystemLabel,
   QueryBoundary,
   Label,
+  useIsMobile,
 } from "@checkstack/ui";
 import {
   Plus,
@@ -184,7 +185,20 @@ const IncidentsPageContent: React.FC = () => {
   });
   // NOT a facet: a facet NARROWS, and this WIDENS the list to include resolved
   // incidents.
-  const [showResolved, setShowResolved] = useState(false);
+  // Kept in the URL (`?resolved=1`) so the view can be shared and survives a
+  // reload, like the facets.
+  const showResolved = searchParams.get("resolved") === "1";
+  const setShowResolved = (next: boolean) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next) params.set("resolved", "1");
+        else params.delete("resolved");
+        return params;
+      },
+      { replace: true },
+    );
+  const isMobile = useIsMobile();
   const systemFilter = readSystemFilter({ searchParams });
 
   const confirm = useConfirm();
@@ -330,9 +344,10 @@ const IncidentsPageContent: React.FC = () => {
   });
 
   const handleDelete = async (id: string) => {
+    const title = incidents.find((incident) => incident.id === id)?.title;
     const confirmed = await confirm({
       title: "Delete incident",
-      description: "Delete this incident? This cannot be undone.",
+      description: `Delete ${title ? `"${title}"` : "this incident"}? This cannot be undone.`,
       confirmLabel: "Delete",
       variant: "danger",
     });
@@ -340,9 +355,10 @@ const IncidentsPageContent: React.FC = () => {
   };
 
   const handleResolve = async (id: string) => {
+    const title = incidents.find((incident) => incident.id === id)?.title;
     const confirmed = await confirm({
       title: "Resolve incident",
-      description: "Mark this incident as resolved?",
+      description: `Resolve ${title ? `"${title}"` : "this incident"}? Followers get a resolved update.`,
       confirmLabel: "Resolve",
       variant: "info",
     });
@@ -462,7 +478,14 @@ const IncidentsPageContent: React.FC = () => {
           {
             id: "select",
             width: "2rem",
-            header: "",
+            // Select all lives in the table header, with the row checkboxes.
+            header: (
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={toggleSelectAll}
+                aria-label="Select all incidents"
+              />
+            ),
             cellClassName: "pr-0",
             cell: (incident: IncidentWithSystems) =>
               canAccess(incident.id) ? (
@@ -498,6 +521,7 @@ const IncidentsPageContent: React.FC = () => {
           <div className="min-w-0">
             <Link
               to={detailHref(incident)}
+              title={incident.title}
               className="font-medium text-foreground hover:underline"
             >
               {incidentRef && (
@@ -529,9 +553,13 @@ const IncidentsPageContent: React.FC = () => {
     {
       id: "systems",
       header: "Systems",
-      cellClassName: "font-mono text-sm text-muted-foreground",
+      cellClassName: "text-sm text-muted-foreground",
       searchValue: (incident) => getSystemNames(incident.systemIds),
-      cell: (incident) => getSystemNames(incident.systemIds),
+      cell: (incident) => (
+        <span title={getSystemNames(incident.systemIds)}>
+          {getSystemNames(incident.systemIds)}
+        </span>
+      ),
     },
     {
       id: "started",
@@ -586,7 +614,8 @@ const IncidentsPageContent: React.FC = () => {
         ) : undefined
       }
     >
-      {canCreate && (
+      {/* While nothing is listed the empty state is the explanation. */}
+      {canCreate && (incidents.length > 0 || filters.active || showResolved) && (
         <TipBanner
           plugin={incidentPluginMetadata}
           id="config.intro"
@@ -594,10 +623,10 @@ const IncidentsPageContent: React.FC = () => {
           title="What an incident is"
           description={
             <>
-              An incident is a manual record of a real, user-visible outage. You
-              open it by hand - Checkstack never creates one from a failed
-              health check - so it surfaces on the status page and reaches
-              its followers. <IncidentLearnMore />
+              An incident is a record of a real outage that users notice. You
+              open it yourself; failed health checks never create one. Open
+              incidents show on your status pages and notify followers.{" "}
+              <IncidentLearnMore />
             </>
           }
         />
@@ -606,7 +635,7 @@ const IncidentsPageContent: React.FC = () => {
       {systemFilter && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">System</span>
-          <span className="font-mono">
+          <span className="font-medium">
             {resolveSystemLabel({ systems, systemId: systemFilter })}
           </span>
           <Button
@@ -634,7 +663,9 @@ const IncidentsPageContent: React.FC = () => {
       >
         {() => (
         <>
-          {canManageAny && (
+          {/* The bulk bar only exists while something is selected; a phone
+              has no table header, so it also carries "Select all". */}
+          {canManageAny && (selectedIds.size > 0 || isMobile) && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-2">
               <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
                 <Checkbox
@@ -723,7 +754,7 @@ const IncidentsPageContent: React.FC = () => {
                     }
                     description={
                       canCreate
-                        ? "Incidents record real, user-visible problems. Checkstack does not open them from failed health checks, because not every failed check is an outage. Report one by hand when something is actually broken."
+                        ? "Incidents record real outages that users notice. Failed health checks never open one, so report it yourself when something is actually broken."
                         : listScope === "visible"
                           ? "Nothing you can see is being reported right now."
                           : "Nothing is being reported right now."
@@ -795,7 +826,7 @@ const IncidentsPageContent: React.FC = () => {
                       </span>
                     </div>
                     {incident.systemIds.length > 0 && (
-                      <p className="mt-1 font-mono text-xs text-muted-foreground">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {getSystemNames(incident.systemIds)}
                       </p>
                     )}

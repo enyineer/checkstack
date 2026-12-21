@@ -25,7 +25,7 @@ function RetentionSection() {
     <SettingsSection
       id="retention"
       title="Retention"
-      description="How many days a closed problem, its timeline and its links are kept. Open, recovering and flapping problems are never deleted."
+      description="Open, recovering and flapping problems are never deleted."
     >
       {save.allowed && (
         <SettingsForm

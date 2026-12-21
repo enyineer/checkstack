@@ -425,7 +425,7 @@ export const TriageTaskSchema = z.object({
   actionLabel: z.string().optional(),
   /** Strip order: lower first (ties keep the source's own order). */
   rank: z.number(),
-  /** Noun of a due countdown ("Maintenance" -> "Maintenance in 2 h"); absent = no countdown. */
+  /** Noun of a due countdown ("Maintenance" -> "Maintenance in 2h"); absent = no countdown. */
   dueNoun: z.string().optional(),
   title: z.string(),
   detail: z.string().optional(),

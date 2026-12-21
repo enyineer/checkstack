@@ -232,7 +232,8 @@ describe("Home triage queue", () => {
     expect(view.getByTestId("settled").textContent).toBe("true");
     expect(view.getByRole("heading", { level: 1 }).textContent).toBe("Home");
     expect(view.getByText("Showing all systems (12)")).toBeTruthy();
-    expect(view.getByText(/Updated/)).toBeTruthy();
+    // The freshness lives once, in the top bar, not in the page header.
+    expect(view.queryByText(/Updated/)).toBeNull();
   });
 
   it("retries a failed read from the bar", async () => {
