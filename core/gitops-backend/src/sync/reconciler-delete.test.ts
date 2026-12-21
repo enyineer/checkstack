@@ -20,7 +20,7 @@ describe("Kind delete reconciler wiring", () => {
 
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
+      kind: "System", label: "System",
       specSchema: z.object({ description: z.string().optional() }),
       reconcile: async () => ({ entityId: "test-id" }),
       delete: deleteHandler,
@@ -65,7 +65,7 @@ describe("Kind delete reconciler wiring", () => {
 
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "ReadOnlyKind",
+      kind: "ReadOnlyKind", label: "ReadOnlyKind",
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "test-id" }),
       // No delete handler
@@ -85,7 +85,7 @@ describe("Kind delete reconciler wiring", () => {
 
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "FailingKind",
+      kind: "FailingKind", label: "FailingKind",
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "test-id" }),
       deleteProcedure: testDeleteProcedure(),
@@ -150,7 +150,7 @@ describe("a GitOps delete releases the team grants the API delete releases (N4)"
     const registry = createEntityKindRegistry();
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Widget",
+      kind: "Widget", label: "Widget",
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "w-1" }),
       deleteProcedure: testDeleteProcedure(deletes),

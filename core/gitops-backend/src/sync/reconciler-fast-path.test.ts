@@ -40,7 +40,7 @@ describe("GitOps reconciler accepts the v1alpha1 alias", () => {
     const reconcileMock = mock(async () => ({ entityId: "new-id" }));
     kindRegistry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "TestKind",
+      kind: "TestKind", label: "TestKind",
       specSchema: z.object({}),
       reconcile: reconcileMock,
     });
@@ -119,7 +119,7 @@ describe("GitOps reconciler fast-path retry logic", () => {
     const reconcileMock = mock(async () => ({ entityId: "new-id" }));
     kindRegistry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "TestKind",
+      kind: "TestKind", label: "TestKind",
       specSchema: z.object({}),
       reconcile: reconcileMock,
     });
@@ -188,7 +188,7 @@ describe("GitOps reconciler fast-path retry logic", () => {
     const reconcileMock = mock(async () => ({ entityId: "new-id" }));
     kindRegistry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "TestKind",
+      kind: "TestKind", label: "TestKind",
       specSchema: z.object({}),
       reconcile: reconcileMock,
     });

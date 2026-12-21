@@ -238,6 +238,7 @@ async function setup({
     .extensionPoint({ plugin: { pluginId: "triage" } as never })
     .register({
       id: "triage.acknowledge",
+      label: "Acknowledge",
       params: new Versioned({ version: 1, schema: z.object({ systemId: z.string() }) }),
       execute: async () => ({ status: "done", message: "ok" }),
     });

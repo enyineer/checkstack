@@ -324,6 +324,7 @@ export function createCallAssistant(
 
   return {
     id: "ai-call-assistant",
+    displayName: "AI call assistant",
 
     async isAvailable({ connectionId }) {
       if (connectionId === undefined) return false;

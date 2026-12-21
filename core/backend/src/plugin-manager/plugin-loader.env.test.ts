@@ -169,6 +169,7 @@ describe("env API: readiness checks", () => {
         register(env) {
           env.registerReadinessCheck({
             name: "connected",
+            label: "Pool is connected",
             critical: true,
             check: async () => ({ ok: true }),
           });

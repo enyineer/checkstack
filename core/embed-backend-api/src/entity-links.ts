@@ -1,4 +1,5 @@
 import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
+import type { Text } from "@checkstack/common";
 import type {
   EntityLink,
   WidgetFilter,
@@ -95,6 +96,8 @@ export interface EntityLinkProvider {
    * `<pluginId>.<id>`, so it cannot collide with another plugin's provider.
    */
   id: string;
+  /** What people call the provider ("Backstage"), shown wherever its links are attributed. */
+  label: Text;
   /** Resolve the links for the given host entity refs, scoped to the caller. */
   resolve(args: EntityLinkResolveArgs): Promise<EntityLinkResolution>;
   /**

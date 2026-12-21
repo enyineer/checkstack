@@ -9,10 +9,10 @@ describe("createPinnedArtifactRegistry", () => {
     const registry = createPinnedArtifactRegistry();
     registry
       .extensionPoint({ plugin: plugin("voice-backend") })
-      .register({ id: "models", list: () => [] });
+      .register({ id: "models", label: "Test label", list: () => [] });
     registry
       .extensionPoint({ plugin: plugin("ai-backend") })
-      .register({ id: "models", list: () => [] });
+      .register({ id: "models", label: "Test label", list: () => [] });
     expect(registry.registrations().map((r) => r.owner)).toEqual([
       "voice-backend",
       "ai-backend",
@@ -31,11 +31,11 @@ describe("createPinnedArtifactRegistry", () => {
   it("throws on a duplicate id and lets the owner unregister one provider", () => {
     const registry = createPinnedArtifactRegistry();
     const voice = registry.extensionPoint({ plugin: plugin("voice") });
-    voice.register({ id: "models", list: () => [] });
-    expect(() => voice.register({ id: "models", list: () => [] })).toThrow(
+    voice.register({ id: "models", label: "Test label", list: () => [] });
+    expect(() => voice.register({ id: "models", label: "Test label", list: () => [] })).toThrow(
       /voice\.models/,
     );
-    voice.register({ id: "voices", list: () => [] });
+    voice.register({ id: "voices", label: "Test label", list: () => [] });
 
     // Another plugin cannot drop it; the owner can.
     registry

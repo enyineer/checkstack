@@ -9,6 +9,7 @@ import { createMemoryAdapter } from "./test-support/memory";
 
 const definition = (id: string) => ({
   id,
+  title: "Things",
   sizeClass: "small" as const,
   description: "things",
 });

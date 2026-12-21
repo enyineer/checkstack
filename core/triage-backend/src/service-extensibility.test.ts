@@ -76,7 +76,7 @@ function setup() {
   );
   registry.addSource({
     source: {
-      sourceId: "test.issues",
+      sourceId: "test.issues", title: "Test title",
       kinds: [testKind("test.check")],
       accessRule: rule,
       readAll,
@@ -219,7 +219,7 @@ describe("task kinds", () => {
     const warn = mock((_: string) => {});
     registry.addTaskSource({
       source: {
-        sourceId: "test.tasks",
+        sourceId: "test.tasks", title: "Test title",
         kinds: [
           {
             id: "test.soon",

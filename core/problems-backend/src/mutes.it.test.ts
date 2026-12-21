@@ -76,6 +76,7 @@ function setup({ now }: { now: { value: Date } }) {
   const state = { failing: false };
   const incidentSource = {
     id: "suppression",
+    noun: "incident",
     linkType: fakeIncidentLink,
     mutedFor: async ({ systemId }: { systemId: string | null }) => {
       if (state.failing) throw new Error("incident database unreachable");

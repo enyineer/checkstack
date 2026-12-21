@@ -533,6 +533,7 @@ export default createBackendPlugin({
         // The offline bundle lists every pinned artifact of every local entry.
         env.getExtensionPoint(pinnedArtifactExtensionPoint).register({
           id: "speech-library",
+          label: "Speech library",
           list: () =>
             libraryEntries.list().flatMap((entry) =>
               entry.artifacts.flatMap((artifact) =>

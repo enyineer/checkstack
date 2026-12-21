@@ -232,7 +232,7 @@ export type PluginReadinessCheck = {
    */
   name: string;
   /** Sentence-case description of what the probe checks, shown next to it. */
-  label?: Text;
+  label: Text;
   /** True if the instance must not take traffic until this probe is ok. */
   critical?: boolean;
   /**

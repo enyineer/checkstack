@@ -36,13 +36,13 @@ function serviceWith({ teamGrants }: { teamGrants: string[] }) {
     { systemId: "s1", dedupeKey: title, severity: "error", title },
   ];
   registry.addSource({ source: {
-      sourceId: "test.healthcheck",
+      sourceId: "test.healthcheck", title: "Test title",
       kinds: [testKind("test.check")],
       accessRule: checkRule,
       readAll: async () => [],
     }, owner: meta });
   registry.addSource({ source: {
-      sourceId: "test.incident",
+      sourceId: "test.incident", title: "Test title",
       kinds: [testKind("test.incident")],
       accessRule: incidentRule,
       readAll: async () => drafts("Checkout outage"),

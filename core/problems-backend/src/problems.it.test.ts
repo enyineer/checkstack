@@ -103,6 +103,7 @@ function setup({ now }: { now: { value: Date } }) {
   const mutedSystems = new Set<string>();
   const muteSource = {
     id: "window",
+    noun: "maintenance window",
     mutedFor: async ({ systemId }: { systemId: string | null }) =>
       systemId && mutedSystems.has(systemId) ? { id: "mw-1" } : null,
   };

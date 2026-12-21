@@ -28,7 +28,7 @@ const entityRefsSchema = (target: string) =>
 
 type StaticKind<TSpec> = Pick<
   EntityKindDefinition<TSpec>,
-  "apiVersion" | "kind" | "specSchema" | "docs" | "readAccess"
+  "apiVersion" | "kind" | "label" | "specSchema" | "docs" | "readAccess"
 >;
 
 type StaticExtension<TSpec> = Pick<
@@ -153,6 +153,7 @@ spec: {}
 export const systemKindStatic: StaticKind<z.infer<typeof systemSpecSchema>> = {
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "System",
+  label: "System",
   specSchema: systemSpecSchema,
   readAccess: catalogAccess.system.read,
   docs: systemDocs,
@@ -238,6 +239,7 @@ const groupSpecSchema = groupSpec.specSchema;
 export const groupKindStatic: StaticKind<z.infer<typeof groupSpecSchema>> = {
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "Group",
+  label: "Group",
   readAccess: catalogAccess.group.read,
   specSchema: groupSpecSchema,
   docs: {
@@ -295,6 +297,7 @@ export const environmentKindStatic: StaticKind<
 > = {
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "Environment",
+  label: "Environment",
   readAccess: catalogAccess.environment.read,
   specSchema: environmentSpecSchema,
   docs: {

@@ -96,8 +96,8 @@ export interface EntityKindDefinitionBase<TSpec = unknown> {
   /** The kind name (e.g., "System", "Healthcheck"). Must be unique per apiVersion. */
   kind: string;
 
-  /** Name people read for the kind in the registry UI (defaults to `kind`). */
-  label?: Text;
+  /** Name people read for the kind in the registry UI. */
+  label: Text;
 
   /** One sentence for pickers and the registry overview (defaults to `docs.summary`). */
   description?: Text;

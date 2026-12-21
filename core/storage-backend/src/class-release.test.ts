@@ -19,7 +19,7 @@ async function setup({
   const store = createMemoryAdapter({ id: "big", defaultFor: ["large"] });
   const h = createHarness({ adapters: [store.adapter] });
   h.service.registerNamespace({
-    id: "storage-big",
+    id: "storage-big", title: "Test title",
     sizeClass: "large",
     description: "big files",
     ...(referenced ? { listReferenced: referenced } : {}),

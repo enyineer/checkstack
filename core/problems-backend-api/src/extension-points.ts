@@ -210,7 +210,7 @@ export interface ProblemMuteSource {
    * "maintenance window" or "incident". The problem timeline reads
    * `Opened while silenced by the maintenance window "DB upgrade"`.
    */
-  noun?: Text;
+  noun: Text;
   /**
    * The mute covering a problem right now (by its system/environment), or
    * null. Read it from shared storage: the platform asks again on any pod

@@ -270,6 +270,7 @@ export function buildAutomationKind({
   return {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "Automation",
+    label: "Automation",
     specSchema: automationSpec.specSchema,
     readAccess: automationAccess.read,
     docs: automationKindDocs,

@@ -18,7 +18,7 @@ async function setup({ now }: { now?: () => number } = {}) {
   const s3 = createMemoryAdapter({ id: "s3" });
   const harness = createHarness({ adapters: [local.adapter, s3.adapter] });
   harness.service.registerNamespace({
-    id: "storage-models",
+    id: "storage-models", title: "Test title",
     sizeClass: "large",
     description: "storage-models",
   });
