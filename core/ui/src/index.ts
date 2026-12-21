@@ -121,6 +121,7 @@ export * from "./formatting";
 export * from "./components/Breadcrumb";
 export * from "./components/CopyableValue";
 export * from "./components/IdText";
+export * from "./components/DefinitionName";
 export * from "./components/ResultViewer";
 export { SchemaViewer } from "./components/SchemaViewer/SchemaViewer";
 export { SchemaTree } from "./components/SchemaViewer/SchemaTree";
