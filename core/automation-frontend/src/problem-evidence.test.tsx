@@ -15,7 +15,9 @@ describe("automationRunFailingEvidence", () => {
     expect(text).toContain("Restart worker");
     expect(text).toContain("run-1");
     expect(text).toContain("step 2 failed");
-    expect(text).toContain("evt-9");
+    // A trigger event id is a plugin id: never shown.
+    expect(text).not.toContain("evt-9");
+    expect(text).not.toContain("Trigger");
   });
 
   it("renders the optional and nullable fields' fallbacks", () => {

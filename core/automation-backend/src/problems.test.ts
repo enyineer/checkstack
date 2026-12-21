@@ -2,18 +2,22 @@ import { describe, expect, it } from "bun:test";
 import type { Logger } from "@checkstack/backend-api";
 import { createMockLogger, stubRpcClient } from "@checkstack/test-utils-backend";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
-import { canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
+import { resolveStoredText, toStoredText } from "@checkstack/common";
+import { canReadProblemOfKind, normalizeStory, staticGateFacts } from "@checkstack/problems-common";
 import {
   automationAccess,
   automationProblem,
   automationProblemsAlertType,
+  automationProblemMessages,
   automationResourceTypes,
   automationRunFailingProblem,
   deriveAutomationProblemKey,
 } from "@checkstack/automation-common";
 import {
   buildAutomationProblemDispatch,
+  buildAutomationProblemStory,
   buildRunFailingDispatch,
+  buildRunFailingStory,
   closeProblemConfigSchema,
   createCloseProblemAction,
   createOpenProblemAction,
@@ -231,5 +235,149 @@ describe("Open problem / Close problem actions", () => {
       }),
     ).toBe(true);
     expect(canReadProblemOfKind({ kind: automationProblem, key, facts: staticGateFacts({}) })).toBe(false);
+  });
+});
+
+describe("Automation failing story", () => {
+  const sendSlack = toStoredText({ ref: automationProblemMessages.stepName, params: { name: "Send Slack message" } });
+  const base = { automationId: "auto-1", automationName: "Page on-call for checkout", runId: "run-9", error: "HTTP 500: boom" };
+  const failure = { failedStep: { path: "actions[2]", label: sendSlack }, consecutiveFailures: 3 };
+
+  it("names the automation, how often it failed in a row and the failed step", () => {
+    const story = normalizeStory({ story: buildRunFailingStory({ ...base, condition: "bad", failure }) });
+    expect(resolveStoredText(story.headline)).toBe(
+      "Automation 'Page on-call for checkout' failed 3 times in a row at step 'Send Slack message'",
+    );
+    const group = story.findings[0]!;
+    expect(resolveStoredText(group.symptom)).toBe("A step failed");
+    const item = group.items[0]!;
+    expect(item.id).toBe("actions[2]");
+    expect(resolveStoredText(item.label)).toBe("Send Slack message");
+    expect(item.state).toBe("failing");
+    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+      ["Error", "HTTP 500: boom"],
+      ["Failed runs in a row", "3"],
+    ]);
+  });
+
+  it("covers a single failure, an unknown step, and recovery", () => {
+    const once = buildRunFailingStory({ ...base, condition: "bad", failure: { ...failure, consecutiveFailures: 1 } });
+    expect(resolveStoredText(once.headline)).toBe("Automation 'Page on-call for checkout' failed at step 'Send Slack message'");
+    const noStep = buildRunFailingStory({ ...base, condition: "bad", failure: null });
+    expect(resolveStoredText(noStep.headline)).toBe("Automation 'Page on-call for checkout' failed");
+    expect(noStep.findings[0]!.items[0]!.id).toBe("run");
+    const ok = buildRunFailingStory({ ...base, condition: "clear", failure: null });
+    expect(resolveStoredText(ok.headline)).toBe("Automation 'Page on-call for checkout' ran successfully again");
+    expect(ok.findings[0]!.items[0]!.state).toBe("ok");
+  });
+
+  it("keeps the group id and the step item id across runs", () => {
+    const a = buildRunFailingStory({ ...base, condition: "bad", failure });
+    const b = buildRunFailingStory({ ...base, runId: "run-10", condition: "bad", failure: { ...failure, consecutiveFailures: 4 } });
+    const ids = (s: typeof a) => s.findings.map((g) => [g.id, g.items.map((i) => i.id)]);
+    expect(ids(a)).toEqual(ids(b));
+  });
+
+  it("links the automation, the run as the next step, and the automation again", () => {
+    const { links } = buildRunFailingStory({ ...base, condition: "bad", failure });
+    expect(links.map((l) => [l.namespace, l.kindId, l.resourceId, l.role])).toEqual([
+      ["automation", "automation", "auto-1", "subject"],
+      ["automation", "run", "auto-1:run-9", "primary"],
+      ["automation", "automation", "auto-1", "related"],
+    ]);
+    expect(resolveStoredText(links[1]!.label)).toBe("Open run");
+  });
+
+  it("the reporter sends the story on the open and clear paths, with the failure context only on open", async () => {
+    const reports: Array<{ condition: string; headline: string }> = [];
+    const sim = createInMemoryProblems({ kind: automationRunFailingProblem });
+    const report = createRunFailingReporter({
+      handle: {
+        report: async (input) => {
+          reports.push({ condition: input.condition, headline: resolveStoredText(input.story!.headline) });
+          return sim.handle.report(input);
+        },
+      },
+      loadAutomationName,
+      loadFailureContext: async () => failure,
+    });
+    await report({ runId: "r1", automationId: "auto-1", status: "failed", errorMessage: "x", triggerEventId: null });
+    await report({ runId: "r2", automationId: "auto-1", status: "success", errorMessage: null, triggerEventId: null });
+    expect(reports).toEqual([
+      { condition: "bad", headline: "Automation 'Watch payments' failed 3 times in a row at step 'Send Slack message'" },
+      { condition: "clear", headline: "Automation 'Watch payments' ran successfully again" },
+    ]);
+  });
+
+  it("a failing context loader only drops the step detail, never the report", async () => {
+    const sim = createInMemoryProblems({ kind: automationRunFailingProblem });
+    const report = createRunFailingReporter({
+      handle: sim.handle,
+      loadAutomationName,
+      loadFailureContext: async () => {
+        throw new Error("db down");
+      },
+    });
+    await report({ runId: "r1", automationId: "auto-1", status: "failed", errorMessage: null, triggerEventId: null });
+    expect(sim.problems()[0]!.state).toBe("open");
+  });
+});
+
+describe("Automation problem story", () => {
+  const base = {
+    automationId: "auto-1",
+    automationName: "Watch payments",
+    runId: "run-1",
+    title: "Payments database is slow",
+    facts: { "latency ms": 840, region: "eu", healthy: false, note: null },
+  };
+
+  it("uses the user's title and turns the facts into one finding with readable names", () => {
+    const story = normalizeStory({ story: buildAutomationProblemStory({ ...base, condition: "bad" }) });
+    expect(resolveStoredText(story.headline)).toBe("Payments database is slow");
+    const item = story.findings[0]!.items[0]!;
+    expect(resolveStoredText(story.findings[0]!.symptom)).toBe("Reported by automation 'Watch payments'");
+    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+      ["latency ms", "840"],
+      ["region", "eu"],
+      ["healthy", "false"],
+      ["note", "-"],
+    ]);
+    // Each fact name has its own key, so before/now match by name.
+    expect(new Set(item.facts.map((f) => f.field.key)).size).toBe(4);
+  });
+
+  it("has no findings without facts, keeps ids stable and marks the item ok on close", () => {
+    expect(buildAutomationProblemStory({ ...base, facts: {}, condition: "bad" }).findings).toEqual([]);
+    const a = buildAutomationProblemStory({ ...base, condition: "bad" });
+    const b = buildAutomationProblemStory({ ...base, runId: "run-2", condition: "clear" });
+    expect(a.findings[0]!.id).toBe(b.findings[0]!.id);
+    expect(a.findings[0]!.items[0]!.id).toBe(b.findings[0]!.items[0]!.id);
+    expect(b.findings[0]!.items[0]!.state).toBe("ok");
+  });
+
+  it("links the automation and the run", () => {
+    const { links } = buildAutomationProblemStory({ ...base, condition: "bad" });
+    expect(links.map((l) => [l.kindId, l.resourceId, l.role])).toEqual([
+      ["automation", "auto-1", "subject"],
+      ["run", "auto-1:run-1", "primary"],
+    ]);
+  });
+
+  it("the Open and Close steps send a story", async () => {
+    const stories: string[] = [];
+    const sim = createInMemoryProblems({ kind: automationProblem });
+    const handle = {
+      findActive: sim.handle.findActive,
+      report: async (input: Parameters<typeof sim.handle.report>[0]) => {
+        stories.push(resolveStoredText(input.story!.headline));
+        return sim.handle.report(input);
+      },
+    };
+    const open = createOpenProblemAction({ handle, loadAutomationName, now: () => sim.date() });
+    const close = createCloseProblemAction({ handle, loadAutomationName, now: () => sim.date() });
+    await open.execute({ ...ctx, runId: "run-1", config: openProblemConfigSchema.parse({ title: "Payments database is slow", systemId: "sys-1" }) });
+    await close.execute({ ...ctx, runId: "run-2", config: closeProblemConfigSchema.parse({ systemId: "sys-1" }) });
+    expect(stories).toEqual(["Payments database is slow", "Payments database is slow"]);
   });
 });

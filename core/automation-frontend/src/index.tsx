@@ -12,6 +12,7 @@ import {
   automationProblemEvidence,
   automationRunFailingEvidence,
 } from "./problem-evidence";
+import { automationStoryLinkResolver } from "./story-links";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -82,6 +83,7 @@ export default createFrontendPlugin({
   extensions: [
     defineTourChapters({ scope: ext, contribution: automationTourContribution }),
     automationRunFailingEvidence, automationProblemEvidence,
+    automationStoryLinkResolver,
   ],
   // Settings > Organization > Automations (run retention).
   settings: {
