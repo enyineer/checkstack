@@ -102,7 +102,7 @@ type BackendPlugin = { metadata: PluginMetadata; register: (env: BackendPluginRe
 
 ### BackendPluginRegistry
 ```ts
-type BackendPluginRegistry = { registerInit: <D extends Deps, S extends Record<string, unknown> | undefined = undefined, R = void, C extends ClientsSpec = Record<never, never>>(args: { deps: D; clients?: C; schema?: S; contributes?: ExtensionPoint<unknown>[]; init: (deps: ResolvedDeps<D> & DatabaseDeps<S> & ClientsContext<C>) => Promise<R>; afterPluginsReady?: (deps: ResolvedDeps<D> & DatabaseDeps ...[len=1922 sha1=1286347f8270]
+type BackendPluginRegistry = { registerInit: <D extends Deps, S extends Record<string, unknown> | undefined = undefined, R = void, C extends ClientsSpec = Record<never, never>>(args: { deps: D; clients?: C; schema?: S; contributes?: ExtensionPoint<unknown>[]; init: (deps: ResolvedDeps<D> & DatabaseDeps<S> & ClientsContext<C>) => Promise<R>; afterPluginsReady?: (deps: ResolvedDeps<D> & DatabaseDeps ...[len=1922 sha1=4931c30c406f]
 ```
 
 ### BroadcastSignalFn
@@ -1042,7 +1042,7 @@ function containsPattern(value: string): string
 
 ### coreHooks
 ```ts
-const coreHooks: { readonly accessRulesRegistered: Hook<{ pluginId: string; accessRules: { id: string; resource: string; pluginId: string; qualifiedId: string; level: "read" | "operate" | "manage"; description: string; resourceLabel?: string | undefined; resourceLabelPlural?: string | undefined; isPublic?: boolean | undefined; teamScopable?: true | undefined; }[]; }>; readonly configUpdated: Hook< ...[len=1597 sha1=1926043a248d]
+const coreHooks: { readonly accessRulesRegistered: Hook<{ pluginId: string; accessRules: { id: string; resource: string; resourceLabel: string; pluginId: string; qualifiedId: string; level: "read" | "operate" | "manage"; description: string; resourceLabelPlural?: string | undefined; isPublic?: boolean | undefined; teamScopable?: true | undefined; }[]; }>; readonly configUpdated: Hook<{ pluginId: s ...[len=1584 sha1=e20f47a3e841]
 ```
 
 ### coreServices

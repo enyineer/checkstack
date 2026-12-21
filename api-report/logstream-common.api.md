@@ -1185,6 +1185,11 @@ const logstreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<"st
 const logstreamSettingsSection: ContributedSettingsSection
 ```
 
+### logstreamStreamStoryLink
+```ts
+function logstreamStreamStoryLink({ streamId, role, label, }: { streamId: string; role?: "primary" | "related"; label?: StoredText; }): { namespace: string; kindId: string; label: StoredText; resourceType: string; resourceId: string; role: "primary" | "related"; }
+```
+
 ### logstreamTourContribution
 ```ts
 const logstreamTourContribution: TourContribution

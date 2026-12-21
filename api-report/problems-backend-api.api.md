@@ -77,7 +77,7 @@ interface ProblemNotifyContext<TKey extends ProblemKey, TEvidence extends Proble
 
 ### ProblemReportInput
 ```ts
-interface ProblemReportInput<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { key: TKey; condition: "bad" | "clear"; severity: ProblemSeverity; title: string; summary?: string; evidence: TEvidence; story?: ProblemStoryInput; observedAt: Date; sourceEventId?: string; recoveryMs?: number; flapLookbackMs?: number; alreadyOngoing?: boolean; }
+type ProblemReportInput<TKey extends ProblemKey, TEvidence extends ProblemEvidence> = ProblemBadReportInput<TKey, TEvidence> | ProblemClearReportInput<TKey, TEvidence>;
 ```
 
 ### ProblemReportResult

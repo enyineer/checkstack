@@ -850,6 +850,11 @@ const tracestreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<"
 const tracestreamSettingsSection: ContributedSettingsSection
 ```
 
+### tracestreamStreamStoryLink
+```ts
+function tracestreamStreamStoryLink({ streamId, role, label, }: { streamId: string; role?: "primary" | "related"; label?: StoredText; }): { namespace: string; kindId: string; label: StoredText; resourceType: string; resourceId: string; role: "primary" | "related"; }
+```
+
 ### tracestreamTourContribution
 ```ts
 const tracestreamTourContribution: TourContribution

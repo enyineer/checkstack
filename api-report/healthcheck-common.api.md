@@ -312,7 +312,7 @@ interface EditorSavePart { id: string; label: Text; dirty: boolean; systemId?: s
 
 ### EnvelopeCollectorInfo
 ```ts
-interface EnvelopeCollectorInfo { entryId: string; label: string; instanceLabel?: string; collectorId?: string; order?: number; contract?: CollectorResultContractDto; }
+interface EnvelopeCollectorInfo { entryId: string; label: string; instanceLabel?: string; collectorId?: string; instanceNoun?: { singular: string; plural: string; }; order?: number; contract?: CollectorResultContractDto; }
 ```
 
 ### EnvironmentSelector

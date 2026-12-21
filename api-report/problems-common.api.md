@@ -167,7 +167,7 @@ type ProblemDetail = z.infer<typeof ProblemDetailSchema>;
 
 ### ProblemDetailSchema
 ```ts
-const ProblemDetailSchema: z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recove ...[len=6905 sha1=2b7133ed6cd9]
+const ProblemDetailSchema: z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recove ...[len=7327 sha1=08b97b941e52]
 ```
 
 ### ProblemEventSchema
@@ -292,7 +292,7 @@ type ProblemPage = z.infer<typeof ProblemPageSchema>;
 
 ### ProblemPageSchema
 ```ts
-const ProblemPageSchema: z.ZodObject<{ problems: z.ZodArray<z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recovering: "recovering"; flapping: "flapping"; }>; systemId: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; openedAt: z.ZodDate; backfilled: z.ZodOptional<z.ZodBoolean>; lastBadAt: z.ZodDate; recoveringSince: z.ZodNullable<z.ZodDate>; closeAt: z.ZodNullable<z.ZodDate>; closedAt: z.ZodNullable<z.ZodDate>; flapCount: z.ZodNumber; flapStartedAt: z.ZodNullable<z.ZodDate>; occurrence: z.ZodNumber; responderUserId: z.ZodOptional<z.ZodNullable<z.ZodString>>; responderName: z.ZodOptional<z.ZodNullable<z.ZodString>>; trend: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ worse: "worse"; same: "same"; better: "better"; }>>>; href: z.ZodString; }, z.core.$strip>>; total: z.ZodNumber; }, z.core.$strip>
+const ProblemPageSchema: z.ZodObject<{ problems: z.ZodArray<z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: ...[len=1354 sha1=2a5215ed21e0]
 ```
 
 ### ProblemRetentionSettingsSchema
@@ -357,7 +357,7 @@ type ProblemSummary = z.infer<typeof ProblemSummarySchema>;
 
 ### ProblemSummarySchema
 ```ts
-const ProblemSummarySchema: z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recovering: "recovering"; flapping: "flapping"; }>; systemId: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; openedAt: z.ZodDate; backfilled: z.ZodOptional<z.ZodBoolean>; lastBadAt: z.ZodDate; recoveringSince: z.ZodNullable<z.ZodDate>; closeAt: z.ZodNullable<z.ZodDate>; closedAt: z.ZodNullable<z.ZodDate>; flapCount: z.ZodNumber; flapStartedAt: z.ZodNullable<z.ZodDate>; occurrence: z.ZodNumber; responderUserId: z.ZodOptional<z.ZodNullable<z.ZodString>>; responderName: z.ZodOptional<z.ZodNullable<z.ZodString>>; trend: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ worse: "worse"; same: "same"; better: "better"; }>>>; href: z.ZodString; }, z.core.$strip>
+const ProblemSummarySchema: z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recov ...[len=1282 sha1=7b66449ddbb9]
 ```
 
 ### ProblemTriggerEvent
@@ -387,7 +387,7 @@ interface ProblemWindows { recoveryMs: number; flapLookbackMs: number; stableMs:
 
 ### ProblemsApi
 ```ts
-const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; set ...[len=14142 sha1=1ee88c1cf13c]
+const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; set ...[len=14986 sha1=f0030f6ba244]
 ```
 
 ### RecurringProblem
@@ -605,6 +605,21 @@ function gateResourceTypes({ gate }: { gate: ProblemGate; }): ResourceType[]
 function gateRules({ gate }: { gate: ProblemGate; }): AccessRule[]
 ```
 
+### hideUnavailableTarget
+```ts
+function hideUnavailableTarget(error: unknown): null
+```
+
+### isAccessDeniedError
+```ts
+function isAccessDeniedError(error: unknown): boolean
+```
+
+### isUnavailableTargetError
+```ts
+function isUnavailableTargetError(error: unknown): boolean
+```
+
 ### nextResponder
 ```ts
 function nextResponder({ current, requested, onlyIfUnset, }: { current: string | null; requested: string | null; onlyIfUnset: boolean; }): { change: "set" | "cleared" | "unchanged"; responderUserId: string | null; }
@@ -667,7 +682,7 @@ const problemsCapabilities: Record<"settings" | "assignResponders", CapabilityDe
 
 ### problemsContract
 ```ts
-const problemsContract: { getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; settings: { rea ...[len=14129 sha1=82b4dbdb7a44]
+const problemsContract: { getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; settings: { rea ...[len=14973 sha1=b7a8272a18b0]
 ```
 
 ### problemsResponderAccess
@@ -752,6 +767,11 @@ const fixtureAnomalyKind: ProblemKind<{ systemId: string; environmentId: string 
 const fixtureAnomalyRule: AccessRule
 ```
 
+### fixtureCondition
+```ts
+function fixtureCondition(condition: "bad" | "clear"): { condition: "bad"; story: { headline: { key: string; default: string; params?: Record<string, string | number> | undefined; }; findings: { id: string; symptom: { key: string; default: string; params?: Record<string, string | number> | undefined; }; items: { id: string; label: { key: string; default: string; params?: Record<string, string | number> | undefined; }; state: "ok" | "failing"; facts: { field: { key: string; default: string; params?: Record<string, string | number> | undefined; }; value: string; expected?: string | undefined; }[]; context?: { key: string; default: string; params?: Record<string, string | number> | undefined; } | undefined; }[]; }[]; links: { namespace: string; kindId: string; label: { key: string; default: string; params?: Record<string, string | number> | undefined; }; resourceType: string; resourceId: string; role?: "subject" | "primary" | "related" | undefined; }[]; trend?: "worse" | "same" | "better" | undefined; }; } | { condition: "clear"; story?: undefined; }
+```
+
 ### fixtureFacts
 ```ts
 function fixtureFacts({ caller }: { caller: FixtureCaller; }): ProblemGateFacts
@@ -775,6 +795,11 @@ const fixtureSatelliteRule: AccessRule
 ### fixtureScopeOf
 ```ts
 function fixtureScopeOf({ caller }: { caller: FixtureCaller; }): ReadScope
+```
+
+### fixtureStory
+```ts
+function fixtureStory({ headline }?: { headline?: string; }): ProblemStoryInput
 ```
 
 ### fixtureSystemRead

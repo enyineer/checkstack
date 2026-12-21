@@ -26,7 +26,14 @@ Rule R6: every plugin-defined id carries a REQUIRED human name in its interface;
 
 ## Plugin titles
 
-`definePluginMetadata({ pluginId, title })`: `title` is declared in every shipped `plugin-metadata.ts` (64 files added in this sweep). The interface field `PluginMetadata.title` (core/common/src/plugin-metadata.ts:48) stays optional in the TYPE because the host and about 700 test fixtures construct bare `{ pluginId }`; it is REQUIRED for every shipped plugin and enforced by `scripts/display-name-required.test.ts` (fails on a missing title). The scaffolder templates declare it.
+`definePluginMetadata({ pluginId, title })`: `title` is declared in every shipped `plugin-metadata.ts` (64 files added in this sweep). The interface field `PluginMetadata.title` (core/common/src/plugin-metadata.ts) is now REQUIRED in the type. Tests and harnesses build metadata with `testPluginMetadata({ pluginId })` (fills a title; from `@checkstack/common`), the host uses `corePluginMetadata`, and code that only needs the id (service-registry factories, the trigger registry, dynamic ids in the plugin loader) takes `PluginIdentity` (`pluginId` and `previousPluginIds`). About 700 call sites were converted by codemod. `scripts/display-name-required.test.ts` still asserts that every shipped `plugin-metadata.ts` declares a real title. The scaffolder templates declare it.
+
+## Also made required in the follow-up
+
+- `AccessRule.resourceLabel` and the `label` of `defineAccessRule` (53 resource groups got a label); `resourceLabelPlural` stays optional because it defaults from the required label.
+- The hooks wire schema carries `resourceLabel` as required.
+- Automation trigger and action `category` (the picker group heading; the `"Uncategorized"` fallback is gone from the registries).
+- Collector `instanceNoun` (`{ singular, plural }`), for the problem headline ("4 of 5 requests").
 
 ## Already required (checked, no change needed)
 
@@ -36,12 +43,22 @@ All registries extending `RegistryDefinition` (`label: Text`, core/common/src/re
 
 - `NotificationStrategy` `displayName?` on per-user contact fields: these are people's display names, not definitions.
 - `NotificationMessageFormat`: a format key, not a registered definition.
-- `defineAccessRule` `resourceLabel?`: only meaningful for team-scopable resources; the access-rule description is the required name and is what the `accessRule` namespace resolves.
+- `resourceLabelPlural?` on access rules: derived from the required `resourceLabel` (label plus "s") when absent; set only for an irregular plural.
+- Automation outcome `noun?`: defaults to "system"; it is wording for a sentence, not a name that could be replaced by an id.
+- AI tool `title?` (MCP and model facing): the tool NAME is a wire identifier a model calls; when no title is declared the descriptor humanizes the name (`humanizeToolName`). It is never shown in the product UI.
+- `SystemTabSectionMetadata.title?`: an optional heading above a section, not the name of a definition.
+- The synthetic `AccessRule` that `procedure-gate` builds for a bare `{ resource }` gate carries `resourceLabel: resource`; it is never rendered (it only feeds the gate check).
+- `ProblemSummary.headline` and `ProblemSummary.trend` are optional-nullable on the wire: older payloads and kinds that send no story have none.
+- `EnvelopeCollectorInfo.instanceNoun?`: absent only for a stored entry whose collector is no longer installed (no definition to ask); counts then say "items". The definition field itself (`CollectorStrategy.instanceNoun`) is required.
+- Stored wire data from older versions keeps its optional fields: the gitops evidence `typeLabel` (every writer now sets it; the schema stays optional so old rows parse) and the automation schema `category` default.
 - `SatelliteStrategyReadiness.label` (wire schema, satellite-common/src/schemas.ts:21): optional on the wire only because stored rows from older agents lack it; the UI says "Unknown check type" and never the id.
 - `SystemHubContributor.sourceId`: the sourceId is surfaced in coverage; the contributor's `title` carries the name.
 
 ## Guards
 
+- `scripts/problem-stories-render.test.tsx`: every in-tree kind's real story builder renders on the problem page and `assertNoDefinitionIdLeak` passes (text nodes are joined, so an id glued to the next element is still caught; proven by a temporary leaking label).
+- `scripts/story-link-namespaces.test.ts`: one resolver per story-link namespace.
+- `checkstack/no-raw-id-display` also runs on `*.logic.ts` with `definitionOnly` (plugin-defined ids only).
 - `scripts/display-name-required.test.ts`: every plugin-metadata declares a title, and every registration captured by the recording harness has a non-empty name that is not its id (fails when blanked, proven on `healthcheck-smtp` and on a missing plugin title).
 - `scripts/eslint-rules/no-raw-id-display.mjs` (`definitionIdLabel`, `splitDefinitionId`, `idFallback`).
 - `core/test-utils-frontend`: `assertNoDefinitionIdLeak` (inside `renderProblemEvidence`) and the Playwright scanner's `<pluginId>.<slug>` pattern (`definitionIdPattern`).

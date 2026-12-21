@@ -158,6 +158,46 @@
           "hasStory": {
             "type": "boolean"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "params": {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "maxLength": 500,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "propertyNames": {
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "key",
+                  "default"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "href": {
             "type": "string"
           },
@@ -317,6 +357,46 @@
                 "flapStartedAt": {
                   "anyOf": [
                     {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "headline": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "maxLength": 500,
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "propertyNames": {
+                            "maxLength": 100,
+                            "type": "string"
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "default"
+                      ],
+                      "type": "object"
+                    },
                     {
                       "type": "null"
                     }
@@ -1399,6 +1479,46 @@
                     }
                   ]
                 },
+                "headline": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "maxLength": 500,
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "propertyNames": {
+                            "maxLength": 100,
+                            "type": "string"
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "default"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "href": {
                   "type": "string"
                 },
@@ -1742,6 +1862,46 @@
                 "flapStartedAt": {
                   "anyOf": [
                     {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "headline": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "maxLength": 500,
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "propertyNames": {
+                            "maxLength": 100,
+                            "type": "string"
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "default"
+                      ],
+                      "type": "object"
+                    },
                     {
                       "type": "null"
                     }

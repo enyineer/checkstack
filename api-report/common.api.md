@@ -52,7 +52,7 @@ interface AccessModeDescriptor<K extends InstanceAccessMode> { by: K; describe(c
 
 ### AccessRule
 ```ts
-interface AccessRule { readonly id: string; readonly resource: string; readonly resourceLabel?: string; readonly resourceLabelPlural?: string; readonly pluginId: string; readonly qualifiedId: string; readonly level: AccessLevel; readonly description: string; readonly isPublic?: boolean; readonly teamScopable?: true; }
+interface AccessRule { readonly id: string; readonly resource: string; readonly resourceLabel: string; readonly resourceLabelPlural?: string; readonly pluginId: string; readonly qualifiedId: string; readonly level: AccessLevel; readonly description: string; readonly isPublic?: boolean; readonly teamScopable?: true; }
 ```
 
 ### Actor
@@ -1241,9 +1241,14 @@ type PluginCheckstackBlock = z.infer<typeof pluginCheckstackBlockSchema>;
 type PluginIcon = IconName | SvgIcon | UrlIcon;
 ```
 
+### PluginIdentity
+```ts
+type PluginIdentity = Pick<PluginMetadata, "pluginId" | "previousPluginIds">;
+```
+
 ### PluginMetadata
 ```ts
-interface PluginMetadata { pluginId: string; title?: string; readonly firstParty?: boolean; previousPluginIds?: string[]; apiVersion?: number; }
+interface PluginMetadata { pluginId: string; title: string; readonly firstParty?: boolean; previousPluginIds?: string[]; apiVersion?: number; }
 ```
 
 ### PluginPackageType
@@ -2366,6 +2371,11 @@ function configString(meta: PlainConfigMeta): z.ZodString
 const connectionTestResultSchema: z.ZodObject<{ ok: z.ZodBoolean; message: z.ZodString; details: z.ZodOptional<z.ZodString>; durationMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
+### corePluginMetadata
+```ts
+const corePluginMetadata: PluginMetadata
+```
+
 ### countLabel
 ```ts
 function countLabel({ count, singular, plural, }: { count: number; singular: string; plural?: string; }): string
@@ -2393,7 +2403,7 @@ function declareClientApiVersion({ pluginId, version, }: { pluginId: string; ver
 
 ### defineAccessRule
 ```ts
-function defineAccessRule(pluginMetadata: Pick<PluginMetadata, "pluginId">, { resource, level, description, isPublic, label, labelPlural, }: { resource: string; level: AccessLevel; description: Text; isPublic?: boolean; label?: Text; labelPlural?: Text; }): AccessRule
+function defineAccessRule(pluginMetadata: Pick<PluginMetadata, "pluginId">, { resource, level, description, isPublic, label, labelPlural, }: { resource: string; level: AccessLevel; description: Text; isPublic?: boolean; label: Text; labelPlural?: Text; }): AccessRule
 ```
 
 ### defineAiToolRef
@@ -3595,6 +3605,11 @@ function teamRoleSatisfies({ role, action, }: { role: string; action: ObjectAcce
 ### teamRolesSatisfying
 ```ts
 function teamRolesSatisfying({ action, }: { action: ObjectAccessAction; }): readonly TeamRole[]
+```
+
+### testPluginMetadata
+```ts
+function testPluginMetadata<T extends { pluginId: string; } & Partial<PluginMetadata>>(metadata: T): T & { title: string; }
 ```
 
 ### toConnectionTestResult

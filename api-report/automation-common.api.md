@@ -1297,7 +1297,7 @@ const automationProblemCollapseKey: (entityIds_0: string, ...entityIds: string[]
 
 ### automationProblemMessages
 ```ts
-const automationProblemMessages: { readonly failedAtStep: MessageRef; readonly failedRepeatedAtStep: MessageRef; readonly failed: MessageRef; readonly failedRepeated: MessageRef; readonly recovered: MessageRef; readonly symptomStepFailed: MessageRef; readonly symptomRecovered: MessageRef; readonly itemRun: MessageRef; readonly stepName: MessageRef; readonly itemBuiltInStep: MessageRef; readonly itemStepContext: MessageRef; readonly factError: MessageRef; readonly factFailedInARow: MessageRef; readonly factStep: MessageRef; readonly userProblemTitle: MessageRef; readonly userSymptom: MessageRef; readonly userItemDetails: MessageRef; readonly userFactField: MessageRef; readonly linkAutomation: MessageRef; readonly linkOpenRun: MessageRef; readonly linkOpenAutomation: MessageRef; }
+const automationProblemMessages: { readonly failedAtStep: MessageRef; readonly failedRepeatedAtStep: MessageRef; readonly failed: MessageRef; readonly failedRepeated: MessageRef; readonly symptomStepFailed: MessageRef; readonly itemRun: MessageRef; readonly stepName: MessageRef; readonly itemBuiltInStep: MessageRef; readonly itemStepContext: MessageRef; readonly factError: MessageRef; readonly factFailedInARow: MessageRef; readonly factStep: MessageRef; readonly userProblemTitle: MessageRef; readonly userSymptom: MessageRef; readonly userItemDetails: MessageRef; readonly userFactField: MessageRef; readonly linkAutomation: MessageRef; readonly linkOpenRun: MessageRef; readonly linkOpenAutomation: MessageRef; }
 ```
 
 ### automationProblemsAlertType

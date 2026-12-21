@@ -68,7 +68,7 @@ function createIncidentPlugin() {
   const incidents: FakeIncident[] = [];
   const byId = (id: string | undefined) => incidents.find((i) => i.id === id);
 
-  const create = defineAction({
+  const create = defineAction({ category: "Test",
     id: "create",
     label: "Create incident",
     produces: incidentArtifact,
@@ -106,7 +106,7 @@ function createIncidentPlugin() {
     },
   });
 
-  const addUpdate = defineAction({
+  const addUpdate = defineAction({ category: "Test",
     id: "add_update",
     label: "Add incident update",
     consumes: [incidentArtifact],
@@ -125,7 +125,7 @@ function createIncidentPlugin() {
     },
   });
 
-  const resolve = defineAction({
+  const resolve = defineAction({ category: "Test",
     id: "resolve",
     label: "Resolve incident",
     consumes: [incidentArtifact],

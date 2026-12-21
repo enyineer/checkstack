@@ -239,6 +239,7 @@
       "logstreamResourceTypes": "const",
       "logstreamRoutes": "const",
       "logstreamSettingsSection": "const",
+      "logstreamStreamStoryLink": "function",
       "logstreamTourContribution": "const",
       "normalizeOtlpPayload": "function",
       "normalizeTraceId": "function",

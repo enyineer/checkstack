@@ -178,6 +178,7 @@
       "metricstreamResourceTypes": "const",
       "metricstreamRoutes": "const",
       "metricstreamSettingsSection": "const",
+      "metricstreamStreamStoryLink": "function",
       "metricstreamTourContribution": "const",
       "normalizeOtlpMetrics": "function",
       "normalizedDatapointToWire": "function",

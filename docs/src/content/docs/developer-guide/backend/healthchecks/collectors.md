@@ -74,6 +74,21 @@ A collector whose name comes from a value that only NEWER runs store in the resu
 
 `scripts/run-explanation.test.ts` fails when an `allowMultiple` collector has no `describeInstance`, and when any labelled assertable field of any collector's result contract would be explained in its raw key instead of its label.
 
+### Naming the instances (`instanceNoun`)
+
+Every collector declares `instanceNoun: { singular, plural }`, the plain word for one thing it collects ("request", "metric", "query"). The problem story counts failing instances with it ("4 of 5 requests failed their checks"); when a check mixes collectors with different nouns the headline says "items". It is required, so a collector that omits it does not compile.
+
+```ts
+instanceNoun: {
+  singular: t("request"),
+  plural: t("requests"),
+},
+```
+
+### Contributing story links (`storyLinks`)
+
+A strategy or collector may implement the optional `storyLinks` hook to add "where to look next" links to the problem story (`HealthStoryLink`, from `@checkstack/healthcheck-backend-api`). The first `primary` link wins as the story's primary action; "Open check" is then shown as related. The metricstream, logstream and tracestream strategies contribute "Open stream" this way. The platform always adds the catalog system as a related link.
+
 ## CollectorStrategy Interface
 
 The health-check contracts live in `@checkstack/healthcheck-backend-api` (nothing is re-exported from `@checkstack/backend-api`), so a collector plugin lists `"@checkstack/healthcheck-backend-api": "workspace:*"` in its `package.json`.

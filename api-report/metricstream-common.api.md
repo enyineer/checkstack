@@ -880,6 +880,11 @@ const metricstreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<
 const metricstreamSettingsSection: ContributedSettingsSection
 ```
 
+### metricstreamStreamStoryLink
+```ts
+function metricstreamStreamStoryLink({ streamId, role, label, }: { streamId: string; role?: "primary" | "related"; label?: StoredText; }): { namespace: string; kindId: string; label: StoredText; resourceType: string; resourceId: string; role: "primary" | "related"; }
+```
+
 ### metricstreamTourContribution
 ```ts
 const metricstreamTourContribution: TourContribution

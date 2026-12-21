@@ -172,6 +172,7 @@
       "tracestreamResourceTypes": "const",
       "tracestreamRoutes": "const",
       "tracestreamSettingsSection": "const",
+      "tracestreamStreamStoryLink": "function",
       "tracestreamTourContribution": "const"
     }
   },

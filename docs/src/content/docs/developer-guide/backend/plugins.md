@@ -71,7 +71,7 @@ export default createBackendPlugin({
 });
 ```
 
-`metadata` comes from the `-common` package (`definePluginMetadata({ pluginId, title })`), so the id lives in one place. The router is mounted at `/api/<pluginId>/...` and, as REST, at `/rest/<pluginId>/...`; the plugin id is never passed to `registerRouter`.
+`metadata` comes from the `-common` package (`definePluginMetadata({ pluginId, title })`), so the id lives in one place. The router is mounted at `/api/<pluginId>/...` and, as REST, at `/rest/<pluginId>/...`; the plugin id is never passed to `registerRouter`. `title` is required: it is the name people read for your plugin wherever it owns something (grouped lists, problem stories). In tests build metadata with `testPluginMetadata({ pluginId })` from `@checkstack/common`, which fills a title. Code that only needs the id (a service registry factory) takes `PluginIdentity` (`pluginId` and `previousPluginIds`).
 
 ### What runs when
 

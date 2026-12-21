@@ -175,7 +175,7 @@ env.getExtensionPoint(healthCheckStrategyExtensionPoint).register({
 displayName: resolveText(strategy.label),
 ```
 
-Resolve a `Text` wherever you render, sort, search or interpolate it. The registered `id` is never translated. The same type is used for access resources, rules and capabilities (resolved when you call `defineResource`, `defineAccessRule` and `defineCapabilities`), settings descriptors and tour chapters.
+Resolve a `Text` wherever you render, sort, search or interpolate it. The registered `id` is never translated. The same type is used for access resources, rules and capabilities (resolved when you call `defineResource`, `defineAccessRule` and `defineCapabilities`), settings descriptors and tour chapters. `defineAccessRule` requires the resource `label` (the noun people read, for example "Health check"); `resourceLabelPlural` is optional and defaults to the label plus "s". Automation actions and triggers require a `category`, the group heading their picker shows.
 
 ## Bounds audit at registration
 

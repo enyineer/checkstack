@@ -255,7 +255,7 @@ The subscription is removed automatically when your plugin is uninstalled.
 
 A problem page leads with a **story**, not with evidence: one plain-language headline, the symptoms grouped, and where to look next. Your kind writes the story; the platform stores it, compares it with the story at open and renders it. The page never shows a raw id, so every name in a story is text (`StoredText`) or a resolved link.
 
-Pass `story` as an optional top-level field of `report()`. It is recomputed on every report; a report without `story` keeps the last one.
+Pass `story` as a top-level field of `report()`. It is **required** on a `condition: "bad"` report, at the type level (`ProblemBadReportInput`), so a kind that forgets it does not compile. It is recomputed on every bad report. A `condition: "clear"` report may omit it: the platform keeps the latest story and freezes it at close, so a recovered problem still reads "what broke" (do not build a "recovered" story just to have one). A problem stored before stories existed has no story and keeps the renderer fallback described below.
 
 ```ts
 import { defineMessages, toStoredText } from "@checkstack/common";
@@ -331,6 +331,22 @@ export const metricstreamStoryLinks = defineStoryLinkResolver({
   },
 });
 ```
+
+A resolver hides a link only when the target is not available to the viewer: the server refused them (`FORBIDDEN`) or the target is gone (`NOT_FOUND`). Use `hideUnavailableTarget` (`.catch(hideUnavailableTarget)` on a target read) or `isAccessDeniedError`, both from `@checkstack/problems-common`, and let every other failure propagate: the page then says it could not resolve links instead of showing none. A link that opens an editor must resolve to `null` for a viewer who can only read (the telemetry source link checks the update permission).
+
+### Story links from health-check strategies and collectors
+
+A health-check story is built by the platform from the stored run. A strategy or collector adds "where to look next" through the optional `storyLinks` hook (`HealthStoryLink` in `@checkstack/healthcheck-backend-api`). A stream strategy leads with "Open stream":
+
+```ts
+storyLinks({ config }: { config: Record<string, unknown> }) {
+  return typeof config.streamId === "string"
+    ? [metricstreamStreamStoryLink({ streamId: config.streamId, role: "primary" })]
+    : [];
+}
+```
+
+The first `primary` contribution becomes the story's primary link and "Open check" is demoted to related; the catalog system is always linked as related. Collectors count their failing instances in their own noun ("4 of 5 requests"): `instanceNoun: { singular, plural }` is required on every `CollectorStrategy`.
 
 ### Stories of the platform kinds
 
