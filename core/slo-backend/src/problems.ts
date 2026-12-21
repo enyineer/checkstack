@@ -11,13 +11,11 @@ import {
   sloBreachCollapseKey,
   type sloBreachProblem,
 } from "@checkstack/slo-common";
+import { formatPercent, sloBreachProblemStory } from "./problem-story";
 
 type Key = ProblemKeyOf<typeof sloBreachProblem>;
 type Evidence = ProblemEvidenceOf<typeof sloBreachProblem>;
 
-function formatPercent(value: number): string {
-  return `${Number(value.toFixed(3))}%`;
-}
 
 /**
  * "<system> used up the error budget ...". Plain for the problem's summary
@@ -87,6 +85,7 @@ export function sloBreachProblemReport({
       ...(availability === null ? {} : { availability }),
       evaluatedAt: evaluatedAt.toISOString(),
     },
+    story: sloBreachProblemStory({ objective, systemName, budgetRemainingPercent, availability }),
     observedAt: evaluatedAt,
   };
 }

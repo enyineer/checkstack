@@ -678,7 +678,7 @@ export default createBackendPlugin({
             await breachProblems.report(
               sloBreachProblemReport({
                 objective,
-                systemName: system?.name ?? objective.systemId,
+                systemName: system?.name ?? "Unknown system",
                 budgetRemainingPercent,
                 availability,
                 evaluatedAt,
