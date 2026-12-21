@@ -66,8 +66,11 @@ describe("assessBrowserAvailability", () => {
     expect(verdict.available).toBe(false);
     if (!verdict.available) {
       expect(verdict.code).toBe("no-browser");
-      expect(verdict.reason).toContain("checkstack-browser");
-      expect(verdict.reason).toContain("checkstack-satellite-browser");
+      expect(verdict.detail).toContain("checkstack-browser");
+      expect(verdict.detail).toContain("checkstack-satellite-browser");
+      // Users never see image names or environment variables.
+      expect(verdict.reason).not.toContain("checkstack-browser");
+      expect(verdict.reason).not.toContain("CHECKSTACK_");
     }
   });
 
@@ -80,8 +83,9 @@ describe("assessBrowserAvailability", () => {
     expect(verdict.available).toBe(false);
     if (!verdict.available) {
       expect(verdict.code).toBe("no-sandbox");
-      expect(verdict.reason).toContain("unprivileged user namespaces");
-      expect(verdict.reason).toContain("never run unsandboxed");
+      expect(verdict.detail).toContain("unprivileged user namespaces");
+      expect(verdict.detail).toContain("never run unsandboxed");
+      expect(verdict.reason).not.toContain("namespaces");
     }
   });
 

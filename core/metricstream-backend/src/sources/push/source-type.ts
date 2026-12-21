@@ -41,11 +41,10 @@ export function createMetricstreamPushSourceType(): TelemetrySourceTypeDefinitio
 > {
   return defineTelemetrySourceType({
     id: METRICSTREAM_PUSH_LOCAL_ID,
-    label: "Push (OTLP / native)",
+    label: "Send metrics (OpenTelemetry or JSON)",
     description:
-      "Ship metrics to Checkstack over HTTP: OTLP/HTTP (`/api/metricstream/v1/metrics`) " +
-      "or native JSON (`/api/metricstream/ingest`), authenticating with this " +
-      "instance's bearer token. No poller - your shipper pushes on its own cadence.",
+      "Your monitoring tool sends metrics to Checkstack on its own schedule. " +
+      "You get an address and a token to put into its settings.",
     icon: "Upload",
     signals: ["metrics"],
     config: new Versioned({ version: 1, schema: z.object({}) }),

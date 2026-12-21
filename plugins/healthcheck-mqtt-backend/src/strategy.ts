@@ -58,10 +58,10 @@ export const mqttConfigSchema = baseStrategyConfigSchema.extend({
     .min(1)
     .max(65_535)
     .default(1883)
-    .describe("MQTT port: 389 (plain or StartTLS) or 636 (MQTTS)"),
+    .describe("MQTT broker port: 1883 without TLS, 8883 with TLS"),
   tls: configBoolean({})
     .default(false)
-    .describe("Connect with TLS (encrypted), usually on port 8883")
+    .describe("Connect with TLS (encrypted). TLS brokers usually listen on port 8883.")
     .meta({ title: "Use TLS" }),
   username: configString({})
     .max(MAX_IDENTIFIER_CHARS)
@@ -70,7 +70,7 @@ export const mqttConfigSchema = baseStrategyConfigSchema.extend({
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
-    .describe("Password"),
+    .describe("Password for the broker (leave empty for an anonymous connection)"),
   allowInsecureAuth: configBoolean({})
     .default(false)
     .describe(

@@ -243,7 +243,7 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
         <EmptyState
           icon={<LineChart className="h-6 w-6" />}
           title={namesLoading ? "Loading metrics..." : "Pick a metric to chart"}
-          description="Search and select one of this stream's metrics to see its windowed average and peak."
+          description="Choose one of this stream's metrics to see its average and peak over the selected time."
           footprint="chart"
         />
       )}

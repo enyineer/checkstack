@@ -7,7 +7,7 @@ afterEach(() => cleanup());
 
 const satellites = [
   { id: "a", name: "Frankfurt" },
-  { id: "b", name: "Plain site", unavailableReason: "Browser unavailable: this node has no browser." },
+  { id: "b", name: "Plain site", unavailableReason: "This server can't run browser checks." },
 ];
 
 describe("LocationsEditor availability", () => {
@@ -23,7 +23,7 @@ describe("LocationsEditor availability", () => {
     );
     const note = view.getByTestId("location-unavailable-satellites");
     expect(note.textContent).toContain("Plain site is not offered for this check");
-    expect(note.textContent).toContain("has no browser");
+    expect(note.textContent).toContain("can't run browser checks");
   });
 
   it("keeps an already selected unavailable satellite visible as a warning", () => {
@@ -42,7 +42,7 @@ describe("LocationsEditor availability", () => {
   });
 
   it("disables choosing an unavailable Local, but still lets an existing choice be removed", () => {
-    const reason = "Browser unavailable: this node has no browser.";
+    const reason = "This server can't run browser checks.";
     const unchecked = render(
       <LocationsEditor
         idPrefix="t"
@@ -55,7 +55,7 @@ describe("LocationsEditor availability", () => {
     );
     const box = unchecked.getByRole("checkbox");
     expect(box.hasAttribute("disabled")).toBe(true);
-    expect(unchecked.getByTestId("location-unavailable-local").textContent).toContain("Not available");
+    expect(unchecked.getByTestId("location-unavailable-local").textContent).toContain("Not offered");
     cleanup();
 
     const checked = render(

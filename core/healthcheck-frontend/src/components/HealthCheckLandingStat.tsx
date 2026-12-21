@@ -5,7 +5,10 @@ import {
 } from "@checkstack/healthcheck-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
+  countDegradedChecks,
   failingSummaryText,
+  landingStatLine,
+  rollupByCheck,
   summarizeFailing,
 } from "../pages/healthChecksIndex.logic";
 
@@ -69,12 +72,30 @@ export const HealthCheckLandingStat: React.FC = () => {
     (matrixQuery.state === "ready" && matrixQuery.scope === "visible")
       ? "visible"
       : "all";
+  const degradedCount = countDegradedChecks({
+    rollups: rollupByCheck({
+      matrix: matrixQuery.state === "ready" ? matrixQuery.data.statuses : {},
+      environmentId: scope.environmentId,
+    }),
+    pausedIds,
+  });
+  const line = landingStatLine({
+    failingText: summaryText,
+    degradedCount,
+    checkCount: configurations?.length,
+    scopeOfRead,
+  });
   return (
-    <span className={summaryText === undefined ? undefined : "text-status-down-text"}>
-      {summaryText ??
-        (scopeOfRead === "visible"
-          ? "None of the checks you can see failing"
-          : "No checks failing")}
+    <span
+      className={
+        line.tone === "down"
+          ? "text-status-down-text"
+          : line.tone === "degraded"
+            ? "text-status-degraded-text"
+            : undefined
+      }
+    >
+      {line.text}
     </span>
   );
 };

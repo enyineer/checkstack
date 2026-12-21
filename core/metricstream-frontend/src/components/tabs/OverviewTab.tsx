@@ -1,3 +1,4 @@
+import { currentRatePerMinute } from "@checkstack/telemetry-common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { countLabel } from "@checkstack/common";
 import {
@@ -90,8 +91,13 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <>
         <StatTile
-          label="Datapoints / min"
-          value={formatNumber(activity?.approxDatapointsPerMinute ?? 0)}
+          label="Data points per minute"
+          value={formatNumber(
+            currentRatePerMinute({
+              rate: activity?.approxDatapointsPerMinute,
+              lastReceivedAt: activity?.lastReceivedAt,
+            }),
+          )}
         />
         <StatTile
           label="Last received"
@@ -102,30 +108,31 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
           }
         />
         <StatTile
-          label="Series used"
-          value={`${formatNumber(seriesCount)} / ${formatNumber(seriesCap)}`}
+          label="Metric series in use"
+          hoverTitle="How many different metric series this stream stores, out of the number it allows."
+          value={`${formatNumber(seriesCount)} of ${formatNumber(seriesCap)}`}
           tone={seriesUsageTone(usageRatio)}
           footer={
             <span className="text-xs text-muted-foreground tabular-nums">
-              {seriesUsagePercent(usageRatio)}% of cap
+              {seriesUsagePercent(usageRatio)}% of the limit
             </span>
           }
         />
         <StatTile
-          label="Dropped series"
+          label="Series not stored"
           value={formatNumber(droppedSeries)}
           tone={droppedSeries > 0 ? "warn" : "default"}
           footer={
             droppedDatapoints > 0 ? (
               <span className="text-xs text-muted-foreground tabular-nums">
-                {countLabel({ count: droppedDatapoints, singular: "datapoint" })} dropped
+                {countLabel({ count: droppedDatapoints, singular: "data point" })} not stored
               </span>
             ) : undefined
           }
         />
         <StatTile
-          label="Dropped in transit"
-          hoverTitle="Datapoints dropped in transit from a satellite during a disconnect."
+          label="Lost on the way"
+          hoverTitle="Data points lost while a satellite was disconnected from Checkstack."
           value={formatNumber(droppedInTransit)}
           tone={droppedInTransit > 0 ? "warn" : "default"}
         />

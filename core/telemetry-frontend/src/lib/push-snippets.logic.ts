@@ -96,7 +96,7 @@ export function buildPushSnippets({
     ]);
     snippets.push({
       id: "otel-collector",
-      label: "OTel Collector",
+      label: "OpenTelemetry Collector",
       language: "yaml",
       description:
         "Add an otlphttp exporter and wire it into your pipeline(s).",
@@ -119,7 +119,7 @@ export function buildPushSnippets({
     const body = NATIVE_EXAMPLE_BODY[emitted[0]];
     snippets.push({
       id: "curl",
-      label: "curl (native)",
+      label: "curl",
       language: "bash",
       description: "Post directly to the native endpoint for a quick test.",
       code: [

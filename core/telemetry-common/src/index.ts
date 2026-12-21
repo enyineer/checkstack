@@ -11,6 +11,7 @@ export { telemetrySettingsPage } from "./settings";
 
 // Signal model (logs/metrics/traces) + normalized records
 export * from "./signal-model";
+export * from "./activity-rate";
 export * from "./records";
 
 // Source instance / source type schemas

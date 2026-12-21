@@ -21,6 +21,9 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../healthcheck-common"
+    },
+    {
       "path": "../maintenance-common"
     },
     {

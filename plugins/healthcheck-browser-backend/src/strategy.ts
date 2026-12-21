@@ -189,6 +189,12 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
       : { ready: false, reason: verdict.reason };
   }
 
+  /** The operator-facing explanation (images, env vars) for the start-up log. */
+  readinessDetail(): string | undefined {
+    const verdict = this.assess();
+    return verdict.available ? undefined : verdict.detail;
+  }
+
   protected async connect({
     config,
     signal,

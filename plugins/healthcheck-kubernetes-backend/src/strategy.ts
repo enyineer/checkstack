@@ -60,23 +60,27 @@ export const kubernetesConfigSchema = baseStrategyConfigSchema.extend({
         "in-cluster": {
           label: "Checkstack's own service account",
           description:
-            "Only works when an administrator has enabled it for this instance (CHECKSTACK_KUBERNETES_IN_CLUSTER).",
+            "Only works when an administrator has enabled it for this Checkstack instance.",
         },
       },
     })
     .default("kubeconfig"),
-  kubeconfig: secret({ id: "kubeconfig" })
+  kubeconfig: secret({
+    id: "kubeconfig",
+    "x-hidden-when": { authMode: ["in-cluster"] },
+    "x-multiline": true,
+  })
     .max(MAX_PEM_CHARS)
     .optional()
     .describe(
       "A kubeconfig with inline credentials (token or client certificate). Needs only get and list on the objects you check.",
     )
     .meta({ title: "Kubeconfig" }),
-  context: configString({})
+  context: configString({ "x-hidden-when": { authMode: ["in-cluster"] } })
     .max(MAX_IDENTIFIER_CHARS)
     .optional()
     .describe(
-      "Context to use from the kubeconfig. Leave empty for its current-context.",
+      "Which context of the kubeconfig to use. Leave empty to use the one the kubeconfig marks as current.",
     )
     .meta({ title: "Context" }),
 });

@@ -81,7 +81,7 @@ describe("deriveAnomalyTriageDrafts", () => {
     expect(titles).toEqual([
       "Success rate below normal",
       "Ratio unusual",
-      "custom.value above normal",
+      "Value above normal",
       "Response time drifting up",
     ]);
   });

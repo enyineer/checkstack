@@ -2,7 +2,7 @@ import type { StatusOrNeutral } from "@checkstack/common";
 import {
   Timeline,
   TimelineDot,
-  StatusBadge,
+  StatusGlyph,
   formatDateTime,
   cn,
   statusKindStyles,
@@ -55,10 +55,10 @@ export function ImportantEventsTimeline({
           <div className="rounded-lg border bg-card p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-foreground">{event.title}</span>
-              <StatusBadge
-                status={metricEventToKind({ type: event.type })}
-                label={label}
-              />
+              <span className="inline-flex items-center">
+                <StatusGlyph status={metricEventToKind({ type: event.type })} />
+                <span className="sr-only">{label}</span>
+              </span>
             </div>
             <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
               {formatDateTime(event.ts)}

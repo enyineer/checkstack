@@ -120,14 +120,16 @@ const AnomaliesPageContent: React.FC = () => {
       id: "detected",
       label: "Detected",
       count: counts
-        ? { problems: counts.active, total: counts.active + counts.suspicious }
+        ? counts.suspicious === 0
+          ? { problems: counts.active }
+          : { problems: counts.active, total: counts.active + counts.suspicious }
         : undefined,
     },
     ...(rulesQuery.allowed
       ? [
           {
             id: "rules",
-            label: "Rules",
+            label: "Settings",
             count: rulesData ? { total: rules.length } : undefined,
           },
         ]
@@ -145,7 +147,7 @@ const AnomaliesPageContent: React.FC = () => {
       {systemId && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">System</span>
-          <span className="font-mono">{systemName ?? "Unknown system"}</span>
+          <span className="font-medium">{systemName ?? "Unknown system"}</span>
           <Button
             variant="ghost"
             size="sm"

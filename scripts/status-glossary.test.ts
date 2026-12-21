@@ -4,7 +4,7 @@
  * - A system's or a check's CURRENT status (a state) uses `STATUS_WORD` from
  *   `@checkstack/common` (Up, Degraded, Down, Maintenance, No data, Paused).
  * - ONE RUN (an event) uses `RESULT_VERDICT_WORD` (Passed, Degraded, Failed,
- *   Transport failure, Rule error), on every page that lists or opens runs.
+ *   Could not complete, Rule error), on every page that lists or opens runs.
  *
  * "Healthy" next to one glyph and "Up" next to the same glyph on another
  * page read as two different states; one run read "Unhealthy" in the Runs

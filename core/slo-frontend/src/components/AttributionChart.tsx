@@ -1,5 +1,6 @@
 import React from "react";
 import { cn, usePerformance } from "@checkstack/ui";
+import { describeBudgetBalance, upstreamSystemLabel } from "./sloDisplay.logic";
 
 interface AttributionChartProps {
   attribution: Array<{
@@ -54,7 +55,7 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
               !isLowPower && "transition-all duration-500",
             )}
             style={{ width: `${selfPercent}%` }}
-            title={`Self: ${selfMinutes.toFixed(1)} min`}
+            title={`This system: ${selfMinutes.toFixed(1)} min`}
           />
         )}
         {upstreamPercent > 0 && (
@@ -74,7 +75,7 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
               !isLowPower && "transition-all duration-500",
             )}
             style={{ width: `${remainingPercent}%` }}
-            title={`Remaining: ${(totalBudgetMinutes - selfMinutes - upstreamMinutes).toFixed(1)} min`}
+            title={describeBudgetBalance({ remainingMinutes: totalBudgetMinutes - selfMinutes - upstreamMinutes })}
           />
         )}
       </div>
@@ -84,7 +85,7 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
         <div className="flex items-center gap-1.5">
           <div className="w-2.5 h-2.5 rounded-sm bg-destructive/80" />
           <span className="text-muted-foreground">
-            Self: {selfMinutes.toFixed(1)} min
+            This system: {selfMinutes.toFixed(1)} min
           </span>
         </div>
         {upstreamMinutes > 0 && (
@@ -98,9 +99,10 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
         <div className="flex items-center gap-1.5">
           <div className="w-2.5 h-2.5 rounded-sm bg-success/30" />
           <span className="text-muted-foreground">
-            Remaining:{" "}
-            {(totalBudgetMinutes - selfMinutes - upstreamMinutes).toFixed(1)}{" "}
-            min
+            {describeBudgetBalance({
+              remainingMinutes:
+                totalBudgetMinutes - selfMinutes - upstreamMinutes,
+            })}
           </span>
         </div>
       </div>
@@ -112,7 +114,7 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
             .filter((a) => a.sourceType === "upstream")
             .map((a) => (
               <div key={a.systemId ?? "unknown"} className="flex justify-between">
-                <span>↳ {a.systemName ?? "Unknown system"}</span>
+                <span>↳ {upstreamSystemLabel({ name: a.systemName })}</span>
                 <span>{a.minutes.toFixed(1)} min</span>
               </div>
             ))}

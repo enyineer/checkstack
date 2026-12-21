@@ -5,7 +5,6 @@ import {
   readyData,
   useApi,
   usePluginClient,
-  ExtensionSlot,
   useBreadcrumbLabel,
 } from "@checkstack/frontend-api";
 import {
@@ -13,7 +12,6 @@ import {
   healthCheckAccess,
   healthCheckResourceTypes,
   HealthCheckApi,
-  HealthCheckConfigDetailsSlot,
   DEFAULT_RETENTION_CONFIG,
   healthCheckTarget,
 } from "@checkstack/healthcheck-common";
@@ -399,17 +397,6 @@ const HealthCheckHistoryDetailPageContent = () => {
         </div>
       }
     >
-      {/* "Who can change this" — filled by auth-frontend; renders nothing when
-          the configuration is not team-scoped. */}
-      {configurationId && (
-        <div className="mb-4">
-          <ExtensionSlot
-            slot={HealthCheckConfigDetailsSlot}
-            context={{ configurationId }}
-          />
-        </div>
-      )}
-
       {/* Filter bar */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <DateRangeFilter
@@ -501,7 +488,7 @@ const HealthCheckHistoryDetailPageContent = () => {
             <EmptyState
               icon={<MousePointerClick className="h-10 w-10" />}
               title="Select a run"
-              description="Pick a run on the left to see its verdict, the rule that decided it, the response and its timing. Keys: j/k walk runs, x marks one to compare, d toggles the diff."
+              description="Pick a run on the left to see its verdict, the rule that decided it, the response and its timing. Keyboard: J and K move to the next or previous run, X marks a run to compare, D shows the differences."
             />
           ) : (
             <div

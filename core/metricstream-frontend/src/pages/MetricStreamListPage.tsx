@@ -191,7 +191,7 @@ export function MetricStreamListPage() {
     },
     {
       id: "dropped",
-      header: "Dropped",
+      header: "Not stored",
       desktopOnly: true,
       sortValue: (s) => summaryById.get(s.id)?.droppedSeriesCount ?? 0,
       cell: (s) =>
@@ -199,10 +199,10 @@ export function MetricStreamListPage() {
           summary.droppedSeriesCount > 0 ? (
             <StatusBadge
               status="degraded"
-              label={`${formatNumber(summary.droppedSeriesCount)} dropped`}
+              label={`${formatNumber(summary.droppedSeriesCount)} not stored`}
             />
           ) : (
-            <span className="text-sm text-muted-foreground">-</span>
+            <span className="text-sm text-muted-foreground">0</span>
           ),
         ),
     },
@@ -239,7 +239,7 @@ export function MetricStreamListPage() {
           description="Stream metrics into Checkstack over OTLP, native JSON or Prometheus scraping. We keep windowed aggregates per series and let you assert on them - like 'error rate over 1% for 5 minutes' or 'queue depth above 1000' - right alongside your other health checks."
           steps={[
             "Create a stream to get an ingest endpoint.",
-            "Mint a source token or add a scrape target and point your source at the stream.",
+            "Add a source, then point your monitoring tool at it or let Checkstack read it.",
             "Add a Metric Stream health check and assert on the metrics.",
           ]}
           actions={createButton}

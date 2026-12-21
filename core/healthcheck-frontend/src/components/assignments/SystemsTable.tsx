@@ -1,6 +1,6 @@
 import React from "react";
-import { Button, TableScroller, Toggle, cn } from "@checkstack/ui";
-import { Lock, Trash} from "lucide-react";
+import { Button, TableScroller, Toggle, cn, useIsMobile } from "@checkstack/ui";
+import { Lock, Trash } from "lucide-react";
 import { overrideLabel, type AssignmentRow, type SystemRowView } from "./staged-systems.logic";
 
 export interface SystemsTableProps {
@@ -61,11 +61,72 @@ export function SystemsTable({
   onChange,
   onRemove,
 }: SystemsTableProps): React.ReactElement {
+  const isMobile = useIsMobile();
   if (rows.length === 0) {
     return (
       <p className="rounded-md border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">
         No systems yet. A check runs only on the systems you add here.
       </p>
+    );
+  }
+  if (isMobile) {
+    // One card per system: the five table columns do not fit a phone.
+    return (
+      <ul className="space-y-2" aria-label="Systems this check runs on">
+        {rows.map(({ row, raw, unsaved, overrides }) => {
+          const reason = readOnlyReason(row.systemId);
+          return (
+            <li key={row.systemId} className="rounded-md border border-border bg-card p-3">
+              <div className="flex items-center gap-3">
+                <Toggle
+                  checked={row.enabled}
+                  disabled={reason !== undefined}
+                  aria-label={`Run on ${row.systemName}`}
+                  onCheckedChange={(enabled) => onChange({ ...raw, enabled })}
+                />
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left font-medium hover:underline"
+                  onClick={() => onOpen(row.systemId)}
+                >
+                  {reason !== undefined && <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={reason} />}
+                  <span className="min-w-0 break-words">{row.systemName}</span>
+                  {unsaved && (
+                    <span className="h-2 w-2 shrink-0 rounded-sm bg-foreground" role="img" aria-label="Unsaved" title="Unsaved" />
+                  )}
+                </button>
+                {reason === undefined && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0 text-destructive hover:text-destructive"
+                    aria-label={`Remove ${row.systemName}`}
+                    onClick={() => onRemove(row.systemId)}
+                  >
+                    <Trash className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                <dt className="text-muted-foreground">Environments</dt>
+                <dd>
+                  {describeEnvironments({
+                    row,
+                    systemEnvironmentIds: systemEnvironmentIds(row.systemId),
+                    environmentName,
+                  })}
+                </dd>
+                <dt className="text-muted-foreground">Locations</dt>
+                <dd>{describeLocations({ row, satelliteName })}</dd>
+                <dt className="text-muted-foreground">Settings</dt>
+                <dd className={overrides.length > 0 ? "text-foreground" : "text-muted-foreground"}>
+                  {overrideLabel(overrides)}
+                </dd>
+              </dl>
+            </li>
+          );
+        })}
+      </ul>
     );
   }
   return (

@@ -7,7 +7,7 @@ This walkthrough gets metrics flowing into a [metric stream](/checkstack/user-gu
 
 ## Push with a source token
 
-Push sources authenticate with a per-source token minted when you add the source. Open the stream's **Sources** tab, click **Add source**, pick **Push (OTLP / native)**, and create it. The `ckms_...` token is shown **once** on success - copy it immediately, along with the ready-to-paste snippets shown beside it. Send it as `Authorization: Bearer <token>`. If it leaks, rotate the token from the source's rotate action (the key icon on the row); disable or delete the source to revoke it.
+Push sources authenticate with a per-source token minted when you add the source. Open the stream's **Sources** tab, click **Add source**, pick **Send metrics (OpenTelemetry or JSON)**, and create it. The `ckms_...` token is shown **once** on success - copy it immediately, along with the ready-to-paste snippets shown beside it. Send it as `Authorization: Bearer <token>`. If it leaks, rotate the token from the source's rotate action (the key icon on the row); disable or delete the source to revoke it.
 
 ### OTLP
 

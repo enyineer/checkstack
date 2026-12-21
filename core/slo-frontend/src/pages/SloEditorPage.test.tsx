@@ -164,7 +164,7 @@ describe("SLO editor page", () => {
       apis: apis({ updated }),
     });
     expect(await view.findByRole("heading", { name: "Edit SLO", level: 1 })).toBeTruthy();
-    expect(view.getByText("The system's overall availability")).toBeTruthy();
+    expect(view.getByText("Overall availability")).toBeTruthy();
     expect(view.queryByRole("heading", { name: "Ownership" })).toBeNull();
     // Nothing changed yet.
     expect(view.getByRole("button", { name: "No changes" })).toBeTruthy();

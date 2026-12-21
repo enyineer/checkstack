@@ -34,11 +34,11 @@ import { withConfigMeta } from "./zod-config";
 export const onUnavailableSchema = field.enum(["degrade", "fail"], {
   label: "When a layer can't be enforced",
   description:
-    "What happens when this host cannot enforce the layer: degrade to the portable subset, or refuse to run.",
+    "What happens when this server cannot enforce a protection: run with the protections it can enforce, or refuse to run the script.",
   labels: {
     degrade: {
       label: "Degrade",
-      description: "Drop to the portable subset and surface the gap per run.",
+      description: "Run with the protections available and show the gap on each run.",
     },
     fail: { label: "Fail", description: "Refuse to run the script (the secure default)." },
   },
@@ -62,7 +62,7 @@ export const resourceLimitsSchema = z
         }),
         {
           label: "CPU time",
-          description: "Max CPU time (RLIMIT_CPU). Distinct from the wall-clock timeout.",
+          description: "The most processor time a script may use. This is separate from the time limit of the check.",
         },
       )
       .optional(),
@@ -70,8 +70,7 @@ export const resourceLimitsSchema = z
       .number({
         label: "Memory",
         description:
-          "Max address space (RLIMIT_AS). On the ESM runner also derives " +
-          "--smol / --max-old-space-size as the portable fallback.",
+          "The most memory a script may use.",
         unit: "bytes",
         integer: true,
       })
@@ -80,7 +79,7 @@ export const resourceLimitsSchema = z
     maxOpenFiles: field
       .number({
         label: "Max open files",
-        description: "Max open file descriptors (RLIMIT_NOFILE).",
+        description: "The most files a script may have open at the same time.",
         unit: "files",
         integer: true,
         max: 1_048_576,
@@ -90,7 +89,7 @@ export const resourceLimitsSchema = z
     maxProcesses: field
       .number({
         label: "Max processes",
-        description: "Max processes/threads for the run's UID (RLIMIT_NPROC). Fork-bomb guard.",
+        description: "The most programs a script may start at the same time. Stops a runaway script from flooding the server.",
         unit: "processes",
         integer: true,
         max: 65_536,
@@ -100,7 +99,7 @@ export const resourceLimitsSchema = z
     maxOutputBytes: field
       .number({
         label: "Max output",
-        description: "Hard cap on captured stdout+stderr; the runner truncates and flags overflow.",
+        description: "The most text a script may print. Longer output is cut off and marked as cut.",
         unit: "bytes",
         integer: true,
       })
@@ -109,7 +108,7 @@ export const resourceLimitsSchema = z
     maxFileSizeBytes: field
       .number({
         label: "Max file size",
-        description: "Max single-file write size (RLIMIT_FSIZE). Disk-filler guard.",
+        description: "The largest single file a script may write. Stops a script from filling the disk.",
         unit: "bytes",
         integer: true,
       })
@@ -126,18 +125,18 @@ export const filesystemPolicySchema = z
       .enum(["off", "scratch-only", "scratch-plus-ro"], {
         label: "Filesystem confinement",
         description:
-          "off = current behavior (full host FS). " +
-          "scratch-only = child sees only its per-run scratch dir (writable) + a minimal /usr,/bin,/lib read-only. " +
-          "scratch-plus-ro = scratch-only PLUS a read-only bind of resolutionRoot/node_modules for managed packages.",
+          "Which files a script can see. Choose Off to let it see the whole server. " +
+          "Choose Scratch only to give it its own temporary folder and nothing else. " +
+          "Choose Scratch and read-only packages to also let it use the installed script packages.",
         labels: {
-          off: { label: "Off", description: "Full host filesystem." },
+          off: { label: "Off", description: "The script sees the whole server." },
           "scratch-only": {
             label: "Scratch only",
-            description: "A per-run directory plus a minimal read-only base.",
+            description: "The script sees only its own temporary folder and the basic system files.",
           },
           "scratch-plus-ro": {
             label: "Scratch and read-only packages",
-            description: "Scratch only, plus the managed packages read-only.",
+            description: "The script also sees the installed packages, which it cannot change.",
           },
         },
       })
@@ -145,7 +144,7 @@ export const filesystemPolicySchema = z
     scratchBytes: field
       .number({
         label: "Scratch size",
-        description: "Optional tmpfs size cap for the scratch dir when the mechanism supports it.",
+        description: "The size limit of a script's temporary folder. Leave empty for no limit.",
         unit: "bytes",
         integer: true,
       })
@@ -162,11 +161,11 @@ export const networkPolicySchema = z
       .enum(["unrestricted", "deny", "allowlist"], {
         label: "Network egress",
         description:
-          "Which destinations scripts may reach: any, none (loopback only), or only the listed ones.",
+          "Which network addresses scripts may reach: any address, none (only the server itself), or only the ones you list.",
         labels: {
           unrestricted: { label: "Unrestricted", description: "Scripts reach any destination." },
-          deny: { label: "Deny", description: "No egress (loopback only)." },
-          allowlist: { label: "Allowlist", description: "Only the listed destinations." },
+          deny: { label: "Deny", description: "Scripts can only reach the server itself." },
+          allowlist: { label: "Allowlist", description: "Scripts can only reach the addresses you list." },
         },
       })
       .default("unrestricted"),
@@ -176,7 +175,7 @@ export const networkPolicySchema = z
       .max(500)
       .default([])
       .describe(
-        "IPv4/IPv6 addresses or CIDR blocks reachable when mode=allowlist.",
+        "IP addresses or ranges scripts may reach when the mode is Allowlist.",
       ),
     /**
      * Extra IPv4/IPv6 CIDRs that are always dropped when a network layer is
@@ -189,13 +188,13 @@ export const networkPolicySchema = z
       .max(500)
       .optional()
       .describe(
-        "Extra IPv4/IPv6 addresses or CIDR blocks that are always blocked, even under unrestricted or allowlist.",
+        "Extra IP addresses or ranges that are always blocked, even when scripts may otherwise reach any address.",
       ),
     denyLinkLocalAndMetadata: field
       .boolean({
         label: "Always block link-local and cloud metadata addresses",
         description:
-          "Always block 169.254.0.0/16, fc00::/7 link-local, and cloud metadata IPs, even under unrestricted, when a network layer is active.",
+          "Always block local network addresses and the addresses cloud providers use for instance metadata, even when scripts may reach any address.",
       })
       .default(true),
   })
@@ -209,12 +208,12 @@ export const privilegePolicySchema = z
       .enum(["inherit", "drop-to-uid"], {
         label: "Privilege",
         description:
-          "inherit = run as the host process UID (current). drop-to-uid = run as the configured low-priv UID/GID.",
+          "Which user a script runs as. Choose Inherit to run it as the same user as Checkstack. Choose Drop to a low-privilege user to run it as a user with fewer rights.",
         labels: {
-          inherit: { label: "Inherit", description: "Run as the host process UID." },
+          inherit: { label: "Inherit", description: "Run as the same user as Checkstack." },
           "drop-to-uid": {
-            label: "Drop to a low-privilege UID",
-            description: "Run as the dedicated low-privilege UID and GID.",
+            label: "Drop to a low-privilege user",
+            description: "Run as a dedicated user with fewer rights.",
           },
         },
       })

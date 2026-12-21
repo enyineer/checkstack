@@ -97,7 +97,7 @@ export const browserStrategyConfigSchema = baseStrategyConfigSchema
       .regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, "Use a language tag such as en-US or de-DE")
       .optional()
       .describe(
-        "Language of the browser, as a language tag such as de-DE. Pages that follow Accept-Language render in it.",
+        "Language the browser asks websites for, such as de-DE. Pages that follow the browser language render in it.",
       )
       .meta({ title: "Language" }),
     timezone: configString({})
@@ -121,7 +121,7 @@ export const browserStrategyConfigSchema = baseStrategyConfigSchema
     retryOnFailure: configBoolean({})
       .default(true)
       .describe(
-        "When the flow fails, run it once more in a fresh browser before reporting it. A run that only passes on the second try reports retriesUsed 1.",
+        "When the flow fails, run it once more in a fresh browser before reporting it. A run that only passes on the second try is marked as retried.",
       )
       .meta({ title: "Retry once before failing" }),
     screenshots: field
@@ -164,19 +164,19 @@ export const browserStrategyConfigSchema = baseStrategyConfigSchema
           .string()
           .min(1)
           .max(64)
-          .describe("CIDR range, e.g. 10.0.0.0/8 or fd00::/8"),
+          .describe("An IP range such as 10.0.0.0/8 or fd00::/8"),
       )
       .max(MAX_LIST_ENTRIES)
       .optional()
       .describe(
-        "Extra IP ranges (CIDR notation, e.g. 10.0.0.0/8) the browser must never connect to. Cloud metadata and link-local addresses are always blocked; these ranges are added on top. Enforced by the kernel for everything the page does, including redirects and WebSockets.",
+        "IP ranges such as 10.0.0.0/8 that the browser must never connect to. Cloud metadata and local network addresses are always blocked; these ranges are added on top. They apply to everything the page does, including redirects.",
       )
       .meta({ title: "Blocked IP ranges" }),
     proxyUrl: configString({ "x-templatable": true, "x-destination": true })
       .max(MAX_URL_CHARS)
       .optional()
       .describe(
-        "Send the browser's traffic through an HTTP proxy, e.g. http://proxy.internal:3128. The blocked ranges then apply to the proxy's address, and the proxy reaches the target.",
+        "Send the browser's traffic through an HTTP proxy, for example http://proxy.internal:3128. The blocked ranges then apply to the proxy's address, and the proxy reaches the target.",
       )
       .meta({ title: "Proxy URL" }),
     proxyUsername: configString({ "x-hidden-when": { proxyUrl: [""] } })

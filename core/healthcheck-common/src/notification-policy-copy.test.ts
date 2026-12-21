@@ -7,7 +7,7 @@ import { healthCheckSettingsPage } from "./settings";
 describe("notification default wording", () => {
   it("names the switch in plain words, the same in the schema and the settings index", () => {
     const meta = NotificationPolicySchema.shape.suppressDeEscalations.unwrap().meta();
-    expect(meta?.title).toBe("Do not notify when a system gets better but is not yet healthy");
+    expect(meta?.title).toBe("Stay quiet when a system improves but is not yet healthy");
     expect(String(meta?.description)).not.toMatch(/de-?escalation/i);
     const indexed = healthCheckSettingsPage.sections
       .flatMap((section) => section.fields ?? [])

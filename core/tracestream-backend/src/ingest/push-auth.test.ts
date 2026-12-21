@@ -82,7 +82,7 @@ describe("tracestreamPushSourceType", () => {
     // MUST match the literal telemetry migration 0002 promoted legacy tokens to.
     expect(TRACESTREAM_PUSH_SOURCE_TYPE_ID).toBe("tracestream.push");
     expect(tracestreamPushSourceType.id).toBe("push");
-    expect(tracestreamPushSourceType.label).toBe("Push (OTLP / native)");
+    expect(tracestreamPushSourceType.label).toBe("Send traces (OpenTelemetry)");
     expect(tracestreamPushSourceType.signals).toEqual(["traces"]);
     // Empty config: the token + binding are the instance's entire state.
     expect(tracestreamPushSourceType.config.schema.safeParse({}).success).toBe(true);

@@ -34,7 +34,7 @@ export const RESULT_VERDICT_WORD: Readonly<Record<ResultVerdict, string>> = {
   passed: "Passed",
   degraded: "Degraded",
   failed: "Failed",
-  transportFailure: "Transport failure",
+  transportFailure: "Could not complete",
   error: "Rule error",
 };
 

@@ -1,5 +1,4 @@
 import React from "react";
-import { Award } from "lucide-react";
 import { Badge, formatDate } from "@checkstack/ui";
 import {
   ACHIEVEMENT_META,
@@ -48,7 +47,6 @@ export const AchievementBadge: React.FC<AchievementBadgeProps> = ({
  */
 export const NoAchievements: React.FC = () => (
   <div className="flex items-center gap-2 text-sm text-muted-foreground">
-    <Award className="w-4 h-4" />
     <span>No achievements unlocked yet</span>
   </div>
 );

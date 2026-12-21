@@ -428,10 +428,17 @@ const HealthChecksPageContent = ({
   };
 
   const handleDelete = async (id: string) => {
+    const target = configurations.find((c) => c.id === id);
+    const systemCount = rollups?.get(id)?.systemCount;
+    const stopsOn =
+      systemCount === undefined
+        ? "every system it runs on"
+        : systemCount === 0
+          ? "no systems"
+          : `${systemCount} ${systemCount === 1 ? "system" : "systems"}`;
     const confirmed = await confirm({
-      title: "Delete health check",
-      description:
-        "Delete this health check and stop it on every system it runs on? This cannot be undone.",
+      title: target ? `Delete "${target.name}"?` : "Delete health check",
+      description: `It stops running on ${stopsOn}. Its past runs are deleted too. This cannot be undone.`,
       confirmLabel: "Delete",
       variant: "danger",
     });

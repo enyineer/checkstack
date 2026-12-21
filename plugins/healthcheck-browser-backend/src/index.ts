@@ -23,7 +23,7 @@ export default createBackendPlugin({
           logger.debug("Browser checks are available on this node");
         } else {
           // Said once at start-up; every browser run on this node repeats it.
-          logger.warn(readiness.reason);
+          logger.warn(`${readiness.reason} ${strategy.readinessDetail() ?? ""}`.trim());
         }
       },
     });

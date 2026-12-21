@@ -20,7 +20,15 @@ export function parseFieldPath(fieldPath: string): {
   const parts = fieldPath.split(".");
 
   if (parts[0] !== "collectors" || parts.length < 3) {
-    return { label: fieldPath, source: "", strategy: "" };
+    // Platform-measured top-level paths (`latencyMs`) and unknown shapes:
+    // never show the raw key, humanize its last segment instead.
+    const last = parts.at(-1) ?? fieldPath;
+    const known = PLATFORM_FIELD_LABELS[last];
+    return {
+      label: known ?? humanizeFieldName(last),
+      source: "",
+      strategy: "",
+    };
   }
 
   const strategyId = parts[1]; // e.g. "healthcheck-http"
@@ -36,6 +44,11 @@ export function parseFieldPath(fieldPath: string): {
     strategy: strategyId,
   };
 }
+
+/** Labels for the fields the platform itself measures (not collector fields). */
+const PLATFORM_FIELD_LABELS: Record<string, string> = {
+  latencyMs: "Response time",
+};
 
 /** Convert camelCase/snake_case field names to human-readable labels */
 function humanizeFieldName(name: string): string {

@@ -250,10 +250,12 @@ export function SignalsPage(): React.ReactElement {
             </Link>
           </Button>
         ) : (
-          <Button variant="secondary" disabled>
-            <ExternalLink className="mr-1.5 h-4 w-4" />
-            Open as query
-          </Button>
+          <span title="Narrow the view first, for example pick a metric or a trace">
+            <Button variant="secondary" disabled>
+              <ExternalLink className="mr-1.5 h-4 w-4" />
+              Open as query
+            </Button>
+          </span>
         )
       }
     >

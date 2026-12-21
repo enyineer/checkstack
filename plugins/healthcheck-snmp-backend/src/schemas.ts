@@ -75,11 +75,13 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
       labels: { "1": "SNMPv1", "2c": "SNMPv2c", "3": "SNMPv3" },
     })
     .default("2c"),
-  community: secret({ id: "community" })
+  // Fields that only apply to one SNMP version hide behind the version
+  // picker (`x-hidden-when`: hidden when ANY listed sibling value matches).
+  community: secret({ id: "community", "x-hidden-when": { version: ["3"] } })
     .max(MAX_CREDENTIAL_CHARS)
     .default("public")
     .describe("SNMP community string (v1 / v2c)"),
-  v3Username: configString({})
+  v3Username: configString({ "x-hidden-when": { version: ["1", "2c"] } })
     .max(MAX_IDENTIFIER_CHARS)
     .optional()
     .describe(
@@ -90,6 +92,7 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
     .enum(SNMP_SECURITY_LEVELS, {
       label: "Security level",
       description: "SNMPv3 security level",
+      hiddenWhen: { version: ["1", "2c"] },
       labels: {
         noAuthNoPriv: { label: "No authentication, no privacy", description: "User name only" },
         authNoPriv: { label: "Authentication, no privacy", description: "Signed, not encrypted" },
@@ -101,6 +104,7 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
     .enum(SNMP_AUTH_PROTOCOLS, {
       label: "Authentication protocol",
       description: "SNMPv3 authentication protocol",
+      hiddenWhen: { version: ["1", "2c"], v3SecurityLevel: ["noAuthNoPriv"] },
       labels: {
         md5: "MD5",
         sha: "SHA-1",
@@ -111,7 +115,10 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
       },
     })
     .optional(),
-  v3AuthKey: secret({ id: "v3AuthKey" })
+  v3AuthKey: secret({
+    id: "v3AuthKey",
+    "x-hidden-when": { version: ["1", "2c"], v3SecurityLevel: ["noAuthNoPriv"] },
+  })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
     .describe(
@@ -122,6 +129,10 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
     .enum(SNMP_PRIV_PROTOCOLS, {
       label: "Privacy protocol",
       description: "SNMPv3 privacy protocol",
+      hiddenWhen: {
+        version: ["1", "2c"],
+        v3SecurityLevel: ["noAuthNoPriv", "authNoPriv"],
+      },
       labels: {
         des: "DES",
         aes: "AES-128",
@@ -130,7 +141,13 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
       },
     })
     .optional(),
-  v3PrivKey: secret({ id: "v3PrivKey" })
+  v3PrivKey: secret({
+    id: "v3PrivKey",
+    "x-hidden-when": {
+      version: ["1", "2c"],
+      v3SecurityLevel: ["noAuthNoPriv", "authNoPriv"],
+    },
+  })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
     .describe(

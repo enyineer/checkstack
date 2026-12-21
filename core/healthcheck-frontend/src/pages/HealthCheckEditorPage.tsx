@@ -81,7 +81,7 @@ import {
 import { BookOpen, FlaskConical, Pause, Play, Plus, ShieldExclamationPoint, Unplug, Users } from "lucide-react";
 import type { AssertionItemInput } from "../components/rules/rule-tree.logic";
 import { HealthCheckApi } from "../api";
-import { HealthCheckEditorSectionSlot, type CollectorTestState } from "@checkstack/healthcheck-common";
+import { HealthCheckConfigDetailsSlot, HealthCheckEditorSectionSlot, type CollectorTestState } from "@checkstack/healthcheck-common";
 import { useCollectors } from "../hooks/useCollectors";
 import { useCollectorCustomView } from "../components/result-viewers/useCollectorCustomView";
 import { RuleEditor } from "../components/rules/RuleEditor";
@@ -1006,6 +1006,8 @@ const HealthCheckEditorPageContent = () => {
   }
 
   const typePicked = !!draft.strategyId;
+
+
   const isExpanded = (section: EditorSectionId) => expanded.includes(section) || (section === "what" && !typePicked);
   const setSectionExpanded = (section: EditorSectionId) => (open: boolean) =>
     setExpanded((current) => (open ? [...new Set([...current, section])] : current.filter((id) => id !== section)));
@@ -1062,6 +1064,19 @@ const HealthCheckEditorPageContent = () => {
   const showDocked = docked && typePicked && !codeFocused;
   const systemManagerOnly = mode === "edit" && !configAccessLoading && !configPlaneReader;
   const enabledSystemCount = rowViews.filter((view) => view.row.enabled).length;
+
+  // Warnings above the save button: a check nothing runs, or one that only
+  // tests the connection while its type offers things to look at.
+  const saveBarWarning = [
+    mode === "create" && enabledSystemCount === 0
+      ? "This check will not run until you assign a system."
+      : undefined,
+    typePicked && draft.collectors.length === 0 && availableCollectors.length > 0 && !collectorsLoading
+      ? "This check has no check items, so it only tests the connection."
+      : undefined,
+  ]
+    .filter((line): line is string => line !== undefined)
+    .join(" ");
   const footerReadOnly =
     mode === "create" && createBlocked && !configPlaneReader
       ? "You cannot create health checks."
@@ -1394,11 +1409,20 @@ const HealthCheckEditorPageContent = () => {
                     <div className="space-y-3">
                       <h3 className="text-sm font-semibold">Check items</h3>
                       {collectorsLoading && <p className="text-sm text-muted-foreground">Loading check items...</p>}
+                      {draft.collectors.length === 0 && !collectorsLoading && (
+                        <p className="rounded-md border border-dashed border-border bg-card px-3 py-2 text-sm text-muted-foreground" data-testid="hc-no-items">
+                          Nothing else is checked yet. Add what this check should look at, for example a DNS record or a
+                          value in the response.
+                        </p>
+                      )}
                       {draft.collectors.map((entry) => renderItem({ entry, part: "essential" }))}
                       {!checkReadOnly && strategy && (
-                        <Button variant="secondary" onClick={() => setAddItemOpen(true)}>
-                          <Plus className="mr-2 h-4 w-4" aria-hidden />
-                          Also check
+                        <Button
+                          variant={draft.collectors.length === 0 ? "primary" : "secondary"}
+                          onClick={() => setAddItemOpen(true)}
+                        >
+                          <Plus aria-hidden />
+                          {draft.collectors.length === 0 ? "Add check item" : "Add another check item"}
                         </Button>
                       )}
                     </div>
@@ -1545,10 +1569,19 @@ const HealthCheckEditorPageContent = () => {
                     <div className="space-y-2">
                       <h3 className="text-sm font-semibold">Ownership</h3>
                       {configurationId ? (
-                        <Button variant="secondary" onClick={() => setAccessOpen(true)}>
-                          <Users className="mr-2 h-4 w-4" aria-hidden />
-                          Manage access
-                        </Button>
+                        <>
+                          {/* "Who can change this": filled by auth-frontend, it
+                              lives with the ownership controls, not on the run
+                              history page. */}
+                          <ExtensionSlot
+                            slot={HealthCheckConfigDetailsSlot}
+                            context={{ configurationId }}
+                          />
+                          <Button variant="secondary" onClick={() => setAccessOpen(true)}>
+                            <Users aria-hidden />
+                            Manage access
+                          </Button>
+                        </>
                       ) : (
                         <TeamOwnershipPicker
                           value={ownerTeamId}
@@ -1574,9 +1607,7 @@ const HealthCheckEditorPageContent = () => {
                 mode={mode}
                 summary={summary}
                 {...(verdictLine ? { detail: verdictLine } : {})}
-                {...(mode === "create" && enabledSystemCount === 0
-                  ? { warning: "This check will not run until you assign a system." }
-                  : {})}
+                {...(saveBarWarning ? { warning: saveBarWarning } : {})}
                 createLabel={createSaveLabel({ systemCount: enabledSystemCount })}
                 issues={showAllIssues ? displayIssues : []}
                 dirty={dirty}

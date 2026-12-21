@@ -170,8 +170,7 @@ export function SourceInstanceList({
                       </span>
                     ) : (
                       <span className="text-xs text-muted-foreground tabular-nums">
-                        {health.timeLabel === "ran" ? "Ran" : "Updated"}{" "}
-                        {formatRelativeTime(health.timeAt)}
+                        Last activity {formatRelativeTime(health.timeAt)}
                       </span>
                     )}
                   </div>

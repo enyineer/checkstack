@@ -43,10 +43,10 @@ export type TracestreamPushConfig = z.infer<typeof TracestreamPushConfigSchema>;
 export const tracestreamPushSourceType =
   defineTelemetrySourceType<TracestreamPushConfig>({
     id: TRACESTREAM_PUSH_LOCAL_ID,
-    label: "Push (OTLP / native)",
+    label: "Send traces (OpenTelemetry)",
     description:
-      "Ship spans directly to a trace stream over OTLP/HTTP or the native " +
-      "JSON endpoint, authenticated with a per-instance bearer token.",
+      "Your tracing tool sends spans to Checkstack. You get an address and a " +
+      "token to put into its settings.",
     icon: "Waypoints",
     signals: ["traces"],
     config: new Versioned({ version: 1, schema: TracestreamPushConfigSchema }),

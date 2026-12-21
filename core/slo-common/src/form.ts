@@ -83,7 +83,7 @@ export const sloObjectiveFormSchema = z.object({
     .percent({
       label: "Target",
       description:
-        "Share of the window the system must be healthy. 99.9% allows about 43 minutes of downtime in 30 days.",
+        "Share of the window the system must be healthy.",
       placeholder: "99.9",
       section: "objective",
     }),

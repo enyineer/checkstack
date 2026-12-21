@@ -1,5 +1,5 @@
 import z from "zod";
-import { configNumber, MAX_TIMEOUT_MS } from "@checkstack/backend-api";
+import { field } from "@checkstack/common";
 
 /**
  * Base configuration schema that all strategy configs should extend.
@@ -14,18 +14,22 @@ import { configNumber, MAX_TIMEOUT_MS } from "@checkstack/backend-api";
  * ```
  */
 export const baseStrategyConfigSchema = z.object({
-  timeout: configNumber({})
-    .int()
-    .min(100)
-    .max(MAX_TIMEOUT_MS)
-    .default(30_000)
-    .describe(
-      "How long the whole check may take before it counts as failed, in milliseconds (100 to 600000, default 30000)",
-    )
-    // Titled by scope: a check item can carry its own, shorter timeout
-    // ("Request timeout", "Script timeout"), and two bare "Timeout" fields
-    // side by side read as a duplicate.
-    .meta({ title: "Check timeout" }),
+  // A friendly duration input (5s / 10s / 30s / 1m, a value and a unit): the
+  // bounds are shown once by the input itself, never as raw milliseconds.
+  // Titled by scope: a check item can carry its own, shorter timeout
+  // ("Request timeout", "Script timeout"), and two bare "Timeout" fields
+  // side by side read as a duplicate.
+  timeout: field
+    .duration({
+      label: "Check timeout",
+      description: "How long the whole check may take before it counts as failed.",
+      storedAs: "ms",
+      presets: ["5s", "10s", "30s", "1m"],
+      min: "100ms",
+      max: "10m",
+      integer: true,
+    })
+    .default(30_000),
 });
 
 /**

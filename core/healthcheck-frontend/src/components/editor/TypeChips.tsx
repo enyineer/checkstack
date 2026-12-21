@@ -99,6 +99,8 @@ export function TypeChips({ choices, selectedKey, onPick, disabled }: TypeChipsP
           );
         })}
       </div>
+      {/* What the picked type checks, in a line (hovering a chip shows the same). */}
+      {picked?.description && <p className="text-sm text-muted-foreground">{picked.description}</p>}
       {/* Quiet, outside the radio group: the featured types come first. */}
       <Button variant="link" size="sm" className="h-auto px-0" onClick={() => setMoreOpen(true)} disabled={disabled}>
         <LayoutGrid className="mr-1.5 h-4 w-4" aria-hidden />

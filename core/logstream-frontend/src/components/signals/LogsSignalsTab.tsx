@@ -29,7 +29,8 @@ import {
   type SignalsExplorerTabContext,
   type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
-import { SignalsScopeNotice } from "@checkstack/telemetry-frontend";
+import { NoStreamsState, SignalsScopeNotice } from "@checkstack/telemetry-frontend";
+import { countLabel } from "@checkstack/common";
 import { BellPlus, ScrollText } from "lucide-react";
 import { mergeOlderEvents } from "../../lib/explore-filters";
 import {
@@ -341,6 +342,11 @@ export function LogsSignalsTab({
     );
   }
 
+  // No stream in scope at all: one honest empty state, not "widen the range".
+  if (searchData && searchData.streams.length === 0) {
+    return <NoStreamsState kind="log" />;
+  }
+
   return (
     <div className="space-y-4">
       {searchData && <SignalsScopeNotice scope={searchData} />}
@@ -386,6 +392,39 @@ export function LogsSignalsTab({
             data={patternRows}
             columns={patternColumns}
             getRowId={(row) => row.pattern.id}
+            renderMobileCard={(row) => (
+              <div className="rounded-md border border-border bg-card p-3">
+                <button
+                  type="button"
+                  className="block w-full text-left"
+                  onClick={() => setFilters({ pattern: row.pattern.id })}
+                >
+                  <PatternTemplate template={row.pattern.template} />
+                </button>
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <StatusBadge
+                    status={logSeverityToKind({ band: row.pattern.band })}
+                    label={severityBandLabel(row.pattern.band)}
+                  />
+                  <span>
+                    {streamNames.get(row.pattern.streamId) ?? "Unknown stream"}
+                  </span>
+                  <span className="numeric">
+                    {countLabel({ count: row.pattern.totalCount, singular: "line" })}
+                  </span>
+                  {canCreateAlert && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setAlertPattern(row.pattern)}
+                    >
+                      <BellPlus className="h-4 w-4" />
+                      Alert
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
           />
         </section>
       )}

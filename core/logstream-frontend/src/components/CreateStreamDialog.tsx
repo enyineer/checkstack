@@ -61,7 +61,7 @@ export function CreateStreamDialog({
         onOpenChange(next);
       }}
       kind="log"
-      description="Receives your logs over OTLP, native JSON or syslog. Mint a source token after creating it to start shipping."
+      description="Collects logs from your apps and servers. After you create it, add a source to start sending logs."
       form={logStreamCreateForm}
       idPrefix="logstream-create"
       allowGlobal={allowGlobal}
