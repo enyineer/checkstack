@@ -103,30 +103,35 @@ function SeverityBadge({ severity }: { severity: AnnouncementSeverity }) {
   );
 }
 
+/** An icon with its caption beside it, so no column is icon-only. */
+function IconWithLabel({
+  icon: Icon,
+  label,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
+      <Icon className="h-4 w-4" />
+      {label}
+    </span>
+  );
+}
+
+const DISPLAY_MODE_ICONS = {
+  banner: Monitor,
+  dashboard: LayoutDashboard,
+  both: Columns,
+} as const;
+
+const VISIBILITY_ICONS = {
+  all: Eye,
+  authenticated: EyeOff,
+} as const;
+
 function DisplayModeIcon({ mode }: { mode: AnnouncementDisplayMode }) {
-  switch (mode) {
-    case "banner": {
-      return (
-        <span title={DISPLAY_MODE_LABELS.banner}>
-          <Monitor className="h-4 w-4 text-muted-foreground" />
-        </span>
-      );
-    }
-    case "dashboard": {
-      return (
-        <span title={DISPLAY_MODE_LABELS.dashboard}>
-          <LayoutDashboard className="h-4 w-4 text-muted-foreground" />
-        </span>
-      );
-    }
-    case "both": {
-      return (
-        <span title={DISPLAY_MODE_LABELS.both}>
-          <Columns className="h-4 w-4 text-muted-foreground" />
-        </span>
-      );
-    }
-  }
+  return <IconWithLabel icon={DISPLAY_MODE_ICONS[mode]} label={DISPLAY_MODE_LABELS[mode]} />;
 }
 
 function VisibilityIcon({
@@ -134,22 +139,7 @@ function VisibilityIcon({
 }: {
   visibility: AnnouncementVisibility;
 }) {
-  switch (visibility) {
-    case "all": {
-      return (
-        <span title={VISIBILITY_LABELS.all}>
-          <Eye className="h-4 w-4 text-muted-foreground" />
-        </span>
-      );
-    }
-    case "authenticated": {
-      return (
-        <span title={VISIBILITY_LABELS.authenticated}>
-          <EyeOff className="h-4 w-4 text-muted-foreground" />
-        </span>
-      );
-    }
-  }
+  return <IconWithLabel icon={VISIBILITY_ICONS[visibility]} label={VISIBILITY_LABELS[visibility]} />;
 }
 
 /**

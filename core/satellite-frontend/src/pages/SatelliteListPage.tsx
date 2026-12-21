@@ -38,6 +38,7 @@ import {
 import { Plus, Satellite, Trash, MapPin, KeyRound, Pencil } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
 import { CapabilityBadges } from "../components/CapabilityBadges";
+import { StrategyReadinessList } from "../components/StrategyReadinessList";
 import { FleetSummaryStrip } from "../components/FleetSummaryStrip";
 import { SatelliteMobileCard } from "../components/SatelliteMobileCard";
 import { CreateSatelliteDialog } from "../components/CreateSatelliteDialog";
@@ -173,7 +174,12 @@ const SatelliteListPageContent: React.FC = () => {
       header: "Capabilities",
       desktopOnly: true,
       searchValue: (sat) => sat.capabilities.join(" "),
-      cell: (sat) => <CapabilityBadges capabilities={sat.capabilities} />,
+      cell: (sat) => (
+        <div className="space-y-2">
+          <CapabilityBadges capabilities={sat.capabilities} />
+          <StrategyReadinessList strategyReadiness={sat.strategyReadiness} />
+        </div>
+      ),
     },
     {
       // Following is personal, so every reader gets it (not only managers).
@@ -249,7 +255,7 @@ const SatelliteListPageContent: React.FC = () => {
   return (
     <SettingsPageLayout
       title="Satellites"
-      description="Manage distributed satellite nodes for remote health check execution"
+      description="Run health checks from other networks and regions."
       loading={accessLoading}
       allowed={canRead}
       actions={
@@ -261,7 +267,7 @@ const SatelliteListPageContent: React.FC = () => {
       <SettingsSection
         id="satellites"
         title="Registered satellites"
-        description="Registered agents with their connection status, region, version and capabilities."
+        description="Each satellite with its status, region and version, and which checks it can run."
       >
         {satelliteList.length > 0 && (
           <div className="mb-4">
@@ -278,12 +284,12 @@ const SatelliteListPageContent: React.FC = () => {
             </div>}
             empty={<EmptyState
               icon={<Satellite className="size-10" />}
-              title="No satellites yet"
-              description="A satellite is a small Checkstack agent you run somewhere else - another region, another VPC, a customer site - that executes health checks and reports results back to this server. You only need them if you want checks to run from a vantage point this server can't reach itself."
+              title="Run checks from another network"
+              description="A satellite is a small Checkstack agent you install where this server cannot reach, such as another region or a customer site. It runs checks there and reports back."
               steps={[
-                "Add a satellite here to mint a registration token.",
-                "Deploy the satellite container or binary on the target machine using that token.",
-                "Once it's online, assign health checks to it on a per-check basis - TCP, HTTP, ping etc. all support satellite execution.",
+                "Add a satellite to get a setup key.",
+                "Start the satellite on the other machine with that key.",
+                "Choose which health checks run there.",
               ]}
               actions={canManage ? createAction : undefined}
               ownsCreateAction

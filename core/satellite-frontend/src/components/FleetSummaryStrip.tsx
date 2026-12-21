@@ -35,7 +35,7 @@ export const FleetSummaryStrip: React.FC<{
   const { total, online, offline } = computeFleetSummary(satellites);
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-3 gap-2 sm:gap-3">
       <StatTile value={total} caption="satellites" />
       <StatTile value={online} caption="online" status="up" />
       <StatTile

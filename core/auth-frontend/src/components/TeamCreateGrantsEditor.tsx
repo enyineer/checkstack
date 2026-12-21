@@ -118,7 +118,10 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
         <div className="space-y-3">
           {kindGroups.map((group) => (
             <div key={group.ownerId} className="space-y-1.5" role="group" aria-label={group.name}>
-              <p className="text-xs font-medium text-muted-foreground">{group.name}</p>
+              {/* A group holding one type would only repeat that type's own name. */}
+              {group.kinds.length > 1 && (
+                <p className="text-xs font-medium text-muted-foreground">{group.name}</p>
+              )}
               {group.kinds.map((kind) => {
                 const granted = grantedTypes.has(kind.resourceType);
                 const rowPending = pendingType === kind.resourceType;

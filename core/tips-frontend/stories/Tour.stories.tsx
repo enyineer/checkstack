@@ -175,7 +175,7 @@ export const PanelFirstSteps: Story = {
           },
           {
             id: "connect-channel",
-            title: "Connect a notification channel",
+            title: "Choose how you get alerts",
             text: "Link a channel such as email or chat so you hear about problems.",
             canOpen: true,
             hasAnchor: true,

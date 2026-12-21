@@ -289,19 +289,21 @@ export function MirrorsSection({
                     </SelectContent>
                   </Select>
                 </FormRow>
-                <FormRow label="Sent as">
-                  <SegmentedControl
-                    ariaLabel={`Credential type of rule ${index + 1}`}
-                    value={rule.credentialsScheme}
-                    onValueChange={(credentialsScheme) =>
-                      update(rule.id, { credentialsScheme })
-                    }
-                    options={[
-                      { value: "basic", label: "Basic" },
-                      { value: "bearer", label: "Bearer token" },
-                    ]}
-                  />
-                </FormRow>
+                {rule.credentialsSecretName !== undefined && (
+                  <FormRow label="Sent as">
+                    <SegmentedControl
+                      ariaLabel={`Credential type of rule ${index + 1}`}
+                      value={rule.credentialsScheme}
+                      onValueChange={(credentialsScheme) =>
+                        update(rule.id, { credentialsScheme })
+                      }
+                      options={[
+                        { value: "basic", label: "Basic" },
+                        { value: "bearer", label: "Bearer token" },
+                      ]}
+                    />
+                  </FormRow>
+                )}
               </FormGrid>
 
               <div className="space-y-2 border-t border-border pt-3">
@@ -368,7 +370,7 @@ export function MirrorsSection({
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-border bg-card py-3">
           <Button
             disabled={!dirty || anyInvalid || saving}
             onClick={() => void save()}

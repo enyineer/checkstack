@@ -18,7 +18,7 @@ export const localStorageAdapter = defineStorageAdapter({
     label: "Local folder",
     icon: "HardDrive",
     description:
-      "Keeps files in a folder on the host: the data volume of a single instance, or a shared mount (NFS, a ReadWriteMany volume) for several.",
+      "Keeps files in a folder on the host: the data volume of a single instance, or a shared network folder for several.",
     sizeClasses: ["small", "large"],
     capabilities: {
       maxObjectBytes: null,

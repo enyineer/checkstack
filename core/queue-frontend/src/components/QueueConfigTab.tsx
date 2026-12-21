@@ -111,7 +111,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           )}
 
           <PluginConfigForm
-            label="Queue plugin"
+            label="Queue type"
             plugins={plugins}
             selectedPluginId={selectedPluginId}
             onPluginChange={(value) =>
@@ -170,9 +170,6 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
                   usage
                 </li>
               </ul>
-              <p className="text-xs text-muted-foreground mt-2">
-                Formula: throughput ≈ concurrency / avg_job_duration
-              </p>
             </div>
 
             <div className="space-y-2">
@@ -190,7 +187,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
                   don&apos;t increase concurrency
                 </li>
                 <li>
-                  <strong>DB connection errors</strong>: Reduce concurrency or
+                  <strong>Database connection errors</strong>: Reduce concurrency or
                   increase pool
                 </li>
                 <li>

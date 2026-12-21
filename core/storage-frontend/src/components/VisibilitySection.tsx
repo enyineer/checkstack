@@ -46,8 +46,8 @@ export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
                   <ul className="mt-2 list-disc pl-5">
                     {summary.blind.map((pod) => (
                       <li key={pod.podId}>
-                        <IdText value={pod.podId} />
-                        {pod.thisPod ? " (this instance)" : ""} cannot see{" "}
+                        {pod.thisPod ? "This server" : <IdText value={pod.podId} />}{" "}
+                        cannot see{" "}
                         {pod.missing.join(", ")}
                       </li>
                     ))}
@@ -72,16 +72,19 @@ export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
                 key={pod.podId}
                 className="flex items-center gap-1.5 rounded border border-border bg-surface-inset px-2 py-1"
               >
-                <IdText value={pod.podId} />
-                {pod.thisPod && <Badge variant="outline">this instance</Badge>}
+                {pod.thisPod ? (
+                  <span className="font-medium">This server</span>
+                ) : (
+                  <IdText value={pod.podId} />
+                )}
                 <Badge
                   variant={
                     pod.missingPodIds.length === 0 ? "outline" : "destructive"
                   }
                 >
                   {pod.missingPodIds.length === 0
-                    ? "sees all"
-                    : `misses ${pod.missingPodIds.length}`}
+                    ? "Reaches every server"
+                    : `Cannot reach ${pod.missingPodIds.length}`}
                 </Badge>
               </li>
             ))}

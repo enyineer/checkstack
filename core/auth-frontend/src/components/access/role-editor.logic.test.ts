@@ -93,7 +93,8 @@ describe("roleEditorSummary", () => {
     };
     expect(roleCapabilityCounts({ state, catalog: TEST_CATALOG })).toEqual({ held: 4, adminLevel: 1 });
     expect(roleEditorSummary({ mode: "create", state, catalog: TEST_CATALOG })).toEqual([
-      'Creates "Incident lead" with 4 capabilities, 1 of them admin-level. You review the change before it is written.',
+      'Creates "Incident lead" with 4 capabilities, 1 of them admin-level.',
+      "You review the change before it is written.",
       "Based on Responder.",
       "Keeps 1 extra access rule.",
     ]);

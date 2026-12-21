@@ -136,11 +136,13 @@ export function roleEditorSummary({
   catalog: CapabilityCatalog;
 }): string[] {
   const { held, adminLevel } = roleCapabilityCounts({ state, catalog });
-  const name = state.name.trim() || "the role";
+  const trimmedName = state.name.trim();
   const capabilities = plural({ count: held, word: "capability", pluralWord: "capabilities" });
-  const verb = mode === "edit" ? `Saves "${name}"` : `Creates "${name}"`;
+  const target = trimmedName === "" ? "this role" : `"${trimmedName}"`;
+  const verb = mode === "edit" ? `Saves ${target}` : `Creates ${target}`;
   const lines = [
-    `${verb} with ${capabilities}${adminLevel > 0 ? `, ${adminLevel} of them admin-level` : ""}. You review the change before it is written.`,
+    `${verb} with ${capabilities}${adminLevel > 0 ? `, ${adminLevel} of them admin-level` : ""}.`,
+    "You review the change before it is written.",
     state.basePreset === "none"
       ? "Starts with no capabilities."
       : `Based on ${PRESET_LABEL[state.basePreset]}.`,

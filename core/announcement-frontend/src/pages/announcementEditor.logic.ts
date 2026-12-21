@@ -56,7 +56,7 @@ export const ANNOUNCEMENT_MESSAGE_MAX = 5000;
 
 const LOCAL_FORMAT = "yyyy-MM-dd'T'HH:mm";
 
-function toLocalInput(value: Date | undefined): string {
+export function toLocalInput(value: Date | undefined): string {
   return value ? format(new Date(value), LOCAL_FORMAT) : "";
 }
 

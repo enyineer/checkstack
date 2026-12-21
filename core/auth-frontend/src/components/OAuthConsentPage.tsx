@@ -18,9 +18,6 @@ import {
 import {
   Button,
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   CardFooter,
   Alert,
@@ -33,6 +30,7 @@ import {
   IdText,
   Label,
 } from "@checkstack/ui";
+import { AuthCardHeader } from "./AuthCardHeader";
 
 /**
  * OAuth 2.1 consent screen for the AI platform's Authorization Server.
@@ -161,16 +159,11 @@ export const OAuthConsentPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
-          <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
-              <AlertCircle className="h-6 w-6 text-destructive" />
-            </div>
-            <CardTitle as="h1" className="text-2xl font-bold">Invalid request</CardTitle>
-            <CardDescription>
-              This authorization request is missing required parameters. Start
-              the connection again from your client application.
-            </CardDescription>
-          </CardHeader>
+          <AuthCardHeader
+            icon={<AlertCircle className="h-5 w-5 text-destructive" />}
+            title="Invalid request"
+            description="This authorization request is missing required parameters. Start the connection again from your client application."
+          />
         </Card>
       </div>
     );
@@ -179,23 +172,23 @@ export const OAuthConsentPage = () => {
   return (
     <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1 text-center">
-          <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
-            <ShieldCheck className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle as="h1" className="text-2xl font-bold">Authorize access</CardTitle>
-          <CardDescription>
-            <span className="font-medium text-foreground">
-              {clientName ?? "An unnamed application"}
-            </span>{" "}
-            is requesting access to your Checkstack account.
-            {clientName && (
-              <span className="block pt-1 text-xs">
-                App ID: <IdText value={clientId} />
-              </span>
-            )}
-          </CardDescription>
-        </CardHeader>
+        <AuthCardHeader
+          icon={<ShieldCheck className="h-5 w-5 text-primary" />}
+          title="Authorize access"
+          description={
+            <>
+              <span className="font-medium text-foreground">
+                {clientName ?? "An unnamed application"}
+              </span>{" "}
+              is requesting access to your Checkstack account.
+              {clientName && (
+                <span className="block pt-1 text-xs">
+                  App ID: <IdText value={clientId} />
+                </span>
+              )}
+            </>
+          }
+        />
         <CardContent className="space-y-4">
           {error && (
             <Alert variant="error">

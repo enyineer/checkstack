@@ -18,6 +18,7 @@ import {
   StatusPill,
   useConfirm,
   DateTimeText,
+  EmptyState,
   formatDateTime,
   LoadingSpinner,
   QueryBoundary,
@@ -279,9 +280,11 @@ export const LinkRequestsTab: React.FC = () => {
             searchPlaceholder="Search requests..."
             defaultSort={{ columnId: "status", direction: "desc" }}
             emptyState={
-              <p className="text-sm text-muted-foreground">
-                {`No ${status} link requests.`}
-              </p>
+              <EmptyState
+                footprint="inline"
+                title={`No ${status} link requests`}
+                description="Requests appear here when someone asks to link a sign-in method to an existing account."
+              />
             }
             noResultsState={
               <p className="text-muted-foreground">
@@ -308,9 +311,11 @@ export const LinkRequestsTab: React.FC = () => {
             }
             isEmpty={(audit) => audit.events.length === 0}
             empty={
-              <p className="text-sm text-muted-foreground">
-                No identity changes recorded yet.
-              </p>
+              <EmptyState
+                footprint="inline"
+                title="No identity changes yet"
+                description="Sign-in links, role changes and similar events are listed here."
+              />
             }
           >
             {(audit) => (

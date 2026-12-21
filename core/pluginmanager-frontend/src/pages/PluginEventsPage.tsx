@@ -130,7 +130,7 @@ const PluginEventsPageContent: React.FC = () => {
       <SettingsSection
         id="events"
         title="Lifecycle events"
-        description="Phase, status and any error message for each plugin lifecycle step."
+        description="Installs, removals and load errors, newest first."
       >
       <QueryBoundary
         query={eventsRead}

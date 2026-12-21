@@ -14,14 +14,12 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
-  CardHeader,
-  CardTitle,
   QueryErrorState,
 } from "@checkstack/ui";
 import { authApiRef } from "../api";
 import { notMeOutcomeText } from "./link-by-code.logic";
+import { AuthCardHeader } from "./AuthCardHeader";
 
 /**
  * "This wasn't me": a link code message links here. The owner of the existing
@@ -112,13 +110,11 @@ export const LinkRequestNotMePage: React.FC = () => {
   return (
     <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
-        <CardHeader className="flex flex-col space-y-1 items-center">
-          <ShieldExclamationPoint className="h-6 w-6 text-warning" />
-          <CardTitle as="h1">This wasn't me</CardTitle>
-          <CardDescription>
-            Block a sign-in that tried to connect to your account
-          </CardDescription>
-        </CardHeader>
+        <AuthCardHeader
+          icon={<ShieldExclamationPoint className="h-5 w-5 text-warning" />}
+          title="This wasn't me"
+          description="Block a sign-in that tried to connect to your account"
+        />
         <CardContent>{body()}</CardContent>
         <CardFooter className="flex gap-2 justify-center">
           {!signedIn && !sessionLoading && (

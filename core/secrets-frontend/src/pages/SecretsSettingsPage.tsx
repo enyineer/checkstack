@@ -283,7 +283,7 @@ const SettingsContent: React.FC = () => {
                   title={writable ? "No secrets yet" : "No secrets indexed yet"}
                   description={
                     writable
-                      ? "Store passwords and API keys once, then pick them in health checks, automations and integrations."
+                      ? "Store passwords and API keys once, then pick them in health checks, automations and integrations. Values are never shown again."
                       : "Secrets kept in the external store show up here once something uses them."
                   }
                   actions={

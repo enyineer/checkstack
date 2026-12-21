@@ -99,7 +99,8 @@ export interface AuthErrorView {
  */
 export interface AuthErrorChrome {
   heading: string;
-  description: string;
+  /** Only when it adds something the alert below does not already say. */
+  description?: string;
   alertVariant: "error" | "info";
 }
 
@@ -111,13 +112,11 @@ export function authErrorChrome({
   if (view.linkPending) {
     return {
       heading: "Almost there",
-      description: "Your sign-in worked and is waiting for approval",
       alertVariant: "info",
     };
   }
   return {
-    heading: "Authentication error",
-    description: "We encountered a problem during sign-in",
+    heading: "Sign-in failed",
     alertVariant: "error",
   };
 }

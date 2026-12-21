@@ -14,9 +14,6 @@ import {
   Input,
   Label,
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   CardFooter,
   Alert,
@@ -29,6 +26,7 @@ import {
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { PasswordField } from "./PasswordField";
+import { AuthCardHeader } from "./AuthCardHeader";
 
 export const OnboardingPage = () => {
   const navigate = useNavigate();
@@ -160,17 +158,11 @@ export const OnboardingPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
-          <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
-              <CheckCircle className="h-6 w-6 text-primary" />
-            </div>
-            <CardTitle as="h1" className="text-2xl font-bold">
-              Setup Complete!
-            </CardTitle>
-            <CardDescription>
-              Your admin account has been created. Redirecting to dashboard...
-            </CardDescription>
-          </CardHeader>
+          <AuthCardHeader
+            icon={<CheckCircle className="h-5 w-5 text-primary" />}
+            title="Setup complete"
+            description="Your admin account has been created. Redirecting to the dashboard..."
+          />
         </Card>
       </div>
     );
@@ -179,14 +171,10 @@ export const OnboardingPage = () => {
   return (
     <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1 text-center">
-          <CardTitle as="h1" className="text-2xl font-bold">
-            Welcome to Checkstack
-          </CardTitle>
-          <CardDescription>
-            Create your administrator account to get started
-          </CardDescription>
-        </CardHeader>
+        <AuthCardHeader
+          title="Welcome to Checkstack"
+          description="Create your administrator account to get started"
+        />
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
             {error && (

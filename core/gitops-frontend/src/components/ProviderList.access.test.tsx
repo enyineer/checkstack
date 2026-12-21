@@ -123,12 +123,12 @@ describe("ProviderList: no false all-clear", () => {
       },
     });
     expect(await view.findByText("Could not load providers")).toBeTruthy();
-    expect(view.queryByText("No providers configured")).toBeNull();
+    expect(view.queryByText("Manage Checkstack from a Git repository")).toBeNull();
   });
 
   it("shows the empty state only for a ready empty list", async () => {
     const view = await renderList({ rules: [READ], listProviders: async () => [] });
-    expect(await view.findByText("No providers configured")).toBeTruthy();
+    expect(await view.findByText("Manage Checkstack from a Git repository")).toBeTruthy();
   });
 
   it("never calls the read and shows no empty state for a caller without the rule", async () => {
@@ -140,7 +140,7 @@ describe("ProviderList: no false all-clear", () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(view.calls.filter((call) => call.procedure === "listProviders")).toEqual([]);
-    expect(view.queryByText("No providers configured")).toBeNull();
+    expect(view.queryByText("Manage Checkstack from a Git repository")).toBeNull();
     expect(view.queryByText("Could not load providers")).toBeNull();
   });
 });

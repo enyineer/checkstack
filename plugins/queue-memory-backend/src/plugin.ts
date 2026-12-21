@@ -28,14 +28,16 @@ const configSchema = z.object({
    * Multiplier for all delays (retry backoff, startDelay).
    * Default is 1 (normal). Set to 0.01 in tests for 100x faster delays.
    */
-  delayMultiplier: z
-    .number()
-    .min(0)
-    .max(1)
-    .default(1)
-    .describe(
-      "Scales every retry and start delay. Leave at 1 unless you are running tests.",
-    ),
+  delayMultiplier: field
+    .number({
+      label: "Delay scale",
+      description:
+        "Shortens every retry and start delay. Leave it at 1 unless you are running tests.",
+      min: 0,
+      max: 1,
+      advanced: true,
+    })
+    .default(1),
   /**
    * Interval in milliseconds for the heartbeat that checks for ready jobs.
    * This ensures jobs are processed even if setTimeout fails (e.g., after system sleep).

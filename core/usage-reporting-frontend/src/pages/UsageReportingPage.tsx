@@ -115,7 +115,7 @@ function LevelSection({
           <Badge variant="outline">{describeLevel({ level: status.level })}</Badge>
           <span className="text-muted-foreground">
             {fixedByEnvironment
-              ? "set by the environment"
+              ? "set by your server administrator"
               : status.needsDecision
                 ? "not decided yet"
                 : "set by an administrator"}
@@ -125,10 +125,12 @@ function LevelSection({
         {fixedByEnvironment ? (
           <Alert variant="info">
             <AlertDescription>
-              This level is set by the environment variable
-              CHECKSTACK_USAGE_REPORTING (or DO_NOT_TRACK=1, which turns
-              reporting off) and cannot be changed here. Remove the variable to
-              choose in this page.
+              Your server administrator set this level, so it cannot be changed
+              here.
+              <span className="mt-1 block text-xs text-muted-foreground">
+                It comes from the CHECKSTACK_USAGE_REPORTING or DO_NOT_TRACK
+                setting of the server. Remove that setting to choose here.
+              </span>
             </AlertDescription>
           </Alert>
         ) : (
@@ -171,8 +173,10 @@ function NextReportSection({
     >
       {status.level === "off" ? (
         <p className="text-sm text-muted-foreground">
-          Reporting is off, so nothing is collected or sent. Pick a level above
-          to preview what it would send.
+          Reporting is off, so nothing is collected or sent.
+          {status.source === "environment"
+            ? ""
+            : " Pick a level above to preview what it would send."}
         </p>
       ) : (
         <ReportPreview level={undefined} />

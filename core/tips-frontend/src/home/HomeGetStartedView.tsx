@@ -23,7 +23,9 @@ export const HomeGetStartedView: React.FC<{
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   onDismiss: () => void;
-}> = ({ view, collapsed, onCollapsedChange, onDismiss }) => {
+  /** Opens the full tour (the welcome card steps aside while this shows). */
+  onTakeTour?: () => void;
+}> = ({ view, collapsed, onCollapsedChange, onDismiss, onTakeTour }) => {
   return (
     <SectionCard
       title={GET_STARTED_TITLE}
@@ -34,6 +36,11 @@ export const HomeGetStartedView: React.FC<{
       summary={view.total > 0 ? view.progress : ASK_ADMIN_TEXT}
       meta={view.total > 0 ? view.progress : undefined}
       action={<SectionCardAction onClick={onDismiss}>Not now</SectionCardAction>}
+      footer={
+        onTakeTour ? (
+          <SectionCardAction onClick={onTakeTour}>Take the tour</SectionCardAction>
+        ) : undefined
+      }
     >
       <SectionCardList>
         {view.steps.map((step) => (

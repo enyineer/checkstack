@@ -275,14 +275,14 @@ function OverviewView({
                     </span>
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {plugin.externalEndpointCount}/{plugin.endpointCount}
+                    {plugin.externalEndpointCount} of {plugin.endpointCount} open to keys
                   </span>
                 </button>
               </li>
             ))}
           </ul>
           <p className="mt-2 text-xs text-muted-foreground">
-            Counts: endpoints an application key can call / all endpoints.
+            Open to keys means an application key can call the endpoint. The total above counts every endpoint, including those only signed-in users can call.
           </p>
         </CardContent>
       </Card>
@@ -389,7 +389,7 @@ export function ApiDocsPage() {
             ariaLabel="API reference view"
             options={[
               { value: "overview", label: "Overview" },
-              { value: "endpoints", label: `Endpoints (${filtered.length})` },
+              { value: "endpoints", label: "Endpoints" },
             ]}
             value={view}
             onValueChange={(next) => setView(next)}

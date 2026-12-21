@@ -92,7 +92,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
           </div>
         )}
 
-        <div className="max-h-72 divide-y overflow-y-auto rounded-lg border border-border bg-card">
+        <div className="divide-y rounded-lg border border-border bg-card">
           {members.length === 0 ? (
             <p className="py-4 text-center text-muted-foreground">
               No members yet
@@ -103,11 +103,11 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
               return (
                 <div
                   key={member.id}
-                  className="flex items-center justify-between p-3"
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-3"
                 >
-                  <div>
-                    <div className="font-medium">{member.name}</div>
-                    <div className="text-sm text-muted-foreground">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{member.name}</div>
+                    <div className="truncate text-sm text-muted-foreground">
                       {member.email}
                     </div>
                   </div>
@@ -138,10 +138,11 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
                           }
                         >
                           <Crown
-                            className={`h-4 w-4 ${
+                            className={`mr-1.5 h-4 w-4 ${
                               isManager ? "text-warning" : ""
                             }`}
                           />
+                          {isManager ? "Remove manager" : "Make manager"}
                         </Button>
                         <Button
                           variant="ghost"
@@ -152,7 +153,8 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
                           title="Remove from team"
                           aria-label={`Remove ${member.name} from team`}
                         >
-                          <UserMinus className="h-4 w-4" />
+                          <UserMinus className="mr-1.5 h-4 w-4" />
+                          Remove
                         </Button>
                       </>
                     )}

@@ -8,9 +8,6 @@ import {
   Button,
   Label,
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   CardFooter,
   Alert,
@@ -22,6 +19,7 @@ import {
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { PasswordField } from "./PasswordField";
+import { AuthCardHeader } from "./AuthCardHeader";
 
 export const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
@@ -113,19 +111,15 @@ export const ResetPasswordPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
-          <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
-              <AlertCircle className="h-6 w-6 text-destructive" />
-            </div>
-            <CardTitle as="h1" className="text-2xl font-bold">
-              {isExpired ? "Link expired" : "Invalid link"}
-            </CardTitle>
-            <CardDescription>
-              {isExpired
+          <AuthCardHeader
+            icon={<AlertCircle className="h-5 w-5 text-destructive" />}
+            title={isExpired ? "Link expired" : "Invalid link"}
+            description={
+              isExpired
                 ? "This password reset link has expired. Please request a new one."
-                : "This password reset link is invalid. Please request a new one."}
-            </CardDescription>
-          </CardHeader>
+                : "This password reset link is invalid. Please request a new one."
+            }
+          />
           <CardFooter className="flex flex-col gap-4">
             <Button
               variant="primary"
@@ -164,18 +158,11 @@ export const ResetPasswordPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
-          <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
-              <CheckCircle className="h-6 w-6 text-primary" />
-            </div>
-            <CardTitle as="h1" className="text-2xl font-bold">
-              Password reset
-            </CardTitle>
-            <CardDescription>
-              Your password has been reset. You can now log in with your new
-              password.
-            </CardDescription>
-          </CardHeader>
+          <AuthCardHeader
+            icon={<CheckCircle className="h-5 w-5 text-primary" />}
+            title="Password reset"
+            description="Your password has been reset. You can now log in with your new password."
+          />
           <CardFooter>
             <Button
               className="w-full"
@@ -192,10 +179,10 @@ export const ResetPasswordPage = () => {
   return (
     <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <CardTitle as="h1" className="text-2xl font-bold">Reset password</CardTitle>
-          <CardDescription>Enter your new password below.</CardDescription>
-        </CardHeader>
+        <AuthCardHeader
+          title="Reset password"
+          description="Enter your new password below."
+        />
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
             {error && (
