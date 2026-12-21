@@ -1,3 +1,4 @@
+import { unknownDefinitionLabel } from "@checkstack/frontend-api";
 import type { StatusKind } from "@checkstack/common";
 import type { BackendConfigDto, SecretsBackendInfo } from "@checkstack/secrets-common";
 
@@ -14,7 +15,10 @@ export const backendLabel = ({
 }: {
   config: BackendConfigDto | undefined;
   backendId: string;
-}): string => config?.backends.find((backend) => backend.id === backendId)?.label ?? backendId;
+}): string =>
+  config?.backends.find((backend) => backend.id === backendId)?.label ??
+  // A removed backend plugin: never its raw id.
+  unknownDefinitionLabel({ noun: "storage backend" });
 
 /**
  * Classify the active-backend connection posture into the status model so the

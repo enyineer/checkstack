@@ -70,10 +70,12 @@ describe("createPublicHostRegistry", () => {
     const reg = createPublicHostRegistry();
     reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({
       id: "status",
+      label: "Test resolver",
       resolve: async ({ host: h }) => (h === "status.acme.com" ? match("acme") : null),
     });
     reg.extensionPoint({ plugin: { pluginId: "other-surface" } as never }).register({
       id: "other",
+      label: "Test resolver",
       resolve: async ({ host: h }) => (h === "other.acme.com" ? match("other") : null),
     });
     expect(await reg.resolve("status.acme.com")).toEqual(owned("acme"));
@@ -85,9 +87,9 @@ describe("createPublicHostRegistry", () => {
   it("returns the first matching resolver's result", async () => {
     const reg = createPublicHostRegistry();
     reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register(
-      { id: "none", resolve: async () => null });
+      { id: "none", label: "Test resolver", resolve: async () => null });
     reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register(
-      { id: "acme", resolve: async ({ host: h }) => (h === "status.acme.com" ? match("acme") : null) },
+      { id: "acme", label: "Test resolver", resolve: async ({ host: h }) => (h === "status.acme.com" ? match("acme") : null) },
     );
     expect(await reg.resolve("status.acme.com")).toEqual(owned("acme"));
     expect(await reg.resolve("other.com")).toBeNull();
@@ -97,7 +99,7 @@ describe("createPublicHostRegistry", () => {
     let t = 1000;
     const resolve = mock(async () => match("acme"));
     const reg = createPublicHostRegistry({ ttlMs: 100, now: () => t });
-    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", resolve });
+    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", label: "Test resolver", resolve });
 
     await reg.resolve("status.acme.com");
     await reg.resolve("status.acme.com");
@@ -108,7 +110,7 @@ describe("createPublicHostRegistry", () => {
     let t = 1000;
     const resolve = mock(async () => null);
     const reg = createPublicHostRegistry({ ttlMs: 100, now: () => t });
-    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", resolve });
+    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", label: "Test resolver", resolve });
 
     await reg.resolve("evil.example.com");
     await reg.resolve("evil.example.com");
@@ -119,7 +121,7 @@ describe("createPublicHostRegistry", () => {
     let t = 1000;
     const resolve = mock(async () => match("acme"));
     const reg = createPublicHostRegistry({ ttlMs: 100, now: () => t });
-    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", resolve });
+    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", label: "Test resolver", resolve });
 
     await reg.resolve("status.acme.com");
     t += 150;
@@ -132,7 +134,7 @@ describe("createPublicHostRegistry", () => {
       () => new Promise<PublicHostResolution | null>((r) => setTimeout(() => r(match("acme")), 5)),
     );
     const reg = createPublicHostRegistry();
-    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", resolve });
+    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", label: "Test resolver", resolve });
 
     const [a, b] = await Promise.all([
       reg.resolve("status.acme.com"),
@@ -148,12 +150,13 @@ describe("createPublicHostRegistry", () => {
     reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register(
       {
         id: "boom",
+        label: "Test resolver",
         resolve: async () => {
           throw new Error("boom");
         },
       });
     reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register(
-      { id: "ok", resolve: async () => match("acme") });
+      { id: "ok", label: "Test resolver", resolve: async () => match("acme") });
     expect(await reg.resolve("status.acme.com")).toEqual(owned("acme"));
   });
 
@@ -162,7 +165,7 @@ describe("createPublicHostRegistry", () => {
       h === "a.com" ? match("a") : null,
     );
     const reg = createPublicHostRegistry({ ttlMs: 10_000, maxEntries: 2 });
-    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", resolve });
+    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", label: "Test resolver", resolve });
 
     await reg.resolve("a.com"); // oldest
     await reg.resolve("b.com");
@@ -176,7 +179,7 @@ describe("createPublicHostRegistry", () => {
     let t = 1000;
     const resolve = mock(async () => match("acme"));
     const reg = createPublicHostRegistry({ ttlMs: 10_000, now: () => t });
-    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", resolve });
+    reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({ id: "r", label: "Test resolver", resolve });
 
     await reg.resolve("status.acme.com");
     reg.invalidate("status.acme.com");
@@ -190,6 +193,7 @@ describe("public-host resolver ownership", () => {
     const reg = createPublicHostRegistry();
     reg.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register({
       id: "domains",
+      label: "Test resolver",
       resolve: async () => ({
         ...match("acme"),
         // A resolver cannot claim another plugin's id: the extra field is ignored.
@@ -202,14 +206,15 @@ describe("public-host resolver ownership", () => {
   it("throws on a duplicate id and lets the owner unregister, clearing cached misses", async () => {
     const reg = createPublicHostRegistry();
     const handle = reg.extensionPoint({ plugin: { pluginId: "status-page" } as never });
-    handle.register({ id: "domains", resolve: async () => null });
+    handle.register({ id: "domains", label: "Test resolver", resolve: async () => null });
     expect(() =>
-      handle.register({ id: "domains", resolve: async () => null }),
+      handle.register({ id: "domains", label: "Test resolver", resolve: async () => null }),
     ).toThrow(/status-page\.domains/);
 
     expect(await reg.resolve("status.acme.com")).toBeNull();
     handle.register({
       id: "late",
+      label: "Test resolver",
       resolve: async ({ host }) => (host === "status.acme.com" ? match("acme") : null),
     });
     // The new resolver is consulted despite the cached miss.

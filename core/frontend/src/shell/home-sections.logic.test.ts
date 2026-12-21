@@ -21,15 +21,16 @@ const principal = (overrides: Partial<GatePrincipal> = {}): GatePrincipal => ({
 const triage = {
   extensionId: "triage.home",
   id: "triage",
+  title: "Triage",
   order: 0,
   gate: { anyRule: [triageAccess.issues] },
 };
-const pinned = { extensionId: "dashboards.home", id: "pinned-dashboards", order: 100 };
+const pinned = { extensionId: "dashboards.home", id: "pinned-dashboards", title: "Test section", order: 100 };
 
 describe("homeSections", () => {
   it("stacks every allowed section by order, then id", () => {
     const sections = homeSections({
-      sections: [pinned, triage, { extensionId: "b", id: "b", order: 100 }],
+      sections: [pinned, triage, { extensionId: "b", id: "b", title: "Test section", order: 100 }],
       principal: principal({ accessRules: [triageAccess.issues.qualifiedId] }),
     });
     expect(sections.map((section) => section.id)).toEqual([
@@ -47,7 +48,7 @@ describe("homeSections", () => {
   it("evaluates a procedure gate team-aware (a team grant, no global rule)", () => {
     const teamGated = {
       extensionId: "triage.home",
-      id: "triage",
+      id: "triage", title: "Section",
       gate: { procedure: triageContract.getIssues },
     };
     const visible = homeSections({
@@ -67,7 +68,7 @@ describe("homeSections", () => {
       sections: [
         pinned,
         { ...pinned, extensionId: "other" },
-        { extensionId: "x", id: "" },
+        { extensionId: "x", id: "", title: "Empty" },
       ],
       principal: principal(),
     });
@@ -89,7 +90,7 @@ describe("homeSections", () => {
 describe("homeHeaderOwner", () => {
   const titled = {
     extensionId: "triage.open",
-    id: "open-problems",
+    id: "open-problems", title: "Section",
     order: 1,
     pageTitle: true,
   };
@@ -128,11 +129,11 @@ describe("homeHeaderOwner", () => {
 describe("homeBands", () => {
   const sections = homeSections({
     sections: [
-      { extensionId: "t", id: "triage", order: 0, pageTitle: true, band: "lower" },
-      { extensionId: "i", id: "incidents", order: 5 },
+      { extensionId: "t", id: "triage", title: "Test section", order: 0, pageTitle: true, band: "lower" },
+      { extensionId: "i", id: "incidents", title: "Test section", order: 5 },
       { extensionId: "r", id: "reliability", order: 220, band: "lower", title: "Reliability" },
-      { extensionId: "a", id: "announcements", order: 500, band: "lower", hideable: false },
-      { extensionId: "d", id: "pinned-dashboards", order: 100, band: "lower" },
+      { extensionId: "a", id: "announcements", title: "Test section", order: 500, band: "lower", hideable: false },
+      { extensionId: "d", id: "pinned-dashboards", title: "Test section", order: 100, band: "lower" },
     ],
     principal: principal(),
   });

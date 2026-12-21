@@ -49,7 +49,11 @@ import { BUILTIN_FIELD_KINDS, PUBLIC_GATE, resolveRoute } from "@checkstack/comm
 import { ResourceField } from "./components/ResourceField";
 import { OnboardingCheck } from "./components/OnboardingCheck";
 import { safeReturnPath } from "./components/return-to.logic";
-import { authContract, authTourContribution } from "@checkstack/auth-common";
+import {
+  AuthApi as AuthContractApi,
+  authContract,
+  authTourContribution,
+} from "@checkstack/auth-common";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -261,6 +265,49 @@ export { authApiRef, defaultAuthApi, type AuthApi } from "./api";
 
 export const authPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
+  // Names of the plugin-defined ids the access pages show: resource types
+  // ("Health check"), access rules (their description) and sign-in methods.
+  displayNames: [
+    {
+      namespace: "resourceType",
+      noun: "resource type",
+      resolve: async ({ ids, client }) => {
+        const { kinds } = await client(AuthContractApi).getResourceKinds.call({});
+        const wanted = new Set(ids);
+        return Object.fromEntries(
+          kinds
+            .filter((kind) => wanted.has(kind.resourceType))
+            .map((kind) => [kind.resourceType, kind.label]),
+        );
+      },
+    },
+    {
+      namespace: "accessRule",
+      noun: "access rule",
+      resolve: async ({ ids, client }) => {
+        const rules = await client(AuthContractApi).getAccessRules.call({});
+        const wanted = new Set(ids);
+        return Object.fromEntries(
+          rules
+            .filter((rule) => wanted.has(rule.id) && rule.description)
+            .map((rule) => [rule.id, rule.description ?? ""]),
+        );
+      },
+    },
+    {
+      namespace: "authProvider",
+      noun: "sign-in method",
+      resolve: async ({ ids, client }) => {
+        const strategies = await client(AuthContractApi).getStrategies.call({});
+        const wanted = new Set(ids);
+        return Object.fromEntries(
+          strategies
+            .filter((strategy) => wanted.has(strategy.id))
+            .map((strategy) => [strategy.id, strategy.label]),
+        );
+      },
+    },
+  ],
   apis: [
     {
       ref: authApiRef as ApiRef<unknown>,

@@ -1,3 +1,4 @@
+import { unknownDefinitionLabel } from "@checkstack/frontend-api";
 import type { ListDeliveryAttemptsInput } from "@checkstack/notification-common";
 
 export const ATTEMPT_PAGE_SIZE = 25;
@@ -92,7 +93,7 @@ export function emptyStateCopy({
 /**
  * Map a strategy's qualified id (`notification-smtp.smtp`) to its display
  * name ("Email (SMTP)"). An id with no registered strategy (a removed
- * plugin) falls back to the raw id so the row is still identifiable.
+ * plugin) is "Unknown channel": a raw id is never the label.
  */
 export function buildChannelNameLookup({
   strategies,
@@ -102,5 +103,6 @@ export function buildChannelNameLookup({
   const names = new Map(
     strategies.map((strategy) => [strategy.qualifiedId, strategy.displayName]),
   );
-  return (qualifiedId) => names.get(qualifiedId) ?? qualifiedId;
+  return (qualifiedId) =>
+    names.get(qualifiedId) ?? unknownDefinitionLabel({ noun: "channel" });
 }

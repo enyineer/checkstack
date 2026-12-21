@@ -63,23 +63,15 @@ const COVERAGE_ORDER: readonly string[] = [
 ];
 const ORDER_BY_TYPE = new Map(COVERAGE_ORDER.map((type, index) => [type, index]));
 
-function nounFor({
-  resourceType,
-  kind,
-}: {
-  resourceType: string;
-  kind?: KindNames;
-}): Noun {
+function nounFor({ kind }: { kind?: KindNames }): Noun {
   if (kind) {
     return {
       singular: lowerLabel({ label: kind.label }),
       plural: lowerLabel({ label: kind.labelPlural ?? `${kind.label}s` }),
     };
   }
-  const base = (resourceType.split(".").at(-1) ?? resourceType)
-    .toLowerCase()
-    .replaceAll("-", " ");
-  return { singular: base, plural: `${base}s` };
+  // No kind declared (or still loading): a neutral noun, never a type id.
+  return { singular: "resource", plural: "resources" };
 }
 
 /**
@@ -156,10 +148,7 @@ export function buildCoverageItems({
   return covers
     .filter((c) => c.count > 0)
     .map((c) => {
-      const noun = nounFor({
-        resourceType: c.resourceType,
-        kind: kindOf?.(c.resourceType),
-      });
+      const noun = nounFor({ kind: kindOf?.(c.resourceType) });
       return {
         resourceType: c.resourceType,
         count: c.count,
