@@ -29,13 +29,19 @@ const baseEvidence = {
 };
 
 /** Render the evidence with the health-check names backed by a fake endpoint. */
-function renderEvidence({ evidence }: { evidence: Record<string, unknown> }) {
-  const Component = healthCheckProblemEvidence.component!;
+function renderEvidence({
+  renderer,
+  evidence,
+}: {
+  renderer: typeof healthCheckProblemEvidence;
+  evidence: Record<string, unknown>;
+}) {
+  const Component = renderer.component!;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <Component kindId={healthCheckProblemEvidence.id} evidence={evidence} moment="open" />
+        <Component kindId={renderer.id} evidence={evidence} moment="open" />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -65,7 +71,7 @@ describe("healthCheckProblemEvidence", () => {
   });
 
   it("renders the stored evidence with the collector by its name, never its id", async () => {
-    const { container } = renderEvidence({ evidence: baseEvidence });
+    const { container } = renderEvidence({ renderer: healthCheckProblemEvidence, evidence: baseEvidence });
     await waitFor(() => expect(container.textContent).toContain("HTTP request"));
     const text = container.textContent ?? "";
     // The problem page heads each column; the renderer must not repeat it.
@@ -79,6 +85,7 @@ describe("healthCheckProblemEvidence", () => {
 
   it("numbers several entries of one collector instead of repeating one name", async () => {
     const { container } = renderEvidence({
+      renderer: healthCheckProblemEvidence,
       evidence: {
         ...baseEvidence,
         collectors: [1, 2, 3].map((n) => ({
@@ -99,6 +106,7 @@ describe("healthCheckProblemEvidence", () => {
 
   it("never shows the id of an uninstalled collector", async () => {
     const { container } = renderEvidence({
+      renderer: healthCheckProblemEvidence,
       evidence: {
         ...baseEvidence,
         collectors: [{ id: "x", collectorId: "gone-plugin.gone-collector", ok: false, error: "boom", failedAssertions: [] }],
@@ -110,6 +118,7 @@ describe("healthCheckProblemEvidence", () => {
 
   it("renders the optional and nullable fields' fallbacks", () => {
     const { container } = renderEvidence({
+      renderer: healthCheckProblemEvidence,
       evidence: { ...baseEvidence, latencyMs: null, sourceLabel: null, failure: null, collectors: [] },
     });
     expect(container.innerHTML).not.toBe("");
@@ -117,7 +126,7 @@ describe("healthCheckProblemEvidence", () => {
   });
 
   it("renders nothing for evidence that no longer matches the kind", () => {
-    const { container } = renderEvidence({ evidence: { unrelated: true } });
+    const { container } = renderEvidence({ renderer: healthCheckProblemEvidence, evidence: { unrelated: true } });
     expect(container.innerHTML).toBe("");
   });
 });
