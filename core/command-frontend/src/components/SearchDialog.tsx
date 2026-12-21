@@ -317,7 +317,8 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
         {/* Footer with keyboard hints */}
         <div
           className={cn(
-            "flex items-center gap-4 px-4 py-2 border-t border-border text-xs text-muted-foreground bg-inset",
+            // Keyboard hints mean nothing on a touch device.
+            "flex items-center gap-4 px-4 py-2 border-t border-border text-xs text-muted-foreground bg-inset [@media(pointer:coarse)]:hidden",
           )}
         >
           <div className="flex items-center gap-1.5">

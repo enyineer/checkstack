@@ -279,7 +279,7 @@ export const LinkRequestsTab: React.FC = () => {
             searchPlaceholder="Search requests..."
             defaultSort={{ columnId: "status", direction: "desc" }}
             emptyState={
-              <p className="text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {`No ${status} link requests.`}
               </p>
             }

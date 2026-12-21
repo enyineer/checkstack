@@ -5,7 +5,7 @@ import { pluginMetadata } from "./plugin-metadata";
 /**
  * Capabilities of the Auth plugin: what an admin grants. Everything here is
  * `admin` level: user lists, role definitions and team memberships are
- * organisation-wide and exposing them or changing them is access control.
+ * organization-wide and exposing them or changing them is access control.
  *
  * Team-scoped users manage their OWN team through team membership and grants
  * (handler-enforced), not through these global capabilities.

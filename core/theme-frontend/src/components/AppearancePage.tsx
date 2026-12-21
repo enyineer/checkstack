@@ -105,7 +105,7 @@ function DensitySection() {
         id="field-density"
         role="radiogroup"
         aria-label="Density"
-        className="inline-flex rounded-md border border-border bg-inset p-0.5"
+        className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface-inset p-0.5"
       >
         {DENSITIES.map((option) => (
           <button
@@ -115,9 +115,10 @@ function DensitySection() {
             aria-checked={density === option.id}
             onClick={() => setDensity(option.id)}
             className={cn(
-              "h-7 rounded px-3 text-sm",
+              "inline-flex items-center rounded-[0.25rem] px-2 py-1 text-xs font-medium transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               density === option.id
-                ? "border border-border bg-card font-semibold text-foreground"
+                ? "bg-card text-foreground"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -138,7 +139,7 @@ function MotionSection() {
       title="Motion"
       description={
         prefersReducedMotion
-          ? "Already on: your system asks for reduced motion."
+          ? "Your system already asks for reduced motion, so animations and blurs are off. This setting cannot turn them back on."
           : "Turn off animations and blurs. Useful on slower devices."
       }
     >
@@ -148,7 +149,8 @@ function MotionSection() {
       >
         <span>Reduce motion</span>
         <Toggle
-          checked={reduceMotion}
+          checked={reduceMotion || prefersReducedMotion}
+          disabled={prefersReducedMotion}
           onCheckedChange={(checked) => setReduceMotion(checked)}
           aria-label="Reduce motion"
         />

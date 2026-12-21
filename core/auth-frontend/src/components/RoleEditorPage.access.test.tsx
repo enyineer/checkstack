@@ -237,7 +237,7 @@ describe("RoleEditorPage: capability matrix", () => {
   it("previews the chosen starting point", async () => {
     renderPage({ path: "/settings/access/role/new" });
     expectPresent(
-      await screen().findByText("Nothing: the role starts empty and you tick each capability below."),
+      await screen().findByText("No starting point: the role starts empty and you tick each capability below."),
     );
     fireEvent.click(screen().getByRole("button", { name: "Responder" }));
     expectPresent(await screen().findByText(/Responder: Act on things\. Includes 4 capabilities\./));

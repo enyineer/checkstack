@@ -13,14 +13,14 @@ import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 
 /** The no-team option, named by what it means rather than "global". */
-const NO_TEAM_LABEL = "No team (access by role)";
+const NO_TEAM_LABEL = "No owning team";
 
 /**
  * Who can see and edit an object that belongs to no team: exactly the people
  * whose role grants the type's read / manage rule (no team grant applies).
  */
 const NO_TEAM_ACCESS =
-  "Everyone whose role lets them view this kind of item can see it, and only people whose role lets them manage it can edit it.";
+  "Anyone whose role allows it can view and change it.";
 
 /** Sentinel select value for "no owning team" (access by role only). */
 const GLOBAL_VALUE = "__global__";

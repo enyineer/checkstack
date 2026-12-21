@@ -191,7 +191,7 @@ export const OAuthConsentPage = () => {
             is requesting access to your Checkstack account.
             {clientName && (
               <span className="block pt-1 text-xs">
-                Client ID: <IdText value={clientId} />
+                App ID: <IdText value={clientId} />
               </span>
             )}
           </CardDescription>

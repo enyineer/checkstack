@@ -113,11 +113,11 @@ export const RolesTab: React.FC<RolesTabProps> = ({
     },
     {
       id: "base",
-      header: "Starts from",
+      header: "Based on",
       sortValue: (role) => role.basePreset,
       cell: (role) => (
         <span className="text-sm capitalize text-foreground">
-          {role.basePreset === "none" ? "Nothing" : role.basePreset}
+          {role.basePreset === "none" ? "None" : role.basePreset}
         </span>
       ),
     },

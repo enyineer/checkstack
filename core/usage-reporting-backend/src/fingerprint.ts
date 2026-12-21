@@ -180,7 +180,7 @@ export function fingerprintError({
  * Make a fingerprint safe to store and report, whoever produced it (the
  * browser is never trusted): the class is reduced to the built-in allowlist
  * and the plugin id must be first-party, else `unknown`. A third-party class
- * or plugin name could identify an organisation.
+ * or plugin name could identify an organization.
  */
 export function sanitizeFingerprint({
   fingerprint,

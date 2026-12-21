@@ -4,7 +4,6 @@ import { Lock, ArrowLeft, CheckCircle, AlertCircle, Key } from "lucide-react";
 import { passwordSchema } from "@checkstack/auth-common";
 import {
   Button,
-  Input,
   Label,
   Card,
   CardHeader,
@@ -21,6 +20,7 @@ import {
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { extractErrorMessage } from "@checkstack/common";
+import { PasswordField } from "./PasswordField";
 
 export const ChangePasswordPage = () => {
   const navigate = useNavigate();
@@ -147,9 +147,8 @@ export const ChangePasswordPage = () => {
               <Label htmlFor="currentPassword">Current password</Label>
               <div className="relative">
                 <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
+                <PasswordField
                   id="currentPassword"
-                  type="password"
                   placeholder="Enter current password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
@@ -164,9 +163,8 @@ export const ChangePasswordPage = () => {
               <Label htmlFor="newPassword">New password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
+                <PasswordField
                   id="newPassword"
-                  type="password"
                   placeholder="Enter new password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -189,9 +187,8 @@ export const ChangePasswordPage = () => {
               <Label htmlFor="confirmPassword">Confirm new password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
+                <PasswordField
                   id="confirmPassword"
-                  type="password"
                   placeholder="Confirm new password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}

@@ -201,9 +201,9 @@ export const ResourceManagedBy: React.FC<ResourceManagedByProps> = ({
   ].filter((t, i, all) => all.findIndex((o) => o.teamId === t.teamId) === i);
 
   return (
-    <div>
+    <div className="mt-3">
       <h3 className="mb-1 text-xs font-medium text-muted-foreground">
-        Access
+        Who can manage this
       </h3>
       {hasDirect && (
         <>
@@ -253,7 +253,7 @@ export const ResourceManagedBy: React.FC<ResourceManagedByProps> = ({
               className="mt-1 inline-flex items-center gap-0.5 rounded text-xs text-muted-foreground underline-offset-2 hover:underline"
               aria-label="Show who can act on this, by name"
             >
-              who?
+              Show people
               <ChevronDown className="h-3 w-3" />
             </button>
           </PopoverTrigger>

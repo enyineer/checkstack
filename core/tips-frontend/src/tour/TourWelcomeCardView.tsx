@@ -36,7 +36,7 @@ export function TourWelcomeCardView({
       collapsible={onCollapsedChange !== undefined}
       collapsed={collapsed}
       onCollapsedChange={onCollapsedChange}
-      summary={`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"} to try`}
+      summary={`${chapters.length} suggested ${chapters.length === 1 ? "chapter" : "chapters"}`}
       footer={
         <>
           <SectionCardAction onClick={onNotNow}>Not now</SectionCardAction>
@@ -46,8 +46,8 @@ export function TourWelcomeCardView({
     >
       <SectionCardMessage>
         These are the parts of Checkstack you can open with your access. Pick
-        one to see where it lives. The tour stays in your account menu under
-        Open the tour.
+        one to see where it lives. You can reopen the tour any time from your
+        account menu.
       </SectionCardMessage>
       <SectionCardList>
         {chapters.map((chapter) => (

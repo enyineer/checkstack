@@ -22,7 +22,7 @@ export const credentialStrategy: AuthStrategy<z.infer<typeof credentialConfigV1>
   kind: "local-credential",
   label: "Email and password",
   description: "Traditional email and password authentication",
-  icon: "KeyRound",
+  icon: "Mail",
   category: "password",
   order: 0,
   keywords: ["password", "credentials", "email"],

@@ -29,6 +29,7 @@ import { useEnabledStrategies } from "../hooks/useEnabledStrategies";
 import { SocialProviderButton } from "./SocialProviderButton";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { oauthStrategies, splitStrategies } from "./sign-in-flow.logic";
+import { PasswordField } from "./PasswordField";
 
 export const RegisterPage = () => {
   const [name, setName] = useState("");
@@ -291,7 +292,7 @@ export const RegisterPage = () => {
                   <Label htmlFor="name">Name</Label>
                   <Input
                     id="name"
-                    placeholder="John Doe"
+                    placeholder="Your name"
                     type="text"
                     required
                     value={name}
@@ -311,10 +312,9 @@ export const RegisterPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">Password</Label>
-                  <Input
+                  <PasswordField
                     id="password"
                     required
-                    type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />

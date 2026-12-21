@@ -432,7 +432,7 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
   kind: "external",
   label: "SAML SSO",
   description: "Enterprise single sign-on via SAML 2.0",
-  icon: "KeyRound",
+  icon: "Building",
   category: "enterprise",
   order: 20,
   docsUrl: "/checkstack/user-guide/reference/authentication-strategies/",

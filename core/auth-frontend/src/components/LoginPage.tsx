@@ -54,6 +54,7 @@ import {
 import { SignInMethodSlot } from "@checkstack/auth-common";
 import { AuthLandingCard } from "./AuthLandingCard";
 import { safeReturnPath } from "./return-to.logic";
+import { PasswordField } from "./PasswordField";
 
 export const LoginPage = () => {
   const [activeStrategy, setActiveStrategy] = useState<
@@ -352,10 +353,9 @@ export const LoginPage = () => {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="password">Password</Label>
-                      <Input
+                      <PasswordField
                         id="password"
                         required
-                        type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />

@@ -12,6 +12,11 @@ import {
 } from "@checkstack/ui";
 import { groupSettingsPages } from "../settings-route.logic";
 
+/** The tooltip of a group heading: who the settings in it are for. */
+function audienceHint({ audience }: { audience: string }): string {
+  return `Settings for ${audience}`;
+}
+
 /**
  * The settings section nav: Personal ("you"), Organization ("managers"),
  * Platform ("admins"), each listing the pages the caller may see. Rendered
@@ -39,9 +44,11 @@ export function SettingsNav({
       >
         {groups.map(({ group, meta, pages: groupPages }) => (
           <div key={group} className="space-y-1">
-            <h2 className="flex items-baseline justify-between px-2 text-xs font-bold text-muted-foreground">
-              <span>{t(meta.label)}</span>
-              <span className="font-normal">{meta.audience}</span>
+            <h2
+              className="px-2 text-xs font-bold text-muted-foreground"
+              title={audienceHint({ audience: meta.audience })}
+            >
+              {t(meta.label)}
             </h2>
             <ul>
               {groupPages.map((page) => {

@@ -6,7 +6,6 @@ import { resolveRoute, extractErrorMessage} from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
-  Input,
   Label,
   Card,
   CardHeader,
@@ -22,6 +21,7 @@ import {
   LoadingSpinner,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
+import { PasswordField } from "./PasswordField";
 
 export const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
@@ -214,9 +214,8 @@ export const ResetPasswordPage = () => {
               <Label htmlFor="password">New password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
+                <PasswordField
                   id="password"
-                  type="password"
                   placeholder="Enter new password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -240,9 +239,8 @@ export const ResetPasswordPage = () => {
               <Label htmlFor="confirmPassword">Confirm password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
+                <PasswordField
                   id="confirmPassword"
-                  type="password"
                   placeholder="Confirm new password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}

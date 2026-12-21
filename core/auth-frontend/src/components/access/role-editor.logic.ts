@@ -141,7 +141,9 @@ export function roleEditorSummary({
   const verb = mode === "edit" ? `Saves "${name}"` : `Creates "${name}"`;
   const lines = [
     `${verb} with ${capabilities}${adminLevel > 0 ? `, ${adminLevel} of them admin-level` : ""}. You review the change before it is written.`,
-    `Starts from ${PRESET_LABEL[state.basePreset]}.`,
+    state.basePreset === "none"
+      ? "Starts with no capabilities."
+      : `Based on ${PRESET_LABEL[state.basePreset]}.`,
   ];
   if (state.extraRules.length > 0) {
     lines.push(
