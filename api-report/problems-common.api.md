@@ -25,9 +25,54 @@ const AUTOMATIC_RECOVERY_MIN_MS: number
 const DEFAULT_PROBLEM_RETENTION_DAYS: 180
 ```
 
+### DiffFact
+```ts
+interface DiffFact { field: StoredText; now?: string; before?: string; expected?: string; changed: boolean; }
+```
+
+### DiffGroup
+```ts
+interface DiffGroup { id: string; symptom: StoredText; items: DiffItem[]; counts: Record<FindingState, number>; }
+```
+
+### DiffItem
+```ts
+interface DiffItem { id: string; label: StoredText; context?: StoredText; state: FindingState; facts: DiffFact[]; }
+```
+
 ### ErasedProblemKind
 ```ts
 interface ErasedProblemKind { readonly kindId: string; readonly ownerPluginId: string; readonly label: Text; readonly description: Text; readonly icon: PluginIcon; readonly gate: ProblemGate; readonly recovery: { readonly defaultMs: number; readonly clear: ProblemClear; }; readonly flap: { readonly lookbackMs?: number; }; readonly defaultFollowers?: "gate-rule-holders"; readonly notifyOnDeescalate: boolean; readonly keyVersion: number; readonly evidenceVersion: number; parseKey(key: unknown): ProblemKey; parseEvidence(evidence: unknown): ProblemEvidence; readKey(args: { version: number; data: unknown; }): Promise<ProblemKey>; readEvidence(args: { version: number; data: unknown; }): Promise<ProblemEvidence>; migrateEvidence(args: { version: number; data: unknown; }): Promise<ProblemEvidence>; describeKey(key: ProblemKey): { dedupeKey: string; gateId: string; systemId: string | null; environmentId: string | null; }; }
+```
+
+### FindingGroup
+```ts
+type FindingGroup = z.infer<typeof FindingGroupSchema>;
+```
+
+### FindingGroupSchema
+```ts
+const FindingGroupSchema: z.ZodObject<{ id: z.ZodString; symptom: z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>; items: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>; context: z.ZodOptional<z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>>; state: z.ZodEnum<{ ok: "ok"; failing: "failing"; }>; facts: z.ZodArray<z.ZodObject<{ field: z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>; value: z.ZodString; expected: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
+```
+
+### FindingItem
+```ts
+type FindingItem = z.infer<typeof FindingItemSchema>;
+```
+
+### FindingItemSchema
+```ts
+const FindingItemSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>; context: z.ZodOptional<z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>>; state: z.ZodEnum<{ ok: "ok"; failing: "failing"; }>; facts: z.ZodArray<z.ZodObject<{ field: z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>; value: z.ZodString; expected: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+```
+
+### FindingState
+```ts
+type FindingState = z.infer<typeof FindingStateSchema>;
+```
+
+### FindingStateSchema
+```ts
+const FindingStateSchema: z.ZodEnum<{ recovered: "recovered"; ok: "ok"; new: "new"; failing: "failing"; }>
 ```
 
 ### GateAdmission
@@ -122,7 +167,7 @@ type ProblemDetail = z.infer<typeof ProblemDetailSchema>;
 
 ### ProblemDetailSchema
 ```ts
-const ProblemDetailSchema: z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recove ...[len=3128 sha1=be177aaaa2ae]
+const ProblemDetailSchema: z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recove ...[len=6905 sha1=2b7133ed6cd9]
 ```
 
 ### ProblemEventSchema
@@ -247,7 +292,7 @@ type ProblemPage = z.infer<typeof ProblemPageSchema>;
 
 ### ProblemPageSchema
 ```ts
-const ProblemPageSchema: z.ZodObject<{ problems: z.ZodArray<z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recovering: "recovering"; flapping: "flapping"; }>; systemId: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; openedAt: z.ZodDate; backfilled: z.ZodOptional<z.ZodBoolean>; lastBadAt: z.ZodDate; recoveringSince: z.ZodNullable<z.ZodDate>; closeAt: z.ZodNullable<z.ZodDate>; closedAt: z.ZodNullable<z.ZodDate>; flapCount: z.ZodNumber; flapStartedAt: z.ZodNullable<z.ZodDate>; occurrence: z.ZodNumber; responderUserId: z.ZodOptional<z.ZodNullable<z.ZodString>>; responderName: z.ZodOptional<z.ZodNullable<z.ZodString>>; href: z.ZodString; }, z.core.$strip>>; total: z.ZodNumber; }, z.core.$strip>
+const ProblemPageSchema: z.ZodObject<{ problems: z.ZodArray<z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recovering: "recovering"; flapping: "flapping"; }>; systemId: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; openedAt: z.ZodDate; backfilled: z.ZodOptional<z.ZodBoolean>; lastBadAt: z.ZodDate; recoveringSince: z.ZodNullable<z.ZodDate>; closeAt: z.ZodNullable<z.ZodDate>; closedAt: z.ZodNullable<z.ZodDate>; flapCount: z.ZodNumber; flapStartedAt: z.ZodNullable<z.ZodDate>; occurrence: z.ZodNumber; responderUserId: z.ZodOptional<z.ZodNullable<z.ZodString>>; responderName: z.ZodOptional<z.ZodNullable<z.ZodString>>; trend: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ worse: "worse"; same: "same"; better: "better"; }>>>; href: z.ZodString; }, z.core.$strip>>; total: z.ZodNumber; }, z.core.$strip>
 ```
 
 ### ProblemRetentionSettingsSchema
@@ -280,6 +325,31 @@ type ProblemState = z.infer<typeof ProblemStateSchema>;
 const ProblemStateSchema: z.ZodEnum<{ open: "open"; closed: "closed"; recovering: "recovering"; flapping: "flapping"; }>
 ```
 
+### ProblemStory
+```ts
+type ProblemStory = z.output<typeof ProblemStorySchema>;
+```
+
+### ProblemStoryInput
+```ts
+type ProblemStoryInput = z.input<typeof ProblemStorySchema>;
+```
+
+### ProblemStoryLinkMetadata
+```ts
+type ProblemStoryLinkMetadata = StoryLinkResolver;
+```
+
+### ProblemStoryLinkSlot
+```ts
+const ProblemStoryLinkSlot: SlotDefinition<undefined, StoryLinkResolver>
+```
+
+### ProblemStorySchema
+```ts
+const ProblemStorySchema: z.ZodObject<{ headline: z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>; trend: z.ZodOptional<z.ZodEnum<{ worse: "worse"; same: "same"; better: "better"; }>>; findings: z.ZodArray<z.ZodObject<{ id: z.ZodString; symptom: z.ZodObject<{ key: z.ZodString;  ...[len=1782 sha1=8abfb8b74cec]
+```
+
 ### ProblemSummary
 ```ts
 type ProblemSummary = z.infer<typeof ProblemSummarySchema>;
@@ -287,7 +357,7 @@ type ProblemSummary = z.infer<typeof ProblemSummarySchema>;
 
 ### ProblemSummarySchema
 ```ts
-const ProblemSummarySchema: z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recovering: "recovering"; flapping: "flapping"; }>; systemId: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; openedAt: z.ZodDate; backfilled: z.ZodOptional<z.ZodBoolean>; lastBadAt: z.ZodDate; recoveringSince: z.ZodNullable<z.ZodDate>; closeAt: z.ZodNullable<z.ZodDate>; closedAt: z.ZodNullable<z.ZodDate>; flapCount: z.ZodNumber; flapStartedAt: z.ZodNullable<z.ZodDate>; occurrence: z.ZodNumber; responderUserId: z.ZodOptional<z.ZodNullable<z.ZodString>>; responderName: z.ZodOptional<z.ZodNullable<z.ZodString>>; href: z.ZodString; }, z.core.$strip>
+const ProblemSummarySchema: z.ZodObject<{ id: z.ZodString; kindId: z.ZodString; kindLabel: z.ZodString; icon: z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>; title: z.ZodString; summary: z.ZodNullable<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; warning: "warning"; critical: "critical"; }>; state: z.ZodEnum<{ open: "open"; closed: "closed"; recovering: "recovering"; flapping: "flapping"; }>; systemId: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; openedAt: z.ZodDate; backfilled: z.ZodOptional<z.ZodBoolean>; lastBadAt: z.ZodDate; recoveringSince: z.ZodNullable<z.ZodDate>; closeAt: z.ZodNullable<z.ZodDate>; closedAt: z.ZodNullable<z.ZodDate>; flapCount: z.ZodNumber; flapStartedAt: z.ZodNullable<z.ZodDate>; occurrence: z.ZodNumber; responderUserId: z.ZodOptional<z.ZodNullable<z.ZodString>>; responderName: z.ZodOptional<z.ZodNullable<z.ZodString>>; trend: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ worse: "worse"; same: "same"; better: "better"; }>>>; href: z.ZodString; }, z.core.$strip>
 ```
 
 ### ProblemTriggerEvent
@@ -317,7 +387,7 @@ interface ProblemWindows { recoveryMs: number; flapLookbackMs: number; stableMs:
 
 ### ProblemsApi
 ```ts
-const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; set ...[len=10163 sha1=3ae0db0a27f1]
+const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; set ...[len=14142 sha1=1ee88c1cf13c]
 ```
 
 ### RecurringProblem
@@ -330,9 +400,29 @@ type RecurringProblem = z.infer<typeof RecurringProblemSchema>;
 const RecurringProblemSchema: z.ZodObject<{ key: z.ZodString; title: z.ZodString; opens: z.ZodNumber; lastOpenedAt: z.ZodString; href: z.ZodString; }, z.core.$strip>
 ```
 
+### ResolveStoryLinksResult
+```ts
+interface ResolveStoryLinksResult { links: ResolvedStoryLink[]; incomplete: boolean; }
+```
+
+### ResolvedLinkTarget
+```ts
+interface ResolvedLinkTarget { name: string; href: string; }
+```
+
+### ResolvedStoryLink
+```ts
+interface ResolvedStoryLink { link: StoryLink; name: string; href: string; }
+```
+
 ### ResponderRow
 ```ts
 interface ResponderRow { systemId: string; responderUserId: string; severity: ProblemSeverity; openedAt: Date; id: string; }
+```
+
+### STORY_LIMITS
+```ts
+const STORY_LIMITS: { readonly groups: 20; readonly itemsPerGroup: 50; readonly factsPerItem: 6; readonly links: 10; }
 ```
 
 ### SetProblemResponderInput
@@ -353,6 +443,61 @@ type SetProblemResponderOutput = z.infer<typeof SetProblemResponderOutputSchema>
 ### SetProblemResponderOutputSchema
 ```ts
 const SetProblemResponderOutputSchema: z.ZodObject<{ status: z.ZodEnum<{ set: "set"; cleared: "cleared"; unchanged: "unchanged"; }>; responderUserId: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+```
+
+### StoryDiff
+```ts
+interface StoryDiff { trend: StoryTrend; groups: DiffGroup[]; failingNow: number; failingThen: number; counts: Record<FindingState, number>; }
+```
+
+### StoryFact
+```ts
+type StoryFact = z.infer<typeof StoryFactSchema>;
+```
+
+### StoryFactSchema
+```ts
+const StoryFactSchema: z.ZodObject<{ field: z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>; value: z.ZodString; expected: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+```
+
+### StoryItemState
+```ts
+type StoryItemState = z.infer<typeof StoryItemStateSchema>;
+```
+
+### StoryItemStateSchema
+```ts
+const StoryItemStateSchema: z.ZodEnum<{ ok: "ok"; failing: "failing"; }>
+```
+
+### StoryLink
+```ts
+type StoryLink = z.infer<typeof StoryLinkSchema>;
+```
+
+### StoryLinkInput
+```ts
+type StoryLinkInput = z.input<typeof StoryLinkSchema>;
+```
+
+### StoryLinkResolver
+```ts
+interface StoryLinkResolver { namespace: string; resolve: (args: { links: Array<Pick<StoryLink, "kindId" | "resourceType" | "resourceId">>; client: PluginClientFactory; }) => Promise<Record<string, ResolvedLinkTarget | null>>; }
+```
+
+### StoryLinkSchema
+```ts
+const StoryLinkSchema: z.ZodObject<{ namespace: z.ZodString; kindId: z.ZodString; label: z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>; resourceType: z.ZodString; resourceId: z.ZodString; role: z.ZodDefault<z.ZodEnum<{ subject: "subject"; primary: "primary"; related: "related"; }>>; }, z.core.$strip>
+```
+
+### StoryTrend
+```ts
+type StoryTrend = z.infer<typeof StoryTrendSchema>;
+```
+
+### StoryTrendSchema
+```ts
+const StoryTrendSchema: z.ZodEnum<{ worse: "worse"; same: "same"; better: "better"; }>
 ```
 
 ### SystemResponderSummary
@@ -405,6 +550,11 @@ function clampRecoveryMs({ recoveryMs }: { recoveryMs: number; }): number
 function compareSeverity({ a, b }: { a: ProblemSeverity; b: ProblemSeverity; }): number
 ```
 
+### defaultProblemStory
+```ts
+function defaultProblemStory({ title, summary, }: { title: string; summary: string | null; }): ProblemStory
+```
+
 ### defineProblemEvidenceRenderer
 ```ts
 function defineProblemEvidenceRenderer<TKey extends ProblemKey, TEvidence extends ProblemEvidence>({ scope, kind, component: Renderer, }: { scope: ExtensionScope; kind: ProblemKind<TKey, TEvidence>; component: ComponentType<ProblemEvidenceRendererProps<TEvidence>>; }): Extension<typeof ProblemEvidenceSlot>
@@ -420,9 +570,19 @@ function defineProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvi
 function defineProblemLinkType(input: ProblemLinkTypeInput): ProblemLinkType
 ```
 
+### defineStoryLinkResolver
+```ts
+function defineStoryLinkResolver({ scope, namespace, resolve, }: { scope: ExtensionScope; namespace: string; resolve: StoryLinkResolver["resolve"]; }): Extension<typeof ProblemStoryLinkSlot>
+```
+
 ### deriveProblemWindows
 ```ts
 function deriveProblemWindows({ recoveryMs, flapLookbackMs, }: { recoveryMs: number; flapLookbackMs?: number; }): ProblemWindows
+```
+
+### diffStories
+```ts
+function diffStories({ atOpen, later, }: { atOpen: ProblemStory | null | undefined; later: ProblemStory; }): StoryDiff
 ```
 
 ### eraseProblemKind
@@ -448,6 +608,11 @@ function gateRules({ gate }: { gate: ProblemGate; }): AccessRule[]
 ### nextResponder
 ```ts
 function nextResponder({ current, requested, onlyIfUnset, }: { current: string | null; requested: string | null; onlyIfUnset: boolean; }): { change: "set" | "cleared" | "unchanged"; responderUserId: string | null; }
+```
+
+### normalizeStory
+```ts
+function normalizeStory({ story }: { story: ProblemStoryInput; }): ProblemStory
 ```
 
 ### plainProblemSummary
@@ -502,7 +667,7 @@ const problemsCapabilities: Record<"settings" | "assignResponders", CapabilityDe
 
 ### problemsContract
 ```ts
-const problemsContract: { getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; settings: { rea ...[len=10150 sha1=8d28480d7cb4]
+const problemsContract: { getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; settings: { rea ...[len=14129 sha1=82b4dbdb7a44]
 ```
 
 ### problemsResponderAccess
@@ -530,6 +695,11 @@ const problemsSettingsPage: { readonly pluginId: string; readonly id: "problems"
 const problemsTourContribution: TourContribution
 ```
 
+### resolveStoryLinks
+```ts
+function resolveStoryLinks({ links, resolvers, client, }: { links: StoryLink[]; resolvers: ReadonlyMap<string, StoryLinkResolver["resolve"]>; client: PluginClientFactory; }): Promise<ResolveStoryLinksResult>
+```
+
 ### scopeClausesAllow
 ```ts
 function scopeClausesAllow({ clauses, row, }: { clauses: readonly ProblemScopeClause[]; row: { kindId: string; gateId: string; }; }): boolean
@@ -543,6 +713,16 @@ function severityImportance({ severity, }: { severity: ProblemSeverity; }): "inf
 ### staticGateFacts
 ```ts
 function staticGateFacts({ isService, rules, scopes, }: { isService?: boolean; rules?: readonly AccessRule[]; scopes?: ReadonlyArray<{ resourceType: ResourceType; scope: ReadScope; }>; }): ProblemGateFacts
+```
+
+### storyHasFindings
+```ts
+function storyHasFindings({ story }: { story: ProblemStory | null | undefined; }): boolean
+```
+
+### storyLinkKey
+```ts
+function storyLinkKey({ kindId, resourceType, resourceId, }: Pick<StoryLink, "kindId" | "resourceType" | "resourceId">): string
 ```
 
 ### summarizeSystemResponders

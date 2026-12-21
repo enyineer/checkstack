@@ -70,3 +70,26 @@ createSlotExtension(ProblemEvidenceSlot, {
   metadata: { /* ProblemEvidenceMetadata */ },
 });
 ```
+
+### `problems.story-links`
+
+Resolvers of the links a problem story points at ("Where to look"). The plugin that OWNS a link namespace contributes ONE resolver for it with `defineStoryLinkResolver`; problems never imports a domain package. The page resolves all of a story's links in one batched pass per namespace (current name, href, and whether the viewer may read the target; unreadable links are hidden).
+
+- Export: `ProblemStoryLinkSlot` from `@checkstack/problems-common`
+- Defined in: `core/problems-common/src/slots.ts`
+- Context: `undefined`
+- Metadata: `ProblemStoryLinkMetadata`
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { ProblemStoryLinkSlot } from "@checkstack/problems-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(ProblemStoryLinkSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* ProblemStoryLinkMetadata */ },
+});
+```

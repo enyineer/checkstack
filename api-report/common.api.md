@@ -130,6 +130,11 @@ interface AiWriteTool extends AiExposedToolBase { effect: "mutate" | "destructiv
 type AnomalySensitivityMultiplier = (typeof ANOMALY_SENSITIVITY_MULTIPLIERS)[number];
 ```
 
+### AnyText
+```ts
+type AnyText = Text | StoredText;
+```
+
 ### ApiProtocolPrefix
 ```ts
 type ApiProtocolPrefix = "/api" | "/rest";
@@ -1966,6 +1971,16 @@ type StatusKind = z.infer<typeof statusKindSchema>;
 type StatusOrNeutral = StatusKind | NeutralStatus;
 ```
 
+### StoredText
+```ts
+type StoredText = z.infer<typeof StoredTextSchema>;
+```
+
+### StoredTextSchema
+```ts
+const StoredTextSchema: z.ZodObject<{ key: z.ZodString; default: z.ZodString; params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>; }, z.core.$strip>
+```
+
 ### SvgIcon
 ```ts
 interface SvgIcon { svg: string; }
@@ -2606,6 +2621,11 @@ const filesystemPolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ off: 
 function fillRoutePath({ path, params, }: { path: string; params?: Record<string, string>; }): string
 ```
 
+### fillTextParams
+```ts
+function fillTextParams({ template, params, }: { template: string; params?: Record<string, string | number>; }): string
+```
+
 ### filterIdsByReadScope
 ```ts
 function filterIdsByReadScope({ scope, ids, }: { scope: ReadScope; ids: readonly string[]; }): string[]
@@ -2939,6 +2959,11 @@ function isSettingsPageDescriptor(value: unknown): value is SettingsPageDescript
 ### isStoredSecretMarker
 ```ts
 function isStoredSecretMarker(value: unknown): value is string
+```
+
+### isStoredText
+```ts
+function isStoredText(value: unknown): value is StoredText
 ```
 
 ### isTeamRole
@@ -3316,6 +3341,11 @@ function requireDurationLiteral(literal: string): number
 function resolveAiToolPlaceholders({ text, resolve, }: { text: string; resolve: (name: string) => string | undefined; }): { text: string; unresolved: string[]; }
 ```
 
+### resolveAnyText
+```ts
+function resolveAnyText(text: AnyText): string
+```
+
 ### resolveApiVersion
 ```ts
 function resolveApiVersion({ metadata, }: { metadata: Pick<PluginMetadata, "apiVersion">; }): number
@@ -3365,6 +3395,11 @@ function resolveRoute<TParams extends string>(route: RouteDefinition<TParams>, p
 ### resolveSettingsPath
 ```ts
 function resolveSettingsPath({ page, section, subRoute, field, }: { page: Pick<SettingsPageDescriptor, "id">; section?: string; subRoute?: { path: string; params?: Record<string, string>; }; field?: string; }): string
+```
+
+### resolveStoredText
+```ts
+function resolveStoredText(text: StoredText): string
 ```
 
 ### resolveText
@@ -3585,6 +3620,11 @@ function toRecord<T extends object>(value: T): Record<string, unknown>
 ### toRegistryMetaDto
 ```ts
 function toRegistryMetaDto({ definition, id, }: { definition: MetaSource; id?: string; }): RegistryMetaDto
+```
+
+### toStoredText
+```ts
+function toStoredText({ ref, params, }: { ref: MessageRef; params?: Record<string, string | number>; }): StoredText
 ```
 
 ### transportStageSteps

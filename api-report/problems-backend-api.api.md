@@ -77,7 +77,7 @@ interface ProblemNotifyContext<TKey extends ProblemKey, TEvidence extends Proble
 
 ### ProblemReportInput
 ```ts
-interface ProblemReportInput<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { key: TKey; condition: "bad" | "clear"; severity: ProblemSeverity; title: string; summary?: string; evidence: TEvidence; observedAt: Date; sourceEventId?: string; recoveryMs?: number; flapLookbackMs?: number; alreadyOngoing?: boolean; }
+interface ProblemReportInput<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { key: TKey; condition: "bad" | "clear"; severity: ProblemSeverity; title: string; summary?: string; evidence: TEvidence; story?: ProblemStoryInput; observedAt: Date; sourceEventId?: string; recoveryMs?: number; flapLookbackMs?: number; alreadyOngoing?: boolean; }
 ```
 
 ### ProblemReportResult
@@ -87,7 +87,7 @@ interface ProblemReportResult { problemId: string | null; href: string | null; s
 
 ### ProblemSnapshot
 ```ts
-interface ProblemSnapshot<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { id: string; kindId: string; key: TKey; title: string; summary: string | null; severity: ProblemSeverity; state: ProblemState; systemId: string | null; environmentId: string | null; openedAt: Date; closedAt: Date | null; flapCount: number; flapStartedAt: Date | null; occurrence: number; evidenceAtOpen: TEvidence; evidenceLatest: TEvidence; evidenceAtClose: TEvidence | null; href: string; }
+interface ProblemSnapshot<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { id: string; kindId: string; key: TKey; title: string; summary: string | null; severity: ProblemSeverity; state: ProblemState; systemId: string | null; environmentId: string | null; openedAt: Date; closedAt: Date | null; flapCount: number; flapStartedAt: Date | null; occurrence: number; evidenceAtOpen: TEvidence; evidenceLatest: TEvidence; evidenceAtClose: TEvidence | null; story: ProblemStory; href: string; }
 ```
 
 ### deferProblemKind
