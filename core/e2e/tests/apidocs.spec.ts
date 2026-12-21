@@ -14,7 +14,7 @@ test.describe.configure({ mode: "serial" });
 test.describe("API reference", () => {
   test("renders the overview (not blank, not a 404)", async ({ page }) => {
     await page.goto("/settings/developer", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
     await expect(page.getByText("Base URL")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/Authorization: Bearer ck_/).first()).toBeVisible();
     await expect(page.getByText("Error codes")).toBeVisible();

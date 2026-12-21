@@ -215,7 +215,7 @@ test.describe("Script Sandbox settings", () => {
       page.getByRole("heading", { name: "Saved" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
-      page.getByText(/global script-sandbox policy was updated/i),
+      page.getByText(/script sandbox policy was updated/i),
     ).toBeVisible();
   });
 });

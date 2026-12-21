@@ -236,7 +236,10 @@ const PAGES: readonly GuardedPage[] = [
     name: "signals: traces (populated)",
     path: "/signals/traces",
     ready: async (page) => {
-      await expect(page.getByText(SEEDED_SPAN).first()).toBeVisible({
+      // The table and the phone cards both render the span; only one is visible.
+      await expect(
+        page.getByText(SEEDED_SPAN).locator("visible=true").first(),
+      ).toBeVisible({
         timeout: NAV_TIMEOUT,
       });
     },

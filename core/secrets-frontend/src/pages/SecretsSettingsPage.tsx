@@ -190,7 +190,7 @@ const SettingsContent: React.FC = () => {
   return (
     <SettingsPageLayout
       title="Secrets"
-      actions={addButton}
+      createAction={addButton}
       loading={secretsQuery.state === "loading"}
     >
       <div className="space-y-4">
@@ -286,21 +286,7 @@ const SettingsContent: React.FC = () => {
                       ? "Store passwords and API keys once, then pick them in health checks, automations and integrations. Values are never shown again."
                       : "Secrets kept in the external store show up here once something uses them."
                   }
-                  actions={
-                    addButton ? (
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          setAddError(null);
-                          setOwnerError(null);
-                          setAddOpen(true);
-                        }}
-                      >
-                        <Plus className="h-4 w-4" />
-                        Add secret
-                      </Button>
-                    ) : undefined
-                  }
+                  actions={addButton}
                   ownsCreateAction
                 />
               ) : (

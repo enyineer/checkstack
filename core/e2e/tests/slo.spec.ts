@@ -123,7 +123,7 @@ test.describe("SLOs", () => {
 
     // Saving opens the new SLO's detail page.
     await expect(
-      page.getByRole("heading", { name: "99.9% / 30d SLO" }),
+      page.getByRole("heading", { name: `${SYSTEM_NAME}, 99.9% over 30 days` }),
     ).toBeVisible({ timeout: 30_000 });
 
     // The new objective shows up in the objectives table. Scope to OUR
@@ -134,7 +134,7 @@ test.describe("SLOs", () => {
     const objectiveRow = page.getByRole("row", { name: new RegExp(SYSTEM_NAME) });
     await expect(objectiveRow).toBeVisible({ timeout: 30_000 });
     await expect(objectiveRow).toContainText("99.9%");
-    await expect(objectiveRow).toContainText("30d");
+    await expect(objectiveRow).toContainText("over 30 days");
   });
 
   test("index lists the created SLO and links to its detail page", async ({
@@ -146,18 +146,18 @@ test.describe("SLOs", () => {
       timeout: 30_000,
     });
 
-    // The row's objective cell links to the detail page (title is
-    // "<target>% / <window>d SLO"). Scoped to our own row - we never assert a
+    // The row's objective cell links to the detail page (its name is
+    // "<target>% over <window> days"). Scoped to our own row - we never assert a
     // global empty state or count on the shared DB.
     const row = page.getByRole("row", { name: new RegExp(SYSTEM_NAME) });
     await expect(row).toBeVisible();
-    await row.getByRole("link", { name: "99.9% over 30d" }).click();
+    await row.getByRole("link", { name: "99.9% over 30 days" }).click();
 
     await expect(
-      page.getByRole("heading", { name: "99.9% / 30d SLO" }),
+      page.getByRole("heading", { name: `${SYSTEM_NAME}, 99.9% over 30 days` }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByText(`System: ${SYSTEM_NAME}`),
+      page.getByText(`Reliability target for ${SYSTEM_NAME}`),
     ).toBeVisible();
 
     // Detail status cards are present.
@@ -172,7 +172,7 @@ test.describe("SLOs", () => {
     await page.goto("/slos", { waitUntil: "domcontentloaded" });
     const row = page.getByRole("row", { name: new RegExp(SYSTEM_NAME) });
     await expect(row).toBeVisible({ timeout: 30_000 });
-    await row.getByRole("link", { name: "99.9% over 30d" }).click();
+    await row.getByRole("link", { name: "99.9% over 30 days" }).click();
 
     await page.getByRole("button", { name: "Edit SLO" }).click();
     await expect(page).toHaveURL(/\/slos\/[^/]+\/edit$/);
@@ -185,12 +185,12 @@ test.describe("SLOs", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "No changes" })).toBeDisabled();
 
-    await page.getByRole("button", { name: "7d", exact: true }).click();
+    await page.getByRole("button", { name: "7 days", exact: true }).click();
     await page.getByRole("button", { name: "Save changes" }).click();
 
     // Saving returns to the detail page with the new window.
     await expect(
-      page.getByRole("heading", { name: "99.9% / 7d SLO" }),
+      page.getByRole("heading", { name: `${SYSTEM_NAME}, 99.9% over 7 days` }),
     ).toBeVisible({ timeout: 30_000 });
   });
 });

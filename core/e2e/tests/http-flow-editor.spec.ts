@@ -113,7 +113,7 @@ test("build a two-step flow, test it, run up to a step and save", async ({ page,
   await page.getByRole("radio", { name: /Website or API/ }).click({ timeout: NAV });
   await page.getByRole("button", { name: /^Remove / }).click();
   await page.getByLabel("Name").fill(CHECK_NAME);
-  await page.getByRole("button", { name: "Also check" }).click();
+  await page.getByRole("button", { name: /^Add (another )?check item$/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: /HTTP flow/ }).click();
 
   // Empty state: the first step comes from a picker with a blank request.
@@ -229,7 +229,7 @@ test("a problem across steps blocks Save and shows on the card, with the form's 
   await page.getByRole("radio", { name: /Website or API/ }).click({ timeout: NAV });
   await page.getByRole("button", { name: /^Remove / }).click();
   await page.getByLabel("Name").fill(`${CHECK_NAME} blocked`);
-  await page.getByRole("button", { name: "Also check" }).click();
+  await page.getByRole("button", { name: /^Add (another )?check item$/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: /HTTP flow/ }).click();
   await page.getByRole("button", { name: "Add the first step" }).click();
   await page.getByRole("option", { name: /Blank request/ }).click();
@@ -287,7 +287,7 @@ test("on a phone the cards stack, move with buttons and edit in a bottom sheet",
   await expectNotCovered({ locator: page.getByRole("button", { name: "Test flow" }), what: "Test flow" });
   await expectNotCovered({ locator: stepCard(page, "Who am I"), what: "the last step card" });
   await expectNotCovered({ locator: page.getByRole("button", { name: "Add step" }), what: "Add step" });
-  await expectNotCovered({ locator: page.getByRole("button", { name: "Also check" }), what: "Also check" });
+  await expectNotCovered({ locator: page.getByRole("button", { name: /^Add (another )?check item$/ }), what: "Add check item" });
   await shot({ page, name: "http-flow-5b-scrolled-mobile", viewport: true });
   // The very last control of the page can be reached above the save bar.
   await page.evaluate(() => {
@@ -295,8 +295,8 @@ test("on a phone the cards stack, move with buttons and edit in a bottom sheet",
     scroller?.scrollTo({ top: scroller.scrollHeight });
     window.scrollTo({ top: document.body.scrollHeight });
   });
-  const lastEdit = page.getByRole("button", { name: /^Edit/ }).last();
-  await expectNotCovered({ locator: lastEdit, what: "the last section's Edit button" });
+  const lastToggle = page.getByRole("button", { name: /^(Collapse|Expand)$/ }).last();
+  await expectNotCovered({ locator: lastToggle, what: "the last section's Collapse button" });
 
   const panel = await openStep(page, "Who am I");
   await expect(panel).toHaveAttribute("data-presentation", "sheet");

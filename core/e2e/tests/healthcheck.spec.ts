@@ -137,7 +137,7 @@ test.describe("health checks", () => {
     );
     // Must NOT be the Access-Denied gate or the catch-all 404.
     await expect(page.locator("body")).not.toContainText("Access denied");
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
   test("deleting a check requires confirmation and removes it from the list", async ({
@@ -148,17 +148,16 @@ test.describe("health checks", () => {
     const row = page.getByRole("row", { name: new RegExp(checkName) });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // Delete button carries the title "Delete configuration".
-    await row.getByRole("button", { name: "Delete configuration" }).click();
+    // Delete sits in the row's "More actions" menu.
+    await row.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
 
-    // ConfirmationModal copy.
+    // ConfirmationModal copy: names the check and what stops.
     await expect(
-      page.getByRole("heading", { name: "Delete health check" }),
+      page.getByRole("heading", { name: `Delete "${checkName}"?` }),
     ).toBeVisible();
     await expect(
-      page.getByText(
-        "Delete this health check and stop it on every system it runs on? This cannot be undone.",
-      ),
+      page.getByText(/Its past runs are deleted too\. This cannot be undone\./),
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Delete", exact: true }).click();

@@ -156,24 +156,24 @@ test.describe("auth profile, password & strategies", () => {
       page.getByRole("tab", { name: "Sign-in strategies" }),
     ).toHaveAttribute("aria-selected", "true");
 
-    // The built-in credential method ("Email & password") is listed as a row
+    // The built-in credential method ("Email and password") is listed as a row
     // with its badge and a link to its own setup page.
     const row = page.getByTestId("sign-in-method-credential");
     await expect(row).toBeVisible();
-    await expect(row.getByText("Email & password")).toBeVisible();
+    await expect(row.getByText("Email and password", { exact: true })).toBeVisible();
     await expect(row.getByText("Enabled")).toBeVisible();
     await expect(row.getByRole("switch")).toHaveCount(0);
 
-    await row.getByRole("link", { name: "Edit Email & password" }).click();
+    await row.getByRole("link", { name: "Edit Email and password" }).click();
 
     // The setup page: the method's name as the title, the Status switch, no
     // Test section (the credential method has nothing to test).
     await expect(page).toHaveURL(/\/settings\/sign-in\/strategy\/credential$/);
     await expect(
-      page.getByRole("heading", { name: "Email & password", level: 1 }),
+      page.getByRole("heading", { name: "Email and password", level: 1 }),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
-      page.getByRole("switch", { name: /Let people sign in with Email & password/ }),
+      page.getByRole("switch", { name: /Let people sign in with Email and password/ }),
     ).toBeChecked();
     await expect(page.getByRole("button", { name: "Run test" })).toHaveCount(0);
 

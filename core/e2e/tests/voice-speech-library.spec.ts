@@ -160,7 +160,7 @@ async function shootElement({
 
 async function openLibrary(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/settings/voice", { waitUntil: "domcontentloaded" });
+  await page.goto("/settings/voice/speech", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId(`entry-${FIXTURE_PERMISSIVE_ID}`)).toBeVisible({
     timeout: NAV,
   });
@@ -175,7 +175,7 @@ test("the library lists the engines with requirements, privacy and licenses, and
     card.getByText("Audio never leaves your instance."),
   ).toBeVisible();
   await expect(card.getByText("1 CPU core, 16 MB RAM")).toBeVisible();
-  await expect(card).toContainText("MIT: fixture");
+  await expect(card).toContainText("fixture: MIT (free to use)");
   await expect(card.getByRole("button", { name: "Install" })).toBeEnabled();
   // The built-in entries are there too, grouped.
   await expect(page.getByTestId("entry-flite")).toBeVisible();
@@ -188,7 +188,7 @@ test("the library lists the engines with requirements, privacy and licenses, and
   const kokoro = page.getByTestId("entry-kokoro");
   await expect(kokoro).toBeVisible();
   await expect(kokoro).toContainText(
-    "2 CPU cores (4 recommended), 1200 MB RAM on each server that speaks",
+    "2 CPU cores (4 recommended), 1.2 GB RAM on each server that speaks",
   );
   await expect(kokoro).toContainText("Apache-2.0");
   await expect(page.getByTestId("entry-kitten")).toBeVisible();
@@ -227,7 +227,7 @@ test("activation is blocked with no voice; one click installs the recommended en
     "the fixture engine archive is Linux-only",
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/settings/voice", { waitUntil: "domcontentloaded" });
+  await page.goto("/settings/voice/provider", { waitUntil: "domcontentloaded" });
   const sip = page.getByRole("button", { name: /SIP trunk/ });
   await expect(sip).toBeVisible({ timeout: NAV });
   await sip.click();
@@ -445,7 +445,7 @@ test("pronunciations: add, reject a duplicate, edit, hear, delete", async ({
     "the fixture engine archive is Linux-only",
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/settings/voice", { waitUntil: "domcontentloaded" });
+  await page.goto("/settings/voice/pronunciations", { waitUntil: "domcontentloaded" });
   const section = page.locator("#section-pronunciations");
   await expect(section).toBeVisible({ timeout: NAV });
   // The platform lists what the installed engines already know.
@@ -536,7 +536,7 @@ test("the Kokoro card and the Install a voice step recommend the natural voice (
     await route.fulfill({ response, json: body });
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/settings/voice", { waitUntil: "domcontentloaded" });
+  await page.goto("/settings/voice/speech", { waitUntil: "domcontentloaded" });
   const card = page.getByTestId("entry-kokoro");
   await expect(card).toBeVisible({ timeout: NAV });
   await expect(page.getByTestId("recommended-kokoro")).toBeVisible();

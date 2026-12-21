@@ -75,7 +75,7 @@ test.describe("home on a fresh install", () => {
 
     // Sanity: we are on the real Home, not the catch-all 404 or a crash.
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(
       "This page failed to load",

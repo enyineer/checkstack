@@ -19,7 +19,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 test.describe.configure({ mode: "serial" });
 
 test.describe("plugin manager", () => {
-  test("installed list renders the bundled plugins with versions and status", async ({
+  test("installed list renders the bundled plugins with versions and origin", async ({
     page,
   }) => {
     await page.goto("/settings/plugins", { timeout: 30_000 });
@@ -38,11 +38,11 @@ test.describe("plugin manager", () => {
       page.getByRole("columnheader", { name: "Version" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("columnheader", { name: "Status" }),
+      page.getByRole("columnheader", { name: "Origin" }),
     ).toBeVisible();
 
-    // Bundled plugins are read-only and surface a "core" status badge.
-    await expect(page.getByText("core").first()).toBeVisible();
+    // Bundled plugins are read-only and say they are built in.
+    await expect(page.getByText("Built in", { exact: true }).first()).toBeVisible();
 
     // The plugin manager itself is a bundled plugin, so at least one row exists.
     await expect(page.getByRole("row").nth(1)).toBeVisible();
@@ -82,7 +82,7 @@ test.describe("plugin manager", () => {
     await expect(
       page.getByRole("heading", { name: "Plugin events" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
   test("install wizard renders the trust warning, source card and tabs", async ({

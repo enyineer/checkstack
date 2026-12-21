@@ -45,6 +45,16 @@ async function shot({
 const DESKTOP = { width: 1920, height: 1500 } as const;
 
 /** Select a node by its header: the middle of a card is one of its output buttons. */
+/** The title a card shows for each node id of the default call. */
+const NODE_TITLES: Readonly<Record<string, string>> = {
+  alert: "Ask for a key",
+  ask: "Ask for a key",
+  acknowledge: "Acknowledge",
+  escalate: "Escalate",
+  hangup: "Hang up",
+  say: "Say",
+};
+
 async function selectNode({
   page,
   id,
@@ -54,7 +64,7 @@ async function selectNode({
 }): Promise<void> {
   await page
     .getByTestId(`flow-node-${id}`)
-    .getByText(id, { exact: true })
+    .getByText(NODE_TITLES[id] ?? id, { exact: true })
     .first()
     .click();
 }
@@ -83,7 +93,7 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
   await page.locator("#vc-name").fill(name);
 
   // A new key question: it is selected, so its inspector is open.
-  await page.getByRole("button", { name: "Add node: Ask for a key" }).click();
+  await page.getByRole("button", { name: "Add step: Ask for a key" }).click();
   await expect(page.getByTestId("flow-node-ask")).toBeVisible();
   await page
     .locator("#vc-ask-prompt")
@@ -148,15 +158,15 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
   await page.mouse.up();
   await expect(page.getByTestId("port-ask-2")).toContainText("Escalate");
 
-  // "No answer" and "Other key" go back to the question: a loop the retry limit ends.
+  // "No answer" and "Other key" repeat the question: a loop the retry limit ends.
   await selectNode({ page, id: "ask" });
   for (const label of ["No answer", "Other key"]) {
     await page
       .getByRole("combobox", { name: `${label} of Ask for a key: where it goes` })
       .click();
-    await page.getByRole("option", { name: /^Ask for a key/ }).click();
+    await page.getByRole("option", { name: "Repeat this step" }).click();
   }
-  await expect(page.getByTestId("port-ask-no-answer")).toContainText("Ask for a key");
+  await expect(page.getByTestId("port-ask-no-answer")).toContainText("Repeats this step");
   await expect(page.getByLabel("Ask again at most")).toHaveValue("2");
   await expect(problems).toContainText("No problems found.");
   // Tidy up: the question first, its answers to the right.
@@ -167,6 +177,8 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
 
   await page.getByRole("button", { name: "Create call flow" }).click();
   await expect(page).toHaveURL(/\/settings\/voice$/, { timeout: NAV });
+  // The flows are listed on the "Call flows" tab (Voice calls opens on Assistant).
+  await page.getByRole("tab", { name: "Call flows" }).click();
   await expect(page.getByText(name, { exact: true })).toBeVisible({
     timeout: NAV,
   });
@@ -182,7 +194,7 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
   await expect(page.getByTestId("flow-node-escalate")).toBeVisible();
   await expect(page.getByTestId("port-ask-1")).toContainText("Acknowledge");
   await expect(page.getByTestId("port-ask-2")).toContainText("Escalate");
-  await expect(page.getByTestId("port-ask-no-answer")).toContainText("Ask for a key");
+  await expect(page.getByTestId("port-ask-no-answer")).toContainText("Repeats this step");
 });
 
 test("desktop: the inspector shows the node's settings, and a problem is pinned on the node and its output", async ({
@@ -276,7 +288,7 @@ test("phone: an outline with a picker per output, a bottom sheet, an overview, a
   await page
     .getByRole("combobox", { name: "Then of Say: where it goes" })
     .click();
-  await page.getByRole("option", { name: "Add hang up node here" }).click();
+  await page.getByRole("option", { name: "Add a hang up step here" }).click();
   // The new Hang up card opens in the sheet; close it to see the whole flow.
   await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: "Close" }).click();
@@ -293,6 +305,8 @@ test("phone: an outline with a picker per output, a bottom sheet, an overview, a
 
   await page.getByRole("button", { name: "Create call flow" }).click();
   await expect(page).toHaveURL(/\/settings\/voice$/, { timeout: NAV });
+  // The flows are listed on the "Call flows" tab (Voice calls opens on Assistant).
+  await page.getByRole("tab", { name: "Call flows" }).click();
   await expect(page.getByText(name, { exact: true })).toBeVisible({
     timeout: NAV,
   });

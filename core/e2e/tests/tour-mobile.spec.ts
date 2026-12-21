@@ -153,6 +153,27 @@ for (const viewport of VIEWPORTS) {
         )
         .toBe(true);
 
+      // The drawer slides in and the ring follows it: wait until the ring is
+      // fully on screen (a slow machine otherwise samples it mid-slide).
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const rect = document
+                .querySelector("[data-testid='tour-highlight']")
+                ?.getBoundingClientRect();
+              return Boolean(
+                rect &&
+                  rect.top >= 0 &&
+                  rect.bottom <= window.innerHeight &&
+                  rect.left >= 0 &&
+                  rect.right <= window.innerWidth,
+              );
+            }),
+          { timeout: 5000 },
+        )
+        .toBe(true);
+
       // The dock folded away so it does not cover what it points at.
       await expect(dock(page)).toHaveAttribute("data-collapsed", "true");
 
@@ -169,6 +190,14 @@ for (const viewport of VIEWPORTS) {
         return {
           found: true,
           anchor: (anchored instanceof HTMLElement ? anchored.dataset.tour : undefined) ?? null,
+          rect: {
+            top: rect.top,
+            bottom: rect.bottom,
+            left: rect.left,
+            right: rect.right,
+            viewportHeight: window.innerHeight,
+            viewportWidth: window.innerWidth,
+          },
           inViewport:
             rect.top >= 0 &&
             rect.bottom <= window.innerHeight &&
@@ -182,7 +211,7 @@ for (const viewport of VIEWPORTS) {
       });
       expect(hit.found).toBe(true);
       expect(hit.anchor).toMatch(/^nav:route:/);
-      expect(hit.inViewport).toBe(true);
+      expect(hit.inViewport, `ring rect: ${JSON.stringify(hit.rect)}`).toBe(true);
       expect(hit.coveredByDock).toBe(false);
 
       // Pressing the ringed entry is the answer: the highlight ends.

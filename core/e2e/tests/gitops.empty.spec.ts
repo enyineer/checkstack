@@ -5,7 +5,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * GitOps & kind registry.
  *
  * Empty-state spec: it fundamentally asserts the PRISTINE "no Git providers
- * configured" onboarding state (and the admin-only "Add Git provider" CTA that
+ * configured" onboarding state (and the admin-only "Connect a Git repository" CTA that
  * only renders in that empty state). Under the boot-once model the shared DB is
  * non-empty, so this file runs in the `empty-state` project (pristine DB, before
  * any data spec) - hence the `.empty.spec.ts` name. It creates NOTHING, leaving
@@ -38,18 +38,18 @@ test.describe("GitOps & kind registry", () => {
     ).toBeVisible();
 
     // Fresh DB => no providers => the onboarding empty state.
-    await expect(page.getByText("No providers configured")).toBeVisible();
     await expect(
-      page.getByText(
-        /keep your Checkstack infrastructure .* in a Git repository/i,
-      ),
+      page.getByText("Manage Checkstack from a Git repository"),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/keep your systems, groups and health checks in files in Git/i),
     ).toBeVisible();
 
     // Must not be the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
-  test("admin sees the 'Add Git provider' onboarding action", async ({
+  test("admin sees the 'Connect a Git repository' onboarding action", async ({
     page,
   }) => {
     await page.goto("/settings/gitops");
@@ -60,16 +60,16 @@ test.describe("GitOps & kind registry", () => {
 
     // The empty state surfaces a primary CTA for admins (canManage).
     await expect(
-      page.getByRole("button", { name: "Add Git provider" }),
+      page.getByRole("button", { name: "Connect a Git repository" }),
     ).toBeVisible();
   });
 
-  test("Add Git provider opens the full-page provider editor", async ({
+  test("Connect a Git repository opens the full-page provider editor", async ({
     page,
   }) => {
     await page.goto("/settings/gitops");
     await page
-      .getByRole("button", { name: "Add Git provider" })
+      .getByRole("button", { name: "Connect a Git repository" })
       .click({ timeout: 15_000 });
 
     // The editor is its own page, not a dialog.
@@ -142,7 +142,7 @@ test.describe("GitOps & kind registry", () => {
     await expect(
       page.getByText(/Error Loading Kind Registry/i),
     ).toHaveCount(0);
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
 
     // The registry opens on the overview and offers the registered kinds in a
     // page picker (or the side nav on wide containers). The catalog System kind

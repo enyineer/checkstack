@@ -266,7 +266,7 @@ test("team page: Add channel opens the full-page setup, whose steps wait for eac
     { timeout: NAV },
   );
   await expect(
-    page.getByRole("heading", { name: "Add team channel", level: 1 }),
+    page.getByRole("heading", { name: `Add channel for ${TEAM_NAME}`, level: 1 }),
   ).toBeVisible({ timeout: NAV });
 
   // Type first: the later steps show a hint instead of their form.

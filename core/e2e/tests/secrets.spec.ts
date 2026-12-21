@@ -293,7 +293,7 @@ test.describe("admin secrets", () => {
     await expect(page).toHaveURL(/\/settings\/secrets$/);
   });
 
-  test("saving the storage backend returns to the secrets page", async ({
+  test("the storage backend save bar has nothing to save until something changes", async ({
     page,
   }) => {
     await page.goto("/settings/secrets/backend/setup", {
@@ -303,14 +303,18 @@ test.describe("admin secrets", () => {
       page.getByRole("heading", { name: "Storage backend", level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Saving the active backend as it is: the save bar says what it will do.
+    // The active backend as it is: the save bar says what it covers, and its
+    // button reads "No changes" and stays disabled (the local store has no
+    // settings to edit, so there is nothing to save).
     await expect(
       page.getByText(/Saves the settings of Local encrypted store\. Not tested yet\./),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Save settings" }).click();
+    await expect(page.getByRole("button", { name: "No changes" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
 
+    // Cancel returns to the secrets page, which still shows the backend.
+    await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page).toHaveURL(/\/settings\/secrets$/);
-    await expect(page.getByText("Storage backend saved")).toBeVisible();
     await expect(
       page.getByRole("region", { name: "Storage" }),
     ).toContainText("Local encrypted store");

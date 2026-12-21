@@ -261,7 +261,7 @@ describeItService("mailpit", "notification-smtp against Mailpit", () => {
       notification: { title: "x", importance: "info", type: "t" },
       config: { ...baseConfig, host: "" },
     });
-    expect(result).toEqual({ success: false, error: "SMTP is not configured. Please configure host and fromAddress." });
+    expect(result).toEqual({ success: false, error: "Email is not set up yet. An admin needs to enter the mail server and the from address." });
   });
 
 });

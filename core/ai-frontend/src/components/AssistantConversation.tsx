@@ -397,7 +397,7 @@ export function AssistantConversation({
   )?.titles;
 
   // The chat body renders the integrations read's loading / error / denied
-  // states before "No AI integration configured"; this feeds the pickers.
+  // states before "The assistant needs an AI provider"; this feeds the pickers.
   const integrationsData = readyData(integrationsQuery);
   const integrations = useMemo(
     () => integrationsData?.integrations ?? [],

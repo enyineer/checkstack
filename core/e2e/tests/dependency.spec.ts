@@ -81,7 +81,7 @@ test.describe("dependency map", () => {
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
 
     // The graph toolbar (the page's filter/control surface) renders its
     // action buttons regardless of whether any systems exist.

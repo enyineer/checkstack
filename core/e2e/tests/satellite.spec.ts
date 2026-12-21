@@ -60,7 +60,7 @@ test.describe("satellites", () => {
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
   test("the create affordance opens the registration dialog", async ({

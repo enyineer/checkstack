@@ -53,7 +53,11 @@ test.describe("catalog cloning", () => {
     await editor.getByRole("button", { name: /Add (custom )?field/i }).click();
     await editor.getByPlaceholder(/key/i).last().fill(FIELD_KEY);
     await editor.getByPlaceholder(/value/i).last().fill(FIELD_VALUE);
-    // The inline preview shows how checks read the field.
+    // The help behind "How to use these in a health check" shows how checks
+    // read the field.
+    await editor
+      .getByRole("button", { name: "How to use these in a health check" })
+      .click();
     await expect(
       editor.getByText(`{{ system.metadata.${FIELD_KEY} }}`),
     ).toBeVisible();

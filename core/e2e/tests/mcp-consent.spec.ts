@@ -43,7 +43,7 @@ test.describe("MCP server admin setting", () => {
       timeout: 30_000,
     });
     await expect(
-      page.getByText("Most an AI tool may change"),
+      page.getByText("Most an AI tool may change", { exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     await shoot(page, "mcp-admin-ceiling");

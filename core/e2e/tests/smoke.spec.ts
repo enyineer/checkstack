@@ -19,6 +19,6 @@ test.describe("app shell", () => {
     await expect(page.getByText(/Search/)).toBeVisible();
 
     // We must NOT be on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 });

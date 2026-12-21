@@ -33,7 +33,7 @@ test.describe("auth error page: refused Connect", () => {
     });
 
     await expect(
-      page.getByRole("heading", { name: "Authentication error" }),
+      page.getByRole("heading", { name: "Sign-in failed", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // The mapped title and the shared, readable message.

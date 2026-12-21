@@ -334,7 +334,7 @@ test.describe("automations", () => {
     // Confirmation modal.
     const confirm = page.getByRole("dialog");
     await expect(
-      confirm.getByText("Delete automation?"),
+      confirm.getByRole("heading", { name: `Delete "${AUTOMATION_NAME}"?` }),
     ).toBeVisible();
     await confirm.getByRole("button", { name: "Delete", exact: true }).click();
 
@@ -358,7 +358,7 @@ test.describe("Automations page tabs", () => {
         page.getByRole("tab", { name: tab, selected: true }),
       ).toBeVisible({ timeout: 20_000 });
       await expect(
-        page.getByRole("heading", { name: "Route not found" }),
+        page.getByRole("heading", { name: "Page not found" }),
       ).toHaveCount(0);
     }
   });

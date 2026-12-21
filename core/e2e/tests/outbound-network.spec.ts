@@ -237,8 +237,10 @@ test("the upstream fallback switch saves and the offline bundle lists the pinned
     timeout: NAV,
   });
   // The voice speech library pins its engine downloads: each is listed with
-  // its checksum, and the export buttons are enabled.
+  // its checksum (behind the entry's "Source and checksum" disclosure), and
+  // the export buttons are enabled.
   const bundle = page.getByRole("region", { name: "Offline bundle" });
+  await bundle.getByText("Source and checksum").first().click();
   await expect(bundle.getByText(/sha256 [0-9a-f]{64}/).first()).toBeVisible();
   await expect(
     bundle.getByRole("button", { name: "Manifest (JSON)" }),

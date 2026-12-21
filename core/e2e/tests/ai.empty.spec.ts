@@ -26,14 +26,14 @@ test.describe("AI assistant shell", () => {
     ).toBeVisible({ timeout: 30_000 });
 
     // With no OpenAI-compatible connection, the composer surface guides the
-    // operator to add one rather than failing.
+    // operator to connect one rather than failing.
     await expect(
-      page.getByText("No AI integration configured"),
+      page.getByText("The assistant needs an AI provider"),
     ).toBeVisible();
 
     // Not the catch-all 404 / a load failure.
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(
       "This page failed to load",
@@ -61,7 +61,7 @@ test.describe("AI assistant shell", () => {
   test("the skills route renders without crashing", async ({ page }) => {
     await page.goto("/automations/assistant/skills", { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(
       "This page failed to load",
@@ -71,7 +71,7 @@ test.describe("AI assistant shell", () => {
   test("the memories route renders without crashing", async ({ page }) => {
     await page.goto("/automations/assistant/memory", { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(
       "This page failed to load",

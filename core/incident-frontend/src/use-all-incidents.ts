@@ -22,5 +22,9 @@ export function useAllIncidents({
     query: client.listIncidents,
     filters,
     enabled,
+    // Toggling "Show resolved" (or a status facet) keeps the table and its
+    // controls on screen while the new rows load, instead of swapping the
+    // whole page for a spinner.
+    keepPrevious: true,
   });
 }

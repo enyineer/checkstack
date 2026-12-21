@@ -82,7 +82,7 @@ test.describe("Home needs-attention rows on a phone", () => {
     await chevron.click();
     await expect(chevron).toHaveAttribute("aria-expanded", "true");
     await expect(
-      card.getByRole("link", { name: /^Open (incident|system|problem)/ }),
+      card.getByRole("link", { name: /^View (incident|system|problem)/ }),
     ).toHaveCount(1);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/expanded-375.png` });
 

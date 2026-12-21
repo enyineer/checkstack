@@ -120,20 +120,20 @@ test("the outbound proxy section configures a proxy", async ({ page }) => {
     timeout: NAV,
   });
 
-  // The save round-trips: the non-secret no-proxy list is returned on reload,
-  // and the proxy URL is write-only (redacted reads omit it, so the field
-  // renders as an empty input hinting that a secret is stored).
+  // The save round-trips: the non-secret no-proxy list is returned on reload.
+  // The proxy URL is write-only and the redacted read cannot say whether one is
+  // stored, so the field renders as a plain empty input and never claims a
+  // value is stored (a blank field still keeps the stored one on save).
   await page.reload({ waitUntil: "load" });
   await expect(
     page.getByLabel("Bypass proxy for", { exact: false }),
   ).toHaveValue("localhost, 127.0.0.1, .internal", { timeout: NAV });
-  await expect(page.getByLabel("Proxy URL", { exact: false })).toHaveAttribute(
-    "placeholder",
-    "••••••••",
-  );
+  const proxyUrl = page.getByLabel("Proxy URL", { exact: false });
+  await expect(proxyUrl).toHaveValue("");
+  await expect(proxyUrl).toHaveAttribute("placeholder", "Enter secret value");
   await expect(
     page.getByText("A value is stored. Leave empty to keep it."),
-  ).toBeVisible();
+  ).toHaveCount(0);
 
   await shot({ page, name: "outbound-proxy-configured-light" });
   await darkShot({ page, name: "outbound-proxy-configured-dark" });

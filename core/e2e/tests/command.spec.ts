@@ -155,7 +155,7 @@ test.describe("command palette", () => {
     });
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
   });
 });

@@ -41,7 +41,7 @@ test.describe("UI permissions (non-admin member)", () => {
     });
     // The gate must NOT be the catch-all 404 — it's a deliberate authz block.
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
   });
 

@@ -17,9 +17,9 @@ test.describe("in-app user guide", () => {
     const res = await page.goto("/checkstack/user-guide/");
     expect(res?.status()).toBe(200);
 
-    // The app's catch-all 404 renders "Route not found"; the real docs page
+    // The app's catch-all 404 renders "Page not found"; the real docs page
     // must NOT.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
     // Starlight marks the document with its layout attributes - a strong signal
     // we got the real docs page, not the SPA shell.
     await expect(page.locator("html")).toHaveAttribute("data-has-sidebar");
@@ -31,7 +31,7 @@ test.describe("in-app user guide", () => {
       "/checkstack/user-guide/concepts/teams-and-access/",
     );
     expect(res?.status()).toBe(200);
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
   test("the account menu's Documentation item opens the user guide", async ({
@@ -56,7 +56,10 @@ test.describe("in-app user guide", () => {
     // 200 the app shell.
     const res = await page.goto("/checkstack/this-page-does-not-exist-xyz/");
     expect(res?.status()).toBe(404);
-    // The SPA catch-all renders "Route not found"; the docs 404 must not.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    // Both 404 pages say "Page not found", so tell them apart by the layout:
+    // Starlight marks its own pages (the 404 included) with "data-theme" and
+    // "data-has-hero"; the SPA shell has neither.
+    await expect(page.locator("html")).toHaveAttribute("data-has-hero");
+    await expect(page.getByRole("heading", { name: "404", level: 1 })).toBeVisible();
   });
 });

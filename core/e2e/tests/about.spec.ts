@@ -43,7 +43,7 @@ test.describe("about area", () => {
 
     // Never the SPA catch-all.
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
 
     // Hero card title + outbound links.
@@ -63,7 +63,7 @@ test.describe("about area", () => {
     ).toBeVisible();
   });
 
-  test("the Version Information card shows the release and core versions in version-shaped badges", async ({
+  test("the Version information card shows the release version in a version-shaped badge", async ({
     page,
   }) => {
     await page.goto("/settings/about");
@@ -72,21 +72,17 @@ test.describe("about area", () => {
       page.getByRole("heading", { name: "Version information", level: 3 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // Two DIFFERENT numbers are shown deliberately: the platform RELEASE
-    // version (the GitHub release / Docker tag) and `@checkstack/backend`'s own
-    // package version. They diverge by design, so both labels must be present -
-    // showing only one is what made the number unmatchable to a release.
-    // `/api/about` is fetched on mount; wait for the labels, then the badges.
+    // One number is shown: the platform RELEASE version (the GitHub release /
+    // Docker tag). The plugin list below carries each plugin's own version, so
+    // the release is not mixed up with a package number.
+    // `/api/about` is fetched on mount; wait for the label, then the badge.
     await expect(
       page.getByText("Checkstack release", { exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(
-      page.getByText("Checkstack core", { exact: true }),
-    ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // Badges render `v<version>` (e.g. "v1.2.3", "v1.2.3-beta.4"); assert the
-    // shape, not exact literals that churn every release.
-    await expect(page.getByText(/^v\d+\.\d+\.\d+/)).toHaveCount(2);
+    // The badge renders `v<version>` (e.g. "v1.2.3", "v1.2.3-beta.4"); assert the
+    // shape, not an exact literal that churns every release.
+    await expect(page.getByText(/^v\d+\.\d+\.\d+/)).toHaveCount(1);
 
     // The release badge links to its GitHub tag, so the number is verifiable.
     await expect(

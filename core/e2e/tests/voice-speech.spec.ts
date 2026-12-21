@@ -33,7 +33,7 @@ test("the whisper card is a library card with a model picker", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/settings/voice", { waitUntil: "domcontentloaded" });
+  await page.goto("/settings/voice/speech", { waitUntil: "domcontentloaded" });
   const section = page;
   await expect(
     section
@@ -48,7 +48,7 @@ test("the whisper card is a library card with a model picker", async ({
   await expect(
     section.getByRole("radio", { name: /Whisper base, English only/ }),
   ).toBeVisible();
-  await expect(section.getByText("Recommended for this server")).toBeVisible();
+  await expect(section.getByText("Recommended for this server").first()).toBeVisible();
   // One mechanism: the whisper card is an ordinary library card (Install, Uninstall, per-server state),
   // with a missing engine program reported on the card instead of a second set of buttons.
   const card = section.getByTestId("entry-whisper-cpp");
@@ -76,7 +76,7 @@ test("the assistant section says no AI connection is chosen and offers no pick t
     section.getByText("Which AI connection calls use to write speech"),
   ).toBeVisible({ timeout: NAV });
   await expect(section.getByText("AI connection for calls")).toBeVisible();
-  await expect(section.getByText("Assistant off")).toBeVisible();
+  await expect(section.getByText("AI wording is off")).toBeVisible();
   // The test instance has no AI connection: say so, and where to add one.
   await expect(section.getByText(/No AI connection exists yet/)).toBeVisible();
   await section.scrollIntoViewIfNeeded();
@@ -131,7 +131,7 @@ test("previews an assistant-written node with a recent problem and marks the fal
   ).toBeVisible({ timeout: NAV });
 
   // A Say node, written by the assistant.
-  await page.getByRole("button", { name: "Add node: Say" }).click();
+  await page.getByRole("button", { name: "Add step: Say" }).click();
   await page.getByRole("switch", { name: /Written by the assistant/ }).click();
   await page
     .locator("#vc-say-instruction")
@@ -173,7 +173,7 @@ test("a listen node shows spoken answers, the assistant mode and what spoken ans
     page.getByRole("heading", { name: "New call flow", level: 1 }),
   ).toBeVisible({ timeout: NAV });
 
-  await page.getByRole("button", { name: "Add node: Listen" }).click();
+  await page.getByRole("button", { name: "Add step: Listen" }).click();
 
   await expect(page.getByText("Spoken answers", { exact: true })).toBeVisible();
   const toggle = page.getByRole("switch", {

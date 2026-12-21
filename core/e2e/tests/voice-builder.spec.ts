@@ -60,6 +60,8 @@ test("creates a call flow from the default call and lists it", async ({
   await page.getByRole("button", { name: "Create call flow" }).click();
 
   await expect(page).toHaveURL(/\/settings\/voice$/, { timeout: NAV });
+  // The flows are listed on the "Call flows" tab (Voice calls opens on Assistant).
+  await page.getByRole("tab", { name: "Call flows" }).click();
   await expect(page.getByText(FLOW_NAME, { exact: true })).toBeVisible({
     timeout: NAV,
   });
@@ -73,7 +75,7 @@ test("deleting a node leaves its connections as problems on the outputs, not as 
 
   await page
     .getByTestId("flow-node-escalate")
-    .getByText("escalate", { exact: true })
+    .getByText("Escalate", { exact: true })
     .first()
     .click();
   await page.getByRole("button", { name: "Delete Escalate" }).click();

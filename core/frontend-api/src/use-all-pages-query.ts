@@ -44,6 +44,7 @@ export function useAllPagesQuery<
   query,
   filters,
   enabled,
+  keepPrevious,
 }: {
   pluginId: string;
   /** The procedure name, part of the cache key. */
@@ -58,6 +59,11 @@ export function useAllPagesQuery<
   /** Everything except `limit`/`offset`; part of the cache key and the gate input. */
   filters: TFilters;
   enabled?: boolean;
+  /**
+   * Keep showing the previous filters' rows while new ones load, so toggling a
+   * filter does not blank the page (and unmount the control just clicked).
+   */
+  keepPrevious?: boolean;
 }): GatedRead<AllPagesData<TItem>> {
   return useGatedCustomQuery({
     reads: query.procedure,
@@ -68,5 +74,6 @@ export function useAllPagesQuery<
         fetchPage: ({ limit, offset }) => query.call({ ...filters, limit, offset }),
       }),
     enabled,
+    keepPrevious,
   });
 }

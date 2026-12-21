@@ -268,7 +268,10 @@ test.describe("incidents", () => {
     await expect(ourRow).toHaveCount(0);
 
     // Toggling "Show resolved" brings our resolved incident back into the list.
-    await page.getByLabel("Show resolved").check();
+    // The toggle lives in the URL (?resolved=1), so the box flips a moment
+    // after the click; click and then wait for it instead of `check()`.
+    await page.getByLabel("Show resolved").click();
+    await expect(page.getByLabel("Show resolved")).toBeChecked();
 
     await expect(ourRow).toBeVisible();
     await expect(ourRow.getByText("Resolved")).toBeVisible();

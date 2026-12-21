@@ -75,7 +75,7 @@ describe("explainCondition: time", () => {
       actual: "Tue 15:30 (Europe/Berlin)",
       expected: "from 09:00 to 17:00 (Europe/Berlin)",
     });
-    expect(result.clauses[0]?.detail).toContain("the current time (Jan 6, 2026 at 2:30:00 PM UTC)");
+    expect(result.clauses[0]?.detail).toContain("the current time (Jan 6, 2026, 2:30:00 PM UTC)");
     expect(result.clauses[0]?.detail).toContain("Europe/Berlin timezone");
   });
 

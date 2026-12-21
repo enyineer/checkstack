@@ -323,8 +323,8 @@ test.describe("backstage setup", () => {
     await expect(main.getByText(/2 to (create|update), 0 orphans/)).toBeVisible({
       timeout: NAV,
     });
-    await expect(main.getByText("component:default/payments-api")).toBeVisible();
-    await expect(main.getByText("component:default/search-indexer")).toBeVisible();
+    await expect(main.getByRole("link", { name: "payments-api" })).toBeVisible();
+    await expect(main.getByRole("link", { name: "search-indexer" })).toBeVisible();
     await expect(main.getByText("Payments API", { exact: true })).toBeVisible();
     await expect(main.getByText(/backstage-backstage-default-component-payments-api/)).toHaveCount(0);
     await shot({ page, name: "bs-setup-import" });
@@ -333,7 +333,7 @@ test.describe("backstage setup", () => {
     await shot({ page, name: "bs-setup-import-dark" });
     // The entity and system cells must be readable in dark (regression guard for
     // the light-mode-text-on-dark bug the screenshot used to show).
-    for (const text of ["component:default/payments-api", "Payments API"]) {
+    for (const text of ["payments-api", "Payments API"]) {
       const ratio = await contrastRatioOfCell({ page, text });
       expect(ratio, `contrast for "${text}" in dark`).toBeGreaterThanOrEqual(4.5);
     }

@@ -124,15 +124,17 @@ test.describe("Secrets (empty state)", () => {
       page.getByRole("heading", { name: "Secrets", level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The page's primary action opens the add dialog (local backend is
+    // The empty state carries the page's one "Add secret" action (the header
+    // does not repeat it), and it opens the add dialog (local backend is
     // writable).
     await expect(
       page.getByRole("button", { name: "Add secret" }),
     ).toBeVisible();
 
     // Empty-state copy for a writable backend.
+    await expect(page.getByText("No secrets yet", { exact: true })).toBeVisible();
     await expect(
-      page.getByText("No secrets yet. Add one to reference it as"),
+      page.getByText("Store passwords and API keys once, then pick them in health checks"),
     ).toBeVisible();
   });
 });
@@ -206,7 +208,7 @@ test.describe("Health checks (empty state)", () => {
     await expect(page.getByText("No health checks yet")).toBeVisible();
     await expect(
       page.getByText(
-        "Pick what to check from the featured types, fill in the essentials, then save it or pick a system and start it right away.",
+        "Choose what to check (for example a website), add its address, then pick the system it belongs to.",
       ),
     ).toBeVisible();
     // ONE "New health check": the empty state's (the header hides its own
@@ -273,24 +275,24 @@ test.describe("Satellites (empty state)", () => {
       timeout: 30_000,
     });
 
-    await expect(page.getByText("No satellites yet")).toBeVisible();
+    await expect(page.getByText("Run checks from another network")).toBeVisible();
     await expect(
       page.getByText(
-        /A satellite is a small Checkstack agent you run somewhere else/,
+        /A satellite is a small Checkstack agent you install where this server cannot reach/,
       ),
     ).toBeVisible();
 
     // The numbered onboarding steps render as a list.
     await expect(
-      page.getByText("Add a satellite here to mint a registration token."),
+      page.getByText("Add a satellite to get a setup key."),
     ).toBeVisible();
     await expect(
       page.getByText(
-        /Deploy the satellite container or binary on the target machine/,
+        "Start the satellite on the other machine with that key.",
       ),
     ).toBeVisible();
     await expect(
-      page.getByText(/Once it's online, assign health checks to it/),
+      page.getByText("Choose which health checks run there."),
     ).toBeVisible();
 
     // The empty state offers the "Add satellite" CTA (inside the
@@ -324,7 +326,7 @@ test.describe("Auth admin (empty state)", () => {
     ).toBeVisible();
     // Brand-new DB: no external applications yet.
     await expect(
-      page.getByText("No external applications configured yet."),
+      page.getByText("No applications yet", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "New application" }),
@@ -348,10 +350,11 @@ test.describe("Auth admin (empty state)", () => {
     ).toBeVisible();
 
     // Fresh DB: no teams exist yet.
-    await expect(page.getByText("No teams found.")).toBeVisible();
+    await expect(page.getByText("No teams yet", { exact: true })).toBeVisible();
+    // ONE "New team": the empty state's (the header hides its own while no team exists).
     await expect(
       page.getByRole("button", { name: "New team" }),
-    ).toBeVisible();
+    ).toHaveCount(1);
   });
 });
 

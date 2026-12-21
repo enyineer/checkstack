@@ -265,6 +265,12 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                     <span className="text-muted-foreground">
                       {secret.backend} (storage details could not be loaded)
                     </span>
+                  ) : backendConfig === undefined ? (
+                    // Still loading (or the caller cannot read the storage
+                    // settings): never claim the backend is "unknown".
+                    <span className="text-muted-foreground">
+                      {backendQuery.state === "denied" ? "Not shown" : "Loading..."}
+                    </span>
                   ) : (
                     backendLabel({ config: backendConfig, backendId: secret.backend })
                   )}

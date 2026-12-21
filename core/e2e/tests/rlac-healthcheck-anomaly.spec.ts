@@ -63,7 +63,7 @@ async function createHealthCheck(page: Page, name: string): Promise<void> {
     .click({ timeout: NAV });
   // Drop the template's request item (it needs a URL); a name is enough.
   await page.getByRole("button", { name: /^Remove / }).click();
-  await page.getByLabel("Name").fill(name);
+  await page.getByRole("textbox", { name: /^Name\b/ }).fill(name);
   await page.getByRole("button", { name: "Save without running" }).click();
   // Create hands over to the new check's editor.
   await expect(page).toHaveURL(/\/health-checks\/[0-9a-f-]{36}$/, {
@@ -151,14 +151,14 @@ test("a team member managing a check can open its editor and manage its anomaly 
     await expect(
       memberPage.getByRole("heading", { name: CHECK, level: 1 }),
     ).toBeVisible({ timeout: NAV });
-    await expect(memberPage.getByLabel("Name")).toHaveValue(CHECK);
+    await expect(memberPage.getByRole("textbox", { name: /^Name\b/ })).toHaveValue(CHECK);
 
     // POSITIVE "view the Collector details": open the check-item picker. The
     // editor's `getCollectors` read - the exact endpoint that used to 403 for a
     // team-scoped manager - resolves under the team grant, so the picker lists
     // the strategy's collector by its DISPLAY NAME ("HTTP Request"). If
-    // getCollectors had denied, the "Also check" picker would be empty.
-    await memberPage.getByRole("button", { name: "Also check" }).click();
+    // getCollectors had denied, the "Add check item" picker would be empty.
+    await memberPage.getByRole("button", { name: /^Add (another )?check item$/ }).click();
     const picker = memberPage.getByRole("dialog");
     await expect(
       picker.getByRole("heading", { name: /HTTP request/i }),

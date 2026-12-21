@@ -30,20 +30,20 @@ test.describe("notifications & subscriptions", () => {
     await expect(
       page.getByRole("heading", { name: "Notifications" }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
 
-    // Empty DB -> zero notifications counter.
-    await expect(page.getByText("0 notifications")).toBeVisible();
-
-    // ListEmptyState messaging for an all-caught-up inbox.
+    // Empty DB -> the empty state speaks alone: there is nothing to summarize,
+    // filter or mark as read, so none of those controls is drawn.
+    await expect(page.getByText("No notifications yet", { exact: true })).toBeVisible();
     await expect(
       page.getByText(
-        "You're all caught up. New notifications about systems you're subscribed to will show up here.",
+        "No notifications yet. Follow a system, group or incident and what happens to it shows up here.",
       ),
     ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   });
 
-  test("inbox exposes the filter and mark-all-read affordances", async ({
+  test("an empty inbox points to what you follow instead of offering filters", async ({
     page,
   }) => {
     await page.goto("/notifications", { waitUntil: "load" });
@@ -51,33 +51,10 @@ test.describe("notifications & subscriptions", () => {
       page.getByRole("heading", { name: "Notifications" }),
     ).toBeVisible({ timeout: 15_000 });
 
-    // "Mark all read" header action is always present (the bulk mark-as-read
-    // affordance).
-    await expect(
-      page.getByRole("button", { name: "Mark all read" }),
-    ).toBeVisible();
-
-    // The filter dropdown defaults to "All" and exposes the unread filter.
-    // `exact` avoids matching "Mark all read" by accessible-name substring.
-    const filterTrigger = page.getByRole("button", { name: "All", exact: true });
-    await expect(filterTrigger).toBeVisible();
-    await filterTrigger.click();
-
-    await expect(
-      page.getByRole("menuitem", { name: "All notifications" }),
-    ).toBeVisible();
-    const unreadOnly = page.getByRole("menuitem", { name: "Unread only" });
-    await expect(unreadOnly).toBeVisible();
-
-    // Switching to the unread filter keeps the empty state (still no
-    // notifications).
-    await unreadOnly.click();
-    await expect(page.getByRole("button", { name: "Unread" })).toBeVisible();
-    await expect(
-      page.getByText(
-        "No unread notifications. Switch the filter to All to see earlier ones.",
-      ),
-    ).toBeVisible();
+    const follow = page.getByRole("link", { name: "See what you follow" });
+    await expect(follow).toBeVisible();
+    await follow.click();
+    await expect(page).toHaveURL(/\/settings\/notifications\/subscriptions$/);
   });
 
   test("settings page renders channels; what you follow lives on its own page", async ({
@@ -90,7 +67,7 @@ test.describe("notifications & subscriptions", () => {
     await expect(
       page.getByRole("heading", { name: "Notifications", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
 
     // The first section (how the user is reached) is active by default.
     await expect(
@@ -114,7 +91,7 @@ test.describe("notifications & subscriptions", () => {
     await expect(
       page.getByRole("heading", { name: "Everything", exact: true }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
 
     // Empty DB -> nothing followed yet.
     await expect(page.getByText("You do not follow anything yet.")).toBeVisible();

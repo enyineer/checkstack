@@ -26,6 +26,8 @@ import {
   LoadingSpinner,
   QueryErrorState,
   DialogCancel,
+  CreateActionOwnerContext,
+  useCreateActionScope,
 } from "@checkstack/ui";
 import { Plus, Edit, Trash, Users2, Crown } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -55,6 +57,8 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   onDataChange,
 }) => {
   const authClient = usePluginClient(AuthApi);
+  // The header "New team" yields to the empty state's own while no team exists.
+  const createScope = useCreateActionScope();
   // Inline errors of the team dialog (never toast-only).
   const [saveAttempted, setSaveAttempted] = useState(false);
 
@@ -276,11 +280,12 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           onBack={closeTeam}
         />
       ) : (
+      <CreateActionOwnerContext.Provider value={createScope.value}>
       <Card>
         <CardHeader>
           <CardHeaderRow>
             <CardTitle>Team management</CardTitle>
-            {canManageTeams && (
+            {canManageTeams && createScope.visible && (
               <Button onClick={handleCreateTeam} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
                 New team
@@ -373,6 +378,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           )}
         </CardContent>
       </Card>
+      </CreateActionOwnerContext.Provider>
       )}
 
       {/* Create/Edit team dialog */}

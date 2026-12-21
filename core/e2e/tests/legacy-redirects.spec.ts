@@ -7,7 +7,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * patterns; the shell registers a client-side `<Navigate replace>` for each.
  * This spec deep-links a few pre-IA URLs (bookmarks, links in old notification
  * emails) and asserts the browser lands on the canonical page with the query
- * string intact and never on the "Route not found" page. The full old -> new
+ * string intact and never on the "Page not found" page. The full old -> new
  * table is unit-tested in `scripts/ia-redirect-table.test.ts`; this is the
  * in-browser smoke check that the redirect routes are actually mounted.
  *
@@ -39,7 +39,7 @@ test.describe("legacy URL redirects", () => {
       await page.goto(from, { waitUntil: "domcontentloaded" });
       await expect(page).toHaveURL(to, { timeout: NAV_TIMEOUT });
       await expect(
-        page.getByRole("heading", { name: "Route not found" }),
+        page.getByRole("heading", { name: "Page not found" }),
       ).toHaveCount(0);
     });
   }

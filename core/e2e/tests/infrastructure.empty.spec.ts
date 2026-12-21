@@ -60,7 +60,7 @@ test.describe("infrastructure settings", () => {
     ).toBeVisible({ timeout: 30_000 });
 
     // Not the catch-all 404 and not the per-page access-denied state.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
     await expect(page.locator("body")).not.toContainText("Access denied");
 
     // Admin has all access, so every registered tab is present.
@@ -98,7 +98,7 @@ test.describe("infrastructure settings", () => {
 
     // The stats load must succeed, not show the error fallback.
     await expect(
-      page.getByText("Failed to load queue stats."),
+      page.getByText("Could not load queue stats"),
     ).toHaveCount(0);
 
     // The Configuration sub-section also lives in the Queue tab.
@@ -129,7 +129,7 @@ test.describe("infrastructure settings", () => {
     // than an empty-state. Assert the table chrome renders without crashing.
     await jobState(page, "Pending").click();
     await expect(
-      page.getByRole("columnheader", { name: "Job ID" }),
+      page.getByRole("columnheader", { name: "Enqueued" }),
     ).toBeVisible();
     await expect(
       page.getByRole("columnheader", { name: "Queue", exact: true }),
@@ -147,7 +147,7 @@ test.describe("infrastructure settings", () => {
       const tab = jobState(page, name);
       await tab.click();
       await expect(tab).toHaveAttribute("aria-pressed", "true");
-      await expect(page.getByText("Failed to load jobs.")).toHaveCount(0);
+      await expect(page.getByText("Could not load jobs")).toHaveCount(0);
     }
   });
 
@@ -175,6 +175,6 @@ test.describe("infrastructure settings", () => {
     await expect(
       page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible();
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 });

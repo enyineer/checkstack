@@ -1517,7 +1517,7 @@ function unregisterMentionRoutes({ type }: { type: string; }): void
 
 ### useAllPagesQuery
 ```ts
-function useAllPagesQuery<TFilters extends Record<string, unknown>, TItem>({ pluginId, name, query, filters, enabled, }: { pluginId: string; name: string; query: { procedure: ProcedureWithMeta; call: (input: TFilters & { limit: number; offset: number; }) => Promise<{ items: TItem[]; total: number; }>; }; filters: TFilters; enabled?: boolean; }): GatedRead<AllPagesData<TItem>>
+function useAllPagesQuery<TFilters extends Record<string, unknown>, TItem>({ pluginId, name, query, filters, enabled, keepPrevious, }: { pluginId: string; name: string; query: { procedure: ProcedureWithMeta; call: (input: TFilters & { limit: number; offset: number; }) => Promise<{ items: TItem[]; total: number; }>; }; filters: TFilters; enabled?: boolean; keepPrevious?: boolean; }): GatedRead<AllPagesData<TItem>>
 ```
 
 ### useApi

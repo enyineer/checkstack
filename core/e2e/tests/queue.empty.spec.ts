@@ -85,7 +85,7 @@ test.describe("Queue admin area", () => {
 
     // The stats load must succeed, not show the error fallback.
     await expect(
-      page.getByText("Failed to load queue stats."),
+      page.getByText("Could not load queue stats"),
     ).toHaveCount(0);
   });
 
@@ -135,7 +135,7 @@ test.describe("Queue admin area", () => {
     // is also the tab label, so { exact: true } disambiguates the columnheader.
     await jobState(page, "Pending").click();
     await expect(
-      page.getByRole("columnheader", { name: "Job ID" }),
+      page.getByRole("columnheader", { name: "Enqueued" }),
     ).toBeVisible();
     await expect(
       page.getByRole("columnheader", { name: "Queue", exact: true }),
@@ -152,7 +152,7 @@ test.describe("Queue admin area", () => {
     // Recent completed may or may not have rows depending on boot timing; only
     // assert it is selectable and does not show the error fallback.
     await jobState(page, "Recent completed").click();
-    await expect(page.getByText("Failed to load jobs.")).toHaveCount(0);
+    await expect(page.getByText("Could not load jobs")).toHaveCount(0);
   });
 
   test("the Queue tab also exposes the configuration sub-section", async ({

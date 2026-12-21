@@ -42,8 +42,10 @@ export async function pickResource({
 /**
  * Fill a `DateTimePicker` inside the field group labelled `label` (an
  * incident/maintenance editor's "Start" / "End"). The picker has no single
- * input: it is DD/MM/YYYY + HH/MM text inputs, found by their placeholders;
- * the minute input is the second "MM" (after the month).
+ * input: it is Month / Day / Year text inputs plus Hour / Minute, found by
+ * their accessible names (the visual order follows the browser locale, so
+ * never rely on position). In a 12-hour locale (en-US, the Playwright default)
+ * the hour is the 1-12 clock face and a "Time of day" button switches AM/PM.
  */
 export async function fillDateTime({
   page,
@@ -59,9 +61,28 @@ export async function fillDateTime({
     name: new RegExp(String.raw`^${label}\b`),
   });
   const pad = (value: number): string => String(value).padStart(2, "0");
-  await group.getByPlaceholder("DD").fill(pad(date.getDate()));
-  await group.getByPlaceholder("MM").first().fill(pad(date.getMonth() + 1));
-  await group.getByPlaceholder("YYYY").fill(String(date.getFullYear()));
-  await group.getByPlaceholder("HH").fill(pad(date.getHours()));
-  await group.getByPlaceholder("MM").last().fill(pad(date.getMinutes()));
+  await group.getByRole("textbox", { name: "Day", exact: true }).fill(pad(date.getDate()));
+  await group
+    .getByRole("textbox", { name: "Month", exact: true })
+    .fill(pad(date.getMonth() + 1));
+  await group
+    .getByRole("textbox", { name: "Year", exact: true })
+    .fill(String(date.getFullYear()));
+
+  const period = group.getByRole("button", { name: /^Time of day, (AM|PM)/ });
+  const twelveHour = (await period.count()) > 0;
+  const hours = date.getHours();
+  const clockHour = twelveHour ? hours % 12 || 12 : hours;
+  await group
+    .getByRole("textbox", { name: "Hour", exact: true })
+    .fill(twelveHour ? String(clockHour) : pad(hours));
+  await group
+    .getByRole("textbox", { name: "Minute", exact: true })
+    .fill(pad(date.getMinutes()));
+  if (twelveHour) {
+    const wanted = hours >= 12 ? "PM" : "AM";
+    const current = (await period.getAttribute("aria-label")) ?? "";
+    if (!current.includes(`, ${wanted}`)) await period.click();
+    await expect(period).toHaveAttribute("aria-label", new RegExp(String.raw`, ${wanted}\.`));
+  }
 }
