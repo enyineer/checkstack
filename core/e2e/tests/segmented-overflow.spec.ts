@@ -26,6 +26,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 const NAV_TIMEOUT = 30_000;
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 const VIEWPORTS = [
+  { name: "small phone", width: 320, height: 640 },
+  { name: "android phone", width: 360, height: 800 },
   { name: "phone", width: 375, height: 812 },
   { name: "tablet", width: 768, height: 1024 },
 ] as const;

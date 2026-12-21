@@ -36,12 +36,15 @@ export function TimeRangeControl(): React.ReactElement {
           type="button"
           aria-label={`Time range: ${describeTimeRange({ range: scope.timeRange })}`}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-sm text-foreground hover:bg-muted",
+            "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-sm text-foreground hover:bg-muted",
             focusRing,
           )}
         >
-          <Clock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-          <span className="numeric max-w-[6rem] truncate sm:max-w-[10rem]">
+          <Clock
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+            aria-hidden
+          />
+          <span className="numeric min-w-0 max-w-[6rem] truncate sm:max-w-[10rem]">
             {label}
           </span>
           <ChevronDown

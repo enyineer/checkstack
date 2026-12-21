@@ -134,7 +134,13 @@ export function TopBar({
       >
         <Menu className="h-5 w-5" />
       </button>
-      <Link to="/" className={cn("md:hidden", focusRing)} aria-label="Home">
+      {/* The home mark yields on the narrowest phones (the drawer links home):
+          the bar must fit 320px with every picker present. */}
+      <Link
+        to="/"
+        className={cn("hidden min-[360px]:block md:hidden", focusRing)}
+        aria-label="Home"
+      >
         <AppMark size={22} title="Checkstack" />
       </Link>
       <div className="min-w-0 max-w-md flex-1">
