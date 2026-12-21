@@ -59,6 +59,9 @@
     "problems.evidence": [
       "anomaly.problem-evidence.anomaly.metric-anomaly"
     ],
+    "problems.story-links": [
+      "anomaly.story-links.anomaly"
+    ],
     "tips.tour.chapters": [
       "anomaly.tour"
     ]
@@ -129,6 +132,9 @@
     "notification.subject-kind": [
       "catalog.subject-kind.group",
       "catalog.subject-kind.system"
+    ],
+    "problems.story-links": [
+      "catalog.story-links.catalog"
     ],
     "statuspage.builder.scope-source": [
       "catalog.status-page-scope-source"
@@ -379,6 +385,9 @@
     "problems.evidence": [
       "logstream.problem-evidence.logstream.error-spike"
     ],
+    "problems.story-links": [
+      "logstream.story-links.logstream"
+    ],
     "telemetry.signals-explorer.tab": [
       "logstream.signals-tab"
     ],
@@ -449,6 +458,9 @@
     ],
     "problems.evidence": [
       "metricstream.problem-evidence.metricstream.scrape-failing"
+    ],
+    "problems.story-links": [
+      "metricstream.story-links.metricstream"
     ],
     "telemetry.signals-explorer.tab": [
       "metricstream.signals-tab"
@@ -572,6 +584,9 @@
     "problems.evidence": [
       "slo.problem-evidence.slo.breach"
     ],
+    "problems.story-links": [
+      "slo.story-links.slo"
+    ],
     "tips.tour.chapters": [
       "slo.tour"
     ]
@@ -591,6 +606,9 @@
     ],
     "problems.evidence": [
       "telemetry.problem-evidence.telemetry.source-failing"
+    ],
+    "problems.story-links": [
+      "telemetry.story-links.telemetry"
     ],
     "tips.tour.chapters": [
       "telemetry.tour"
@@ -650,6 +668,9 @@
     ],
     "problems.evidence": [
       "tracestream.problem-evidence.tracestream.error-spike"
+    ],
+    "problems.story-links": [
+      "tracestream.story-links.tracestream"
     ],
     "telemetry.signals-explorer.tab": [
       "tracestream.signals-tab"

@@ -596,7 +596,7 @@ const facts = staticGateFacts({
 expect(canReadProblemOfKind({ kind: queueStuckProblem, key, facts })).toBe(false);
 ```
 
-`createInMemoryProblems` runs the same pure lifecycle as the Postgres store, so flapping, quiet closes and relapses behave as in production.
+`createInMemoryProblems` runs the same pure lifecycle as the Postgres store, so flapping, quiet closes and relapses behave as in production. A `story` passed to `report` is normalized and stored the same way, and `problems()` and the notification `context.problem.story` expose it, so you can assert headlines, finding ids and links in a unit test.
 
 ## Kinds that ship
 

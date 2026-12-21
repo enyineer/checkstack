@@ -225,6 +225,16 @@ const LOGSTREAM_QUALIFIED_STRATEGY_ID: string
 const LOGSTREAM_SIGNAL_EVENT_TYPES: readonly ["spike"]
 ```
 
+### LOGSTREAM_STORY_NAMESPACE
+```ts
+const LOGSTREAM_STORY_NAMESPACE: "logstream"
+```
+
+### LOGSTREAM_STORY_STREAM_KIND
+```ts
+const LOGSTREAM_STORY_STREAM_KIND: "stream"
+```
+
 ### LOGSTREAM_STRATEGY_ID
 ```ts
 const LOGSTREAM_STRATEGY_ID: "logstream"

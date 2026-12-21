@@ -305,6 +305,16 @@ const METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER: OptionsResolverRef
 const METRICSTREAM_SIGNAL_EVENT_TYPES: readonly ["scrape_failing", "series_cap"]
 ```
 
+### METRICSTREAM_STORY_NAMESPACE
+```ts
+const METRICSTREAM_STORY_NAMESPACE: "metricstream"
+```
+
+### METRICSTREAM_STORY_STREAM_KIND
+```ts
+const METRICSTREAM_STORY_STREAM_KIND: "stream"
+```
+
 ### METRICSTREAM_STRATEGY_ID
 ```ts
 const METRICSTREAM_STRATEGY_ID: "metricstream"

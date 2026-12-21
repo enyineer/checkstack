@@ -575,6 +575,16 @@ const TELEMETRY_SPAN_KINDS: readonly ["internal", "server", "client", "producer"
 const TELEMETRY_SPAN_STATUS_CODES: readonly ["unset", "ok", "error"]
 ```
 
+### TELEMETRY_STORY_NAMESPACE
+```ts
+const TELEMETRY_STORY_NAMESPACE: "telemetry"
+```
+
+### TELEMETRY_STORY_SOURCE_KIND
+```ts
+const TELEMETRY_STORY_SOURCE_KIND: "source"
+```
+
 ### TelemetryApi
 ```ts
 const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=10450 sha1=f48d2c6a1522]
