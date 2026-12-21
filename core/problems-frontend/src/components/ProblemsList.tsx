@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { usePluginClient, type ReadScope } from "@checkstack/frontend-api";
+import { usePluginClient, useText, type ReadScope } from "@checkstack/frontend-api";
 import {
   ProblemsApi,
   type ProblemState,
@@ -205,6 +205,7 @@ function ProblemRow({
   problem: ProblemSummary;
   showAllEnvironments: boolean;
 }) {
+  const t = useText();
   return (
     <Link
       to={problem.href}
@@ -214,6 +215,11 @@ function ProblemRow({
       <DynamicIcon name={problem.icon} className="size-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{problem.title}</p>
+        {problem.headline && (
+          <p className="truncate text-xs text-foreground" data-testid="problem-row-headline">
+            {t(problem.headline)}
+          </p>
+        )}
         <p className="truncate text-xs text-muted-foreground">
           {problem.kindLabel} · {problemSeverityLabel({ severity: problem.severity })} ·{" "}
           {problemOpenedWording({ problem }).verb}{" "}

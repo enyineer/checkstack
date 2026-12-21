@@ -31,6 +31,49 @@ describe("ProblemsList", () => {
     await view.findByText("No open problems you can see.");
   });
 
+  it("says what is wrong under the title when the problem has a story", async () => {
+    const at = new Date("2026-06-01T04:38:00Z");
+    const row = (id: string, headline: { key: string; default: string } | null) => ({
+      id,
+      kindId: "demo.kind",
+      kindLabel: "Health check failing",
+      icon: "Activity" as const,
+      title: `Checkout failing ${id}`,
+      summary: null,
+      severity: "warning" as const,
+      state: "open" as const,
+      systemId: null,
+      environmentId: null,
+      openedAt: at,
+      lastBadAt: at,
+      recoveringSince: null,
+      closeAt: null,
+      closedAt: null,
+      flapCount: 0,
+      flapStartedAt: null,
+      occurrence: 1,
+      headline,
+      href: `/problems/${id}`,
+    });
+    const view = await renderPlugin({
+      plugin: problemsPlugin,
+      ui: <ProblemsList emptyTitle="No open problems" emptyVariant="line" />,
+      apis: [
+        mockApi(ProblemsApi, {
+          listProblems: async () => ({
+            problems: [
+              row("a", { key: "demo.h", default: "4 of 5 requests returned an unexpected status code" }),
+              row("b", null),
+            ],
+            total: 2,
+          }),
+        }),
+      ],
+    });
+    await view.findByText("4 of 5 requests returned an unexpected status code");
+    expect(view.getAllByTestId("problem-row-headline")).toHaveLength(1);
+  });
+
   it("shows an error line, not the empty line, when the read fails", async () => {
     const view = await renderPlugin({
       plugin: problemsPlugin,

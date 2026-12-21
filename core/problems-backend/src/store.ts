@@ -342,6 +342,7 @@ export function rowToSummary({ row, labels }: { row: ProblemRow; labels: Summary
     responderUserId: row.responderUserId,
     responderName: null,
     trend: effectiveStoryOrNull({ row })?.trend ?? null,
+    headline: effectiveStoryOrNull({ row })?.headline ?? null,
     href: problemHref({ problemId: row.id }),
   };
 }

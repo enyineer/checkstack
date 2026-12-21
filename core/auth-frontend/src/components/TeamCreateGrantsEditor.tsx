@@ -3,6 +3,7 @@ import { Toggle, Label, LoadingSpinner } from "@checkstack/ui";
 import { PlusSquare, AlertCircle } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
+import { useKindGroups } from "./kind-groups";
 
 export interface TeamCreateGrantsEditorProps {
   /** The team whose create-capability grants are being managed. */
@@ -35,6 +36,12 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
 
   const kindsRead = authClient.getResourceKinds.useGatedQuery({});
   const grantsRead = authClient.listTeamCreateGrants.useGatedQuery({ teamId });
+
+  const createCapable = React.useMemo(
+    () => (kindsRead.state === "ready" ? kindsRead.data.kinds.filter((k) => k.createCapable) : []),
+    [kindsRead],
+  );
+  const kindGroups = useKindGroups({ kinds: createCapable });
 
   const onSettled = () => setPendingType(null);
   const setGrantMutation = authClient.setCreateGrant.useMutation({
@@ -75,7 +82,6 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
     );
   }
 
-  const createCapable = kindsRead.data.kinds.filter((k) => k.createCapable);
   const grantedTypes = new Set(grantsRead.data.resourceTypes);
 
   const toggle = (resourceType: string, granted: boolean) => {
@@ -109,27 +115,30 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
           No resource types currently support team-based creation.
         </p>
       ) : (
-        <div className="space-y-1.5">
-          {createCapable.map((kind) => {
-            const granted = grantedTypes.has(kind.resourceType);
-            const rowPending = pendingType === kind.resourceType;
-            return (
-              <div
-                key={kind.resourceType}
-                className="flex items-center justify-between gap-2 text-sm"
-              >
-                <span className="min-w-0">
-                  {kind.label}
-                </span>
-                <Toggle
-                  checked={granted}
-                  disabled={!canManage || rowPending}
-                  onCheckedChange={() => toggle(kind.resourceType, granted)}
-                  aria-label={`Allow ${kind.label} creation`}
-                />
-              </div>
-            );
-          })}
+        <div className="space-y-3">
+          {kindGroups.map((group) => (
+            <div key={group.ownerId} className="space-y-1.5" role="group" aria-label={group.name}>
+              <p className="text-xs font-medium text-muted-foreground">{group.name}</p>
+              {group.kinds.map((kind) => {
+                const granted = grantedTypes.has(kind.resourceType);
+                const rowPending = pendingType === kind.resourceType;
+                return (
+                  <div
+                    key={kind.resourceType}
+                    className="flex items-center justify-between gap-2 text-sm"
+                  >
+                    <span className="min-w-0">{kind.label}</span>
+                    <Toggle
+                      checked={granted}
+                      disabled={!canManage || rowPending}
+                      onCheckedChange={() => toggle(kind.resourceType, granted)}
+                      aria-label={`Allow ${kind.label} creation`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
       )}
     </div>

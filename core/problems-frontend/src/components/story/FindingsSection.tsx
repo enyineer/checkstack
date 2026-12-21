@@ -22,12 +22,12 @@ function stateStatus({ state }: { state: FindingState }): "down" | "up" | "neutr
 const ItemRow: React.FC<{ item: DiffItem }> = ({ item }) => {
   const t = useText();
   return (
-    <li className="py-2" data-testid="finding-item" data-state={item.state}>
+    <li className="py-2 text-sm" data-testid="finding-item" data-state={item.state}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <StatusPill status={stateStatus({ state: item.state })} size="sm">
           {findingStateLabel({ state: item.state })}
         </StatusPill>
-        <span className="min-w-0 font-medium text-foreground [overflow-wrap:anywhere]">
+        <span className="min-w-0 max-w-full font-medium text-foreground [overflow-wrap:anywhere]">
           {t(item.label)}
         </span>
         {item.context && (
@@ -37,7 +37,7 @@ const ItemRow: React.FC<{ item: DiffItem }> = ({ item }) => {
         )}
       </div>
       {item.facts.length > 0 && (
-        <dl className="mt-1 grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-3 gap-y-0.5 pl-0.5 text-sm sm:pl-4">
+        <dl className="mt-1 grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-3 gap-y-0.5 pl-0.5 sm:pl-4">
           {item.facts.map((fact) => (
             <React.Fragment key={fact.field.key}>
               <dt className="text-muted-foreground">{t(fact.field)}</dt>

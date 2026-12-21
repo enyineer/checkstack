@@ -175,8 +175,14 @@ describe("describeTarget and prefill", () => {
       describeTarget({
         target: { objectType: "catalog.system", objectId: "s1", action: "manage" },
         objectName: "Checkout",
+        objectTypeLabel: "System",
       }),
-    ).toBe("Change Checkout (catalog.system)");
+    ).toBe("Change Checkout (System)");
+    // Never an id: neutral words when the names are not known.
+    expect(describeTarget({ target: { capabilityId: "incident.respond" } })).toBe("Hold this capability");
+    expect(
+      describeTarget({ target: { objectType: "catalog.system", objectId: "s1", action: "read" } }),
+    ).toBe("See this resource");
   });
 
   it("reads a prefill from the URL and ignores junk", () => {
