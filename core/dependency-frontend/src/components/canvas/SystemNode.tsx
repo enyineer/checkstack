@@ -5,7 +5,7 @@ import { combineStatus, nodeStatusKind } from "../dependencyDisplay.logic";
 
 export interface SystemNodeData extends Record<string, unknown> {
   label: string;
-  status?: "operational" | "degraded" | "down";
+  status?: "operational" | "degraded" | "down" | "nodata";
   derivedState?: "info" | "degraded" | "down";
   systemId: string;
   /** Number of systems this node depends on (outgoing edges via right handle) */
@@ -27,6 +27,7 @@ const ownStatusLabel: Record<string, string> = {
   operational: "Up",
   degraded: "Degraded",
   down: "Down",
+  nodata: "No data",
 };
 
 const derivedStateLabel: Record<string, string> = {
@@ -53,7 +54,7 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
   });
   const hasConnections = data.upstreamCount > 0 || data.downstreamCount > 0;
 
-  const ownStatus = data.status ?? "operational";
+  const ownStatus = data.status ?? "nodata";
 
   return (
     <>
@@ -77,8 +78,8 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
 
         {/* Main body */}
         <div className="py-3 pl-3 pr-3">
-          <div className="flex items-start justify-between gap-2">
-            <span className="mt-0.5 truncate text-sm font-medium text-foreground">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-medium text-foreground">
               {data.label}
             </span>
             {/* Status: glyph of the worst of own + derived status, own word.
@@ -87,12 +88,12 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
               status={nodeStatusKind({ status: effectiveStatus })}
               label={ownStatusLabel[ownStatus]}
               size="sm"
-              className="text-[10px]"
+              className="text-xs"
             />
           </div>
 
           {data.derivedState && (
-            <p className="mt-1.5 text-[10px] text-muted-foreground">
+            <p className="mt-1.5 text-xs text-muted-foreground">
               {derivedStateLabel[data.derivedState]}
             </p>
           )}
@@ -106,7 +107,7 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
               <span className="text-xl font-bold tabular-nums text-foreground leading-none">
                 {data.downstreamCount}
               </span>
-              <span className="mt-0.5 text-[10px] text-muted-foreground">
+              <span className="mt-0.5 text-xs text-muted-foreground">
                 used by
               </span>
             </div>
@@ -116,7 +117,7 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
               <span className="text-xl font-bold tabular-nums text-foreground leading-none">
                 {data.upstreamCount}
               </span>
-              <span className="mt-0.5 text-[10px] text-muted-foreground">
+              <span className="mt-0.5 text-xs text-muted-foreground">
                 depends
               </span>
             </div>

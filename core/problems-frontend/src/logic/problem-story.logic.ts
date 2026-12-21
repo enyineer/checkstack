@@ -17,9 +17,9 @@ export function trendLabel({
   closed: boolean;
 }): string {
   if (closed) {
-    return { worse: "Ended worse than it began", same: "Ended as it began", better: "Ended better than it began" }[trend];
+    return { worse: "Ended worse than it began", same: "Ended unchanged from when it began", better: "Ended better than it began" }[trend];
   }
-  return { worse: "Getting worse", same: "Same as when it opened", better: "Getting better" }[trend];
+  return { worse: "Trend: getting worse", same: "Trend: unchanged since it opened", better: "Trend: getting better" }[trend];
 }
 
 const STATE_LABELS: Record<FindingState, string> = {
@@ -29,7 +29,19 @@ const STATE_LABELS: Record<FindingState, string> = {
   ok: "OK",
 };
 
-export function findingStateLabel({ state }: { state: FindingState }): string {
+/**
+ * The word of an item's state. On a CLOSED problem nothing is failing any
+ * more, so a still-failing item reads "Was failing" (history, not a live
+ * fault) instead of a red "Failing".
+ */
+export function findingStateLabel({
+  state,
+  closed = false,
+}: {
+  state: FindingState;
+  closed?: boolean;
+}): string {
+  if (closed && (state === "failing" || state === "new")) return "Was failing";
   return STATE_LABELS[state];
 }
 
@@ -52,10 +64,16 @@ export function splitHealthyItems({ items }: { items: DiffItem[] }): {
 }
 
 /** "3 failing, 1 recovered": the one-line state of a group. */
-export function groupSummary({ group }: { group: DiffGroup }): string {
+export function groupSummary({
+  group,
+  closed = false,
+}: {
+  group: DiffGroup;
+  closed?: boolean;
+}): string {
   const parts: string[] = [];
   const failing = group.counts.failing + group.counts.new;
-  if (failing > 0) parts.push(`${failing} failing`);
+  if (failing > 0) parts.push(closed ? `${failing} affected` : `${failing} failing`);
   if (group.counts.recovered > 0) parts.push(`${group.counts.recovered} recovered`);
   if (parts.length === 0) parts.push("all OK");
   return parts.join(", ");

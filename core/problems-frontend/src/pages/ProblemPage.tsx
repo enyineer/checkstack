@@ -124,7 +124,7 @@ function ProblemView({ problem }: { problem: ProblemDetail }) {
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-start-3">
           {diff ? (
-            <FindingsSection diff={diff} />
+            <FindingsSection diff={diff} closed={closed} />
           ) : (
             <EvidenceFindings problem={problem} openTitle={openTitle} />
           )}

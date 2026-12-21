@@ -1,16 +1,24 @@
-import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { useGlobalScopeOptional } from "@checkstack/frontend-api";
 import type { ProblemState } from "@checkstack/problems-common";
 import { PageLayout, SegmentedControl } from "@checkstack/ui";
 import { ProblemsList } from "../components/ProblemsList";
 
-type View = "active" | "closed" | "all";
+export type View = "active" | "closed" | "all";
 
 const VIEW_OPTIONS: Array<{ value: View; label: string }> = [
   { value: "active", label: "Open" },
   { value: "closed", label: "Closed" },
   { value: "all", label: "All" },
 ];
+
+/** The query parameter that keeps the Open / Closed / All switch in the URL. */
+export const PROBLEMS_VIEW_PARAM = "state";
+
+/** Parse `?state=`; anything unknown is the default "open" view. */
+export function parseProblemsView(value: string | null): View {
+  return value === "closed" || value === "all" ? value : "active";
+}
 
 const STATES: Record<View, ProblemState[]> = {
   active: ["open", "recovering", "flapping"],
@@ -23,7 +31,20 @@ const STATES: Record<View, ProblemState[]> = {
  * that environment plus problems not tied to one.
  */
 export function ProblemsListPage() {
-  const [view, setView] = useState<View>("active");
+  // The view lives in the URL (`?state=closed`) so a filtered list can be
+  // shared, bookmarked and survives a reload.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = parseProblemsView(searchParams.get(PROBLEMS_VIEW_PARAM));
+  const setView = (next: View) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next === "active") params.delete(PROBLEMS_VIEW_PARAM);
+        else params.set(PROBLEMS_VIEW_PARAM, next);
+        return params;
+      },
+      { replace: true },
+    );
   const scope = useGlobalScopeOptional();
   const environmentId = scope?.environmentId ?? undefined;
   return (

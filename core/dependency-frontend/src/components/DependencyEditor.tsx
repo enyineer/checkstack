@@ -367,7 +367,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
         <div>
           <h4 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
             <ArrowDownRight className="h-4 w-4" />
-            <span>Depended by</span>
+            <span>Used by</span>
             <CountPill total={downstreamDeps.length} />
           </h4>
           <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
@@ -414,7 +414,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
       <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-inset p-2.5">
         <MapIcon className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
         <p className="text-xs text-muted-foreground">
-          Managing dependencies is easier on a larger screen using the{" "}
+          See all dependencies on the{" "}
           <Link
             to={resolveRoute(dependencyRoutes.routes.map)}
             className="text-primary underline underline-offset-2 hover:text-primary/80"

@@ -9,13 +9,20 @@ import {
   type System,
 } from "@checkstack/catalog-common";
 import { FollowButton } from "@checkstack/notification-frontend";
-import { cn } from "@checkstack/ui";
+import type { StatusKind } from "@checkstack/common";
+import { StatusBadge, cn } from "@checkstack/ui";
 import { ChevronRight } from "lucide-react";
 import type { Density } from "./browseState.logic";
 
 export interface CatalogSystemRowProps {
   system: System;
   density: Density;
+  /**
+   * The system's own status (health plus issue verdict, the same value the
+   * Systems table shows). Omitted when no health source reported, so the row
+   * never invents a status.
+   */
+  status?: StatusKind;
 }
 
 /**
@@ -39,6 +46,7 @@ export interface CatalogSystemRowProps {
 export const CatalogSystemRow: React.FC<CatalogSystemRowProps> = ({
   system,
   density,
+  status,
 }) => {
   const isCompact = density === "compact";
   const description = system.description?.trim();
@@ -59,20 +67,30 @@ export const CatalogSystemRow: React.FC<CatalogSystemRowProps> = ({
         )}
         title={isCompact && description ? description : undefined}
       >
-        <div className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-foreground">
-            {system.name}
-          </span>
-          {!isCompact && description && (
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {description}
-            </p>
-          )}
-        </div>
-        {/* Fixed-width status lane so the badge slot aligns down the list rather
-            than floating ragged-right. */}
-        <div className="flex min-w-[2rem] shrink-0 items-center justify-end gap-1">
-          <ExtensionSlot slot={SystemStateBadgesSlot} context={{ system }} />
+        {/* Phone: name on its own line, the status and signals wrap below it so
+            the name is never squeezed out. From `sm` up it is one row. */}
+        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <div className="min-w-0 sm:flex-1">
+            <span className="flex items-center gap-2">
+              {status !== undefined && (
+                <StatusBadge status={status} size="sm" />
+              )}
+              <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+                {system.name}
+              </span>
+            </span>
+            {!isCompact && description && (
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                {description}
+              </p>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-1 sm:min-w-[2rem] sm:shrink-0 sm:justify-end">
+            <ExtensionSlot
+              slot={SystemStateBadgesSlot}
+              context={{ system, resolvedStatus: status }}
+            />
+          </div>
         </div>
         <ChevronRight
           className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-foreground"

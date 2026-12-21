@@ -36,6 +36,7 @@ describe("buildIncidentSituation", () => {
         reference: "INC-1",
         title: "Checkout down",
         status: "investigating",
+        statusLabel: "Investigating",
         severity: "major",
         forcesStatus: false,
         lastUpdateAt: new Date("2026-01-01T02:00:00Z"),
@@ -125,10 +126,12 @@ describe("buildIncidentActivity", () => {
     ]);
     expect(items[0]).toMatchObject({
       kind: "incident",
-      title: "INC-7 resolved: Checkout down",
+      title: "Incident INC-7 resolved: Checkout down",
       status: "up",
       href: "/incidents/i1",
     });
-    expect(items[1]?.title).toBe("INC-7 is identified: Checkout down");
+    expect(items[1]?.title).toBe(
+      "Incident status changed to Identified: Checkout down",
+    );
   });
 });

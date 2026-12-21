@@ -9,6 +9,7 @@ import {
   getBadgeLabel,
   getBadgeStatus,
   nodeStatusKind,
+  nodeStatusFromKind,
   type SavedNodePosition,
   sugiyamaLayout,
 } from "./dependencyDisplay.logic";
@@ -18,12 +19,14 @@ describe("nodeStatusKind", () => {
     expect(nodeStatusKind({ status: "operational" })).toBe("up");
     expect(nodeStatusKind({ status: "degraded" })).toBe("degraded");
     expect(nodeStatusKind({ status: "down" })).toBe("down");
+    expect(nodeStatusKind({ status: "nodata" })).toBe("nodata");
   });
 });
 
 describe("combineStatus", () => {
-  test("defaults to operational when nothing is provided", () => {
-    expect(combineStatus({})).toBe("operational");
+  test("defaults to nodata (never operational) when nothing is provided", () => {
+    expect(combineStatus({})).toBe("nodata");
+    expect(combineStatus({ derivedState: "info" })).toBe("nodata");
   });
 
   test("info ranks as operational (non-degrading signal)", () => {
@@ -48,10 +51,14 @@ describe("combineStatus", () => {
     );
   });
 
-  test("unknown status strings are treated as operational", () => {
+  test("unknown status strings are treated as nodata, never operational", () => {
     expect(combineStatus({ status: "bogus", derivedState: "bogus" })).toBe(
-      "operational",
+      "nodata",
     );
+  });
+
+  test("a derived warning still worsens an unknown own status", () => {
+    expect(combineStatus({ derivedState: "down" })).toBe("down");
   });
 });
 
@@ -251,5 +258,14 @@ describe("layoutSaveStatusText (UX critic M7)", () => {
     expect(layoutSaveStatusText({ saving: false, unsaved: false })).toBe(
       "Layout saves automatically",
     );
+  });
+});
+
+describe("nodeStatusFromKind", () => {
+  test("an unmeasured system is nodata, never operational", () => {
+    expect(nodeStatusFromKind({ kind: "nodata" })).toBe("nodata");
+    expect(nodeStatusFromKind({ kind: "paused" })).toBe("nodata");
+    expect(nodeStatusFromKind({ kind: "down" })).toBe("down");
+    expect(nodeStatusFromKind({ kind: "up" })).toBe("operational");
   });
 });

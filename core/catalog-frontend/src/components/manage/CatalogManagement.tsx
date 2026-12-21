@@ -540,6 +540,7 @@ export const CatalogManagement = ({
             groups={groups}
             tagOptions={tagOptions}
             healthEnabled={healthEnabled}
+            subject={section}
           />
         </div>
       )}

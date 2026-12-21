@@ -14,18 +14,26 @@ import {
 
 const CHIP_LIMIT = 4;
 
-function stateStatus({ state }: { state: FindingState }): "down" | "up" | "neutral" {
+function stateStatus({
+  state,
+  closed,
+}: {
+  state: FindingState;
+  closed: boolean;
+}): "down" | "up" | "neutral" {
+  // A closed problem is history: no red pill for something that is over.
+  if (closed) return state === "recovered" ? "up" : "neutral";
   if (state === "failing" || state === "new") return "down";
   return state === "recovered" ? "up" : "neutral";
 }
 
-const ItemRow: React.FC<{ item: DiffItem }> = ({ item }) => {
+const ItemRow: React.FC<{ item: DiffItem; closed: boolean }> = ({ item, closed }) => {
   const t = useText();
   return (
     <li className="py-2 text-sm" data-testid="finding-item" data-state={item.state}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <StatusPill status={stateStatus({ state: item.state })} size="sm">
-          {findingStateLabel({ state: item.state })}
+        <StatusPill status={stateStatus({ state: item.state, closed })} size="sm">
+          {findingStateLabel({ state: item.state, closed })}
         </StatusPill>
         <span className="min-w-0 max-w-full font-medium text-foreground [overflow-wrap:anywhere]">
           {t(item.label)}
@@ -55,7 +63,11 @@ const ItemRow: React.FC<{ item: DiffItem }> = ({ item }) => {
   );
 };
 
-const GroupCard: React.FC<{ group: DiffGroup; defaultOpen: boolean }> = ({ group, defaultOpen }) => {
+const GroupCard: React.FC<{ group: DiffGroup; defaultOpen: boolean; closed: boolean }> = ({
+  group,
+  defaultOpen,
+  closed,
+}) => {
   const t = useText();
   const { attention, healthy } = splitHealthyItems({ items: group.items });
   const chips = attention.slice(0, CHIP_LIMIT);
@@ -67,11 +79,11 @@ const GroupCard: React.FC<{ group: DiffGroup; defaultOpen: boolean }> = ({ group
         open={open}
         onOpenChange={setOpen}
         label={<span className="text-left">{t(group.symptom)}</span>}
-        summary={groupSummary({ group })}
+        summary={groupSummary({ group, closed })}
       >
         <ul className="mt-2 divide-y divide-border" data-testid="finding-items">
           {attention.map((item) => (
-            <ItemRow key={item.id} item={item} />
+            <ItemRow key={item.id} item={item} closed={closed} />
           ))}
         </ul>
         {healthy.length > 0 && (
@@ -82,7 +94,7 @@ const GroupCard: React.FC<{ group: DiffGroup; defaultOpen: boolean }> = ({ group
           >
             <ul className="mt-1 divide-y divide-border">
               {healthy.map((item) => (
-                <ItemRow key={item.id} item={item} />
+                <ItemRow key={item.id} item={item} closed={closed} />
               ))}
             </ul>
           </Disclosure>
@@ -115,14 +127,22 @@ const GroupCard: React.FC<{ group: DiffGroup; defaultOpen: boolean }> = ({ group
  * chips; expanding lists the items with a state chip and the then-to-now delta.
  * Healthy items fold into "N items OK". A single group opens by default.
  */
-export const FindingsSection: React.FC<{ diff: StoryDiff }> = ({ diff }) => (
+export const FindingsSection: React.FC<{ diff: StoryDiff; closed?: boolean }> = ({
+  diff,
+  closed = false,
+}) => (
   <section aria-labelledby="problem-findings-title" data-testid="problem-findings">
     <h2 id="problem-findings-title" className="mb-2 text-sm font-semibold text-foreground">
       What is affected
     </h2>
     <ul className="space-y-2">
       {diff.groups.map((group) => (
-        <GroupCard key={group.id} group={group} defaultOpen={diff.groups.length === 1} />
+        <GroupCard
+          key={group.id}
+          group={group}
+          defaultOpen={diff.groups.length === 1}
+          closed={closed}
+        />
       ))}
     </ul>
   </section>

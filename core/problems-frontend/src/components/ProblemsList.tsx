@@ -209,26 +209,42 @@ function ProblemRow({
   return (
     <Link
       to={problem.href}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-hover"
+      className="flex items-start gap-3 px-4 py-3 hover:bg-hover sm:items-center"
       data-problem-id={problem.id}
     >
       <DynamicIcon name={problem.icon} className="size-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{problem.title}</p>
+        {/* The title wraps (two lines) so a phone can read it; the kind is
+            not repeated here, the icon and the title already say it. */}
+        <p className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">{problem.title}</p>
         {problem.headline && (
           <p className="truncate text-xs text-foreground" data-testid="problem-row-headline">
             {t(problem.headline)}
           </p>
         )}
-        <p className="truncate text-xs text-muted-foreground">
-          {problem.kindLabel} · {problemSeverityLabel({ severity: problem.severity })} ·{" "}
-          {problemOpenedWording({ problem }).verb}{" "}
-          {formatRelativeTime(problem.openedAt)}
-          {problem.flapCount > 0 ? ` · flapped ${problem.flapCount}x` : ""}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            {problemSeverityLabel({ severity: problem.severity })} ·{" "}
+            {problemOpenedWording({ problem }).verb}{" "}
+            {formatRelativeTime(problem.openedAt)}
+            {problem.flapCount > 0 ? ` · flapped ${problem.flapCount}x` : ""}
+          </span>
+          {/* Phone: the state sits on the meta line instead of squeezing the title. */}
+          <StatusPill
+            status={problemStateStatus({ state: problem.state })}
+            size="sm"
+            className="sm:hidden"
+          >
+            {problemStateLabel({ state: problem.state })}
+          </StatusPill>
         </p>
       </div>
       {showAllEnvironments && <Badge variant="outline">All environments</Badge>}
-      <StatusPill status={problemStateStatus({ state: problem.state })} size="sm">
+      <StatusPill
+        status={problemStateStatus({ state: problem.state })}
+        size="sm"
+        className="hidden sm:inline-flex"
+      >
         {problemStateLabel({ state: problem.state })}
       </StatusPill>
     </Link>

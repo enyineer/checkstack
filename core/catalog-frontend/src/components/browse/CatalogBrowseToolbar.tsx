@@ -32,6 +32,12 @@ export interface CatalogBrowseToolbarProps {
    */
   density?: Density;
   onDensityChange?: (density: Density) => void;
+  /**
+   * What the list under the toolbar contains. Groups and environments are
+   * searched by name only: group, health and tag facets describe systems and
+   * would be meaningless (or empty) there.
+   */
+  subject?: "systems" | "groups" | "environments";
 }
 
 /**
@@ -58,6 +64,7 @@ export const CatalogBrowseToolbar: React.FC<CatalogBrowseToolbarProps> = ({
   healthEnabled = false,
   density,
   onDensityChange,
+  subject = "systems",
 }) => {
   const facets = useMemo(
     () => buildCatalogFacets({ groups, tagOptions, healthEnabled }),
@@ -69,8 +76,12 @@ export const CatalogBrowseToolbar: React.FC<CatalogBrowseToolbarProps> = ({
       filters={filters}
       onFiltersChange={onFiltersChange}
       onClear={onClear}
-      facets={facets}
-      searchPlaceholder="Search systems and groups"
+      facets={subject === "systems" ? facets : []}
+      searchPlaceholder={
+        subject === "systems"
+          ? "Search systems and groups"
+          : `Search ${subject}`
+      }
     >
       {density !== undefined && onDensityChange && (
         <Tabs

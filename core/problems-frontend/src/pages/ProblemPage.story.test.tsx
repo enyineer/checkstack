@@ -207,7 +207,7 @@ describe("ProblemPage with a story", () => {
     const view = await renderPage(problem());
     const headline = await view.findByTestId("problem-headline");
     expect(headline.textContent).toContain("4 of 5 metrics stopped reporting");
-    expect(headline.textContent).toContain("Getting better");
+    expect(headline.textContent).toContain("Trend: getting better");
     expect(view.getByTestId("problem-headline-facts").textContent).toContain("246 s → 786 s");
   });
 

@@ -9,8 +9,11 @@ import type { DerivedState } from "@checkstack/dependency-common";
  * its derived state for the dependency-graph node color.
  */
 
-/** Combined own-status + derived-state level for a dependency-graph node. */
-export type NodeStatus = "operational" | "degraded" | "down";
+/**
+ * Combined own-status + derived-state level for a dependency-graph node.
+ * `nodata` means nothing measured the system: it is NEVER shown as up.
+ */
+export type NodeStatus = "operational" | "degraded" | "down" | "nodata";
 
 /** Severity ranking shared by own status and derived state. Higher = worse. */
 const STATUS_LEVEL: Record<string, number> = {
@@ -20,11 +23,15 @@ const STATUS_LEVEL: Record<string, number> = {
   down: 2,
 };
 
+/** Level of an unknown or missing status: below "operational". */
+const UNKNOWN_LEVEL = -1;
+
 /**
- * Resolve the worst of a node's own status and its derived warning state. Both
- * inputs are optional; an unknown value (including `undefined`) is treated as
- * `operational` (level 0). `info` ranks the same as `operational` because it is
- * an informational, non-degrading signal.
+ * Resolve the worst of a node's own status and its derived warning state. An
+ * unknown value (including `undefined`) is `nodata`, never `operational`: a
+ * system nothing reported on must not read as healthy. A derived warning can
+ * only make the node worse (degraded or down); `info` is informational and
+ * never turns an unknown node into an up one.
  */
 export function combineStatus({
   status,
@@ -33,12 +40,13 @@ export function combineStatus({
   status?: string;
   derivedState?: string;
 }): NodeStatus {
-  const ownLevel = STATUS_LEVEL[status ?? "operational"] ?? 0;
-  const derivedLevel = STATUS_LEVEL[derivedState ?? "operational"] ?? 0;
-  const level = Math.max(ownLevel, derivedLevel);
+  const ownLevel = STATUS_LEVEL[status ?? ""] ?? UNKNOWN_LEVEL;
+  const derivedLevel = STATUS_LEVEL[derivedState ?? ""] ?? UNKNOWN_LEVEL;
+  const level = Math.max(ownLevel, derivedLevel >= 1 ? derivedLevel : UNKNOWN_LEVEL);
   if (level >= 2) return "down";
   if (level >= 1) return "degraded";
-  return "operational";
+  if (level >= 0) return "operational";
+  return "nodata";
 }
 
 /** Porcelain status kind of a combined graph-node status. */
@@ -50,8 +58,30 @@ export function nodeStatusKind({ status }: { status: NodeStatus }): StatusKind {
     case "degraded": {
       return "degraded";
     }
+    case "nodata": {
+      return "nodata";
+    }
     default: {
       return "up";
+    }
+  }
+}
+
+/** A system's resolved Porcelain status as the graph-node own status. */
+export function nodeStatusFromKind({ kind }: { kind: StatusKind }): NodeStatus {
+  switch (kind) {
+    case "down": {
+      return "down";
+    }
+    case "degraded": {
+      return "degraded";
+    }
+    case "up":
+    case "maintenance": {
+      return "operational";
+    }
+    default: {
+      return "nodata";
     }
   }
 }

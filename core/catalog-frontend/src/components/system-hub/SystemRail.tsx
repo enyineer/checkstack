@@ -24,7 +24,7 @@ import {
   statusMetaText,
   formatDateTime,
 } from "@checkstack/ui";
-import { railContacts } from "./systemRail.logic";
+import { ownerLineState, railContacts } from "./systemRail.logic";
 
 const RailSection: React.FC<{
   title: string;
@@ -52,6 +52,14 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   const phrase = ownershipPhrase({
     ownership: current && { kind: current.summary.kind, teams: current.teams },
   });
+  // "No team" is only claimed after a successful read: a viewer who cannot
+  // read teams must not be told a team-owned system has no team.
+  const ownerState = ownerLineState({
+    canReadTeams: ownership.canReadTeams,
+    loading: ownership.loading,
+    hasOwnership: current !== undefined,
+    hasOwnerPhrase: phrase !== undefined,
+  });
   // Contacts carry PII and need a signed-in caller (the gate is derived from
   // the procedure's `authenticated` user type, so guests never call it).
   const contactsRead = client.listSystemContacts.useGatedQuery({
@@ -62,11 +70,11 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   const people = railContacts(readyData(contactsRead) ?? []);
   return (
     <RailSection title="Owner and contacts">
-      {phrase ? (
+      {ownerState === "loading" && <Skeleton className="h-4 w-1/2" />}
+      {ownerState === "owned" && phrase && (
         <p className="text-sm text-foreground">{phrase.text}</p>
-      ) : (
-        <Muted>No team looks after this system</Muted>
       )}
+      {ownerState === "unowned" && <Muted>No team looks after this system</Muted>}
       {people.length > 0 && (
         <ul className="space-y-1">
           {people.map((person) => (

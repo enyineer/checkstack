@@ -68,6 +68,12 @@ export const SystemSituationIncidentSchema = z.object({
   reference: z.string(),
   title: z.string(),
   status: z.string(),
+  /**
+   * The reader-facing word for `status` ("Identified"). Optional so a
+   * contributor that has no wording can omit it; surfaces then fall back to
+   * a sentence-cased status, never the raw enum.
+   */
+  statusLabel: z.string().optional(),
   severity: z.string(),
   /** Whether this incident currently forces the system's health status. */
   forcesStatus: z.boolean(),
