@@ -15,7 +15,7 @@ export const navigationMessages = defineMessages(pluginMetadata, {
   report: "Report",
   reportDescription:
     "Top dead ends, slowest pages to reach, where searches led and searches that led nowhere.",
-  collectTelemetry: "Collect findability telemetry",
-  keepSearchTerms: "Keep normalized search terms",
+  collectTelemetry: "Count how people find pages",
+  keepSearchTerms: "Keep search words",
   retentionDays: "Retention (days)",
 });

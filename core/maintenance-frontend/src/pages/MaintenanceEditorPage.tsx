@@ -466,7 +466,7 @@ function MaintenanceEditorForm({
                 />
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
                   onClick={() => {
                     markTouched("startAt");
@@ -481,6 +481,30 @@ function MaintenanceEditorForm({
                 >
                   Start now
                 </Button>
+              </div>
+            </FormRow>
+            <FormRow
+              label="End"
+              labelId={endLabelId}
+              required
+              help="Set by the duration, or pick an exact end."
+              error={endError}
+              errorId="mt-end-error"
+            >
+              <div
+                id={maintenanceFieldAnchors.endAt}
+                role="group"
+                aria-labelledby={endLabelId}
+                aria-describedby={endError ? "mt-end-error" : undefined}
+              >
+                <DateTimePicker
+                  value={draft.endAt}
+                  onChange={(date) => {
+                    markTouched("endAt");
+                    update({ endAt: date });
+                  }}
+                  minDate={draft.startAt}
+                />
               </div>
             </FormRow>
             <FormRow label="Duration" htmlFor={durationId}>
@@ -503,29 +527,6 @@ function MaintenanceEditorForm({
               />
             </FormRow>
           </FormGrid>
-          <div
-            id={maintenanceFieldAnchors.endAt}
-            className="grid gap-2 sm:max-w-[50%] sm:pr-2"
-            role="group"
-            aria-labelledby={endLabelId}
-            aria-describedby={endError ? "mt-end-error" : undefined}
-          >
-            <Label id={endLabelId} required>
-              End
-            </Label>
-            <DateTimePicker
-              value={draft.endAt}
-              onChange={(date) => {
-                markTouched("endAt");
-                update({ endAt: date });
-              }}
-              minDate={draft.startAt}
-            />
-            <p className="text-xs text-muted-foreground">
-              Set by the duration, or pick an exact end.
-            </p>
-            <FormError id="mt-end-error">{endError}</FormError>
-          </div>
           {windowText && (
             <div
               className="rounded-md border border-border bg-surface-inset px-3 py-2 text-sm"
@@ -601,8 +602,8 @@ function MaintenanceEditorForm({
                 Suppress notifications
               </Label>
               <p className="mt-1 text-xs text-muted-foreground">
-                While the window runs, no health status or downstream
-                dependency notifications are sent for the affected systems.
+                Don&apos;t send alerts about these systems while the window runs
+                (health changes and effects on systems that depend on them).
               </p>
             </div>
           </div>

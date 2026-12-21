@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { TriageApi, type TriageScope } from "@checkstack/triage-common";
 import {
   SectionCard,
+  SectionCardAction,
   SectionCardList,
   SectionCardMessage,
   SectionCardRow,
@@ -34,6 +35,7 @@ export const MyTasksPanel: React.FC<{
   // following up are personal triage state), so a caller who reads the queue
   // through a team grant alone gets no task strip (the read is `denied`)
   // instead of a refused call.
+  const [showAll, setShowAll] = useState(false);
   const read = client.getMyTasks.useGatedQuery(
     { scope, environmentId },
     {
@@ -54,7 +56,7 @@ export const MyTasksPanel: React.FC<{
   if (read.state !== "ready") return null;
   const tasks = orderTasks({ tasks: read.data.tasks });
   if (tasks.length === 0) return null;
-  const shown = tasks.slice(0, MAX_TASKS);
+  const shown = showAll ? tasks : tasks.slice(0, MAX_TASKS);
   const hidden = tasks.length - shown.length;
   return (
     <SectionCard title="For you">
@@ -71,9 +73,17 @@ export const MyTasksPanel: React.FC<{
           />
         ))}
       </SectionCardList>
-      {hidden > 0 && (
-        <SectionCardMessage>
-          +{hidden} more {hidden === 1 ? "task" : "tasks"}
+      {(hidden > 0 || showAll) && tasks.length > MAX_TASKS && (
+        <SectionCardMessage
+          action={
+            <SectionCardAction onClick={() => setShowAll(!showAll)}>
+              {showAll ? "Show fewer" : `Show ${hidden} more`}
+            </SectionCardAction>
+          }
+        >
+          {showAll
+            ? `Showing all ${tasks.length}`
+            : `${hidden} more`}
         </SectionCardMessage>
       )}
     </SectionCard>

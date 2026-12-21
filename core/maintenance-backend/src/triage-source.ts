@@ -163,7 +163,7 @@ export function deriveMaintenanceSoonTasks({
       maintenanceId: m.id,
       localId: m.id,
       kind: MAINTENANCE_SOON_TASK_KIND.id,
-      title: `Maintenance starts soon: ${m.title}`,
+      title: `${m.title}`,
       detail:
         m.systemIds.length === 1
           ? "Affects 1 system"

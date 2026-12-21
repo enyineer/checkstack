@@ -24,7 +24,7 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
-  Checkbox,
+  Toggle,
   EditorBody,
   EditorSaveBar,
   EditorSection,
@@ -454,20 +454,18 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
               : "Notifications sent as usual"
           }
         >
-          <div className="flex items-start gap-3 rounded-md border border-border bg-surface-inset p-4">
-            <Checkbox
+          {/* The same toggle as the maintenance editor. */}
+          <div className="flex items-start gap-3">
+            <Toggle
               id="suppress-notifications"
               checked={draft.suppressNotifications}
-              onCheckedChange={(checked) => update({ suppressNotifications: checked === true })}
-              className="mt-0.5"
+              onCheckedChange={(suppressNotifications) => update({ suppressNotifications })}
             />
-            <div className="grid gap-1">
-              <Label htmlFor="suppress-notifications" className="cursor-pointer font-medium">
-                Suppress notifications
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                While the incident is open, health status changes and downstream dependency
-                impact on the affected systems send no notifications.
+            <div>
+              <Label htmlFor="suppress-notifications">Suppress notifications</Label>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Don&apos;t send alerts about these systems while this incident is open (health
+                changes and effects on systems that depend on them).
               </p>
             </div>
           </div>

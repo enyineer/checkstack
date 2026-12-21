@@ -106,7 +106,11 @@ function ItemLink({
         )
       }
     >
-      <Decorator item={item} siblingIds={siblingIds} />
+      {/* The glyph slot is always reserved (10px, the status glyph's size), so
+          labels line up whether or not this kind of item has a status. */}
+      <span className="inline-flex w-2.5 shrink-0 items-center justify-center">
+        <Decorator item={item} siblingIds={siblingIds} />
+      </span>
       <span className="truncate">{item.label}</span>
     </NavLink>
   );

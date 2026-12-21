@@ -82,7 +82,7 @@ export const ResponderControl: React.FC<{
   );
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col items-start gap-2">
       <span data-testid="problem-responder">
         {problemResponderLine({
           responderUserId: problem.responderUserId,
@@ -92,7 +92,8 @@ export const ResponderControl: React.FC<{
         })}
       </span>
       {canChange && !editing && (
-        <>
+        // Both actions share one row (they wrap together, never one by one).
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="secondary"
@@ -110,11 +111,11 @@ export const ResponderControl: React.FC<{
               Clear responder
             </Button>
           )}
-        </>
+        </div>
       )}
       {canChange && editing && (
-        <div className="flex items-center gap-2">
-          <div className="w-72">
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <div className="w-full max-w-72">
             <ResourcePicker
               noun="person"
               value={problem.responderUserId ?? undefined}

@@ -339,7 +339,9 @@ export function maintenanceSaveSummary({
   draft: MaintenanceDraft;
   now: Date;
 }): string[] {
-  const title = draft.title.trim() || "untitled maintenance";
+  // Until a title is typed there is nothing to quote: never echo a placeholder.
+  const title = draft.title.trim();
+  const subject = title ? `"${title}"` : "a maintenance window";
   const window = describeMaintenanceWindow({
     startAt: draft.startAt,
     endAt: draft.endAt,
@@ -349,7 +351,7 @@ export function maintenanceSaveSummary({
   const systems = countLabel({ count, singular: "system" });
   const verb = mode === "create" ? "Schedules" : "Saves";
   return [
-    `${verb} "${title}"${window ? ` for ${window}` : ""} on ${systems}.`,
+    `${verb} ${subject}${window ? ` for ${window}` : ""} on ${systems}.`,
     draft.suppressNotifications
       ? "Health notifications for these systems are held back while it runs."
       : "Health notifications are sent as usual while it runs.",

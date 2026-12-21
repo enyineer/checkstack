@@ -662,7 +662,7 @@ function problemStateLabel({ state }: { state: ProblemState; }): string
 
 ### problemStateStatus
 ```ts
-function problemStateStatus({ state }: { state: ProblemState; }): StatusOrNeutral
+function problemStateStatus({ state, severity, }: { state: ProblemState; severity?: ProblemSeverity; }): StatusOrNeutral
 ```
 
 ### problemTriggerEventOf
@@ -702,7 +702,7 @@ const problemsSettingsAccess: AccessRule
 
 ### problemsSettingsPage
 ```ts
-const problemsSettingsPage: { readonly pluginId: string; readonly id: "problems"; readonly group: "platform"; readonly label: "Problems"; readonly description: "How long closed problems, their timeline and their links are kept."; readonly icon: "CircleExclamationPoint"; readonly keywords: readonly ["problems", "retention", "cleanup", "history", "delete old"]; readonly order: 20; readonly sections: ...[len=1503 sha1=35a17115b6a8]
+const problemsSettingsPage: { readonly pluginId: string; readonly id: "problems"; readonly group: "platform"; readonly label: "Problems"; readonly description: "How long closed problems, their timeline and their links are kept."; readonly icon: "CircleExclamationPoint"; readonly keywords: readonly ["problems", "retention", "cleanup", "history", "delete old"]; readonly order: 20; readonly sections: ...[len=1452 sha1=603a4ef85fe2]
 ```
 
 ### problemsTourContribution

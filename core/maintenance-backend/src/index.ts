@@ -439,10 +439,16 @@ export default createBackendPlugin({
             for (const maintenance of toStart) {
               try {
                 // Call addUpdate via RPC - this handles hooks, signals, and notifications
-                await maintenanceClient.addUpdate({
+                const startedUpdate = await maintenanceClient.addUpdate({
                   maintenanceId: maintenance.id,
                   message: "Maintenance started automatically",
                   statusChange: "in_progress",
+                });
+                // Stamp the entry with the window's start, not the (late) job time.
+                await maintenanceService.restampAutomaticUpdate({
+                  updateId: startedUpdate.id,
+                  maintenanceId: maintenance.id,
+                  at: new Date(maintenance.startAt),
                 });
                 logger.info(
                   `Maintenance "${maintenance.title}" transitioned to in_progress`,
@@ -461,10 +467,16 @@ export default createBackendPlugin({
             for (const maintenance of toComplete) {
               try {
                 // Call addUpdate via RPC - this handles hooks, signals, and notifications
-                await maintenanceClient.addUpdate({
+                const completedUpdate = await maintenanceClient.addUpdate({
                   maintenanceId: maintenance.id,
                   message: "Maintenance completed automatically",
                   statusChange: "completed",
+                });
+                // Stamp the entry with the window's end, not the (late) job time.
+                await maintenanceService.restampAutomaticUpdate({
+                  updateId: completedUpdate.id,
+                  maintenanceId: maintenance.id,
+                  at: new Date(maintenance.endAt),
                 });
                 logger.info(
                   `Maintenance "${maintenance.title}" transitioned to completed`,

@@ -60,7 +60,7 @@ const IssueRow: React.FC<{
       <span className="text-sm text-muted-foreground">
         {issue.kindLabel}
       </span>
-      <span className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">
+      <span className="order-last col-span-2 min-w-0 text-sm sm:order-none sm:col-span-1">
         {issue.reference && (
           <span className="mr-2 font-mono text-xs text-muted-foreground">
             {issue.reference}

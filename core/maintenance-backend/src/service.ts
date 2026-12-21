@@ -976,6 +976,34 @@ export class MaintenanceService {
   }
 
   /**
+   * Stamp a SYSTEM-written timeline entry with the moment it describes. The
+   * scheduler runs late (a window can start minutes before the job notices),
+   * and "started automatically" must read as the window's start, not as the
+   * processing time. The stamp never moves an entry into the future, and it
+   * is not an edit (no "edited" marker, no history snapshot).
+   */
+  async restampAutomaticUpdate({
+    updateId,
+    maintenanceId,
+    at,
+  }: {
+    updateId: string;
+    maintenanceId: string;
+    at: Date;
+  }): Promise<void> {
+    await this.db
+      .update(maintenanceUpdates)
+      .set({ createdAt: at })
+      .where(
+        and(
+          eq(maintenanceUpdates.id, updateId),
+          eq(maintenanceUpdates.maintenanceId, maintenanceId),
+          gt(maintenanceUpdates.createdAt, at),
+        ),
+      );
+  }
+
+  /**
    * Edit a published update in place. Scoped by `maintenanceId` (mirrors
    * `removeLink`). Only the provided fields change. When any field actually
    * changes, the CURRENT values are archived into `editHistory` (oldest first)

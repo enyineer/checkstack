@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineSettings } from "@checkstack/common";
+import { defineSettings, field } from "@checkstack/common";
 import { problemsSettingsAccess } from "./access";
 
 /** Default retention of closed problems, in days. */
@@ -11,13 +11,16 @@ export const DEFAULT_PROBLEM_RETENTION_DAYS = 180;
  * config id (`plugin_configs` row `problems` / `problems.retention`).
  */
 export const ProblemRetentionSettingsSchema = z.object({
-  retentionDays: z
-    .number()
-    .int()
-    .min(7)
-    .max(3650)
-    .default(DEFAULT_PROBLEM_RETENTION_DAYS)
-    .describe("Number of days a closed problem is kept before it is deleted"),
+  // The page and section already say what is deleted; the field only names
+  // the setting. Stored in days, edited as a duration with presets.
+  retentionDays: field.duration({
+    label: "Keep closed problems for",
+    storedAs: "d",
+    integer: true,
+    presets: ["30d", "90d", "180d", "365d"],
+    min: "7d",
+    max: "3650d",
+  }).default(DEFAULT_PROBLEM_RETENTION_DAYS),
 });
 
 export const problemRetentionSettings = defineSettings({

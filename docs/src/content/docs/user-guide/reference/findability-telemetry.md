@@ -9,8 +9,8 @@ Findability telemetry tells an administrator whether people find their way aroun
 
 Open **Settings > Platform > Findability** (`/settings/findability`). You need the `navigation.findability.manage` access rule; administrators hold it, and no other role gets it by default.
 
-- **Collect findability telemetry** turns collection on or off. While it is off, browsers do not record anything and send nothing, and the server drops any batch it still receives.
-- **Keep normalized search terms** (off by default) stores a normalized form of command palette searches with the search counters. See [Search terms](#search-terms).
+- **Count how people find pages** turns collection on or off. While it is off, browsers do not record anything and send nothing, and the server drops any batch it still receives.
+- **Keep search words** (off by default) stores a normalized form of command palette searches with the search counters. See [Search terms](#search-terms).
 - **Retention** sets how many days of counters are kept (7 to 365, default 90).
 - **Delete collected data** removes every stored counter at once. The settings stay as they are.
 
@@ -49,7 +49,7 @@ Times above 30 minutes are dropped. The browser sums counters in memory and send
 
 ## Search terms
 
-With **Keep normalized search terms** off, search counters are kept per page with no term. With it on, the term is normalized in the browser and again on the server before it is stored:
+With **Keep search words** off, search counters are kept per page with no term. With it on, the term is normalized in the browser and again on the server before it is stored:
 
 - lowercased, with whitespace collapsed,
 - every run of digits replaced by `#`, and id-like tokens (UUIDs, long hex) replaced by `#` as a whole,

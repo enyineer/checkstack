@@ -37,7 +37,7 @@ export const AcknowledgeButton: React.FC<{
     if (!unacknowledge.allowed) return null;
     return (
       <Button
-        variant="ghost"
+        variant="secondary"
         size="sm"
         disabled={unacknowledge.isPending}
         onClick={() => unacknowledge.mutate({ systemId })}
@@ -88,7 +88,7 @@ export const SnoozeMenu: React.FC<{
     if (!unsnooze.allowed) return null;
     return (
       <Button
-        variant="ghost"
+        variant="secondary"
         size="sm"
         disabled={unsnooze.isPending}
         onClick={() => unsnooze.mutate({ systemId })}

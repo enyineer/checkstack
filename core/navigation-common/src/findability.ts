@@ -104,7 +104,7 @@ export const FINDABILITY_RETENTION_MAX_DAYS = 365;
 export const FindabilitySettingsSchema = z.object({
   /** Collect at all. Off by default; while off the app sends nothing. */
   enabled: field.boolean({
-    label: "Collect findability telemetry",
+    label: "Count how people find pages",
     description: "Off by default. While off, browsers send nothing.",
   }),
   /**
@@ -113,9 +113,9 @@ export const FindabilitySettingsSchema = z.object({
    * counters are kept per route only.
    */
   recordSearchTerms: field.boolean({
-    label: "Keep normalized search terms",
+    label: "Keep search words",
     description:
-      "Lowercased, numbers masked, cut to 48 characters. Off: search counts are kept per page only.",
+      "Words are lowercased, numbers are hidden and long words are cut. Off: searches are only counted per page.",
   }),
   /** Days of daily counters kept; older days are deleted hourly. */
   retentionDays: field.duration({

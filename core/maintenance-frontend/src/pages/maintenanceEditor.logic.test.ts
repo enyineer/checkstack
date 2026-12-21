@@ -268,7 +268,7 @@ describe("maintenanceSaveSummary", () => {
     };
     const lines = maintenanceSaveSummary({ mode: "edit", draft, now: NOW });
     expect(lines[0]).toBe(
-      'Saves "untitled maintenance" for Today 11:15 to 12:15 (1 hour) on 1 system.',
+      'Saves a maintenance window for Today 11:15 to 12:15 (1 hour) on 1 system.',
     );
     expect(lines[2]).toContain("not notified");
   });

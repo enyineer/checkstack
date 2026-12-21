@@ -285,5 +285,34 @@ describe.skipIf(!isIntegrationEnabled())(
       });
       expect(await headerStatus("m")).toBe("scheduled");
     });
+
+    it("restamps a system-written update to the window moment without marking it edited", async () => {
+      await insertMaintenance("m", "in_progress");
+      await insertUpdate({
+        id: "auto",
+        maintenanceId: "m",
+        statusChange: "in_progress",
+        createdAt: "2026-01-02T00:00:00Z",
+      });
+      await service.restampAutomaticUpdate({
+        updateId: "auto",
+        maintenanceId: "m",
+        at: new Date("2026-01-01T01:00:00Z"),
+      });
+      const res = await pool.query(
+        `SELECT created_at, edited_at FROM maintenance_updates WHERE id = 'auto'`,
+      );
+      expect((res.rows[0].created_at as Date).toISOString()).toBe("2026-01-01T01:00:00.000Z");
+      expect(res.rows[0].edited_at).toBeNull();
+
+      // Never moves an entry into the future.
+      await service.restampAutomaticUpdate({
+        updateId: "auto",
+        maintenanceId: "m",
+        at: new Date("2026-06-01T00:00:00Z"),
+      });
+      const again = await pool.query(`SELECT created_at FROM maintenance_updates WHERE id = 'auto'`);
+      expect((again.rows[0].created_at as Date).toISOString()).toBe("2026-01-01T01:00:00.000Z");
+    });
   },
 );

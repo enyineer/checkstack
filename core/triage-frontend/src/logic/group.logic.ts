@@ -195,7 +195,7 @@ export function orderTasks<T extends Pick<TriageTask, "rank">>({
 }
 
 /**
- * "Maintenance in 2 h" for a task whose kind declares a due noun and that has
+ * "Maintenance in 2h" for a task whose kind declares a due noun and that has
  * a due time; otherwise the kind's own label ("Incident needs an update").
  */
 export function taskKindText({
@@ -210,9 +210,9 @@ export function taskKindText({
     if (!Number.isNaN(due)) {
       const ms = due - now.getTime();
       if (ms <= 0) return `${task.dueNoun} starting now`;
-      if (ms < HOUR_MS) return `${task.dueNoun} in ${Math.max(1, Math.round(ms / MINUTE_MS))} min`;
-      if (ms < 48 * HOUR_MS) return `${task.dueNoun} in ${Math.round(ms / HOUR_MS)} h`;
-      return `${task.dueNoun} in ${Math.round(ms / (24 * HOUR_MS))} d`;
+      if (ms < HOUR_MS) return `${task.dueNoun} in ${Math.max(1, Math.round(ms / MINUTE_MS))}m`;
+      if (ms < 48 * HOUR_MS) return `${task.dueNoun} in ${Math.round(ms / HOUR_MS)}h`;
+      return `${task.dueNoun} in ${Math.round(ms / (24 * HOUR_MS))}d`;
     }
   }
   return task.kindLabel;

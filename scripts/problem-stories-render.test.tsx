@@ -287,6 +287,15 @@ describe("every problem kind's story renders without leaking a definition id", (
     expect(stories.length).toBeGreaterThanOrEqual(13);
   });
 
+  // A problem must lead somewhere: every kind names ONE primary step (the
+  // button of the action bar: "Open check", "Open run") so nobody has to hunt.
+  for (const { kind, story } of stories) {
+    it(`${kind}: names exactly one primary next step`, () => {
+      const primaries = normalizeStory({ story }).links.filter((link) => link.role === "primary");
+      expect(primaries).toHaveLength(1);
+    });
+  }
+
   for (const { kind, story } of stories) {
     it(`${kind}: the story is valid and renders its headline, with no plugin-defined id as text`, async () => {
       const normalized = normalizeStory({ story });

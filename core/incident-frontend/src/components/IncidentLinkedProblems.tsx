@@ -97,7 +97,7 @@ function LinkedProblemRow({
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-md border bg-card px-3 py-2">
-      <StatusPill status={problemStateStatus({ state: problem.state })} size="sm">
+      <StatusPill status={problemStateStatus({ state: problem.state, severity: problem.severity })} size="sm">
         {problemStateLabel({ state: problem.state })}
       </StatusPill>
       <div className="min-w-0 flex-1">

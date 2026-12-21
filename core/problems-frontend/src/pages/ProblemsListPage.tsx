@@ -1,7 +1,8 @@
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { IaNodes, iaNodeLanding } from "@checkstack/common";
 import { useGlobalScopeOptional } from "@checkstack/frontend-api";
 import type { ProblemState } from "@checkstack/problems-common";
-import { PageLayout, SegmentedControl } from "@checkstack/ui";
+import { Button, PageLayout, SegmentedControl } from "@checkstack/ui";
 import { ProblemsList } from "../components/ProblemsList";
 
 export type View = "active" | "closed" | "all";
@@ -11,6 +12,9 @@ const VIEW_OPTIONS: Array<{ value: View; label: string }> = [
   { value: "closed", label: "Closed" },
   { value: "all", label: "All" },
 ];
+
+/** The Monitors area (an IA constant: problems imports no health-check package). */
+const MONITORS_HREF = iaNodeLanding(IaNodes.monitors);
 
 /** The query parameter that keeps the Open / Closed / All switch in the URL. */
 export const PROBLEMS_VIEW_PARAM = "state";
@@ -68,8 +72,15 @@ export function ProblemsListPage() {
         emptyTitle={view === "active" ? "No open problems" : "No problems"}
         emptyDescription={
           view === "active"
-            ? "Nothing you can see is failing right now."
+            ? "Problems open when something fails, for example a health check. Nothing you can see is failing right now."
             : "No problems match this view."
+        }
+        emptyActions={
+          view === "active" && MONITORS_HREF ? (
+            <Button variant="secondary" asChild>
+              <Link to={MONITORS_HREF}>Go to monitors</Link>
+            </Button>
+          ) : undefined
         }
       />
     </PageLayout>

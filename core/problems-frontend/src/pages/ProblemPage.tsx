@@ -194,7 +194,7 @@ function ProblemMeta({ problem }: { problem: ProblemDetail }) {
   const now = useNow({ intervalMs: 30_000 });
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-      <StatusPill status={problemStateStatus({ state: problem.state })} size="sm">
+      <StatusPill status={problemStateStatus({ state: problem.state, severity: problem.severity })} size="sm">
         {problemStateLabel({ state: problem.state })}
       </StatusPill>
       <span>{problem.kindLabel}</span>
