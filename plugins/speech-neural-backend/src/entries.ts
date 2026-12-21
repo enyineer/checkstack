@@ -150,7 +150,7 @@ export const kokoroEntry: SpeechLibraryEntry = {
   variants: [
     {
       artifactId: voiceArtifact(KOKORO_ENGLISH_VOICES[0]!),
-      alsoArtifactIds: KOKORO_ENGLISH_VOICES.slice(1).map(voiceArtifact),
+      alsoArtifactIds: KOKORO_ENGLISH_VOICES.slice(1).map((id) => voiceArtifact(id)),
       label: "English (US and UK)",
       description:
         "American and British English voices. Nothing else is downloaded, no GPL software involved.",
@@ -162,7 +162,7 @@ export const kokoroEntry: SpeechLibraryEntry = {
       alsoArtifactIds: [
         ...KOKORO_ENGLISH_VOICES,
         ...KOKORO_OTHER_VOICES.slice(1),
-      ].map(voiceArtifact),
+      ].map((id) => voiceArtifact(id)),
       label: "Multilingual",
       description:
         "Adds Spanish, French, Italian, Brazilian Portuguese and Hindi voices to the English ones. Installs eSpeak NG for the phonemes of those languages.",

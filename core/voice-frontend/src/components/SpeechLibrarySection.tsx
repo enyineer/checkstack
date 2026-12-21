@@ -263,7 +263,7 @@ export function InstallControl({
     entryRestrictive ? entry.meta.licenseNotice : undefined,
     variant?.licenseNotice ?? undefined,
   ]
-    .filter((part): part is string => Boolean(part))
+    .filter(Boolean)
     .join(" ");
   const checkboxId = `vc-license-${entry.meta.id}`;
   if (!confirming) {
@@ -871,7 +871,7 @@ export function EntryCard({
       <header className="flex flex-wrap items-center gap-2">
         <h4
           id={`vc-card-${meta.id}`}
-          className="min-w-0 flex-1 break-words text-base font-semibold"
+          className="min-w-[8rem] flex-1 break-words text-base font-semibold"
         >
           {meta.name}
         </h4>

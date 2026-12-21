@@ -56,7 +56,7 @@ const LANGUAGE_PATTERN = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;
  */
 export function espeakIpaToKokoro({ ipa }: { ipa: string }): string {
   return ipa
-    .replaceAll(/[\u0361\u035c^‿\u200d]/g, "")
+    .replaceAll(/[\u0361\u035C^‿\u200D]/g, "")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
