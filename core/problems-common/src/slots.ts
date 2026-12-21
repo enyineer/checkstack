@@ -7,6 +7,7 @@ import {
 } from "@checkstack/frontend-api";
 import type { ProblemEvidence, ProblemKey, ProblemKind } from "./kind";
 import type { ProblemDetail } from "./schemas";
+import type { StoryLinkResolver } from "./story-links";
 
 /** Which frozen evidence a renderer is showing. */
 export type ProblemEvidenceMoment = "open" | "close" | "latest";
@@ -98,3 +99,47 @@ export interface ProblemActionsContext {
 export const ProblemActionsSlot = createSlot<ProblemActionsContext>(
   "problems.detail.actions",
 );
+
+/** Metadata of a {@link ProblemStoryLinkSlot} filler. */
+export type ProblemStoryLinkMetadata = StoryLinkResolver;
+
+/**
+ * Resolvers of the links a problem story points at ("Where to look"). The
+ * plugin that OWNS a link namespace contributes ONE resolver for it with
+ * {@link defineStoryLinkResolver}; problems never imports a domain package.
+ * The page resolves all of a story's links in one batched pass per namespace
+ * (current name, href, and whether the viewer may read the target; unreadable
+ * links are hidden).
+ */
+export const ProblemStoryLinkSlot = createSlot<undefined, ProblemStoryLinkMetadata>(
+  "problems.story-links",
+);
+
+/**
+ * The link resolver of one namespace, for `createFrontendPlugin({ extensions })`.
+ *
+ * ```ts
+ * defineStoryLinkResolver({
+ *   scope: ext,
+ *   namespace: "healthcheck",
+ *   resolve: async ({ links, client }) => {
+ *     const found = await client(HealthCheckApi).getConfigurationsByIds.call({ ids: links.map((l) => l.resourceId) });
+ *     return Object.fromEntries(links.map((l) => [storyLinkKey(l), toTarget(found, l)]));
+ *   },
+ * });
+ * ```
+ */
+export function defineStoryLinkResolver({
+  scope,
+  namespace,
+  resolve,
+}: {
+  scope: ExtensionScope;
+  namespace: string;
+  resolve: StoryLinkResolver["resolve"];
+}): Extension<typeof ProblemStoryLinkSlot> {
+  return scope.metadata(ProblemStoryLinkSlot, {
+    id: `story-links.${namespace}`,
+    metadata: { namespace, resolve },
+  });
+}

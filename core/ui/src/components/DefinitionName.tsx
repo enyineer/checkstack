@@ -3,6 +3,7 @@ import { useDefinitionNameLookup, useText } from "@checkstack/frontend-api";
 import type { StoredText, Text } from "@checkstack/common";
 import { cn } from "../utils";
 import { Skeleton } from "./Skeleton";
+import { Tooltip } from "./Tooltip";
 
 /** One id to name; `saved` is the label stored when the thing was written (it wins). */
 export interface DefinitionNameInput {
@@ -81,13 +82,15 @@ export const DefinitionName: React.FC<DefinitionNameProps> = ({
     return <Skeleton variant="text" className={cn("inline-block h-4 w-24 align-middle", className)} />;
   }
   return (
-    <span
-      className={cn(!known && "italic text-muted-foreground", className)}
-      title={id}
-      data-definition-name={namespace}
-    >
-      {label}
-    </span>
+    <Tooltip content={id}>
+      <span
+        tabIndex={0}
+        className={cn(!known && "italic text-muted-foreground", className)}
+        data-definition-name={namespace}
+      >
+        {label}
+      </span>
+    </Tooltip>
   );
 };
 DefinitionName.displayName = "DefinitionName";

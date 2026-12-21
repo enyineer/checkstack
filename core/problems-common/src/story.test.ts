@@ -47,7 +47,7 @@ describe("diffStories", () => {
       later: story([item("a", "failing", "786 s")]),
     });
     const fact = diff.groups[0]!.items[0]!.facts[0]!;
-    expect(fact).toMatchObject({ then: "246 s", now: "786 s", changed: true });
+    expect(fact).toMatchObject({ before: "246 s", now: "786 s", changed: true });
   });
 
   it("does not mark an unchanged value as changed", () => {
@@ -65,7 +65,7 @@ describe("diffStories", () => {
     });
     const gone = diff.groups[0]!.items.find((i) => i.id === "gone")!;
     expect(gone.state).toBe("recovered");
-    expect(gone.facts[0]).toMatchObject({ then: "3 s", changed: false });
+    expect(gone.facts[0]).toMatchObject({ before: "3 s", changed: false });
     expect(gone.facts[0]!.now).toBeUndefined();
   });
 
@@ -98,7 +98,7 @@ describe("diffStories", () => {
     const diff = diffStories({ atOpen: null, later: story([item("a", "failing", "1 s"), item("b", "ok")]) });
     expect(diff.trend).toBe("same");
     expect(diff.groups[0]!.items.map((i) => i.state)).toEqual(["failing", "ok"]);
-    expect(diff.groups[0]!.items[0]!.facts[0]!.then).toBeUndefined();
+    expect(diff.groups[0]!.items[0]!.facts[0]!.before).toBeUndefined();
   });
 });
 

@@ -37,13 +37,14 @@ describe("DefinitionName", () => {
   });
   afterEach(() => unregisterDisplayNameNamespace({ namespace: "demo-collector" }));
 
-  it("shows the saved label without any lookup, with the id only as a tooltip", () => {
+  it("shows the saved label without any lookup and never the id as text", () => {
     const { container } = render(
       wrap(<DefinitionName namespace="demo-collector" id="demo.known" saved="Frozen" />),
     );
     const span = container.querySelector("[data-definition-name]")!;
     expect(span.textContent).toBe("Frozen");
-    expect(span.getAttribute("title")).toBe("demo.known");
+    // The raw id is never visible text, only the hover tooltip.
+    expect(container.textContent).not.toContain("demo.known");
     expect(calls).toHaveLength(0);
   });
 

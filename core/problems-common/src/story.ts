@@ -158,9 +158,9 @@ export interface DiffFact {
   /** The value now (absent when the item is gone). */
   now?: string;
   /** The value when the problem opened (absent when it did not exist then). */
-  then?: string;
+  before?: string;
   expected?: string;
-  /** `then` and `now` both exist and differ: show "then -> now". */
+  /** `before` and `now` both exist and differ: show "before -> now". */
   changed: boolean;
 }
 
@@ -198,13 +198,13 @@ function factKey(fact: { field: StoredText }): string {
 }
 
 function itemState({
-  then,
+  before,
   now,
 }: {
-  then: StoryItemState | undefined;
+  before: StoryItemState | undefined;
   now: StoryItemState | undefined;
 }): FindingState {
-  const failedThen = then === "failing";
+  const failedThen = before === "failing";
   const failsNow = now === "failing";
   if (failsNow) return failedThen ? "failing" : "new";
   return failedThen ? "recovered" : "ok";
@@ -221,21 +221,21 @@ function diffFacts({
   const out: DiffFact[] = [];
   const seen = new Set<string>();
   for (const fact of later?.facts ?? []) {
-    const then = thenByKey.get(factKey(fact));
+    const earlier = thenByKey.get(factKey(fact));
     seen.add(factKey(fact));
     out.push({
       field: fact.field,
       now: fact.value,
-      ...(then ? { then: then.value } : {}),
+      ...(earlier ? { before: earlier.value } : {}),
       ...(fact.expected === undefined ? {} : { expected: fact.expected }),
-      changed: then !== undefined && then.value !== fact.value,
+      changed: earlier !== undefined && earlier.value !== fact.value,
     });
   }
   for (const fact of atOpen?.facts ?? []) {
     if (seen.has(factKey(fact))) continue;
     out.push({
       field: fact.field,
-      then: fact.value,
+      before: fact.value,
       ...(fact.expected === undefined ? {} : { expected: fact.expected }),
       changed: false,
     });
@@ -249,11 +249,11 @@ function diffFacts({
  *
  * - an item failing at both moments is `failing`; failing now only is `new`;
  *   failing at open only (or gone) is `recovered`; never failing is `ok`;
- * - `then -> now` per fact comes from matching facts by `field.key`;
+ * - `before -> now` per fact comes from matching facts by `field.key`;
  * - `trend` compares how many items fail now with how many failed at open
  *   (more: worse, fewer: better, equal: same);
  * - a missing `atOpen` (old rows, no story at open) compares against nothing:
- *   no `new` / `recovered`, no `then`, trend `same`.
+ *   no `new` / `recovered`, no `before`, trend `same`.
  */
 export function diffStories({
   atOpen,
@@ -285,7 +285,7 @@ export function diffStories({
       const now = laterItems.get(itemId);
       // Without a story at open there is nothing to compare against.
       const state = atOpen
-        ? itemState({ then: open?.state, now: now?.state })
+        ? itemState({ before: open?.state, now: now?.state })
         : (now?.state === "failing" ? "failing" : "ok");
       if (open?.state === "failing") failingThen += 1;
       groupCounts[state] += 1;

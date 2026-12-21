@@ -47,7 +47,7 @@ export function fillTextParams({
   params?: Record<string, string | number>;
 }): string {
   if (!params) return template;
-  return template.replace(/\{([A-Za-z0-9_]+)\}/g, (whole, name: string) => {
+  return template.replaceAll(/\{([A-Za-z0-9_]+)\}/g, (whole, name: string) => {
     const value = params[name];
     return value === undefined ? whole : String(value);
   });

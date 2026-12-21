@@ -10,6 +10,7 @@ import {
   problemsRoutes,
   problemsSettingsPage,
   problemsTourContribution,
+  ProblemsApi,
 } from "@checkstack/problems-common";
 import { HomeChangedSection } from "./home/HomeChangedSection";
 
@@ -22,6 +23,17 @@ const ext = extensionScope(pluginMetadata);
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  // The kind names every problem is filed under, for `DefinitionName`.
+  displayNames: [
+    {
+      namespace: "problemKind",
+      noun: "problem type",
+      resolve: async ({ client }) => {
+        const kinds = await client(ProblemsApi).listProblemKinds.call({});
+        return Object.fromEntries(kinds.map((kind) => [kind.kindId, kind.label]));
+      },
+    },
+  ],
   extensions: [
     defineTourChapters({ scope: ext, contribution: problemsTourContribution }),
     // Home's "Changed" region (lower band): what opened, recovered or got worse

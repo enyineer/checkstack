@@ -78,12 +78,12 @@ export function useDefinitionNameLookup({
     })),
   });
   const entries = new Map<string, DefinitionNameEntry>();
-  lookupIds.forEach((id, index) => {
+  for (const [index, id] of lookupIds.entries()) {
     const result = results[index];
     if (!registered || result?.isError) entries.set(id, { status: "unknown" });
     else if (result?.data === undefined) entries.set(id, { status: "loading" });
     else if (result.data.name === null) entries.set(id, { status: "unknown" });
     else entries.set(id, { status: "known", name: result.data.name });
-  });
+  }
   return resolveDefinitionNames({ requests, entries, noun: namespaceNoun({ namespace }) });
 }

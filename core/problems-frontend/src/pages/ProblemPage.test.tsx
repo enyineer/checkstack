@@ -24,7 +24,9 @@ function detail({
   flapCount = 0,
   backfilled,
   responder,
+  overrides = {},
 }: {
+  overrides?: Partial<ProblemDetail>;
   state: ProblemState;
   recoveryMs?: number;
   flapCount?: number;
@@ -70,6 +72,7 @@ function detail({
     previousOccurrences: [],
     links: [],
     eventsTruncated: false,
+    ...overrides,
   };
 }
 
@@ -113,6 +116,8 @@ describe("ProblemPage", () => {
 
   it("explains a recovery time of 0 and a closed flapping problem in the past tense", async () => {
     const view = await renderProblem(detail({ state: "closed", recoveryMs: 0, flapCount: 1 }));
+    // The recovery rule lives in the folded technical details.
+    fireEvent.click(await view.findByRole("button", { name: /Technical details/ }));
     expect(await view.findByText("Closes as soon as it is reported fixed")).toBeTruthy();
     const text = view.container.textContent ?? "";
     expect(text).not.toContain("0s healthy before it closes");
