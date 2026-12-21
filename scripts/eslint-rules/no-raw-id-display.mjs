@@ -23,6 +23,20 @@
  * description, tooltip, ...) and text-like object properties (label, title,
  * description, ...), plus the "name ?? id" fallback shape anywhere.
  *
+ * Plugin-DEFINED ids (a collector, strategy, trigger, action, problem kind,
+ * resource type, access rule, widget, ...) get three more checks, because a user
+ * must read the definition's display name, never its id:
+ *
+ *   <IdText value={row.collectorId} />          // id used as the label
+ *   resourceType.split(".").at(-1)              // a noun guessed from an id
+ *   const label = names[id] ?? ownerPluginId;   // (already: fallback ends in an id)
+ *
+ * Use `<DefinitionName namespace="..." id={...} />` (display-name registry,
+ * `@checkstack/frontend-api`). When showing the raw id IS the point (a
+ * "Technical details" disclosure, a user-authored id), allowlist it with a
+ * reason, either on the element - `data-id-display="why"` - or with a comment on
+ * the line above: `// id-display: why`.
+ *
  * Escape hatch for legitimate id display (API tokens, request/trace ids, an id
  * in a developer tool): render it through `<IdText value={id} />` (or
  * `<CopyableValue>`) from `@checkstack/ui` - the value goes in a `value` prop,
@@ -34,6 +48,20 @@
 /** `id`, `ids`, `fooId`, `fooIds`, `uuid`: an identifier that carries an id. */
 const ID_NAME =
   /^(id|ids|uuid|[a-z][A-Za-z0-9]*(Id|Ids|Uuid)|systemKey|entityKey|resourceKey|configKey)$/;
+
+/**
+ * An identifier that carries a plugin-DEFINED id: what a plugin declares and
+ * registers (not a database row id). Its display name lives in the owning
+ * plugin's display-name namespace.
+ */
+const DEFINITION_ID = new RegExp(
+  [
+    "^(plugin|owner|provider|strategy|collector|trigger|action|artifact|kind|widget|source|backend|capability|rule|event|outcome|dataSource)Id$",
+    "^(namespace|resourceType|qualifiedId|qualifiedKind|objectType|artifactType|kind|dataSourceId)$",
+    "(Plugin|Provider|Strategy|Collector|Trigger|Action|Kind|Widget|Source|Backend|Capability|Rule|Event|Outcome)Id$",
+    "(ArtifactType|ResourceType|QualifiedId|Namespace)$",
+  ].join("|"),
+);
 
 /** An identifier that carries a human-readable name (the "good" side of a fallback). */
 const NAME_ISH = /(name|label|title|text|display|description|summary)/i;
@@ -269,6 +297,30 @@ function isSubtitle({ node }) {
 }
 
 
+/** Is there a `// id-display: <reason>` comment on the line above `node` (or the same line)? */
+function hasIdDisplayComment({ source, node }) {
+  const line = node.loc.start.line;
+  return source.getAllComments().some(
+    (comment) =>
+      /\bid-display:\s*\S/.test(comment.value) &&
+      (comment.loc.end.line === line - 1 || comment.loc.end.line === line),
+  );
+}
+
+/** `data-id-display="reason"` (a non-empty string) on the element or any ancestor element. */
+function hasIdDisplayAttribute({ node }) {
+  for (let current = node; current; current = current.parent) {
+    if (current.type !== "JSXElement") continue;
+    const attr = current.openingElement.attributes.find(
+      (a) => a.type === "JSXAttribute" && a.name.name === "data-id-display",
+    );
+    if (attr?.value?.type === "Literal" && String(attr.value.value).trim() !== "") {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** @type {import("eslint").Rule.RuleModule} */
 export const noRawIdDisplay = {
   meta: {
@@ -285,6 +337,10 @@ export const noRawIdDisplay = {
         "`<{{component}}>` is the whole heading: an id or key is content, never a title. Show the record's display name as the heading and the id as small secondary text.",
       idSubtitle:
         "`<{{component}}>` with the id `{{expr}}` puts a record id under its name as a subtitle. A UUID is never row content: show it only in the record's detail view (or an explicit copy action). If the value is a human-readable key (a slug, never a UUID), say so with kind=\"key\".",
+      definitionIdLabel:
+        "`<{{component}}>` shows the plugin-defined id `{{expr}}` as text. A user reads the definition's display name: use <DefinitionName namespace=... id={...} /> (display-name registry). If the raw id is the point, allowlist it with a reason: data-id-display=\"why\" on the element or a `// id-display: why` comment on the line above.",
+      splitDefinitionId:
+        "`{{expr}}.split(...)` guesses a name from a plugin-defined id. Resolve the display name (<DefinitionName/> or the display-name registry) instead of parsing the id. If this is not display code, say so with `// id-display: why` on the line above.",
       idFallback:
         "Fallback to a raw id: `{{expr}}` shows the id when the name is missing. Show a neutral placeholder or 'Unknown <thing>' instead.",
     },
@@ -372,10 +428,63 @@ export const noRawIdDisplay = {
       });
     }
 
+    /** `<IdText value={row.collectorId} />`: a plugin-defined id used as the label. */
+    function checkDefinitionIdLabel({ node }) {
+      const name = node.openingElement.name;
+      if (
+        name.type !== "JSXIdentifier" ||
+        (name.name !== "IdText" && name.name !== "CopyableValue")
+      ) {
+        return;
+      }
+      const value = node.openingElement.attributes.find(
+        (a) => a.type === "JSXAttribute" && a.name.name === "value",
+      );
+      if (value?.value?.type !== "JSXExpressionContainer") return;
+      const leaf = leafName(value.value.expression);
+      if (leaf === undefined || !DEFINITION_ID.test(leaf)) return;
+      if (hasIdDisplayAttribute({ node }) || hasIdDisplayComment({ source, node })) return;
+      context.report({
+        node,
+        messageId: "definitionIdLabel",
+        data: {
+          component: name.name,
+          expr: source.getText(value.value.expression),
+        },
+      });
+    }
+
+    /** `resourceType.split(".")`: a noun guessed from a plugin-defined id. */
+    function checkSplit({ node }) {
+      const callee = strip(node.callee);
+      if (
+        callee.type !== "MemberExpression" ||
+        callee.computed ||
+        callee.property.name !== "split"
+      ) {
+        return;
+      }
+      const arg = node.arguments[0];
+      if (!arg || arg.type !== "Literal" || arg.value !== ".") return;
+      const leaf = leafName(callee.object);
+      if (leaf === undefined) return;
+      if (!(DEFINITION_ID.test(leaf) || ID_NAME.test(leaf))) return;
+      if (hasIdDisplayComment({ source, node })) return;
+      context.report({
+        node,
+        messageId: "splitDefinitionId",
+        data: { expr: source.getText(callee.object) },
+      });
+    }
+
     return {
+      CallExpression(node) {
+        checkSplit({ node });
+      },
       JSXElement(node) {
         checkHeading({ node });
         checkIdSubtitle({ node });
+        checkDefinitionIdLabel({ node });
       },
       JSXExpressionContainer(node) {
         const parent = node.parent;

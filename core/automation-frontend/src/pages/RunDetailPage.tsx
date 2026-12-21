@@ -289,6 +289,7 @@ const RunDetailContent: React.FC = () => {
                           />
                         </Badge>
                         {artifact.actionId && (
+                          // id-display: the author-chosen step id (user-authored), not a plugin definition id
                           <IdText value={artifact.actionId} className="text-muted-foreground" />
                         )}
                       </summary>
@@ -382,6 +383,7 @@ const StepRow: React.FC<{
             </span>
             {step.actionId && (
               <Badge variant="secondary" className="text-[10px]">
+                {/* id-display: the author-chosen step id (user-authored), not a plugin definition id */}
                 id: <IdText value={step.actionId} />
               </Badge>
             )}
