@@ -63,3 +63,9 @@ All registries extending `RegistryDefinition` (`label: Text`, core/common/src/re
 - `scripts/eslint-rules/no-raw-id-display.mjs` (`definitionIdLabel`, `splitDefinitionId`, `idFallback`).
 - `core/test-utils-frontend`: `assertNoDefinitionIdLeak` (inside `renderProblemEvidence`) and the Playwright scanner's `<pluginId>.<slug>` pattern (`definitionIdPattern`).
 - `core/scripts/src/templates-names.test.ts`: scaffolded plugins ship with names.
+
+## Grouping
+
+- Automation triggers, actions and templates are grouped by the plugin-declared `category` heading (now required, so every item has a group). A category is the owning domain's own word ("Incidents", "Jira", "On-call"), which is also what the owner plugin is called for people; using it instead of the raw plugin title lets one plugin (for example the incident plugin with "Incidents" and "Status") split a long list sensibly.
+- Team grants (resource kinds in the create-grants and resource-grants editors) are grouped under the owning plugin's display name (`useKindGroups`, namespace `plugin`).
+- Problem story findings group by symptom; links group by role (primary, subject, related).
