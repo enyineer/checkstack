@@ -24,8 +24,8 @@ describe("faviconStatus", () => {
 
 describe("faviconTitlePrefix", () => {
   it("prefixes the title only for down and degraded", () => {
-    expect(faviconTitlePrefix({ status: "down" })).toBe("(down) ");
-    expect(faviconTitlePrefix({ status: "degraded" })).toBe("(degraded) ");
+    expect(faviconTitlePrefix({ status: "down" })).toBe("Systems down · ");
+    expect(faviconTitlePrefix({ status: "degraded" })).toBe("Systems degraded · ");
     expect(faviconTitlePrefix({ status: "maintenance" })).toBeUndefined();
     expect(faviconTitlePrefix({ status: undefined })).toBeUndefined();
   });

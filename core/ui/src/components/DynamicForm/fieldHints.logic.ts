@@ -127,7 +127,12 @@ export function numberRangeHint({
 }: {
   propSchema: JsonSchemaProperty;
 }): string | undefined {
-  const { minimum, maximum } = propSchema;
+  // zod adds the implicit safe-integer bounds to every `z.number().int()`;
+  // they are not a limit the operator chose, so never print them.
+  const explicit = (n: number | undefined): number | undefined =>
+    n === undefined || Math.abs(n) >= Number.MAX_SAFE_INTEGER ? undefined : n;
+  const minimum = explicit(propSchema.minimum);
+  const maximum = explicit(propSchema.maximum);
   if (minimum !== undefined && maximum !== undefined) {
     return `Between ${formatBound(minimum)} and ${formatBound(maximum)}.`;
   }

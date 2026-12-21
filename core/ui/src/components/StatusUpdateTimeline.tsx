@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Calendar, ChevronDown, ChevronRight } from "lucide-react";
-import { format } from "date-fns";
+import { formatDateTime } from "../formatting/date";
 import { Badge } from "./Badge";
 import { EmptyState } from "./EmptyState";
 import { MarkdownBlock, type MentionResolver } from "./Markdown";
@@ -86,7 +86,7 @@ export interface TimelineProps<T extends TimelineItem> {
  *     <div className="p-4 rounded-lg border">
  *       <p>{update.message}</p>
  *       <span className="text-xs text-muted-foreground">
- *         {format(new Date(update.date), "PPpp")}
+ *         {formatDateTime(update.date)}
  *       </span>
  *     </div>
  *   )}
@@ -374,7 +374,9 @@ function StatusUpdateTimelineItem<
           : "p-3 bg-card rounded-lg border border-border text-sm"
       }
     >
-      <div className="flex items-start justify-between gap-2 mb-2">
+      {/* Below `sm` the badge and actions sit ABOVE a full-width message, so the
+          message is never squeezed to a word per line next to them. */}
+      <div className="mb-2 flex flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-start sm:justify-between">
         {/* BLOCK markdown, so headings, lists, and separate paragraphs in an
             operator's update render as authored. The inline <Markdown> was used
             here and maps every paragraph to a <span> with no heading/list
@@ -390,7 +392,7 @@ function StatusUpdateTimelineItem<
         >
           {update.message}
         </MarkdownBlock>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {renderMeta?.(update)}
           {update.statusChange && renderBadge(update.statusChange as TStatus)}
           {renderActions?.(update)}
@@ -399,10 +401,7 @@ function StatusUpdateTimelineItem<
       <div className="flex items-center gap-1 text-xs text-muted-foreground">
         <Calendar className="h-3 w-3" />
         <span>
-          {format(
-            new Date(update.date),
-            showTimeline ? "MMM d, yyyy 'at' HH:mm" : "MMM d, HH:mm",
-          )}
+          {formatDateTime(update.date)}
         </span>
         {update.createdByName && (
           <>
@@ -452,10 +451,7 @@ function StatusUpdateTimelineItem<
             >
               <div className="mb-1 flex flex-wrap items-center gap-1.5 text-muted-foreground">
                 <span>
-                  {format(
-                    new Date(snapshot.editedAt),
-                    "MMM d, yyyy 'at' HH:mm",
-                  )}
+                  {formatDateTime(snapshot.editedAt)}
                 </span>
                 {snapshot.statusChange && (
                   <>

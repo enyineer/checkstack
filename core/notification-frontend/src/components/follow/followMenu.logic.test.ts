@@ -110,6 +110,10 @@ describe("followButtonLabel", () => {
     expect(followButtonLabel({ kind: "off", alertTypeTitle: "Incidents" })).toBe("Follow incidents");
     expect(followButtonLabel({ kind: "inherited", viaLabel: "Production" })).toBe("Following via Production");
   });
+
+  it("never writes \"via Everything\" for the instance-wide follow", () => {
+    expect(followButtonLabel({ kind: "inherited", viaLabel: "Everything" })).toBe("Following everything");
+  });
 });
 
 describe("followMenuAction and followStatusLine", () => {

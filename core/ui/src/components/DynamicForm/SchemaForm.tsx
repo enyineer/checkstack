@@ -285,7 +285,7 @@ export function SchemaForm<S extends z.ZodObject>({
       {saveBar !== "none" && (
         <div
           className={cn(
-            "flex flex-wrap items-center justify-end gap-3 border-t border-border bg-card px-4 py-3",
+            "flex flex-wrap items-center justify-end gap-3 border-t border-border bg-card py-3",
             saveBar === "sticky" && "sticky bottom-0 z-10",
           )}
         >

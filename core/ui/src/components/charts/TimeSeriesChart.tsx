@@ -111,10 +111,15 @@ const PAD_BOTTOM = 22;
 /** Approximate px per x tick label, used to cap the time-axis tick count. */
 const X_TICK_PX = 84;
 
-const toneVar: Record<NonNullable<ReferenceLineSpec["tone"]>, string> = {
-  warn: "var(--warning)",
-  down: "var(--destructive)",
-  muted: "var(--muted-foreground)",
+/**
+ * The theme variables are bare HSL triples ("5 75% 43.9%"), so every use as an
+ * SVG paint MUST be wrapped in `hsl(...)`: a bare `var(--x)` is an invalid
+ * colour (no line, black label). Guarded by `chart-colors.guard.test.ts`.
+ */
+export const toneVar: Record<NonNullable<ReferenceLineSpec["tone"]>, string> = {
+  warn: "hsl(var(--warning))",
+  down: "hsl(var(--destructive))",
+  muted: "hsl(var(--muted-foreground))",
 };
 
 /**

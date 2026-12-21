@@ -10,6 +10,11 @@
 const ANY_FACET_VALUE: "any"
 ```
 
+### APP_TITLE
+```ts
+const APP_TITLE: "Checkstack"
+```
+
 ### AccessDenied
 ```ts
 const AccessDenied: React.FC<{ message?: string; hint?: string; titleAs?: CardTitleProps["as"]; className?: string; }>
@@ -412,7 +417,7 @@ const CountPill: React.FC<CountPillProps>
 
 ### CountPillProps
 ```ts
-interface CountPillProps { problems?: number; total?: number; variant?: "problem" | "total"; ariaLabel?: string; className?: string; }
+interface CountPillProps { problems?: number; total?: number; variant?: "problem" | "total"; ariaLabel?: string; problemNoun?: string; totalNoun?: string; className?: string; }
 ```
 
 ### CreateActionOwnerContext
@@ -1362,7 +1367,7 @@ interface NavBadgeProps { count: number; status: StatusOrNeutral; label: string;
 
 ### NotFound
 ```ts
-const NotFound: React.FC<{ message?: string; className?: string; }>
+const NotFound: React.FC<{ message?: string; subject?: string; className?: string; }>
 ```
 
 ### NumberInput
@@ -3075,6 +3080,11 @@ const comboboxAnchorProps: Record<string, string>
 function compareSortValues(a: SortValue, b: SortValue): number
 ```
 
+### composeDocumentTitle
+```ts
+function composeDocumentTitle({ pageTitle, statusPrefix, }: { pageTitle: string | undefined; statusPrefix: string | undefined; }): string
+```
+
 ### computeDelta
 ```ts
 function computeDelta({ previous, current, }: { previous: number | null; current: number | null; }): { direction: DeltaDirection; absolute: number; relative: number | null; } | null
@@ -3097,7 +3107,7 @@ const confirmButtonVariant: (variant: ConfirmationVariant) => "destructiveSolid"
 
 ### confirmationVariantStyles
 ```ts
-const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; confirmClassName?: string; }>
+const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; Icon: LucideIcon; confirmClassName?: string; }>
 ```
 
 ### connectionTestResultSchema
@@ -3945,6 +3955,11 @@ function serviceColorIndex(serviceName: string | null | undefined): number | nul
 function setDocumentIcon({ doc, href, }: { doc: Document; href: string; }): string
 ```
 
+### setDocumentStatusPrefix
+```ts
+function setDocumentStatusPrefix({ prefix, }: { prefix: string | undefined; }): void
+```
+
 ### setTimeZonePreference
 ```ts
 function setTimeZonePreference({ preference, }: { preference: TimeZonePreference; }): void
@@ -4248,6 +4263,11 @@ function useNow({ intervalMs }: { intervalMs: number; }): Date
 ### useOpenStepHere
 ```ts
 function useOpenStepHere(): (frame: PanelFrame) => void
+```
+
+### usePageTitle
+```ts
+function usePageTitle(title: string | undefined): void
 ```
 
 ### usePagination

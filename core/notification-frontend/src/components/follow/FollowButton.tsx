@@ -36,6 +36,7 @@ import {
   alertTypeOn,
   type AlertTypeEntry,
   followButtonLabel,
+  followViaPhrase,
   followMenuAction,
   followStatusLine,
   followEverythingSetting,
@@ -262,7 +263,7 @@ function FollowButtonInner(props: FollowButtonProps) {
                       </Label>
                       {t.via && (
                         <span className="max-w-28 shrink-0 truncate text-xs text-muted-foreground">
-                          {t.state === "muted" ? "muted at" : "via"} {t.via.label}
+                          {t.state === "muted" ? "muted at" : "via"} {followViaPhrase({ label: t.via.label })}
                         </span>
                       )}
                       {Details && on && !isEverything && (
@@ -368,21 +369,22 @@ function FollowButtonInner(props: FollowButtonProps) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <div className={cn("inline-flex", props.className)} data-follow-state={kind}>
+        {/* Default size: page-header actions share one 32px height. The not-yet-
+            followed state is outlined, so the page's create action stays the
+            one filled button. */}
         <Button
-          size="sm"
-          variant={kind === "off" ? "primary" : "secondary"}
+          variant="secondary"
           className="rounded-r-none"
           disabled={loading || pending}
           onClick={primaryClick}
           aria-label={ariaLabel}
         >
-          <FollowGlyph kind={kind} size="sm" onPrimary={kind === "off"} />
+          <FollowGlyph kind={kind} size="sm" />
           <span className="max-w-48 truncate">{text}</span>
         </Button>
         <PopoverTrigger asChild>
           <Button
-            size="sm"
-            variant={kind === "off" ? "primary" : "secondary"}
+            variant="secondary"
             className="rounded-l-none border-l border-l-border px-1.5"
             aria-label={`Follow settings: ${label}`}
             disabled={loading}
@@ -404,13 +406,10 @@ function FollowButtonInner(props: FollowButtonProps) {
 function FollowGlyph({
   kind,
   size = "md",
-  onPrimary = false,
   className,
 }: {
   kind: "following" | "inherited" | "muted" | "off";
   size?: "sm" | "md";
-  /** Inside a primary (filled) button: inherit its text colour. */
-  onPrimary?: boolean;
   className?: string;
 }) {
   const sizeClass = size === "sm" ? "size-3.5" : "size-4";
@@ -425,7 +424,7 @@ function FollowGlyph({
   }
   return (
     <Bell
-      className={cn(sizeClass, !onPrimary && "text-muted-foreground/60", className)}
+      className={cn(sizeClass, "text-muted-foreground/60", className)}
       aria-hidden
     />
   );

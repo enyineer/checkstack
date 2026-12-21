@@ -145,7 +145,7 @@ export function presetOptions({
   for (const literal of presets ?? []) {
     const ms = parseDurationLiteral(literal);
     if (ms === undefined) continue;
-    out.push({ literal, ms, label: literal.replace(/(\d)min$/, "$1m") });
+    out.push({ literal, ms, label: formatDuration({ ms }) });
   }
   return out;
 }

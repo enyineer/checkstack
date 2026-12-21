@@ -38,3 +38,30 @@ export const Coaching: Story = {
     actions: <Button variant="primary">Create your first check</Button>,
   },
 };
+
+/**
+ * The pattern: what it is (description), why it is empty (title + reason) and
+ * ONE filled primary next step. A fresh instance never reads as healthy.
+ */
+export const Pattern: Story = {
+  args: {
+    title: "No teams yet",
+    description: "Teams own systems and decide who can change them.",
+    reason: "Nothing is set up yet. Create a team to give people access.",
+    actions: <Button variant="primary">New team</Button>,
+  },
+};
+
+/** Inside an existing card: no second border. */
+export const Embedded: Story = {
+  render: () => (
+    <div className="max-w-xl rounded-lg border border-border bg-card p-2">
+      <EmptyState
+        embedded
+        title="No API tokens yet"
+        description="Tokens let scripts and agents call Checkstack as you."
+        actions={<Button variant="primary">New token</Button>}
+      />
+    </div>
+  ),
+};

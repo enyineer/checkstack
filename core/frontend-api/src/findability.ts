@@ -15,7 +15,7 @@ export type FindabilityEvent =
   | { type: "search.selected"; query: string; resultCount: number }
   /** The palette closed without a choice after the user typed a query. */
   | { type: "search.abandoned"; query: string; resultCount: number }
-  /** A "Route not found" (or a page's own not-found state) was shown. */
+  /** A "Page not found" (or a page's own not-found state) was shown. */
   | { type: "page.notFound" }
   /** A page showed an empty state. */
   | { type: "page.emptyState" }

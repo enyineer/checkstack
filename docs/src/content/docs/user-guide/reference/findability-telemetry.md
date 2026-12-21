@@ -30,7 +30,7 @@ Only counters, summed per UTC day, per page and per metric. A page is identified
 | Searches that navigated | A command palette result is chosen and the app opens a page within 5 seconds. Counted against the page it led to. |
 | Searches abandoned | The palette closes without a choice although it showed results. Counted against the page the search started on. |
 | Searches without results | The palette closes on a query that had no results. |
-| Not found | "Route not found", or a page's own not-found state, is shown. When no page matched at all, only a coarse path pattern is kept: the first path segment, for example `/incidents/*`. |
+| Not found | "Page not found", or a page's own not-found state, is shown. When no page matched at all, only a coarse path pattern is kept: the first path segment, for example `/incidents/*`. |
 | Quick back | Someone goes back within 10 seconds of arriving on a page. |
 | Empty state exits | A page showed an empty state and the person left it within 10 seconds. |
 | Time to reach from Home | The time from the last visit to Home to the first arrival at a page, summed with a sample count. |

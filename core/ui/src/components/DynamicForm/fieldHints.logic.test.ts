@@ -48,4 +48,21 @@ describe("numberRangeHint", () => {
     expect(numberRangeHint({ propSchema: { type: "integer", maximum: 5 } })).toBe("At most 5.");
     expect(numberRangeHint({ propSchema: { type: "integer" } })).toBeUndefined();
   });
+
+  it("never prints zod's implicit safe-integer bounds", () => {
+    expect(
+      numberRangeHint({
+        propSchema: {
+          type: "integer",
+          minimum: -Number.MAX_SAFE_INTEGER,
+          maximum: Number.MAX_SAFE_INTEGER,
+        },
+      }),
+    ).toBeUndefined();
+    expect(
+      numberRangeHint({
+        propSchema: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+      }),
+    ).toBe("At least 1.");
+  });
 });

@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "ANY_FACET_VALUE": "const",
+      "APP_TITLE": "const",
       "AccessDenied": "const",
       "Accordion": "const",
       "AccordionContent": "const",
@@ -617,6 +618,7 @@
       "columnDerivedFacets": "function",
       "comboboxAnchorProps": "const",
       "compareSortValues": "function",
+      "composeDocumentTitle": "function",
       "computeDelta": "function",
       "computePopupPlacement": "function",
       "configSaveErrors": "function",
@@ -791,6 +793,7 @@
       "serverValidationDataSchema": "const",
       "serviceColorIndex": "function",
       "setDocumentIcon": "function",
+      "setDocumentStatusPrefix": "function",
       "setTimeZonePreference": "function",
       "settleHighlight": "function",
       "shortenAtWord": "function",
@@ -852,6 +855,7 @@
       "useMediaQuery": "function",
       "useNow": "function",
       "useOpenStepHere": "function",
+      "usePageTitle": "function",
       "usePagination": "function",
       "usePaginationSync": "function",
       "usePerformance": "const",

@@ -28,7 +28,12 @@ import {
 
 /** How long typing pauses before the server is asked (server-side search). */
 const SERVER_SEARCH_DEBOUNCE_MS = 250;
-import { getCleanDescription, NONE_SENTINEL, coerceNumberInput } from "./utils";
+import {
+  getCleanDescription,
+  NONE_SENTINEL,
+  coerceNumberInput,
+  selectPlaceholder,
+} from "./utils";
 import { extractErrorMessage } from "@checkstack/common";
 
 /**
@@ -234,8 +239,13 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   const cleanDesc = getCleanDescription(description);
   const header = hideHeader ? undefined : (
     <div>
-      <LabelWithHelp htmlFor={id} help={help} subject={label}>
-        {label} {isRequired && "*"}
+      <LabelWithHelp
+        htmlFor={id}
+        help={help}
+        subject={label}
+        required={isRequired}
+      >
+        {label}
       </LabelWithHelp>
       {cleanDesc && (
         <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
@@ -365,7 +375,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             )}
           >
             <span className={selectedLabel ? "" : "text-muted-foreground"}>
-              {selectedLabel || `Select ${label}`}
+              {selectedLabel || selectPlaceholder(label)}
             </span>
             <ChevronDown className="h-4 w-4 opacity-50" />
           </button>
@@ -487,7 +497,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                 placeholder={
                   options.length === 0
                     ? "No options available"
-                    : `Select ${label}`
+                    : selectPlaceholder(label)
                 }
               />
             </SelectTrigger>

@@ -5,6 +5,10 @@ import { Button } from "./Button";
 import { Calendar, Clock } from "lucide-react";
 import { controlHeight } from "../utils";
 import "react-day-picker/style.css";
+import { dateFieldOrder, type DateField } from "./DateTimePicker.logic";
+
+const DATE_FIELD_PLACEHOLDER: Record<DateField, string> = { day: "DD", month: "MM", year: "YYYY" };
+const DATE_FIELD_LABEL: Record<DateField, string> = { day: "Day", month: "Month", year: "Year" };
 
 export interface DateTimePickerProps {
   value: Date | undefined;
@@ -270,41 +274,23 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           </Popover.Trigger>
 
           <div className="flex items-center px-2">
-            <input
-              type="text"
-              inputMode="numeric"
-              value={fields.day}
-              onChange={(e) => handleFieldChange("day", e.target.value)}
-              onBlur={() => handleFieldBlur("day")}
-              placeholder="DD"
-              className="w-7 text-center bg-transparent border-none outline-none text-sm font-mono disabled:opacity-50"
-              maxLength={2}
-              disabled={disabled}
-            />
-            <span className="text-muted-foreground">/</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={fields.month}
-              onChange={(e) => handleFieldChange("month", e.target.value)}
-              onBlur={() => handleFieldBlur("month")}
-              placeholder="MM"
-              className="w-7 text-center bg-transparent border-none outline-none text-sm font-mono disabled:opacity-50"
-              maxLength={2}
-              disabled={disabled}
-            />
-            <span className="text-muted-foreground">/</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={fields.year}
-              onChange={(e) => handleFieldChange("year", e.target.value)}
-              onBlur={() => handleFieldBlur("year")}
-              placeholder="YYYY"
-              className="w-11 text-center bg-transparent border-none outline-none text-sm font-mono disabled:opacity-50"
-              maxLength={4}
-              disabled={disabled}
-            />
+            {dateFieldOrder().map((field, index) => (
+              <React.Fragment key={field}>
+                {index > 0 && <span className="text-muted-foreground">/</span>}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={fields[field]}
+                  onChange={(e) => handleFieldChange(field, e.target.value)}
+                  onBlur={() => handleFieldBlur(field)}
+                  placeholder={DATE_FIELD_PLACEHOLDER[field]}
+                  aria-label={DATE_FIELD_LABEL[field]}
+                  className={`${field === "year" ? "w-11" : "w-7"} text-center bg-transparent border-none outline-none text-sm disabled:opacity-50`}
+                  maxLength={field === "year" ? 4 : 2}
+                  disabled={disabled}
+                />
+              </React.Fragment>
+            ))}
           </div>
 
           <Popover.Portal>
@@ -346,7 +332,8 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
             onChange={(e) => handleFieldChange("hour", e.target.value)}
             onBlur={() => handleFieldBlur("hour")}
             placeholder="HH"
-            className="w-6 text-center bg-transparent border-none outline-none text-sm font-mono disabled:opacity-50"
+            aria-label="Hour"
+            className="w-6 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50"
             maxLength={2}
             disabled={disabled}
           />
@@ -358,7 +345,8 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
             onChange={(e) => handleFieldChange("minute", e.target.value)}
             onBlur={() => handleFieldBlur("minute")}
             placeholder="MM"
-            className="w-6 text-center bg-transparent border-none outline-none text-sm font-mono disabled:opacity-50"
+            aria-label="Minute"
+            className="w-6 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50"
             maxLength={2}
             disabled={disabled}
           />

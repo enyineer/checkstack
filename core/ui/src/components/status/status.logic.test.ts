@@ -140,6 +140,10 @@ describe("count pill logic", () => {
     expect(countPillIsProblem({ problems: 1 })).toBe(true);
   });
 
+  it("shows one number when every counted item is a problem", () => {
+    expect(countPillText({ problems: 8, total: 8 })).toBe("8");
+  });
+
   it("shows a muted total otherwise", () => {
     expect(countPillText({ problems: 0, total: 4 })).toBe("4");
     expect(countPillIsProblem({ problems: 0 })).toBe(false);

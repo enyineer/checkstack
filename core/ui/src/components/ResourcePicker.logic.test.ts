@@ -90,5 +90,11 @@ describe("withIndefiniteArticle (UX critic L2)", () => {
     const { withIndefiniteArticle } = await import("./ResourcePicker");
     expect(withIndefiniteArticle({ noun: "environment" })).toBe("an environment");
     expect(withIndefiniteArticle({ noun: "system" })).toBe("a system");
+    expect(withIndefiniteArticle({ noun: "user" })).toBe("a user");
+    expect(withIndefiniteArticle({ noun: "unit" })).toBe("a unit");
+    expect(withIndefiniteArticle({ noun: "URL" })).toBe("a URL");
+    expect(withIndefiniteArticle({ noun: "SLO" })).toBe("an SLO");
+    expect(withIndefiniteArticle({ noun: "hour" })).toBe("an hour");
+    expect(withIndefiniteArticle({ noun: "incident" })).toBe("an incident");
   });
 });

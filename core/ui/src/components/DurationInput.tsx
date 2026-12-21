@@ -158,7 +158,7 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
                 }}
                 className={cn(
                   focusRing,
-                  "rounded border px-2 py-0.5 text-xs font-medium disabled:pointer-events-none disabled:opacity-50",
+                  "h-8 rounded border px-3 text-sm font-medium disabled:pointer-events-none disabled:opacity-50",
                   selected
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border-strong bg-card text-foreground hover:bg-hover",
@@ -224,9 +224,15 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
             ))}
           </SelectContent>
         </Select>
-        {ms !== undefined && !boundsError && options.every((option) => option.ms !== ms) && (
-          <span className="text-xs text-muted-foreground">{formatDuration({ ms })}</span>
-        )}
+        {ms !== undefined &&
+          !boundsError &&
+          options.every((option) => option.ms !== ms) &&
+          // The echo only earns its place when it says something the amount
+          // and unit boxes do not ("90 minutes" -> "1 hour 30 minutes").
+          formatDuration({ ms }) !== `${amountIn({ ms, unit })} ${DURATION_UNIT_LABELS[unit].many}` &&
+          formatDuration({ ms }) !== `${amountIn({ ms, unit })} ${DURATION_UNIT_LABELS[unit].one}` && (
+            <span className="text-xs text-muted-foreground">{formatDuration({ ms })}</span>
+          )}
       </div>
       {boundsError && (
         <p id={messageId} className="text-xs text-destructive">

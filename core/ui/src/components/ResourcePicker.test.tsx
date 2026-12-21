@@ -125,8 +125,8 @@ describe("DurationInput", () => {
   it("stores numbers in the declared unit and checks bounds", async () => {
     const utils = render(<NumberHarness />);
     expect((utils.container.querySelector("#d") as HTMLInputElement).value).toBe("5");
-    expect(utils.getByRole("button", { name: "5m" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(utils.getByRole("button", { name: "30s" }));
+    expect(utils.getByRole("button", { name: "5 minutes" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(utils.getByRole("button", { name: "30 seconds" }));
     expect(utils.getByTestId("value").textContent).toBe("30000");
     const input = utils.container.querySelector("#d") as HTMLElement;
     act(() => {

@@ -347,6 +347,11 @@ export interface DynamicFormProps {
 export interface FormFieldProps {
   id: string;
   /**
+   * Render a nested object WITHOUT its own card and heading: the caller (an
+   * array row) already frames it and names it.
+   */
+  bare?: boolean;
+  /**
    * The property key of the field in its object (`retentionDays`). Lets the
    * renderer read the unit a plain time-keyed number is stored in.
    */

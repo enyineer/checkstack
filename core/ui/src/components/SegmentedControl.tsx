@@ -82,7 +82,7 @@ function segmentClasses({
 }
 
 const GROUP_CLASSES =
-  "inline-flex max-w-full min-w-0 overflow-hidden rounded border border-border-strong bg-card";
+  "inline-flex w-fit max-w-full min-w-0 self-start justify-self-start overflow-hidden rounded border border-border-strong bg-card";
 
 /**
  * A small set of mutually exclusive choices shown side by side (Porcelain:

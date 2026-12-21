@@ -129,8 +129,11 @@ test("the outbound proxy section configures a proxy", async ({ page }) => {
   ).toHaveValue("localhost, 127.0.0.1, .internal", { timeout: NAV });
   await expect(page.getByLabel("Proxy URL", { exact: false })).toHaveAttribute(
     "placeholder",
-    /stored - leave empty to keep/,
+    "••••••••",
   );
+  await expect(
+    page.getByText("A value is stored. Leave empty to keep it."),
+  ).toBeVisible();
 
   await shot({ page, name: "outbound-proxy-configured-light" });
   await darkShot({ page, name: "outbound-proxy-configured-dark" });

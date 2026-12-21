@@ -28,7 +28,7 @@ import type { JsonSchema, OptionsResolver } from "./types";
  * Interaction model. This suite mounts the REAL DynamicForm and its real effects
  * (the `value` field's `DynamicOptionsField` fetches through a useEffect keyed on
  * its `x-depends-on` values). Rows are added with a genuine DOM `click` on the
- * "Add item" button. A row's `key` is then set through the controlled `onChange`
+ * "Add label filter" button. A row's `key` is then set through the controlled `onChange`
  * contract - the exact `setState` channel the key field's own `onChange` calls -
  * because this React 19 + happy-dom test rig cannot deliver a text-input change
  * event (React's input value-tracker does not install over happy-dom's input, so
@@ -144,9 +144,9 @@ describe("DynamicForm row-scoped resolver values", () => {
       return handleRef.current;
     };
 
-    // Add two rows via a real DOM click on the array's "Add item" button.
-    fireEvent.click(getAllByRole("button", { name: /add item/i })[0]);
-    fireEvent.click(getAllByRole("button", { name: /add item/i })[0]);
+    // Add two rows via a real DOM click on the array's "Add label filter" button.
+    fireEvent.click(getAllByRole("button", { name: /add label filter/i })[0]);
+    fireEvent.click(getAllByRole("button", { name: /add label filter/i })[0]);
 
     // Give each row its OWN distinct key.
     setRowKey({ handle: handle(), index: 0, key: "method" });
@@ -180,8 +180,8 @@ describe("DynamicForm row-scoped resolver values", () => {
       return handleRef.current;
     };
 
-    fireEvent.click(getAllByRole("button", { name: /add item/i })[0]);
-    fireEvent.click(getAllByRole("button", { name: /add item/i })[0]);
+    fireEvent.click(getAllByRole("button", { name: /add label filter/i })[0]);
+    fireEvent.click(getAllByRole("button", { name: /add label filter/i })[0]);
     setRowKey({ handle: handle(), index: 0, key: "method" });
     setRowKey({ handle: handle(), index: 1, key: "code" });
 

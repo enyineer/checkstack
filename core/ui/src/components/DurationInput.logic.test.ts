@@ -66,8 +66,8 @@ describe("DurationInput logic", () => {
 
   it("turns preset literals into buttons and skips invalid ones", () => {
     expect(presetOptions({ presets: ["30s", "5min", "nope"] })).toEqual([
-      { literal: "30s", ms: 30_000, label: "30s" },
-      { literal: "5min", ms: 300_000, label: "5m" },
+      { literal: "30s", ms: 30_000, label: "30 seconds" },
+      { literal: "5min", ms: 300_000, label: "5 minutes" },
     ]);
   });
 });
