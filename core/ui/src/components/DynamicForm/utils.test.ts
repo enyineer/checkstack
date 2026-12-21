@@ -4,6 +4,8 @@ import type { JsonSchema, JsonSchemaProperty } from "./types";
 import {
   fieldLabel,
   humanizeKey,
+  singularizeLabel,
+  selectPlaceholder,
   isFieldRequired,
   extractDefaults,
   applySchemaDefaults,
@@ -20,6 +22,23 @@ import {
   scopeArrayItemFormValues,
   type EditorType,
 } from "./utils";
+
+describe("stripStorageUnit", () => {
+  it("drops the storage unit parenthetical", () => {
+    expect(getCleanDescription("How long to wait for the receiver (stored in seconds)")).toBe(
+      "How long to wait for the receiver",
+    );
+    expect(getCleanDescription("Lifetime of a token (stored in seconds). Clients refresh it.")).toBe(
+      "Lifetime of a token. Clients refresh it.",
+    );
+  });
+
+  it("keeps a default that shares the parenthesis", () => {
+    expect(getCleanDescription("How often to check (stored in milliseconds, default 5 seconds).")).toBe(
+      "How often to check (default 5 seconds).",
+    );
+  });
+});
 
 describe("getCleanDescription", () => {
   it("returns undefined for empty string", () => {
@@ -650,8 +669,36 @@ describe("humanizeKey", () => {
     ["jql", "JQL"],
     ["HTTPStatusCode", "HTTP status code"],
     ["name", "Name"],
+    ["localSipPort", "Local SIP port"],
+    ["rtpPortMin", "RTP port min"],
   ])("%s -> %s", (key, label) => {
     expect(humanizeKey(key)).toBe(label);
+  });
+});
+
+describe("selectPlaceholder", () => {
+  it.each([
+    ["Authentication protocol", "Select authentication protocol"],
+    ["SNMP version", "Select SNMP version"],
+    ["Environment", "Select environment"],
+    ["", "Select an option"],
+  ])("%s -> %s", (label, expected) => {
+    expect(selectPlaceholder(label)).toBe(expected);
+  });
+});
+
+describe("singularizeLabel", () => {
+  it.each([
+    ["Namespaces", "Namespace"],
+    ["Kinds", "Kind"],
+    ["Systems", "System"],
+    ["Entries", "Entry"],
+    ["Addresses", "Address"],
+    ["Request headers", "Request header"],
+    ["Status", "Status"],
+    ["Host", "Host"],
+  ])("%s -> %s", (label, singular) => {
+    expect(singularizeLabel(label)).toBe(singular);
   });
 });
 
@@ -686,5 +733,19 @@ describe("applySchemaDefaults (UX critic M8)", () => {
     const result = applySchemaDefaults({ schema, value: { limit: 3 } });
     expect(result.changed).toBe(true);
     expect(result.value).toEqual({ limit: 3, includePast: true });
+  });
+});
+
+describe("humanizeKey acronyms", () => {
+  it("never reads an acronym as a word", () => {
+    expect(humanizeKey("rtpPortMin")).toBe("RTP port min");
+    expect(humanizeKey("sdp_offer")).toBe("SDP offer");
+    expect(humanizeKey("sipDomain")).toBe("SIP domain");
+    expect(humanizeKey("tlsMode")).toBe("TLS mode");
+    expect(humanizeKey("dnsServer")).toBe("DNS server");
+    expect(humanizeKey("ipAddress")).toBe("IP address");
+    expect(humanizeKey("httpsProxy")).toBe("HTTPS proxy");
+    expect(humanizeKey("apiUrl")).toBe("API URL");
+    expect(humanizeKey("tenantId")).toBe("Tenant ID");
   });
 });

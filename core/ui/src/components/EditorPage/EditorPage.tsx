@@ -44,6 +44,16 @@ import {
  * </PageLayout>
  */
 
+/**
+ * Whether the page's blockers are revealed yet. The save bar (which knows the
+ * form is dirty or a save was attempted) publishes it; sections and the index
+ * read it, so a pristine form never opens with red "1 to fix" badges. Outside
+ * an `EditorBody` there is no gate and counts always show.
+ */
+const IssueRevealContext = React.createContext<
+  { revealed: boolean; setRevealed: (revealed: boolean) => void } | undefined
+>(undefined);
+
 export interface EditorSectionProps {
   /** DOM id of the section (see `editorSectionAnchor`). */
   anchor: string;
@@ -83,25 +93,27 @@ export function EditorSection({
 }: EditorSectionProps): React.ReactElement {
   const contentId = `${anchor}-content`;
   const open = collapsible ? expanded : true;
+  const reveal = React.useContext(IssueRevealContext);
+  const shownIssues = reveal && !reveal.revealed ? 0 : issueCount;
   return (
     <section
       id={anchor}
       aria-labelledby={`${anchor}-title`}
       className="scroll-mt-20 rounded-lg border border-border bg-card"
     >
-      <header className="flex flex-wrap items-center gap-3 px-5 py-4">
-        <div className="min-w-0">
-          {/* Focusable (not tabbable): a jump moves focus here. */}
-          <h2 id={`${anchor}-title`} tabIndex={-1} className="text-base font-semibold outline-none">
-            {title}
-          </h2>
+      <header className="flex items-start gap-3 px-5 py-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {/* Focusable (not tabbable): a jump moves focus here. */}
+            <h2 id={`${anchor}-title`} tabIndex={-1} className="text-base font-semibold outline-none">
+              {title}
+            </h2>
+            {shownIssues > 0 && <Badge variant="destructive">{shownIssues} to fix</Badge>}
+          </div>
           {open && description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+          {!open && summary && <p className="mt-0.5 truncate text-sm text-muted-foreground">{summary}</p>}
         </div>
-        {issueCount > 0 && <Badge variant="destructive">{issueCount} to fix</Badge>}
-        {!open && summary && (
-          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{summary}</p>
-        )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {open && actions}
           {collapsible && onExpandedChange && (
             <Button
@@ -112,16 +124,12 @@ export function EditorSection({
               onClick={() => onExpandedChange(!open)}
             >
               {open ? (
-                <>
-                  <ChevronUp className="mr-1 h-4 w-4" aria-hidden />
-                  Collapse
-                </>
+                <ChevronUp className="h-4 w-4" aria-hidden />
               ) : (
-                <>
-                  <ChevronDown className="mr-1 h-4 w-4" aria-hidden />
-                  Edit
-                </>
+                <ChevronDown className="h-4 w-4" aria-hidden />
               )}
+              {/* Icon-only on a phone: the text would push the title around. */}
+              <span className="max-sm:sr-only">{open ? "Collapse" : "Expand"}</span>
             </Button>
           )}
         </div>
@@ -152,6 +160,8 @@ export function EditorSectionIndex({
   active,
   onJump,
 }: EditorSectionIndexProps): React.ReactElement {
+  const reveal = React.useContext(IssueRevealContext);
+  const hideCounts = reveal !== undefined && !reveal.revealed;
   return (
     <nav
       aria-label="Editor sections"
@@ -173,7 +183,7 @@ export function EditorSectionIndex({
               )}
             >
               {section.title}
-              {(issues[section.id] ?? 0) > 0 && (
+              {!hideCounts && (issues[section.id] ?? 0) > 0 && (
                 <span className="rounded-md border border-border bg-card px-1.5 text-xs text-status-down-text">
                   {issues[section.id]}
                 </span>
@@ -204,13 +214,17 @@ export function EditorBody({
   children: React.ReactNode;
   className?: string;
 }): React.ReactElement {
+  const [revealed, setRevealed] = React.useState(false);
+  const gate = React.useMemo(() => ({ revealed, setRevealed }), [revealed]);
   return (
-    <div className={cn("flex gap-6", className)}>
-      {shouldShowSectionIndex({ sectionCount: index.sections.length }) && (
-        <EditorSectionIndex {...index} />
-      )}
-      <div className="min-w-0 max-w-4xl flex-1 space-y-4">{children}</div>
-    </div>
+    <IssueRevealContext.Provider value={gate}>
+      <div className={cn("flex gap-6", className)}>
+        {shouldShowSectionIndex({ sectionCount: index.sections.length }) && (
+          <EditorSectionIndex {...index} />
+        )}
+        <div className="min-w-0 max-w-4xl flex-1 space-y-4">{children}</div>
+      </div>
+    </IssueRevealContext.Provider>
   );
 }
 
@@ -481,6 +495,11 @@ export function EditorSaveBar({
     return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
   }, []);
   const showIssues = shouldRevealIssues({ dirty, attempted });
+  const revealGate = React.useContext(IssueRevealContext);
+  const publishRevealed = revealGate?.setRevealed;
+  React.useEffect(() => {
+    publishRevealed?.(showIssues);
+  }, [publishRevealed, showIssues]);
   const summaryId = React.useId();
   const failed = results.filter((result) => !result.ok);
   const button = editorSaveState({
@@ -493,7 +512,7 @@ export function EditorSaveBar({
   return (
     <div
       className={cn(
-        "sticky bottom-0 z-10 -mx-1 mt-6 rounded-t-lg border border-border bg-card px-4",
+        "sticky bottom-0 z-10 mt-6 rounded-t-lg border border-border bg-card px-4",
         // The bottom padding extends by the safe-area inset (0 on desktop) so
         // the actions clear the system gesture bar.
         compact
@@ -544,13 +563,17 @@ export function EditorSaveBar({
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1 text-sm">
+        {/* Full-width row on a phone (buttons wrap below it); a flexible column from `sm`. */}
+        <div className="min-w-0 basis-full text-sm sm:basis-0 sm:flex-1">
           {warning ? (
-            <p className={cn("text-warning", compact && "truncate")}>{warning}</p>
+            <p className={cn("text-warning", compact ? "truncate" : "max-sm:truncate")}>{warning}</p>
           ) : (
             !expanded &&
             summary[0] && (
-              <p className={cn("text-muted-foreground", compact && "truncate")} title={summary[0]}>
+              <p
+                className={cn("text-muted-foreground", compact ? "truncate" : "max-sm:truncate")}
+                title={summary[0]}
+              >
                 {shortenAtWord({ text: summary[0], max: 110 })}
               </p>
             )
@@ -577,7 +600,7 @@ export function EditorSaveBar({
         )}
         {dirty && onDiscard && (
           <Button variant="ghost" onClick={onDiscard} disabled={saving}>
-            <RotateCcw className="mr-2 h-4 w-4" aria-hidden />
+            <RotateCcw className="h-4 w-4" aria-hidden />
             Discard
           </Button>
         )}

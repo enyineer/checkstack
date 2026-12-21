@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { StatusKind } from "@checkstack/common";
 import { appMarkDataUri } from "../components/AppMark.logic";
+import { setDocumentStatusPrefix } from "./documentTitle";
 
 /**
  * Point the page's `<link rel="icon">` at `href`, creating the link if the
@@ -47,7 +48,7 @@ export function withTitlePrefix({
  * Show the worst status in the browser tab: swaps the favicon to the app mark
  * carrying the status glyph (degraded / down / maintenance; up, no data and
  * paused show the plain mark) and optionally prefixes `document.title`
- * (e.g. "(1 down) "). Restores the original icon and title on unmount.
+ * (e.g. "Systems down · "). Restores the original icon and title on unmount.
  */
 export function useDocumentStatusIcon({
   status,
@@ -69,17 +70,7 @@ export function useDocumentStatusIcon({
 
   useEffect(() => {
     if (typeof document === "undefined" || !titlePrefix) return;
-    document.title = withTitlePrefix({
-      title: document.title,
-      prefix: titlePrefix,
-      previousPrefix: undefined,
-    });
-    return () => {
-      document.title = withTitlePrefix({
-        title: document.title,
-        prefix: undefined,
-        previousPrefix: titlePrefix,
-      });
-    };
+    setDocumentStatusPrefix({ prefix: titlePrefix });
+    return () => setDocumentStatusPrefix({ prefix: undefined });
   }, [titlePrefix]);
 }

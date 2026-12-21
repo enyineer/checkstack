@@ -83,7 +83,7 @@ export interface LinksEditorProps<T extends HotLink> {
   onRemove: (link: T) => Promise<void> | void;
   /** Whether an add or remove mutation is currently in flight. */
   busy?: boolean;
-  /** Heading shown above the list. Defaults to "Hotlinks". */
+  /** Heading shown above the list. Defaults to "Links". */
   title?: string;
   /** Help text under the heading. */
   description?: string;
@@ -131,7 +131,7 @@ export function LinksEditor<T extends HotLink>({
   onEdit,
   onRemove,
   busy,
-  title = "Hotlinks",
+  title = "Links",
   description,
   hideTitle = false,
   visibility,
@@ -142,6 +142,8 @@ export function LinksEditor<T extends HotLink>({
     visibility?.default ?? "",
   );
   const [error, setError] = useState<string | undefined>();
+  // The add form opens on demand: a list with no links is not an open form.
+  const [adding, setAdding] = useState(false);
 
   // Inline edit state (only used when `onEdit` is supplied). `editingId` is the
   // link currently being edited; the edit-form fields mirror the add form.
@@ -196,6 +198,7 @@ export function LinksEditor<T extends HotLink>({
     setLabel("");
     setUrl("");
     setLinkVisibility(visibility?.default ?? "");
+    setAdding(false);
   };
 
   return (
@@ -348,8 +351,15 @@ export function LinksEditor<T extends HotLink>({
         <p className="text-sm text-muted-foreground">No links attached</p>
       )}
 
-      {canManage && (
-        <div className="border rounded-lg p-4 space-y-3">
+      {canManage && !adding && (
+        <Button variant="secondary" size="sm" onClick={() => setAdding(true)} disabled={busy}>
+          <Plus className="h-4 w-4" />
+          Add link
+        </Button>
+      )}
+
+      {canManage && adding && (
+        <div className="border rounded-lg bg-card p-4 space-y-3">
           <FormGrid className="sm:grid-cols-[1fr_2fr]">
             <FormRow label="Label (optional)" htmlFor="hotlink-label">
               <Input
@@ -389,14 +399,27 @@ export function LinksEditor<T extends HotLink>({
             </div>
           )}
           {error && <p className="text-xs text-destructive">{error}</p>}
-          <Button
-            onClick={() => void handleAdd()}
-            disabled={!url.trim() || busy}
-            size="sm"
-          >
-            <Plus className="h-4 w-4 mr-1" />
-            Add link
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              onClick={() => void handleAdd()}
+              disabled={!url.trim() || busy}
+              size="sm"
+            >
+              <Plus className="h-4 w-4" />
+              Add link
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setAdding(false);
+                setError(undefined);
+              }}
+              disabled={busy}
+            >
+              Cancel
+            </Button>
+          </div>
         </div>
       )}
     </div>

@@ -21,13 +21,13 @@ export function faviconStatus({
   return worstStatus({ statuses: alerting });
 }
 
-/** Title prefix for the tab: "(down) ", "(degraded) " or none. */
+/** Title prefix for the tab: "Systems down · ", "Systems degraded · " or none. */
 export function faviconTitlePrefix({
   status,
 }: {
   status: StatusKind | undefined;
 }): string | undefined {
-  if (status === "down") return "(down) ";
-  if (status === "degraded") return "(degraded) ";
+  if (status === "down") return "Systems down · ";
+  if (status === "degraded") return "Systems degraded · ";
   return undefined;
 }

@@ -1186,6 +1186,11 @@ export const TypefoxEditor = ({
       // omits).
       theme: monacoTheme,
       minimap: { enabled: false },
+      // No overview ruler: it painted a stray dark bar at the top right of
+      // every editor (visual QA 06-21) and carries nothing we use.
+      overviewRulerLanes: 0,
+      overviewRulerBorder: false,
+      hideCursorInOverviewRuler: true,
       // Porcelain: code uses Atkinson Hyperlegible Mono, like every other
       // identifier and number in the app (PLAN.md M16).
       fontFamily: MONACO_FONT_FAMILY,

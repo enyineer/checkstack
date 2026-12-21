@@ -170,7 +170,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // check), saved with the page's one Save (its `updateAnomalyConfig` write
     // parentScopes on the check). Turning detection off makes it dirty.
     const more = memberPage.locator("#hc-section-more");
-    const expandMore = more.getByRole("button", { name: "Edit" });
+    const expandMore = more.getByRole("button", { name: "Expand" });
     if (await expandMore.isVisible()) await expandMore.click();
     const anomaly = memberPage.getByRole("region", { name: "Anomaly defaults" });
     await expect(anomaly).toBeVisible({ timeout: NAV });

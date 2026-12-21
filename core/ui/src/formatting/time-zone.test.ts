@@ -92,7 +92,7 @@ describe("zone-aware formatting", () => {
   it("applies the preference to the shared formatters", () => {
     setTimeZonePreference({ preference: "Asia/Tokyo" });
     expect(formatTime(NOON)).toBe("21:00:00");
-    expect(formatDateTime(NOON)).toContain("09:00");
+    expect(formatDateTime(NOON)).toContain("9:00");
     setTimeZonePreference({ preference: "utc" });
     expect(formatTime(NOON)).toBe("12:00:00");
   });

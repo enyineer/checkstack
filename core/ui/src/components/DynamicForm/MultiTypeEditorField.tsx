@@ -347,8 +347,13 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
     <div className="space-y-2">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <LabelWithHelp htmlFor={id} help={help} subject={label}>
-            {label} {isRequired && "*"}
+          <LabelWithHelp
+            htmlFor={id}
+            help={help}
+            subject={label}
+            required={isRequired}
+          >
+            {label}
           </LabelWithHelp>
           {description && descriptionMode === "inline" && (
             <p className="text-sm text-muted-foreground mt-0.5">

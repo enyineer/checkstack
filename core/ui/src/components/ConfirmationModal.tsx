@@ -8,10 +8,11 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogCancel,
 } from "./Dialog";
 import { Input } from "./Input";
 import { Label } from "./Label";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, type LucideIcon } from "lucide-react";
 
 export interface ConfirmationModalProps {
   isOpen: boolean;
@@ -56,19 +57,24 @@ type ConfirmationVariant = NonNullable<ConfirmationModalProps["variant"]>;
 
 export const confirmationVariantStyles: Record<
   ConfirmationVariant,
-  { icon: string; confirmClassName?: string }
+  { icon: string; Icon: LucideIcon; confirmClassName?: string }
 > = {
   // Porcelain: the icon carries the status colour on its own (no tinted
   // circle), and the confirm button is the view's one filled button - ink,
   // or solid red for a destructive confirm.
+  // A positive confirmation ("Resolve incident") must not wear a warning
+  // triangle: only danger and warning do.
   danger: {
     icon: "text-status-down-text",
+    Icon: AlertTriangle,
   },
   warning: {
     icon: "text-status-degraded-text",
+    Icon: AlertTriangle,
   },
   info: {
     icon: "text-muted-foreground",
+    Icon: CheckCircle2,
   },
 };
 
@@ -134,7 +140,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         <DialogHeader>
           <div className="flex items-start gap-4">
             <div className="shrink-0 pt-0.5">
-              <AlertTriangle className={cn("h-5 w-5", styles.icon)} />
+              <styles.Icon className={cn("h-5 w-5", styles.icon)} aria-hidden="true" />
             </div>
             <div className="flex-1 min-w-0">
               <DialogTitle>{title}</DialogTitle>
@@ -175,14 +181,9 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           </div>
         )}
         <DialogFooter>
-          <Button
-            variant="ghost"
-            onClick={onClose}
-            disabled={isLoading}
-            type="button"
-          >
+          <DialogCancel disabled={isLoading}>
             {cancelText}
-          </Button>
+          </DialogCancel>
           <Button
             variant={confirmButtonVariant(variant)}
             onClick={onConfirm}

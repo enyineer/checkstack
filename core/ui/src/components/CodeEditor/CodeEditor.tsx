@@ -131,28 +131,30 @@ export const CodeEditor = ({
 
   return (
     <div className="relative">
+      {allowPopout && (
+        // Its own row above the editor, never over the code: an overlay
+        // covered the first characters of lines 1-3 (visual QA 06-21).
+        <div className="mb-1 flex justify-end">
+          <button
+            type="button"
+            aria-label="Expand editor"
+            title="Expand editor"
+            onClick={() => setPopoutOpen(true)}
+            className={cn(
+              "inline-flex h-7 w-7 items-center justify-center",
+              "rounded-md border border-border bg-card text-muted-foreground",
+              "transition-colors hover:bg-accent hover:text-accent-foreground",
+              focusRing, "focus-visible:ring-offset-1",
+            )}
+          >
+            <Maximize2 className="h-4 w-4" />
+          </button>
+        </div>
+      )}
       {TypefoxEditor ? (
         <TypefoxEditor id={editorId} {...sharedEditorProps} />
       ) : (
         <EditorLoadingFallback minHeightPx={minHeightPx} />
-      )}
-      {allowPopout && (
-        <button
-          type="button"
-          aria-label="Expand editor"
-          title="Expand editor"
-          onClick={() => setPopoutOpen(true)}
-          className={cn(
-            // Sits above the editor in the top-right corner. A faint background
-            // keeps the muted icon legible over code; hover emphasises it.
-            "absolute right-2 top-2 z-10 inline-flex h-7 w-7 items-center justify-center",
-            "rounded-md border border-border bg-card text-muted-foreground",
-            "transition-colors hover:bg-accent hover:text-accent-foreground",
-            focusRing, "focus-visible:ring-offset-1",
-          )}
-        >
-          <Maximize2 className="h-4 w-4" />
-        </button>
       )}
       <Dialog open={popoutOpen} onOpenChange={setPopoutOpen}>
         {/* Tall flex column: override the default `overflow-y-auto` so the

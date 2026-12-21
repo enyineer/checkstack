@@ -7,6 +7,7 @@ import {
   type KeyValuePair,
   type OptionsResolver,
 } from "../src/components/DynamicForm";
+import { VisibilityToggle } from "../src/components/DynamicForm/FormField";
 
 const meta: Meta = {
   title: "Components/Forms/DynamicForm",
@@ -198,4 +199,81 @@ const ArrayOfDynamicObjectsDemo = () => {
 
 export const ArrayOfDynamicObjects: Story = {
   render: () => <ArrayOfDynamicObjectsDemo />,
+};
+
+const secretAndRowsSchema: JsonSchema = {
+  type: "object",
+  required: ["password", "enabled"],
+  properties: {
+    password: {
+      type: "string",
+      title: "Password",
+      description: "The password your provider gave you.",
+      "x-secret": true,
+    },
+    enabled: {
+      type: "boolean",
+      title: "Sign in before calling",
+      description: "Turn on if your provider requires registration.",
+    },
+    namespaces: {
+      type: "array",
+      title: "Namespaces",
+      items: {
+        type: "object",
+        properties: { name: { type: "string", title: "Name" } },
+      },
+    },
+  },
+};
+
+const SecretAndRowsDemo = () => {
+  const [value, setValue] = useState<Record<string, unknown>>({
+    enabled: true,
+    namespaces: [{ name: "payments" }],
+  });
+  return (
+    <div className="max-w-xl">
+      <DynamicForm
+        schema={secretAndRowsSchema}
+        value={value}
+        onChange={setValue}
+        keepExistingSecretFields={["password"]}
+      />
+    </div>
+  );
+};
+
+/**
+ * A stored secret (the eye is centered in the input, the placeholder does not
+ * repeat the helper line), a required switch (star next to its label) and an
+ * array whose rows carry their own Remove button inside the card.
+ */
+export const SecretSwitchAndRows: Story = {
+  render: () => <SecretAndRowsDemo />,
+};
+
+const ToggleDemo = ({ multiline }: { multiline?: boolean }) => {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div
+      className={`relative w-72 rounded-md border border-input bg-background ${multiline ? "h-24" : "h-10"}`}
+    >
+      <VisibilityToggle
+        visible={visible}
+        onToggle={() => setVisible((v) => !v)}
+        multiline={multiline}
+      />
+    </div>
+  );
+};
+
+/** The show/hide eye: vertically centered in a single-line input. */
+export const VisibilityToggleSingleLine: Story = {
+  render: () => <ToggleDemo />,
+};
+
+/** In a textarea the eye sits at the top right instead. */
+export const VisibilityToggleMultiline: Story = {
+  render: () => <ToggleDemo multiline />,
 };

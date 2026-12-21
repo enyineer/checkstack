@@ -91,6 +91,12 @@ export interface TimeSeriesChartProps {
   zeroFloor?: boolean;
   /** Whole-number y ticks only (counts of things; never "0.5 occurrences"). */
   integerTicks?: boolean;
+  /**
+   * Hard upper bound of the y axis, in data units. Pass 100 for a percentage
+   * or 1 for a ratio: the axis ends exactly there instead of at the next
+   * round tick (no "120%" on an availability chart).
+   */
+  maxValue?: number;
   /** Pixel height. Width is always responsive (100%). Defaults to 220. */
   height?: number;
   /** Accessible label. Falls back to a generated summary. */
@@ -111,10 +117,15 @@ const PAD_BOTTOM = 22;
 /** Approximate px per x tick label, used to cap the time-axis tick count. */
 const X_TICK_PX = 84;
 
-const toneVar: Record<NonNullable<ReferenceLineSpec["tone"]>, string> = {
-  warn: "var(--warning)",
-  down: "var(--destructive)",
-  muted: "var(--muted-foreground)",
+/**
+ * The theme variables are bare HSL triples ("5 75% 43.9%"), so every use as an
+ * SVG paint MUST be wrapped in `hsl(...)`: a bare `var(--x)` is an invalid
+ * colour (no line, black label). Guarded by `chart-colors.guard.test.ts`.
+ */
+export const toneVar: Record<NonNullable<ReferenceLineSpec["tone"]>, string> = {
+  warn: "hsl(var(--warning))",
+  down: "hsl(var(--destructive))",
+  muted: "hsl(var(--muted-foreground))",
 };
 
 /**
@@ -145,6 +156,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   yTicks = 4,
   zeroFloor = true,
   integerTicks = false,
+  maxValue,
   height = 220,
   ariaLabel,
   className,
@@ -189,6 +201,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
       max: yHi,
       count: yTicks,
       integer: integerTicks,
+      ceiling: maxValue,
     });
     const yDomain = axis.domain;
 
@@ -270,6 +283,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
     yTicks,
     zeroFloor,
     integerTicks,
+    maxValue,
     viewW,
     formatY,
     timeZone,

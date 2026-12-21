@@ -93,7 +93,7 @@ export function toggleAlertType({
     }
     if (direct?.mode === "mute") {
       if (!covers({ setting: direct, alertTypeId })) {
-        return { kind: "locked", reason: `Muted through ${entry.via?.label ?? "a parent"}` };
+        return { kind: "locked", reason: `Muted through ${entry.via ? followViaPhrase({ label: entry.via.label }) : "a parent"}` };
       }
       const rest = without({ ids: direct.alertTypeIds, alertTypeId, applicable });
       return rest.length === 0
@@ -117,7 +117,7 @@ export function toggleAlertType({
   if (direct?.mode === "follow") {
     return {
       kind: "locked",
-      reason: `On through ${entry.via?.label ?? "a parent"}. Mute it there, or unfollow here first.`,
+      reason: `On through ${entry.via ? followViaPhrase({ label: entry.via.label }) : "a parent"}. Mute it there, or unfollow here first.`,
     };
   }
   if (direct?.mode === "mute") {
@@ -154,6 +154,15 @@ export function alertTypeOn({
   return state?.alertTypes.find((t) => t.alertTypeId === alertTypeId)?.state === "following";
 }
 
+/**
+ * How a parent reads inside a sentence. The instance-wide follow is stored
+ * under the label "Everything", which does not parse after "via" or
+ * "because you follow": it reads "everything" there.
+ */
+export function followViaPhrase({ label }: { label: string }): string {
+  return label === "Everything" ? "everything" : label;
+}
+
 /** Button text for each status. */
 export function followButtonLabel({
   kind,
@@ -174,7 +183,10 @@ export function followButtonLabel({
       return "Muted";
     }
     case "inherited": {
-      return viaLabel ? `Following via ${viaLabel}` : "Following";
+      if (!viaLabel) return "Following";
+      return viaLabel === "Everything"
+        ? "Following everything"
+        : `Following via ${viaLabel}`;
     }
     default: {
       return `Follow${what}`;
@@ -200,8 +212,8 @@ export function followStatusLine({
     }
     case "inherited": {
       return direct?.mode === "mute"
-        ? `You get the checked alerts because you follow ${status.via.label}.`
-        : `You get these alerts because you follow ${status.via.label}.`;
+        ? `You get the checked alerts because you follow ${followViaPhrase({ label: status.via.label })}.`
+        : `You get these alerts because you follow ${followViaPhrase({ label: status.via.label })}.`;
     }
     case "muted": {
       return "Muted. You get no alerts about this.";

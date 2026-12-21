@@ -173,7 +173,7 @@ describe("SLO editor page", () => {
     expect(target?.value).toBe("99.9");
     // Pick the 7-day window preset.
     await act(async () => {
-      view.getByRole("button", { name: "7d" }).click();
+      view.getByRole("button", { name: "7 days" }).click();
     });
     await act(async () => {
       view.getByRole("button", { name: "Save changes" }).click();

@@ -177,7 +177,7 @@ test.describe("SLOs (empty state)", () => {
     ).toBeVisible();
 
     // We must not have landed on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
   test("the old management URL redirects to the SLOs index", async ({
@@ -262,7 +262,7 @@ test.describe("Satellites (empty state)", () => {
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
   test("shows the onboarding empty state when no satellites are registered", async ({
@@ -365,7 +365,7 @@ test.describe("Status pages (empty state)", () => {
     // Empty state copy from StatusPagesListPage.
     await expect(page.getByText("No status pages yet")).toBeVisible();
     // We must not have landed on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 });
 

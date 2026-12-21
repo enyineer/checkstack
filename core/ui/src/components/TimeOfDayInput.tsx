@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
-import { controlHeight } from "../utils";
+import { cn, controlHeight } from "../utils";
 
 const padZero = (value: number): string => String(value).padStart(2, "0");
 const filterNumeric = (value: string): string => value.replaceAll(/[^0-9]/g, "");
@@ -81,9 +81,16 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
 
   return (
     <div
-      className={`inline-flex ${controlHeight} items-center border rounded-lg bg-background px-2 ${
-        className ?? ""
-      }`}
+      className={cn(
+        // The same surface as `Input` (opaque card, input border, 4px radius,
+        // cobalt focus ring), so it never reads as disabled next to its
+        // neighbours (visual QA OV-38).
+        "inline-flex items-center rounded border border-input bg-card px-2.5",
+        "focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
+        disabled && "opacity-50",
+        controlHeight,
+        className,
+      )}
     >
       <Clock className="h-4 w-4 text-muted-foreground mr-2" />
       <input

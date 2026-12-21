@@ -158,3 +158,28 @@ describe("dedupeTickLabels", () => {
     expect(out.map((t) => t.v)).toEqual([0, 1]);
   });
 });
+
+describe("niceTicks ceiling", () => {
+  it("never extends a percentage axis above 100", () => {
+    const axis = niceTicks({ min: 99.2, max: 99.99, count: 3, ceiling: 100 });
+    expect(axis.domain.max).toBeLessThanOrEqual(100);
+    expect(Math.max(...axis.ticks)).toBeLessThanOrEqual(100);
+  });
+
+  it("ends exactly on the ceiling, with a gridline there", () => {
+    const axis = niceTicks({ min: 90, max: 100, count: 4, ceiling: 100 });
+    expect(axis.domain.max).toBe(100);
+    expect(axis.ticks.at(-1)).toBe(100);
+  });
+
+  it("leaves the axis alone when the data stays below the ceiling", () => {
+    const withCeiling = niceTicks({ min: 0, max: 40, count: 4, ceiling: 100 });
+    expect(withCeiling).toEqual(niceTicks({ min: 0, max: 40, count: 4 }));
+  });
+
+  it("without a ceiling the axis rounds up to the next tick (the headroom the ceiling removes)", () => {
+    expect(niceTicks({ min: 0, max: 99, count: 4 }).domain.max).toBe(100);
+    expect(niceTicks({ min: 0, max: 85, count: 4 }).domain.max).toBe(100);
+    expect(niceTicks({ min: 0, max: 85, count: 4, ceiling: 80 }).domain.max).toBe(80);
+  });
+});

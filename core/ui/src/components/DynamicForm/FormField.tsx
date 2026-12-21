@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import type { FieldIssue } from "@checkstack/frontend-api";
-import { Braces, Plus, Trash} from "lucide-react";
+import { Braces, Eye, EyeOff, Plus, Trash} from "lucide-react";
 import { renderTemplatePreview } from "@checkstack/template-engine";
 import {
   SECRET_CLEAR_SENTINEL,
@@ -43,6 +43,8 @@ import {
   coerceNumberInput,
   isArrayItemNonTrivial,
   scopeArrayItemFormValues,
+  singularizeLabel,
+  selectPlaceholder,
 } from "./utils";
 import { DynamicOptionsField } from "./DynamicOptionsField";
 import { PickOrTemplateField } from "./PickOrTemplateField";
@@ -67,6 +69,8 @@ import {
   secretReference,
   inferredDuration,
   numberRangeHint,
+  suggestionKind,
+  suggestionValues,
 } from "./fieldHints.logic";
 
 /**
@@ -74,6 +78,7 @@ import {
  */
 export const FormField: React.FC<FormFieldProps> = ({
   id,
+  bare = false,
   fieldKey,
   label,
   propSchema,
@@ -443,7 +448,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             }
           >
             <SelectTrigger id={id}>
-              <SelectValue placeholder={`Select ${label}`} />
+              <SelectValue placeholder={selectPlaceholder(label)} />
             </SelectTrigger>
             <SelectContent>
               {!isRequired && (
@@ -622,6 +627,10 @@ export const FormField: React.FC<FormFieldProps> = ({
       Boolean(templateCompletionProvider) &&
       (!templatableFieldsOnly || isTemplatable);
     const placeholder = fieldPlaceholder({ propSchema });
+    const suggestionOf = suggestionKind({ fieldKey, propSchema });
+    const suggestions = suggestionOf
+      ? suggestionValues({ kind: suggestionOf })
+      : undefined;
     return (
       <div className="space-y-2">
         <div>
@@ -642,15 +651,26 @@ export const FormField: React.FC<FormFieldProps> = ({
             completionProvider={templateCompletionProvider}
           />
         ) : (
-          <Input
-            id={id}
-            value={(value as string) || ""}
-            onChange={(e) => onChange(e.target.value)}
-            onBlur={onBlur}
-            placeholder={placeholder}
-            invalid={invalid}
-            aria-describedby={describedBy}
-          />
+          <>
+            <Input
+              id={id}
+              value={(value as string) || ""}
+              onChange={(e) => onChange(e.target.value)}
+              onBlur={onBlur}
+              placeholder={placeholder}
+              invalid={invalid}
+              aria-describedby={describedBy}
+              list={suggestions ? `${id}-suggestions` : undefined}
+              autoComplete={suggestions ? "off" : undefined}
+            />
+            {suggestions && (
+              <datalist id={`${id}-suggestions`}>
+                {suggestions.map((option) => (
+                  <option key={option} value={option} />
+                ))}
+              </datalist>
+            )}
+          </>
         )}
         {isTemplatable && templatePreviewContext && (
           <TemplatePreviewLine
@@ -744,11 +764,11 @@ export const FormField: React.FC<FormFieldProps> = ({
   if (propSchema.type === "boolean") {
     const cleanDesc = getCleanDescription(description);
     return (
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex-1 space-y-1">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <LabelWithHelp htmlFor={id} className="cursor-pointer" required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
           {cleanDesc && (
-            <p className="text-sm text-muted-foreground">{cleanDesc}</p>
+            <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
           )}
         </div>
         <Toggle
@@ -853,8 +873,8 @@ export const FormField: React.FC<FormFieldProps> = ({
       objectValue: value,
     });
     return (
-      <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
-        <p className="text-sm font-semibold">{label}</p>
+      <div className={bare ? "space-y-4" : "space-y-4 p-4 border rounded-lg bg-muted/30"}>
+        {!bare && <p className="text-sm font-semibold">{label}</p>}
         {Object.entries(propSchema.properties).map(([key, subSchema]) => (
           <FormField
             key={key}
@@ -898,6 +918,12 @@ export const FormField: React.FC<FormFieldProps> = ({
     const cleanDesc = getCleanDescription(description);
 
     if (!itemSchema) return <></>;
+
+    // Rows are named by the singular noun ("Namespace 1"), never the plural
+    // field label plus a hash ("Namespaces #1"); the add button says what it
+    // adds ("Add namespace").
+    const itemNoun = itemSchema.title?.trim() || singularizeLabel(label);
+    const addLabel = `Add ${itemNoun.charAt(0).toLowerCase()}${itemNoun.slice(1)}`;
 
     // Helper to create initial value for new array items
     const createNewItem = (): unknown => {
@@ -955,7 +981,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             className="h-8 gap-1 transition-all hover:bg-accent hover:text-accent-foreground"
           >
             <Plus className="h-4 w-4" />
-            Add item
+            {addLabel}
           </Button>
         </div>
         {items.length === 0 && (
@@ -974,7 +1000,8 @@ export const FormField: React.FC<FormFieldProps> = ({
             <ArrayItemRow
               key={index}
               item={item}
-              label={`${label} #${index + 1}`}
+              isObject={itemSchema.type === "object"}
+              label={`${itemNoun} ${index + 1}`}
               onRemove={() => {
                 const next = [...(items as unknown[])];
                 next.splice(index, 1);
@@ -983,7 +1010,8 @@ export const FormField: React.FC<FormFieldProps> = ({
             >
               <FormField
                 id={`${id}[${index}]`}
-                label={`${label} #${index + 1}`}
+                bare
+                label={`${itemNoun} ${index + 1}`}
                 propSchema={itemSchema}
                 value={item}
                 formValues={itemFormValues}
@@ -1177,9 +1205,11 @@ export const FormField: React.FC<FormFieldProps> = ({
 const ArrayItemRow: React.FC<{
   item: unknown;
   label: string;
+  /** Object rows get a titled header; a single-input row keeps its own label. */
+  isObject: boolean;
   onRemove: () => void;
   children: React.ReactNode;
-}> = ({ item, label, onRemove, children }) => {
+}> = ({ item, label, isObject, onRemove, children }) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const handleRemoveClick = () => {
@@ -1190,20 +1220,37 @@ const ArrayItemRow: React.FC<{
     onRemove();
   };
 
+  const removeButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={handleRemoveClick}
+      aria-label={`Remove ${label}`}
+      className="h-7 gap-1 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive/90"
+    >
+      <Trash className="h-3.5 w-3.5" />
+      Remove
+    </Button>
+  );
+
   return (
-    <div className="relative group">
-      <div className="p-4 border rounded-lg bg-background border-border transition-all hover:border-border/80">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={handleRemoveClick}
-          className="absolute -top-2 -right-2 h-7 w-7 rounded-md bg-background border text-destructive hover:text-destructive/90 hover:bg-destructive/10"
-        >
-          <Trash className="h-3.5 w-3.5" />
-        </Button>
-        {children}
-      </div>
+    <div className="group">
+      {isObject ? (
+        <div className="space-y-3 rounded-lg border border-border bg-card p-4 transition-all hover:border-border/80">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium text-foreground">{label}</span>
+            {removeButton}
+          </div>
+          {children}
+        </div>
+      ) : (
+        <div className="relative rounded-lg border border-border bg-card p-4 transition-all hover:border-border/80">
+          {/* Inside the card, on the label's line - never hanging off a corner. */}
+          <div className="absolute right-2 top-2">{removeButton}</div>
+          {children}
+        </div>
+      )}
       <ConfirmationModal
         isOpen={confirmOpen}
         onClose={() => setConfirmOpen(false)}
@@ -1229,7 +1276,7 @@ const ArrayItemRow: React.FC<{
  */
 const TemplatableBadge: React.FC = () => (
   <span
-    className="inline-flex items-center gap-1 rounded border border-border/60 bg-surface-inset px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground"
+    className="inline-flex items-center gap-1 rounded border border-border bg-surface-inset px-2 py-0.5 text-xs font-medium leading-none text-muted-foreground"
     title="Supports {{ }} templating: {{ environment.* }}, {{ check.* }}, {{ system.* }}"
   >
     <Braces className="h-3 w-3" />
@@ -1260,53 +1307,31 @@ const TemplatePreviewLine: React.FC<{
 };
 
 /**
- * Shared visibility toggle button for secret fields.
+ * Shared visibility toggle button for secret fields. Centered on the input's
+ * vertical midpoint (never a fixed `top-*` offset, which drifts with the
+ * control height); `multiline` pins it to the first line of a textarea.
  */
-const VisibilityToggle: React.FC<{
+export const VisibilityToggle: React.FC<{
   visible: boolean;
   onToggle: () => void;
-}> = ({ visible, onToggle }) => (
+  multiline?: boolean;
+}> = ({ visible, onToggle, multiline = false }) => (
   <button
     type="button"
     onClick={onToggle}
     aria-label={visible ? "Hide value" : "Show value"}
     aria-pressed={visible}
-    className="absolute right-1.5 top-2.5 p-0.5 text-muted-foreground hover:text-foreground"
+    data-visibility-toggle=""
+    className={
+      multiline
+        ? "absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+        : "absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+    }
   >
     {visible ? (
-      <svg
-        className="h-5 w-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
-        />
-      </svg>
+      <EyeOff className="h-4 w-4" aria-hidden="true" />
     ) : (
-      <svg
-        className="h-5 w-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-        />
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-        />
-      </svg>
+      <Eye className="h-4 w-4" aria-hidden="true" />
     )}
   </button>
 );
@@ -1464,7 +1489,7 @@ const SecretField: React.FC<{
               isCleared
                 ? "Secret will be cleared on save"
                 : isStored
-                  ? "••••••••  (stored - leave empty to keep)"
+                  ? "••••••••"
                   : "Enter secret value"
             }
             className="pr-10"
@@ -1563,7 +1588,7 @@ const StoredSecretControls: React.FC<{
   return (
     <div className="flex items-center gap-2">
       <p className="text-xs text-muted-foreground">
-        A secret is stored. Leave empty to keep it.
+        A value is stored. Leave empty to keep it.
       </p>
       {clearableSecret && (
         <button
@@ -1682,6 +1707,7 @@ const SecretTextareaField: React.FC<{
         <VisibilityToggle
           visible={showContent}
           onToggle={() => setShowContent(!showContent)}
+          multiline
         />
       </div>
       <StoredSecretControls

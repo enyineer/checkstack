@@ -156,3 +156,25 @@ const NarrowSwitch = () => {
 export const NarrowContainer: Story = {
   render: () => <NarrowSwitch />,
 };
+
+/**
+ * A grid or column parent used to stretch the group into a full-width empty
+ * strip. It keeps its natural width and sits at the start of the cell.
+ */
+export const InGridParent: Story = {
+  render: () => (
+    <div className="grid max-w-2xl gap-3 rounded border border-border bg-card p-4">
+      <ScopeSwitch />
+      <SegmentedControl<Scope>
+        ariaLabel="Kind"
+        value="all"
+        onValueChange={() => {}}
+        options={[
+          { value: "starred", label: "Schedule" },
+          { value: "teams", label: "Person" },
+          { value: "all", label: "Team" },
+        ]}
+      />
+    </div>
+  ),
+};

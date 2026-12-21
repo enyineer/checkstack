@@ -11,7 +11,12 @@ export interface CountPillProps {
    * when `problems > 0`, otherwise a muted `total`.
    */
   variant?: "problem" | "total";
+  /** Overrides the explanation (also the hover title) wholesale. */
   ariaLabel?: string;
+  /** What `problems` counts, plural ("errors"): explains the fraction. */
+  problemNoun?: string;
+  /** What `total` counts, plural ("lines"): explains the fraction. */
+  totalNoun?: string;
   className?: string;
 }
 
@@ -23,10 +28,34 @@ export function countPillText({
 }: Pick<CountPillProps, "problems" | "total" | "variant">): string {
   const isProblem = variant === "problem" || (variant === undefined && (problems ?? 0) > 0);
   if (isProblem) {
-    return total === undefined ? String(problems ?? 0) : `${problems ?? 0}/${total}`;
+    // "8/8" reads as a score: when everything counted is a problem, say "8".
+    if (total === undefined || total === problems) return String(problems ?? 0);
+    return `${problems ?? 0}/${total}`;
   }
   if (total !== undefined) return String(total);
   return problems === undefined ? "" : String(problems);
+}
+
+const formatCount = (n: number) => n.toLocaleString("en-US");
+
+/** The sentence a problem pill explains itself with ("54 errors of 1,030 lines"). */
+function problemLabel({
+  problems,
+  total,
+  problemNoun,
+  totalNoun,
+}: {
+  problems: number;
+  total: number | undefined;
+  problemNoun: string | undefined;
+  totalNoun: string | undefined;
+}): string {
+  const noun = problemNoun ?? "with problems";
+  if (total === undefined || total === problems) return `${formatCount(problems)} ${noun}`;
+  if (problemNoun === undefined) {
+    return `${formatCount(problems)} of ${formatCount(total)} ${totalNoun ?? "with problems"}`;
+  }
+  return `${formatCount(problems)} ${noun} of ${formatCount(total)}${totalNoun ? ` ${totalNoun}` : ""}`;
 }
 
 /** Whether the pill renders in the problem look. */
@@ -47,6 +76,8 @@ export const CountPill: React.FC<CountPillProps> = ({
   total,
   variant,
   ariaLabel,
+  problemNoun,
+  totalNoun,
   className,
 }) => {
   const text = countPillText({ problems, total, variant });
@@ -55,16 +86,15 @@ export const CountPill: React.FC<CountPillProps> = ({
   const label =
     ariaLabel ??
     (problem
-      ? total === undefined
-        ? `${problems ?? 0} with problems`
-        : `${problems ?? 0} of ${total} with problems`
-      : `${text} total`);
+      ? problemLabel({ problems: problems ?? 0, total, problemNoun, totalNoun })
+      : `${text} ${totalNoun ?? "total"}`);
   return (
     <span
       aria-label={label}
+      title={label}
       data-variant={problem ? "problem" : "total"}
       className={cn(
-        "inline-flex h-[18px] min-w-[18px] items-center justify-center border bg-card px-1 font-mono text-xs leading-none numeric",
+        "inline-flex h-[18px] min-w-[18px] items-center justify-center border bg-card px-1 text-xs font-medium leading-none tabular-nums",
         problem
           ? "border-status-down text-status-down-text"
           : "border-border text-muted-foreground",

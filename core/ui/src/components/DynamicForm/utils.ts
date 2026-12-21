@@ -1,6 +1,23 @@
 import type { JsonSchema, JsonSchemaProperty } from "./types";
 
 /**
+ * "(stored in seconds)" tells the operator how the value is persisted, which
+ * is irrelevant when the field lets them pick a unit. Dropped from every
+ * description; "(stored in milliseconds, default 5 seconds)" keeps its default.
+ */
+export function stripStorageUnit(description: string): string {
+  return description
+    .replaceAll(
+      / ?\(stored in (?:milli|micro)?(?:seconds?|minutes?|hours?|days?)\)/gi,
+      "",
+    )
+    .replaceAll(
+      /\(stored in (?:milli|micro)?(?:seconds?|minutes?|hours?|days?), ?([^)]*)\)/gi,
+      "($1)",
+    );
+}
+
+/**
  * Cleans a description string by removing textarea markers.
  * Returns undefined if the description is empty or just "textarea".
  */
@@ -8,7 +25,7 @@ export const getCleanDescription = (
   description?: string,
 ): string | undefined => {
   if (!description || description === "textarea") return;
-  const cleaned = description.replace("[textarea]", "").trim();
+  const cleaned = stripStorageUnit(description.replace("[textarea]", "")).trim();
   if (!cleaned) return;
   return cleaned;
 };
@@ -424,6 +441,34 @@ const LABEL_ACRONYMS: Record<string, string> = {
   cpu: "CPU",
   oid: "OID",
   snmp: "SNMP",
+  sip: "SIP",
+  rtp: "RTP",
+  sdp: "SDP",
+  udp: "UDP",
+  tcp: "TCP",
+  smtp: "SMTP",
+  ldap: "LDAP",
+  oauth: "OAuth",
+  mcp: "MCP",
+  uuid: "UUID",
+  ntp: "NTP",
+  sms: "SMS",
+  tts: "TTS",
+  stt: "STT",
+  pdf: "PDF",
+  csv: "CSV",
+  xml: "XML",
+  html: "HTML",
+  css: "CSS",
+  rpc: "RPC",
+  grpc: "gRPC",
+  cidr: "CIDR",
+  mfa: "MFA",
+  sso: "SSO",
+  saml: "SAML",
+  oidc: "OIDC",
+  jwt: "JWT",
+  tcpip: "TCP/IP",
 };
 
 /**
@@ -453,4 +498,41 @@ export function humanizeKey(key: string): string {
       return index === 0 ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower;
     })
     .join(" ");
+}
+
+/**
+ * Singular form of a plural field label, for array rows ("Namespaces" ->
+ * "Namespace", "Entries" -> "Entry", "Addresses" -> "Address"). Labels that
+ * are already singular are returned unchanged. Only the last word changes.
+ */
+export function singularizeLabel(label: string): string {
+  const trimmed = label.trim();
+  const split = trimmed.lastIndexOf(" ") + 1;
+  const head = trimmed.slice(0, split);
+  const word = trimmed.slice(split);
+  if (!/^[A-Za-z]+$/.test(word)) return trimmed;
+  const lower = word.toLowerCase();
+  const keep = new Set(["status", "address", "access", "alias", "bias", "series", "news"]);
+  if (keep.has(lower)) return trimmed;
+  let singular = word;
+  if (/ies$/i.test(word) && word.length > 3) singular = `${word.slice(0, -3)}y`;
+  else if (/(sses|xes|zes|ches|shes)$/i.test(word)) singular = word.slice(0, -2);
+  else if (/s$/i.test(word) && !/ss$/i.test(word) && word.length > 1) {
+    singular = word.slice(0, -1);
+  }
+  return `${head}${singular}`;
+}
+
+/**
+ * Placeholder of a select ("Select authentication protocol"): the label is
+ * lower-cased mid-sentence unless it contains another capital (an acronym, a proper noun or an
+ * unhumanized key) ("SNMP version", "OAuth client").
+ */
+export function selectPlaceholder(label: string): string {
+  const trimmed = label.trim();
+  if (trimmed.length === 0) return "Select an option";
+  const first = trimmed.charAt(0);
+  const keepCase = /[A-Z]/.test(trimmed.slice(1));
+  const text = keepCase ? trimmed : `${first.toLowerCase()}${trimmed.slice(1)}`;
+  return `Select ${text}`;
 }

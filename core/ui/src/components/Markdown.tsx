@@ -434,6 +434,9 @@ export function MarkdownBlock({
     <div
       className={cn(
         sizeClasses[size],
+        // Long words, URLs and inline code wrap instead of pushing past the
+        // card edge on a phone; fenced code blocks scroll inside their <pre>.
+        "min-w-0 break-words [&_code]:break-all [&_pre_code]:break-normal",
         prose && "prose prose-neutral dark:prose-invert max-w-none",
         className
       )}

@@ -10,6 +10,11 @@
 const ANY_FACET_VALUE: "any"
 ```
 
+### APP_TITLE
+```ts
+const APP_TITLE: "Checkstack"
+```
+
 ### AccessDenied
 ```ts
 const AccessDenied: React.FC<{ message?: string; hint?: string; titleAs?: CardTitleProps["as"]; className?: string; }>
@@ -412,7 +417,7 @@ const CountPill: React.FC<CountPillProps>
 
 ### CountPillProps
 ```ts
-interface CountPillProps { problems?: number; total?: number; variant?: "problem" | "total"; ariaLabel?: string; className?: string; }
+interface CountPillProps { problems?: number; total?: number; variant?: "problem" | "total"; ariaLabel?: string; problemNoun?: string; totalNoun?: string; className?: string; }
 ```
 
 ### CreateActionOwnerContext
@@ -598,6 +603,11 @@ type DetailCardProps = React.HTMLAttributes<HTMLDivElement>;
 ### Dialog
 ```ts
 const Dialog: React.FC<DialogPrimitive.DialogProps>
+```
+
+### DialogCancel
+```ts
+const DialogCancel: React.ForwardRefExoticComponent<ButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### DialogClose
@@ -1147,7 +1157,7 @@ type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & { "x-sections"?: FormSect
 
 ### JsonSchemaProperty
 ```ts
-interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> { "x-secret"?: boolean; "x-color"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-hidden"?: boolean; "x-searchable"?: boolean; "x-editor-types"?: EditorType[]; "x-hidden-when"?: Record<string, string[]>; "x-duration"?: boolean | FieldDurationHint; "x-scr ...[len=1217 sha1=15d611bebcf9]
+interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> { "x-secret"?: boolean; "x-suggest"?: "time-zone" | "language-tag"; "x-color"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-hidden"?: boolean; "x-searchable"?: boolean; "x-editor-types"?: EditorType[]; "x-hidden-when"?: Record<string, string[]>; "x-dur ...[len=1261 sha1=3b9748dfb8dc]
 ```
 
 ### KeyValueEditor
@@ -1362,7 +1372,7 @@ interface NavBadgeProps { count: number; status: StatusOrNeutral; label: string;
 
 ### NotFound
 ```ts
-const NotFound: React.FC<{ message?: string; className?: string; }>
+const NotFound: React.FC<{ message?: string; subject?: string; className?: string; }>
 ```
 
 ### NumberInput
@@ -1710,6 +1720,16 @@ type RibbonStatus = "ok" | "warn" | "down" | "unknown";
 const RowAction: React.ForwardRefExoticComponent<RowActionProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
+### RowActionMenu
+```ts
+function RowActionMenu({ items, label, }: { items: ReadonlyArray<RowActionMenuItem>; label?: string; }): React.ReactElement
+```
+
+### RowActionMenuItem
+```ts
+interface RowActionMenuItem { label: string; icon?: React.ComponentType<{ className?: string; }>; onClick: () => void; tone?: "default" | "destructive"; disabled?: boolean; }
+```
+
 ### RowActionProps
 ```ts
 interface RowActionProps { icon: React.ComponentType<{ className?: string; }>; label: string; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; title?: string; tone?: "default" | "destructive" | "success"; badge?: React.ReactNode; }
@@ -1797,12 +1817,12 @@ const STEP_VARIABLE_NAMESPACE: "steps"
 
 ### SchemaForm
 ```ts
-function SchemaForm<S extends z.ZodObject>({ form, value, onChange, onSubmit, initialValue, onDiscard, submitLabel, serverErrors, keepExistingSecretFields, saveBar, idPrefix, saving, formId, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
+function SchemaForm<S extends z.ZodObject>({ form, value, onChange, onSubmit, initialValue, onDiscard, submitLabel, serverErrors, keepExistingSecretFields, saveBar, idPrefix, saving, formId, card, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
 ```
 
 ### SchemaFormProps
 ```ts
-interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps { form: FormDefinition<S>; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onSubmit: (value: z.output<S>) => void | Promise<void>; initialValue?: Record<string, unknown>; onDiscard?: () => void; submitLabel?: string; serverErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; saveBar?: "sticky" | "static" | "none"; idPrefix?: string; saving?: boolean; formId?: string; className?: string; }
+interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps { form: FormDefinition<S>; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onSubmit: (value: z.output<S>) => void | Promise<void>; initialValue?: Record<string, unknown>; onDiscard?: () => void; submitLabel?: string; serverErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; saveBar?: "sticky" | "static" | "none"; idPrefix?: string; saving?: boolean; formId?: string; card?: boolean; className?: string; }
 ```
 
 ### SchemaFormSection
@@ -2687,7 +2707,7 @@ const TimeSeriesChart: React.FC<TimeSeriesChartProps>
 
 ### TimeSeriesChartProps
 ```ts
-interface TimeSeriesChartProps { primary: TimeSeries; secondary?: TimeSeries; healthyBand?: HealthyBand; referenceLine?: ReferenceLineSpec; formatY?: (value: number) => string; formatTooltipY?: (value: number) => string; formatX?: (x: number) => string; yTicks?: number; zeroFloor?: boolean; integerTicks?: boolean; height?: number; ariaLabel?: string; className?: string; }
+interface TimeSeriesChartProps { primary: TimeSeries; secondary?: TimeSeries; healthyBand?: HealthyBand; referenceLine?: ReferenceLineSpec; formatY?: (value: number) => string; formatTooltipY?: (value: number) => string; formatX?: (x: number) => string; yTicks?: number; zeroFloor?: boolean; integerTicks?: boolean; maxValue?: number; height?: number; ariaLabel?: string; className?: string; }
 ```
 
 ### TimeZoneBoundary
@@ -3075,6 +3095,11 @@ const comboboxAnchorProps: Record<string, string>
 function compareSortValues(a: SortValue, b: SortValue): number
 ```
 
+### composeDocumentTitle
+```ts
+function composeDocumentTitle({ pageTitle, statusPrefix, }: { pageTitle: string | undefined; statusPrefix: string | undefined; }): string
+```
+
 ### computeDelta
 ```ts
 function computeDelta({ previous, current, }: { previous: number | null; current: number | null; }): { direction: DeltaDirection; absolute: number; relative: number | null; } | null
@@ -3097,7 +3122,7 @@ const confirmButtonVariant: (variant: ConfirmationVariant) => "destructiveSolid"
 
 ### confirmationVariantStyles
 ```ts
-const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; confirmClassName?: string; }>
+const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; Icon: LucideIcon; confirmClassName?: string; }>
 ```
 
 ### connectionTestResultSchema
@@ -3857,7 +3882,7 @@ function scrollEdges({ scrollLeft, scrollWidth, clientWidth, }: { scrollLeft: nu
 
 ### scrollLeftToReveal
 ```ts
-function scrollLeftToReveal({ scrollLeft, viewWidth, itemStart, itemWidth, }: { scrollLeft: number; viewWidth: number; itemStart: number; itemWidth: number; }): number
+function scrollLeftToReveal({ scrollLeft, viewWidth, itemStart, itemWidth, padding, }: { scrollLeft: number; viewWidth: number; itemStart: number; itemWidth: number; padding?: number; }): number
 ```
 
 ### scrollShellTo
@@ -3943,6 +3968,11 @@ function serviceColorIndex(serviceName: string | null | undefined): number | nul
 ### setDocumentIcon
 ```ts
 function setDocumentIcon({ doc, href, }: { doc: Document; href: string; }): string
+```
+
+### setDocumentStatusPrefix
+```ts
+function setDocumentStatusPrefix({ prefix, }: { prefix: string | undefined; }): void
 ```
 
 ### setTimeZonePreference
@@ -4248,6 +4278,11 @@ function useNow({ intervalMs }: { intervalMs: number; }): Date
 ### useOpenStepHere
 ```ts
 function useOpenStepHere(): (frame: PanelFrame) => void
+```
+
+### usePageTitle
+```ts
+function usePageTitle(title: string | undefined): void
 ```
 
 ### usePagination

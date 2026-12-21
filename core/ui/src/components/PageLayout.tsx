@@ -14,6 +14,7 @@ import {
   CreateActionOwnerContext,
   useCreateActionScope,
 } from "./createActionOwner";
+import { usePageTitle } from "../hooks/documentTitle";
 
 interface PageLayoutProps {
   title: string;
@@ -92,6 +93,9 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   // (this prevents "Access denied" flash when access rules are still being fetched)
   const isLoading =
     loading === true || (loading === undefined && allowed === false);
+
+  // The browser tab names the page ("Secrets · Checkstack").
+  usePageTitle(title);
 
   const createScope = useCreateActionScope();
   const showCreateAction = createAction !== undefined && createScope.visible;

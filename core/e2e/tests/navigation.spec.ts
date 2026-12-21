@@ -74,7 +74,7 @@ test.describe("navigation, sidebar & access", () => {
     await expect(search).toContainText("Search");
 
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
   });
 
@@ -166,7 +166,7 @@ test.describe("navigation, sidebar & access", () => {
       page.getByRole("heading", { name: "Automations", level: 1 }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
   });
 
@@ -186,7 +186,7 @@ test.describe("navigation, sidebar & access", () => {
       page.getByRole("heading", { name: "Health Checks", level: 1 }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
   });
 
@@ -201,7 +201,7 @@ test.describe("navigation, sidebar & access", () => {
       page.getByRole("heading", { name: "Systems", level: 1 }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
   });
 
@@ -256,7 +256,7 @@ test.describe("navigation, sidebar & access", () => {
     await page.goto("/this-does-not-exist");
 
     await expect(
-      page.getByRole("heading", { name: "Route not found", level: 1 }),
+      page.getByRole("heading", { name: "Page not found", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByRole("banner"),
@@ -272,7 +272,7 @@ test.describe("navigation, sidebar & access", () => {
       page.getByRole("heading", { name: "Assistant", level: 1, exact: true }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      page.getByRole("heading", { name: "Route not found" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(
       "This page failed to load",

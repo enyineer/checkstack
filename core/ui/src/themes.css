@@ -231,12 +231,20 @@
   samp {
     font-family: var(--font-mono);
   }
+
+  /* Monaco's touch "show keyboard" glyph: a huge icon in the corner of every
+     editor on a phone, and the editor opens the keyboard on tap anyway. */
+  .monaco-editor .iPadShowKeyboard {
+    display: none !important;
+  }
 }
 
 @layer utilities {
-  /* Tabular figures with a slashed zero for every number that lines up. */
+  /* Tabular figures for every number that lines up. NEVER slashed zeros: this
+     class lands on sentences, dates and clocks ("30 days", "04:21 PM"), where a
+     slashed zero reads as a stray symbol. Guarded by themes.numeric.test.ts. */
   .numeric {
-    font-variant-numeric: tabular-nums slashed-zero;
+    font-variant-numeric: tabular-nums;
   }
 
   /* A unit after a value: smaller and muted ("128 ms"). */

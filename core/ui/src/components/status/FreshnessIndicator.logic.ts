@@ -5,7 +5,7 @@ export type FreshnessMode = "live" | "paused" | "stale";
 
 function formatClock(date: Date): string {
   return date.toLocaleTimeString(undefined, {
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
     timeZone: getDisplayIntlZone(),
   });

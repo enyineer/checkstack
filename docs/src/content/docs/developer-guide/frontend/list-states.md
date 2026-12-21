@@ -44,6 +44,26 @@ team-filtered list says "No checks you can see" instead of "No checks yet"
 <ListEmptyState resource="checks" scope={read.scope} />
 ```
 
+### The empty-state pattern
+
+Every empty state answers three questions and offers ONE next step:
+
+1. **What is it?** `description`: one sentence on what the thing is ("Teams own systems and decide who can change them.").
+2. **Why is it empty?** `title` ("No teams yet") and, when "yet" is not enough, `reason` ("Nothing is set up yet." or "No log lines match these filters."). A fresh instance never reads as healthy: say that nothing is set up, never "No checks failing".
+3. **What next?** `actions`: one filled primary button; anything else is secondary or ghost.
+
+It always shows an icon (an inbox by default; `icon={null}` opts out) and is mounted flush in the page. Inside an existing card pass `embedded` so there is no second border. Hide search and filter rows while the list is truly empty, because they filter nothing.
+
+```tsx
+<ListEmptyState
+  resource="teams"
+  description="Teams own systems and decide who can change them."
+  reason="Nothing is set up yet. Create a team to give people access."
+  ownsCreateAction
+  actions={<Button onClick={create}>New team</Button>}
+/>
+```
+
 ### One create action per list page
 
 A list page offers "Create X" ONCE. Put the header action in `PageLayout`'s `createAction` (never in `actions`, which keeps Follow, Configure, Events), and mark the empty state that carries the same call to action with `ownsCreateAction` (`EmptyState`, or `ListEmptyState`). While that empty state is mounted the page hides its header `createAction`; it returns with the first row.

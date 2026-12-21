@@ -19,13 +19,28 @@ import {
 } from "./ResourcePicker.logic";
 
 
+/** Letters whose NAME starts with a vowel sound ("an SLO", "an HTTP check"). */
+const VOWEL_SOUND_LETTERS = "AEFHILMNORSX";
+
+/** Words that start with a vowel letter but a consonant sound ("a user"). */
+const CONSONANT_SOUND_PREFIX = /^(uni|use|usu|uti|uter|ubiq|ura|eu|one|once)/i;
+
+/** Words that start with a consonant letter but a vowel sound ("an hour"). */
+const SILENT_H_PREFIX = /^(hour|honest|honou?r|heir)/i;
+
 /**
- * "a system", "an environment": the article that fits the noun's sound for
- * the common cases (a vowel letter; "an SLO" style acronyms are rare in
- * pickers and read fine either way). Pure (UX critic L2: "a environment").
+ * "a system", "an environment", "a user", "an hour", "an SLO": the article
+ * that fits the first word's SOUND. Pure (UX critic L2: "a environment").
  */
 export function withIndefiniteArticle({ noun }: { noun: string }): string {
-  return /^[aeiou]/i.test(noun) ? `an ${noun}` : `a ${noun}`;
+  const word = noun.trim().split(/\s+/)[0] ?? "";
+  const first = word.charAt(0);
+  const isAcronym = word.length > 1 && word === word.toUpperCase() && /^[A-Z]/.test(word);
+  const vowelSound = isAcronym
+    ? VOWEL_SOUND_LETTERS.includes(first)
+    : SILENT_H_PREFIX.test(word) ||
+      (/^[aeiou]/i.test(word) && !CONSONANT_SOUND_PREFIX.test(word));
+  return vowelSound ? `an ${noun}` : `a ${noun}`;
 }
 
 export {

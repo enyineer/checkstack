@@ -11,7 +11,13 @@ import { cn, focusRing } from "../utils";
  * confirmation dialog. 4px radius, 32px default height, cobalt focus ring.
  */
 const buttonVariants = cva(
-  ["inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50", focusRing],
+  [
+    "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
+    // The button's `gap` is the one icon-to-label space: callers' legacy
+    // `mr-2` / `ml-2` on a direct child icon must not double it.
+    "[&>svg]:!m-0",
+    focusRing,
+  ],
   {
     variants: {
       variant: {

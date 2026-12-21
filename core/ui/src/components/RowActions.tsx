@@ -1,6 +1,9 @@
 import * as React from "react";
 import { cn } from "../utils";
+import { MoreVertical } from "lucide-react";
 import { Button } from "./Button";
+import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
+import { DropdownMenuItem, MenuCloseContext } from "./Menu";
 
 /**
  * RowActions - the container for a table row's action cluster. Renders its
@@ -61,8 +64,9 @@ export const RowAction = React.forwardRef<HTMLButtonElement, RowActionProps>(
       variant="ghost"
       size="sm"
       className={cn(
-        "h-7 p-0",
-        badge == null ? "w-7" : "w-auto min-w-7 gap-0.5 px-1.5",
+        // 40px touch target on a phone, the compact 28px square from sm up.
+        "h-10 p-0 sm:h-7",
+        badge == null ? "w-10 sm:w-7" : "w-auto min-w-10 gap-0.5 px-1.5 sm:min-w-7",
         tone === "destructive" &&
           "text-destructive hover:bg-destructive/10 hover:text-destructive/90",
         tone === "success" &&
@@ -83,3 +87,63 @@ export const RowAction = React.forwardRef<HTMLButtonElement, RowActionProps>(
   ),
 );
 RowAction.displayName = "RowAction";
+
+export interface RowActionMenuItem {
+  /** The visible, spelled-out label ("Pause checks"). */
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  onClick: () => void;
+  /** `destructive` tints the item red (Delete). */
+  tone?: "default" | "destructive";
+  disabled?: boolean;
+}
+
+/**
+ * RowActionMenu - the "..." overflow menu for a row's secondary actions. Keep
+ * at most ONE {@link RowAction} icon visible per row (the primary one) and put
+ * the rest here with spelled-out labels: four unlabeled icons per row were
+ * unreadable and about 20px tap targets on a phone.
+ */
+export function RowActionMenu({
+  items,
+  label = "More actions",
+}: {
+  items: ReadonlyArray<RowActionMenuItem>;
+  /** Accessible name of the trigger. */
+  label?: string;
+}): React.ReactElement {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-10 w-10 p-0 sm:h-7 sm:w-7"
+          aria-label={label}
+          title={label}
+        >
+          <MoreVertical className="h-3.5 w-3.5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-52 p-1">
+        <MenuCloseContext.Provider value={{ onClose: () => setOpen(false) }}>
+          {items.map((item) => (
+            <DropdownMenuItem
+              key={item.label}
+              onClick={item.disabled ? undefined : item.onClick}
+              icon={item.icon ? <item.icon className="h-4 w-4" /> : undefined}
+              className={cn(
+                item.tone === "destructive" && "text-destructive hover:text-destructive",
+                item.disabled && "pointer-events-none opacity-50",
+              )}
+            >
+              {item.label}
+            </DropdownMenuItem>
+          ))}
+        </MenuCloseContext.Provider>
+      </PopoverContent>
+    </Popover>
+  );
+}

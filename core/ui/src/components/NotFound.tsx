@@ -64,8 +64,14 @@ const NOT_FOUND_QUIPS = [
 
 export const NotFound: React.FC<{
   message?: string;
+  /**
+   * What was not found ("System", "Incident"): the heading reads "System not
+   * found" and the random quip is dropped (a joke next to a missing record
+   * reads as flippant). Omit for the generic "Page not found".
+   */
+  subject?: string;
   className?: string;
-}> = ({ message, className }) => {
+}> = ({ message, subject, className }) => {
   const { isLowPower } = usePerformance();
   const navigate = useNavigate();
   const [hasFallen, setHasFallen] = useState(false);
@@ -75,8 +81,10 @@ export const NotFound: React.FC<{
   const quip = useMemo(
     () =>
       message ??
-      NOT_FOUND_QUIPS[Math.floor(Math.random() * NOT_FOUND_QUIPS.length)],
-    [message],
+      (subject
+        ? undefined
+        : NOT_FOUND_QUIPS[Math.floor(Math.random() * NOT_FOUND_QUIPS.length)]),
+    [message, subject],
   );
 
   const isMac = useMemo(
@@ -146,11 +154,13 @@ export const NotFound: React.FC<{
       {/* Text content */}
       <div className="text-center space-y-3 max-w-md">
         <h1 className="text-xl md:text-2xl font-semibold text-foreground">
-          Route not found
+          {subject ? `${subject} not found` : "Page not found"}
         </h1>
-        <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-          {quip}
-        </p>
+        {quip && (
+          <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
+            {quip}
+          </p>
+        )}
       </div>
 
       {/* Actions */}

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Button } from "../src/components/Button";
 import {
   Dialog,
+  DialogCancel,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -89,6 +90,26 @@ export const LargeSize: Story = {
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 text-sm text-muted-foreground">…</div>
+      </DialogContent>
+    </Dialog>
+  ),
+};
+
+/** The one Cancel for every dialog footer: bordered, closes the dialog. */
+export const CancelButton: StoryObj = {
+  render: () => (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="secondary">Open dialog</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>New application</DialogTitle>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogCancel />
+          <Button>Create</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   ),

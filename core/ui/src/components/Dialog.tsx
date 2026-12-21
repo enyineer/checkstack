@@ -7,6 +7,7 @@ import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { PortalContainerContext } from "./portalContainer";
 import { ModalScrim } from "./ModalScrim";
+import { Button, type ButtonProps } from "./Button";
 import { dialogWrapperClass, type DialogAnchor } from "./dialogAnchor";
 
 const Dialog = DialogPrimitive.Root;
@@ -138,7 +139,7 @@ const DialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col space-y-1.5 text-center sm:text-left",
+      "flex flex-col space-y-1.5 text-left",
       className,
     )}
     {...props}
@@ -156,7 +157,7 @@ const DialogFooter = ({
       // the scrolling dialog instead of below the fold (UX critic M16). It
       // sticks to the dialog's bottom EDGE, not its padding edge, and covers
       // the bottom padding itself, so the form never shows through below it.
-      "sticky -bottom-6 z-10 -mx-6 -mb-6 mt-4 flex flex-col-reverse border-t border-border bg-card px-6 pb-6 pt-4 sm:flex-row sm:justify-end sm:space-x-2",
+      "sticky -bottom-6 z-10 -mx-6 -mb-6 mt-4 flex flex-col-reverse gap-2 border-t border-border bg-card px-6 pb-6 pt-4 sm:flex-row sm:justify-end sm:gap-0 sm:space-x-2",
       className,
     )}
     {...props}
@@ -191,7 +192,24 @@ const DialogDescription = React.forwardRef<
 ));
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
 
+/**
+ * The one Cancel button for a dialog footer: bordered `secondary` variant everywhere (the
+ * QA found ghost text in some dialogs and a bordered button in others), closes the
+ * dialog, and runs `onClick` first when given (reset a draft, ...).
+ */
+const DialogCancel = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ children = "Cancel", ...props }, ref) => (
+    <DialogPrimitive.Close asChild>
+      <Button ref={ref} type="button" variant="secondary" {...props}>
+        {children}
+      </Button>
+    </DialogPrimitive.Close>
+  ),
+);
+DialogCancel.displayName = "DialogCancel";
+
 export {
+  DialogCancel,
   Dialog,
   DialogPortal,
   DialogOverlay,

@@ -10,9 +10,14 @@ interface ListEmptyStateProps {
    */
   resource: string;
   /**
-   * Optional supplemental description rendered beneath the headline.
+   * What the resource is, in one sentence ("Teams own systems and decide who
+   * can change them."), rendered beneath the headline.
    */
   description?: React.ReactNode;
+  /** Why it is empty, when "yet" is not enough (see {@link EmptyState}). */
+  reason?: React.ReactNode;
+  /** Mount inside an existing card (no second border). */
+  embedded?: boolean;
   /**
    * Optional action area, typically a primary CTA button such as
    * "New health check".
@@ -51,6 +56,8 @@ interface ListEmptyStateProps {
 export const ListEmptyState: React.FC<ListEmptyStateProps> = ({
   resource,
   description,
+  reason,
+  embedded,
   actions,
   icon,
   scope = "all",
@@ -62,6 +69,8 @@ export const ListEmptyState: React.FC<ListEmptyStateProps> = ({
     <EmptyState
       title={emptyStateTitle({ resource, scope })}
       description={description}
+      {...(reason === undefined ? {} : { reason })}
+      {...(embedded === undefined ? {} : { embedded })}
       icon={resolvedIcon}
       actions={actions}
       ownsCreateAction={ownsCreateAction}
