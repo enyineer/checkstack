@@ -269,7 +269,7 @@ test.describe("admin secrets", () => {
     await expect(page.getByRole("button", { name: "Save backend" })).toHaveCount(0);
 
     // The local store has no settings, so the link offers to change backend.
-    await strip.getByRole("link", { name: "Change backend" }).click();
+    await strip.getByRole("link", { name: "Change where secrets are stored" }).click();
     await expect(page).toHaveURL(/\/settings\/secrets\/backend\/setup$/);
     await expect(
       page.getByRole("heading", { name: "Storage backend", level: 1 }).first(),

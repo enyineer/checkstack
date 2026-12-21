@@ -103,10 +103,9 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
         </CardHeader>
         <CardContent className="space-y-6">
           <p className="text-sm text-muted-foreground">
-            Let AI clients (Claude Code, Claude Desktop, other MCP clients)
-            connect to Checkstack over the Model Context Protocol. Each client
-            signs in as a Checkstack user through OAuth and can only ever do
-            what that user can do.
+            Let AI tools such as Claude Code or Claude Desktop connect to
+            Checkstack. Each tool signs in as a person and can only ever do
+            what that person can do.
           </p>
 
           {saved?.enabled && saved.allowDynamicClientRegistration && (
@@ -115,12 +114,12 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
                 <AlertTriangle className="h-4 w-4" />
               </AlertIcon>
               <AlertContent>
-                <AlertTitle>Open client registration</AlertTitle>
+                <AlertTitle>Open self-registration</AlertTitle>
                 <AlertDescription>
-                  Any client that can reach this instance can register itself
-                  (rate limited per IP). A registered client still needs a user
-                  to sign in and approve it. You can turn registration off again
-                  once your clients have registered: they keep working.
+                  Any AI tool that can reach this instance can register itself.
+                  A registered tool still needs a person to sign in and approve
+                  it. You can turn this off again once your tools have
+                  registered: they keep working.
                 </AlertDescription>
               </AlertContent>
             </Alert>

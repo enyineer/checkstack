@@ -305,7 +305,7 @@ const BackendSetupForm: React.FC<{
         disabled: setup.issues.some((issue) => issue.section !== BACKEND_SWITCH_SECTION),
         disabledReason: "Fix the settings above before testing.",
         description: noSettings
-          ? "This backend has no connection to check. Run the test to confirm it is ready."
+          ? "Checks that this backend is ready to store secrets."
           : "Connect with the settings above, without saving them. Credentials you leave blank use the stored ones.",
         idleHint: "Not tested yet. You can save without testing.",
       }}

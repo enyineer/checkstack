@@ -3,6 +3,7 @@ import type { CertificateInfo } from "@checkstack/outbound-proxy-common";
 import {
   MIRROR_PRESETS,
   certificatesNeedingAttention,
+  formatFileSize,
   mirrorRuleIssues,
   newMirrorRule,
   sameRules,
@@ -137,5 +138,13 @@ describe("certificate presentation", () => {
       suggestedCertificateName({ subject: "O=Corp, CN=Corp Root CA, C=DE" }),
     ).toBe("Corp Root CA");
     expect(suggestedCertificateName({ subject: "O=Corp" })).toBe("O=Corp");
+  });
+});
+
+describe("formatFileSize", () => {
+  it("never shows a small file as 0 MB", () => {
+    expect(formatFileSize({ bytes: 412 * 1024 })).toBe("412 KB");
+    expect(formatFileSize({ bytes: 300 })).toBe("300 B");
+    expect(formatFileSize({ bytes: 18.2 * 1024 * 1024 })).toBe("18.2 MB");
   });
 });

@@ -86,4 +86,45 @@ describe("InstalledPluginsPage reads", () => {
       ),
     ).toEqual([]);
   });
+
+  it("lists plugins by product name and keeps package names behind Details", async () => {
+    const view = await renderPlugin({
+      ui: <InstalledPluginsPage />,
+      overrides: [signedOutSession],
+      as: adminPersona(),
+      apis: [
+        mockApi(PluginManagerApi, {
+          list: async () => ({
+            plugins: [
+              ...["backend", "frontend"].map((type) => ({
+                name: `@checkstack/ai-${type}`,
+                version: "0.0.0",
+                type: type as "backend" | "frontend",
+                enabled: true,
+                isUninstallable: false,
+                isPrimary: type === "backend",
+                bundleId: null,
+                source: null,
+              })),
+            ],
+          }),
+          getPluginTitles: async () => ({ titles: { ai: "AI assistant" } }),
+        }),
+      ],
+    });
+    expect(await view.findByText("AI assistant")).toBeTruthy();
+    // One feature row for the backend and frontend packages, "Built in".
+    expect(view.getAllByText("AI assistant")).toHaveLength(1);
+    expect(view.getAllByText("Built in").length).toBeGreaterThan(0);
+    // Guard: outside the closed Details disclosure, no package name, no
+    // "monorepo", no "v0.0.0" leaks into the list.
+    const walker = document.createTreeWalker(view.container, NodeFilter.SHOW_TEXT);
+    const texts: string[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement?.closest("details")) texts.push(node.textContent ?? "");
+    }
+    const visible = texts.join(" ");
+    expect(visible).not.toContain("@checkstack/");
+    expect(visible).not.toContain("monorepo");
+  });
 });

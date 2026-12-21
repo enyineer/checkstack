@@ -114,7 +114,7 @@ export const OAuthClientsCard: React.FC = () => {
           OAuth / MCP clients registered with this instance. Deleting a client
           signs it out for every user and removes its registration; it has to
           register again to reconnect. Users can revoke a single client for
-          themselves under Profile, Sessions & connected apps.
+          themselves under Profile, Sessions and connected apps.
         </p>
         <QueryBoundary
           query={clientsRead}

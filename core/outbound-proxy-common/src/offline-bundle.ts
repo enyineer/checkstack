@@ -57,6 +57,8 @@ export type PinnedArtifactInput = Omit<PinnedArtifact, "title"> & {
 export const OfflineArtifactSchema = PinnedArtifactSchema.extend({
   /** The feature (plugin id) that declared it. */
   owner: z.string(),
+  /** The name people know the owning feature by ("Speech library"). */
+  ownerLabel: z.string().optional(),
   /** The file name to save it under. */
   filename: z.string(),
   /** The URL the platform requests first (the mirror URL, or the original). */

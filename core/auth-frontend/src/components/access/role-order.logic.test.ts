@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { sortRolesForAssignment } from "./role-order.logic";
+import { rolesForPeople, sortRolesForAssignment } from "./role-order.logic";
 
 describe("sortRolesForAssignment", () => {
   it("lists presets from least to most access, then custom roles by name", () => {
@@ -27,5 +27,16 @@ describe("sortRolesForAssignment", () => {
       { id: "viewer", name: "Viewer", kind: "preset" as const },
     ];
     expect(sortRolesForAssignment({ roles }).map((r) => r.id)).toEqual(["viewer", "x"]);
+  });
+});
+
+describe("rolesForPeople", () => {
+  it("never offers the anonymous or the application-only role to a person", () => {
+    const roles = [
+      { id: "viewer", isAssignable: true },
+      { id: "anonymous", isAssignable: false },
+      { id: "applications", isAssignable: true },
+    ];
+    expect(rolesForPeople({ roles }).map((r) => r.id)).toEqual(["viewer"]);
   });
 });

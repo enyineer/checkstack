@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Info, Scale } from "lucide-react";
 import {
   PageLayout,
@@ -10,7 +10,6 @@ import {
   DataTable,
   type DataTableColumn,
   LoadingSpinner,
-  Badge,
   StatusGlyph,
   Alert,
   AlertDescription,
@@ -18,6 +17,13 @@ import {
 import { extractErrorMessage } from "@checkstack/common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
+import { usePluginClient, readyData } from "@checkstack/frontend-api";
+import {
+  PluginManagerApi,
+  groupPackagesByFeature,
+  pluginIdFromPackageName,
+  type PluginFeature,
+} from "@checkstack/pluginmanager-common";
 import { AboutHero } from "./AboutHero";
 
 interface PluginInfo {
@@ -47,65 +53,34 @@ interface AboutInfo {
 const RELEASE_TAG_URL = "https://github.com/enyineer/checkstack/releases/tag/v";
 
 /**
- * Formats a raw package name for display.
- * Strips `@checkstack/` prefix and converts to title case.
- * e.g., "@checkstack/healthcheck-http-backend" → "Healthcheck HTTP"
- */
-function formatPluginName(name: string): string {
-  const stripped = name.replace("@checkstack/", "");
-  // Remove type suffixes (-backend, -frontend, -common)
-  const withoutSuffix = stripped
-    .replace(/-backend$/, "")
-    .replace(/-frontend$/, "")
-    .replace(/-common$/, "");
-  // Title case with dashes as spaces
-  return withoutSuffix
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
-/**
  * The shared base for the inner panels (version readouts, license panels): a
  * flat Porcelain surface with a 1px border.
  */
 const PANEL_CLASS =
   "rounded-lg border border-border bg-card p-[var(--d-pad)]";
 
-const pluginColumns: DataTableColumn<PluginInfo>[] = [
+const pluginColumns: DataTableColumn<PluginFeature<PluginInfo>>[] = [
   {
     id: "name",
     header: "Plugin",
-    sortValue: (plugin) => plugin.name,
-    searchValue: (plugin) => `${formatPluginName(plugin.name)} ${plugin.name}`,
-    cell: (plugin) => (
-      <>
-        <span className="font-medium text-foreground">
-          {formatPluginName(plugin.name)}
-        </span>
-        <span className="block font-mono text-xs text-muted-foreground">
-          {plugin.name}
-        </span>
-      </>
+    sortValue: (feature) => feature.title,
+    searchValue: (feature) => feature.title,
+    cell: (feature) => (
+      <span className="font-medium text-foreground">{feature.title}</span>
     ),
-  },
-  {
-    id: "type",
-    header: "Type",
-    // A plugin type is a category, not a status: a neutral outlined label.
-    cell: (plugin) => <Badge variant="outline">{plugin.type}</Badge>,
   },
   {
     id: "version",
     header: "Version",
     headClassName: "text-right",
-    cellClassName: "text-right font-mono tabular-nums text-foreground",
-    sortValue: (plugin) => plugin.version,
-    cell: (plugin) => plugin.version,
+    cellClassName: "text-right tabular-nums text-foreground",
+    sortValue: (feature) => feature.version,
+    cell: (feature) => feature.version,
   },
 ];
 
 export function AboutPage() {
+  const pluginClient = usePluginClient(PluginManagerApi);
   const [aboutInfo, setAboutInfo] = useState<AboutInfo | undefined>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
@@ -128,6 +103,27 @@ export function AboutPage() {
 
     void fetchAboutInfo();
   }, []);
+
+  const pluginIds = useMemo(
+    () => [
+      ...new Set(
+        (aboutInfo?.plugins ?? []).map((p) =>
+          pluginIdFromPackageName({ name: p.name }),
+        ),
+      ),
+    ],
+    [aboutInfo],
+  );
+  const titlesRead = pluginClient.getPluginTitles.useGatedQuery(
+    { pluginIds },
+    { enabled: pluginIds.length > 0 },
+  );
+  const titles = readyData(titlesRead)?.titles;
+  const features = useMemo(
+    () =>
+      groupPackagesByFeature({ packages: aboutInfo?.plugins ?? [], titles: titles ?? {} }),
+    [aboutInfo, titles],
+  );
 
   return (
     <PageLayout
@@ -167,8 +163,8 @@ export function AboutPage() {
               <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
                 <li className="py-1.5 first:pt-0">Internal company use</li>
                 <li className="py-1.5">Personal projects</li>
-                <li className="py-1.5">Research &amp; education</li>
-                <li className="py-1.5">Modification &amp; redistribution</li>
+                <li className="py-1.5">Research and education</li>
+                <li className="py-1.5">Modification and redistribution</li>
                 <li className="py-1.5 last:pb-0">
                   Building applications on top
                 </li>
@@ -251,36 +247,29 @@ export function AboutPage() {
                   </div>
                 )}
 
-                <div className={PANEL_CLASS}>
-                  <p className="text-3xl font-bold tabular-nums leading-none text-foreground">
-                    v{aboutInfo.coreVersion}
-                  </p>
-                  <div className="mt-2">
-                    <p className="text-xs font-medium text-foreground">
-                      Checkstack core
+                {!aboutInfo.releaseVersion && (
+                  <div className={PANEL_CLASS}>
+                    <p className="text-3xl font-bold tabular-nums leading-none text-foreground">
+                      v{aboutInfo.coreVersion}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      Backend platform engine package
+                    <p className="mt-2 text-xs font-medium text-foreground">
+                      Checkstack version
                     </p>
                   </div>
-                </div>
+                )}
               </div>
 
-              {/* Plugin Versions Table */}
-              {aboutInfo.plugins.length > 0 && (
+              {/* Plugin versions, one row per feature (backend and frontend
+                  packages of a plugin are one plugin). */}
+              {features.length > 0 && (
                 <div>
-                  <div className="mb-3 flex items-baseline justify-between gap-3">
-                    <h4 className="text-sm font-medium text-foreground">
-                      Loaded plugins ({aboutInfo.plugins.length})
-                    </h4>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {aboutInfo.plugins.length} loaded
-                    </span>
-                  </div>
+                  <h4 className="mb-3 text-sm font-medium text-foreground">
+                    Loaded plugins ({features.length})
+                  </h4>
                   <DataTable
-                    data={aboutInfo.plugins}
+                    data={features}
                     columns={pluginColumns}
-                    getRowId={(plugin) => plugin.name}
+                    getRowId={(feature) => feature.pluginId}
                     searchPlaceholder="Search plugins..."
                     defaultSort={{ columnId: "name", direction: "asc" }}
                   />

@@ -72,9 +72,26 @@ export const ConnectAiAgentCard: React.FC = () => {
   const { baseUrl } = useRuntimeConfig();
   const info = authClient.getMcpConnectionInfo.useGatedQuery({});
 
-  // Hidden unless the server is known to be on (a failed read hides it too:
-  // there is nothing to connect to that we know of).
-  if (info.state !== "ready" || !info.data.enabled) return;
+  if (info.state === "loading" || info.state === "idle") return;
+  // Never a silent gap: the Profile page promises this section, so say why
+  // there is nothing to set up when the server is off or the read failed.
+  if (info.state !== "ready" || !info.data.enabled) {
+    return (
+      <Card className="w-full bg-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Bot className="h-5 w-5" />
+            Connect an AI agent
+          </CardTitle>
+          <CardDescription>
+            {info.state === "ready"
+              ? "AI agents are turned off on this instance. Ask an administrator to turn on the MCP server under Settings, Sign-in."
+              : "Could not check whether AI agents are available. Reload the page to try again."}
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
 
   return (
     <Card className="w-full bg-card">
@@ -86,7 +103,7 @@ export const ConnectAiAgentCard: React.FC = () => {
         <CardDescription>
           Let your AI agent read and, with your approval, change Checkstack as
           you. It signs in with your account and can never do more than you
-          can. Connected agents appear under Sessions & connected apps, where
+          can. Connected agents appear under Sessions and connected apps, where
           you can revoke them.
         </CardDescription>
       </CardHeader>

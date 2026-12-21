@@ -1,0 +1,1 @@
+ALTER TABLE "provenance" ADD COLUMN "entity_title" text;

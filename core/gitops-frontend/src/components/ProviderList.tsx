@@ -36,6 +36,7 @@ import {
 } from "@checkstack/ui";
 import { GitBranch, Plus, RefreshCw, Trash, Pencil } from "lucide-react";
 import { ProviderTypeIcon } from "./ProviderTypeIcon";
+import { deletionPolicyLabel } from "./gitopsDisplay.logic";
 import { classifySyncHealth } from "./providerSyncHealth.logic";
 
 
@@ -196,7 +197,7 @@ export const ProviderList = () => {
             provider.deletionPolicy === "auto" ? "destructive" : "outline"
           }
         >
-          {provider.deletionPolicy}
+          {deletionPolicyLabel({ policy: provider.deletionPolicy })}
         </Badge>
       ),
     },
@@ -239,13 +240,13 @@ export const ProviderList = () => {
         <CardHeader>
           <CardHeaderRow>
             <CardTitle>Git providers</CardTitle>
-            {canManage && (
+            {canManage && providers !== undefined && providers.length > 0 && (
               <Tip
                 plugin={gitopsPluginMetadata}
                 id="providers.create"
                 gate={{ procedure: gitopsContract.createProvider }}
                 title="Manage Checkstack from Git"
-                description="Connect a GitHub or GitLab repository and Checkstack will sync your YAML descriptors - systems, groups, health checks - into the platform. Reviews happen as PRs, history lives in commits, and rollbacks are a `git revert` away."
+                description="Connect a GitHub or GitLab repository and Checkstack keeps your systems, groups and health checks in sync with the files in it. Changes are reviewed as pull requests, and the history lives in Git."
                 side="bottom"
                 align="end"
               >
@@ -271,21 +272,22 @@ export const ProviderList = () => {
           ) : providers.length === 0 ? (
             <EmptyState
               icon={<GitBranch className="size-10" />}
-              title="No providers configured"
-              description="GitOps lets you keep your Checkstack infrastructure (systems, groups, health checks, secrets) in a Git repository and sync it into the platform automatically - pull-request reviews, audit trail, rollbacks, all included."
+              title="Manage Checkstack from a Git repository"
+              description="Keep your systems, groups and health checks in files in Git. Checkstack applies every change you push, and you review changes like any other code."
               steps={[
-                "Add a GitHub or GitLab provider with a token that can read the repository.",
-                "Create a sync target that points at a path in that repo containing your YAML descriptors.",
-                "Push a change and watch Checkstack apply it - provenance is tracked per resource.",
+                "Connect GitHub or GitLab with a read-only token.",
+                "Pick the folder that holds your Checkstack files.",
+                "Push a change. Checkstack applies it and shows where each item came from.",
               ]}
               actions={
                 canManage ? (
                   <Button onClick={openCreate}>
                     <Plus className="w-4 h-4 mr-2" />
-                    Add Git provider
+                    Connect a Git repository
                   </Button>
                 ) : undefined
               }
+              ownsCreateAction
             />
           ) : (
             <DataTable
@@ -319,7 +321,7 @@ export const ProviderList = () => {
                               : "outline"
                           }
                         >
-                          {provider.deletionPolicy}
+                          {deletionPolicyLabel({ policy: provider.deletionPolicy })}
                         </Badge>
                       </div>
                       <div className="tabular-nums">

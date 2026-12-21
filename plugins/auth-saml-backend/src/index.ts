@@ -364,7 +364,7 @@ const samlConfigV4 = defineForm(
       },
       {
         id: "groups",
-        title: "Groups & roles",
+        title: "Groups and roles",
         description: "Give people a Checkstack role from their identity provider groups.",
       },
       {

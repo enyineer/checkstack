@@ -14,7 +14,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  formatDate,
   formatRelativeTime,
 } from "@checkstack/ui";
 import { countLabel, resolveRoute } from "@checkstack/common";
@@ -70,6 +69,56 @@ export function SecretsTable({
 }): React.ReactElement {
   const now = new Date();
   return (
+    <>
+    <div className="space-y-2 md:hidden">
+      {secrets.map((secret) => {
+        const entry = usageFor({ grouped, name: secret.name });
+        const rotation = rotationDisplay({
+          status: secret.rotationStatus,
+          nextRotationAt: secret.nextRotationAt,
+          now,
+        });
+        const manageable = canManage(secret.name);
+        return (
+          <div
+            key={secret.id}
+            className="space-y-2 rounded-md border border-border bg-card p-3"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <Link
+                to={resolveRoute(secretsRoutes.routes.detail, {
+                  name: secret.name,
+                })}
+                className="min-w-0 break-all font-mono text-sm text-link hover:underline"
+              >
+                {secret.name}
+              </Link>
+              {manageable && (
+                <SecretRowActionButtons
+                  secret={secret}
+                  writable={writable}
+                  actions={actions}
+                />
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span>
+                {secret.rotatedAt
+                  ? `Rotated ${formatRelativeTime(secret.rotatedAt)}`
+                  : "Never rotated"}
+              </span>
+              <StatusPill status={rotation.status}>{rotation.label}</StatusPill>
+            </div>
+            <UsedByCell
+              entry={entry}
+              loading={usageLoading}
+              unused={isUnused({ entry, inaccessibleSources })}
+            />
+          </div>
+        );
+      })}
+    </div>
+    <div className="hidden md:block">
     <Table>
       <TableHeader>
         <TableRow>
@@ -125,18 +174,16 @@ export function SecretsTable({
               {showOwner && (
                 <TableCell>
                   <ResourceOwnerBadge ownership={ownership(secret.name)} />
+                  <span className="hidden text-muted-foreground only:inline">-</span>
                 </TableCell>
               )}
               <TableCell>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-mono tabular-nums">
-                    {secret.rotatedAt ? formatDate(secret.rotatedAt) : "never"}
+                  <span>
+                    {secret.rotatedAt
+                      ? formatRelativeTime(secret.rotatedAt)
+                      : "Never"}
                   </span>
-                  {secret.rotatedAt && (
-                    <span className="text-muted-foreground">
-                      {formatRelativeTime(secret.rotatedAt)}
-                    </span>
-                  )}
                   <StatusPill status={rotation.status}>{rotation.label}</StatusPill>
                   {secret.rotateEveryDays !== null && (
                     <span className="text-xs text-muted-foreground">
@@ -147,35 +194,11 @@ export function SecretsTable({
               </TableCell>
               <TableCell>
                 {manageable && (
-                  <RowActions>
-                    {writable ? (
-                      <RowAction
-                        icon={RefreshCw}
-                        label={`Rotate ${secret.name}`}
-                        onClick={() => actions.onRotate(secret.name)}
-                      />
-                    ) : (
-                      <RowAction
-                        icon={CheckCheck}
-                        label={`Mark ${secret.name} rotated`}
-                        title="Record that the value was rotated in the external store"
-                        onClick={() => actions.onMarkRotated(secret.name)}
-                      />
-                    )}
-                    <RowAction
-                      icon={CalendarClock}
-                      label={`Rotation policy for ${secret.name}`}
-                      onClick={() => actions.onEditPolicy(secret)}
-                    />
-                    {writable && (
-                      <RowAction
-                        icon={Trash}
-                        tone="destructive"
-                        label={`Delete ${secret.name}`}
-                        onClick={() => actions.onDelete(secret.name)}
-                      />
-                    )}
-                  </RowActions>
+                  <SecretRowActionButtons
+                    secret={secret}
+                    writable={writable}
+                    actions={actions}
+                  />
                 )}
               </TableCell>
             </TableRow>
@@ -183,6 +206,53 @@ export function SecretsTable({
         })}
       </TableBody>
     </Table>
+    </div>
+    </>
+  );
+}
+
+function SecretRowActionButtons({
+  secret,
+  writable,
+  actions,
+}: {
+  secret: SecretListItem;
+  writable: boolean;
+  actions: SecretRowActions;
+}): React.ReactElement {
+  return (
+    <RowActions>
+      {writable ? (
+        <RowAction
+          icon={RefreshCw}
+          label={`Rotate ${secret.name}`}
+          title="Set a new value"
+          onClick={() => actions.onRotate(secret.name)}
+        />
+      ) : (
+        <RowAction
+          icon={CheckCheck}
+          label={`Mark ${secret.name} rotated`}
+          title="Record that the value was rotated in the external store"
+          onClick={() => actions.onMarkRotated(secret.name)}
+        />
+      )}
+      <RowAction
+        icon={CalendarClock}
+        label={`Rotation policy for ${secret.name}`}
+        title="Rotation policy"
+        onClick={() => actions.onEditPolicy(secret)}
+      />
+      {writable && (
+        <RowAction
+          icon={Trash}
+          tone="destructive"
+          label={`Delete ${secret.name}`}
+          title="Delete"
+          onClick={() => actions.onDelete(secret.name)}
+        />
+      )}
+    </RowActions>
   );
 }
 

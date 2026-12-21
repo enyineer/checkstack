@@ -20,7 +20,7 @@ import { SessionList } from "./SessionList";
 import { revokeConfirmationMessage } from "./sessions.logic";
 
 /**
- * "Sessions & connected apps" on the profile page: every browser session and
+ * "Sessions and connected apps" on the profile page: every browser session and
  * OAuth / MCP client of the signed-in user, each revocable, plus "sign out of
  * all other sessions". Self-service procedures only (always scoped to the
  * caller), so no access gate beyond being signed in.
@@ -86,7 +86,7 @@ export const MySessionsCard: React.FC = () => {
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5" />
-              Sessions & connected apps
+              Sessions and connected apps
             </CardTitle>
             <CardDescription>
               Everywhere your account is signed in. Revoke anything you don't

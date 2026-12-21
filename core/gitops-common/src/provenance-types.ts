@@ -11,6 +11,11 @@ export const provenanceSchema = z.object({
   apiVersion: z.string().max(100).describe("API version of the manifest."),
   kind: z.string().max(100).describe("Entity kind, for example System."),
   entityName: z.string().max(255).describe("Name of the entity in the manifest."),
+  entityTitle: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Human title of the entity from the manifest (`metadata.title`), when it has one."),
   /** Plugin-specific entity ID (e.g., catalog system UUID). Set by the reconciler engine. */
   entityId: z.string().max(255).describe("Id of the platform entity the manifest created."),
   providerId: z.string().max(255).describe("Provider that syncs the entity."),

@@ -12,18 +12,19 @@ import { authAccess } from "./access";
  */
 export const MCP_OAUTH_SETTING_DESCRIPTIONS = {
   enabled:
-    "When enabled, Checkstack acts as an OAuth Authorization Server and serves the MCP endpoint.",
+    "Lets AI tools such as Claude connect to Checkstack. Each person still signs in and approves every connection.",
   allowDynamicClientRegistration:
-    "When enabled, MCP clients may self-register via Dynamic Client Registration.",
-  dcrRateLimitMax: "Maximum DCR registrations per IP per window.",
+    "Lets AI tools add themselves as apps, so you do not set each one up first. Each person still has to sign in and approve.",
+  dcrRateLimitMax:
+    "How many apps one network address may add in each counting window.",
   dcrRateLimitWindowSeconds:
-    "Length of the fixed window the registrations per IP are counted in (stored in seconds).",
+    "How long the count runs before it starts again.",
   writeTools:
-    "The most a client may change over MCP, no matter what it asks for. This is a CEILING: on the consent screen the user picks the level for that one connection, and a client can never get more than the ceiling. None: read-only. Non-destructive: creating and updating, but never deleting or revoking. All: everything the signed-in user and the token scope allow. The client's own tool approval is the consent for each change.",
+    "The most an AI tool may change, whatever it asks for. When people approve a connection they pick a level, and it can never go above this limit. None: read-only. Non-destructive: create and update, never delete or revoke. All: everything that person is allowed to do. The AI tool still asks for approval of each change.",
   accessTokenTtlSeconds:
-    "Lifetime of an OAuth access token (stored in seconds). Clients refresh it silently when it expires.",
+    "How long a connection works before the AI tool has to renew it. Renewal happens silently.",
   refreshTokenTtlSeconds:
-    "Lifetime of an OAuth refresh token (stored in seconds). Sliding: every refresh issues a new token with a fresh lifetime.",
+    "How long a connection stays alive without being used. Every renewal starts the time again.",
 } as const;
 
 /** What the MCP server lets clients do beyond reading. */
@@ -166,7 +167,7 @@ export const OAUTH_TOKEN_TTL_BOUNDS = {
  * `min` / `max` literals are {@link OAUTH_TOKEN_TTL_BOUNDS}`.accessToken`).
  */
 export const accessTokenTtlSecondsSchema = field.duration({
-  label: "Access token lifetime",
+  label: "Access lifetime",
   description: MCP_OAUTH_SETTING_DESCRIPTIONS.accessTokenTtlSeconds,
   storedAs: "s",
   integer: true,
@@ -181,7 +182,7 @@ export const accessTokenTtlSecondsSchema = field.duration({
  * `min` / `max` literals are {@link OAUTH_TOKEN_TTL_BOUNDS}`.refreshToken`).
  */
 export const refreshTokenTtlSecondsSchema = field.duration({
-  label: "Refresh token lifetime",
+  label: "Stay-connected lifetime",
   description: MCP_OAUTH_SETTING_DESCRIPTIONS.refreshTokenTtlSeconds,
   storedAs: "s",
   integer: true,
@@ -202,7 +203,7 @@ export const refreshTokenTtlSecondsSchema = field.duration({
 export const mcpOAuthSettingsSchema = z.object({
   enabled: field
     .boolean({
-      label: "Enable MCP server",
+      label: "Let AI tools connect",
       description: MCP_OAUTH_SETTING_DESCRIPTIONS.enabled,
       section: "server",
     })
@@ -216,7 +217,7 @@ export const mcpOAuthSettingsSchema = z.object({
    */
   writeTools: field
     .enum(MCP_WRITE_TOOLS_POLICIES, {
-      label: "Maximum write tools (ceiling)",
+      label: "Most an AI tool may change",
       description: MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools,
       labels: MCP_WRITE_TOOLS_LABELS,
       section: "server",
@@ -224,7 +225,7 @@ export const mcpOAuthSettingsSchema = z.object({
     .default(DEFAULT_MCP_WRITE_TOOLS_POLICY),
   allowDynamicClientRegistration: field
     .boolean({
-      label: "Allow dynamic client registration",
+      label: "Let AI tools register themselves",
       description: MCP_OAUTH_SETTING_DESCRIPTIONS.allowDynamicClientRegistration,
       section: "registration",
     })
@@ -242,7 +243,7 @@ export const mcpOAuthSettingsSchema = z.object({
         .int()
         .positive()
         .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitMax)
-        .meta({ title: "Registrations per IP" }),
+        .meta({ title: "Registrations per address" }),
       meta: { "x-section": "registration" },
     },
   ).default(5),
@@ -253,7 +254,7 @@ export const mcpOAuthSettingsSchema = z.object({
         .int()
         .positive()
         .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds)
-        .meta({ title: "Rate-limit window" }),
+        .meta({ title: "Counting window" }),
       meta: {
         "x-section": "registration",
         "x-duration": { storedAs: "s", presets: ["1m", "15m", "1h", "1d"], min: "1s" },
@@ -274,15 +275,15 @@ export const mcpOAuthSettingsForm = defineForm(mcpOAuthSettingsSchema, {
     { id: "server", title: "Server" },
     {
       id: "registration",
-      title: "Client registration",
+      title: "Self-registration",
       description:
-        "While dynamic client registration is on, any client that can reach this instance can register itself (rate limited per IP). A registered client still needs a user to sign in and approve it, and keeps working after you turn registration off.",
+        "While this is on, any AI tool that can reach this instance can register itself, up to the limit below. A registered tool still needs a person to sign in and approve it, and keeps working after you turn registration off.",
     },
     {
       id: "tokens",
-      title: "Token lifetimes",
+      title: "Connection lifetimes",
       description:
-        "New lifetimes apply to tokens issued after saving; tokens already issued keep their expiry. Revoke a client to end its access now.",
+        "New lifetimes apply to connections made after saving. Existing connections keep theirs. Disconnect an app to end its access now.",
     },
   ],
 });

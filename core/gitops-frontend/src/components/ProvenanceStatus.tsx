@@ -12,6 +12,7 @@ import {
 } from "@checkstack/gitops-common";
 import type { Provenance } from "@checkstack/gitops-common";
 import {
+  Badge,
   Button,
   Card,
   CardContent,
@@ -27,6 +28,11 @@ import {
   usePerformance,
 } from "@checkstack/ui";
 import { useEffect, useState } from "react";
+import {
+  entityDisplayName,
+  kindLabel,
+  provenanceStatusLabel,
+} from "./gitopsDisplay.logic";
 import { computePagerState, offsetAfterEmptyPage } from "./listPager.logic";
 import { CheckCircle, AlertTriangle, XCircle, Trash, X } from "lucide-react";
 
@@ -223,7 +229,10 @@ export const ProvenanceStatus = () => {
   };
 
   const statusBadge = (status: Provenance["status"]) => (
-    <StatusBadge status={provenanceStatusToKind({ status })} label={status} />
+    <StatusBadge
+      status={provenanceStatusToKind({ status })}
+      label={provenanceStatusLabel({ status })}
+    />
   );
 
   const renderEntryList = (list: Provenance[], showOrphanActions: boolean) => (
@@ -237,11 +246,11 @@ export const ProvenanceStatus = () => {
           <div className="flex items-center gap-3 min-w-0">
             {statusIcon(entry.status)}
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-foreground">
-                <span className="font-normal text-muted-foreground">
-                  {entry.kind}/
-                </span>
-                {entry.entityName}
+              <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+                <span title={entry.entityName}>{entityDisplayName(entry)}</span>
+                <Badge variant="outline" className="font-normal">
+                  {kindLabel({ kind: entry.kind })}
+                </Badge>
               </div>
               <div className="text-xs text-muted-foreground mt-0.5 truncate">
                 {entry.repository}/{entry.filePath}
@@ -277,7 +286,7 @@ export const ProvenanceStatus = () => {
                   onClick={() =>
                     void requestOrphanDeletion({
                       id: entry.id,
-                      entityName: `${entry.kind}/${entry.entityName}`,
+                      entityName: `${kindLabel({ kind: entry.kind })} ${entityDisplayName(entry)}`,
                     })
                   }
                   title="Confirm deletion"

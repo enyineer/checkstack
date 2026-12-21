@@ -72,7 +72,7 @@ async function lookups({ databaseUrl }: { databaseUrl: string }) {
     metricStream: await one(`select id from plugin_metricstream.metric_streams limit 1`),
     traceStream: await one(`select id from plugin_tracestream.trace_streams limit 1`),
     announcement: await one(`select id from plugin_announcement.announcements limit 1`),
-    secret: await one(`select name from "plugin_secrets-backend-local".secrets limit 1`),
+    secret: await one(`select name from "plugin_secrets-backend-local".secrets where name not like '\\_\\_internal\\_\\_:%' order by name limit 1`),
   };
   if (ids.check && ids.system) {
     ids.run = await one(`select id from plugin_healthcheck.health_check_runs where configuration_id='${ids.check}' and system_id='${ids.system}' order by timestamp desc limit 1`);

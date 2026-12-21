@@ -117,8 +117,8 @@ describe("switchPlan", () => {
     expect(plan.fromLabel).toBe("Local encrypted store");
     expect(plan.paragraphs[0]).toContain("not copied");
     expect(plan.paragraphs[0]).toContain("Your 12 secrets stay in Local encrypted store");
-    expect(plan.paragraphs[0]).toContain("resolves in External store");
-    expect(plan.paragraphs[1]).toContain("read-through");
+    expect(plan.paragraphs[0]).toContain("looks it up in External store");
+    expect(plan.paragraphs[1]).toContain("outside Checkstack");
     expect(plan.paragraphs[2]).toContain("Switching back");
     expect(plan.confirmLabel).toContain("External store");
   });
@@ -183,8 +183,8 @@ describe("backendSaveBar", () => {
 
 describe("storageStripAction", () => {
   it("offers Edit settings for a configurable active backend, Change backend otherwise", () => {
-    expect(storageStripAction({ config })).toBe("Change backend");
+    expect(storageStripAction({ config })).toBe("Change where secrets are stored");
     expect(storageStripAction({ config: { ...config, activeBackend: "external" } })).toBe("Edit settings");
-    expect(storageStripAction({ config: undefined })).toBe("Change backend");
+    expect(storageStripAction({ config: undefined })).toBe("Change where secrets are stored");
   });
 });

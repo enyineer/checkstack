@@ -75,8 +75,8 @@ export function AddSecretDialog({
         <DialogHeader>
           <DialogTitle>Add secret</DialogTitle>
           <DialogDescription>
-            Reference it anywhere as {"${{ secrets.NAME }}"}. The value is
-            stored encrypted and is never shown again.
+            Pick it by name wherever a secret is needed. The value is stored
+            encrypted and is never shown again.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -105,7 +105,7 @@ export function AddSecretDialog({
           >
             <Input
               id="secret-name"
-              placeholder="jira_token"
+              placeholder="JIRA_TOKEN"
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="off"
@@ -163,7 +163,7 @@ export function AddSecretDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="ghost"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
               disabled={saving}
             >
@@ -253,7 +253,7 @@ export function RotateSecretDialog({
           </FormRow>
           <FormError>{error}</FormError>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
+            <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
@@ -330,7 +330,7 @@ export function RotationPolicyDialog({
           </FormRow>
           <FormError>{error}</FormError>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
+            <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
@@ -406,7 +406,7 @@ export function DeleteSecretDialog({
         )}
         {conflictMessage && <FormError>{conflictMessage}</FormError>}
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={deleting}>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={deleting}>
             Cancel
           </Button>
           <Button
