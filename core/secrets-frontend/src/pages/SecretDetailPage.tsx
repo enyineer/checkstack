@@ -274,7 +274,11 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                 </Fact>
                 {owners.canReadTeams && (
                   <Fact label="Owner team">
-                    <ResourceOwnerBadge ownership={owners.getOwnership(name)} />
+                    {owners.getOwnership(name) ? (
+                      <ResourceOwnerBadge ownership={owners.getOwnership(name)} />
+                    ) : (
+                      <span className="text-muted-foreground">No owner team</span>
+                    )}
                   </Fact>
                 )}
                 <Fact label="Created">
@@ -293,9 +297,11 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                         rotateEveryDays: secret.rotateEveryDays,
                       })}
                     </span>
-                    <StatusPill status={rotation.status}>
-                      {rotation.label}
-                    </StatusPill>
+                    {secret.rotateEveryDays !== null && (
+                      <StatusPill status={rotation.status}>
+                        {rotation.label}
+                      </StatusPill>
+                    )}
                   </span>
                 </Fact>
                 {secret.nextRotationAt && (
