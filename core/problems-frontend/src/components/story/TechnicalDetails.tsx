@@ -87,7 +87,9 @@ export const TechnicalDetails: React.FC<{
             </dd>
             <dt className="text-muted-foreground">Kind</dt>
             <dd className="[overflow-wrap:anywhere]">
-              {problem.kindLabel} <IdText value={problem.kindId} kind="key" data-id-display="technical details: the stable kind key" />
+              {problem.kindLabel}{" "}
+              {/* id-display: technical details, the stable kind key quoted in bug reports */}
+              <IdText value={problem.kindId} />
             </dd>
             <dt className="text-muted-foreground">Recovery rule</dt>
             <dd>{recoveryLine}</dd>

@@ -36,6 +36,7 @@ import {
   type PlaywrightTestConfig,
 } from "@playwright/test";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describeIdLeaks, findIdLeaks, type IdLeak } from "./id-leak";
 import { shippedPluginIds } from "./plugin-ids";
 import {
@@ -221,7 +222,7 @@ export const test = baseTest.extend<{
       if (!idLeakGuard || testInfo.status !== testInfo.expectedStatus) return;
       const leaks: IdLeak[] = [];
       const pluginIds = shippedPluginIds({
-        root: path.join(import.meta.dir, "..", "..", ".."),
+        root: path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".."),
       });
       for (const page of context.pages()) {
         try {
