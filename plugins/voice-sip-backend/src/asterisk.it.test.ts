@@ -36,7 +36,7 @@ const compileCallFlow = (
 
 // Real Asterisk 24 (PJSIP) from docker-compose-it.yml. The dialed number picks
 // the scenario (test-fixtures/it/asterisk/extensions.conf):
-//   rcd* answer, record, press "1" after 1 s    ply* answer, record, hang up after 3 s
+//   rcd* answer, record, press "1" after 2 s    ply* answer, record, hang up after 3 s
 //   hld* answer and hold                        bsy* 486 Busy Here
 //   slp* ring forever                           alice = digest auth, bob = open, carol = SIP INFO DTMF
 //
@@ -161,7 +161,7 @@ describeItService("asterisk", "SIP provider against Asterisk", () => {
         maxDigits: 1,
       });
       expect(result).toEqual({ reason: "digits", digits: "1" });
-      // The key press cut the 6 s prompt short (Asterisk presses after ~1 s).
+      // The key press cut the 6 s prompt short (Asterisk presses after ~2 s).
       expect(Date.now() - startedAt).toBeLessThan(4000);
       expect(call.stats.dtmfPacketsReceived).toBeGreaterThan(0);
       expect(call.stats.packetsReceived).toBeGreaterThan(0);
