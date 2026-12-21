@@ -500,6 +500,21 @@ const KeypressConfigSchema: z.ZodObject<{ prompt: z.ZodRecord<z.ZodString, z.Zod
 const LISTEN_MODES: readonly ["keywords", "assistant"]
 ```
 
+### LanguageOption
+```ts
+interface LanguageOption { value: string; name: string; }
+```
+
+### LanguageTag
+```ts
+type LanguageTag = z.infer<typeof LanguageTagSchema>;
+```
+
+### LanguageTagSchema
+```ts
+const LanguageTagSchema: z.ZodString
+```
+
 ### ListFlowNodeTypesOutputSchema
 ```ts
 const ListFlowNodeTypesOutputSchema: z.ZodObject<{ nodeTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; pluginId: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodOptional<z.ZodString>; order: z.ZodOptional<z.ZodNumber>; ports: z.ZodArray<z.ZodDiscriminatedUni ...[len=1638 sha1=0f0f5e2fb32a]
@@ -855,6 +870,16 @@ const SpeechEnginePreferenceSchema: z.ZodObject<{ default: z.ZodNullable<z.ZodSt
 type SpeechKind = (typeof SPEECH_KINDS)[number];
 ```
 
+### SpeechLanguages
+```ts
+type SpeechLanguages = z.infer<typeof SpeechLanguagesSchema>;
+```
+
+### SpeechLanguagesSchema
+```ts
+const SpeechLanguagesSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"tags">; tags: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"many">; count: z.ZodOptional<z.ZodNumber>; tags: z.ZodDefault<z.ZodArray<z.ZodString>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"depends">; }, z.core.$strip>], "kind">
+```
+
 ### SpeechLibrary
 ```ts
 type SpeechLibrary = z.infer<typeof SpeechLibrarySchema>;
@@ -867,7 +892,7 @@ type SpeechLibraryEntryMeta = z.infer<typeof SpeechLibraryEntryMetaSchema>;
 
 ### SpeechLibraryEntryMetaSchema
 ```ts
-const SpeechLibraryEntryMetaSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb: z.ZodNumber; diskMb: z.ZodNumber; gpu: z.ZodEnum<{ required: "required"; none: "none"; recommended: "recommended"; }>; arches: z.ZodArray<z.ZodString>; }, z.core.$strip>; latency: z.ZodString; languages: z.ZodArray<z.ZodString>; cost: z.ZodString; privacy: z.ZodString; pros: z.ZodArray<z.ZodString>; cons: z.ZodArray<z.ZodString>; licenses: z.ZodArray<z.ZodObject<{ spdx: z.ZodString; scope: z.ZodString; url: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; installOnRequest: z.ZodBoolean; licenseNotice: z.ZodOptional<z.ZodString>; recommendedRank: z.ZodOptional<z.ZodNumber>; onlyWithProvider: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const SpeechLibraryEntryMetaSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb ...[len=1351 sha1=e680cbfebbd8]
 ```
 
 ### SpeechLibraryEntryStatus
@@ -877,7 +902,7 @@ type SpeechLibraryEntryStatus = z.infer<typeof SpeechLibraryEntryStatusSchema>;
 
 ### SpeechLibraryEntryStatusSchema
 ```ts
-const SpeechLibraryEntryStatusSchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOption ...[len=2934 sha1=f60f7d2b8745]
+const SpeechLibraryEntryStatusSchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOption ...[len=3821 sha1=46e5205f9070]
 ```
 
 ### SpeechLibraryFile
@@ -902,7 +927,7 @@ const SpeechLibraryPodSchema: z.ZodObject<{ label: z.ZodString; thisServer: z.Zo
 
 ### SpeechLibrarySchema
 ```ts
-const SpeechLibrarySchema: z.ZodObject<{ entries: z.ZodArray<z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommend ...[len=3509 sha1=2090a3673eba]
+const SpeechLibrarySchema: z.ZodObject<{ entries: z.ZodArray<z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommend ...[len=4396 sha1=9931d987833a]
 ```
 
 ### SpeechLibraryVariant
@@ -912,7 +937,7 @@ type SpeechLibraryVariant = z.infer<typeof SpeechLibraryVariantSchema>;
 
 ### SpeechLibraryVariantSchema
 ```ts
-const SpeechLibraryVariantSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodString; sizeBytes: z.ZodNumber; selected: z.ZodBoolean; recommended: z.ZodBoolean; }, z.core.$strip>
+const SpeechLibraryVariantSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodString; sizeBytes: z.ZodNumber; selected: z.ZodBoolean; recommended: z.ZodBoolean; languages: z.ZodDefault<z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"tags">; tags: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"many">; count: z.ZodOptional<z.ZodNumber>; tags: z.ZodDefault<z.ZodArray<z.ZodString>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"depends">; }, z.core.$strip>], "kind">>>; requires: z.ZodDefault<z.ZodArray<z.ZodString>>; notice: z.ZodDefault<z.ZodNullable<z.ZodString>>; licenseNotice: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### SpeechLibraryVoice
@@ -922,7 +947,7 @@ type SpeechLibraryVoice = z.infer<typeof SpeechLibraryVoiceSchema>;
 
 ### SpeechLibraryVoiceSchema
 ```ts
-const SpeechLibraryVoiceSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodString; selected: z.ZodBoolean; }, z.core.$strip>
+const SpeechLibraryVoiceSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodString; language: z.ZodDefault<z.ZodNullable<z.ZodString>>; selected: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### SpeechLicense
@@ -1037,12 +1062,17 @@ const ValidateFlowInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodAr
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=28710 sha1=4896bd554543]
+const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=29597 sha1=3d4c5870b1da]
 ```
 
 ### VoiceContract
 ```ts
 type VoiceContract = typeof voiceContract;
+```
+
+### VoiceGroup
+```ts
+interface VoiceGroup<V> { language: string | null; name: string; voices: V[]; }
 ```
 
 ### VoiceNodeTypeName
@@ -1093,6 +1123,16 @@ function addNode({ graph, node, }: { graph: FlowGraph; node: FlowNode; }): FlowG
 ### autoLayout
 ```ts
 function autoLayout({ graph, catalog, heights, }: { graph: FlowGraph; catalog: FlowNodeCatalog; heights?: Readonly<Record<string, number>>; }): FlowGraph
+```
+
+### baseLanguage
+```ts
+function baseLanguage({ tag }: { tag: string; }): string
+```
+
+### baseLanguageName
+```ts
+function baseLanguageName({ tag, uiLocale, }: { tag: string; uiLocale?: string; }): string
 ```
 
 ### builtInFlowNodeTypeInfos
@@ -1170,9 +1210,24 @@ function evaluateSpeechUninstall({ entries, entryId, activeProviderUsesPlatformS
 function extractVariables({ template }: { template: string; }): string[]
 ```
 
+### filterEntriesByLanguage
+```ts
+function filterEntriesByLanguage<T extends { meta: { languages: SpeechLanguages; }; voices: readonly { language?: string | null; }[]; }>({ entries, language, }: { entries: readonly T[]; language: string | undefined; }): T[]
+```
+
+### filterVoicesByLanguage
+```ts
+function filterVoicesByLanguage<V extends { language?: string | null; selected?: boolean; }>({ voices, language, }: { voices: readonly V[]; language: string | undefined; }): V[]
+```
+
 ### freePosition
 ```ts
 function freePosition({ graph, near, }: { graph: FlowGraph; near?: string; }): NodePosition
+```
+
+### groupVoicesByLanguage
+```ts
+function groupVoicesByLanguage<V extends { language?: string | null; }>({ voices, uiLocale, }: { voices: readonly V[]; uiLocale?: string; }): VoiceGroup<V>[]
 ```
 
 ### hasUnbalancedBraces
@@ -1208,6 +1263,31 @@ function isPermissiveLicense({ spdx }: { spdx: string; }): boolean
 ### isRestrictiveLicense
 ```ts
 function isRestrictiveLicense({ spdx }: { spdx: string; }): boolean
+```
+
+### languageName
+```ts
+function languageName({ tag, uiLocale, }: { tag: string; uiLocale?: string; }): string
+```
+
+### languageOptions
+```ts
+function languageOptions({ sources, uiLocale, }: { sources: readonly { languages: SpeechLanguages; voices?: readonly { language?: string | null; }[]; }[]; uiLocale?: string; }): LanguageOption[]
+```
+
+### languageTagsOf
+```ts
+function languageTagsOf({ languages, }: { languages: SpeechLanguages; }): string[]
+```
+
+### languagesMatch
+```ts
+function languagesMatch({ languages, language, }: { languages: SpeechLanguages; language: string; }): boolean
+```
+
+### languagesSummary
+```ts
+function languagesSummary({ languages, uiLocale, }: { languages: SpeechLanguages; uiLocale?: string; }): string
 ```
 
 ### matchSpeech
@@ -1320,6 +1400,11 @@ function validateCallFlow({ graph, catalog, configIssues, }: { graph: unknown; c
 function variantOf({ info, node, }: { info: FlowNodeTypeInfo; node: Readonly<Record<string, unknown>>; }): FlowNodeVariant | undefined
 ```
 
+### viewerLocale
+```ts
+function viewerLocale(): string
+```
+
 ### voiceAccess
 ```ts
 const voiceAccess: { callFlow: ResourceRules<{ readonly read: { readonly description: "View call flows"; }; readonly operate: { readonly description: "Place a test call to your own number"; }; readonly manage: { readonly description: "Create, edit and delete call flows"; }; }>; provider: AccessRule; }
@@ -1337,7 +1422,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=28697 sha1=c80876d58770]
+const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=29584 sha1=e760c4f22ee2]
 ```
 
 ### voiceProviderManageRule

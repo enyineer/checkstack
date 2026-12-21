@@ -267,7 +267,7 @@ type SpeechLibraryEntryMeta = z.infer<typeof SpeechLibraryEntryMetaSchema>;
 
 ### SpeechLibraryEntrySchema
 ```ts
-const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.Z ...[len=2420 sha1=d31f1aa58250]
+const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.Z ...[len=3325 sha1=b7266789760f]
 ```
 
 ### SpeechLibraryExtensionPoint
@@ -282,7 +282,7 @@ interface SpeechLibraryRegisterArgs { entry: SpeechLibraryEntry; engineProblem?:
 
 ### SpeechLibraryRegistration
 ```ts
-interface SpeechLibraryRegistration { localFiles(): Promise<Record<string, string> | undefined>; localProgram(): Promise<SpeechProgram | undefined>; connection(): Promise<SpeechConnection | undefined>; }
+interface SpeechLibraryRegistration { localFiles(): Promise<Record<string, string> | undefined>; localProgram(): Promise<SpeechProgram | undefined>; localProgramOf(args: { entryId: string; }): Promise<SpeechProgram | undefined>; connection(): Promise<SpeechConnection | undefined>; }
 ```
 
 ### SpeechPlatform
@@ -332,7 +332,7 @@ type SpeechVariant = z.infer<typeof SpeechVariantSchema>;
 
 ### SpeechVariantSchema
 ```ts
-const SpeechVariantSchema: z.ZodObject<{ artifactId: z.ZodString; label: z.ZodCustom<Text, Text>; description: z.ZodCustom<Text, Text>; minCpuCores: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const SpeechVariantSchema: z.ZodObject<{ artifactId: z.ZodString; label: z.ZodCustom<Text, Text>; description: z.ZodCustom<Text, Text>; minCpuCores: z.ZodDefault<z.ZodNumber>; alsoArtifactIds: z.ZodOptional<z.ZodArray<z.ZodString>>; requiresEntries: z.ZodOptional<z.ZodArray<z.ZodString>>; languages: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"tags">; tags: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"many">; count: z.ZodOptional<z.ZodNumber>; tags: z.ZodDefault<z.ZodArray<z.ZodString>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"depends">; }, z.core.$strip>], "kind">>; notice: z.ZodOptional<z.ZodCustom<Text, Text>>; }, z.core.$strip>
 ```
 
 ### SpeechVoice
@@ -342,7 +342,7 @@ type SpeechVoice = z.infer<typeof SpeechVoiceSchema>;
 
 ### SpeechVoiceSchema
 ```ts
-const SpeechVoiceSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodCustom<Text, Text>; description: z.ZodCustom<Text, Text>; }, z.core.$strip>
+const SpeechVoiceSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodCustom<Text, Text>; description: z.ZodCustom<Text, Text>; language: z.ZodOptional<z.ZodString>; artifactId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### SynthesizeArgs
