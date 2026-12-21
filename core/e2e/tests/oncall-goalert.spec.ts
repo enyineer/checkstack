@@ -124,11 +124,12 @@ async function gql<T>({
 }
 
 /**
- * Waits until GoAlert's engine has initialised a new rotation: the shift in
- * progress is present AND names the rotation's active user, on several
- * consecutive reads. Right after creation GoAlert's answer is missing the shift
- * in progress or names a different person; "some shift exists" is not enough,
- * and Checkstack caches whatever it reads first for a minute.
+ * Waits until GoAlert's engine has initialised a new rotation: a REAL shift in
+ * progress (it has begun and has not ended) names the rotation's active user,
+ * on several consecutive reads. Right after creation GoAlert answers with a
+ * zero-length shift at the end of the window that already names the active
+ * user, so "the first shift names the active user" is true while the engine
+ * has computed nothing; only a shift that spans "now" proves it is ready.
  */
 async function waitForRotationToSettle({
   token,
@@ -146,12 +147,14 @@ async function waitForRotationToSettle({
       async () => {
         const now = new Date();
         const data = await gql<{
-          schedule: { shifts: Array<{ user: { id: string } }> };
+          schedule: {
+            shifts: Array<{ start: string; end: string; user: { id: string } }>;
+          };
           rotation: { activeUserIndex: number; users: Array<{ id: string }> };
         }>({
           token,
           query: `query($s:ID!,$r:ID!,$from:ISOTimestamp!,$to:ISOTimestamp!){
-            schedule(id:$s){ shifts(start:$from,end:$to){ user{ id } } }
+            schedule(id:$s){ shifts(start:$from,end:$to){ start end user{ id } } }
             rotation(id:$r){ activeUserIndex users{ id } }
           }`,
           variables: {
@@ -162,7 +165,10 @@ async function waitForRotationToSettle({
           },
         });
         const active = data.rotation.users[data.rotation.activeUserIndex]?.id;
-        const inProgress = data.schedule.shifts[0];
+        const inProgress = data.schedule.shifts.find(
+          (shift) =>
+            new Date(shift.start) <= now && new Date(shift.end) > now,
+        );
         agreeing =
           active !== undefined && inProgress?.user.id === active
             ? agreeing + 1
