@@ -17,6 +17,7 @@ import {
   type RecordImportantEventInput,
 } from "@checkstack/logstream-common";
 import type { ImportantEventRecorder } from "./events/recorder";
+import { logSpikeProblemStory } from "./problem-story";
 
 type Key = ProblemKeyOf<typeof logErrorSpikeProblem>;
 type Evidence = ProblemEvidenceOf<typeof logErrorSpikeProblem>;
@@ -37,9 +38,12 @@ const SpikeDetailSchema = z.object({
 export function logSpikeProblemReport({
   event,
   stream,
+  linkedSystemIds,
 }: {
   event: Pick<ImportantEvent, "streamId" | "type" | "detail" | "ts">;
   stream: { name: string; environmentId: string | null };
+  /** The systems the stream is linked to (named as places to look). */
+  linkedSystemIds: readonly string[];
 }): ProblemReportInput<Key, Evidence> | null {
   if (event.type !== "spike") return null;
   const detail = SpikeDetailSchema.safeParse(event.detail);
@@ -54,6 +58,14 @@ export function logSpikeProblemReport({
       `Log stream **${stream.name}** logged ${errorFatalCount} error lines in one minute ` +
       `(usual bar: ${threshold}).`,
     evidence: { streamName: stream.name, ...detail.data },
+    story: logSpikeProblemStory({
+      streamId: event.streamId,
+      streamName: stream.name,
+      errorFatalCount,
+      threshold,
+      trailingAvgPerMinute: detail.data.trailingAvgPerMinute,
+      linkedSystemIds,
+    }),
     observedAt: event.ts,
     sourceEventId: `${event.streamId}:${detail.data.minuteStart}`,
   };
