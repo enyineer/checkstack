@@ -15,6 +15,8 @@ import { z } from "zod";
 export interface AiTool<TInput = unknown, TOutput = unknown, TPrincipal = unknown> {
   /** Auto-qualified by plugin id on registration, e.g. "automation.propose". */
   name: string;
+  /** REQUIRED short, sentence-case human name ("List systems"); never derived from `name`. */
+  title: Text;
   /** Model-facing description (becomes the OpenAI / MCP tool description). */
   description: string;
   /** zod input; serialized to JSON Schema via toJsonSchema() for both transports. */
@@ -49,7 +51,7 @@ The conversation's permission mode is stated once, by the system prompt's permis
 
 ## Path 1: hand-authored composite tools
 
-Register a purpose-built tool through `aiToolExtensionPoint.register` when the model needs a coarser or curated surface than raw CRUD. An unqualified name is qualified with the registering plugin id; a dotted name must already start with your plugin id, otherwise registration throws (a plugin cannot publish a tool inside another plugin's namespace). Two plugins claiming one tool name also throw, naming both. A tool may carry a `title`, `category` and `icon` (all `Text`) for the approval and picker UI, and `callAssistant: true` to opt a read tool in to phone calls (see below).
+Register a purpose-built tool through `aiToolExtensionPoint.register` when the model needs a coarser or curated surface than raw CRUD. An unqualified name is qualified with the registering plugin id; a dotted name must already start with your plugin id, otherwise registration throws (a plugin cannot publish a tool inside another plugin's namespace). Two plugins claiming one tool name also throw, naming both. Every tool MUST carry a `title` (a `Text`, the plugin-written human name shown in the chat status line, approval cards and pickers; it is never derived from the id) and may carry a `category` and `icon` for the approval and picker UI, and `callAssistant: true` to opt a read tool in to phone calls (see below).
 
 ```ts
 import { aiToolExtensionPoint } from "@checkstack/ai-backend-api";
@@ -59,6 +61,7 @@ import { z } from "zod";
 env.getExtensionPoint(aiToolExtensionPoint).register({
   tool: {
     name: "incident.summarize",
+    title: "Summarize incidents",
     description: "Summarize open incidents for a system.",
     effect: "read",
     input: z.object({ systemId: z.string() }),
@@ -83,13 +86,14 @@ listIncidents: proc({
   userType: "authenticated",
   access: [incidentAccess.incident.read],
   ai: {
+    title: "List incidents",
     effect: "read",
     description: "List incidents with optional status/system filters. Read-only.",
   },
 }),
 ```
 
-Four variants exist: a read tool `{ effect: "read", description, name?, transports?, core?, projectResult? }`, a mutation tool `{ effect: "mutate" | "destructive", description, preview?, ... }`, `{ exclude: "reason" }` and `{ handTool: <AiToolRef> }`. A mutation tool is GENERATED: its dry run validates the input against the procedure schema (all issues at once), renders the `preview` summary and diff (or the first sentence of `description`), and its `execute` calls the procedure as the user with the same access rules. A dangling `handTool`, an invalid block or a name clash with a hand-authored tool is reported at startup and logged as an error. Hand-written tools stay only for cross-procedure workflows (`healthcheck.propose`, `automation.propose`, `dashboards.propose`) and tools with no procedure behind them.
+Four variants exist: a read tool `{ title, effect: "read", description, name?, transports?, core?, projectResult? }`, a mutation tool `{ title, effect: "mutate" | "destructive", description, preview?, ... }`, `{ exclude: "reason" }` and `{ handTool: <AiToolRef> }`. A mutation tool is GENERATED: its dry run validates the input against the procedure schema (all issues at once), renders the `preview` summary and diff (or the first sentence of `description`), and its `execute` calls the procedure as the user with the same access rules. A dangling `handTool`, an invalid block or a name clash with a hand-authored tool is reported at startup and logged as an error. Hand-written tools stay only for cross-procedure workflows (`healthcheck.propose`, `automation.propose`, `dashboards.propose`) and tools with no procedure behind them.
 
 ### Tool names and aliases
 

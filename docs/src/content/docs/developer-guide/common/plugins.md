@@ -593,6 +593,7 @@ export const incidentContract = {
     userType: "public",
     access: [incidentAccess.incident.read],
     ai: {
+      title: "List incidents", // REQUIRED human name, never derived from the tool id
       effect: "read", // "read" | "mutate" | "destructive", never inferred
       name: "incident.list", // optional, default `<pluginId>.<procedureKey>`
       description:
@@ -615,8 +616,8 @@ The variants of `ai` are:
 
 | Variant | Meaning |
 |---------|---------|
-| `{ effect: "read", description, name?, transports?, core?, projectResult? }` | Expose as a read tool. `description` may reference other tools with `{{tool:<name>}}` placeholders, resolved at registration (`resolveAiToolPlaceholders` in `@checkstack/common`). |
-| `{ effect: "mutate" \| "destructive", description, preview?, ... }` | Expose as a GENERATED mutation tool: its dry run validates the call against the procedure's input schema (every issue at once) and returns a readable confirm card, then the call runs as the user with the procedure's own access rules. `preview` shapes the card (below). |
+| `{ title, effect: "read", description, name?, transports?, core?, projectResult? }` | Expose as a read tool. `description` may reference other tools with `{{tool:<name>}}` placeholders, resolved at registration (`resolveAiToolPlaceholders` in `@checkstack/common`). |
+| `{ title, effect: "mutate" \| "destructive", description, preview?, ... }` | Expose as a GENERATED mutation tool: its dry run validates the call against the procedure's input schema (every issue at once) and returns a readable confirm card, then the call runs as the user with the procedure's own access rules. `preview` shapes the card (below). |
 | `{ exclude: "<specific reason>" }` | Deliberately not a tool: credential material, binary or streaming plumbing, or the AI mechanism itself. |
 | `{ handTool: <ref> }` | A hand-authored tool covers this procedure (a cross-procedure workflow such as `healthcheck.propose`). `<ref>` is a typed `AiToolRef` made with `defineAiToolRef` in the owning `*-common` package; the backend names the same ref when it registers the tool, so a rename cannot drift. |
 
@@ -632,6 +633,7 @@ updateSystem: proc({
   access: [catalogAccess.system.manage],
   instanceAccess: { by: "id", param: "id" },
   ai: {
+    title: "Update system",
     effect: "mutate",
     description: "Rename or re-describe a system. Find the id with {{tool:catalog.listSystems}}.",
     preview: {

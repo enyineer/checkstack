@@ -30,6 +30,17 @@ decideToolDisposition({ effect, mode });
 // -> "auto-run" | "auto-apply" | "propose"
 ```
 
+## Tool names in the chat
+
+Each tool call in a turn shows as a status line, and a proposal shows as a confirm or applied card. They carry the tool's own `title` ("List systems", "Search documentation"), which the plugin that defines the tool writes and which is required on every tool. The chat never guesses a name from the tool id. The frontend collects the tool names of the conversation it renders (a live turn or a stored one) and resolves them with the `getToolTitles` read:
+
+```ts
+const { titles } = await aiClient.getToolTitles({ names: ["catalog_listSystems"] });
+// { titles: { catalog_listSystems: "List systems" } }
+```
+
+A name the registry no longer knows (a tool that was removed since an old conversation was stored) is absent from `titles` and shows as "Unknown tool". The raw id is never the label; it stays in the line's tooltip for operators.
+
 The same per-principal rate-limit budget that protects MCP is enforced before every tool call in the loop. See [Propose and apply](/checkstack/developer-guide/ai/propose-apply/) for the budget and the confirm-card token lifecycle.
 
 ## The turn always ends with an answer

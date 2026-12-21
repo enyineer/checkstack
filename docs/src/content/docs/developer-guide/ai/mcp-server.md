@@ -10,7 +10,7 @@ Checkstack exposes a Model Context Protocol (MCP) server so external tooling can
 The endpoint is a stateless JSON-RPC 2.0 handler over HTTP POST. It implements:
 
 - `initialize` requires a valid bearer token like every other method, negotiates the protocol version (a supported `protocolVersion` is echoed back, otherwise the server answers with `2025-06-18`), and returns `instructions` plus the `tools`, `prompts` and `resources` capabilities. No `Mcp-Session-Id` header is sent.
-- `tools/list` returns the tools of the requested [toolset](#toolsets), with cursor pagination (`nextCursor`). Each descriptor carries `name`, a humanized `title`, `description`, `inputSchema` and `annotations`. The input JSON schema is produced from the tool's zod schema (`toInputJsonSchema`, in zod's input mode so defaulted fields are not `required`), never hand-written. No `outputSchema` is advertised: the model never needs it, it was the largest part of the listing, and it would oblige every call to carry `structuredContent` (see below).
+- `tools/list` returns the tools of the requested [toolset](#toolsets), with cursor pagination (`nextCursor`). Each descriptor carries `name`, the plugin-written `title` (required on every tool, never derived from the name), `description`, `inputSchema` and `annotations`. The input JSON schema is produced from the tool's zod schema (`toInputJsonSchema`, in zod's input mode so defaulted fields are not `required`), never hand-written. No `outputSchema` is advertised: the model never needs it, it was the largest part of the listing, and it would oblige every call to carry `structuredContent` (see below).
 - `tools/call` runs any listed tool and returns ONE text content block: the result as compact JSON, wrapped as an untrusted-data block and bounded by the per-result size clamp (a trimmed result carries a `_truncated` hint telling the model to narrow or paginate). No `structuredContent` is sent. Clients such as Claude Code show `structuredContent` to the model instead of the text block, so sending the full output there bypassed both the clamp and the untrusted-data wrapper. Invalid arguments come back as `isError: true` with the zod issues, so the model can correct itself.
 - `prompts/list` and `prompts/get` expose AI skills (see below). `resources/list` and `resources/read` expose the docs pages (see below). `ping` and `notifications/*` are answered too.
 
@@ -67,7 +67,7 @@ Every tool carries `annotations` so clients can ask for the right approval:
 
 ```json
 {
-  "title": "Incident resolve",
+  "title": "Resolve incident",
   "readOnlyHint": false,
   "destructiveHint": false,
   "openWorldHint": false
@@ -183,7 +183,7 @@ Better Auth's `/oauth2/delete-consent` only deletes the consent row: issued acce
 
 ```ts
 // core/auth-common: self-service, always scoped to the caller
-listMySessions: proc({ userType: "user", access: [], ai: { effect: "read", description: "..." } })
+listMySessions: proc({ userType: "user", access: [], ai: { title: "List my sessions", effect: "read", description: "..." } })
 revokeMySession: proc({ ... }).input(z.object({
   kind: z.enum(["browser", "oauth-client"]),
   id: z.string(), // session id or OAuth client_id

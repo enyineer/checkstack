@@ -19,8 +19,15 @@ export const findabilitySettings = defineSettings({
   access: navigationAccess.findability,
   names: { get: "getFindabilitySettings", update: "setFindabilitySettings" },
   ai: {
-    get: "Get the findability telemetry settings.",
-    update: "Turn findability telemetry on or off. Only the fields you pass change.",
+    // Each tool needs a REQUIRED human title and a description for agents.
+    get: {
+      title: "Get findability settings",
+      description: "Get the findability telemetry settings.",
+    },
+    update: {
+      title: "Update findability settings",
+      description: "Turn findability telemetry on or off. Only the fields you pass change.",
+    },
   },
 });
 ```

@@ -23,6 +23,8 @@ Rule R6: every plugin-defined id carries a REQUIRED human name in its interface;
 | CallConversationEngine.displayName | core/voice-backend-api/src/index.ts:455 | `displayName?` -> `displayName` | see commits 744ee7ca9, 04f2de990 |
 | DashboardSectionMetadata.title | core/frontend-api/src/slots.ts:209 | `title?` -> `title` | see commits 744ee7ca9, 04f2de990 |
 | HomeSectionMetadata.title | core/frontend-api/src/slots.ts:231 | `title?` -> `title` | see commits 744ee7ca9, 04f2de990 |
+| AiTool.title / AiToolDescriptor.title / `ai.title` on every contract procedure (AiExposedToolBase) | core/ai-common/src/tool.ts, core/common/src/types.ts | `title?` -> `title`; `humanizeToolName` and the chat `KNOWN_LABELS` / `ACTION_VERBS` id-to-label tables deleted | 671 tools titled (638 projected from contracts, 33 hand-authored) |
+| defineSettings `ai: { get, update }` | core/common/src/define-settings.ts | `string` -> `{ title, description }` | the 10 settings definitions that emit tools |
 
 ## Plugin titles
 
@@ -44,9 +46,8 @@ All registries extending `RegistryDefinition` (`label: Text`, core/common/src/re
 - `NotificationStrategy` `displayName?` on per-user contact fields: these are people's display names, not definitions.
 - `NotificationMessageFormat`: a format key, not a registered definition.
 - `resourceLabelPlural?` on access rules: derived from the required `resourceLabel` (label plus "s") when absent; set only for an irregular plural.
-- Automation outcome `noun?`: defaults to "system"; it is wording for a sentence, not a name that could be replaced by an id.
-- AI tool `title?` (MCP and model facing): the tool NAME is a wire identifier a model calls; when no title is declared the descriptor humanizes the name (`humanizeToolName`). It is never shown in the product UI.
-- `SystemTabSectionMetadata.title?`: an optional heading above a section, not the name of a definition.
+- Automation outcome `noun?`: re-checked, stays optional. It is sentence wording ("incident" in "when an incident opens"), defaults to the real word "system" and is never shown in place of an id. (A separate pre-existing gap outside this rule: `core/automation-backend/src/outcomes/target-resolver.ts` words an unknown plugin-contributed target dimension by its dimension id in an error message.)
+- `SystemTabSectionMetadata.title?`: re-checked, stays optional. It is an optional heading above a section body, not the name of an id: a section without one renders with no heading and no `aria-label`, and nothing falls back to the section's extension id.
 - The synthetic `AccessRule` that `procedure-gate` builds for a bare `{ resource }` gate carries `resourceLabel: resource`; it is never rendered (it only feeds the gate check).
 - `ProblemSummary.headline` and `ProblemSummary.trend` are optional-nullable on the wire: older payloads and kinds that send no story have none.
 - `EnvelopeCollectorInfo.instanceNoun?`: absent only for a stored entry whose collector is no longer installed (no definition to ask); counts then say "items". The definition field itself (`CollectorStrategy.instanceNoun`) is required.
@@ -62,6 +63,8 @@ All registries extending `RegistryDefinition` (`label: Text`, core/common/src/re
 - `scripts/display-name-required.test.ts`: every plugin-metadata declares a title, and every registration captured by the recording harness has a non-empty name that is not its id (fails when blanked, proven on `healthcheck-smtp` and on a missing plugin title).
 - `scripts/eslint-rules/no-raw-id-display.mjs` (`definitionIdLabel`, `splitDefinitionId`, `idFallback`).
 - `core/test-utils-frontend`: `assertNoDefinitionIdLeak` (inside `renderProblemEvidence`) and the Playwright scanner's `<pluginId>.<slug>` pattern (`definitionIdPattern`).
+- `scripts/check-ai-surface.ts` (`checkToolTitles`) and `scripts/display-name-required.test.ts`: every registered AI tool, hand-authored and projected, has a non-empty title that is not its id or the id read as words, reads as prose, and is unique (the real tool set is enumerated with `buildRealToolSet`).
+- `core/ai-frontend/src/lib/tool-title.test.ts`: the chat labels a tool with its title, an unknown tool as "Unknown tool" (never the id).
 - `core/scripts/src/templates-names.test.ts`: scaffolded plugins ship with names.
 
 ## Grouping

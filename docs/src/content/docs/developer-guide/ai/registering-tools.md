@@ -26,6 +26,9 @@ function buildMyAiTools(): RegisteredAiTool[] {
   return [
     {
       name: "my.doThing", // already qualified -> kept as-is
+      // REQUIRED human name, written by your plugin and shown in the chat status
+      // line, the approval card and tool pickers. Never derived from `name`.
+      title: "Do the thing",
       description: "Do the thing. Requires confirmation before it takes effect.",
       effect: "mutate", // "read" | "mutate" | "destructive"
       input: MyDoThingInputSchema,
@@ -68,6 +71,7 @@ export const myContract = {
     userType: "authenticated",
     access: [myAccess.thing.read],
     ai: {
+      title: "List things", // REQUIRED human name of the tool
       effect: "read",
       description:
         "List things with their status. Use {{tool:catalog.listSystems}} first to resolve a system name to its id.",
@@ -75,6 +79,8 @@ export const myContract = {
   }).output(ThingListSchema),
 };
 ```
+
+Every tool carries a REQUIRED `title`: a short, sentence-case human name ("List things", "Search documentation"). The plugin that owns the tool writes it; the platform never derives a name from the tool id, so a tool without a title does not typecheck and `bun run check:ai-surface` rejects an empty title, a title that is just the id, and a title another tool already uses. The chat status line, the approval and applied cards, and the MCP `title` all show it. A tool the registry no longer knows (an old stored conversation) is shown as "Unknown tool", never as its id.
 
 The tool name defaults to `<pluginId>.<procedureKey>` (provider-safe form: `.` becomes `_`). `{{tool:<name>}}` placeholders in descriptions are resolved to the real provider-safe names; an unresolvable placeholder throws in a test-covered validation and is logged at startup.
 
@@ -84,6 +90,7 @@ A read procedure built for the UI often returns more than the model needs (opaqu
 
 ```ts
 ai: {
+  title: "List things",
   effect: "read",
   description: "List things. Read-only.",
   // Drop fields the model doesn't need before they enter its context window.
@@ -100,6 +107,7 @@ A create that mints a credential (an application secret, a satellite token, a so
 ```ts
 createApplication: proc({
   ai: {
+    title: "Create application",
     effect: "mutate",
     description: "Create an application. The secret is redacted; the operator reveals it in the admin UI.",
     projectResult: (out) => ({ ...(out as object), secret: "[redacted]" }),
