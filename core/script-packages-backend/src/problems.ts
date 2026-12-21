@@ -2,16 +2,19 @@ import type {
   ProblemKindHandle,
   ProblemNotifyContext,
 } from "@checkstack/problems-backend-api";
+import { toStoredText } from "@checkstack/common";
 import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  type ProblemStoryInput,
 } from "@checkstack/problems-common";
 import {
   AUDIT_NOTIFY_THRESHOLD,
   createScriptPackageSubject,
   SCRIPT_PACKAGES_TREE_SCOPE,
   scriptPackageAdvisoryCollapseKey,
+  scriptPackageProblemMessages,
   scriptPackagesTarget,
   scriptPackageVulnerabilityAlertType,
   vulnerabilityProblemSeverity,
@@ -26,6 +29,88 @@ type Evidence = ProblemEvidenceOf<typeof scriptPackageVulnerabilityProblem>;
 /** Identity of one advisory: `<package> <advisoryId>`. */
 export function advisoryKey(advisory: { packageName: string; advisoryId: string }): string {
   return `${advisory.packageName} ${advisory.advisoryId}`;
+}
+
+const MAX_ADVISORY_TITLE = 140;
+
+/** Stable ids of the story: the group is fixed, the item is the advisory. */
+export const VULNERABILITY_STORY_GROUP_ID = "advisory";
+
+/**
+ * The plain-language story of one advisory in one package: the package and its
+ * severity in the headline, one finding (the advisory) with human facts, and
+ * links to the package and the script-packages settings.
+ */
+export function buildVulnerabilityStory({
+  advisory,
+  installedVersion,
+  condition,
+}: {
+  advisory: AuditAdvisory;
+  installedVersion: string | null;
+  condition: "bad" | "clear";
+}): ProblemStoryInput {
+  const m = scriptPackageProblemMessages;
+  const failing = condition === "bad";
+  const name = advisory.packageName;
+  const title =
+    advisory.title.length > MAX_ADVISORY_TITLE
+      ? `${advisory.title.slice(0, MAX_ADVISORY_TITLE - 1)}...`
+      : advisory.title;
+  const params = { package: `'${name}'`, severity: advisory.severity, advisory: title };
+  const headlineRef = failing
+    ? title === ""
+      ? m.headlineNoTitle
+      : m.headline
+    : title === ""
+      ? m.headlineResolvedNoTitle
+      : m.headlineResolved;
+  const link = (role: "subject" | "primary", ref: typeof m.linkPackage) => ({
+    namespace: "script-packages",
+    kindId: "package",
+    label: toStoredText({ ref, params: { package: name } }),
+    resourceType: "script-packages.package",
+    resourceId: name,
+    role,
+  });
+  return {
+    headline: toStoredText({ ref: headlineRef, params }),
+    findings: [
+      {
+        id: VULNERABILITY_STORY_GROUP_ID,
+        symptom: toStoredText({ ref: failing ? m.symptom : m.symptomResolved }),
+        items: [
+          {
+            id: advisory.advisoryId,
+            label: toStoredText({ ref: m.itemAdvisory, params: { package: name } }),
+            context: toStoredText({ ref: m.context }),
+            state: failing ? "failing" : "ok",
+            facts: [
+              ...(title === ""
+                ? []
+                : [{ field: toStoredText({ ref: m.factAdvisory }), value: title }]),
+              { field: toStoredText({ ref: m.factSeverity }), value: advisory.severity },
+              ...(installedVersion
+                ? [{ field: toStoredText({ ref: m.factInstalledVersion }), value: installedVersion }]
+                : []),
+              ...(advisory.vulnerableVersions === ""
+                ? []
+                : [
+                    {
+                      field: toStoredText({ ref: m.factAffectedVersions }),
+                      value: advisory.vulnerableVersions,
+                    },
+                  ]),
+              ...(advisory.cvssScore === null
+                ? []
+                : [{ field: toStoredText({ ref: m.factScore }), value: String(advisory.cvssScore) }]),
+            ],
+          },
+        ],
+      },
+    ],
+    links: [link("subject", m.linkPackage), link("primary", m.linkOpenPackages)],
+  };
 }
 
 /** What one audit pass reported. */
@@ -89,6 +174,7 @@ export async function reportVulnerabilityProblems({
           vulnerableVersions: advisory.vulnerableVersions,
           cvssScore: advisory.cvssScore,
         },
+        story: buildVulnerabilityStory({ advisory, installedVersion, condition }),
         observedAt,
       });
     } catch (error) {
