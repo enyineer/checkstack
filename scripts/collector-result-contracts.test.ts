@@ -218,6 +218,21 @@ describe("collector result contracts", () => {
         }
       });
 
+      it("gives every assertable field a failure phrase that reads after an item's name", () => {
+        for (const field of dto.assertable) {
+          const phrase = field.symptom;
+          // Predicate, lower-case, no trailing period: "<item> stopped receiving samples".
+          expect(phrase.trim()).toBe(phrase);
+          expect(phrase.length).toBeGreaterThan(5);
+          expect(phrase.endsWith(".")).toBe(false);
+          const first = phrase.charAt(0);
+          expect(first).toBe(first.toLowerCase());
+          // Never just the label again, and never a raw field key.
+          expect(phrase.toLowerCase()).not.toBe(field.label.toLowerCase());
+          expect(phrase).not.toBe(field.field);
+        }
+      });
+
       it("has default rules the validator accepts", () => {
         expect(
           validateAssertionSet({ set: dto.defaults, assertable: dto.assertable }),

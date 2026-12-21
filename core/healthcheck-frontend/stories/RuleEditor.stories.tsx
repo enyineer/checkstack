@@ -22,10 +22,10 @@ export default meta;
 type Story = StoryObj;
 
 const assertable: AssertableFieldDto[] = [
-  { field: "statusCode", label: "Status code", kind: "number" },
-  { field: "responseTimeMs", label: "Response time", kind: "duration", unit: "ms" },
-  { field: "body", label: "Response body", kind: "json" },
-  { field: "contentType", label: "Content type", kind: "string" },
+  { field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" },
+  { field: "responseTimeMs", label: "Response time", symptom: "had an unexpected value", kind: "duration", unit: "ms" },
+  { field: "body", label: "Response body", symptom: "had an unexpected value", kind: "json" },
+  { field: "contentType", label: "Content type", symptom: "had an unexpected value", kind: "string" },
 ];
 
 const defaults: AssertionItemInput[] = [

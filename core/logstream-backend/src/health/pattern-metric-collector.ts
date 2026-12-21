@@ -214,11 +214,11 @@ export type PatternMetricAggregatedResult = InferAggregatedResult<
 export const patternMetricResultContract = defineCollectorResult({
   schema: patternMetricResultSchema,
   assertable: {
-    avgValue: { label: "Average value", kind: "number" },
-    minValue: { label: "Minimum value", kind: "number" },
-    maxValue: { label: "Maximum value", kind: "number" },
-    sampleCount: { label: "Sample count", kind: "number" },
-    pattern: { label: "Pattern", kind: "string" },
+    avgValue: { label: "Average value", symptom: "had an unexpected average value", kind: "number" },
+    minValue: { label: "Minimum value", symptom: "had an unexpected minimum value", kind: "number" },
+    maxValue: { label: "Maximum value", symptom: "had an unexpected maximum value", kind: "number" },
+    sampleCount: { label: "Sample count", symptom: "had an unexpected number of samples", kind: "number" },
+    pattern: { label: "Pattern", symptom: "had an unexpected pattern", kind: "string" },
   },
 });
 

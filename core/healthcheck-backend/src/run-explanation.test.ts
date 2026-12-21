@@ -27,7 +27,7 @@ const http = {
   result: new Versioned({ version: 1, schema: resultSchema }),
   resultContract: defineCollectorResult({
     schema: resultSchema,
-    assertable: { statusCode: { label: "Status code", kind: "number" } },
+    assertable: { statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" } },
   }),
   describeInstance: ({ config }: { config: z.infer<typeof configSchema> | undefined }) => {
     const url = urlForInstanceName({ url: config?.url });
@@ -170,7 +170,7 @@ const pattern = {
   result: new Versioned({ version: 1, schema: patternResultSchema }),
   resultContract: defineCollectorResult({
     schema: patternResultSchema,
-    assertable: { occurrenceCount: { label: "Occurrences", kind: "number" } },
+    assertable: { occurrenceCount: { label: "Occurrences", symptom: "had an unexpected value", kind: "number" } },
   }),
   describeInstance: ({
     result,

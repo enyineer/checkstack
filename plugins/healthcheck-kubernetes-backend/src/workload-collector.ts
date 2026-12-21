@@ -139,14 +139,15 @@ export type WorkloadAggregatedResult = InferAggregatedResult<
 export const workloadResultContract = defineCollectorResult({
   schema: workloadResultSchema,
   assertable: {
-    found: { label: "Exists", kind: "boolean" },
-    desiredReplicas: { label: "Desired replicas", kind: "number" },
-    readyReplicas: { label: "Ready replicas", kind: "number" },
-    availableReplicas: { label: "Available replicas", kind: "number" },
-    updatedReplicas: { label: "Updated replicas", kind: "number" },
-    rolloutComplete: { label: "Rollout complete", kind: "boolean" },
+    found: { label: "Exists", symptom: "was not found", kind: "boolean" },
+    desiredReplicas: { label: "Desired replicas", symptom: "has an unexpected replica target", kind: "number" },
+    readyReplicas: { label: "Ready replicas", symptom: "has too few ready replicas", kind: "number" },
+    availableReplicas: { label: "Available replicas", symptom: "has too few available replicas", kind: "number" },
+    updatedReplicas: { label: "Updated replicas", symptom: "has too few updated replicas", kind: "number" },
+    rolloutComplete: { label: "Rollout complete", symptom: "has an unfinished rollout", kind: "boolean" },
     rolloutStatus: {
       label: "Rollout status",
+      symptom: "has an unhealthy rollout",
       kind: "enum",
       options: ["complete", "progressing", "stalled", "paused", "missing"],
     },

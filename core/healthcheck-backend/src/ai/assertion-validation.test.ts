@@ -11,9 +11,9 @@ const contract = defineCollectorResult({
     body: z.string().optional(),
   }),
   assertable: {
-    statusCode: { label: "Status code", kind: "number" },
-    statusText: { label: "Status text", kind: "string" },
-    body: { label: "Response body", kind: "json" },
+    statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" },
+    statusText: { label: "Status text", symptom: "had an unexpected value", kind: "string" },
+    body: { label: "Response body", symptom: "had an unexpected value", kind: "json" },
   },
 }).toDto();
 

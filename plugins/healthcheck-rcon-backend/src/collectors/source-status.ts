@@ -107,12 +107,12 @@ export type SourceStatusAggregatedResult = InferAggregatedResult<
 export const sourceStatusResultContract = defineCollectorResult({
   schema: sourceStatusResultSchema,
   assertable: {
-    hostname: { label: "Hostname", kind: "string" },
-    version: { label: "Version", kind: "string" },
-    map: { label: "Map", kind: "string" },
-    humanPlayers: { label: "Human players", kind: "number" },
-    botPlayers: { label: "Bot players", kind: "number" },
-    maxPlayers: { label: "Max players", kind: "number" },
+    hostname: { label: "Hostname", symptom: "has an unexpected hostname", kind: "string" },
+    version: { label: "Version", symptom: "runs an unexpected version", kind: "string" },
+    map: { label: "Map", symptom: "runs an unexpected map", kind: "string" },
+    humanPlayers: { label: "Human players", symptom: "has an unexpected number of human players", kind: "number" },
+    botPlayers: { label: "Bot players", symptom: "has an unexpected number of bots", kind: "number" },
+    maxPlayers: { label: "Max players", symptom: "has an unexpected player limit", kind: "number" },
   },
 });
 

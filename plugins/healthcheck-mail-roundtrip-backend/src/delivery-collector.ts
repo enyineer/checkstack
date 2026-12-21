@@ -145,13 +145,13 @@ export type DeliveryAggregatedResult = InferAggregatedResult<typeof deliveryAggr
 export const deliveryResultContract = defineCollectorResult({
   schema: deliveryResultSchema,
   assertable: {
-    delivered: { label: "Delivered", kind: "boolean" },
-    accepted: { label: "Accepted for delivery", kind: "boolean" },
-    smtpCode: { label: "Sending server code", kind: "number" },
-    smtpMessage: { label: "Sending server answer", kind: "string" },
-    receiveLoginOk: { label: "Mailbox sign-in", kind: "boolean" },
-    sendMs: { label: "Send time", kind: "duration", unit: "ms" },
-    deliveryMs: { label: "Delivery time", kind: "duration", unit: "ms" },
+    delivered: { label: "Delivered", symptom: "was not delivered", kind: "boolean" },
+    accepted: { label: "Accepted for delivery", symptom: "was not accepted for delivery", kind: "boolean" },
+    smtpCode: { label: "Sending server code", symptom: "got an unexpected reply code", kind: "number" },
+    smtpMessage: { label: "Sending server answer", symptom: "got an unexpected reply", kind: "string" },
+    receiveLoginOk: { label: "Mailbox sign-in", symptom: "could not sign in to the receiving mailbox", kind: "boolean" },
+    sendMs: { label: "Send time", symptom: "took too long to send", kind: "duration", unit: "ms" },
+    deliveryMs: { label: "Delivery time", symptom: "took too long to deliver", kind: "duration", unit: "ms" },
   },
   defaults: [{ field: "delivered", operator: "isTrue" }],
 });

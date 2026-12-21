@@ -10,7 +10,7 @@ const schema = z.object({
 });
 const contract = defineCollectorResult({
   schema,
-  assertable: { status: { label: "Status", kind: "string" } },
+  assertable: { status: { label: "Status", symptom: "had an unexpected value", kind: "string" } },
   defaults: [{ field: "status", operator: "equals", value: "ok" }],
 });
 

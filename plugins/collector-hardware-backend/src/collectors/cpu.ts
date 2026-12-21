@@ -144,11 +144,11 @@ export type CpuAggregatedResult = InferAggregatedResult<
 export const cpuResultContract = defineCollectorResult({
   schema: cpuResultSchema,
   assertable: {
-    usagePercent: { label: "CPU usage", kind: "percent", unit: "%" },
-    loadAvg1m: { label: "Load (1m)", kind: "number" },
-    loadAvg5m: { label: "Load (5m)", kind: "number" },
-    loadAvg15m: { label: "Load (15m)", kind: "number" },
-    coreCount: { label: "CPU cores", kind: "number" },
+    usagePercent: { label: "CPU usage", symptom: "is using too much CPU", kind: "percent", unit: "%" },
+    loadAvg1m: { label: "Load (1m)", symptom: "has a high load", kind: "number" },
+    loadAvg5m: { label: "Load (5m)", symptom: "has a high load", kind: "number" },
+    loadAvg15m: { label: "Load (15m)", symptom: "has a high load", kind: "number" },
+    coreCount: { label: "CPU cores", symptom: "has an unexpected number of CPU cores", kind: "number" },
   },
   defaults: [
     { field: "usagePercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },

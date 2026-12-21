@@ -21,7 +21,7 @@ describe("result viewer kinds", () => {
   it("lets a result with the needed fields pick the viewer", () => {
     const contract = defineCollectorResult({
       schema: z.object({ values: z.array(z.string()), recordCount: z.number() }),
-      assertable: { recordCount: { label: "Record count", kind: "number" } },
+      assertable: { recordCount: { label: "Record count", symptom: "had an unexpected value", kind: "number" } },
       viewer: dnsRecordsViewer,
     });
     expect(contract.toDto().viewer).toBe("dnsRecords");
@@ -30,7 +30,7 @@ describe("result viewer kinds", () => {
   it("rejects a viewer whose fields the result lacks (compile error)", () => {
     const contract = defineCollectorResult({
       schema: z.object({ statusCode: z.number() }),
-      assertable: { statusCode: { label: "Status code", kind: "number" } },
+      assertable: { statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" } },
       // @ts-expect-error - the result has no `rowCount`, so it cannot use the SQL grid.
       viewer: sqlResultGridViewer,
     });
@@ -38,7 +38,7 @@ describe("result viewer kinds", () => {
 
     defineCollectorResult({
       schema: z.object({ subject: z.string() }),
-      assertable: { subject: { label: "Subject", kind: "string" } },
+      assertable: { subject: { label: "Subject", symptom: "had an unexpected value", kind: "string" } },
       // @ts-expect-error - no `issuer` / `validTo` / `daysRemaining`.
       viewer: tlsCertificateChainViewer,
     });

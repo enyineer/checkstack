@@ -13,19 +13,19 @@ import {
 
 /** What a step assertion can read, in the vocabulary of the rule editor. */
 export const STEP_ASSERTABLE: readonly AssertableFieldDto[] = [
-  { field: "statusCode", label: "Status code", kind: "number" },
-  { field: "responseTimeMs", label: "Response time", kind: "duration", unit: "ms" },
-  { field: "ok", label: "Answered 2xx or 3xx", kind: "boolean" },
-  { field: "bodyLength", label: "Body size", kind: "bytes", unit: "bytes" },
+  { field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" },
+  { field: "responseTimeMs", label: "Response time", symptom: "had an unexpected value", kind: "duration", unit: "ms" },
+  { field: "ok", label: "Answered 2xx or 3xx", symptom: "had an unexpected value", kind: "boolean" },
+  { field: "bodyLength", label: "Body size", symptom: "had an unexpected value", kind: "bytes", unit: "bytes" },
   {
     field: "body",
-    label: "Body",
+    label: "Body", symptom: "had an unexpected value",
     kind: "json",
     description: "The body text, or a value in a JSON body with a JSONPath such as $.name.",
   },
   {
     field: "headers",
-    label: "Response headers",
+    label: "Response headers", symptom: "had an unexpected value",
     kind: "json",
     description: 'A header with a JSONPath such as $["content-type"].',
   },

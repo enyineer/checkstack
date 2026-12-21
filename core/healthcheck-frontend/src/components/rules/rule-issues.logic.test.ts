@@ -12,8 +12,8 @@ import {
 import type { AssertionItemInput } from "./rule-tree.logic";
 
 const assertable: AssertableFieldDto[] = [
-  { field: "statusCode", label: "Status code", kind: "number" },
-  { field: "body", label: "Response body", kind: "json" },
+  { field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" },
+  { field: "body", label: "Response body", symptom: "had an unexpected value", kind: "json" },
 ];
 
 describe("collectRuleIssues", () => {

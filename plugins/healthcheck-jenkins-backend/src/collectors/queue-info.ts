@@ -141,12 +141,12 @@ export type QueueInfoAggregatedResult = InferAggregatedResult<
 export const queueInfoResultContract = defineCollectorResult({
   schema: queueInfoResultSchema,
   assertable: {
-    queueLength: { label: "Queue length", kind: "number" },
-    blockedCount: { label: "Blocked items", kind: "number" },
-    buildableCount: { label: "Buildable items", kind: "number" },
-    stuckCount: { label: "Stuck items", kind: "number" },
-    oldestWaitingMs: { label: "Oldest wait time", kind: "duration", unit: "ms" },
-    avgWaitingMs: { label: "Average wait time", kind: "duration", unit: "ms" },
+    queueLength: { label: "Queue length", symptom: "has a long queue", kind: "number" },
+    blockedCount: { label: "Blocked items", symptom: "has blocked items", kind: "number" },
+    buildableCount: { label: "Buildable items", symptom: "has an unexpected number of buildable items", kind: "number" },
+    stuckCount: { label: "Stuck items", symptom: "has stuck items", kind: "number" },
+    oldestWaitingMs: { label: "Oldest wait time", symptom: "has an item waiting too long", kind: "duration", unit: "ms" },
+    avgWaitingMs: { label: "Average wait time", symptom: "has a long average wait", kind: "duration", unit: "ms" },
   },
   defaults: [
     { field: "stuckCount", operator: "equals", value: 0, expectedType: "number", severity: "degraded" },

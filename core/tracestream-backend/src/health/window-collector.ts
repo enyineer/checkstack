@@ -214,12 +214,12 @@ function resolveWindowSeconds({
 export const traceWindowResultContract = defineCollectorResult({
   schema: traceWindowResultSchema,
   assertable: {
-    spanCount: { label: "Spans", kind: "number" },
-    traceCount: { label: "Traces", kind: "number" },
-    errorSpanCount: { label: "Error spans", kind: "number" },
-    errorTraceCount: { label: "Error traces", kind: "number" },
-    errorRatePerMinute: { label: "Error rate", kind: "number", unit: "/min" },
-    secondsSinceLastSpan: { label: "Time since last span", kind: "duration", unit: "s" },
+    spanCount: { label: "Spans", symptom: "had an unexpected number of spans", kind: "number" },
+    traceCount: { label: "Traces", symptom: "had an unexpected number of traces", kind: "number" },
+    errorSpanCount: { label: "Error spans", symptom: "had error spans", kind: "number" },
+    errorTraceCount: { label: "Error traces", symptom: "had error traces", kind: "number" },
+    errorRatePerMinute: { label: "Error rate", symptom: "had a high error rate", kind: "number", unit: "/min" },
+    secondsSinceLastSpan: { label: "Time since last span", symptom: "stopped receiving spans", kind: "duration", unit: "s" },
   },
 });
 

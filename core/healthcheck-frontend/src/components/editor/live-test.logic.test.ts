@@ -5,8 +5,8 @@ import type { AssertionItemInput } from "../rules/rule-tree.logic";
 import { describeLastTest, liveTestOutcome } from "./live-test.logic";
 
 const assertable: AssertableFieldDto[] = [
-  { field: "statusCode", label: "Status code", kind: "number" },
-  { field: "body", label: "Response body", kind: "json" },
+  { field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" },
+  { field: "body", label: "Response body", symptom: "had an unexpected value", kind: "json" },
 ];
 
 /** The server graded the sample with the rules as they were: one passing rule. */
@@ -130,7 +130,7 @@ describe("liveTestOutcome", () => {
             entryId: "s1",
             label: "TypeScript script",
             assertions: [{ id: "r", field: "success", operator: "isFalse" }],
-            assertable: [{ field: "success", label: "Success", kind: "boolean" }],
+            assertable: [{ field: "success", label: "Success", symptom: "had an unexpected value", kind: "boolean" }],
           },
         ],
       });

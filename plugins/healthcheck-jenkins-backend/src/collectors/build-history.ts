@@ -193,17 +193,17 @@ export type BuildHistoryAggregatedResult = InferAggregatedResult<
 export const buildHistoryResultContract = defineCollectorResult({
   schema: buildHistoryResultSchema,
   assertable: {
-    totalBuilds: { label: "Total builds", kind: "number" },
-    successCount: { label: "Successful", kind: "number" },
-    failureCount: { label: "Failed", kind: "number" },
-    unstableCount: { label: "Unstable", kind: "number" },
-    abortedCount: { label: "Aborted", kind: "number" },
-    successRate: { label: "Success rate", kind: "percent", unit: "%" },
-    avgDurationMs: { label: "Average duration", kind: "duration", unit: "ms" },
-    minDurationMs: { label: "Minimum duration", kind: "duration", unit: "ms" },
-    maxDurationMs: { label: "Maximum duration", kind: "duration", unit: "ms" },
-    lastSuccessBuildNumber: { label: "Last successful build number", kind: "number" },
-    lastFailureBuildNumber: { label: "Last failed build number", kind: "number" },
+    totalBuilds: { label: "Total builds", symptom: "has an unexpected number of builds", kind: "number" },
+    successCount: { label: "Successful", symptom: "had too few successful builds", kind: "number" },
+    failureCount: { label: "Failed", symptom: "had failed builds", kind: "number" },
+    unstableCount: { label: "Unstable", symptom: "had unstable builds", kind: "number" },
+    abortedCount: { label: "Aborted", symptom: "had aborted builds", kind: "number" },
+    successRate: { label: "Success rate", symptom: "had a low success rate", kind: "percent", unit: "%" },
+    avgDurationMs: { label: "Average duration", symptom: "builds too slowly", kind: "duration", unit: "ms" },
+    minDurationMs: { label: "Minimum duration", symptom: "had an unexpected shortest build", kind: "duration", unit: "ms" },
+    maxDurationMs: { label: "Maximum duration", symptom: "had a very long build", kind: "duration", unit: "ms" },
+    lastSuccessBuildNumber: { label: "Last successful build number", symptom: "has an unexpected last successful build", kind: "number" },
+    lastFailureBuildNumber: { label: "Last failed build number", symptom: "has an unexpected last failed build", kind: "number" },
   },
 });
 

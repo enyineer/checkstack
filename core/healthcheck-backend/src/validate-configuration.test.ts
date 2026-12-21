@@ -120,8 +120,8 @@ describe("collectConfigurationIssues: assertions", () => {
       body: healthResultJSONPath({}),
     }),
     assertable: {
-      statusCode: { label: "Status code", kind: "number" },
-      body: { label: "Response body", kind: "json" },
+      statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" },
+      body: { label: "Response body", symptom: "had an unexpected value", kind: "json" },
     },
   });
   const check = (assertions: NonNullable<CollectorConfigEntry["assertions"]>) => {

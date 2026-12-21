@@ -176,14 +176,14 @@ export type ConsistencyAggregatedResult = InferAggregatedResult<
 export const consistencyResultContract = defineCollectorResult({
   schema: consistencyResultSchema,
   assertable: {
-    consistent: { label: "Consistent", kind: "boolean" },
-    distinctAnswers: { label: "Distinct answers", kind: "number" },
-    nameserverCount: { label: "Nameservers", kind: "number" },
-    answeredCount: { label: "Nameservers that answered", kind: "number" },
-    unreachableCount: { label: "Unreachable nameservers", kind: "number" },
-    zone: { label: "Zone", kind: "string" },
-    perNameserver: { label: "Per-nameserver answers", kind: "json" },
-    resolutionTimeMs: { label: "Resolution time", kind: "duration", unit: "ms" },
+    consistent: { label: "Consistent", symptom: "gave inconsistent answers", kind: "boolean" },
+    distinctAnswers: { label: "Distinct answers", symptom: "gave an unexpected number of different answers", kind: "number" },
+    nameserverCount: { label: "Nameservers", symptom: "has an unexpected number of nameservers", kind: "number" },
+    answeredCount: { label: "Nameservers that answered", symptom: "had too few nameservers answer", kind: "number" },
+    unreachableCount: { label: "Unreachable nameservers", symptom: "had unreachable nameservers", kind: "number" },
+    zone: { label: "Zone", symptom: "has an unexpected zone", kind: "string" },
+    perNameserver: { label: "Per-nameserver answers", symptom: "had unexpected answers from a nameserver", kind: "json" },
+    resolutionTimeMs: { label: "Resolution time", symptom: "resolved too slowly", kind: "duration", unit: "ms" },
   },
   defaults: [{ field: "consistent", operator: "isTrue" }],
 });

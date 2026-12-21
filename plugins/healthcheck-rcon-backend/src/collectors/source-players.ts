@@ -85,7 +85,7 @@ export type SourcePlayersAggregatedResult = InferAggregatedResult<
 export const sourcePlayersResultContract = defineCollectorResult({
   schema: sourcePlayersResultSchema,
   assertable: {
-    playerCount: { label: "Player count", kind: "number" },
+    playerCount: { label: "Player count", symptom: "has an unexpected number of players", kind: "number" },
   },
 });
 

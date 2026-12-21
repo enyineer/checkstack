@@ -5,8 +5,8 @@ import { runToResultEnvelope } from "./run-envelope";
 
 const occurrenceContract: CollectorResultContractDto = {
   assertable: [
-    { field: "occurrenceCount", label: "Occurrences", kind: "number" },
-    { field: "minutesSinceLastSeen", label: "Time since last seen", kind: "duration", unit: "min" },
+    { field: "occurrenceCount", label: "Occurrences", symptom: "had an unexpected value", kind: "number" },
+    { field: "minutesSinceLastSeen", label: "Time since last seen", symptom: "had an unexpected value", kind: "duration", unit: "min" },
   ],
   defaults: [],
 };
@@ -171,7 +171,7 @@ describe("explainRun", () => {
           entryId: "a",
           label: "HTTP request",
           contract: {
-            assertable: [{ field: "statusCode", label: "Status code", kind: "number" }],
+            assertable: [{ field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" }],
             defaults: [],
           },
         },

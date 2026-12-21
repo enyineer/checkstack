@@ -77,9 +77,9 @@ describe("ruleFromPick", () => {
 describe("ruleFromPick ids and operators", () => {
   const entryIds = ["e1", "e10"];
   const assertable: AssertableFieldDto[] = [
-    { field: "statusCode", label: "Status code", kind: "number" },
-    { field: "tags", label: "Tags", kind: "list" },
-    { field: "ok", label: "OK", kind: "boolean" },
+    { field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" },
+    { field: "tags", label: "Tags", symptom: "had an unexpected value", kind: "list" },
+    { field: "ok", label: "OK", symptom: "had an unexpected value", kind: "boolean" },
   ];
 
   it("gives the rule an id unique within the TARGET entry (not a prefix-matched one)", () => {
@@ -127,7 +127,7 @@ describe("ruleFromPick ids and operators", () => {
       expectedType: "number",
       value: 503,
     });
-    const timed: AssertableFieldDto[] = [{ field: "executionTimeMs", label: "Execution time", kind: "duration", unit: "ms" }];
+    const timed: AssertableFieldDto[] = [{ field: "executionTimeMs", label: "Execution time", symptom: "had an unexpected value", kind: "duration", unit: "ms" }];
     const pick = { sectionId: "e1", path: "$.executionTimeMs", value: 22 };
     expect(ruleFromPick({ pick, entryIds, ruleId: "rule-1", assertableOf: () => timed })?.rule).toEqual({
       id: "rule-1",
@@ -141,7 +141,7 @@ describe("ruleFromPick ids and operators", () => {
   });
 
   it("names a body path as a field, not raw JSONPath", () => {
-    const body: AssertableFieldDto[] = [{ field: "body", label: "Response body", kind: "json" }];
+    const body: AssertableFieldDto[] = [{ field: "body", label: "Response body", symptom: "had an unexpected value", kind: "json" }];
     expect(
       describePickedRule({
         pick: { sectionId: "e1:body", path: "$.completed", value: false },
@@ -202,7 +202,7 @@ describe("ruleFromPick ids and operators", () => {
 // an equality rule that fails on the next run, with no hint.
 describe("pickedRuleCaveat", () => {
   it("warns on an equality with a number read from a body", () => {
-    const body: AssertableFieldDto[] = [{ field: "body", label: "Response body", kind: "json" }];
+    const body: AssertableFieldDto[] = [{ field: "body", label: "Response body", symptom: "had an unexpected value", kind: "json" }];
     const sentence = describePickedRule({
       pick: { sectionId: "e1:body", path: "$.uptime", value: 123456 },
       entryIds: ["e1"],

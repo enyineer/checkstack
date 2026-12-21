@@ -290,7 +290,7 @@ const cpuResultSchema = z.object({ usagePercent: z.number() });
 const cpuResultContract = defineCollectorResult({
   schema: cpuResultSchema,
   assertable: {
-    usagePercent: { label: "CPU usage", kind: "percent", unit: "%" },
+    usagePercent: { label: "CPU usage", symptom: "had an unexpected value", kind: "percent", unit: "%" },
   },
 });
 

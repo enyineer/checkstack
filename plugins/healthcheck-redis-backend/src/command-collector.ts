@@ -137,9 +137,9 @@ export type CommandAggregatedResult = InferAggregatedResult<
 export const commandResultContract = defineCollectorResult({
   schema: commandResultSchema,
   assertable: {
-    response: { label: "Response", kind: "string" },
-    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
-    success: { label: "Success", kind: "boolean" },
+    response: { label: "Response", symptom: "returned an unexpected value", kind: "string" },
+    responseTimeMs: { label: "Response time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
+    success: { label: "Success", symptom: "could not run the command", kind: "boolean" },
   },
 });
 

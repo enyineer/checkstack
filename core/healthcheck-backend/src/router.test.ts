@@ -223,7 +223,7 @@ describe("HealthCheck Router", () => {
         aggregatedResult: { version: 1, schema: z.object({}) },
         resultContract: defineCollectorResult({
           schema: z.object({ rows: z.number() }),
-          assertable: { rows: { label: "Rows", kind: "percent", unit: "%" } },
+          assertable: { rows: { label: "Rows", symptom: "had an unexpected value", kind: "percent", unit: "%" } },
         }),
       },
       ownerPlugin: { pluginId: "collector-sql" },
@@ -285,7 +285,7 @@ describe("HealthCheck Router", () => {
         aggregatedResult: { version: 1, schema: z.object({}) },
         resultContract: defineCollectorResult({
           schema: z.object({ usage: z.number() }),
-          assertable: { usage: { label: "CPU usage", kind: "percent", unit: "%" } },
+          assertable: { usage: { label: "CPU usage", symptom: "had an unexpected value", kind: "percent", unit: "%" } },
         }),
       },
       ownerPlugin: { pluginId: "collector-hardware" },

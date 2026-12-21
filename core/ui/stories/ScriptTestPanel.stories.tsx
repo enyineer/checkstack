@@ -146,8 +146,8 @@ function collectorEnvelope(run: ScriptTestPanelResult): ResultEnvelope {
     durationMs: run.durationMs,
     sections,
     assertable: [
-      { field: "exitCode", label: "Exit code", kind: "number", sectionId: "result" },
-      { field: "success", label: "Success", kind: "boolean", sectionId: "result" },
+      { field: "exitCode", label: "Exit code", symptom: "had an unexpected value", kind: "number", sectionId: "result" },
+      { field: "success", label: "Success", symptom: "had an unexpected value", kind: "boolean", sectionId: "result" },
     ],
   };
 }

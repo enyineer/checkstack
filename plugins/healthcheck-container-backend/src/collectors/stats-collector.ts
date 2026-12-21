@@ -102,10 +102,10 @@ export type ContainerStatsAggregatedResult = InferAggregatedResult<
 export const statsResultContract = defineCollectorResult({
   schema: statsResultSchema,
   assertable: {
-    cpuPercent: { label: "CPU", kind: "percent", unit: "%" },
-    memoryPercent: { label: "Memory", kind: "percent", unit: "%" },
-    memoryUsageBytes: { label: "Memory usage", kind: "bytes", unit: "bytes" },
-    memoryLimitBytes: { label: "Memory limit", kind: "bytes", unit: "bytes" },
+    cpuPercent: { label: "CPU", symptom: "is using too much CPU", kind: "percent", unit: "%" },
+    memoryPercent: { label: "Memory", symptom: "is using too much memory", kind: "percent", unit: "%" },
+    memoryUsageBytes: { label: "Memory usage", symptom: "is using too much memory", kind: "bytes", unit: "bytes" },
+    memoryLimitBytes: { label: "Memory limit", symptom: "has an unexpected memory limit", kind: "bytes", unit: "bytes" },
   },
   defaults: [
     { field: "memoryPercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },

@@ -16,8 +16,8 @@ const issuesOf = (input: unknown[]) =>
 
 describe("validateAssertionSet (save time)", () => {
   const assertable = [
-    { field: "statusCode", label: "Status code", kind: "number" as const },
-    { field: "body", label: "Response body", kind: "json" as const },
+    { field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" as const },
+    { field: "body", label: "Response body", symptom: "had an unexpected value", kind: "json" as const },
   ];
   it("rejects an operator that does not fit the field's kind", () => {
     const issues = validateAssertionSet({
@@ -86,7 +86,7 @@ describe("validateAssertionSet (save time)", () => {
   it("checks fields against the declared assertable list", () => {
     const issues = validateAssertionSet({
       set: normalizeAssertionSet([{ field: "nope", operator: "exists" }]),
-      assertable: [{ field: "statusCode", label: "Status code", kind: "number" }],
+      assertable: [{ field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" }],
     });
     expect(issues[0]?.message).toContain("statusCode");
   });
@@ -144,8 +144,8 @@ describe("defineCollectorResult", () => {
     const contract = defineCollectorResult({
       schema,
       assertable: {
-        statusCode: { label: "Status code", kind: "number" },
-        body: { label: "Body", kind: "json" },
+        statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" },
+        body: { label: "Body", symptom: "had an unexpected value", kind: "json" },
       },
       defaults: [{ field: "statusCode", operator: "lessThan", value: 400 }],
     });
@@ -162,14 +162,14 @@ describe("defineCollectorResult", () => {
       schema,
       assertable: {
         // @ts-expect-error - not a result field
-        nope: { label: "Nope", kind: "number" },
+        nope: { label: "Nope", symptom: "had an unexpected value", kind: "number" },
       },
     });
     defineCollectorResult({
       schema,
       assertable: {
         // @ts-expect-error - a boolean field cannot be a number kind
-        ok: { label: "OK", kind: "number" },
+        ok: { label: "OK", symptom: "had an unexpected value", kind: "number" },
       },
     });
     defineCollectorResult({
@@ -192,7 +192,7 @@ describe("defineCollectorResult", () => {
     // `ok` IS a result field, but the contract does not declare it assertable.
     const contract = defineCollectorResult({
       schema,
-      assertable: { statusCode: { label: "Status code", kind: "number" } },
+      assertable: { statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" } },
       // @ts-expect-error - a default rule on a result field not declared assertable
       defaults: [{ field: "ok", operator: "isTrue" }],
     });
