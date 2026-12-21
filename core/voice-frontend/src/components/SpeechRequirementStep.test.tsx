@@ -41,7 +41,7 @@ const flite = (
       arches: ["x64", "arm64"],
     },
     latency: "fast",
-    languages: ["English"],
+    languages: { kind: "tags", tags: ["en"] },
     cost: "Free",
     privacy: "local",
     pros: [],
@@ -59,6 +59,7 @@ const flite = (
   settings: null,
   pods: [],
   downloadBytes: 13_700_000,
+  onlyWithProviderName: null,
   variants: [],
   voices: [],
   files: [],
@@ -85,6 +86,7 @@ const kokoro = (): SpeechLibraryEntryStatus => {
       },
     },
     downloadBytes: 95_000_000,
+    onlyWithProviderName: null,
   };
 };
 

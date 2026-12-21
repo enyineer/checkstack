@@ -48,7 +48,7 @@ export const whisperEntry: SpeechLibraryEntry = {
     },
     latency:
       "1-2 s per answer with base.en on 2 cores, 3 s with small.en on 4 cores",
-    languages: ["English"],
+    languages: { kind: "tags", tags: ["en"] },
     cost: "Free",
     privacy: "Audio never leaves your instance.",
     pros: [
@@ -56,16 +56,19 @@ export const whisperEntry: SpeechLibraryEntry = {
       "No account or key",
       "Good accuracy for short answers",
     ],
-    cons: ["Needs CPU cores during calls", "English only models offered here"],
+    cons: [
+      "Needs CPU cores during calls",
+      "English only: calls are English only for now, so only English models are offered",
+    ],
     licenses: [
       {
         spdx: "MIT",
-        scope: "whisper.cpp engine (built into the image)",
+        scope: "The speech recognition engine (built into Checkstack)",
         url: "https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE",
       },
       {
         spdx: "MIT",
-        scope: "Whisper model weights (OpenAI)",
+        scope: "The Whisper speech model (by OpenAI)",
         url: "https://github.com/openai/whisper/blob/main/LICENSE",
       },
     ],

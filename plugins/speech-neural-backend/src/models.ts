@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { readNpz } from "./npz";
-import type { OnnxTtsSpec } from "./onnx-tts-engine";
+import type { EnglishVariant, OnnxTtsSpec } from "./onnx-tts-engine";
 
 /**
  * The model families the speech library installs. Artifact ids (the keys of
@@ -9,35 +9,192 @@ import type { OnnxTtsSpec } from "./onnx-tts-engine";
 
 export const KOKORO_ENTRY_ID = "kokoro";
 export const KITTEN_ENTRY_ID = "kitten";
+/** The library entry (the eSpeak NG program) that Kokoro's multilingual variant installs and runs. */
+export const KOKORO_REQUIRES_ENTRY = "espeak-ng";
 
-/** Kokoro voices offered here: `af_*` American female, `am_*` American male (grades from the Kokoro voice list). */
+/**
+ * Kokoro voices offered here. The first letter of the id is the language
+ * (`a` American English, `b` British English, `e` Spanish, `f` French, `h`
+ * Hindi, `i` Italian, `p` Brazilian Portuguese), the second the gender (grades
+ * from the Kokoro voice list). `pack` is the install variant that brings the
+ * voice: "english" with every install, "multilingual" only with the variant
+ * that uses eSpeak NG. The language decides the phonemizer: see
+ * {@link kokoroPhonemizerOf}.
+ */
 export const KOKORO_VOICES = [
   {
     id: "af_heart",
     label: "Heart (female)",
     description: "Best rated Kokoro voice (grade A). The default.",
+    language: "en-US",
+    pack: "english",
   },
   {
     id: "af_bella",
     label: "Bella (female)",
     description: "Highly rated (grade A-).",
+    language: "en-US",
+    pack: "english",
   },
   {
     id: "af_nicole",
     label: "Nicole (female)",
     description: "Soft and calm (grade B-).",
+    language: "en-US",
+    pack: "english",
   },
   {
     id: "am_michael",
     label: "Michael (male)",
     description: "The most natural male voice (grade C+).",
+    language: "en-US",
+    pack: "english",
   },
   {
     id: "am_fenrir",
     label: "Fenrir (male)",
     description: "Deeper male voice (grade C+).",
+    language: "en-US",
+    pack: "english",
+  },
+  {
+    id: "bf_emma",
+    label: "Emma (female)",
+    description: "The best rated British voice (grade B-).",
+    language: "en-GB",
+    pack: "english",
+  },
+  {
+    id: "bf_isabella",
+    label: "Isabella (female)",
+    description: "Warm British voice (grade C).",
+    language: "en-GB",
+    pack: "english",
+  },
+  {
+    id: "bm_george",
+    label: "George (male)",
+    description: "Steady British male voice (grade C).",
+    language: "en-GB",
+    pack: "english",
+  },
+  {
+    id: "bm_fable",
+    label: "Fable (male)",
+    description: "Storyteller-like British male voice (grade C).",
+    language: "en-GB",
+    pack: "english",
+  },
+  {
+    id: "ef_dora",
+    label: "Dora (female)",
+    description: "Spanish.",
+    language: "es",
+    pack: "multilingual",
+  },
+  {
+    id: "em_alex",
+    label: "Alex (male)",
+    description: "Spanish.",
+    language: "es",
+    pack: "multilingual",
+  },
+  {
+    id: "ff_siwis",
+    label: "Siwis (female)",
+    description: "French, the best rated non-English voice (grade B-).",
+    language: "fr-FR",
+    pack: "multilingual",
+  },
+  {
+    id: "hf_alpha",
+    label: "Alpha (female)",
+    description: "Hindi (grade C).",
+    language: "hi",
+    pack: "multilingual",
+  },
+  {
+    id: "hm_omega",
+    label: "Omega (male)",
+    description: "Hindi (grade C).",
+    language: "hi",
+    pack: "multilingual",
+  },
+  {
+    id: "if_sara",
+    label: "Sara (female)",
+    description: "Italian (grade C).",
+    language: "it",
+    pack: "multilingual",
+  },
+  {
+    id: "im_nicola",
+    label: "Nicola (male)",
+    description: "Italian (grade C).",
+    language: "it",
+    pack: "multilingual",
+  },
+  {
+    id: "pf_dora",
+    label: "Dora (female)",
+    description: "Brazilian Portuguese.",
+    language: "pt-BR",
+    pack: "multilingual",
+  },
+  {
+    id: "pm_alex",
+    label: "Alex (male)",
+    description: "Brazilian Portuguese.",
+    language: "pt-BR",
+    pack: "multilingual",
   },
 ] as const;
+
+/** How the text of a voice becomes phonemes: misaki-js (English, no GPL) or the eSpeak NG program (every other language). */
+export type KokoroPhonemizer =
+  | { engine: "misaki"; variant: EnglishVariant }
+  | { engine: "espeak"; language: string };
+
+/** The eSpeak NG voice that reads a Kokoro language. */
+const ESPEAK_LANGUAGE: Record<string, string> = {
+  es: "es",
+  fr: "fr-fr",
+  hi: "hi",
+  it: "it",
+  pt: "pt-br",
+};
+
+/**
+ * British voices (`bf_*`, `bm_*`) use the British dictionary and the other
+ * English voices the American one; every other language goes through eSpeak NG.
+ */
+export function kokoroPhonemizerOf({
+  voice,
+}: {
+  voice: string;
+}): KokoroPhonemizer {
+  const found = KOKORO_VOICES.find((candidate) => candidate.id === voice);
+  const base = (found?.language ?? "en-US").split("-")[0]!;
+  if (base !== "en") {
+    const language = ESPEAK_LANGUAGE[base];
+    if (language) return { engine: "espeak", language };
+  }
+  return {
+    engine: "misaki",
+    variant: voice.startsWith("bf_") || voice.startsWith("bm_") ? "gb" : "us",
+  };
+}
+
+/** The voice ids that come with a language pack of the entry. */
+export function kokoroPackVoiceIds({
+  pack,
+}: {
+  pack: "english" | "multilingual";
+}): string[] {
+  return KOKORO_VOICES.filter(
+    (voice) => pack === "multilingual" || voice.pack === "english",
+  ).map((voice) => voice.id);
+}
 
 /** Kitten voices, with the description of the model card. */
 export const KITTEN_VOICES = [
@@ -45,41 +202,68 @@ export const KITTEN_VOICES = [
     id: "eleanor",
     label: "Eleanor (female)",
     description: "Somber historian.",
+    language: "en-US",
   },
   {
     id: "martha",
     label: "Martha (female)",
     description: "Weathered radio journalist.",
+    language: "en-US",
   },
   {
     id: "serena",
     label: "Serena (female)",
     description: "Gentle yoga instructor.",
+    language: "en-US",
   },
-  { id: "iris", label: "Iris (female)", description: "Hushed museum guide." },
-  { id: "grace", label: "Grace (female)", description: "Soothing nurse." },
+  {
+    id: "iris",
+    label: "Iris (female)",
+    description: "Hushed museum guide.",
+    language: "en-US",
+  },
+  {
+    id: "grace",
+    label: "Grace (female)",
+    description: "Soothing nurse.",
+    language: "en-US",
+  },
   {
     id: "edith",
     label: "Edith (female)",
     description: "Elderly grandmother, soft.",
+    language: "en-US",
   },
   {
     id: "diana",
     label: "Diana (female)",
     description: "Stern military officer.",
+    language: "en-US",
   },
-  { id: "otis", label: "Otis (male)", description: "Rumbling blues musician." },
+  {
+    id: "otis",
+    label: "Otis (male)",
+    description: "Rumbling blues musician.",
+    language: "en-US",
+  },
   {
     id: "vincent",
     label: "Vincent (male)",
     description: "Hushed museum guide.",
+    language: "en-US",
   },
   {
     id: "max",
     label: "Max (male)",
     description: "Energetic sports announcer.",
+    language: "en-US",
   },
-  { id: "danny", label: "Danny (male)", description: "Cheerful podcast host." },
+  {
+    id: "danny",
+    label: "Danny (male)",
+    description: "Cheerful podcast host.",
+    language: "en-US",
+  },
 ] as const;
 
 async function readJson({ path }: { path: string }): Promise<unknown> {
@@ -114,6 +298,7 @@ export const kokoroSpec: OnnxTtsSpec = {
   priority: 20,
   defaultVoice: "af_heart",
   voiceIds: KOKORO_VOICES.map((voice) => voice.id),
+  phonemizerOf: kokoroPhonemizerOf,
   async readVocab({ files }) {
     const tokenizer = (await readJson({
       path: required({ files, id: "tokenizer" }),
@@ -121,6 +306,10 @@ export const kokoroSpec: OnnxTtsSpec = {
     return vocabOf({ raw: tokenizer.model?.vocab });
   },
   async readVoice({ files, voice }) {
+    if (!files[`voice-${voice}`])
+      throw new Error(
+        `The voice "${voice}" is not installed. Choose the Multilingual variant of Kokoro in the speech library to install the voices of other languages.`,
+      );
     const bytes = await readFile(required({ files, id: `voice-${voice}` }));
     return new Float32Array(
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),

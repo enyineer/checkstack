@@ -16,6 +16,8 @@ import {
   type OnnxRuntime,
   type TtsSession,
 } from "./onnx-runtime";
+import type { EspeakPhonemizeFn } from "./espeak-phonemizer";
+import type { KokoroPhonemizer } from "./models";
 import { floatToPcm16, resampleFloat, trimSilence } from "./resample";
 
 /**
@@ -42,6 +44,8 @@ export interface OnnxTtsSpec {
   defaultVoice: string;
   /** Voice ids the model offers (for the error message of an unknown one). */
   voiceIds: readonly string[];
+  /** How a voice's text becomes phonemes. Absent: the American English dictionary. */
+  phonemizerOf?: (args: { voice: string }) => KokoroPhonemizer;
   readVocab(args: {
     files: Record<string, string>;
   }): Promise<ReadonlyMap<string, number>>;
@@ -59,7 +63,9 @@ export interface OnnxTtsEngineOptions {
   /** Why the engine is unusable when `files` has nothing. */
   missingReason: string;
   runtime?: OnnxRuntime;
-  phonemize?: (args: { text: string }) => Promise<string>;
+  phonemize?: PhonemizeFn;
+  /** Text to phonemes through the eSpeak NG program, for the voices of other languages. Absent: those voices are refused. */
+  espeakPhonemize?: EspeakPhonemizeFn;
   threads?: number;
   log?: (message: string) => void;
 }
@@ -69,20 +75,31 @@ export type OnnxTtsEngine = TtsEngine & {
   warm(): Promise<void>;
 };
 
-let misaki: ((text: string) => string) | undefined;
+/** The English dictionary of the grapheme-to-phoneme: American ("us") or British ("gb"). */
+export type EnglishVariant = "us" | "gb";
+
+/** Text to phonemes in an English dictionary (American by default). */
+export type PhonemizeFn = (args: {
+  text: string;
+  variant?: EnglishVariant;
+}) => Promise<string>;
+
+// Pod-local on purpose: the loaded dictionaries of this process, rebuilt on demand.
+const misaki = new Map<EnglishVariant, (text: string) => string>();
 
 /** The default grapheme-to-phoneme: misaki-js over the lexicons of the package. */
-export async function misakiPhonemize({
+export const misakiPhonemize: PhonemizeFn = async ({
   text,
-}: {
-  text: string;
-}): Promise<string> {
-  if (!misaki) {
+  variant = "us",
+}) => {
+  let convert = misaki.get(variant);
+  if (!convert) {
     const module = await import("misaki-js");
-    misaki = await module.fromDir()("us");
+    convert = await module.fromDir()(variant);
+    misaki.set(variant, convert);
   }
-  return misaki(text);
-}
+  return convert(text);
+};
 
 /** Phonemes of the segments: words through the G2P, phoneme segments as they are. */
 export async function phonemesOf({
@@ -133,6 +150,7 @@ export function styleFor({
 }
 
 const LOCALE = /^en([-_][A-Za-z]{2})?$/;
+const ENGLISH_US: KokoroPhonemizer = { engine: "misaki", variant: "us" };
 
 /** How long the installed-files lookup is reused (it reads the database and the disk). */
 const FILES_TTL_MS = 3000;
@@ -143,6 +161,7 @@ export function createOnnxTtsEngine({
   missingReason,
   runtime = onnxWebRuntime,
   phonemize = misakiPhonemize,
+  espeakPhonemize,
   threads = ttsThreads(),
   log = () => {},
 }: OnnxTtsEngineOptions): OnnxTtsEngine {
@@ -228,10 +247,22 @@ export function createOnnxTtsEngine({
     voice,
     pronunciations,
   }: SynthesizeArgs): Promise<TtsResult> {
-    if (!LOCALE.test(locale))
+    const chosen = voice ?? spec.defaultVoice;
+    const route = spec.phonemizerOf?.({ voice: chosen }) ?? ENGLISH_US;
+    // The voice decides the language; "en" is also what a preview sends for any voice.
+    const spoken =
+      route.engine === "espeak" ? route.language.split("-")[0]! : "en";
+    if (
+      !LOCALE.test(locale) &&
+      locale.split(/[-_]/)[0]!.toLowerCase() !== spoken
+    )
       throw new Error(
-        `${spec.displayName} speaks English only, not "${locale}"`,
+        spoken === "en"
+          ? `${spec.displayName} speaks English only, not "${locale}"`
+          : `${spec.displayName} voice "${chosen}" speaks ${spoken}, not "${locale}"`,
       );
+    if (route.engine === "espeak" && !espeakPhonemize)
+      throw new Error(`${spec.displayName} cannot speak "${chosen}" here.`);
     const loaded = await load();
     // The platform passes the administrator's words that occur in the text; the built-in ones come first.
     const segments = segmentsOf({
@@ -244,7 +275,13 @@ export function createOnnxTtsEngine({
         ...(pronunciations ?? []),
       ],
     });
-    const phonemes = await phonemesOf({ segments, phonemize });
+    const phonemes = await phonemesOf({
+      segments,
+      phonemize: ({ text: part }) =>
+        route.engine === "espeak"
+          ? espeakPhonemize!({ text: part, language: route.language })
+          : phonemize({ text: part, variant: route.variant }),
+    });
     const ids = tokenIds({ phonemes, vocab: loaded.vocab });
     if (ids.length <= 2)
       return {
@@ -254,7 +291,7 @@ export function createOnnxTtsEngine({
       };
     const table = await voiceTable({
       loaded,
-      voice: voice ?? spec.defaultVoice,
+      voice: chosen,
     });
     const style = styleFor({ table, tokens: ids.length - 2 });
     const wave = await loaded.session.run({ ids, style, speed: 1 });

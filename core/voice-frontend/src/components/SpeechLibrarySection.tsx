@@ -11,8 +11,21 @@ import {
 import { Link } from "react-router";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { SecretPicker, useSecretNames } from "@checkstack/secrets-frontend";
 import { storageRoutes } from "@checkstack/storage-common";
 import {
+  filterEntriesByLanguage,
+  filterVoicesByLanguage,
+  groupVoicesByLanguage,
+  languageOptions,
+  formatBytes,
+  formatMegabytes,
+  sizeText,
+  languageName,
+  LanguageTagSchema,
+  variantOffering,
+  baseLanguageName,
+  languagesSummary,
   needsLicenseAcknowledgement,
   VoiceApi,
   type SpeechEnginePreference,
@@ -20,6 +33,7 @@ import {
   type SpeechLibraryEntryStatus,
   type SpeechLibraryFile,
   type SpeechLibraryPod,
+  type SpeechLibraryVariant,
 } from "@checkstack/voice-common";
 import {
   Alert,
@@ -50,8 +64,8 @@ import {
   type PreviewOutcome,
 } from "./SpeechPreviewButton";
 
-const MB = 1_000_000;
 const AUTOMATIC = "__automatic__";
+const ANY_LANGUAGE = "__any__";
 
 export const SETUP_LABEL: Record<
   SpeechLibraryEntryStatus["meta"]["setup"],
@@ -69,11 +83,8 @@ export const KIND_LABEL: Record<
 > = {
   tts: "Text to speech",
   stt: "Speech recognition",
-  both: "Both",
+  both: "Speaks and listens",
 };
-
-const megabytes = (bytes: number) =>
-  `${Math.max(1, Math.round(bytes / MB))} MB`;
 
 /** Whether any server is still installing something (the page polls while true). */
 export function anyInstalling({
@@ -88,23 +99,48 @@ export function anyInstalling({
   );
 }
 
+/** A stored locale key ("de", "pt-BR") as a readable language name; a key that is no language stays as it is. */
+export function localeLabel({ code }: { code: string }): string {
+  const tag = code.replace("_", "-");
+  return LanguageTagSchema.safeParse(tag).success
+    ? languageName({ tag })
+    : code;
+}
+
 /** The three groups of cards, in display order. */
-export function groupEntries({ library }: { library: SpeechLibrary }) {
+export function groupEntries({
+  library,
+  language,
+}: {
+  library: SpeechLibrary;
+  /** A base language (`en`) to keep only the entries that speak it; absent: all. */
+  language?: string;
+}) {
+  const entries = filterEntriesByLanguage({
+    entries: library.entries,
+    language,
+  })
+    // The recommended voice leads its group.
+    .toSorted(
+      (a, b) =>
+        Number(b.meta.id === library.recommendedVoiceId) -
+        Number(a.meta.id === library.recommendedVoiceId),
+    );
   return [
     {
       id: "tts",
       title: "Text to speech",
-      entries: library.entries.filter((entry) => entry.meta.kind === "tts"),
+      entries: entries.filter((entry) => entry.meta.kind === "tts"),
     },
     {
       id: "stt",
       title: "Speech recognition",
-      entries: library.entries.filter((entry) => entry.meta.kind === "stt"),
+      entries: entries.filter((entry) => entry.meta.kind === "stt"),
     },
     {
       id: "both",
       title: "Text to speech and speech recognition",
-      entries: library.entries.filter((entry) => entry.meta.kind === "both"),
+      entries: entries.filter((entry) => entry.meta.kind === "both"),
     },
   ].filter((group) => group.entries.length > 0);
 }
@@ -167,7 +203,7 @@ function Facts({
   const { requirements } = meta;
   const requirementText =
     meta.setup === "install"
-      ? `${requirements.cpuCores} CPU core${requirements.cpuCores === 1 ? "" : "s"}${requirements.recommendedCpuCores !== undefined && requirements.recommendedCpuCores > requirements.cpuCores ? ` (${requirements.recommendedCpuCores} recommended)` : ""}, ${requirements.ramMb} MB RAM on each server that speaks, ${requirements.diskMb} MB disk, ${requirements.gpu === "none" ? "no GPU" : `GPU ${requirements.gpu}`}, ${requirements.arches.join(" and ")}`
+      ? `${requirements.cpuCores} CPU core${requirements.cpuCores === 1 ? "" : "s"}${requirements.recommendedCpuCores !== undefined && requirements.recommendedCpuCores > requirements.cpuCores ? ` (${requirements.recommendedCpuCores} recommended)` : ""}, ${formatMegabytes({ mb: requirements.ramMb })} RAM on each server that ${meta.kind === "stt" ? "listens" : meta.kind === "tts" ? "speaks" : "takes calls"}, ${formatMegabytes({ mb: requirements.diskMb })} disk, ${requirements.gpu === "none" ? "no GPU" : `GPU ${requirements.gpu}`}, ${requirements.arches.join(" and ")}`
       : requirements.gpu === "none"
         ? "None on your servers"
         : `GPU ${requirements.gpu} on the speech server`;
@@ -175,10 +211,10 @@ function Facts({
     <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[8rem_1fr]">
       <dt className="text-muted-foreground">Requirements</dt>
       <dd className="break-words">{requirementText}</dd>
-      <dt className="text-muted-foreground">Latency</dt>
-      <dd className="break-words">{meta.latency}</dd>
       <dt className="text-muted-foreground">Languages</dt>
-      <dd className="break-words">{meta.languages.join(", ")}</dd>
+      <dd className="break-words">
+        {languagesSummary({ languages: meta.languages })}
+      </dd>
       {entry.voices.length > 0 && (
         <>
           <dt className="text-muted-foreground">Voices</dt>
@@ -191,48 +227,104 @@ function Facts({
       <dd className="break-words">{meta.cost}</dd>
       <dt className="text-muted-foreground">Privacy</dt>
       <dd className="break-words">{meta.privacy}</dd>
-      <dt className="text-muted-foreground">Good</dt>
-      <dd className="break-words">{meta.pros.join(" - ")}</dd>
-      <dt className="text-muted-foreground">Limits</dt>
-      <dd className="break-words">{meta.cons.join(" - ")}</dd>
-      <dt className="text-muted-foreground">Licenses</dt>
-      <dd className="break-words">
-        <ul className="space-y-0.5">
-          {meta.licenses.map((license) => (
-            <li key={`${license.spdx}-${license.scope}`}>
-              <span className="font-medium">{license.spdx}</span>:{" "}
-              {license.scope}
-            </li>
-          ))}
-        </ul>
+      <dt className="text-muted-foreground">Strengths</dt>
+      <dd>
+        <BulletList items={meta.pros} />
+      </dd>
+      <dt className="text-muted-foreground">Limitations</dt>
+      <dd>
+        <BulletList items={meta.cons} />
       </dd>
       {entry.downloadBytes > 0 && (
         <>
           <dt className="text-muted-foreground">Download</dt>
-          <dd>{megabytes(entry.downloadBytes)} per server</dd>
+          <dd>{sizeText({ bytes: entry.downloadBytes })} per server</dd>
         </>
       )}
+      <dt className="text-muted-foreground">More</dt>
+      <dd>
+        <details data-testid={`details-${meta.id}`}>
+          <summary className="cursor-pointer font-medium">
+            Speed and licenses
+          </summary>
+          <div className="mt-2 space-y-2">
+            <p>
+              <span className="text-muted-foreground">Speed: </span>
+              {meta.latency}
+            </p>
+            <div>
+              <p className="text-muted-foreground">
+                What this uses, and under which license
+              </p>
+              <ul className="space-y-0.5">
+                {meta.licenses.map((license) => (
+                  <li key={`${license.spdx}-${license.scope}`}>
+                    {license.scope}:{" "}
+                    <span className="font-medium">
+                      {licenseKindText({ spdx: license.spdx })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </details>
+      </dd>
     </dl>
   );
+}
+
+/** A short list: one item per line instead of items joined with dashes. */
+function BulletList({
+  items,
+}: {
+  items: readonly string[];
+}): React.ReactElement {
+  return (
+    <ul className="list-disc space-y-0.5 pl-4">
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** A license in plain words: the SPDX name and what it means for an administrator. */
+export function licenseKindText({ spdx }: { spdx: string }): string {
+  if (needsLicenseAcknowledgement({ licenses: [{ spdx, scope: "" }] }))
+    return `${spdx} (copyleft: read the license notice)`;
+  return `${spdx} (free to use)`;
 }
 
 /** Install button, with the license acknowledgement for a copyleft entry. */
 export function InstallControl({
   entry,
+  variant,
+  label = "Install",
   canManage,
   busy,
   onInstall,
 }: {
   entry: SpeechLibraryEntryStatus;
+  /** The variant about to be installed: one that uses a copyleft program needs the acknowledgement too. */
+  variant?: SpeechLibraryVariant;
+  label?: string;
   canManage: boolean;
   busy: boolean;
   onInstall: (args: { acknowledgeLicense: boolean }) => void;
 }): React.ReactElement {
   const [confirming, setConfirming] = React.useState(false);
   const [accepted, setAccepted] = React.useState(false);
-  const restrictive = needsLicenseAcknowledgement({
+  const entryRestrictive = needsLicenseAcknowledgement({
     licenses: entry.meta.licenses,
   });
+  const restrictive = entryRestrictive || Boolean(variant?.licenseNotice);
+  const notice = [
+    entryRestrictive ? entry.meta.licenseNotice : undefined,
+    variant?.licenseNotice ?? undefined,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const checkboxId = `vc-license-${entry.meta.id}`;
   if (!confirming) {
     return (
@@ -244,7 +336,7 @@ export function InstallControl({
         }}
       >
         <Download className="mr-1.5 h-4 w-4" aria-hidden />
-        Install
+        {label}
       </Button>
     );
   }
@@ -252,7 +344,7 @@ export function InstallControl({
     <div className="w-full space-y-3 rounded-md border border-border bg-surface-inset p-3">
       <Alert variant="warning">
         <AlertTitle>License notice</AlertTitle>
-        <AlertDescription>{entry.meta.licenseNotice}</AlertDescription>
+        <AlertDescription>{notice}</AlertDescription>
       </Alert>
       <div className="flex items-start gap-2">
         <Checkbox
@@ -270,7 +362,7 @@ export function InstallControl({
           disabled={!accepted || busy}
           onClick={() => onInstall({ acknowledgeLicense: true })}
         >
-          Install {entry.meta.name}
+          {label} {entry.meta.name}
         </Button>
         <Button
           variant="ghost"
@@ -286,9 +378,15 @@ export function InstallControl({
   );
 }
 
-/** A readable name for a qualified provider id (`voice-twilio.twilio` -> `twilio`). */
-function providerLabelOf({ providerId }: { providerId: string }): string {
-  return providerId.slice(providerId.indexOf(".") + 1);
+/** The provider an entry is tied to, by the name the provider gives itself (never its id). */
+export function providerBadgeText({
+  providerName,
+}: {
+  providerName: string | null;
+}): string {
+  return providerName === null
+    ? "Only with one call provider"
+    : `Only with ${providerName}`;
 }
 
 /** Connection form of a self-hosted server or a cloud entry. */
@@ -300,8 +398,11 @@ export function ConnectionForm({
   onTest,
   testResult,
   testing,
+  secretNames,
 }: {
   entry: SpeechLibraryEntryStatus;
+  /** The names of the stored secrets the API key can be picked from. */
+  secretNames: readonly string[];
   canManage: boolean;
   saving: boolean;
   onSave: (args: {
@@ -375,20 +476,20 @@ export function ConnectionForm({
         </FormRow>
       </FormGrid>
       <div className="space-y-1">
-        <Label htmlFor={id("secret")}>API key (name of a secret)</Label>
-        <Input
+        <Label htmlFor={id("secret")}>API key</Label>
+        <SecretPicker
           id={id("secret")}
-          value={secret}
-          onChange={(event) => setSecret(event.target.value)}
-          placeholder={
-            entry.connection?.placeholders.secret ??
-            (cloud ? "api-key" : "Optional")
-          }
+          variant="field"
+          label="API key"
+          secretNames={secretNames}
+          value={secret === "" ? undefined : secret}
+          placeholder={cloud ? "Choose a stored secret" : "None (optional)"}
+          onPick={setSecret}
           disabled={!canManage}
         />
         <p className="text-xs text-muted-foreground">
-          Create the key in Settings, then Secrets and enter its name here. The
-          key itself is never stored with the voice settings.
+          Pick a secret you stored under Settings, then Secrets, or create one
+          here. The key itself is never saved with the voice settings.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -451,10 +552,12 @@ export function VariantPicker({
       disabled={disabled}
       data-testid={`variants-${entry.meta.id}`}
     >
-      <legend className="mb-1 text-sm font-medium">Speech model</legend>
+      <legend className="mb-1 text-sm font-medium">
+        {entry.meta.kind === "stt" ? "Speech model" : "Languages and voices"}
+      </legend>
       <p className="text-xs text-muted-foreground">
-        Pick one. The file is checked against a pinned SHA-256 after it is
-        downloaded, and every server keeps its own copy.
+        Pick one. Every server downloads and keeps its own copy, and Checkstack
+        verifies it before use.
       </p>
       <ul className="divide-y divide-border rounded-md border border-border bg-surface-inset">
         {entry.variants.map((variant) => {
@@ -472,9 +575,12 @@ export function VariantPicker({
                 checked={choice === variant.id}
                 onChange={() => onChoose(variant.id)}
               />
-              <Label htmlFor={inputId} className="font-normal leading-normal min-w-0 flex-1 text-sm">
+              <Label
+                htmlFor={inputId}
+                className="font-normal leading-normal min-w-0 flex-1 text-sm"
+              >
                 <span className="font-medium">{variant.label}</span> (
-                {megabytes(variant.sizeBytes)})
+                {formatBytes({ bytes: variant.sizeBytes }) ?? "size unknown"})
                 {variant.recommended && (
                   <Badge variant="outline" className="ml-2">
                     Recommended for this server
@@ -483,6 +589,28 @@ export function VariantPicker({
                 <span className="mt-0.5 block text-xs text-muted-foreground">
                   {variant.description}
                 </span>
+                {variant.languages && (
+                  <span
+                    className="mt-0.5 block break-words text-xs"
+                    data-testid={`variant-languages-${variant.id}`}
+                  >
+                    Languages:{" "}
+                    {languagesSummary({ languages: variant.languages })}
+                  </span>
+                )}
+                {variant.notice && (
+                  <span
+                    className="mt-0.5 block break-words text-xs text-warning"
+                    data-testid={`variant-notice-${variant.id}`}
+                  >
+                    {variant.notice}
+                  </span>
+                )}
+                {variant.requires.length > 0 && (
+                  <span className="mt-0.5 block break-words text-xs text-muted-foreground">
+                    Also installs: {variant.requires.join(", ")}
+                  </span>
+                )}
               </Label>
               {variant.selected && <Badge>In use</Badge>}
             </li>
@@ -500,11 +628,14 @@ export function VariantPicker({
 export function VoicePicker({
   entry,
   disabled,
+  language,
   onChoose,
   onPreview,
 }: {
   entry: SpeechLibraryEntryStatus;
   disabled: boolean;
+  /** The language filter of the library (a base language): other voices are hidden, the one in use stays. */
+  language?: string;
   onChoose: (voiceId: string) => void;
   onPreview: (args: {
     entryId: string;
@@ -512,6 +643,11 @@ export function VoicePicker({
   }) => Promise<PreviewOutcome>;
 }): React.ReactElement {
   const ready = entry.pods.some((pod) => pod.state === "ready");
+  const groups = groupVoicesByLanguage({
+    voices: filterVoicesByLanguage({ voices: entry.voices, language }),
+  });
+  // A model that speaks one language needs no headings.
+  const showHeadings = groups.length > 1;
   return (
     <fieldset className="space-y-2" data-testid={`voices-${entry.meta.id}`}>
       <legend className="mb-1 text-sm font-medium">Voice</legend>
@@ -519,40 +655,60 @@ export function VoicePicker({
         Calls speak with the chosen voice. Preview speaks a sample sentence on
         the server that answers, as a caller hears it on the phone.
       </p>
-      <ul className="divide-y divide-border rounded-md border border-border bg-surface-inset">
-        {entry.voices.map((voice) => {
-          const inputId = `vc-voice-${entry.meta.id}-${voice.id}`;
-          return (
-            <li key={voice.id} className="flex flex-wrap items-start gap-3 p-3">
-              <input
-                id={inputId}
-                type="radio"
-                name={`vc-voice-${entry.meta.id}`}
-                className="mt-1"
-                checked={voice.selected}
-                disabled={disabled}
-                onChange={() => onChoose(voice.id)}
-              />
-              <Label htmlFor={inputId} className="font-normal leading-normal min-w-0 flex-1 text-sm">
-                <span className="font-medium">{voice.label}</span>
-                {voice.selected && <Badge className="ml-2">In use</Badge>}
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {voice.description}
-                </span>
-              </Label>
-              <SpeechPreviewButton
-                size="sm"
-                label="Preview"
-                testId={`preview-${entry.meta.id}-${voice.id}`}
-                disabled={disabled || !ready}
-                onPreview={() =>
-                  onPreview({ entryId: entry.meta.id, voiceId: voice.id })
-                }
-              />
-            </li>
-          );
-        })}
-      </ul>
+      {groups.map((group) => (
+        <div
+          key={group.language ?? "other"}
+          role="group"
+          aria-label={group.name}
+          data-testid={`voice-group-${entry.meta.id}-${group.language ?? "other"}`}
+        >
+          {showHeadings && (
+            <h4 className="mb-1 text-xs font-semibold text-muted-foreground">
+              {group.name}
+            </h4>
+          )}
+          <ul className="divide-y divide-border rounded-md border border-border bg-surface-inset">
+            {group.voices.map((voice) => {
+              const inputId = `vc-voice-${entry.meta.id}-${voice.id}`;
+              return (
+                <li
+                  key={voice.id}
+                  className="flex flex-wrap items-start gap-3 p-3"
+                >
+                  <input
+                    id={inputId}
+                    type="radio"
+                    name={`vc-voice-${entry.meta.id}`}
+                    className="mt-1"
+                    checked={voice.selected}
+                    disabled={disabled}
+                    onChange={() => onChoose(voice.id)}
+                  />
+                  <Label
+                    htmlFor={inputId}
+                    className="min-w-0 flex-1 text-sm font-normal leading-normal"
+                  >
+                    <span className="font-medium">{voice.label}</span>
+                    {voice.selected && <Badge className="ml-2">In use</Badge>}
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {voice.description}
+                    </span>
+                  </Label>
+                  <SpeechPreviewButton
+                    size="sm"
+                    label="Preview"
+                    testId={`preview-${entry.meta.id}-${voice.id}`}
+                    disabled={disabled || !ready}
+                    onPreview={() =>
+                      onPreview({ entryId: entry.meta.id, voiceId: voice.id })
+                    }
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </fieldset>
   );
 }
@@ -594,7 +750,7 @@ export function UploadFiles({
         <p className="text-xs text-muted-foreground">
           Download each file below on a computer that has internet access (the
           corporate network guide shows how to fetch them all at once), then
-          upload it here. The file is checked against the pinned SHA-256 and
+          upload it here. The file is checked against its expected checksum and
           size and stored in your shared storage; every server installs from
           there without contacting the internet.
         </p>
@@ -629,7 +785,7 @@ export function UploadFiles({
                     {file.label}
                   </span>
                   <span className="text-muted-foreground">
-                    {megabytes(file.size)}
+                    {sizeText({ bytes: file.size })}
                   </span>
                   {file.uploaded ? (
                     <Badge>Uploaded</Badge>
@@ -744,6 +900,8 @@ export interface LibraryHandlers {
     voice: string;
     apiKeySecretId: string | null;
   }) => void;
+  /** The stored secrets the API key of a connection can be picked from. */
+  secretNames: readonly string[];
   testResults: Record<string, ConnectionTestResult | undefined>;
   testing: string | undefined;
 }
@@ -753,10 +911,13 @@ export function EntryCard({
   handlers,
   storage,
   isRecommended = false,
+  language,
 }: {
   entry: SpeechLibraryEntryStatus;
   handlers: LibraryHandlers;
   storage: SpeechLibrary["storage"];
+  /** The library's language filter, applied to the voice list. */
+  language?: string;
   /** The voice the "Install a voice" step offers. */
   isRecommended?: boolean;
 }): React.ReactElement {
@@ -766,7 +927,10 @@ export function EntryCard({
   const failing = entry.pods.some((pod) => pod.state === "failed");
   const installing = entry.pods.some((pod) => pod.state === "installing");
   const [picked, setPicked] = React.useState<string | undefined>();
-  const choice = picked ?? defaultVariantChoice({ entry });
+  // With a language filter, the variant that offers the language is the one to pick.
+  const offering = variantOffering({ entry, language });
+  const choice = picked ?? offering?.id ?? defaultVariantChoice({ entry });
+  const chosenVariant = entry.variants.find((variant) => variant.id === choice);
   const switching =
     entry.installed &&
     entry.variants.length > 0 &&
@@ -777,27 +941,40 @@ export function EntryCard({
       aria-labelledby={`vc-card-${meta.id}`}
       data-testid={`entry-${meta.id}`}
     >
-      <header className="flex flex-wrap items-center gap-2">
+      <header className="space-y-2">
         <h4
           id={`vc-card-${meta.id}`}
-          className="min-w-0 flex-1 break-words text-base font-semibold"
+          className="text-base font-semibold [overflow-wrap:anywhere]"
         >
           {meta.name}
         </h4>
-        <Badge variant="outline">{KIND_LABEL[meta.kind]}</Badge>
-        <Badge variant="outline">{SETUP_LABEL[meta.setup]}</Badge>
-        {entry.installed && <Badge>{local ? "Installed" : "Configured"}</Badge>}
-        {meta.onlyWithProvider && (
-          <Badge variant="outline">
-            Only with {providerLabelOf({ providerId: meta.onlyWithProvider })}
-          </Badge>
-        )}
-        {isRecommended && (
-          <Badge data-testid={`recommended-${meta.id}`}>Recommended</Badge>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="outline">{KIND_LABEL[meta.kind]}</Badge>
+          <Badge variant="outline">{SETUP_LABEL[meta.setup]}</Badge>
+          {entry.installed && (
+            <Badge>{local ? "Installed" : "Configured"}</Badge>
+          )}
+          {meta.onlyWithProvider && (
+            <Badge variant="outline">
+              {providerBadgeText({ providerName: entry.onlyWithProviderName })}
+            </Badge>
+          )}
+          {isRecommended && (
+            <Badge data-testid={`recommended-${meta.id}`}>Recommended</Badge>
+          )}
+        </div>
       </header>
       <p className="text-sm text-muted-foreground">{meta.summary}</p>
       <Facts entry={entry} />
+      {offering && language && (
+        <p
+          className="text-sm font-medium"
+          data-testid={`variant-offers-${meta.id}`}
+        >
+          {baseLanguageName({ tag: language })} with the {offering.label}{" "}
+          variant. Choose it below to {entry.installed ? "switch" : "install"}.
+        </p>
+      )}
       {local && entry.pods.length > 0 && (
         <div className="space-y-1">
           <p className="text-xs font-medium">Your servers</p>
@@ -835,6 +1012,7 @@ export function EntryCard({
           {!entry.installed && (
             <InstallControl
               entry={entry}
+              variant={chosenVariant}
               canManage={handlers.canManage}
               busy={handlers.busy}
               onInstall={({ acknowledgeLicense }) =>
@@ -847,19 +1025,20 @@ export function EntryCard({
             />
           )}
           {switching && (
-            <Button
-              disabled={!handlers.canManage || handlers.busy}
-              onClick={() =>
+            <InstallControl
+              entry={entry}
+              variant={chosenVariant}
+              label={meta.kind === "stt" ? "Switch model" : "Switch to this"}
+              canManage={handlers.canManage}
+              busy={handlers.busy}
+              onInstall={({ acknowledgeLicense }) =>
                 handlers.onInstall({
                   entryId: meta.id,
-                  acknowledgeLicense: false,
+                  acknowledgeLicense,
                   variantId: choice,
                 })
               }
-            >
-              <Download className="mr-1.5 h-4 w-4" aria-hidden />
-              Switch model
-            </Button>
+            />
           )}
           {entry.installed && (
             <Button
@@ -883,6 +1062,7 @@ export function EntryCard({
         <VoicePicker
           entry={entry}
           disabled={!handlers.canManage}
+          language={language}
           onChoose={(voiceId) =>
             handlers.onChooseVoice({ entryId: meta.id, voiceId })
           }
@@ -913,6 +1093,7 @@ export function EntryCard({
             key={`${meta.id}-${entry.installedAt ?? "new"}`}
             entry={entry}
             canManage={handlers.canManage}
+            secretNames={handlers.secretNames}
             saving={handlers.busy}
             testing={handlers.testing === meta.id}
             testResult={handlers.testResults[meta.id]}
@@ -965,6 +1146,13 @@ function DefaultPicker({
       (entry.meta.kind === kind || entry.meta.kind === "both") &&
       entry.meta.setup !== "provider-native",
   );
+  const languages = languageOptions({
+    sources: library.entries.map((entry) => ({
+      languages: entry.meta.languages,
+      voices: entry.voices,
+      variants: entry.variants,
+    })),
+  });
   const [locale, setLocale] = React.useState("");
   const [localeEntry, setLocaleEntry] = React.useState(
     usable[0]?.meta.id ?? AUTOMATIC,
@@ -1001,7 +1189,7 @@ function DefaultPicker({
         <ul className="space-y-1 text-xs">
           {Object.entries(value.byLocale).map(([code, entryId]) => (
             <li key={code} className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{code}</span>
+              <span className="font-medium">{localeLabel({ code })}</span>
               <span className="min-w-0 break-words">
                 {library.entries.find((entry) => entry.meta.id === entryId)
                   ?.meta.name ?? "Unknown speech provider"}
@@ -1029,13 +1217,25 @@ function DefaultPicker({
       )}
       {canManage && usable.length > 0 && (
         <FormGrid columns={3}>
-          <FormRow label="Locale" htmlFor={`${idBase}-locale`} className="w-24">
-            <Input
-              id={`${idBase}-locale`}
-              value={locale}
-              onChange={(event) => setLocale(event.target.value)}
-              placeholder="de"
-            />
+          <FormRow
+            label="Voice for a language"
+            labelId={`${idBase}-locale-label`}
+          >
+            <Select value={locale} onValueChange={setLocale}>
+              <SelectTrigger
+                aria-labelledby={`${idBase}-locale-label`}
+                data-testid={`${idBase}-locale`}
+              >
+                <SelectValue placeholder="Language" />
+              </SelectTrigger>
+              <SelectContent>
+                {languages.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </FormRow>
           <FormRow label="Engine" labelId={`${idBase}-locale-engine-label`}>
             <Select value={localeEntry} onValueChange={setLocaleEntry}>
@@ -1053,21 +1253,18 @@ function DefaultPicker({
           </FormRow>
           <FormGridAction>
             <Button
-            variant="secondary"
-            disabled={
-              !/^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})?$/.test(locale.trim()) ||
-              localeEntry === AUTOMATIC
-            }
-            onClick={() => {
-              onChange({
-                ...value,
-                byLocale: { ...value.byLocale, [locale.trim()]: localeEntry },
-              });
-              setLocale("");
-            }}
-          >
-            Use for this locale
-          </Button>
+              variant="secondary"
+              disabled={locale === "" || localeEntry === AUTOMATIC}
+              onClick={() => {
+                onChange({
+                  ...value,
+                  byLocale: { ...value.byLocale, [locale.trim()]: localeEntry },
+                });
+                setLocale("");
+              }}
+            >
+              Use for this language
+            </Button>
           </FormGridAction>
         </FormGrid>
       )}
@@ -1088,13 +1285,27 @@ export function SpeechLibraryView({
     stt?: SpeechEnginePreference;
   }) => void;
 }): React.ReactElement {
+  const [language, setLanguage] = React.useState(ANY_LANGUAGE);
+  const options = languageOptions({
+    sources: library.entries.map((entry) => ({
+      languages: entry.meta.languages,
+      voices: entry.voices,
+      variants: entry.variants,
+    })),
+  });
+  // A language the library no longer offers must not hide everything.
+  const active =
+    language !== ANY_LANGUAGE &&
+    options.some((option) => option.value === language)
+      ? language
+      : undefined;
+  const groups = groupEntries({ library, language: active });
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        Every way calls can speak and listen. Installing writes one shared
-        setting; each server then downloads its own checksum-verified copy.
-        Downloads follow your outbound network settings (proxy, mirrors, trusted
-        certificates), see the corporate network guide in the docs.
+        Choose how calls speak and listen. Install a voice or recognizer once
+        and every server downloads it automatically. Behind a proxy or a
+        firewall? Set it up under Settings, then Outbound network.
       </p>
       {library.storage.state === "unconfigured" && (
         <Alert variant="info" data-testid="storage-note">
@@ -1133,7 +1344,36 @@ export function SpeechLibraryView({
           onChange={(stt) => onDefaults({ stt })}
         />
       </section>
-      {groupEntries({ library }).map((group) => (
+      {options.length > 1 && (
+        <div className="max-w-xs space-y-1">
+          <Label id="vc-language-filter-label">Language</Label>
+          <Select value={active ?? ANY_LANGUAGE} onValueChange={setLanguage}>
+            <SelectTrigger
+              aria-labelledby="vc-language-filter-label"
+              data-testid="language-filter"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY_LANGUAGE}>Any language</SelectItem>
+              {options.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      {active !== undefined && groups.length === 0 && (
+        <p
+          className="text-sm text-muted-foreground"
+          data-testid="language-empty"
+        >
+          No speech provider offers this language yet.
+        </p>
+      )}
+      {groups.map((group) => (
         <section
           key={group.id}
           aria-labelledby={`vc-group-${group.id}`}
@@ -1150,6 +1390,7 @@ export function SpeechLibraryView({
                 handlers={handlers}
                 storage={library.storage}
                 isRecommended={entry.meta.id === library.recommendedVoiceId}
+                language={active}
               />
             ))}
           </div>
@@ -1190,6 +1431,7 @@ export function SpeechLibrarySection(): React.ReactElement {
   });
   const test = client.testSpeechServer.useGatedMutation({});
   const upload = useSpeechUpload();
+  const { secretNames } = useSecretNames();
   const [testResults, setTestResults] = React.useState<
     Record<string, ConnectionTestResult | undefined>
   >({});
@@ -1225,6 +1467,7 @@ export function SpeechLibrarySection(): React.ReactElement {
       handlers={{
         canManage: install.allowed,
         busy,
+        secretNames,
         testResults,
         testing,
         onInstall: ({ entryId, acknowledgeLicense, variantId }) =>

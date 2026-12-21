@@ -4,7 +4,8 @@ import {
   ttsEngineExtensionPoint,
 } from "@checkstack/voice-backend-api";
 import { kittenEntry, kokoroEntry } from "./entries";
-import { kittenSpec, kokoroSpec } from "./models";
+import { createEspeakPhonemizer } from "./espeak-phonemizer";
+import { KOKORO_REQUIRES_ENTRY, kittenSpec, kokoroSpec } from "./models";
 import { createOnnxTtsEngine } from "./onnx-tts-engine";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -34,6 +35,13 @@ export default createBackendPlugin({
               spec,
               files: () => registration.localFiles(),
               missingReason: `${entry.meta.name} is not installed. An administrator can install it from the speech library in the voice call settings.`,
+              // Other languages: the eSpeak NG program of the library, run as a separate process.
+              espeakPhonemize: createEspeakPhonemizer({
+                program: () =>
+                  registration.localProgramOf({
+                    entryId: KOKORO_REQUIRES_ENTRY,
+                  }),
+              }),
               log: (message) => logger.debug(`[speech-neural] ${message}`),
             }),
           );

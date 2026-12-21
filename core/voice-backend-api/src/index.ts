@@ -201,9 +201,10 @@ export interface TtsEngineExtensionPoint {
 
 /** Contribute a text-to-speech engine that turns call prompts into telephony audio. */
 export const ttsEngineExtensionPoint =
-createExtensionPoint<TtsEngineExtensionPoint>({
+  createExtensionPoint<TtsEngineExtensionPoint>({
     id: "voice.ttsEngine",
-    description: "Contribute a text-to-speech engine that turns call prompts into telephony audio.",
+    description:
+      "Contribute a text-to-speech engine that turns call prompts into telephony audio.",
     since: "1.0.0",
   });
 
@@ -322,9 +323,10 @@ export interface VoiceProviderExtensionPoint {
 
 /** Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them. */
 export const voiceProviderExtensionPoint =
-createExtensionPoint<VoiceProviderExtensionPoint>({
+  createExtensionPoint<VoiceProviderExtensionPoint>({
     id: "voice.provider",
-    description: "Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.",
+    description:
+      "Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.",
     since: "1.0.0",
   });
 
@@ -396,7 +398,8 @@ export interface SpeechToTextEngineExtensionPoint {
 export const speechToTextEngineExtensionPoint =
   createExtensionPoint<SpeechToTextEngineExtensionPoint>({
     id: "voice.speechToText",
-    description: "Contribute a speech-to-text engine that turns a caller's spoken answer into text.",
+    description:
+      "Contribute a speech-to-text engine that turns a caller's spoken answer into text.",
     since: "1.0.0",
   });
 
@@ -484,7 +487,8 @@ export interface CallConversationEngineExtensionPoint {
 export const callConversationEngineExtensionPoint =
   createExtensionPoint<CallConversationEngineExtensionPoint>({
     id: "voice.callConversation",
-    description: "Contribute the assistant that writes assistant-composed call texts and understands spoken replies.",
+    description:
+      "Contribute the assistant that writes assistant-composed call texts and understands spoken replies.",
     since: "1.0.0",
   });
 

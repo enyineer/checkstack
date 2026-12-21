@@ -15,6 +15,7 @@ import { createBuiltInFlowNodeTypeRegistry } from "./flow-nodes";
 import {
   createVoiceRouter,
   PREVIEW_SAMPLE,
+  PREVIEW_SAMPLES,
   type VoiceRouterDeps,
 } from "./router";
 import { parseWavPcm16 } from "@checkstack/voice-backend-api";
@@ -43,7 +44,8 @@ function memoryConfig() {
 }
 
 const engine: CallConversationEngine = {
-  id: "fake-ai", displayName: "Test displayName",
+  id: "fake-ai",
+  displayName: "Test displayName",
   isAvailable: async () => true,
   listConnections: async () => [],
   compose: async () => ({ text: "x" }),
@@ -202,7 +204,7 @@ describe("speech library procedures (the one mechanism for engines and models)",
         arches: ["x64"],
       },
       latency: "fast",
-      languages: ["English"],
+      languages: { kind: "tags", tags: ["en"] },
       cost: "Free",
       privacy: "local",
       pros: [],
@@ -228,6 +230,7 @@ describe("speech library procedures (the one mechanism for engines and models)",
       },
     ],
     downloadBytes: 1,
+    onlyWithProviderName: null,
     variants: [],
     voices: [],
     files: [],
@@ -344,7 +347,7 @@ describe("voice choice, preview and pronunciations", () => {
         arches: ["x64"],
       },
       latency: "fast",
-      languages: ["English"],
+      languages: { kind: "tags", tags: ["en"] },
       cost: "Free",
       privacy: "local",
       pros: [],
@@ -361,11 +364,24 @@ describe("voice choice, preview and pronunciations", () => {
     settings: null,
     pods: [],
     downloadBytes: 1,
+    onlyWithProviderName: null,
     variants: [],
     files: [],
     voices: [
-      { id: "af_heart", label: "Heart", description: "d", selected: false },
-      { id: "am_michael", label: "Michael", description: "d", selected: true },
+      {
+        id: "af_heart",
+        label: "Heart",
+        description: "d",
+        language: "en-US",
+        selected: false,
+      },
+      {
+        id: "am_michael",
+        label: "Michael",
+        description: "d",
+        language: "en-US",
+        selected: true,
+      },
     ],
     ...over,
   });
@@ -417,6 +433,42 @@ describe("voice choice, preview and pronunciations", () => {
     });
     expect(wav.sampleRate).toBe(8000);
     expect([...wav.samples]).toEqual([100, -100, 200, -200]);
+  });
+
+  it("previews a voice of another language with a sample and the locale of that language", async () => {
+    const spoken: Array<{ text: string; locale: string; voice?: string }> = [];
+    const { router } = setup({
+      entries: [
+        voiceEntry({
+          voices: [
+            {
+              id: "ff_siwis",
+              label: "Siwis",
+              description: "d",
+              language: "fr-FR",
+              selected: true,
+            },
+          ],
+        }),
+      ],
+      extra: {
+        tts: {
+          engineIdOfEntry: ({ entryId }) => `test-plugin.${entryId}`,
+          synthesizeWith: async (args) => {
+            spoken.push(args);
+            return {
+              audio: new Uint8Array(2),
+              format: "pcm_s16le_8k",
+              durationMs: 1,
+            };
+          },
+        },
+      },
+    });
+    await callRouter({ procedure: router.previewSpeech, input: {}, as: admin });
+    expect(spoken[0]!.locale).toBe("fr");
+    expect(spoken[0]!.text).toBe(PREVIEW_SAMPLES.fr!);
+    expect(spoken[0]!.text).not.toBe(PREVIEW_SAMPLE);
   });
 
   it("previews another voice or text on request, and refuses a voice the model does not have", async () => {

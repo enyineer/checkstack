@@ -21,6 +21,9 @@
       "path": "../problems-common"
     },
     {
+      "path": "../secrets-frontend"
+    },
+    {
       "path": "../storage-common"
     },
     {

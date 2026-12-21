@@ -36,7 +36,7 @@ const modelEntry: SpeechLibraryEntry = {
       arches: ["x64", "arm64"],
     },
     latency: "l",
-    languages: ["English"],
+    languages: { kind: "tags", tags: ["en"] },
     cost: "Free",
     privacy: "p",
     pros: [],

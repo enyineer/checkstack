@@ -68,21 +68,21 @@ export const fliteEntry: SpeechLibraryEntry = {
       arches: ["x64", "arm64"],
     },
     latency: "Well under 1 s for a prompt",
-    languages: ["English (US)"],
+    languages: { kind: "tags", tags: ["en-US"] },
     cost: "Free",
     privacy: "Audio never leaves your instance.",
     pros: ["Permissive license", "Tiny and fast", "Works on 1 CPU core"],
-    cons: ["Robotic voice", "English only"],
+    cons: ["Robotic voice", "English only: the engine has no other languages"],
     licenses: [
       {
         spdx: "BSD-4-Clause",
-        scope: "Flite engine and its built-in voices",
+        scope: "The Flite voice engine and its voices",
         url: "https://github.com/festvox/flite/blob/master/COPYING",
       },
       {
         spdx: "LGPL-2.1-or-later",
         scope:
-          "alsa-lib (a separate shared library Flite is linked to; unmodified, downloaded on request)",
+          "A sound library Flite uses (separate, unmodified, downloaded on request)",
         url: "https://github.com/alsa-project/alsa-lib/blob/master/COPYING",
       },
     ],

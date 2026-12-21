@@ -68,7 +68,7 @@ const entry: SpeechLibraryEntry = {
       arches: ["x64", "arm64"],
     },
     latency: "l",
-    languages: ["English"],
+    languages: { kind: "tags", tags: ["en"] },
     cost: "Free",
     privacy: "p",
     pros: [],
@@ -274,7 +274,11 @@ describe.skipIf(!isIntegrationEnabled())(
         "SELECT namespace, sha256, adapter_id FROM storage_object",
       );
       expect(indexed.rows).toEqual([
-        { namespace: "voice-speech", sha256: SHA, adapter_id: "storage-local.local" },
+        {
+          namespace: "voice-speech",
+          sha256: SHA,
+          adapter_id: "storage-local.local",
+        },
       ]);
       expect(
         (await readdir(storageDir, { recursive: true })).length,

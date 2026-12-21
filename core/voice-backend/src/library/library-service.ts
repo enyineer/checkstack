@@ -97,10 +97,15 @@ export function requirementIssues({
   return issues;
 }
 
+/** The artifact ids a variant installs: its own and the ones it lists with it. */
+function variantSetOf({ variant }: { variant: SpeechVariant }): string[] {
+  return [variant.artifactId, ...(variant.alsoArtifactIds ?? [])];
+}
+
 /**
  * The artifacts an install of `entry` holds. An entry with variants installs
- * exactly one of them (`variantId`); every artifact that is not a variant is
- * always installed.
+ * exactly one of them (`variantId`) with the artifacts it lists beside it;
+ * every artifact that no variant mentions is always installed.
  */
 export function pinsOf({
   entry,
@@ -109,14 +114,19 @@ export function pinsOf({
   entry: SpeechLibraryEntry;
   variantId?: string;
 }): SpeechInstallPins {
+  const variants = entry.variants ?? [];
   const alternatives = new Set(
-    (entry.variants ?? []).map((variant) => variant.artifactId),
+    variants.flatMap((variant) => variantSetOf({ variant })),
+  );
+  const chosen = new Set(
+    variants
+      .filter((variant) => variant.artifactId === variantId)
+      .flatMap((variant) => variantSetOf({ variant })),
   );
   return {
     artifacts: entry.artifacts
       .filter(
-        (artifact) =>
-          !alternatives.has(artifact.id) || artifact.id === variantId,
+        (artifact) => !alternatives.has(artifact.id) || chosen.has(artifact.id),
       )
       .map((artifact) => ({
         id: artifact.id,
@@ -126,6 +136,41 @@ export function pinsOf({
           artifact.sources as SpeechInstallPins["artifacts"][number]["sources"],
       })),
   };
+}
+
+/**
+ * The variant an install holds: the one whose own artifact is pinned, else the
+ * one a new install would pick on a server with `cpuCount` cores.
+ */
+export function currentVariantOf({
+  entry,
+  pins,
+  cpuCount,
+}: {
+  entry: SpeechLibraryEntry;
+  pins: SpeechInstallPins | undefined;
+  cpuCount: number;
+}): SpeechVariant | undefined {
+  const variants = entry.variants ?? [];
+  const pinned = new Set(
+    (pins?.artifacts ?? []).map((artifact) => artifact.id),
+  );
+  // The variant whose whole set is installed (the largest when sets overlap), else the one whose own
+  // artifact is (an install made before the variant gained more files).
+  const complete = variants
+    .filter((variant) =>
+      variantSetOf({ variant }).every((id) => pinned.has(id)),
+    )
+    .toSorted(
+      (a, b) =>
+        variantSetOf({ variant: b }).length -
+        variantSetOf({ variant: a }).length,
+    );
+  return (
+    complete[0] ??
+    variants.find((variant) => pinned.has(variant.artifactId)) ??
+    recommendedVariantOf({ variants, cpuCount })
+  );
 }
 
 /** The variant that suits a server with `cpuCount` cores: the first (most preferred) that fits, else the last. */
@@ -163,11 +208,16 @@ export function recommendedVoiceOf({
 export function voicesOf({
   entry,
   chosen,
+  pinned,
 }: {
   entry: SpeechLibraryEntry;
   chosen: string | undefined;
+  /** The artifact ids the install holds (or would hold): a voice whose file is not among them is not offered. */
+  pinned: ReadonlySet<string>;
 }): SpeechLibraryVoice[] {
-  const voices = entry.voices ?? [];
+  const voices = (entry.voices ?? []).filter(
+    (voice) => voice.artifactId === undefined || pinned.has(voice.artifactId),
+  );
   const selected = voices.some((voice) => voice.id === chosen)
     ? chosen
     : voices[0]?.id;
@@ -175,6 +225,7 @@ export function voicesOf({
     id: voice.id,
     label: resolveText(voice.label),
     description: resolveText(voice.description),
+    language: voice.language ?? null,
     selected: voice.id === selected,
   }));
 }
@@ -279,6 +330,7 @@ export function createSpeechLibraryService({
   reconcilerDeps,
   storage,
   engineProblem = async (_args) => {},
+  providerNameOf = (_args) => {},
   testerOf = (_args) => {},
   config,
   secretValue,
@@ -301,6 +353,8 @@ export function createSpeechLibraryService({
   storage: StoragePort;
   /** Why the engine program of an entry is missing on this server (a build without it), if it is. */
   engineProblem?: (args: { entryId: string }) => Promise<string | undefined>;
+  /** The display name of a call provider (for "Only with Twilio"), if it is installed. */
+  providerNameOf?: (args: { providerId: string }) => string | undefined;
   /** The connection test a plugin registered for an entry, if any. */
   testerOf?: (args: {
     entryId: string;
@@ -466,6 +520,49 @@ export function createSpeechLibraryService({
     );
   }
 
+  /** The name of an entry (its id while the entry is unknown), for the lines that name what a variant needs. */
+  const nameOfEntry = ({ entryId }: { entryId: string }) =>
+    entries().find((candidate) => candidate.meta.id === entryId)?.meta.name ??
+    entryId;
+
+  /** The entries a variant needs that carry a license the administrator must acknowledge. */
+  function restrictiveRequirements({
+    variant,
+  }: {
+    variant: SpeechVariant | undefined;
+  }): SpeechLibraryEntry[] {
+    return (variant?.requiresEntries ?? [])
+      .map((entryId) =>
+        entries().find((candidate) => candidate.meta.id === entryId),
+      )
+      .filter(
+        (required): required is SpeechLibraryEntry =>
+          required !== undefined &&
+          needsLicenseAcknowledgement({ licenses: required.meta.licenses }),
+      );
+  }
+
+  /** The artifact ids an install of the entry holds, or would hold. */
+  function pinnedIdsOf({
+    entry,
+    row,
+  }: {
+    entry: SpeechLibraryEntry;
+    row: InstallRow | undefined;
+  }): Set<string> {
+    const pins =
+      row?.pins ??
+      pinsOf({
+        entry,
+        variantId: currentVariantOf({
+          entry,
+          pins: undefined,
+          cpuCount: cpuCount(),
+        })?.artifactId,
+      });
+    return new Set(pins.artifacts.map((artifact) => artifact.id));
+  }
+
   function variantsOf({
     entry,
     row,
@@ -478,21 +575,41 @@ export function createSpeechLibraryService({
       variants,
       cpuCount: cpuCount(),
     });
-    const installedIds = new Set(
-      (row?.pins.artifacts ?? []).map((artifact) => artifact.id),
-    );
+    const current = currentVariantOf({
+      entry,
+      pins: row?.pins,
+      cpuCount: cpuCount(),
+    });
     return variants.map((variant) => {
-      const artifact = entry.artifacts.find(
-        (candidate) => candidate.id === variant.artifactId,
+      const sizeBytes = variantSetOf({ variant }).reduce(
+        (sum, id) =>
+          sum +
+          (entry.artifacts.find((candidate) => candidate.id === id)?.sources[
+            platform
+          ]?.size ?? 0),
+        0,
       );
-      const source = artifact?.sources[platform];
+      const restrictive = restrictiveRequirements({ variant });
       return {
         id: variant.artifactId,
         label: resolveText(variant.label),
         description: resolveText(variant.description),
-        sizeBytes: source?.size ?? 0,
-        selected: installedIds.has(variant.artifactId),
+        sizeBytes,
+        selected:
+          row !== undefined && current?.artifactId === variant.artifactId,
         recommended: recommended?.artifactId === variant.artifactId,
+        languages: variant.languages ?? null,
+        requires: (variant.requiresEntries ?? []).map((entryId) =>
+          nameOfEntry({ entryId }),
+        ),
+        notice: variant.notice ? resolveText(variant.notice) : null,
+        licenseNotice:
+          restrictive.length > 0
+            ? restrictive
+                .map((required) => required.meta.licenseNotice)
+                .filter((notice): notice is string => notice !== undefined)
+                .join(" ")
+            : null,
       };
     });
   }
@@ -517,29 +634,37 @@ export function createSpeechLibraryService({
     const local = meta.setup === "install";
     const rows = podRows.filter((candidate) => candidate.entryId === meta.id);
     // What one install downloads: the installed pins, else what an install would pick.
+    const variant = currentVariantOf({
+      entry,
+      pins: row?.pins,
+      cpuCount: cpuCount(),
+    });
     const pinned =
-      row?.pins ??
-      pinsOf({
-        entry,
-        variantId: recommendedVariantOf({
-          variants: entry.variants ?? [],
-          cpuCount: cpuCount(),
-        })?.artifactId,
-      });
+      row?.pins ?? pinsOf({ entry, variantId: variant?.artifactId });
     const downloadBytes = pinned.artifacts.reduce(
       (sum, artifact) => sum + (artifact.sources[platform]?.size ?? 0),
       0,
     );
     return {
-      meta,
+      // What the entry speaks follows the variant that is (or would be) installed.
+      meta: variant?.languages
+        ? { ...meta, languages: variant.languages }
+        : meta,
       installed: row !== undefined,
       configured: row !== undefined,
       installedAt: row?.installedAt.toISOString() ?? null,
       licenseAcknowledgedAt: row?.licenseAcknowledgedAt?.toISOString() ?? null,
       licenseAcknowledgedBy: row?.licenseAcknowledgedBy ?? null,
       connection: entry.connection ?? null,
+      onlyWithProviderName: meta.onlyWithProvider
+        ? (providerNameOf({ providerId: meta.onlyWithProvider }) ?? null)
+        : null,
       settings: settingsOf({ row }),
-      voices: voicesOf({ entry, chosen: voiceChoices[meta.id] }),
+      voices: voicesOf({
+        entry,
+        chosen: voiceChoices[meta.id],
+        pinned: new Set(pinned.artifacts.map((artifact) => artifact.id)),
+      }),
       downloadBytes,
       variants: variantsOf({ entry, row }),
       files: await filesOf({ entry, storageReady }),
@@ -608,14 +733,6 @@ export function createSpeechLibraryService({
           message: `"${entry.meta.name}" is a connection, not an install. Configure it instead.`,
         });
       }
-      const restrictive = needsLicenseAcknowledgement({
-        licenses: entry.meta.licenses,
-      });
-      if (restrictive && acknowledgeLicense !== true) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: `${entry.meta.name} needs its license acknowledged before it is installed: ${entry.meta.licenseNotice ?? "see the license list"}`,
-        });
-      }
       const variants = entry.variants ?? [];
       if (variants.length === 0 && variantId !== undefined) {
         throw new ORPCError("BAD_REQUEST", {
@@ -636,6 +753,63 @@ export function createSpeechLibraryService({
           message: `Unknown ${entry.meta.name} variant "${chosen}".`,
         });
       }
+      const variant = variants.find(
+        (candidate) => candidate.artifactId === chosen,
+      );
+      // The entries the variant runs are installed with it.
+      const required = (variant?.requiresEntries ?? []).map((requiredId) =>
+        entryOf({ entryId: requiredId }),
+      );
+      const restrictive = needsLicenseAcknowledgement({
+        licenses: entry.meta.licenses,
+      });
+      const restrictiveRequired = required.filter((candidate) =>
+        needsLicenseAcknowledgement({ licenses: candidate.meta.licenses }),
+      );
+      if (
+        (restrictive || restrictiveRequired.length > 0) &&
+        acknowledgeLicense !== true
+      ) {
+        const notices = [
+          ...(restrictive
+            ? [entry.meta.licenseNotice ?? "see the license list"]
+            : []),
+          ...restrictiveRequired.map(
+            (candidate) => candidate.meta.licenseNotice ?? candidate.meta.name,
+          ),
+        ];
+        throw new ORPCError("BAD_REQUEST", {
+          message: `${entry.meta.name} needs its license acknowledged before it is installed: ${notices.join(" ")}`,
+        });
+      }
+      for (const requiredEntry of required) {
+        if (requiredEntry.meta.setup !== "install") {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `"${entry.meta.name}" needs "${requiredEntry.meta.name}", which is not an install.`,
+          });
+        }
+        const already = await store.getInstall({
+          entryId: requiredEntry.meta.id,
+        });
+        if (already) continue;
+        const requiredRestrictive = needsLicenseAcknowledgement({
+          licenses: requiredEntry.meta.licenses,
+        });
+        await store.upsertInstall({
+          entryId: requiredEntry.meta.id,
+          pins: pinsOf({
+            entry: requiredEntry,
+            variantId: recommendedVariantOf({
+              variants: requiredEntry.variants ?? [],
+              cpuCount: cpuCount(),
+            })?.artifactId,
+          }),
+          settings: null,
+          installedBy: userId,
+          licenseAcknowledgedBy: requiredRestrictive ? userId : null,
+          licenseAcknowledgedAt: requiredRestrictive ? new Date(now()) : null,
+        });
+      }
       const existing = await store.getInstall({ entryId });
       await store.upsertInstall({
         entryId,
@@ -652,7 +826,25 @@ export function createSpeechLibraryService({
     },
 
     async uninstall({ entryId }) {
-      entryOf({ entryId });
+      const target = entryOf({ entryId });
+      // Another install whose variant runs this entry's program keeps it.
+      const installed = await store.listInstalls();
+      for (const row of installed) {
+        const dependent = entries().find(
+          (candidate) => candidate.meta.id === row.entryId,
+        );
+        if (!dependent || dependent.meta.id === entryId) continue;
+        const using = currentVariantOf({
+          entry: dependent,
+          pins: row.pins,
+          cpuCount: cpuCount(),
+        });
+        if (using?.requiresEntries?.includes(entryId)) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `"${dependent.meta.name}" (${resolveText(using.label)}) uses ${target.meta.name}. Switch it to another variant or uninstall it first.`,
+          });
+        }
+      }
       await store.deleteInstall({ entryId });
       await emitChanged();
       void reconcile();
@@ -856,7 +1048,13 @@ export function createSpeechLibraryService({
 
     async setVoice({ entryId, voiceId }) {
       const entry = entryOf({ entryId });
-      if (!(entry.voices ?? []).some((voice) => voice.id === voiceId)) {
+      const row = await store.getInstall({ entryId });
+      const offered = voicesOf({
+        entry,
+        chosen: undefined,
+        pinned: pinnedIdsOf({ entry, row }),
+      });
+      if (!offered.some((voice) => voice.id === voiceId)) {
         throw new ORPCError("BAD_REQUEST", {
           message: `"${entry.meta.name}" has no voice "${voiceId}".`,
         });
@@ -876,9 +1074,12 @@ export function createSpeechLibraryService({
       );
       if (!entry) return;
       const { voices } = await preferences();
-      return voicesOf({ entry, chosen: voices[entryId] }).find(
-        (voice) => voice.selected,
-      )?.id;
+      const row = await store.getInstall({ entryId });
+      return voicesOf({
+        entry,
+        chosen: voices[entryId],
+        pinned: pinnedIdsOf({ entry, row }),
+      }).find((voice) => voice.selected)?.id;
     },
 
     reconcile,

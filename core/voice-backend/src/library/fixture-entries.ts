@@ -74,7 +74,7 @@ function fixtureEntry({
         arches: ["x64", "arm64"],
       },
       latency: "Instant",
-      languages: ["English"],
+      languages: { kind: "tags", tags: ["en"] },
       cost: "Free",
       privacy: "Audio never leaves your instance.",
       pros: ["Tiny"],

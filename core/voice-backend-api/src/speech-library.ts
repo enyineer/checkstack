@@ -5,6 +5,8 @@ import {
   type Text,
 } from "@checkstack/common";
 import {
+  LanguageTagSchema,
+  SpeechLanguagesSchema,
   SpeechConnectionSchema,
   SpeechLibraryEntryMetaSchema,
 } from "@checkstack/voice-common";
@@ -106,6 +108,31 @@ export const SpeechVariantSchema = z.object({
   description: TextSchema,
   /** CPU cores the variant needs to be usable. The recommended variant is the first one that fits the server. */
   minCpuCores: z.number().int().min(0).max(128).default(0),
+  /**
+   * More artifacts the variant installs with its own (a variant that is a SET of
+   * files, such as the voice files of a language pack). They are alternatives
+   * like `artifactId`: installed only with a variant that lists them, so two
+   * variants may share an artifact.
+   */
+  alsoArtifactIds: z
+    .array(z.string().regex(/^[a-z0-9][a-z0-9._-]{0,60}$/))
+    .max(80)
+    .optional(),
+  /**
+   * Ids of OTHER library entries the variant needs (a language pack's
+   * variant needs a speech program). Installing the variant installs them too,
+   * and they cannot be uninstalled while the variant is installed. The entry
+   * may run their program through `registration.localProgramOf`.
+   */
+  requiresEntries: z.array(z.string().max(64)).max(4).optional(),
+  /** What the variant speaks, when that differs from the entry's `meta.languages`. */
+  languages: SpeechLanguagesSchema.optional(),
+  /**
+   * A sentence to read before choosing it (a license or a third-party program
+   * the variant uses). Shown with the variant. When a required entry is not
+   * permissively licensed the installer asks for the license acknowledgement.
+   */
+  notice: TextSchema.optional(),
 });
 export type SpeechVariant = z.infer<typeof SpeechVariantSchema>;
 
@@ -114,6 +141,17 @@ export const SpeechVoiceSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,40}$/),
   label: TextSchema,
   description: TextSchema,
+  /** The language and dialect the voice speaks, as a BCP-47 tag (`en-GB`). */
+  language: LanguageTagSchema.optional(),
+  /**
+   * The artifact that holds the voice. The voice is offered only while that
+   * artifact is part of the install: a voice of a variant that is not installed
+   * (or of a file an older install never downloaded) is not listed.
+   */
+  artifactId: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9._-]{0,60}$/)
+    .optional(),
 });
 export type SpeechVoice = z.infer<typeof SpeechVoiceSchema>;
 
@@ -136,10 +174,23 @@ export const SpeechLibraryEntrySchema = z
   .superRefine((entry, context) => {
     const ids = new Set(entry.artifacts.map((artifact) => artifact.id));
     for (const variant of entry.variants ?? []) {
-      if (!ids.has(variant.artifactId)) {
+      for (const id of [
+        variant.artifactId,
+        ...(variant.alsoArtifactIds ?? []),
+      ]) {
+        if (!ids.has(id)) {
+          context.addIssue({
+            code: "custom",
+            message: `The variant "${variant.artifactId}" names no artifact "${id}" of the entry.`,
+          });
+        }
+      }
+    }
+    for (const voice of entry.voices ?? []) {
+      if (voice.artifactId !== undefined && !ids.has(voice.artifactId)) {
         context.addIssue({
           code: "custom",
-          message: `The variant "${variant.artifactId}" names no artifact of the entry.`,
+          message: `The voice "${voice.id}" names no artifact "${voice.artifactId}" of the entry.`,
         });
       }
     }
@@ -177,6 +228,12 @@ export interface SpeechLibraryRegistration {
    * subprocess with an argument array (never a shell).
    */
   localProgram(): Promise<SpeechProgram | undefined>;
+  /**
+   * The program of ANOTHER installed entry, on THIS server: only one of the
+   * entries this entry's variants list in `requiresEntries` (anything else is
+   * refused). Run it as a subprocess with an argument array, never link it.
+   */
+  localProgramOf(args: { entryId: string }): Promise<SpeechProgram | undefined>;
   /** Connection entries: the saved connection, or undefined while none is saved. */
   connection(): Promise<SpeechConnection | undefined>;
 }
@@ -221,7 +278,8 @@ export interface SpeechLibraryExtensionPoint {
 export const speechLibraryExtensionPoint =
   createExtensionPoint<SpeechLibraryExtensionPoint>({
     id: "voice.speechLibrary",
-    description: "Contribute a text-to-speech or speech-to-text engine to the speech library.",
+    description:
+      "Contribute a text-to-speech or speech-to-text engine to the speech library.",
     since: "1.0.0",
   });
 

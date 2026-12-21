@@ -4222,6 +4222,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
+        "@checkstack/secrets-frontend": "workspace:*",
         "@checkstack/storage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@checkstack/voice-common": "workspace:*",

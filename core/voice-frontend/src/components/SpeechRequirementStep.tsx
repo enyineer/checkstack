@@ -3,6 +3,8 @@ import { CheckCircle2, Mic } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   evaluateSpeechReadiness,
+  formatBytes,
+  formatMegabytes,
   VoiceApi,
   type SpeechLibrary,
   type SpeechLibraryEntryStatus,
@@ -17,9 +19,6 @@ import {
   QueryErrorState,
 } from "@checkstack/ui";
 import { anyInstalling, InstallControl, PodLine } from "./SpeechLibrarySection";
-
-const megabytes = (bytes: number) =>
-  `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
 
 /** Why the activate control is disabled, in one sentence (undefined when it may be used). */
 export function activationBlockReason({
@@ -105,10 +104,12 @@ export function SpeechRequirementStepView({
           {recommended && (
             <>
               {" "}
-              We recommend <strong>{recommended.meta.name}</strong> (
-              {megabytes(recommended.downloadBytes)}):{" "}
-              {recommended.meta.summary} It needs about{" "}
-              {(recommended.meta.requirements.ramMb / 1000).toFixed(1)} GB RAM
+              We recommend <strong>{recommended.meta.name}</strong>
+              {formatBytes({ bytes: recommended.downloadBytes })
+                ? ` (${formatBytes({ bytes: recommended.downloadBytes })})`
+                : ""}
+              : {recommended.meta.summary} It needs about{" "}
+              {formatMegabytes({ mb: recommended.meta.requirements.ramMb })} RAM
               on each server that speaks. For a very small server, the library
               also offers a tiny, robotic voice, or connect your own speech
               server or OpenAI.

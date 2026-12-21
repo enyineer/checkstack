@@ -19,7 +19,7 @@ export const twilioSpeechEntry: SpeechLibraryEntry = {
       "Twilio speaks the prompts and recognizes the answers itself. Usable only with the Twilio voice provider.",
     requirements: { cpuCores: 0, ramMb: 0, diskMb: 0, gpu: "none", arches: [] },
     latency: "Handled by Twilio during the call",
-    languages: ["Many (see Twilio's list)"],
+    languages: { kind: "many", tags: [] },
     cost: "Included in Twilio call pricing, speech recognition is billed per use",
     privacy:
       "Prompt text and caller audio leave your instance and are processed by Twilio.",
@@ -29,7 +29,7 @@ export const twilioSpeechEntry: SpeechLibraryEntry = {
       {
         spdx: "MIT",
         scope:
-          "Checkstack provider code only; a hosted service under Twilio's terms",
+          "Only the Checkstack connection code; the service itself is under Twilio's terms",
       },
     ],
     installOnRequest: false,

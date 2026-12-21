@@ -25,13 +25,13 @@ You cannot remove the last working engine while such a provider is active: the r
 | **Kokoro** | Text to speech, English, natural voices (recommended) | Installed on your servers (about 95 MB) | No |
 | **Kitten TTS** | Text to speech, English, natural voices, a little less RAM | Installed on your servers (about 90 MB) | No |
 | **Flite** | Text to speech, English, robotic but tiny (fallback) | Installed on your servers | No |
-| **espeak-ng** | Text to speech, 100+ languages | Installed on your servers (GPL-3.0, see below) | No |
+| **eSpeak NG** | Text to speech, 100+ languages | Installed on your servers (GPL-3.0, see below) | No |
 | **whisper.cpp** | Speech recognition, English | Installed on your servers (model download) | No |
 | **Self-hosted server** | Both | Your own server with an OpenAI-compatible audio API | Only to your server |
 | **OpenAI audio API** | Both | API key | Yes, to OpenAI |
 | **Twilio speech** | Both | Nothing to install, Twilio provider only | Yes, to Twilio |
 
-Each card shows the requirements, the typical latency, languages, cost, privacy, pros and cons, and the license of the engine and of every library or model file it downloads.
+Use the **Language** filter above the cards to see only the engines (and voices) that speak a language. An engine that does not name its languages, such as a server of your own, stays in the list. Each card shows the requirements, the typical latency, languages, cost, privacy, pros and cons, and the license of the engine and of every library or model file it downloads.
 
 ## Natural voices on your own servers
 
@@ -42,10 +42,15 @@ Each card shows the requirements, the typical latency, languages, cost, privacy,
 | CPU | 2 cores minimum, 4 recommended | 2 cores minimum, 4 recommended |
 | RAM | about 1.2 GB on each server that speaks | about 1 GB |
 | Download | about 95 MB | about 90 MB |
-| Voices | 5 English voices | 11 English voices |
+| Voices | 5 American and 4 British English voices | 11 American English voices |
 | License | Apache-2.0 | Apache-2.0 |
 
-All voices of a model are installed with it, so switching voices downloads nothing. In the card, **Voice** lists them; **Preview** speaks a sample sentence on the server that answers and plays it in your browser, exactly as a caller hears it on the phone (8 kHz).
+All voices of a model are installed with it, so switching voices downloads nothing. Kitten TTS speaks American English. Kokoro offers two variants under **Languages and voices**, and you pick one before you install:
+
+- **English (US and UK)**: American and British English voices. Nothing else is downloaded.
+- **Multilingual**: adds Spanish, French, Italian, Brazilian Portuguese and Hindi voices. It uses eSpeak NG (GPL-3.0) to read those languages: eSpeak NG is downloaded from Alpine when you install the variant (you accept its license first), runs as a separate program and is never part of the Checkstack image. You cannot uninstall the eSpeak NG card while Multilingual is in use. The **Language** filter also lists cards whose other variant offers the language, with a note naming that variant.
+
+The **Language** filter and the voice list follow the installed variant: Spanish and the other voices appear only after you install Multilingual. Previews speak a sample in the voice's own language. Calls are still English only in this release; the other voices are for previews and for flows once flows can pick a voice per language. In the card, **Voice** lists the voices grouped by dialect; **Preview** speaks a sample sentence on the server that answers and plays it in your browser, exactly as a caller hears it on the phone (8 kHz).
 
 Only servers that actually speak load the model (the first time a call or preview needs it) and keep it in memory; a requirement check per server shows whether a server has the cores. The model uses `min(4, cores)` threads; set `CHECKSTACK_VOICE_TTS_THREADS` to change it.
 
@@ -80,7 +85,7 @@ Checkstack is licensed Elastic-2.0 and never ships software under an incompatibl
 
 ## Connect your own speech server
 
-Choose **Self-hosted server**, enter the base URL (for example `http://gpu-box:8000/v1`), the model and voice, and the **name of a secret** that holds the API key (create it in Settings, Secrets). Click **Test**: Checkstack speaks "Press one to acknowledge", transcribes it back and reports what it heard and how long each step took. Calls to the server use your outbound network settings (proxy, trusted certificates).
+Choose **Self-hosted server**, enter the base URL (for example `http://gpu-box:8000/v1`), the model and voice, and the **API key** (pick a stored secret, or create one in Settings, Secrets). Click **Test**: Checkstack speaks "Press one to acknowledge", transcribes it back and reports what it heard and how long each step took. Calls to the server use your outbound network settings (proxy, trusted certificates).
 
 Example servers you can run yourself (reference only, Checkstack does not include them). Licenses verified on their GitHub pages: speaches (formerly faster-whisper-server) is MIT, Kokoro-FastAPI and the Kokoro-82M model are Apache-2.0. openedai-speech is AGPL-3.0: it runs as your own separate server, but check that license fits your use before you choose it. Check the license of any model you choose too.
 

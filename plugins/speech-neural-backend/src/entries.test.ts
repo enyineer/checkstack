@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { SpeechLibraryEntrySchema } from "@checkstack/voice-backend-api";
 import { kittenEntry, kokoroEntry } from "./entries";
+import { KITTEN_VOICES, KOKORO_VOICES, kokoroPhonemizerOf } from "./models";
 
 describe("the natural voices (Kokoro, Kitten TTS)", () => {
   const MODEL_ENTRIES = [kokoroEntry, kittenEntry];
@@ -25,10 +26,10 @@ describe("the natural voices (Kokoro, Kitten TTS)", () => {
       }
       // The grapheme-to-phoneme library and the runtime are listed with their own licenses.
       expect(meta.licenses.map((license) => license.scope).join(" ")).toMatch(
-        /misaki-js/,
+        /Turns English text into sounds/,
       );
       expect(meta.licenses.map((license) => license.scope).join(" ")).toMatch(
-        /onnxruntime-web/,
+        /Runs the voice model/,
       );
     }
   });
@@ -79,5 +80,102 @@ describe("the natural voices (Kokoro, Kitten TTS)", () => {
   it("is valid for the platform's entry contract", () => {
     for (const entry of MODEL_ENTRIES)
       expect(SpeechLibraryEntrySchema.safeParse(entry).success).toBe(true);
+  });
+
+  it("declares its default languages as tags and a tag on every voice", () => {
+    expect(kokoroEntry.meta.languages).toEqual({
+      kind: "tags",
+      tags: ["en-US", "en-GB"],
+    });
+    expect(kittenEntry.meta.languages).toEqual({
+      kind: "tags",
+      tags: ["en-US"],
+    });
+    for (const entry of MODEL_ENTRIES)
+      for (const voice of entry.voices!)
+        expect({
+          voice: voice.id,
+          tagged: voice.language !== undefined,
+        }).toEqual({ voice: voice.id, tagged: true });
+  });
+
+  it("Kokoro voices are tagged by their id: a* American, b* British, the rest by language", () => {
+    const language = (prefix: string) =>
+      KOKORO_VOICES.find((voice) => voice.id.startsWith(prefix))?.language;
+    expect(language("a")).toBe("en-US");
+    expect(language("b")).toBe("en-GB");
+    expect(language("e")).toBe("es");
+    expect(language("f")).toBe("fr-FR");
+    expect(language("h")).toBe("hi");
+    expect(language("i")).toBe("it");
+    expect(language("p")).toBe("pt-BR");
+    expect(
+      KOKORO_VOICES.filter((voice) => voice.language === "en-GB").map(
+        (voice) => voice.id,
+      ),
+    ).toEqual(["bf_emma", "bf_isabella", "bm_george", "bm_fable"]);
+    for (const voice of KITTEN_VOICES) expect(voice.language).toBe("en-US");
+  });
+
+  it("routes a voice to its phonemizer by language: English to misaki (us or gb), others to eSpeak NG", () => {
+    expect(kokoroPhonemizerOf({ voice: "af_heart" })).toEqual({
+      engine: "misaki",
+      variant: "us",
+    });
+    expect(kokoroPhonemizerOf({ voice: "bf_emma" })).toEqual({
+      engine: "misaki",
+      variant: "gb",
+    });
+    expect(kokoroPhonemizerOf({ voice: "bm_george" })).toEqual({
+      engine: "misaki",
+      variant: "gb",
+    });
+    expect(kokoroPhonemizerOf({ voice: "ff_siwis" })).toEqual({
+      engine: "espeak",
+      language: "fr-fr",
+    });
+    expect(kokoroPhonemizerOf({ voice: "pf_dora" })).toEqual({
+      engine: "espeak",
+      language: "pt-br",
+    });
+    expect(kokoroPhonemizerOf({ voice: "hf_alpha" })).toEqual({
+      engine: "espeak",
+      language: "hi",
+    });
+  });
+
+  it("explains why the default install is English only", () => {
+    expect(kokoroEntry.meta.cons.join(" ")).toMatch(/Multilingual/);
+  });
+
+  it("offers two variants: English (default, no GPL) and Multilingual, which needs eSpeak NG", () => {
+    const [english, multilingual] = kokoroEntry.variants!;
+    expect(english!.label).toBe("English (US and UK)");
+    expect(english!.requiresEntries ?? []).toEqual([]);
+    expect(multilingual!.label).toBe("Multilingual");
+    expect(multilingual!.requiresEntries).toEqual(["espeak-ng"]);
+    expect(multilingual!.notice).toBe(
+      "Uses eSpeak NG (GPL-3.0), downloaded from Alpine on install and run as a separate program.",
+    );
+    // The multilingual set contains every English voice and the other languages.
+    const set = (variant: typeof english) =>
+      new Set([variant!.artifactId, ...(variant!.alsoArtifactIds ?? [])]);
+    for (const id of set(english)) expect(set(multilingual).has(id)).toBe(true);
+    expect(set(multilingual).has("voice-ff_siwis")).toBe(true);
+    expect(set(english).has("voice-ff_siwis")).toBe(false);
+    // Every voice lives in a pinned file.
+    for (const voice of kokoroEntry.voices!)
+      expect(
+        kokoroEntry.artifacts.some(
+          (artifact) => artifact.id === voice.artifactId,
+        ),
+      ).toBe(true);
+  });
+
+  it("never lists the GPL program as an artifact of Kokoro: it is the eSpeak entry's, run as a separate process", () => {
+    for (const artifact of kokoroEntry.artifacts)
+      expect(artifact.license.spdx).toBe("Apache-2.0");
+    for (const license of kokoroEntry.meta.licenses)
+      expect(license.spdx).not.toMatch(/GPL/);
   });
 });
