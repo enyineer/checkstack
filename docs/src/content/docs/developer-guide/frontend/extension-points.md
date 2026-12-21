@@ -68,8 +68,7 @@ The full interface is `HealthCheckStrategy` in [`core/healthcheck-backend-api/sr
 interface HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>
   extends RegistryDefinition<TConfig> {
   // From RegistryDefinition: id, label, description?, icon?, config (Versioned)
-  category?: string; // open id: well-known ones (StrategyCategory) or your own
-  categoryLabel?: Text; // names a custom category
+  category: StrategyCategory; // REQUIRED: the platform owns the label and order
   setupInstructions?: Text;
   templates?: ReadonlyArray<StrategyTemplate>;
   result?: Versioned<TResult>;
@@ -85,7 +84,7 @@ interface HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>
 }
 ```
 
-`category` is an open string id, not an enum: the well-known ids (`networking`, `database`, ...) are in `StrategyCategory` of `@checkstack/healthcheck-common`, and any other id is allowed (name it with `categoryLabel`). `ConnectedClient.close()` is async.
+`category` is required and is one of the well-known `StrategyCategory` ids of `@checkstack/healthcheck-common` (`networking`, `database`, ..., `other`); the health-check plugin owns each category's label and order. `ConnectedClient.close()` is async.
 
 #### Registering a health check strategy
 
