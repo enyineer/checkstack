@@ -1,6 +1,10 @@
 import type React from "react";
 import { Link } from "react-router";
-import { usePluginClient, useText, type ReadScope } from "@checkstack/frontend-api";
+import {
+  usePluginClient,
+  useText,
+  type ReadScope,
+} from "@checkstack/frontend-api";
 import {
   ProblemsApi,
   type ProblemState,
@@ -20,12 +24,16 @@ import {
   StatusPill,
   formatRelativeTime,
 } from "@checkstack/ui";
-import { problemsCountLabel, type ProblemsView } from "../logic/problems-filters.logic";
+import {
+  problemsCountLabel,
+  type ProblemsView,
+} from "../logic/problems-filters.logic";
 import {
   problemOpenedWording,
   problemSeverityLabel,
   problemStateLabel,
   problemStateStatus,
+  isHeadlineRedundant,
 } from "../logic/problem-display.logic";
 
 export interface ProblemsListProps {
@@ -164,7 +172,10 @@ export function ProblemsList({
               secondary={problemSeverityLabel({ severity: problem.severity })}
               trailing={
                 <StatusPill
-                  status={problemStateStatus({ state: problem.state, severity: problem.severity })}
+                  status={problemStateStatus({
+                    state: problem.state,
+                    severity: problem.severity,
+                  })}
                   size="sm"
                 >
                   {problemStateLabel({ state: problem.state })}
@@ -183,23 +194,29 @@ export function ProblemsList({
   }
   return (
     <div className="space-y-2">
-    <p className="text-sm text-muted-foreground" data-testid="problems-count">
-      {problemsCountLabel({ total: data.total, view: countView })}
-    </p>
-    <Card className="divide-y divide-border bg-card p-0" data-testid="problems-list">
-      {problems.map((problem) => (
-        <ProblemRow
-          key={problem.id}
-          problem={problem}
-          showAllEnvironments={typeof environmentId === "string" && problem.environmentId === null}
-        />
-      ))}
-      {data.total > problems.length && (
-        <p className="px-4 py-2 text-xs text-muted-foreground">
-          Showing {problems.length} of {data.total}.
-        </p>
-      )}
-    </Card>
+      <p className="text-sm text-muted-foreground" data-testid="problems-count">
+        {problemsCountLabel({ total: data.total, view: countView })}
+      </p>
+      <Card
+        className="divide-y divide-border bg-card p-0"
+        data-testid="problems-list"
+      >
+        {problems.map((problem) => (
+          <ProblemRow
+            key={problem.id}
+            problem={problem}
+            showAllEnvironments={
+              typeof environmentId === "string" &&
+              problem.environmentId === null
+            }
+          />
+        ))}
+        {data.total > problems.length && (
+          <p className="px-4 py-2 text-xs text-muted-foreground">
+            Showing {problems.length} of {data.total}.
+          </p>
+        )}
+      </Card>
     </div>
   );
 }
@@ -227,20 +244,35 @@ function ProblemRow({
   showAllEnvironments: boolean;
 }) {
   const t = useText();
+  const headlineText = problem.headline ? t(problem.headline) : "";
+  const headline = isHeadlineRedundant({
+    title: problem.title,
+    headline: headlineText,
+  })
+    ? undefined
+    : headlineText;
   return (
     <Link
       to={problem.href}
       className="flex items-start gap-3 px-4 py-3 hover:bg-hover sm:items-center"
       data-problem-id={problem.id}
     >
-      <DynamicIcon name={problem.icon} className="size-4 shrink-0 text-muted-foreground" />
+      <DynamicIcon
+        name={problem.icon}
+        className="size-4 shrink-0 text-muted-foreground"
+      />
       <div className="min-w-0 flex-1">
         {/* The title wraps (two lines) so a phone can read it; the kind is
             not repeated here, the icon and the title already say it. */}
-        <p className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">{problem.title}</p>
-        {problem.headline && (
-          <p className="truncate text-xs text-foreground" data-testid="problem-row-headline">
-            {t(problem.headline)}
+        <p className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">
+          {problem.title}
+        </p>
+        {headline && (
+          <p
+            className="truncate text-xs text-foreground"
+            data-testid="problem-row-headline"
+          >
+            {headline}
           </p>
         )}
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -252,7 +284,10 @@ function ProblemRow({
           </span>
           {/* Phone: the state sits on the meta line instead of squeezing the title. */}
           <StatusPill
-            status={problemStateStatus({ state: problem.state, severity: problem.severity })}
+            status={problemStateStatus({
+              state: problem.state,
+              severity: problem.severity,
+            })}
             size="sm"
             className="sm:hidden"
           >
@@ -262,7 +297,10 @@ function ProblemRow({
       </div>
       {showAllEnvironments && <Badge variant="outline">All environments</Badge>}
       <StatusPill
-        status={problemStateStatus({ state: problem.state, severity: problem.severity })}
+        status={problemStateStatus({
+          state: problem.state,
+          severity: problem.severity,
+        })}
         size="sm"
         className="hidden sm:inline-flex"
       >

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   flattenEvidence,
+  isHeadlineRedundant,
   problemDurationMs,
   problemEventLabel,
   problemFlappingLine,
@@ -23,15 +24,27 @@ describe("problem display", () => {
     expect(problemStateStatus({ state: "open" })).toBe("down");
     expect(problemStateStatus({ state: "recovering" })).toBe("degraded");
     expect(problemStateStatus({ state: "closed" })).toBe("up");
-    expect(problemEventLabel({ type: "relapsed" })).toBe("Failed again while recovering");
+    expect(problemEventLabel({ type: "relapsed" })).toBe(
+      "Failed again while recovering",
+    );
   });
 
   it("tempers an open problem's colour by its severity", () => {
-    expect(problemStateStatus({ state: "open", severity: "critical" })).toBe("down");
-    expect(problemStateStatus({ state: "open", severity: "error" })).toBe("down");
-    expect(problemStateStatus({ state: "open", severity: "warning" })).toBe("degraded");
-    expect(problemStateStatus({ state: "flapping", severity: "info" })).toBe("neutral");
-    expect(problemStateStatus({ state: "closed", severity: "critical" })).toBe("up");
+    expect(problemStateStatus({ state: "open", severity: "critical" })).toBe(
+      "down",
+    );
+    expect(problemStateStatus({ state: "open", severity: "error" })).toBe(
+      "down",
+    );
+    expect(problemStateStatus({ state: "open", severity: "warning" })).toBe(
+      "degraded",
+    );
+    expect(problemStateStatus({ state: "flapping", severity: "info" })).toBe(
+      "neutral",
+    );
+    expect(problemStateStatus({ state: "closed", severity: "critical" })).toBe(
+      "up",
+    );
   });
 
   it("uses one severity scale: Critical, Warning, Info", () => {
@@ -43,9 +56,12 @@ describe("problem display", () => {
 
   it("explains each lifecycle state in one sentence", () => {
     const base = { closeAt: null, flapCount: 0, closedAt: null };
-    expect(problemLifecycleLine({ problem: { ...base, state: "open" }, formatTime: fmt })).toBe(
-      "It is failing now.",
-    );
+    expect(
+      problemLifecycleLine({
+        problem: { ...base, state: "open" },
+        formatTime: fmt,
+      }),
+    ).toBe("It is failing now.");
     expect(
       problemLifecycleLine({
         problem: { ...base, state: "recovering", closeAt: at("10:05") },
@@ -54,13 +70,25 @@ describe("problem display", () => {
     ).toBe("It passed again and closes at 10:05 unless it fails again.");
     expect(
       problemLifecycleLine({
-        problem: { ...base, state: "flapping", flapCount: 3, closeAt: at("11:00") },
+        problem: {
+          ...base,
+          state: "flapping",
+          flapCount: 3,
+          closeAt: at("11:00"),
+        },
         formatTime: fmt,
       }),
-    ).toBe("It keeps coming back: flapped 3 times. It closes at 11:00 if it stays healthy.");
+    ).toBe(
+      "It keeps coming back: flapped 3 times. It closes at 11:00 if it stays healthy.",
+    );
     expect(
       problemLifecycleLine({
-        problem: { ...base, state: "closed", flapCount: 1, closedAt: at("12:00") },
+        problem: {
+          ...base,
+          state: "closed",
+          flapCount: 1,
+          closedAt: at("12:00"),
+        },
         formatTime: fmt,
       }),
     ).toBe("It closed at 12:00 after flapping once.");
@@ -69,7 +97,12 @@ describe("problem display", () => {
   it("flattens nested evidence into rows", () => {
     expect(
       flattenEvidence({
-        evidence: { failing: ["http", "dns"], latency: { p95: 830 }, note: null, empty: [] },
+        evidence: {
+          failing: ["http", "dns"],
+          latency: { p95: 830 },
+          note: null,
+          empty: [],
+        },
       }),
     ).toEqual([
       { key: "failing", value: "http, dns" },
@@ -78,16 +111,24 @@ describe("problem display", () => {
       { key: "empty", value: "none" },
     ]);
     expect(flattenEvidence({ evidence: null })).toEqual([]);
-    expect(flattenEvidence({ evidence: { a: 1, b: 2, c: 3 }, maxRows: 2 })).toHaveLength(2);
+    expect(
+      flattenEvidence({ evidence: { a: 1, b: 2, c: 3 }, maxRows: 2 }),
+    ).toHaveLength(2);
   });
 
   it("measures duration until close or now", () => {
     expect(
-      problemDurationMs({ problem: { openedAt: at("10:00"), closedAt: at("10:30") }, now: at("12:00") }),
+      problemDurationMs({
+        problem: { openedAt: at("10:00"), closedAt: at("10:30") },
+        now: at("12:00"),
+      }),
     ).toBe(30 * 60_000);
-    expect(problemDurationMs({ problem: { openedAt: at("10:00"), closedAt: null }, now: at("10:10") })).toBe(
-      10 * 60_000,
-    );
+    expect(
+      problemDurationMs({
+        problem: { openedAt: at("10:00"), closedAt: null },
+        now: at("10:10"),
+      }),
+    ).toBe(10 * 60_000);
   });
 
   it("words a recovery time of 0 without a healthy wait", () => {
@@ -95,9 +136,9 @@ describe("problem display", () => {
     expect(problemRecoveryLine({ recoveryMs: 0, formatDuration: dur })).toBe(
       "Closes as soon as it is reported fixed",
     );
-    expect(problemRecoveryLine({ recoveryMs: 120_000, formatDuration: dur })).toBe(
-      "2m healthy before it closes",
-    );
+    expect(
+      problemRecoveryLine({ recoveryMs: 120_000, formatDuration: dur }),
+    ).toBe("2m healthy before it closes");
   });
 
   it("does not promise a future close on a closed flapping problem", () => {
@@ -136,35 +177,49 @@ describe("problem display", () => {
         evidenceAtOpenTitle: "When it opened",
       });
     }
-    expect(problemEventLabel({ type: "opened", backfilled: true })).toBe("First seen");
-    expect(problemEventLabel({ type: "opened", backfilled: false })).toBe("Opened");
+    expect(problemEventLabel({ type: "opened", backfilled: true })).toBe(
+      "First seen",
+    );
+    expect(problemEventLabel({ type: "opened", backfilled: false })).toBe(
+      "Opened",
+    );
     expect(problemEventLabel({ type: "opened" })).toBe("Opened");
     // Only the opening event changes.
-    expect(problemEventLabel({ type: "closed", backfilled: true })).toBe("Closed");
+    expect(problemEventLabel({ type: "closed", backfilled: true })).toBe(
+      "Closed",
+    );
   });
 });
 
 describe("responder line", () => {
   it("names the responder, or says nobody is handling it", () => {
-    expect(problemResponderLine({ responderUserId: "u1", responderName: "Ada" })).toBe(
-      "Ada is handling it",
-    );
-    expect(problemResponderLine({ responderUserId: "u1", responderName: null })).toBe(
-      "Someone is handling it",
-    );
-    expect(problemResponderLine({ responderUserId: null, responderName: null })).toBe(
-      "Nobody is handling it yet",
-    );
+    expect(
+      problemResponderLine({ responderUserId: "u1", responderName: "Ada" }),
+    ).toBe("Ada is handling it");
+    expect(
+      problemResponderLine({ responderUserId: "u1", responderName: null }),
+    ).toBe("Someone is handling it");
+    expect(
+      problemResponderLine({ responderUserId: null, responderName: null }),
+    ).toBe("Nobody is handling it yet");
     expect(problemResponderLine({})).toBe("Nobody is handling it yet");
     expect(problemEventLabel({ type: "responder" })).toBe("Responder changed");
   });
 
   it("speaks to the viewer and goes past tense once the problem is closed", () => {
     expect(
-      problemResponderLine({ responderUserId: "me", responderName: "Ada", viewerId: "me" }),
+      problemResponderLine({
+        responderUserId: "me",
+        responderName: "Ada",
+        viewerId: "me",
+      }),
     ).toBe("You are handling it");
     expect(
-      problemResponderLine({ responderUserId: "u1", responderName: "Ada", closed: true }),
+      problemResponderLine({
+        responderUserId: "u1",
+        responderName: "Ada",
+        closed: true,
+      }),
     ).toBe("Handled by Ada");
     expect(problemResponderLine({ closed: true })).toBe("Nobody took it");
   });
@@ -183,7 +238,11 @@ describe("problemMetaFacts", () => {
       duration: "3h 29m",
       openedAgo: "about 4 hours ago",
     });
-    expect(facts).toEqual(["Health check failing", "Critical", "opened about 4 hours ago"]);
+    expect(facts).toEqual([
+      "Health check failing",
+      "Critical",
+      "opened about 4 hours ago",
+    ]);
   });
   it("shows how long a closed problem lasted", () => {
     const facts = problemMetaFacts({
@@ -191,6 +250,37 @@ describe("problemMetaFacts", () => {
       duration: "3h 29m",
       openedAgo: "about 4 hours ago",
     });
-    expect(facts).toEqual(["Health check failing", "Critical", "lasted 3h 29m", "occurrence 2"]);
+    expect(facts).toEqual([
+      "Health check failing",
+      "Critical",
+      "lasted 3h 29m",
+      "occurrence 2",
+    ]);
+  });
+});
+
+describe("isHeadlineRedundant", () => {
+  it("hides a headline that only repeats the title", () => {
+    expect(
+      isHeadlineRedundant({
+        title: "Log error spike: Checkout API logs",
+        headline: "Log error spike: Checkout API logs",
+      }),
+    ).toBe(true);
+    expect(
+      isHeadlineRedundant({
+        title: "Satellite offline: US East",
+        headline: "satellite offline - US East.",
+      }),
+    ).toBe(true);
+  });
+
+  it("keeps a headline that adds information", () => {
+    expect(
+      isHeadlineRedundant({
+        title: "SLO breached: checkout-api (99.9% over 30 days)",
+        headline: "checkout-api fell below its 99.9% availability goal",
+      }),
+    ).toBe(false);
   });
 });

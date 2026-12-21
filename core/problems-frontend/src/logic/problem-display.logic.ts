@@ -250,3 +250,25 @@ export function problemMetaFacts({
   if (problem.occurrence > 1) facts.push(`occurrence ${problem.occurrence}`);
   return facts;
 }
+
+const normalizeSentence = (text: string): string =>
+  text
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/**
+ * PURE: whether a row's headline only repeats its title. Many problem kinds
+ * word the headline like the title; showing both reads as a stutter, so the
+ * row shows the headline only when it adds something.
+ */
+export function isHeadlineRedundant({
+  title,
+  headline,
+}: {
+  title: string;
+  headline: string;
+}): boolean {
+  const h = normalizeSentence(headline);
+  return h.length === 0 || h === normalizeSentence(title);
+}
