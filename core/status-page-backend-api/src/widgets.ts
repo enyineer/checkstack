@@ -46,6 +46,16 @@ export interface WidgetResolveContext {
    * so what a page shows, offers for subscription, and emails about all agree.
    */
   publishedEnvironmentIds?: string[];
+  /**
+   * The PUBLIC name of each system the PAGE names anywhere (system id -> label),
+   * gathered from every block whose widget declares
+   * {@link StatusWidgetType.publicSystemLabels} (the system-health widget's
+   * per-system label). A widget that prints a system name (incident and
+   * maintenance feeds) uses it BEFORE the catalog name, so one system never
+   * reads "Checkout" in one block and its internal slug in another. Undefined
+   * when the context was built without the page layout.
+   */
+  publicSystemLabels?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -211,6 +221,14 @@ export interface WidgetTypeDefinition extends RegistryDefinition<unknown> {
    * with, so a name here never differs from what the page shows. Omit for
    * widgets that are not system-scoped event feeds.
    */
+  /**
+   * OPTIONAL: the PUBLIC names this widget's config gives to systems (system id
+   * -> label). The status page merges them across blocks into
+   * {@link WidgetResolveContext.publicSystemLabels}, so every block shows the
+   * same public name for a system. Only return labels the operator typed for
+   * public display; never a catalog name.
+   */
+  publicSystemLabels?(args: { config: unknown }): Record<string, string>;
   resolveScopedSystemsDetailed?(args: {
     config: unknown;
     ctx: WidgetResolveContext;

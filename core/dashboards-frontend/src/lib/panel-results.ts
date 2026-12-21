@@ -5,6 +5,12 @@ import type { GatedRead } from "@checkstack/frontend-api";
 export interface PanelQueryRead {
   refId: string;
   read: GatedRead<DataFrame[]>;
+  /**
+   * Set when the query cannot run YET because the reader still has to choose
+   * something (a system). It is a prompt, not a failure: the body shows a
+   * neutral "pick a system" state, never the error state.
+   */
+  needsInput?: string;
 }
 
 /** A query of the panel that did not produce data, for the header badges. */
@@ -21,6 +27,8 @@ export interface PanelQueryProblem {
 export type PanelBodyState =
   | { kind: "loading" }
   | { kind: "denied" }
+  /** Nothing to draw until the reader picks something (a neutral prompt). */
+  | { kind: "needs-input"; message: string }
   | { kind: "error"; problems: PanelQueryProblem[] }
   | { kind: "data"; frames: DataFrame[] };
 
@@ -60,6 +68,8 @@ export function panelHeaderState({
  *
  * - Any READY read: the visualization draws the ready frames (the failed or
  *   denied queries are reported by the header badges).
+ * - Otherwise a query that needs the reader to pick something (a system):
+ *   the neutral "needs input" prompt, never an error.
  * - Otherwise a query still loading (or not started yet): loading.
  * - Otherwise a failed query: the error state, never "no data".
  * - Otherwise every query is denied: "no access".
@@ -75,6 +85,10 @@ export function panelBodyState({
     read.state === "ready" ? [read.data] : [],
   );
   if (ready.length > 0) return { kind: "data", frames: ready.flat() };
+  const prompt = results.find(({ needsInput }) => needsInput !== undefined);
+  if (prompt?.needsInput !== undefined) {
+    return { kind: "needs-input", message: prompt.needsInput };
+  }
   if (
     results.some(
       ({ read }) => read.state === "loading" || read.state === "idle",

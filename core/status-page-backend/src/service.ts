@@ -925,6 +925,7 @@ export class StatusPageService {
   private loadPublishedForResolve(
     row: Pick<StatusPageRow, "publishedEnvironmentIds">,
     request: ResolveRequestInfo = {},
+    layout?: StatusPageLayout,
   ): { ctx: WidgetResolveContext } {
     // Per-resolve memo so a page with many widgets shares expensive reads (e.g.
     // the full catalog) instead of re-fetching per widget on every public hit.
@@ -951,8 +952,42 @@ export class StatusPageService {
       // widget resolve AND the subscribableSystems resolution below, so what the
       // page shows and what it offers for subscription agree by construction.
       publishedEnvironmentIds: effectivePublishedEnvironmentIds(row),
+      // One public name per system for the WHOLE page (see the context doc).
+      ...(layout === undefined
+        ? {}
+        : { publicSystemLabels: this.pagePublicSystemLabels({ layout }) }),
     };
     return { ctx };
+  }
+
+  /**
+   * The public system labels the page's blocks declare, merged in block order
+   * (the first block to name a system wins). A block whose widget does not
+   * declare labels, or whose config the widget cannot read, contributes none.
+   */
+  private pagePublicSystemLabels({
+    layout,
+  }: {
+    layout: StatusPageLayout;
+  }): Record<string, string> {
+    const labels: Record<string, string> = {};
+    for (const block of layout) {
+      const widget = this.deps.registry.get(block.type);
+      if (!widget?.publicSystemLabels) continue;
+      try {
+        for (const [systemId, label] of Object.entries(
+          widget.publicSystemLabels({ config: block.config }),
+        )) {
+          const trimmed = label.trim();
+          if (trimmed !== "" && labels[systemId] === undefined) {
+            labels[systemId] = trimmed;
+          }
+        }
+      } catch {
+        // A malformed block config simply names no systems.
+      }
+    }
+    return labels;
   }
 
   /**
@@ -1060,7 +1095,11 @@ export class StatusPageService {
       .where(eq(statusPages.id, input.id))
       .limit(1);
     if (!row) return null;
-    const { ctx } = this.loadPublishedForResolve(row, input.request);
+    const { ctx } = this.loadPublishedForResolve(
+      row,
+      input.request,
+      row.draftLayout,
+    );
     const blocks = await this.resolveBlocks({
       layout: row.draftLayout,
       ctx,
@@ -1077,7 +1116,11 @@ export class StatusPageService {
     const row = await this.loadPublishedRow(input);
     if (!row || row.publishedLayout === null) return null;
 
-    const { ctx } = this.loadPublishedForResolve(row, input.request);
+    const { ctx } = this.loadPublishedForResolve(
+      row,
+      input.request,
+      row.publishedLayout,
+    );
 
     // Renderer remotes this page needs (third-party widgets only; built-ins are
     // bundled). Deduped by widget type so the public bundle loads each once.
@@ -1154,7 +1197,11 @@ export class StatusPageService {
       isAuthenticated: input.isAuthenticated,
     });
     if (!row || row.publishedLayout === null) return null;
-    const { ctx } = this.loadPublishedForResolve(row, input.request);
+    const { ctx } = this.loadPublishedForResolve(
+      row,
+      input.request,
+      row.publishedLayout,
+    );
     for (const block of row.publishedLayout) {
       if (block.type !== input.widgetTypeId) continue;
       const widget = this.deps.registry.get(block.type);
@@ -1242,7 +1289,11 @@ export class StatusPageService {
     });
     if (!row || row.publishedLayout === null) return [];
 
-    const { ctx } = this.loadPublishedForResolve(row, input.request);
+    const { ctx } = this.loadPublishedForResolve(
+      row,
+      input.request,
+      row.publishedLayout,
+    );
 
     // De-duplicate first: one page can reference the same item from several
     // updates, and each distinct ref should cost at most one resolve.

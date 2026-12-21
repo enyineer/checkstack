@@ -192,7 +192,7 @@ const maintenance = defineWidgetType({
     const names = await labelsFor(ctx, [...bound]);
     return [...bound].map((id) => ({
       id,
-      name: c.systemLabels[id] ?? names.get(id) ?? id,
+      name: c.systemLabels[id] ?? ctx.publicSystemLabels?.[id] ?? names.get(id) ?? id,
     }));
   },
   async resolvePublic({ config: c, ctx }) {
@@ -236,7 +236,7 @@ const maintenance = defineWidgetType({
     // detail page never leaks an internal name inconsistently with the page.
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (id: string): string | undefined =>
-      bound.has(id) ? (c.systemLabels[id] ?? names.get(id) ?? id) : undefined;
+      bound.has(id) ? (c.systemLabels[id] ?? ctx.publicSystemLabels?.[id] ?? names.get(id) ?? id) : undefined;
     const selected = [...active, ...past];
     // ONE bulk fetch of every selected maintenance's update timeline, instead
     // of an N+1 fan-out of `getMaintenance` per row. showUpdates=false still
@@ -282,7 +282,7 @@ const maintenance = defineWidgetType({
     if (hidden.has(found.id)) return null;
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (sid: string): string | undefined =>
-      bound.has(sid) ? (c.systemLabels[sid] ?? names.get(sid) ?? sid) : undefined;
+      bound.has(sid) ? (c.systemLabels[sid] ?? ctx.publicSystemLabels?.[sid] ?? names.get(sid) ?? sid) : undefined;
     const bulk = await mc.getBulkMaintenanceUpdates({ maintenanceIds: [id] });
     const updates = latestUpdates(bulk.updates?.[id] ?? []);
     const item: MaintenanceDtoItem = {
