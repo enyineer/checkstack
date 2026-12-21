@@ -44,6 +44,7 @@ function strategyOf(id: string): HealthCheckStrategy {
   return {
     id,
     label: "Test Strategy",
+    category: "other",
     description: "A test strategy for integration testing",
     config: new Versioned({
       version: 1,

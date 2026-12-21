@@ -67,6 +67,7 @@ class StubStrategy extends HealthCheckStrategyBase<
   typeof aggregatedFields
 > {
   id = "push";
+  category = "other" as const;
   label = "Stub push";
   transport = stubTransport;
   capabilities = { execution: "push" as const };

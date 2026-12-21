@@ -1,15 +1,11 @@
-import { resolveText, type Text } from "@checkstack/common";
-
 // =============================================================================
 // STRATEGY CATEGORIES
 // =============================================================================
 
 /**
- * The WELL-KNOWN category ids for health check strategies. A strategy's
- * `category` is an OPEN string: pick one of these for the shared grouping and
- * label, or declare your own id with a `categoryLabel` (an unknown id is never
- * rejected; it is grouped under its own label, see
- * {@link describeStrategyCategory}).
+ * The category ids for health check strategies. A strategy's `category` is
+ * REQUIRED and one of these: the platform owns every label, so a category id is
+ * never shown raw and never derived into a label.
  */
 export const StrategyCategory = {
   /** HTTP, DNS, TCP, Ping, UDP, SNMP, TLS */
@@ -46,7 +42,7 @@ export const StrategyCategory = {
   OTHER: "other",
 } as const;
 
-/** A well-known category id. The `category` of a strategy may be any string. */
+/** A category id. */
 export type StrategyCategory =
   (typeof StrategyCategory)[keyof typeof StrategyCategory];
 
@@ -87,9 +83,6 @@ export const STRATEGY_CATEGORY_META: Readonly<Record<string, CategoryMeta>> = {
   [StrategyCategory.OTHER]: { label: "Other", sortOrder: 99 },
 };
 
-/** Where a category the platform does not know sorts: after the known ones, before "Other". */
-export const UNKNOWN_CATEGORY_SORT_ORDER = 50;
-
 /** A category as the picker shows it. */
 export interface StrategyCategoryDescription {
   id: string;
@@ -99,39 +92,15 @@ export interface StrategyCategoryDescription {
   sortOrder: number;
 }
 
-/** `"my-category"` becomes `"My category"`. */
-function labelFromCategoryId({ category }: { category: string }): string {
-  const words = category.replaceAll(/[-_.]+/g, " ").trim();
-  return words.length === 0
-    ? "Other"
-    : words.charAt(0).toUpperCase() + words.slice(1);
-}
-
 /**
- * The group a strategy's `category` belongs to in the picker. A well-known id
- * carries the platform's label and order; any other id (a plugin's own
- * category) uses the strategy's `categoryLabel` when it declares one, else a
- * label derived from the id, and sorts after the known ones. An absent
- * category is "other". Never throws: an unknown category must not break the
- * picker for everyone.
+ * The group a strategy's `category` belongs to in the picker: the platform's
+ * label and order for it.
  */
 export function describeStrategyCategory({
   category,
-  categoryLabel,
 }: {
-  category?: string;
-  categoryLabel?: Text;
+  category: StrategyCategory;
 }): StrategyCategoryDescription {
-  const id =
-    category && category.length > 0 ? category : StrategyCategory.OTHER;
-  const known = STRATEGY_CATEGORY_META[id];
-  if (known) return { id, label: known.label, sortOrder: known.sortOrder };
-  return {
-    id,
-    label:
-      categoryLabel === undefined
-        ? labelFromCategoryId({ category: id })
-        : resolveText(categoryLabel),
-    sortOrder: UNKNOWN_CATEGORY_SORT_ORDER,
-  };
+  const meta = STRATEGY_CATEGORY_META[category] ?? STRATEGY_CATEGORY_META[StrategyCategory.OTHER]!;
+  return { id: category, label: meta.label, sortOrder: meta.sortOrder };
 }

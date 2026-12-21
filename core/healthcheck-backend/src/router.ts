@@ -399,10 +399,7 @@ export const createHealthCheckRouter = (opts: {
       );
       return opts.registry.getStrategiesWithMeta().map((r) => {
         const state = readiness.get(r.qualifiedId);
-        const category = describeStrategyCategory({
-          category: r.strategy.category,
-          categoryLabel: r.strategy.categoryLabel,
-        });
+        const category = describeStrategyCategory({ category: r.strategy.category });
         const meta = toRegistryMetaDto({
           definition: r.strategy,
           id: r.qualifiedId,

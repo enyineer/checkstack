@@ -45,6 +45,7 @@ const createMockRegistry = (): HealthCheckRegistry => ({
   getStrategy: mock((id: string) => ({
     id,
     label: "Mock Strategy",
+    category: "other" as const,
     description: "Mock",
     config: new Versioned({
       version: 1,
@@ -740,6 +741,7 @@ describe("Queue-Based Health Check Executor", () => {
         getStrategy: mock(() => ({
           id: "migrating-strategy",
           label: "Migrating",
+          category: "other" as const,
           config: new Versioned({
             version: 2,
             schema: z.object({ timeout: z.number() }),

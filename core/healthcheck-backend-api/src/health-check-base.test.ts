@@ -41,6 +41,7 @@ class PingStrategy extends HealthCheckStrategyBase<
   typeof aggregatedFields
 > {
   id = "ping";
+  category = "other" as const;
   label = "Ping";
   config = new Versioned({ version: 1, schema: pingConfigSchema });
   aggregatedResult = new VersionedAggregated({
