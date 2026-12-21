@@ -19,7 +19,6 @@ export const scriptPackageProblemMessages = defineMessages(pluginMetadata, {
   factInstalledVersion: "Installed version",
   factAffectedVersions: "Affected versions",
   factScore: "Severity score (CVSS)",
-  factAdvisory: "Advisory",
   linkPackage: "Package {package}",
   linkOpenPackages: "Open script packages",
 });

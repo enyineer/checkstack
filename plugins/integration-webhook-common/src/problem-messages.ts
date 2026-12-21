@@ -7,12 +7,12 @@ import { pluginMetadata } from "./plugin-metadata";
  * the stored params.
  */
 export const webhookProblemMessages = defineMessages(pluginMetadata, {
-  headline: "Webhook deliveries to {endpoint} failed {count} times in a row",
+  headline: "Webhook deliveries to {endpoint} failed {times} in a row",
   headlineRecovered: "Webhook deliveries to {endpoint} work again",
   symptom: "Deliveries are failing",
   symptomRecovered: "Deliveries are succeeding",
   itemEndpoint: "{endpoint}",
-  itemContext: "Sent by the Send webhook step",
+  itemContext: "Sent by an automation step",
   factFailedInARow: "Failed in a row",
   factLastResponse: "Last response",
   factLastError: "Last error",

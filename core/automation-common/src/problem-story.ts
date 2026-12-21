@@ -8,9 +8,9 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const automationProblemMessages = defineMessages(pluginMetadata, {
   failedAtStep: "Automation {automation} failed at step {step}",
-  failedRepeatedAtStep: "Automation {automation} failed {count} times in a row at step {step}",
+  failedRepeatedAtStep: "Automation {automation} failed {times} in a row at step {step}",
   failed: "Automation {automation} failed",
-  failedRepeated: "Automation {automation} failed {count} times in a row",
+  failedRepeated: "Automation {automation} failed {times} in a row",
   recovered: "Automation {automation} ran successfully again",
   symptomStepFailed: "A step failed",
   symptomRecovered: "The last run succeeded",

@@ -43,9 +43,15 @@ export interface GitopsProviderProblemRow {
   typeLabel: string;
 }
 
-/** "github my-org/repo" */
-export function providerLabel({ type, target }: { type: string; target: string }): string {
-  return `${type} ${target}`;
+/** "GitHub my-org/repo": the host's display name and the repository, never the provider type id. */
+export function providerLabel({
+  typeLabel,
+  target,
+}: {
+  typeLabel?: string | undefined;
+  target: string;
+}): string {
+  return typeLabel ? `${typeLabel} ${target}` : target;
 }
 
 /** Stable ids of the "GitOps sync failing" story. */
@@ -141,7 +147,7 @@ export function createGitopsSyncProblemReporter({
         : error.length > MAX_EVIDENCE_ERROR_CHARS
           ? `${error.slice(0, MAX_EVIDENCE_ERROR_CHARS)}…`
           : error;
-    const label = providerLabel(provider);
+    const label = providerLabel({ typeLabel: provider.typeLabel, target: provider.target });
     await handle.report({
       key: { providerId: provider.id },
       condition: error === null ? "clear" : "bad",
@@ -153,6 +159,7 @@ export function createGitopsSyncProblemReporter({
         (lastSyncError ? `\n\nError: ${lastSyncError}` : ""),
       evidence: {
         providerType: provider.type,
+        typeLabel: provider.typeLabel,
         target: provider.target,
         syncIntervalSeconds: provider.syncInterval,
         lastSyncError,
@@ -172,7 +179,7 @@ export function buildGitopsSyncProblemDispatch({
 }) {
   const { message, problem, idempotencyKey, flapSummary, defaultFollowerUserIds } = context;
   const label = providerLabel({
-    type: problem.evidenceLatest.providerType,
+    typeLabel: problem.evidenceLatest.typeLabel,
     target: problem.evidenceLatest.target,
   });
   const recovered = message === "recovered";

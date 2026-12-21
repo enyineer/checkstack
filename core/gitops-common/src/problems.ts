@@ -29,6 +29,8 @@ export const gitopsSyncFailingProblem = defineProblemKind({
   key: new Versioned({ version: 1, schema: z.object({ providerId: z.string() }) }),
   evidence: new Versioned({ version: 1, schema: z.object({
     providerType: z.string(),
+    /** The provider type's display name ("GitHub"); absent on problems opened before it was recorded. */
+    typeLabel: z.string().optional(),
     target: z.string(),
     syncIntervalSeconds: z.number().int(),
     lastSyncError: z.string().nullable(),

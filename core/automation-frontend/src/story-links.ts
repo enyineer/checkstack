@@ -9,6 +9,12 @@ import {
 } from "@checkstack/automation-common";
 import { defineStoryLinkResolver, storyLinkKey } from "@checkstack/problems-common";
 
+function automationIdOf(link: { kindId: string; resourceId: string }): string | null {
+  return link.kindId === "run"
+    ? (parseAutomationRunLinkId({ resourceId: link.resourceId })?.automationId ?? null)
+    : link.resourceId;
+}
+
 /**
  * Resolves the "automation" story links: an automation (`kindId: "automation"`)
  * and one run of it (`"run"`, resource id `<automationId>:<runId>`). An
@@ -20,10 +26,6 @@ export const automationStoryLinkResolver = defineStoryLinkResolver({
   namespace: AUTOMATION_STORY_NAMESPACE,
   resolve: async ({ links, client }) => {
     const api = client(AutomationApi);
-    const automationIdOf = (link: { kindId: string; resourceId: string }) =>
-      link.kindId === "run"
-        ? (parseAutomationRunLinkId({ resourceId: link.resourceId })?.automationId ?? null)
-        : link.resourceId;
     const ids = [...new Set(links.flatMap((link) => automationIdOf(link) ?? []))];
     const names = new Map<string, string | null>(
       await Promise.all(

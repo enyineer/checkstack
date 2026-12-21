@@ -43,11 +43,13 @@ export function buildSatelliteStory({
   const silentMs = lastHeartbeatAt ? Math.max(0, observedAt.getTime() - lastHeartbeatAt.getTime()) : null;
   const silence = silentMs === null ? null : formatDuration({ ms: silentMs, smallest: "min", maxParts: 2 });
   const failing = condition === "bad";
-  const headline = !failing
-    ? toStoredText({ ref: m.backOnlineHeadline, params: { name: quoted } })
-    : silence === null
-      ? toStoredText({ ref: m.offlineHeadlineNever, params: { name: quoted } })
-      : toStoredText({ ref: m.offlineHeadline, params: { name: quoted, silence } });
+  let headline = toStoredText({ ref: m.backOnlineHeadline, params: { name: quoted } });
+  if (failing) {
+    headline =
+      silence === null
+        ? toStoredText({ ref: m.offlineHeadlineNever, params: { name: quoted } })
+        : toStoredText({ ref: m.offlineHeadline, params: { name: quoted, silence } });
+  }
   const link = (role: "subject" | "primary", ref: typeof m.linkSatellite) => ({
     namespace: "satellite",
     kindId: "satellite",

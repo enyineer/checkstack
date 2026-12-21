@@ -37,6 +37,10 @@ export function calculateLagSeverity({
   return "none";
 }
 
+function jobs(count: number): string {
+  return `${count} ${count === 1 ? "job" : "jobs"}`;
+}
+
 /** Stable ids of the "Queue lag" story, shared by every report of the problem. */
 export const QUEUE_LAG_STORY_IDS = { group: "jobs-waiting", item: "job-queue" } as const;
 
@@ -55,7 +59,6 @@ export function buildQueueLagStory({
   severity: LagSeverity;
 }): ProblemStoryInput {
   const m = queueProblemMessages;
-  const jobs = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
   return {
     headline: toStoredText({
       ref:
@@ -64,7 +67,7 @@ export function buildQueueLagStory({
           : severity === "none"
             ? m.lagHeadlineCaughtUp
             : m.lagHeadline,
-      params: { pending },
+      params: { waiting: pending.toLocaleString("en-US") },
     }),
     findings: [
       {

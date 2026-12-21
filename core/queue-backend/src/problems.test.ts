@@ -111,7 +111,7 @@ describe("Queue lag story", () => {
   it("tells the real subject in plain words, with facts and units", () => {
     const story = normalizeStory({ story: buildQueueLagStory(warning) });
     expect(resolveStoredText(story.headline)).toBe(
-      "150 jobs are waiting in the job queue, so background work runs late",
+      "Jobs are piling up in the job queue (150 waiting), so background work runs late",
     );
     const group = story.findings[0]!;
     expect(resolveStoredText(group.symptom)).toBe("Too many jobs waiting");
@@ -127,7 +127,7 @@ describe("Queue lag story", () => {
 
   it("escalates the headline at critical and marks the item ok once caught up", () => {
     const critical = buildQueueLagStory({ pending: 600, thresholds, severity: "critical" });
-    expect(resolveStoredText(critical.headline)).toBe("The job queue is badly behind: 600 jobs are waiting");
+    expect(resolveStoredText(critical.headline)).toBe("The job queue is badly behind (600 waiting)");
     const clear = buildQueueLagStory({ pending: 3, thresholds, severity: "none" });
     expect(clear.findings[0]!.items[0]!.state).toBe("ok");
   });
@@ -171,8 +171,8 @@ describe("Queue lag story", () => {
     pending = 10;
     await check();
     expect(stories).toEqual([
-      { condition: "bad", headline: "150 jobs are waiting in the job queue, so background work runs late" },
-      { condition: "clear", headline: "The job queue has caught up: 10 jobs are waiting" },
+      { condition: "bad", headline: "Jobs are piling up in the job queue (150 waiting), so background work runs late" },
+      { condition: "clear", headline: "The job queue has caught up (10 waiting)" },
     ]);
   });
 });

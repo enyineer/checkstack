@@ -6,9 +6,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * `queue.<name>`; `{name}` placeholders are filled from the stored params.
  */
 export const queueProblemMessages = defineMessages(pluginMetadata, {
-  lagHeadline: "{pending} jobs are waiting in the job queue, so background work runs late",
-  lagHeadlineCritical: "The job queue is badly behind: {pending} jobs are waiting",
-  lagHeadlineCaughtUp: "The job queue has caught up: {pending} jobs are waiting",
+  lagHeadline: "Jobs are piling up in the job queue ({waiting} waiting), so background work runs late",
+  lagHeadlineCritical: "The job queue is badly behind ({waiting} waiting)",
+  lagHeadlineCaughtUp: "The job queue has caught up ({waiting} waiting)",
   lagSymptom: "Too many jobs waiting",
   lagItemQueue: "Job queue",
   lagContext: "Checks, syncs and automations run through it",

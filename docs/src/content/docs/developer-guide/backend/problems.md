@@ -332,6 +332,27 @@ export const metricstreamStoryLinks = defineStoryLinkResolver({
 });
 ```
 
+### Stories of the platform kinds
+
+The kinds the platform ships write their stories the same way. Use them as examples; each builder is a pure function with unit tests next to it.
+
+| Kind | Headline | Finding item | Link namespace |
+| --- | --- | --- | --- |
+| Queue lag | "{n} jobs are waiting in the job queue, so background work runs late" | The job queue, with jobs waiting against the warning level | `queue` (queue settings) |
+| Satellite offline | "Satellite 'office-berlin' has not reported for 9 minutes" | The satellite, with last heartbeat and region | `satellite` |
+| Script package vulnerability | "Script package 'axios' has a critical security advisory: ..." | The advisory (its id is the item id), with severity and affected versions | `script-packages` |
+| GitOps sync failing | "GitOps sync from 'acme/infra' on GitHub failed" | The repository, with the error and the sync interval | `gitops` |
+| Automation failing | "Automation 'Page on-call' failed 3 times in a row at step 'Send Slack message'" | The failed step (its path is the item id), named by the action's display name | `automation` (automation and run) |
+| Automation problem | The title the automation set | The facts the step attached, one finding | `automation` |
+| Webhook deliveries failing | "Webhook deliveries to 'https://hooks.example.com' failed 3 times in a row" | The endpoint, with the last response and error | `automation` (last failed run) |
+
+```ts
+import { automationRunStoryLink } from "@checkstack/automation-common";
+
+// A plugin that links into another plugin's namespace builds the link with the owner's helper.
+links: [automationRunStoryLink({ automationId, runId, role: "primary" })];
+```
+
 ### Display names for ids
 
 Anywhere a page would show a plugin-defined id (a collector, a strategy, a problem kind), show `<DefinitionName namespace id />` from `@checkstack/ui` instead. The owning plugin registers a namespace once; lookups are batched per namespace and deduplicated by react-query.

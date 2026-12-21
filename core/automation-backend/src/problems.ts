@@ -36,7 +36,7 @@ import {
   deriveAutomationProblemKey,
   type automationRunFailingProblem,
 } from "@checkstack/automation-common";
-import { resolveRoute, toStoredText, type StoredText } from "@checkstack/common";
+import { countLabel, resolveRoute, toStoredText, type StoredText } from "@checkstack/common";
 import type { RunFailureContext } from "./run-failure-context";
 import { automationRoutes } from "@checkstack/automation-common";
 import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
@@ -79,6 +79,28 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+function timesLabel({ count }: { count: number }): string {
+  return countLabel({ count, singular: "time" });
+}
+
+function failingHeadline({
+  automation,
+  stepName,
+  count,
+}: {
+  automation: string;
+  stepName: string | null;
+  count: number;
+}): StoredText {
+  const m = automationProblemMessages;
+  if (stepName && count > 1) {
+    return toStoredText({ ref: m.failedRepeatedAtStep, params: { automation, times: timesLabel({ count }), step: stepName } });
+  }
+  if (stepName) return toStoredText({ ref: m.failedAtStep, params: { automation, step: stepName } });
+  if (count > 1) return toStoredText({ ref: m.failedRepeated, params: { automation, times: timesLabel({ count }) } });
+  return toStoredText({ ref: m.failed, params: { automation } });
+}
+
 /**
  * The plain-language story of an automation's latest run: the automation and
  * the failed step in the headline, how many runs failed in a row, one finding
@@ -105,18 +127,9 @@ export function buildRunFailingStory({
   const stepLabel = failure?.failedStep?.label ?? null;
   const count = failure?.consecutiveFailures ?? 1;
   const stepName = stepLabel ? (stepLabel.params?.["name"] ?? stepLabel.default) : null;
-  const headline: StoredText = !failing
-    ? toStoredText({ ref: m.recovered, params: { automation } })
-    : stepLabel && count > 1
-      ? toStoredText({
-          ref: m.failedRepeatedAtStep,
-          params: { automation, count, step: `'${stepName}'` },
-        })
-      : stepLabel
-        ? toStoredText({ ref: m.failedAtStep, params: { automation, step: `'${stepName}'` } })
-        : count > 1
-          ? toStoredText({ ref: m.failedRepeated, params: { automation, count } })
-          : toStoredText({ ref: m.failed, params: { automation } });
+  const headline: StoredText = failing
+    ? failingHeadline({ automation, stepName: stepLabel ? `'${stepName}'` : null, count })
+    : toStoredText({ ref: m.recovered, params: { automation } });
   const itemId = failure?.failedStep?.path ?? RUN_FAILING_STORY_RUN_ITEM_ID;
   const itemLabel: StoredText =
     stepLabel ??

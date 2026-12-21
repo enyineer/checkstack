@@ -86,9 +86,6 @@ export function buildVulnerabilityStory({
             context: toStoredText({ ref: m.context }),
             state: failing ? "failing" : "ok",
             facts: [
-              ...(title === ""
-                ? []
-                : [{ field: toStoredText({ ref: m.factAdvisory }), value: title }]),
               { field: toStoredText({ ref: m.factSeverity }), value: advisory.severity },
               ...(installedVersion
                 ? [{ field: toStoredText({ ref: m.factInstalledVersion }), value: installedVersion }]

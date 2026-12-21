@@ -28,7 +28,6 @@ describe("buildVulnerabilityStory", () => {
     expect(resolveStoredText(item.label)).toBe("Advisory in axios");
     expect(item.state).toBe("failing");
     expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
-      ["Advisory", "Server-side request forgery in axios"],
       ["Severity", "critical"],
       ["Installed version", "1.6.0"],
       ["Affected versions", "<1.7.4"],

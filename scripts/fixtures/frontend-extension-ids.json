@@ -90,6 +90,9 @@
       "automation.problem-evidence.automation.problem",
       "automation.problem-evidence.automation.run-failing"
     ],
+    "problems.story-links": [
+      "automation.story-links.automation"
+    ],
     "tips.tour.chapters": [
       "automation.tour"
     ]
@@ -217,6 +220,9 @@
   "gitops": {
     "problems.evidence": [
       "gitops.problem-evidence.gitops.sync-failing"
+    ],
+    "problems.story-links": [
+      "gitops.story-links.gitops"
     ],
     "tips.tour.chapters": [
       "gitops.tour"
@@ -520,16 +526,25 @@
     ],
     "problems.evidence": [
       "queue.problem-evidence.queue.lag"
+    ],
+    "problems.story-links": [
+      "queue.story-links.queue"
     ]
   },
   "satellite": {
     "problems.evidence": [
       "satellite.problem-evidence.satellite.offline"
+    ],
+    "problems.story-links": [
+      "satellite.story-links.satellite"
     ]
   },
   "script-packages": {
     "problems.evidence": [
       "script-packages.problem-evidence.script-packages.vulnerability"
+    ],
+    "problems.story-links": [
+      "script-packages.story-links.script-packages"
     ]
   },
   "secrets": {},

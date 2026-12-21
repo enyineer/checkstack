@@ -41,7 +41,7 @@ describe("GitOps sync failing problem", () => {
     expect(sim.problems()[0]!.state).toBe("open");
     expect(sent).toHaveLength(1);
     expect(sent[0]!.alertTypeId).toBe(gitopsSyncHealthAlertType.alertTypeId);
-    expect(sent[0]!.title).toBe("GitOps sync failing: github acme/infra");
+    expect(sent[0]!.title).toBe("GitOps sync failing: GitHub acme/infra");
     expect(sent[0]!.body).toContain("401 Bad credentials");
     expect(sent[0]!.defaultFollowerUserIds).toEqual(["admin-1"]);
     expect(sent[0]!.idempotencyKey).toMatch(/^problem:/);
@@ -56,8 +56,8 @@ describe("GitOps sync failing problem", () => {
     await sim.advance(5 * MIN);
     expect(sim.problems()[0]!.state).toBe("closed");
     expect(sent.map((s) => s.title)).toEqual([
-      "GitOps sync failing: github acme/infra",
-      "GitOps sync recovered: github acme/infra",
+      "GitOps sync failing: GitHub acme/infra",
+      "GitOps sync recovered: GitHub acme/infra",
     ]);
   });
 
@@ -81,6 +81,17 @@ describe("GitOps sync failing problem", () => {
     expect(canReadProblemOfKind({ kind, key, facts: staticGateFacts({}) })).toBe(false);
     expect(canReadProblemOfKind({ kind, key, facts: staticGateFacts({ isService: true }) })).toBe(true);
     expect(kind.defaultFollowers).toBe("gate-rule-holders");
+  });
+});
+
+describe("GitOps sync title", () => {
+  it("never carries the provider type id, in the title, summary or notification", async () => {
+    const { sim, sent, report } = harness();
+    await report({ providerId: "prov-1", error: "boom" });
+    const problem = sim.problems()[0]!;
+    expect(problem.title).not.toContain("github");
+    expect(problem.summary).not.toContain("github");
+    expect(sent[0]!.title).not.toMatch(/gitops-/);
   });
 });
 

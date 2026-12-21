@@ -3,7 +3,7 @@ import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { redactSecretsInText } from "@checkstack/automation-backend-api";
 import type { ProblemKindHandle } from "@checkstack/problems-backend-api";
-import { toStoredText } from "@checkstack/common";
+import { countLabel, toStoredText } from "@checkstack/common";
 import { automationRunStoryLink } from "@checkstack/automation-common";
 import type {
   ProblemEvidenceOf,
@@ -189,7 +189,7 @@ export function buildWebhookDeliveryStory({
     headline: failing
       ? toStoredText({
           ref: m.headline,
-          params: { endpoint: quoted, count: consecutiveFailures },
+          params: { endpoint: quoted, times: countLabel({ count: consecutiveFailures, singular: "time" }) },
         })
       : toStoredText({ ref: m.headlineRecovered, params: { endpoint: quoted } }),
     findings: [
