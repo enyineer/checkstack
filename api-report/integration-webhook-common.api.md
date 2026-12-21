@@ -40,3 +40,8 @@ const webhookDeliveryProblem: ProblemKind<{ endpoint: string; }, { endpoint: str
 function webhookEndpointOf({ url }: { url: string; }): string | null
 ```
 
+### webhookProblemMessages
+```ts
+const webhookProblemMessages: { readonly headline: MessageRef; readonly headlineRecovered: MessageRef; readonly symptom: MessageRef; readonly symptomRecovered: MessageRef; readonly itemEndpoint: MessageRef; readonly itemContext: MessageRef; readonly factFailedInARow: MessageRef; readonly factLastResponse: MessageRef; readonly factLastError: MessageRef; readonly linkOpenRun: MessageRef; }
+```
+

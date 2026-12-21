@@ -3,14 +3,17 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { integrationAccess } from "@checkstack/integration-common";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
-import { canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
+import { resolveStoredText } from "@checkstack/common";
+import { normalizeStory, canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
 import {
   webhookDeliveryAlertType,
   webhookDeliveryProblem,
   webhookEndpointOf,
 } from "@checkstack/integration-webhook-common";
 import {
+  buildWebhookDeliveryStory,
   createDeliveryHealthTracker,
+  describeLastResponse,
   evidenceError,
   failureUpsert,
   successReset,
@@ -222,5 +225,86 @@ describe("Postgres endpoint health statements (shared, atomic counter)", () => {
     const { sql } = successReset({ db, endpoint: ENDPOINT, at }).toSQL();
     expect(sql).toContain('update "webhook_endpoint_health"');
     expect(sql).toContain('"webhook_endpoint_health"."consecutive_failures" > $');
+  });
+});
+
+describe("Webhook delivery story", () => {
+  const base = {
+    endpoint: ENDPOINT,
+    failing: true,
+    consecutiveFailures: 5,
+    lastStatus: 502,
+    lastError: "Bad gateway",
+    automationId: "auto-1",
+    runId: "run-1",
+  };
+
+  it("names the endpoint and the streak, with the response and error as facts", () => {
+    const story = normalizeStory({ story: buildWebhookDeliveryStory(base) });
+    expect(resolveStoredText(story.headline)).toBe(
+      "Webhook deliveries to 'https://hooks.example.com' failed 5 times in a row",
+    );
+    const item = story.findings[0]!.items[0]!;
+    expect(resolveStoredText(story.findings[0]!.symptom)).toBe("Deliveries are failing");
+    expect(resolveStoredText(item.label)).toBe(ENDPOINT);
+    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+      ["Failed in a row", "5"],
+      ["Last response", "HTTP 502 (the receiver had an error)"],
+      ["Last error", "Bad gateway"],
+    ]);
+  });
+
+  it("describes responses in words", () => {
+    expect(describeLastResponse({ status: null })).toBe("No response (timeout or connection error)");
+    expect(describeLastResponse({ status: 404 })).toBe("HTTP 404 (the receiver rejected the request)");
+    expect(describeLastResponse({ status: 302 })).toBe("HTTP 302");
+  });
+
+  it("keeps ids stable across reports, reads as recovered and links the last failed run", () => {
+    const a = buildWebhookDeliveryStory(base);
+    const b = buildWebhookDeliveryStory({ ...base, consecutiveFailures: 9, lastStatus: null });
+    const ok = buildWebhookDeliveryStory({ ...base, failing: false, consecutiveFailures: 0 });
+    const ids = (s: typeof a) => s.findings.map((g) => [g.id, g.items.map((i) => i.id)]);
+    expect(ids(a)).toEqual(ids(b));
+    expect(ids(a)).toEqual(ids(ok));
+    expect(resolveStoredText(ok.headline)).toBe("Webhook deliveries to 'https://hooks.example.com' work again");
+    expect(ok.findings[0]!.items[0]!.state).toBe("ok");
+    expect(a.links.map((l) => [l.namespace, l.kindId, l.resourceId, l.role])).toEqual([
+      ["automation", "run", "auto-1:run-1", "primary"],
+    ]);
+    expect(resolveStoredText(a.links[0]!.label)).toBe("Open last failed run");
+    expect(buildWebhookDeliveryStory({ ...base, automationId: null, runId: null }).links).toEqual([]);
+  });
+
+  it("the tracker sends the story with the bad and clear reports", async () => {
+    const sim = createInMemoryProblems({ kind: webhookDeliveryProblem });
+    const stories: string[] = [];
+    const tracker = createDeliveryHealthTracker({
+      store: createSharedStore(),
+      problems: {
+        ...sim.handle,
+        report: async (input) => {
+          stories.push(resolveStoredText(input.story!.headline));
+          return sim.handle.report(input);
+        },
+      },
+      logger: { warn: () => {} },
+    });
+    const observe = (ok: boolean) =>
+      tracker.observe({
+        url: URL_WITH_TOKEN,
+        outcome: ok ? { ok: true, status: 200 } : { ok: false, status: 503, error: "down" },
+        automationId: "auto-1",
+        runId: "run-1",
+        secrets: [],
+      });
+    await observe(false);
+    await observe(false);
+    await observe(false);
+    await observe(true);
+    expect(stories).toEqual([
+      "Webhook deliveries to 'https://hooks.example.com' failed 3 times in a row",
+      "Webhook deliveries to 'https://hooks.example.com' work again",
+    ]);
   });
 });

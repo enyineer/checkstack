@@ -74,6 +74,7 @@
       "sandboxPolicyForm": "const",
       "sandboxPolicyToFormValue": "function",
       "scriptPackageAdvisoryCollapseKey": "const",
+      "scriptPackageProblemMessages": "const",
       "scriptPackageVulnerabilityAlertType": "const",
       "scriptPackageVulnerabilityProblem": "const",
       "scriptPackagesAccess": "const",

@@ -43,6 +43,7 @@
       "queueLagProblem": "const",
       "queueLagThresholds": "const",
       "queueLegacyRedirects": "const",
+      "queueProblemMessages": "const",
       "queueRoutes": "const",
       "queueTarget": "const"
     }

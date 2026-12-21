@@ -1,5 +1,6 @@
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import { scriptPackageVulnerabilityEvidence } from "./problem-evidence";
+import { scriptPackagesStoryLinkResolver } from "./story-links";
 import {
   scriptPackagesSettingsPage,
   pluginMetadata,
@@ -48,7 +49,7 @@ export default createFrontendPlugin({
       },
     ],
   },
-  extensions: [scriptPackageVulnerabilityEvidence],
+  extensions: [scriptPackageVulnerabilityEvidence, scriptPackagesStoryLinkResolver],
 });
 
 export { useScriptPackageTypeAcquisition } from "./useScriptPackageTypeAcquisition";

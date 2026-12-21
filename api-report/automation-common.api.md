@@ -35,6 +35,11 @@ const AUTOMATION_RUN_COMPLETED: Signal<{ runId: string; automationId: string; st
 const AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER: OptionsResolverRef
 ```
 
+### AUTOMATION_STORY_NAMESPACE
+```ts
+const AUTOMATION_STORY_NAMESPACE: "automation"
+```
+
 ### Action
 ```ts
 type Action = z.infer<typeof ActionSchema>;
@@ -1290,6 +1295,11 @@ const automationProblem: ProblemKind<{ automationId: string; key: string; system
 const automationProblemCollapseKey: (entityIds_0: string, ...entityIds: string[]) => string
 ```
 
+### automationProblemMessages
+```ts
+const automationProblemMessages: { readonly failedAtStep: MessageRef; readonly failedRepeatedAtStep: MessageRef; readonly failed: MessageRef; readonly failedRepeated: MessageRef; readonly recovered: MessageRef; readonly symptomStepFailed: MessageRef; readonly symptomRecovered: MessageRef; readonly itemRun: MessageRef; readonly stepName: MessageRef; readonly itemBuiltInStep: MessageRef; readonly itemStepContext: MessageRef; readonly factError: MessageRef; readonly factFailedInARow: MessageRef; readonly factStep: MessageRef; readonly userProblemTitle: MessageRef; readonly userSymptom: MessageRef; readonly userItemDetails: MessageRef; readonly userFactField: MessageRef; readonly linkAutomation: MessageRef; readonly linkOpenRun: MessageRef; readonly linkOpenAutomation: MessageRef; }
+```
+
 ### automationProblemsAlertType
 ```ts
 const automationProblemsAlertType: AlertType<NotificationTarget<AutomationFollowResource, `${string}.automation`>>
@@ -1315,6 +1325,16 @@ const automationRoutes: PluginRoutes<{ readonly list: RouteDefinition<never>; re
 const automationRunFailingProblem: ProblemKind<{ automationId: string; }, { automationName: string; runId: string; error: string | null; triggerEventId: string | null; }>
 ```
 
+### automationRunLinkId
+```ts
+function automationRunLinkId({ automationId, runId, }: { automationId: string; runId: string; }): string
+```
+
+### automationRunStoryLink
+```ts
+function automationRunStoryLink({ automationId, runId, role, }: { automationId: string; runId: string; role: StoryLinkInput["role"]; }): StoryLinkInput
+```
+
 ### automationSettingsAccess
 ```ts
 const automationSettingsAccess: AccessRule
@@ -1323,6 +1343,11 @@ const automationSettingsAccess: AccessRule
 ### automationSettingsPage
 ```ts
 const automationSettingsPage: { readonly pluginId: string; readonly id: "automations"; readonly group: "organization"; readonly label: "Automations"; readonly description: "How long finished automation runs and their artifacts are kept."; readonly icon: "Workflow"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["automation", "runs ...[len=1778 sha1=ff917810e80b]
+```
+
+### automationStoryLink
+```ts
+function automationStoryLink({ automationId, automationName, role, label, }: { automationId: string; automationName: string; role: StoryLinkInput["role"]; label?: StoredText; }): StoryLinkInput
 ```
 
 ### automationTarget
@@ -1418,6 +1443,11 @@ function mergeRunSubjects(base: RunSubject, extra: RunSubject): RunSubject
 ### normaliseRunSubject
 ```ts
 function normaliseRunSubject(input: unknown): RunSubject
+```
+
+### parseAutomationRunLinkId
+```ts
+function parseAutomationRunLinkId({ resourceId, }: { resourceId: string; }): { automationId: string; runId: string; } | null
 ```
 
 ### placeOutcomeConditions

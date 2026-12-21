@@ -1,12 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
-import { canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
+import { resolveStoredText } from "@checkstack/common";
+import { normalizeStory, canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
 import {
   satelliteAccess,
   satelliteAlertType,
   satelliteOfflineProblem,
 } from "@checkstack/satellite-common";
-import { buildSatelliteProblemDispatch, satelliteProblemReport } from "./problems";
+import { buildSatelliteProblemDispatch, buildSatelliteStory, satelliteProblemReport } from "./problems";
 
 const MIN = 60_000;
 const sat = { satelliteId: "sat-1", name: "edge-eu", region: "eu-west-1" };
@@ -94,5 +95,70 @@ describe("Satellite offline problem", () => {
       }),
     ).toBe(true);
     expect(satelliteOfflineProblem.defaultFollowers).toBe("gate-rule-holders");
+  });
+});
+
+describe("Satellite offline story", () => {
+  const base = {
+    satelliteId: "sat-1",
+    name: "office-berlin",
+    region: "eu-central",
+    observedAt: new Date("2026-06-01T10:00:00Z"),
+  };
+
+  it("names the satellite and how long it has been silent", () => {
+    const story = normalizeStory({
+      story: buildSatelliteStory({
+        ...base,
+        lastHeartbeatAt: new Date("2026-06-01T09:51:00Z"),
+        condition: "bad",
+      }),
+    });
+    expect(resolveStoredText(story.headline)).toBe("Satellite 'office-berlin' has not reported for 9 minutes");
+    const item = story.findings[0]!.items[0]!;
+    expect(resolveStoredText(story.findings[0]!.symptom)).toBe("Stopped sending heartbeats");
+    expect(resolveStoredText(item.label)).toBe("office-berlin");
+    expect(item.state).toBe("failing");
+    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+      ["Last heartbeat", "2026-06-01 09:51 UTC"],
+      ["Silent for", "9 minutes"],
+      ["Region", "eu-central"],
+    ]);
+  });
+
+  it("handles a satellite that never reported and one that came back", () => {
+    const never = buildSatelliteStory({ ...base, lastHeartbeatAt: null, condition: "bad" });
+    expect(resolveStoredText(never.headline)).toBe("Satellite 'office-berlin' has never reported");
+    const back = buildSatelliteStory({ ...base, lastHeartbeatAt: base.observedAt, condition: "clear" });
+    expect(resolveStoredText(back.headline)).toBe("Satellite 'office-berlin' is back online");
+    expect(back.findings[0]!.items[0]!.state).toBe("ok");
+  });
+
+  it("keeps stable ids across reports and links the satellite as subject and next step", () => {
+    const a = buildSatelliteStory({ ...base, lastHeartbeatAt: null, condition: "bad" });
+    const b = buildSatelliteStory({
+      ...base,
+      lastHeartbeatAt: new Date("2026-06-01T09:00:00Z"),
+      condition: "bad",
+    });
+    const ids = (s: typeof a) => s.findings.map((g) => [g.id, g.items.map((i) => i.id)]);
+    expect(ids(a)).toEqual(ids(b));
+    expect(a.links.map((l) => [l.namespace, l.kindId, l.resourceId, l.role])).toEqual([
+      ["satellite", "satellite", "sat-1", "subject"],
+      ["satellite", "satellite", "sat-1", "primary"],
+    ]);
+    expect(resolveStoredText(a.links[1]!.label)).toBe("Open satellite");
+  });
+
+  it("is sent with every report (bad and clear)", () => {
+    for (const condition of ["bad", "clear"] as const) {
+      const report = satelliteProblemReport({ ...sat, lastHeartbeatAt: null, condition, observedAt: new Date() });
+      expect(report.story).toBeDefined();
+    }
+  });
+
+  it("never puts the satellite id into a visible text", () => {
+    const story = buildSatelliteStory({ ...base, lastHeartbeatAt: null, condition: "bad" });
+    expect(JSON.stringify(story.headline)).not.toContain("sat-1");
   });
 });
