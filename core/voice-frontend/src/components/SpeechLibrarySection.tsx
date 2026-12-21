@@ -11,6 +11,7 @@ import {
 import { Link } from "react-router";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { SecretPicker, useSecretNames } from "@checkstack/secrets-frontend";
 import { storageRoutes } from "@checkstack/storage-common";
 import {
   filterEntriesByLanguage,
@@ -397,8 +398,11 @@ export function ConnectionForm({
   onTest,
   testResult,
   testing,
+  secretNames,
 }: {
   entry: SpeechLibraryEntryStatus;
+  /** The names of the stored secrets the API key can be picked from. */
+  secretNames: readonly string[];
   canManage: boolean;
   saving: boolean;
   onSave: (args: {
@@ -472,20 +476,20 @@ export function ConnectionForm({
         </FormRow>
       </FormGrid>
       <div className="space-y-1">
-        <Label htmlFor={id("secret")}>API key (name of a secret)</Label>
-        <Input
+        <Label htmlFor={id("secret")}>API key</Label>
+        <SecretPicker
           id={id("secret")}
-          value={secret}
-          onChange={(event) => setSecret(event.target.value)}
-          placeholder={
-            entry.connection?.placeholders.secret ??
-            (cloud ? "api-key" : "Optional")
-          }
+          variant="field"
+          label="API key"
+          secretNames={secretNames}
+          value={secret === "" ? undefined : secret}
+          placeholder={cloud ? "Choose a stored secret" : "None (optional)"}
+          onPick={setSecret}
           disabled={!canManage}
         />
         <p className="text-xs text-muted-foreground">
-          Create the key in Settings, then Secrets and enter its name here. The
-          key itself is never stored with the voice settings.
+          Pick a secret you stored under Settings, then Secrets, or create one
+          here. The key itself is never saved with the voice settings.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -552,8 +556,8 @@ export function VariantPicker({
         {entry.meta.kind === "stt" ? "Speech model" : "Languages and voices"}
       </legend>
       <p className="text-xs text-muted-foreground">
-        Pick one. The file is checked against a pinned SHA-256 after it is
-        downloaded, and every server keeps its own copy.
+        Pick one. Every server downloads and keeps its own copy, and Checkstack
+        verifies it before use.
       </p>
       <ul className="divide-y divide-border rounded-md border border-border bg-surface-inset">
         {entry.variants.map((variant) => {
@@ -746,7 +750,7 @@ export function UploadFiles({
         <p className="text-xs text-muted-foreground">
           Download each file below on a computer that has internet access (the
           corporate network guide shows how to fetch them all at once), then
-          upload it here. The file is checked against the pinned SHA-256 and
+          upload it here. The file is checked against its expected checksum and
           size and stored in your shared storage; every server installs from
           there without contacting the internet.
         </p>
@@ -896,6 +900,8 @@ export interface LibraryHandlers {
     voice: string;
     apiKeySecretId: string | null;
   }) => void;
+  /** The stored secrets the API key of a connection can be picked from. */
+  secretNames: readonly string[];
   testResults: Record<string, ConnectionTestResult | undefined>;
   testing: string | undefined;
 }
@@ -1087,6 +1093,7 @@ export function EntryCard({
             key={`${meta.id}-${entry.installedAt ?? "new"}`}
             entry={entry}
             canManage={handlers.canManage}
+            secretNames={handlers.secretNames}
             saving={handlers.busy}
             testing={handlers.testing === meta.id}
             testResult={handlers.testResults[meta.id]}
@@ -1296,10 +1303,9 @@ export function SpeechLibraryView({
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        Every way calls can speak and listen. Installing writes one shared
-        setting; each server then downloads its own checksum-verified copy.
-        Downloads follow your outbound network settings (proxy, mirrors, trusted
-        certificates), see the corporate network guide in the docs.
+        Choose how calls speak and listen. Install a voice or recognizer once
+        and every server downloads it automatically. Behind a proxy or a
+        firewall? Set it up under Settings, then Outbound network.
       </p>
       {library.storage.state === "unconfigured" && (
         <Alert variant="info" data-testid="storage-note">
@@ -1425,6 +1431,7 @@ export function SpeechLibrarySection(): React.ReactElement {
   });
   const test = client.testSpeechServer.useGatedMutation({});
   const upload = useSpeechUpload();
+  const { secretNames } = useSecretNames();
   const [testResults, setTestResults] = React.useState<
     Record<string, ConnectionTestResult | undefined>
   >({});
@@ -1460,6 +1467,7 @@ export function SpeechLibrarySection(): React.ReactElement {
       handlers={{
         canManage: install.allowed,
         busy,
+        secretNames,
         testResults,
         testing,
         onInstall: ({ entryId, acknowledgeLicense, variantId }) =>

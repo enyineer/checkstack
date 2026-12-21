@@ -92,6 +92,7 @@ const handlers = (over: Partial<LibraryHandlers> = {}): LibraryHandlers => ({
   onUninstall: () => {},
   onSave: () => {},
   onTest: () => {},
+  secretNames: [],
   testResults: {},
   testing: undefined,
   ...over,

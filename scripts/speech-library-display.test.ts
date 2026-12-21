@@ -32,4 +32,11 @@ describe("speech library display guards", () => {
     const source = read(FILES[0]!);
     expect(source).not.toContain('.join(" - ")');
   });
+
+  it("asks for a stored secret with the picker, not a typed secret name, and keeps jargon out of the intro", () => {
+    const source = read(FILES[0]!);
+    expect(source).not.toContain("name of a secret");
+    expect(source).toContain("SecretPicker");
+    expect(source).not.toMatch(/pinned SHA-256|checksum-verified/);
+  });
 });
