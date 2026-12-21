@@ -68,7 +68,7 @@ export function DestinationPicker({
       <SelectContent>
         <SelectItem value="none">Not connected</SelectItem>
         {hangupItemOf({ nodeTypes }) && (
-          <SelectItem value="hangup">Add hang up node here</SelectItem>
+          <SelectItem value="hangup">Add a hang up step here</SelectItem>
         )}
         <SelectSeparator />
         <SelectGroup>

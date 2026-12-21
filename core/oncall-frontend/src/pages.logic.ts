@@ -49,7 +49,7 @@ const VIA_LABELS: Record<PageAckVia, string> = {
   voice: "on a phone call",
   triage: "from Home",
   automation: "by an automation",
-  external: "from the external incident system",
+  external: "from the external incident tool",
 };
 
 export function viaLabel({ via }: { via: string | null }): string | null {
@@ -226,7 +226,12 @@ export function groupTimeline({
 }: {
   events: readonly PageTimelineEvent[];
 }): TimelineEntry[] {
-  const sorted = events.toSorted((a, b) => a.at.getTime() - b.at.getTime());
+  // Oldest first. At the same instant the escalation that starts a level comes
+  // before the people it notified, so the story reads in cause-then-effect order.
+  const rank = (type: string): number => (type === "escalated" ? 0 : 1);
+  const sorted = events.toSorted(
+    (a, b) => a.at.getTime() - b.at.getTime() || rank(a.type) - rank(b.type),
+  );
   const entries: TimelineEntry[] = [];
   const groups = new Map<string, Extract<TimelineEntry, { kind: "level" }>>();
   for (const event of sorted) {
@@ -268,6 +273,16 @@ export function groupTimeline({
       event,
       text: describeEvent({ event }),
     });
+  }
+  // Channels in one stable order: failed deliveries first, then by name.
+  for (const entry of entries) {
+    if (entry.kind !== "level") continue;
+    for (const person of entry.people) {
+      person.deliveries.sort(
+        (a, b) =>
+          Number(a.ok) - Number(b.ok) || a.channel.localeCompare(b.channel),
+      );
+    }
   }
   return entries;
 }

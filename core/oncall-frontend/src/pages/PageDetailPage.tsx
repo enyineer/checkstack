@@ -2,6 +2,7 @@ import React from "react";
 import { Link, useParams } from "react-router";
 import {
   readyData,
+  useBreadcrumbLabel,
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
@@ -119,19 +120,20 @@ const PageDetailPageContent: React.FC = () => {
     { refetchInterval: 15_000, placeholderData: (previous) => previous },
   );
   const detail = readyData(read) ?? null;
-  const backHref = resolveRoute(oncallRoutes.routes.pages);
+  useBreadcrumbLabel({
+    routeId: oncallRoutes.routes.pageDetail.id,
+    label: detail?.page.title,
+  });
 
   return (
     <PageLayout
       title={detail?.page.title ?? "Page"}
-      subtitle="On-call page"
       actions={
         detail ? <PageActions page={detail.page} size="default" /> : undefined
       }
       meta={
         detail ? <PageStatusBadge status={detail.page.status} /> : undefined
       }
-      breadcrumbs={[{ label: "Pages", to: backHref }]}
     >
       <QueryBoundary
         query={read}

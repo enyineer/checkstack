@@ -308,7 +308,7 @@ export const TargetDimensionExplanationSchema = z.object({
     .describe("Systems this part selects (include / scope) or removes (exclude)."),
   unknownIds: z
     .array(z.string())
-    .describe("Ids no provider recognised (deleted, mistyped, or not visible)."),
+    .describe("Ids no provider recognized (deleted, mistyped, or not visible)."),
   summary: z.string().describe("One sentence describing this part."),
   names: z
     .array(TargetOptionSchema)

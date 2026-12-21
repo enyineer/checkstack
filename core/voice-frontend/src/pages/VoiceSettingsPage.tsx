@@ -122,7 +122,7 @@ const SettingsContent: React.FC = () => {
                           {flow.name}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {flow.nodeCount} node{flow.nodeCount === 1 ? "" : "s"}
+                          {flow.nodeCount} step{flow.nodeCount === 1 ? "" : "s"}
                         </p>
                       </div>
                       <Badge variant="outline">{scopeLabel(flow)}</Badge>
@@ -185,9 +185,7 @@ const SettingsContent: React.FC = () => {
             title="Voice provider"
             description="Which provider places the calls. Credentials are stored encrypted."
           >
-            <div className="p-4">
-              <ProviderSection />
-            </div>
+            <ProviderSection />
           </SettingsSection>
         )}
 
@@ -197,9 +195,7 @@ const SettingsContent: React.FC = () => {
             title="Speech providers"
             description="The speech library: how calls speak and listen. Install an engine, connect your own server or choose a cloud option."
           >
-            <div className="p-4">
-              <SpeechLibrarySection />
-            </div>
+            <SpeechLibrarySection />
           </SettingsSection>
         )}
 
@@ -209,9 +205,7 @@ const SettingsContent: React.FC = () => {
             title="Pronunciations"
             description="How calls say words of your own, such as product and team names."
           >
-            <div className="p-4">
-              <PronunciationsSection />
-            </div>
+            <PronunciationsSection />
           </SettingsSection>
         )}
 
@@ -221,9 +215,7 @@ const SettingsContent: React.FC = () => {
             title="Assistant"
             description="Which AI connection calls use to write speech and understand spoken answers."
           >
-            <div className="p-4">
-              <AssistantSection />
-            </div>
+            <AssistantSection />
           </SettingsSection>
         )}
       </div>

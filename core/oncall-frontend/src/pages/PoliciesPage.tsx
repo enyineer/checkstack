@@ -53,7 +53,7 @@ const PoliciesPageContent: React.FC = () => {
   const requestDelete = async (policy: EscalationPolicy) => {
     const ok = await confirm({
       title: "Delete escalation policy",
-      description: `Delete ${policy.name}? Systems, groups and teams that use it keep their schedule and fall back to one level. This cannot be undone.`,
+      description: `Delete "${policy.name}"? Systems, groups and teams that use it keep their schedule and fall back to one level. This cannot be undone.`,
       confirmLabel: "Delete",
       variant: "danger",
     });
@@ -100,7 +100,9 @@ const PoliciesPageContent: React.FC = () => {
       cell: (p) => (
         <span className="text-sm">
           {p.levels.length} {p.levels.length === 1 ? "level" : "levels"}
-          {p.repeatCount > 0 ? `, repeated ${p.repeatCount}x` : ""}
+          {p.repeatCount > 0
+            ? `, repeated ${p.repeatCount === 1 ? "once" : `${p.repeatCount} times`}`
+            : ""}
         </span>
       ),
     },

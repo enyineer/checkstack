@@ -4,7 +4,6 @@ import { VoiceApi, type AssistantSettings } from "@checkstack/voice-common";
 import {
   Alert,
   AlertDescription,
-  Badge,
   Label,
   LoadingSpinner,
   QueryErrorState,
@@ -33,12 +32,10 @@ export function AssistantView({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        The assistant writes assistant-written sentences just before a call and
-        understands spoken answers that the phrases of a listen step do not
-        cover. It uses only the connection chosen here, never another one. The
-        connection&apos;s spend cap and the per-user tool budget of the AI
-        assistant apply to calls too; when either is used up, calls speak their
-        fixed texts.
+        Calls can use AI to word their messages just before a call and to
+        understand answers that do not match a listed phrase. Only the AI
+        connection chosen here is used. If that connection reaches its spending
+        limit, calls fall back to their fixed texts.
       </p>
       {settings.engineInstalled && (
         <>
@@ -70,10 +67,16 @@ export function AssistantView({
           </div>
           <div className="text-sm" aria-live="polite">
             {settings.available ? (
-              <Badge>Assistant on</Badge>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-status-ok" aria-hidden />
+                AI wording is on
+              </span>
             ) : (
               <>
-                <Badge variant="outline">Assistant off</Badge>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-muted-foreground/50" aria-hidden />
+                  AI wording is off
+                </span>
                 {settings.reason && (
                   <span className="ml-2 text-muted-foreground">
                     {settings.reason}

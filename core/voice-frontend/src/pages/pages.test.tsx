@@ -141,7 +141,7 @@ describe("call builder page", () => {
     const view = await renderNew();
     await view.findByText("New call flow");
     fireEvent.click(
-      view.getByRole("button", { name: "Add node: Ask for a key" }),
+      view.getByRole("button", { name: "Add step: Ask for a key" }),
     );
     expect(
       (await view.findAllByText(/English text is required/)).length,
@@ -158,7 +158,7 @@ describe("call builder page", () => {
   it("turns a say node into an assistant-written one with a required fallback", async () => {
     const view = await renderNew();
     await view.findByText("New call flow");
-    fireEvent.click(view.getByRole("button", { name: "Add node: Say" }));
+    fireEvent.click(view.getByRole("button", { name: "Add step: Say" }));
     const toggle = await view.findByRole("switch", {
       name: /Written by the assistant/,
     });
@@ -294,7 +294,7 @@ describe("call builder: assistant preview and listen steps", () => {
 
   async function openAssistantStep(view: Awaited<ReturnType<typeof render>>) {
     await view.findByText("New call flow");
-    fireEvent.click(view.getByRole("button", { name: "Add node: Say" }));
+    fireEvent.click(view.getByRole("button", { name: "Add step: Say" }));
     fireEvent.click(
       await view.findByRole("switch", { name: /Written by the assistant/ }),
     );

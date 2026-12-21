@@ -7,7 +7,7 @@
  *               "Excluded by exclude.systems"), as the run-as account sees it;
  *   Outcome edge -> did the outcome start to hold (`!holds(prev) && holds(next)`)
  *               or did the event outcome match;
- *   Behaviour -> each fires for the member; first / all count the target's
+ *   Behavior -> each fires for the member; first / all count the target's
  *               instances (holding / total) and read the latch.
  *
  * The filter and the conditions follow in `checkEvent` as for any trigger.
@@ -436,8 +436,8 @@ export async function explainOutcomeTrigger({
         kind: "trigger",
         tone: matched ? "ok" : "info",
         title: matched
-          ? "Behaviour each: fires for this member"
-          : "Behaviour each: fires once per member whose outcome starts to hold",
+          ? "Behavior each: fires for this member"
+          : "Behavior each: fires once per member whose outcome starts to hold",
       });
     } else {
       const verdict = await evaluateAggregate({
@@ -475,11 +475,11 @@ export async function explainOutcomeTrigger({
         items.push({
           kind: "trigger",
           tone: wouldFire ? "ok" : verdict.met ? "info" : "error",
-          title: `Behaviour ${behavior}: ${verdict.holding} of ${verdict.total} targeted instances hold`,
+          title: `Behavior ${behavior}: ${verdict.holding} of ${verdict.total} targeted instances hold`,
           detail: verdict.met
             ? latched
-              ? `Behaviour ${behavior} is met, but it already fired for this period (latched). It fires again after it stops being met.`
-              : `Behaviour ${behavior} is met and not latched: it fires.`
+              ? `Behavior ${behavior} is met, but it already fired for this period (latched). It fires again after it stops being met.`
+              : `Behavior ${behavior} is met and not latched: it fires.`
             : behavior === "first"
               ? "None holds, so first is not met."
               : verdict.total === 0
@@ -491,7 +491,7 @@ export async function explainOutcomeTrigger({
         items.push({
           kind: "trigger",
           tone: "error",
-          title: `Behaviour ${behavior}: cannot be evaluated`,
+          title: `Behavior ${behavior}: cannot be evaluated`,
           detail: verdict.reason,
         });
         matched = false;

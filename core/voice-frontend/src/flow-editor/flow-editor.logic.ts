@@ -136,7 +136,7 @@ export function nodeLabelOf({
   nodeTypes: FlowNodeTypes;
 }): string {
   const node = graph.nodes.find((candidate) => candidate.id === id);
-  if (!node) return "Unknown node";
+  if (!node) return "Unknown step";
   const titleOf = (candidate: FlowNode) =>
     nodeTitle({ node: candidate, catalog: nodeTypes.catalog });
   const title = titleOf(node);

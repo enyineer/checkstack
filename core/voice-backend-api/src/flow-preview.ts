@@ -6,6 +6,7 @@ import {
   type CompiledFlowNode,
   type ScriptLine,
   type ScriptOutput,
+  nodeTitle,
 } from "@checkstack/voice-common";
 import { compileCallFlow } from "./flow-compile";
 import { flowNodeCatalogOf, type FlowNodeRegistry } from "./flow-node";
@@ -57,6 +58,11 @@ export async function previewCallScript({
   });
   const catalog = flowNodeCatalogOf({ nodes });
   const graphNodes = new Map(flow.graph.nodes.map((node) => [node.id, node]));
+  // Say where an output leads with the step's title ("Hang up"), never its id.
+  const titleOfNode = ({ id }: { id: string }): string => {
+    const target = graphNodes.get(id);
+    return target ? nodeTitle({ node: target, catalog }) : "an unknown step";
+  };
   return flowOrder({ flow: compiled }).map((node): ScriptLine => {
     const source = graphNodes.get(node.id);
     const outputs = (
@@ -66,7 +72,10 @@ export async function previewCallScript({
       return {
         port: port.port,
         label: port.label,
-        goesTo: target === undefined ? "(not connected)" : `goes to ${target}`,
+        goesTo:
+          target === undefined
+            ? "(not connected)"
+            : `goes to ${titleOfNode({ id: target })}`,
       };
     });
     const line =
@@ -78,6 +87,7 @@ export async function previewCallScript({
       kind: line?.kind ?? "Does",
       text: line?.text ?? "",
       ...(line?.fallback ? { fallback: true } : {}),
+      ...(line?.spoken ? { spoken: true } : {}),
       ...(outputs.length > 0 ? { outputs } : {}),
     };
   });

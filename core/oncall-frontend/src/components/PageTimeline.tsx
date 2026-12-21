@@ -6,12 +6,8 @@ import { groupTimeline } from "../pages.logic";
 
 const time = (at: Date): string =>
   new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
+    dateStyle: "medium",
+    timeStyle: "medium",
   }).format(at);
 
 const When: React.FC<{ at: Date }> = ({ at }) => (

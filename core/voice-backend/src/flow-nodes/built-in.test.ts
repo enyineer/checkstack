@@ -646,7 +646,7 @@ describe("the built-in node types, run through the node type registry", () => {
       ]);
       expect(lines[0]?.outputs?.[0]).toMatchObject({
         label: "Press 1",
-        goesTo: "goes to acknowledge",
+        goesTo: "goes to Acknowledge",
       });
       // An outcome card ends the call: it has no outputs.
       expect(lines[1]?.outputs ?? []).toEqual([]);

@@ -225,7 +225,7 @@ function headline({
         : "The run failed.";
     }
     case "cancelled": {
-      return "The run was cancelled before it finished.";
+      return "The run was canceled before it finished.";
     }
     case "waiting": {
       return "The run is paused, waiting for an event, a condition or a delay.";
@@ -577,7 +577,7 @@ export function explainOutcomeFiring({
     });
   }
   if (behavior === "each") {
-    items.push({ kind: "trigger", tone: "ok", title: "Behaviour each: fired for this member" });
+    items.push({ kind: "trigger", tone: "ok", title: "Behavior each: fired for this member" });
   } else {
     const holding = typeof members?.holding === "number" ? members.holding : undefined;
     const total = typeof members?.total === "number" ? members.total : undefined;
@@ -586,9 +586,9 @@ export function explainOutcomeFiring({
       tone: "ok",
       title:
         holding !== undefined && total !== undefined
-          ? `Behaviour ${behavior}: ${holding} of ${total} targeted instances held`
-          : `Behaviour ${behavior}: met`,
-      detail: `It fires once per period; it re-arms when behaviour ${behavior} stops being met.`,
+          ? `Behavior ${behavior}: ${holding} of ${total} targeted instances held`
+          : `Behavior ${behavior}: met`,
+      detail: `It fires once per period; it re-arms when the behavior ${behavior} stops being met.`,
     });
   }
   return items;

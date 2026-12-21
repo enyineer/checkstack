@@ -66,7 +66,7 @@ export function KeyPicker({
   return (
     <div
       role="group"
-      aria-label="Keys this node offers"
+      aria-label="Keys this step offers"
       className="grid grid-cols-6 gap-1.5 sm:grid-cols-12 lg:grid-cols-6"
     >
       {DTMF_KEYS.map((key) => {
@@ -386,7 +386,7 @@ function AskingFields<
             }
           />
         </FormRow>
-        <FormRow label="Ask again at most" htmlFor={`${idPrefix}-retries`} help="Every path back to this node counts. Past the limit the call ends as a timeout.">
+        <FormRow label="Ask again at most" htmlFor={`${idPrefix}-retries`} help="Counts every time the call comes back to this question. After that many times the call ends.">
           <NumberInput
             id={`${idPrefix}-retries`}
             value={node.maxRetries}
@@ -450,7 +450,7 @@ function ListenForm({
           />
         </FormRow>
         {node.mode === "assistant" && (
-        <FormRow label="Time for the assistant (seconds)" htmlFor={`${idPrefix}-assistant-budget`} help="Past this the node simply asks again.">
+        <FormRow label="Time for the assistant (seconds)" htmlFor={`${idPrefix}-assistant-budget`} help="After this the step simply asks again.">
           <NumberInput
               id={`${idPrefix}-assistant-budget`}
               value={node.assistantSeconds ?? DEFAULT_ASSISTANT_BUDGET_SECONDS}

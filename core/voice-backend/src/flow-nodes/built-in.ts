@@ -80,6 +80,7 @@ const sayNodeType = defineFlowNodeType({
   describe: ({ node }) => ({
     kind: "Says",
     text: node.text,
+    spoken: true,
     ...(node.compose ? { fallback: true } : {}),
   }),
 });
@@ -99,8 +100,15 @@ const pauseNodeType = defineFlowNodeType({
     port: PORT_NEXT,
     commands: [{ type: "pause", seconds: node.seconds }],
   }),
-  describe: ({ node }) => ({ kind: "Waits", text: `(pause ${node.seconds}s)` }),
+  describe: ({ node }) => ({ kind: "Waits", text: `Pauses for ${node.seconds} seconds` }),
 });
+
+/** What an outcome step does, in words (never the raw outcome value). */
+const ACTION_DESCRIPTION: Record<string, string> = {
+  acknowledge: "Acknowledges the page",
+  decline: "Declines the page",
+  escalate: "Escalates to the next level",
+};
 
 const actionNodeType = defineFlowNodeType({
   id: "action",
@@ -122,12 +130,13 @@ const actionNodeType = defineFlowNodeType({
     commands: sayCommand({ text: node.confirm }),
     outcome: node.action,
   }),
-  describe: ({ node }) => ({
-    kind: "Records",
-    text: node.confirm
-      ? `Ends the call: ${node.action}. Says "${node.confirm}"`
-      : `Ends the call: ${node.action}`,
-  }),
+  describe: ({ node }) => {
+    const decision = ACTION_DESCRIPTION[node.action] ?? "Ends the call";
+    return {
+      kind: "Ends the call",
+      text: node.confirm ? `${decision} and says "${node.confirm}"` : decision,
+    };
+  },
 });
 
 const hangupNodeType = defineFlowNodeType({
@@ -149,7 +158,10 @@ const hangupNodeType = defineFlowNodeType({
     commands: sayCommand({ text: node.text }),
     outcome: "hangup",
   }),
-  describe: ({ node }) => ({ kind: "Hangs up", text: node.text ?? "" }),
+  describe: ({ node }) =>
+    node.text
+      ? { kind: "Hangs up", text: node.text, spoken: true }
+      : { kind: "Hangs up", text: "Without saying anything" },
 });
 
 const keypressNodeType = defineFlowNodeType({
@@ -191,7 +203,7 @@ const keypressNodeType = defineFlowNodeType({
       commands: sayCommand({ text: ctx.messages.invalidKey }),
     };
   },
-  describe: ({ node }) => ({ kind: "Asks", text: node.prompt }),
+  describe: ({ node }) => ({ kind: "Asks", text: node.prompt, spoken: true }),
 });
 
 const listenNodeType = defineFlowNodeType({
@@ -273,7 +285,11 @@ const listenNodeType = defineFlowNodeType({
       ? { kind: "leave", port: intentPort({ intentId: matched.id }) }
       : notUnderstood;
   },
-  describe: ({ node }) => ({ kind: "Asks and listens", text: node.prompt }),
+  describe: ({ node }) => ({
+    kind: "Asks and listens",
+    text: node.prompt,
+    spoken: true,
+  }),
 });
 
 /** The node types the voice plugin registers for itself, in palette order. */

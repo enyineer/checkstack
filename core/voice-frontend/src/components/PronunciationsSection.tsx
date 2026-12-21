@@ -35,8 +35,8 @@ const fail = (error: unknown) => ({
 });
 
 export const KIND_LABEL: Record<PronunciationInput["kind"], string> = {
-  respelling: "Respelling",
-  ipa: "IPA",
+  respelling: "Sounds like (plain spelling)",
+  ipa: "Phonetic (IPA)",
 };
 
 const KIND_HELP: Record<
@@ -216,7 +216,7 @@ export function PronunciationsView({
                 autoComplete="off"
               />
             </FormRow>
-            <FormRow label="Written as" labelId="vc-pron-kind-label">
+            <FormRow label="Type" labelId="vc-pron-kind-label">
               <Select
                 value={kind}
                 onValueChange={(next) =>

@@ -165,7 +165,7 @@ export const EventCheckTriggerSchema = z.object({
   matched: z.boolean().describe("The event would pass this trigger's gates."),
   items: z.array(ExplanationItemSchema),
   outcome: OutcomeCheckSchema.optional().describe(
-    "Outcome triggers only: target membership, the edge, and the behaviour (holding / total, latch).",
+    "Outcome triggers only: target membership, the edge, and the behavior (holding / total, latch).",
   ),
 });
 

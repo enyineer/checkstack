@@ -13,7 +13,7 @@ import {
   nodeTitle,
   outputPortsOf,
 } from "@checkstack/voice-common";
-import { DynamicIcon, IdText, cn, usePerformance } from "@checkstack/ui";
+import { DynamicIcon, cn, usePerformance } from "@checkstack/ui";
 import { useFocusedEdge } from "./EdgeFocusContext";
 import { useFlowEditor } from "./FlowEditorContext";
 import { destinationLabelOf, nodeLabelOf } from "./flow-editor.logic";
@@ -92,9 +92,6 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm font-medium">{title}</span>
-            <span className="font-mono text-xs text-muted-foreground">
-              <IdText value={node.id} kind="key" />
-            </span>
             {isEntry && (
               <span className="inline-flex items-center gap-0.5 rounded border border-border bg-surface-inset px-1 text-xs">
                 <Flag className="h-3 w-3" aria-hidden />
@@ -207,7 +204,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
                   position={Position.Right}
                   id={port.port}
                   isConnectable={!readOnly}
-                  aria-label={`Drag from ${port.label} of ${label} to a node`}
+                  aria-label={`Drag from ${port.label} of ${label} to a step`}
                   className={cn(
                     "!h-3 !w-3 !border-2 !border-background",
                     issue

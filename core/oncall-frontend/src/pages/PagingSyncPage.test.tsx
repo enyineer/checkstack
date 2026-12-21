@@ -77,7 +77,7 @@ describe("paging sync page", () => {
       ],
       overrides: [session],
     });
-    expect(await empty.findByText("No paging-sync targets yet")).toBeTruthy();
+    expect(await empty.findByText("Nothing is mirrored yet")).toBeTruthy();
     cleanup();
 
     const failed = await renderPlugin({
@@ -95,6 +95,6 @@ describe("paging sync page", () => {
       overrides: [session],
     });
     await failed.findByRole("alert");
-    expect(failed.queryByText("No paging-sync targets yet")).toBeNull();
+    expect(failed.queryByText("Nothing is mirrored yet")).toBeNull();
   });
 });

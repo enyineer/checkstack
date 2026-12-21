@@ -142,8 +142,8 @@ describe("groupTimeline", () => {
     expect(first.title).toBe("Notified level 1");
     expect(first.people).toHaveLength(1);
     expect(first.people[0]!.deliveries).toEqual([
-      { channel: "In app", ok: true, detail: null },
       { channel: "Phone call", ok: false, detail: "no number" },
+      { channel: "In app", ok: true, detail: null },
     ]);
   });
   it("keeps a repeat pass apart from the first pass", () => {
@@ -172,7 +172,7 @@ describe("describeEvent acknowledgement wording", () => {
     expect(ack("triage")).toBe("Alice acknowledged from Home");
     expect(ack("automation")).toBe("Alice acknowledged by an automation");
     expect(ack("external")).toBe(
-      "Alice acknowledged from the external incident system",
+      "Alice acknowledged from the external incident tool",
     );
   });
   it("falls back safely for unknown or missing values", () => {

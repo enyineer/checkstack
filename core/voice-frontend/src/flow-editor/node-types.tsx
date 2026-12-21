@@ -85,7 +85,7 @@ export function nodeSummary({
     ?.summary?.({ node, locale });
   if (fromEditor !== undefined) return fromEditor;
   const info = nodeTypes.catalog.get({ type: node.type });
-  if (!info) return `Unknown node type ${node.type}`;
+  if (!info) return `Unknown step type ${node.type}`;
   const config = configOf({ node });
   for (const { field } of info.textFields) {
     const texts = config[field];

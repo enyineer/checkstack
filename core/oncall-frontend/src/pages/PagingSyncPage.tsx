@@ -89,11 +89,11 @@ const NewTargetForm: React.FC = () => {
       }}
     >
       <h2 className="text-base font-semibold">
-        Mirror pages to an incident system
+        Mirror pages to an incident tool
       </h2>
       <FormGrid>
         <FormRow
-          label="Incident system"
+          label="Incident tool"
           htmlFor="ps-provider"
           required
           help={provider?.description}
@@ -104,8 +104,8 @@ const NewTargetForm: React.FC = () => {
               setDraft(changeDraftProvider({ draft, providerId }))
             }
           >
-            <SelectTrigger id="ps-provider" aria-label="Incident system">
-              <SelectValue placeholder="Pick a system" />
+            <SelectTrigger id="ps-provider" aria-label="Incident tool">
+              <SelectValue placeholder="Pick a tool, such as PagerDuty or Opsgenie" />
             </SelectTrigger>
             <SelectContent>
               {providers.map((p) => (
@@ -122,7 +122,7 @@ const NewTargetForm: React.FC = () => {
           required
           help={
             connectionsRead.state === "ready" && connections.length === 0
-              ? "There is no connection for this system yet. Add one under Settings, Integrations."
+              ? "There is no connection for this tool yet. Add one under Settings, Integrations."
               : undefined
           }
         >
@@ -268,7 +268,7 @@ const PagingSyncPageContent: React.FC = () => {
     },
     {
       id: "provider",
-      header: "Incident system",
+      header: "Incident tool",
       sortValue: (t) =>
         syncProviderLabel({ providerId: t.providerId, providers }),
       cell: (t) => (
@@ -316,12 +316,12 @@ const PagingSyncPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Paging sync"
-      subtitle="Mirror every on-call page to an external incident system and take its acknowledgements back"
+      subtitle="Mirror every on-call page to an external incident tool and take its acknowledgements back"
     >
       <div className="space-y-6">
         <QueryBoundary
           query={read}
-          resource="paging-sync targets"
+          resource="the tools pages are mirrored to"
           loading={
             <div className="flex justify-center p-12">
               <LoadingSpinner />
@@ -333,12 +333,12 @@ const PagingSyncPageContent: React.FC = () => {
               data={targets}
               columns={columns}
               getRowId={(t) => t.id}
-              searchPlaceholder="Search targets..."
+              searchPlaceholder={targets.length > 0 ? "Search targets..." : undefined}
               emptyState={
                 <EmptyState
                   icon={<Share2 className="size-10" />}
-                  title="No paging-sync targets yet"
-                  description="Add a target to open an incident in PagerDuty, Opsgenie or another system whenever a page opens, and to acknowledge it in both places."
+                  title="Nothing is mirrored yet"
+                  description="Use the form below to open an incident in PagerDuty, Opsgenie or another tool whenever a page opens, and to acknowledge it in both places."
                 />
               }
               noResultsState={

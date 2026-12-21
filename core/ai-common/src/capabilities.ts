@@ -22,7 +22,7 @@ export const aiCapabilities = defineCapabilities(pluginMetadata, {
   manageMemory: {
     title: "Manage AI memory",
     description:
-      "Save and delete what the assistant remembers about your systems and your organisation.",
+      "Save and delete what the assistant remembers about your systems and your organization.",
     level: "edit",
     rules: [aiAccess.memoryManage],
     requires: ["useAssistant"],

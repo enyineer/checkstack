@@ -83,7 +83,7 @@ const PagesPageContent: React.FC = () => {
         <div className="space-y-0.5">
           <PageStatusBadge status={p.status} />
           {p.status === "open" && (
-            <div className="text-xs text-muted-foreground">
+            <div className="whitespace-nowrap text-xs text-muted-foreground">
               {positionLabel({ page: p })}
               {escalationCountdown({ page: p, now })
                 ? `. ${escalationCountdown({ page: p, now })}`
@@ -107,7 +107,7 @@ const PagesPageContent: React.FC = () => {
       header: "Opened",
       sortValue: (p) => p.openedAt.getTime(),
       cell: (p) => (
-        <span className="text-sm">
+        <span className="whitespace-nowrap text-sm">
           {formatRelativeTime(p.openedAt)}
           {p.openedBy && (
             <span className="text-muted-foreground">

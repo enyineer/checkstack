@@ -127,7 +127,7 @@ const Block: React.FC<{
   const label = describeBar({ bar, timeZone });
   return (
     <li
-      className={`absolute inset-y-0.5 overflow-hidden rounded-sm px-1.5 text-xs leading-5 text-primary-foreground ${animate ? "transition-opacity hover:opacity-80" : ""}`}
+      className={`absolute inset-y-0.5 overflow-hidden flex items-center rounded-sm px-1.5 text-xs leading-5 text-primary-foreground ${animate ? "transition-opacity hover:opacity-80" : ""}`}
       style={{
         left: `${bar.leftPercent}%`,
         width: `${bar.widthPercent}%`,
@@ -136,7 +136,7 @@ const Block: React.FC<{
       title={label}
       aria-label={label}
     >
-      <span className="block truncate">{bar.name}</span>
+      <span className="block min-w-0 truncate">{bar.name}</span>
     </li>
   );
 };

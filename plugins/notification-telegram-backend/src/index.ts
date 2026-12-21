@@ -1,4 +1,4 @@
-import { notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { describeDeliveryError, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { Bot } from "grammy";
 import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
@@ -361,7 +361,7 @@ function createTelegramStrategy({
           thread: notification.thread,
         });
       } catch (error) {
-        const message = extractErrorMessage(error, "Unknown Telegram API error");
+        const message = describeDeliveryError({ error });
         return {
           success: false,
           error: `Failed to send Telegram message: ${message}`,
@@ -392,7 +392,7 @@ function createTelegramStrategy({
           thread: undefined,
         });
       } catch (error) {
-        const message = extractErrorMessage(error, "Unknown Telegram API error");
+        const message = describeDeliveryError({ error });
         return {
           success: false,
           error: `Failed to send Telegram digest: ${message}`,

@@ -280,7 +280,7 @@ function DesktopEditor({
       <div className="flex flex-wrap items-center gap-2">
         <div
           role="group"
-          aria-label="Add a node"
+          aria-label="Add a step"
           className="flex flex-wrap items-center gap-1.5"
         >
           <span className="mr-1 inline-flex items-center gap-1 text-sm text-muted-foreground">
@@ -294,7 +294,7 @@ function DesktopEditor({
                 variant="secondary"
                 size="sm"
                 title={item.help}
-                aria-label={`Add node: ${item.label}`}
+                aria-label={`Add step: ${item.label}`}
                 onClick={() => addFromPalette({ item: item.key })}
               >
                 <span className="mr-1" aria-hidden>
@@ -326,7 +326,7 @@ function DesktopEditor({
           <Button
             variant="secondary"
             size="sm"
-            title="Arrange the nodes left to right so the connections do not cross or overlap"
+            title="Arrange the steps left to right so the connections do not cross or overlap"
             onClick={() => {
               // Lay out with the real card heights, so rows of long texts do not collide.
               const heights = Object.fromEntries(
@@ -376,12 +376,12 @@ function DesktopEditor({
             onChange(result.graph);
             setPending(undefined);
             if (result.createdId) select(result.createdId);
-            announce("Added a Hang up node and connected the output to it.");
+            announce("Added a Hang up step and connected the output to it.");
           }}
           onTapNode={context.onTapNode}
         />
         <section
-          aria-label="Node settings"
+          aria-label="Step settings"
           className={cn(
             "rounded-lg border border-border bg-card p-4",
             wide && "max-h-[620px] overflow-y-auto",
@@ -518,7 +518,7 @@ function PhoneEditor({
         title={
           sheetNode
             ? `Edit ${nodeLabelOf({ graph, id: sheetNode.id, locale, nodeTypes })}`
-            : "Edit node"
+            : "Edit step"
         }
       >
         {sheetNode && (

@@ -182,7 +182,7 @@ export const OverridesSection: React.FC<{
             <FormRow label="Or from">
               <DateTimePicker value={start} onChange={setStart} />
             </FormRow>
-            <FormRow label="until">
+            <FormRow label="Until">
               <DateTimePicker value={end} onChange={setEnd} minDate={start} />
             </FormRow>
           </FormGrid>

@@ -46,6 +46,8 @@ export const ScriptLineSchema = z.object({
   text: z.string().max(2000),
   /** True when the text is the fallback of an assistant-written node. */
   fallback: z.boolean().optional(),
+  /** True when the text is spoken aloud on the call (shown in quotes); false when it describes what the step does. */
+  spoken: z.boolean().optional(),
   /** Where each output goes, in the order the node lists them. */
   outputs: z.array(ScriptOutputSchema).max(60).optional(),
 });

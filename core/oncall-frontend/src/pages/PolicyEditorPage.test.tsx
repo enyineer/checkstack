@@ -301,7 +301,7 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
       const second = view.getByRole("combobox", {
         name: "Phone call script for level 2",
       });
-      expect(second.textContent).toContain("Default flow");
+      expect(second.textContent).toContain("Whichever script is the default");
     });
   });
 
@@ -315,7 +315,7 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
     await view.findByRole("heading", { name: "Escalation policy", level: 1 });
     await waitFor(() =>
       expect(view.container.textContent).toContain(
-        "The call flows could not be loaded",
+        "The phone call scripts could not be loaded",
       ),
     );
   });
