@@ -55,7 +55,7 @@ export function primaryTarget({
 }): PrimaryTarget | null {
   for (const issue of group.issues) {
     if (issue.problemHref && canOpen({ accessRule: issue.accessRule, grantedRules })) {
-      return { kind: "problem", label: "Open problem", href: issue.problemHref };
+      return { kind: "problem", label: "View problem", href: issue.problemHref };
     }
   }
   for (const issue of group.issues) {
@@ -68,7 +68,7 @@ export function primaryTarget({
     }
   }
   if (group.systemHref) {
-    return { kind: "system", label: "Open system", href: group.systemHref };
+    return { kind: "system", label: "View system", href: group.systemHref };
   }
   return null;
 }

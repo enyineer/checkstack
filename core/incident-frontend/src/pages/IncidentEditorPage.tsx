@@ -70,7 +70,7 @@ import {
 
 /**
  * The full-page incident editor: `/incidents/new` reports one (optionally
- * pre-filled from the URL by a system's "Declare incident" or a problem's
+ * pre-filled from the URL by a system's "Report incident" or a problem's
  * "Open incident"), `/incidents/:incidentId/edit` changes one. One scrolling
  * page, sections in the order a responder decides them, one Save.
  *

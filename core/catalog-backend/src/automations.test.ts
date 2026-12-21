@@ -15,6 +15,7 @@ import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {
+  SYSTEM_GONE_MESSAGE,
   catalogTriggers,
   createCatalogActions,
   systemCreatedTrigger,
@@ -460,7 +461,7 @@ describe("catalog.system.update_metadata", () => {
 
     expect(result.success).toBe(false);
     if (result.success) return;
-    expect(result.error).toMatch(/System not found/);
+    expect(result.error).toBe(SYSTEM_GONE_MESSAGE);
     expect(fx.updateSystemMock).not.toHaveBeenCalled();
     expect(fx.invalidateTopologyMock).not.toHaveBeenCalled();
     // The probe failed, so no entity write was driven.
@@ -576,7 +577,7 @@ describe("catalog.system.update_metadata dry run", () => {
       config: { systemId: "nope", strategy: "merge", metadata: {} } as never,
     });
     expect(result.success).toBe(false);
-    expect(result.error).toContain("System not found: nope");
+    expect(result.error).toBe(SYSTEM_GONE_MESSAGE);
     expect(fx.updateSystemMock).not.toHaveBeenCalled();
   });
 });

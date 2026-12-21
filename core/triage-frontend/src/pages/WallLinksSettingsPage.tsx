@@ -49,6 +49,7 @@ import {
   TableRow,
   formatDate,
   formatRelativeTime,
+  useIsMobile,
   useLocalResourceSource,
 } from "@checkstack/ui";
 import { useWallLinkSystemSource } from "../components/useWallLinkSystemSource";
@@ -204,7 +205,7 @@ function CreateWallLinkDialog({
             {createdUrl
               ? "This is the only time the link is shown. Open it on the wall screen; anyone with the link sees this wall without signing in."
               : view === "home"
-                ? "A read-only wall screen for a TV, without signing in. The systems are frozen now, and the screen shows only their names and status."
+                ? "A read-only wall screen for a TV, without signing in. The link always shows the systems you pick now, with only their names and status."
                 : "A read-only wall screen of one dashboard for a TV, without signing in. It shows what you can see in the dashboard now, and stops showing what you lose access to."}
           </DialogDescription>
         </DialogHeader>
@@ -348,9 +349,6 @@ function CreateWallLinkDialog({
             )}
             <div className="space-y-2" id="field-expires-in-days">
               <Label htmlFor="wall-link-expiry">Expires in</Label>
-              <p className="text-xs text-muted-foreground">
-                The link stops working after this. You can revoke it at any time.
-              </p>
               <Select
                 value={String(days)}
                 onValueChange={(value) => setDays(Number(value))}
@@ -366,6 +364,9 @@ function CreateWallLinkDialog({
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground">
+                The link stops working after this. You can revoke it at any time.
+              </p>
             </div>
             <FormError>{createError}</FormError>
           </form>
@@ -424,6 +425,56 @@ function WallLinkTable({
   onRevoke: (link: WallLink) => void;
 }): React.ReactElement {
   const viewChoices = useSlotExtensions(WallLinkViewSlot);
+  const isMobile = useIsMobile();
+  if (isMobile) {
+    // Phone: one card per link, so the status and the Revoke button are always
+    // on screen instead of behind a sideways scroll.
+    return (
+      <ul className="space-y-3" aria-label="Wall links">
+        {links.map((link) => {
+          const status = wallLinkStatusDisplay({ link });
+          return (
+            <li
+              key={link.id}
+              className="space-y-2 rounded-lg border border-border bg-card p-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-bold [overflow-wrap:anywhere]">{link.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Created by {link.createdByName} on {formatDate(link.createdAt)}
+                  </p>
+                </div>
+                <StatusPill status={status.status}>{status.label}</StatusPill>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {wallLinkScopeSummary({
+                  scope: link.scope,
+                  names,
+                  viewTarget: viewTargetOf({ link, viewChoices }),
+                })}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Last used {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : "never"}
+                {" · "}
+                {link.expiresAt ? `Expires ${formatDate(link.expiresAt)}` : "Never expires"}
+              </p>
+              {link.status === "active" && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => onRevoke(link)}
+                >
+                  Revoke
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
   return (
     <Table>
       <TableHeader>
@@ -432,7 +483,7 @@ function WallLinkTable({
           <TableHead>Shows</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Last used</TableHead>
-          <TableHead>Expires</TableHead>
+          <TableHead className="text-right">Expires</TableHead>
           <TableHead className="w-0">
             <span className="sr-only">Actions</span>
           </TableHead>
@@ -445,8 +496,8 @@ function WallLinkTable({
             <TableRow key={link.id}>
               <TableCell>
                 <div className="font-bold">{link.name}</div>
-                <div className="font-mono text-xs text-muted-foreground">
-                  {link.prefix}... by {link.createdByName}
+                <div className="text-xs text-muted-foreground">
+                  Created by {link.createdByName} on {formatDate(link.createdAt)}
                 </div>
               </TableCell>
               <TableCell className="text-muted-foreground">
@@ -462,7 +513,7 @@ function WallLinkTable({
               <TableCell className="text-muted-foreground">
                 {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : "Never"}
               </TableCell>
-              <TableCell className="numeric text-muted-foreground">
+              <TableCell className="text-right text-muted-foreground">
                 {link.expiresAt ? formatDate(link.expiresAt) : "Never"}
               </TableCell>
               <TableCell>

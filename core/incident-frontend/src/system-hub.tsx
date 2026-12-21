@@ -55,7 +55,7 @@ function useCanDeclare(): boolean {
     .allowed;
 }
 
-/** Banner primary: "Declare incident" when failing with nothing declared. */
+/** Banner primary: "Report incident" when failing with nothing declared. */
 function useDeclareIncidentPrimary({
   system,
   situation,
@@ -66,12 +66,12 @@ function useDeclareIncidentPrimary({
   const canDeclare = useCanDeclare();
   return {
     visible: canDeclare && shouldOfferDeclare({ situation }),
-    label: "Declare incident",
+    label: "Report incident",
     href: declareIncidentHref({ systemId: system.id }),
   };
 }
 
-/** Header menu: "Declare incident", always offered to who may create one. */
+/** Header menu: "Report incident", always offered to who may create one. */
 function useDeclareIncidentMenu({
   system,
 }: {
@@ -81,7 +81,7 @@ function useDeclareIncidentMenu({
   const canDeclare = useCanDeclare();
   return {
     visible: canDeclare,
-    label: "Declare incident",
+    label: "Report incident",
     href: declareIncidentHref({ systemId: system.id }),
   };
 }

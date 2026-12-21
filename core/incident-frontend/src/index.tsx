@@ -164,7 +164,7 @@ export default createFrontendPlugin({
       optionalReads: [incidentContract.getBulkIncidentsForSystems],
     }),
     // System hub: Incidents tab, open-incidents Overview card and the
-    // "Open INC-n" / "Declare incident" actions.
+    // "Open INC-n" / "Report incident" actions.
     ...incidentSystemHubExtensions,
   ],
 });

@@ -168,12 +168,15 @@ export const WallView: React.FC<{
 };
 
 /** Full-screen message on the wall (session expired, link unavailable). */
-export const WallMessage: React.FC<{ title: string; detail: string }> = ({
-  title,
-  detail,
-}) => (
+export const WallMessage: React.FC<{
+  title: string;
+  detail: string;
+  /** Optional ways forward (links), shown under the message. */
+  children?: React.ReactNode;
+}> = ({ title, detail, children }) => (
   <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-2 text-center">
     <p className="text-2xl font-bold text-foreground">{title}</p>
     <p className="max-w-xl text-muted-foreground">{detail}</p>
+    {children}
   </div>
 );

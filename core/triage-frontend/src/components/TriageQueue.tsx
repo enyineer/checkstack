@@ -1,3 +1,4 @@
+import { Keyboard } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useEnvironmentDirectory } from "@checkstack/frontend-api";
 import type { GetIssuesOutput, TriageTone } from "@checkstack/triage-common";
@@ -95,7 +96,8 @@ export const TriageQueue: React.FC<{
             onClick={() => setHelpOpen(true)}
             aria-label="Keyboard shortcuts"
           >
-            j/k · Enter · a ack · s snooze · ?
+            <Keyboard aria-hidden className="mr-1 inline size-3.5" />
+            Shortcuts
           </SectionCardAction>
         )
       }

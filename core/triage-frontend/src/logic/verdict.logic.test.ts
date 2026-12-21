@@ -143,10 +143,10 @@ describe("scopeSentence", () => {
 describe("outsideScopeHint and earlySignalsText", () => {
   it("words the systems outside the scope", () => {
     expect(outsideScopeHint({ outsideScope: { down: 2, degraded: 0 }, scopeLabel: "My teams" })).toBe(
-      "2 more Down systems outside My teams",
+      "2 more systems are down outside My teams",
     );
     expect(outsideScopeHint({ outsideScope: { down: 1, degraded: 3 }, scopeLabel: "Starred" })).toBe(
-      "1 more Down system and 3 more Degraded systems outside Starred",
+      "1 more system is down and 3 are degraded outside Starred",
     );
   });
   it("says nothing without a count", () => {

@@ -42,13 +42,13 @@ describe("primaryTarget", () => {
         group: makeGroup({ issues: [incident, withProblem] }),
         grantedRules: [],
       }),
-    ).toEqual({ kind: "problem", label: "Open problem", href: "/problems/9" });
+    ).toEqual({ kind: "problem", label: "View problem", href: "/problems/9" });
     expect(
       primaryTarget({ group: makeGroup({ issues: [incident] }), grantedRules: [] }),
     ).toEqual({ kind: "primary-action", label: "Open incident", href: "/incidents/1" });
     expect(
       primaryTarget({ group: makeGroup({ issues: [makeIssue()] }), grantedRules: [] }),
-    ).toEqual({ kind: "system", label: "Open system", href: "/systems/s1" });
+    ).toEqual({ kind: "system", label: "View system", href: "/systems/s1" });
   });
 
   it("skips a link the caller may not open", () => {

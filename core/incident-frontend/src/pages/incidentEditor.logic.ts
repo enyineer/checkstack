@@ -45,7 +45,7 @@ export interface IncidentDraft {
 }
 
 /**
- * A draft to open the CREATE editor with: a system's "Declare incident"
+ * A draft to open the CREATE editor with: a system's "Report incident"
  * pre-selects the system; "Open incident" on a problem pre-fills title,
  * severity and systems and links the problem on create.
  */
@@ -274,7 +274,7 @@ const PRESET_PARAMS = {
 
 /**
  * Href of the create editor, optionally pre-filled. Every "Report incident" /
- * "Declare incident" / "Open incident" entry point links here.
+ * "Report incident" / "Open incident" entry point links here.
  */
 export function incidentCreateHref(preset: IncidentCreatePreset = {}): string {
   const params = new URLSearchParams();

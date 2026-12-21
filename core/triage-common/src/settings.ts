@@ -13,7 +13,7 @@ export const wallLinksSettingsPage = defineSettingsPage({
   group: "organization",
   label: "Wall links",
   description:
-    "Anonymous, read-only kiosk links that show Home's wall screen for chosen systems, or one dashboard, on a TV without signing in.",
+    "Read-only links that show a wall screen for chosen systems, or one dashboard, on a TV without signing in.",
   icon: "Tv",
   routes: { page: "wallLinks" },
   keywords: ["kiosk", "wall screen", "tv", "anonymous", "share", "token"],
