@@ -45,6 +45,24 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
     expect(notified).toEqual(["opened:sat-1", "recovered:sat-1"]);
   });
 
+  it("stores the story a report sends, so a kind's story builder can be tested through the harness", async () => {
+    const stories: string[] = [];
+    const sim = createInMemoryProblems({ kind: fixtureSatelliteKind, notify: async ({ problem }) => {
+        stories.push(problem.story.headline.default);
+      } });
+    await sim.handle.report({
+      key: { satelliteId: "sat-1" },
+      severity: "error",
+      title: "Satellite offline",
+      evidence: { lastSeenAt: "x" },
+      story: { headline: { key: "t.h", default: "Satellite Berlin is offline" }, findings: [], links: [] },
+      condition: "bad",
+      observedAt: sim.date(),
+    });
+    await sim.advance(0);
+    expect(stories).toEqual(["Satellite Berlin is offline"]);
+  });
+
   it("findActiveMany maps each key that has an open problem, and omits the rest", async () => {
     const sim = createInMemoryProblems({ kind: fixtureSatelliteKind });
     await sim.handle.report({

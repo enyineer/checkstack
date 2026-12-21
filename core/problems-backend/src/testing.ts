@@ -139,6 +139,7 @@ export {
 import {
   clampRecoveryMs,
   defaultProblemStory,
+  normalizeStory,
   plainProblemSummary,
   type ProblemEvidence,
   type ProblemKey,
@@ -321,6 +322,7 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
             title: input.title,
             summary: plainProblemSummary({ summary: input.summary }),
             evidence,
+            ...(input.story ? { story: normalizeStory({ story: input.story }) } : {}),
             observedAt: input.observedAt,
             recoveryMs: clampRecoveryMs({ recoveryMs: input.recoveryMs ?? kind.recovery.defaultMs }),
             flapLookbackMs: input.flapLookbackMs ?? kind.flap.lookbackMs,

@@ -2,6 +2,7 @@
 import type { ComponentType } from "react";
 import { MemoryRouter } from "react-router";
 import { render } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 /** Props a problem evidence slot filler receives (`ProblemEvidenceContext`). */
 interface EvidenceFillerProps {
@@ -44,10 +45,15 @@ export function renderProblemEvidence({
 }): { text: string; empty: boolean; container: HTMLElement } {
   const Component = renderer.component;
   if (!Component) throw new Error(`${renderer.id} has no component to render`);
+  // A renderer may name a plugin-defined id with `DefinitionName`, which reads
+  // through the query layer: give it one (no retries, no cache between renders).
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const { container } = render(
-    <MemoryRouter>
-      <Component kindId={renderer.id} evidence={evidence} moment={moment} />
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <Component kindId={renderer.id} evidence={evidence} moment={moment} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
   return {
     text: container.textContent ?? "",
