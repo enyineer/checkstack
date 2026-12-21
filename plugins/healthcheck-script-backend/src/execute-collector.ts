@@ -173,7 +173,7 @@ const executeConfigSchemaV2 = z.object({
     .max(MAX_PATH_CHARS)
     .optional()
     .describe(
-      "Folder the script runs in (defaults to the folder Checkstack or the satellite runs in). Supports templating, e.g. {{ environment.workdir }}",
+      "Folder the script runs in (defaults to the folder Checkstack or the satellite runs in).",
     )
     .meta({ title: "Working directory" }),
   env: maxEntries({

@@ -39,7 +39,7 @@ const healthConfigSchema = z.object({
     .max(MAX_IDENTIFIER_CHARS)
     .default("")
     .describe(
-      "Service name to check (empty for overall). Supports templating, e.g. {{ environment.service }}",
+      "Service name to check (empty for overall).",
     ),
 });
 

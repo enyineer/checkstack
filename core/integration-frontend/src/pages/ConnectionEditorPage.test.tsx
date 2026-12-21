@@ -35,6 +35,7 @@ const prodJira = {
   providerId: "jira",
   name: "Prod Jira",
   configPreview: { baseUrl: "https://jira.example.com" },
+  storedSecretFields: ["apiToken"],
   createdAt: new Date("2026-07-01T00:00:00Z"),
   updatedAt: new Date("2026-07-01T00:00:00Z"),
 };

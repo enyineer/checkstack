@@ -64,7 +64,7 @@ When a secret is rotated, all entities referencing it are automatically flagged 
 
 ### `kind: System` (catalog)
 
-Top-level system, the unit of organisation in Checkstack. Optional `spec.fields` holds free-form custom fields (arbitrary key/value pairs) that surface in health-check config templating as `{{ system.metadata.<key> }}`.
+Top-level system, the unit of organization in Checkstack. Optional `spec.fields` holds free-form custom fields (arbitrary key/value pairs) that surface in health-check config templating as `{{ system.metadata.<key> }}`.
 
 ```yaml
 apiVersion: checkstack.io/v1
@@ -216,11 +216,11 @@ conditions:
 > [!NOTE]
 > The system referenced by a `state` condition's `entity` (and any system a `numeric_state` path reads via `health.systems[id]`) must be resolved into scope. It is the trigger's context system by default; list additional system ids in `spec.uses_state` for cross-system rules.
 
-For full per-variant semantics - including overnight window wrapping, scope path resolution, and dwell behaviour - see the [Automation primitives reference](/checkstack/developer-guide/backend/automations/primitives/) (Conditions section).
+For full per-variant semantics - including overnight window wrapping, scope path resolution, and dwell behavior - see the [Automation primitives reference](/checkstack/developer-guide/backend/automations/primitives/) (Conditions section).
 
 The polymorphic config blocks document themselves in the editor: each `triggers[].config` shows the schema for the chosen `triggers[].event`, and each `actions[].config` shows the schema for the chosen `actions[].action`. The same per-variant docs appear in the Kind Registry Browser, so you can discover the exact fields a trigger or provider action expects without leaving the UI.
 
-The optional `metadata.labels.group` label sets the automation's grouping label (the same field as the UI group picker), which organises the automations list into collapsible sections. It is a row-level field, not part of the `spec` definition. Omit it (or leave it blank) to keep the automation in the implicit "Ungrouped" bucket.
+The optional `metadata.labels.group` label sets the automation's grouping label (the same field as the UI group picker), which organizes the automations list into collapsible sections. It is a row-level field, not part of the `spec` definition. Omit it (or leave it blank) to keep the automation in the implicit "Ungrouped" bucket.
 
 ### `kind: Environment` (catalog)
 

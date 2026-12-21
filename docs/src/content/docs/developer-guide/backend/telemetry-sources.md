@@ -362,7 +362,7 @@ import { StreamSourcesSection } from "@checkstack/telemetry-frontend";
 <StreamSourcesSection signal="metrics" streamId={stream.id} />
 ```
 
-The section self-hides while no source types exist for the signal, so streams show no empty shell on installations without source plugins. The config section renders the type's `configSchema` with its field hints: labels, durations, labelled enums, `hiddenWhen` and caller-scoped `field.resource` pickers. There is no per-type editor slot. When one field needs its own control, define a field kind (`defineFieldKind`) in your `*-common` and contribute its renderer through `FieldRendererSlot`, so the same field renders the same way in every form and stays described for agents.
+The section self-hides while no source types exist for the signal, so streams show no empty shell on installations without source plugins. The config section renders the type's `configSchema` with its field hints: labels, durations, labeled enums, `hiddenWhen` and caller-scoped `field.resource` pickers. There is no per-type editor slot. When one field needs its own control, define a field kind (`defineFieldKind`) in your `*-common` and contribute its renderer through `FieldRendererSlot`, so the same field renders the same way in every form and stays described for agents.
 
 ```ts
 // The input stream of a derive source: a caller-scoped picker of the log
@@ -385,7 +385,7 @@ Creating and editing a source happen on one full-page editor, a sub-route of the
 | `telemetryRoutes.routes.sourceCreate` | `/settings/telemetry/source/new` | `{ procedure: createSource }` |
 | `telemetryRoutes.routes.sourceEdit` | `/settings/telemetry/source/:sourceId` | `{ procedure: updateSource }` |
 
-The create route reads an optional prefill from its query string: `signal` and `stream` preset that signal's binding (and narrow the type catalog to the signal), `type` preselects a source type, and `returnTo` (a same-origin path) is where the editor goes after saving or cancelling; without it, it returns to the Sources list. Build the links with `sourceCreateHref` / `sourceEditHref` rather than by hand:
+The create route reads an optional prefill from its query string: `signal` and `stream` preset that signal's binding (and narrow the type catalog to the signal), `type` preselects a source type, and `returnTo` (a same-origin path) is where the editor goes after saving or canceling; without it, it returns to the Sources list. Build the links with `sourceCreateHref` / `sourceEditHref` rather than by hand:
 
 ```ts
 import { sourceCreateHref } from "../lib/source-editor.logic";

@@ -12,6 +12,7 @@ import {
   useCreateActionScope,
   RowAction,
   RowActions,
+  cn,
 } from "@checkstack/ui";
 import {
   useProvenanceLocks,
@@ -465,6 +466,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
                   />
                   <div className="min-w-0 flex-1">
                     <GroupName
+                      wrap
                       group={group}
                       isLocked={isLocked}
                       provenance={provenance}
@@ -573,15 +575,25 @@ function GroupName({
   isLocked,
   provenance,
   ownership,
+  wrap = false,
 }: {
+  /** Let a long name wrap (phone cards) instead of cutting it with an ellipsis. */
+  wrap?: boolean;
   group: Group;
   isLocked: boolean;
   provenance: ProvenanceLock["provenance"];
   ownership: ResourceOwnership | undefined;
 }): React.ReactElement {
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <span className="truncate font-medium text-foreground">{group.name}</span>
+    <div className={cn("flex min-w-0 items-center gap-2", wrap && "flex-wrap")}>
+      <span
+        className={cn(
+          "font-medium text-foreground",
+          wrap ? "[overflow-wrap:anywhere]" : "truncate",
+        )}
+      >
+        {group.name}
+      </span>
       <ResourceOwnerBadge ownership={ownership} />
       {isLocked && provenance && <GitOpsSourceBadge provenance={provenance} />}
     </div>

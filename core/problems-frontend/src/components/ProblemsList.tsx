@@ -20,6 +20,7 @@ import {
   StatusPill,
   formatRelativeTime,
 } from "@checkstack/ui";
+import { problemsCountLabel, type ProblemsView } from "../logic/problems-filters.logic";
 import {
   problemOpenedWording,
   problemSeverityLabel,
@@ -60,6 +61,8 @@ export interface ProblemsListProps {
    * frame of its own.
    */
   embedded?: boolean;
+  /** Word the count line for this view ("15 open"); default "N problems". */
+  countView?: ProblemsView;
 }
 
 /**
@@ -82,6 +85,7 @@ export function ProblemsList({
   emptyActions,
   emptyVariant = "state",
   embedded = false,
+  countView = "all",
 }: ProblemsListProps) {
   const client = usePluginClient(ProblemsApi);
   const read = client.listProblems.useGatedQuery({
@@ -180,7 +184,7 @@ export function ProblemsList({
   return (
     <div className="space-y-2">
     <p className="text-sm text-muted-foreground" data-testid="problems-count">
-      {data.total} {data.total === 1 ? "problem" : "problems"}
+      {problemsCountLabel({ total: data.total, view: countView })}
     </p>
     <Card className="divide-y divide-border bg-card p-0" data-testid="problems-list">
       {problems.map((problem) => (

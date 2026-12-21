@@ -57,7 +57,7 @@ Two distinct mechanisms can silence a notification *deliberately*:
 A maintenance window with **Suppress notifications** switched on silences problems that start on the systems it covers while it is in progress, for their whole life (with one "still open" message if they outlast the window).
 
 1. Open **Incidents > Maintenance** (`/maintenance`) and look for a window that overlaps the dispatch time *and* covers the affected system.
-2. The window must be in progress. Windows that are scheduled, completed or cancelled do not silence.
+2. The window must be in progress. Windows that are scheduled, completed or canceled do not silence.
 
 If you find an unexpectedly active window, you can switch off its **Suppress notifications** toggle to allow alerts again without changing the window dates.
 
@@ -69,7 +69,7 @@ An incident with **Suppress notifications** switched on silences problems that s
 2. Look for an incident whose affected systems include the one you expected an alert about.
 3. If the incident exists and is silencing, either resolve it or switch off **Suppress notifications** on the incident (`/incidents/<id>`).
 
-For the full silencing contract (which read sites honour it and which don't) see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
+For the full silencing contract (which read sites honor it and which don't) see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
 ## Step 5: verify the underlying event happened
 

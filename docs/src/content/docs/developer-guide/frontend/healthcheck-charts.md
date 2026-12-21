@@ -25,7 +25,7 @@ The chart kit is exported from `@checkstack/ui`. Build any custom diagram on the
 | `TimeSeriesChart` | One metric over time (p50 with an optional p95 line): round y ticks, a time axis in the user's time zone, healthy band, reference line, and a hover tooltip (`useBandHover` + `ChartTooltip`). |
 | `MultiSeriesChart` + `SeriesLegend` | Any number of series (lines, areas, bars, stacked): shared palette, keyboard-operable legend with a swatch per series, threshold lines and bands, a hover crosshair whose tooltip lists the series sorted by value, drag-to-zoom. The dashboard time series panel is built on it. |
 | `Sparkline` | A word-sized inline trend, with a `tone`. |
-| `GraduatedScale` | A single 0-100 value (rates, percentages) as a flat graduated ruler with a bar in the status colour. |
+| `GraduatedScale` | A single 0-100 value (rates, percentages) as a flat graduated ruler with a bar in the status color. |
 | `StackedTimeline` | Stacked status counts per bucket (healthy/degraded/unhealthy), status-triad tokens. |
 | `HeartbeatStrip` | A per-bucket status history strip; status is encoded as tick height (boolean up/down). |
 | `CategoryRibbon` | A categorical history strip - a changed value shows in the warn tone. |
@@ -53,7 +53,7 @@ import { TimeSeriesChart, formatMetricUnitValue } from "@checkstack/ui";
 
 ### Many series
 
-`MultiSeriesChart` takes already-styled series. Assign colours with `assignSeriesStyles({ ids })` (ten categorical hues from the `--chart-1..10` tokens, none of them a status colour, validated for contrast in light and dark; past ten series the hues repeat with a dash pattern) and wire the legend with `SeriesLegend` and `nextHiddenSet`:
+`MultiSeriesChart` takes already-styled series. Assign colors with `assignSeriesStyles({ ids })` (ten categorical hues from the `--chart-1..10` tokens, none of them a status color, validated for contrast in light and dark; past ten series the hues repeat with a dash pattern) and wire the legend with `SeriesLegend` and `nextHiddenSet`:
 
 ```tsx
 import {

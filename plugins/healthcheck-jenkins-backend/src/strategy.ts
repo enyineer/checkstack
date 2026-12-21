@@ -54,7 +54,7 @@ export const jenkinsConfigSchema = baseStrategyConfigSchema.extend({
   baseUrl: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_URL_CHARS)
     .describe(
-      "Jenkins server URL (e.g., https://jenkins.example.com). Supports templating, e.g. {{ environment.baseUrl }}",
+      "Jenkins server URL (e.g., https://jenkins.example.com).",
     )
     .meta({ title: "Jenkins URL" }),
   username: configString({})

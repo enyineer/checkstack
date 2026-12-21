@@ -365,6 +365,11 @@ const sloDigestCollapseKey: (entityIds_0: string, ...entityIds: string[]) => str
 const sloDigestTarget: NotificationTarget<SloDigestResource, `${string}.digest`>
 ```
 
+### sloFrameStatusWord
+```ts
+function sloFrameStatusWord({ status }: { status: SloItem["status"]; }): string
+```
+
 ### sloHooks
 ```ts
 const sloHooks: { readonly achievementUnlocked: Hook<{ systemId: string; achievement: "first_steps" | "iron_uptime" | "diamond_uptime" | "budget_miser" | "clean_sheet" | "nines_club" | "cascade_breaker" | "full_coverage" | "rapid_recovery"; }>; readonly weeklyDigestGenerated: Hook<{ totalObjectives: number; breachingCount: number; atRiskCount: number; healthyCount: number; topPerformers: { systemName: string; availability: number; streakDays: number; }[]; worstPerformers: { systemName: string; availability: number; budgetRemainingPercent: number; }[]; }>; }

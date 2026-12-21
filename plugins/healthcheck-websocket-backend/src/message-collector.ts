@@ -54,7 +54,7 @@ const messageConfigSchema = z.object({
     .max(MAX_VALUE_CHARS)
     .optional()
     .describe(
-      "Text message to send. Leave empty to only wait for a message the server sends on its own (a greeting). Supports templating.",
+      "Text message to send. Leave empty to only wait for a message the server sends on its own (a greeting).",
     )
     .meta({ title: "Message to send" }),
   waitMs: waitMsField({ fallback: 5000 }),

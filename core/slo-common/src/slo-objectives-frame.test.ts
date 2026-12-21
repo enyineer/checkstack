@@ -61,7 +61,7 @@ describe("buildSloStatusFrame", () => {
       },
       {
         objective: "99.9% / 30d",
-        status: "Breaching",
+        status: "Breached",
         availability: null,
         target: 99.9,
         budgetRemaining: 60,

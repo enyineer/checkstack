@@ -37,7 +37,7 @@ const consistencyConfigSchema = z.object({
     .min(1)
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "Name to look up on every authoritative nameserver. Supports templating, e.g. {{ environment.hostname }}",
+      "Name to look up on every authoritative nameserver.",
     ),
   recordType: field
     .enum(["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SOA", "SRV", "CAA", "PTR"], {

@@ -44,7 +44,7 @@ const payload = {
 | `maintenance.window.started` | the window goes `in_progress` from any other status: its scheduled start (the per-minute status-transition job), or a person starting it |
 | `maintenance.window.ended` | a scheduled or running window becomes `completed` (its scheduled end, a manual or bulk close, or a status update), or a running window is `cancelled`. `endedEarly` is true when this happens before `endAt` |
 
-Cancelling a window that never started, and any change that leaves the status where it was, announces nothing.
+Canceling a window that never started, and any change that leaves the status where it was, announces nothing.
 
 ### Once per cluster
 

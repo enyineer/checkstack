@@ -47,7 +47,7 @@ Rules of thumb:
 
 ## Conventions integrators can rely on
 
-Three behaviours are the same on every procedure, so a client can be written once.
+Three behaviors are the same on every procedure, so a client can be written once.
 
 - **A missing record is `null`, never an empty body.** Single-record reads (`catalog.getSystem`, `healthcheck.getConfiguration`, `healthcheck.getRunById`) answer an explicit `null` when nothing matches or the caller may not read it (the two are indistinguishable on purpose, so ids do not leak existence). `scripts/getter-explicit-null.test.ts` fails when a `get*` or `find*` procedure declares an optional or void output.
 - **A partial update treats `null` as "clear" and an omitted field as "leave unchanged".** A field the contract declares `.nullable().optional()` (for example `catalog.updateSystem` `description` and `metadata`) really is cleared by `null`. Handlers use `resolvePatchField` from `@checkstack/backend-api`; `scripts/update-null-coercion.test.ts` fails on a handler that collapses the input `null` into `undefined`.

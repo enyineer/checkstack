@@ -74,7 +74,7 @@ a method happening to exist. The in-memory backend is the reference impl.
 
 ## Backend capabilities and the warnings
 
-The Queue and Cache tabs never recognise a backend by its id. `getPlugins`
+The Queue and Cache tabs never recognize a backend by its id. `getPlugins`
 serves each backend's shared registry metadata (`label`, `description`, `icon`)
 with its declared `capabilities` and `isDefault`, and the tab decides what to
 show from them:

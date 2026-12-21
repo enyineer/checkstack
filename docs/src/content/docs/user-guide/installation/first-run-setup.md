@@ -10,7 +10,7 @@ A freshly-started Checkstack container does two things on first boot: it runs da
 When the container starts against an empty database:
 
 1. **Migrations run.** Each backend plugin owns its own Postgres schema (`plugin_catalog-backend`, `plugin_auth-backend`, and so on). Plugins create their schema and apply migrations on boot.
-2. **Plugins initialise.** Each plugin's `register()` and `init()` hooks fire. Routes are registered, services come online, and access rules are added to the registry.
+2. **Plugins initialize.** Each plugin's `register()` and `init()` hooks fire. Routes are registered, services come online, and access rules are added to the registry.
 3. **Readiness flips to true.** The platform answers `/.checkstack/ready` with 200 only after every critical readiness probe is passing. See [Health probes](/checkstack/user-guide/reference/health-probes/).
 4. **The frontend is served.** Hitting `BASE_URL` in a browser loads the SPA.
 
@@ -75,7 +75,7 @@ Walk through the following short list before your first real health check.
 
 ### 1. Confirm authentication strategies
 
-Out of the box, the credential auth plugin is the only login method. If your organisation uses SSO, configure SAML, OIDC, or LDAP before inviting other users:
+Out of the box, the credential auth plugin is the only login method. If your organization uses SSO, configure SAML, OIDC, or LDAP before inviting other users:
 
 - [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/)
 - [Configure SAML SSO](/checkstack/user-guide/guides/configure-saml-sso/)

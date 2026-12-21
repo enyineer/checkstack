@@ -253,9 +253,9 @@ describe("taskKindText", () => {
 });
 
 describe("taskActionText", () => {
-  it("names the declared call to action, else a plain Open", () => {
+  it("names the declared call to action, else a plain View", () => {
     expect(taskActionText({ task: { actionLabel: "Post an update" } })).toBe("Post an update");
-    expect(taskActionText({ task: {} })).toBe("Open");
+    expect(taskActionText({ task: {} })).toBe("View");
   });
 });
 

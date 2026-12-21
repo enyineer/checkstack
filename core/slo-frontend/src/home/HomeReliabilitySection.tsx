@@ -27,6 +27,7 @@ import {
   MAINTENANCE_LOOKAHEAD_DAYS,
   RECURRING_MIN_OPENS,
   RECURRING_WINDOW_DAYS,
+  burnWords,
   nextMaintenance,
   rankHomeSlos,
   recurringText,
@@ -219,11 +220,14 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
                         {row.remainingPercent === null ? "-" : `${Math.round(row.remainingPercent)}%`}
                       </span>
                       <span
-                        className={cn("flex w-12 items-center gap-0.5", burn?.className)}
+                        className={cn(
+                          "flex w-24 items-center justify-end gap-1 whitespace-nowrap text-xs sm:w-28",
+                          burn?.className ?? "text-muted-foreground",
+                        )}
                         title={burn?.label}
                       >
-                        {burn && <burn.Icon aria-label={burn.label} role="img" className="size-3.5" />}
-                        {row.burnRateText}
+                        {burn && <burn.Icon aria-hidden className="size-3.5 shrink-0" />}
+                        {burnWords({ direction: row.direction, burnRateText: row.burnRateText })}
                       </span>
                     </span>
                   }

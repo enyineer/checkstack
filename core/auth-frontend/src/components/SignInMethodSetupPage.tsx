@@ -23,7 +23,6 @@ import {
   applySchemaDefaults,
   configSaveErrors,
   editorSectionAnchor,
-  listSecretFieldKeys,
   prepareConfigSubmit,
   useConnectorSetup,
   useUnsavedChangesGuard,
@@ -35,6 +34,7 @@ import {
   SIGN_IN_METHOD_FIELD_PREFIX,
   lockoutMessageOf,
   strategyConfigured,
+  strategyKeptSecrets,
   strategyDraftDirty,
   strategyHasSettings,
   strategySaveSummary,
@@ -111,8 +111,8 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
   // Edit: a blank secret keeps the stored one. A method that was never saved
   // has nothing stored to keep, so its blank secrets stay as they are.
   const keptSecrets = useMemo(
-    () => (hasSettings && configured ? listSecretFieldKeys(strategy.configSchema) : []),
-    [hasSettings, configured, strategy.configSchema],
+    () => strategyKeptSecrets({ strategy }),
+    [strategy],
   );
 
   // The draft starts from the stored settings with the schema's defaults

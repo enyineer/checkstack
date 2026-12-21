@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
-import { britishIn, copyOf } from "./american-english.logic";
+import { BRITISH, britishIn, copyOf, docsProseOf } from "./american-english.logic";
 
 /**
  * Guard: product copy is American English ("color", "canceled", "behavior").
@@ -39,6 +39,22 @@ const ALLOWED: ReadonlyArray<{ file: string; contains: string; why: string }> = 
     why: "names the stored maintenance status value to set",
   },
 ];
+
+describe("American English in the docs", () => {
+  test("no British spelling in the prose of docs/src/content/docs", async () => {
+    const offenders: string[] = [];
+    const docsRoot = join(ROOT, "docs/src/content/docs");
+    for await (const file of new Glob("**/*.{md,mdx}").scan(docsRoot)) {
+      // Synced verbatim from the checkstack-backstage repo (see generate:docs-index); fix it there.
+      if (file.startsWith("developer-guide/integrations/backstage-plugin/")) continue;
+      docsProseOf({ source: readFileSync(join(docsRoot, file), "utf8") }).forEach((line, index) => {
+        const hit = BRITISH.exec(line);
+        if (hit) offenders.push(`${file}:${index + 1}: "${hit[0]}"`);
+      });
+    }
+    expect(offenders).toEqual([]);
+  });
+});
 
 describe("American English in product copy", () => {
   test("no British spelling in the user-facing strings of any package", async () => {

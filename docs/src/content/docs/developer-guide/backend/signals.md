@@ -237,7 +237,7 @@ await signalService.sendToAuthorizedUsers({
 </QueryClientProvider>
 ```
 
-### Default behaviour: do nothing
+### Default behavior: do nothing
 
 For typical "I want my data to update when something changes" cases, plugin code does **not** need to subscribe to signals. Just write a normal `useGatedQuery`:
 

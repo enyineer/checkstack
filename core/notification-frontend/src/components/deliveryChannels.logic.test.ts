@@ -41,6 +41,7 @@ function strategy(overrides: Partial<DeliveryStrategy> = {}): DeliveryStrategy {
     requiresOAuthLink: false,
     configSchema: schema as unknown as Record<string, unknown>,
     enabled: false,
+    storedSecretFields: [],
     ...overrides,
   };
 }
@@ -93,8 +94,17 @@ describe("channelRows", () => {
 });
 
 describe("channelKeptSecrets", () => {
-  it("keeps every secret once something is saved", () => {
-    expect(channelKeptSecrets({ strategy: strategy({ config: { host: "h" } }) })).toEqual(["password"]);
+  it("keeps only the secrets the server says are stored", () => {
+    expect(
+      channelKeptSecrets({
+        strategy: strategy({ config: { host: "h" }, storedSecretFields: ["password"] }),
+      }),
+    ).toEqual(["password"]);
+  });
+  it("keeps an optional secret that was never saved as empty, not stored", () => {
+    expect(
+      channelKeptSecrets({ strategy: strategy({ config: { host: "h" }, storedSecretFields: [] }) }),
+    ).toEqual([]);
   });
   it("keeps none before the first save", () => {
     expect(channelKeptSecrets({ strategy: strategy() })).toEqual([]);

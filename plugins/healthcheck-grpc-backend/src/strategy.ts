@@ -67,7 +67,7 @@ export const grpcConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "gRPC server hostname. Supports templating, e.g. {{ environment.host }}",
+      "gRPC server hostname.",
     ),
   port: z.number().int().min(1).max(65_535).describe("gRPC port"),
   service: z

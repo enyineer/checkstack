@@ -1482,6 +1482,12 @@
                 "key": {
                   "type": "string"
                 },
+                "maintenanceEndsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "name": {
                   "type": "string"
                 },
@@ -1674,6 +1680,12 @@
                         },
                         "key": {
                           "type": "string"
+                        },
+                        "maintenanceEndsAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "name": {
                           "type": "string"

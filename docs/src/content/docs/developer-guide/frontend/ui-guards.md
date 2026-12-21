@@ -27,8 +27,8 @@ The ESLint rule `checkstack/porcelain-visual-rules` flags Tailwind classes that 
 | Shadows | `shadow-sm` ... `shadow-2xl`, `shadow-[...]`, `drop-shadow-*` | a 1px `border border-border`; floating layers use `shadow-float` |
 | Blur filters | `backdrop-blur*`, `blur-*` | an opaque surface (`bg-surface`, `bg-popover`) |
 | Glow, aurora | any class containing `glow` or `aurora` | `StatusGlyph`, `StatusBadge` and the status tokens |
-| Palette colours | `bg-violet-500`, `text-blue-400/50`, `text-white` | status tokens, `text-link`, `text-ink`, `text-muted-foreground` |
-| Hard-coded colours | `bg-[#7c3aed]`, `text-[rgb(...)]` | a token class (values using `var(--token)` pass) |
+| Palette colors | `bg-violet-500`, `text-blue-400/50`, `text-white` | status tokens, `text-link`, `text-ink`, `text-muted-foreground` |
+| Hard-coded colors | `bg-[#7c3aed]`, `text-[rgb(...)]` | a token class (values using `var(--token)` pass) |
 | Pills and circles | `rounded-full` | `rounded` / `rounded-md` (controls), `rounded-lg` (cards) |
 | Status stripes | `border-l-2` ... `border-l-9`, `border-s-*`, `border-l-[3px]` | a `StatusGlyph` or `StatusBadge` next to the text |
 | Infinite animations | `animate-pulse`, `animate-spin`, `animate-ping`, `animate-bounce` | a static indicator, or the motion guard |
@@ -36,11 +36,11 @@ The ESLint rule `checkstack/porcelain-visual-rules` flags Tailwind classes that 
 | Tinted primary fills | `bg-primary/10`, `bg-primary/[0.08]` (solid `bg-primary` and `hover:bg-primary/90` stay allowed: that is the ink button) | `bg-hover`, `bg-surface-inset`, or `text-link` for selection |
 | Eyebrows | `uppercase` with text of 12px or less or wide tracking; `font-mono` with wide tracking and small text. Allowed: `uppercase font-mono text-xs` without wide tracking (code-like tokens such as log levels) | sentence case, `text-xs font-medium text-muted-foreground` |
 | Emoji | any emoji in JSX text or a string literal | a lucide icon, `StatusGlyph` or plain words |
-| Hard-coded colours in strings | `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in a plain string or SVG prop | a token class or `hsl(var(--token))` |
+| Hard-coded colors in strings | `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in a plain string or SVG prop | a token class or `hsl(var(--token))` |
 
-The rule reads JSX `className` values, the arguments of `cn`, `clsx`, `cva`, `twMerge`, `twJoin`, `classNames` and `tv`, and the initialisers of variables and properties named like class containers (`*Class`, `*ClassName`, `*Classes`, `*Styles`, `*Chip`, `*Pill`, `*Variants`, `*Tone`). It also checks any other string whose tokens look like Tailwind utilities, whatever the variable is called, so a constant such as `toolCardShell` is covered. A string counts as a class string when it is not a URL or path and at least 60% of its tokens are utility-shaped. Prose, URLs, ids and plain words such as `blur` never match. Emoji and hard-coded colours are checked in every string and in JSX text.
+The rule reads JSX `className` values, the arguments of `cn`, `clsx`, `cva`, `twMerge`, `twJoin`, `classNames` and `tv`, and the initialisers of variables and properties named like class containers (`*Class`, `*ClassName`, `*Classes`, `*Styles`, `*Chip`, `*Pill`, `*Variants`, `*Tone`). It also checks any other string whose tokens look like Tailwind utilities, whatever the variable is called, so a constant such as `toolCardShell` is covered. A string counts as a class string when it is not a URL or path and at least 60% of its tokens are utility-shaped. Prose, URLs, ids and plain words such as `blur` never match. Emoji and hard-coded colors are checked in every string and in JSX text.
 
-Token-definition files (the theme source and the code editor's syntax palette) may hold raw hex values: set the rule option `allowHardcodedColors: true` for those files in `eslint.config.mjs`. A colour value that is user data (a colour input's default) takes a targeted disable with a reason.
+Token-definition files (the theme source and the code editor's syntax palette) may hold raw hex values: set the rule option `allowHardcodedColors: true` for those files in `eslint.config.mjs`. A color value that is user data (a color input's default) takes a targeted disable with a reason.
 
 Two escape hatches exist:
 
@@ -259,7 +259,7 @@ import { IdText } from "@checkstack/ui";
 
 The id goes in a `value` prop, which the lint rule does not read, and the element carries `data-id-display`, which the E2E guard exempts.
 
-`IdText` takes a `kind`. The default, `"quote"`, is an identifier the user reads or quotes. Use `kind="key"` for a human-readable key that is never a UUID (a storage namespace, an automation catalogue id, a flow node id): the E2E guard still flags a UUID inside a `key`, and the lint rule allows it beside a name.
+`IdText` takes a `kind`. The default, `"quote"`, is an identifier the user reads or quotes. Use `kind="key"` for a human-readable key that is never a UUID (a storage namespace, an automation catalog id, a flow node id): the E2E guard still flags a UUID inside a `key`, and the lint rule allows it beside a name.
 
 An id is never row content. `<IdText value={x.id} />` (the record's own `id` or `uuid`) standing alone under a name in the same row is flagged as a subtitle, because that is how the satellites list once showed a UUID under every satellite name, and `IdText` is otherwise exempt from both guards:
 

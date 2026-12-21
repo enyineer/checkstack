@@ -30,6 +30,7 @@ const channel = (overrides: Partial<TeamChannel> = {}): TeamChannel => ({
   schedule: DEFAULT_TEAM_CHANNEL_SCHEDULE,
   pendingCount: 0,
   address: {},
+  storedAddressSecretFields: [],
   ...overrides,
 });
 

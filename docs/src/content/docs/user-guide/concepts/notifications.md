@@ -118,8 +118,8 @@ Each channel uses its native format, so a notification looks right wherever it l
 | Channel | What you see |
 |---------|--------------|
 | Slack | A card with a header, the message, key facts, the affected systems, a timestamp and an **Open** button |
-| Discord | An embed coloured by severity, the title linking to Checkstack, facts, affected systems and a footer |
-| Microsoft Teams | An Adaptive Card with a severity-coloured header, facts, affected systems and a button |
+| Discord | An embed colored by severity, the title linking to Checkstack, facts, affected systems and a footer |
+| Microsoft Teams | An Adaptive Card with a severity-colored header, facts, affected systems and a button |
 | Telegram | A formatted message with a bold title, severity icon, affected systems and a link button |
 | Email | The branded HTML email with facts, affected systems, a button, and a full plain-text version |
 | Pushover, Gotify, Webex, Backstage | The same content as formatted or plain text, with the link attached |

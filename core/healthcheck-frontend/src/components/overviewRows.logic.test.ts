@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import {
   buildOverviewRows,
+  groupOverviewRows,
   type OverviewCheckLike,
 } from "./overviewRows.logic";
 
@@ -605,5 +606,21 @@ describe("buildOverviewRows – per-location slices", () => {
     });
 
     expect(rows.find((r) => r.sourceLabel === "EU West")?.isOrphaned).toBe(false);
+  });
+});
+
+describe("groupOverviewRows", () => {
+  it("groups the per-environment rows under their check, in first-seen order", () => {
+    const row = (configurationId: string, rowKey: string, name: string) =>
+      ({ configurationId, rowKey, name }) as unknown as Parameters<
+        typeof groupOverviewRows
+      >[0]["rows"][number];
+    const groups = groupOverviewRows({
+      rows: [row("a", "a1", "API"), row("b", "b1", "TLS"), row("a", "a2", "API")],
+    });
+    expect(groups.map((g) => [g.name, g.rows.map((r) => r.rowKey)])).toEqual([
+      ["API", ["a1", "a2"]],
+      ["TLS", ["b1"]],
+    ]);
   });
 });

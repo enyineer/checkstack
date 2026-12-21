@@ -103,7 +103,7 @@ When a system degrades for more than 10 minutes:
 
 1. An incident titled `<system> is degraded` appears under **Incidents**.
 2. The **Automations** list shows the automation's **Last run** (status and time), so a failing automation stands out.
-3. On the automation, click **Runs**. Each run is labelled with its trigger and what it was about, for example *System health degraded · Payments API*. A run's page shows the trigger payload, each step by name and position (*Create incident · Step 1 › branch 1 › step 1*), and the incident artifact it produced.
+3. On the automation, click **Runs**. Each run is labeled with its trigger and what it was about, for example *System health degraded · Payments API*. A run's page shows the trigger payload, each step by name and position (*Create incident · Step 1 › branch 1 › step 1*), and the incident artifact it produced.
 
 When the system recovers, a second run appears and the incident is resolved with your message.
 

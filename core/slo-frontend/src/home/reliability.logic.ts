@@ -35,6 +35,21 @@ export function burnDirection({
   return "steady";
 }
 
+/**
+ * The burn rate in words, not only an arrow: "2.7x too fast" when the budget
+ * is used faster than allowed, "Within pace" otherwise, "No data" without one.
+ */
+export function burnWords({
+  direction,
+  burnRateText,
+}: {
+  direction: BurnDirection | null;
+  burnRateText: string;
+}): string {
+  if (direction === null) return "No data";
+  return direction === "faster" ? `${burnRateText} too fast` : "Within pace";
+}
+
 export interface HomeSloRow {
   objectiveId: string;
   systemId: string;

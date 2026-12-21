@@ -12,6 +12,7 @@ import {
   type ConfigService,
   migrationChain,
   secret,
+  storedSecretFieldsOf,
   Versioned,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -156,6 +157,14 @@ export interface StrategyService {
   getStrategyConfigRedacted<TConfig>(args: {
     strategy: StrategyConfigRef<TConfig>;
   }): Promise<Partial<TConfig> | undefined>;
+
+  /**
+   * The secret fields of the stored admin config that hold a value (none when
+   * nothing is saved): what an edit form may call "stored".
+   */
+  getStoredStrategySecretFields<TConfig>(args: {
+    strategy: StrategyConfigRef<TConfig>;
+  }): Promise<string[]>;
 
   /** Set strategy config (stored via ConfigService, typed by the strategy's schema) */
   setStrategyConfig<TConfig>(args: {
@@ -319,6 +328,17 @@ export function createStrategyService(
       return configService.getRedacted({
         id: strategyConfigId(strategy.qualifiedId),
         config: strategy.config,
+      });
+    },
+
+    async getStoredStrategySecretFields({ strategy }) {
+      const stored = await configService.get({
+        id: strategyConfigId(strategy.qualifiedId),
+        config: strategy.config,
+      });
+      return storedSecretFieldsOf({
+        schema: strategy.config.schema,
+        data: stored as Record<string, unknown> | undefined,
       });
     },
 

@@ -12,6 +12,7 @@ import {
   scheduleChanged,
   sectionHint,
   setupIssues,
+  teamChannelKeptSecrets,
   stepPosition,
   TEAM_CHANNEL_CODE_COOLDOWN_MS,
   type TeamChannelProgress,
@@ -222,5 +223,19 @@ describe("dirty state", () => {
     expect(
       dirty(progress({ typeChosen: true, created: true, verified: true }), { scheduleDirty: true }),
     ).toBe(true);
+  });
+});
+
+describe("teamChannelKeptSecrets", () => {
+  it("keeps only the secrets the channel stores", () => {
+    expect(
+      teamChannelKeptSecrets({ mode: "edit", channel: { storedAddressSecretFields: ["token"] } }),
+    ).toEqual(["token"]);
+  });
+  it("leaves a secret that was never saved empty, and keeps none on create", () => {
+    expect(teamChannelKeptSecrets({ mode: "edit", channel: { storedAddressSecretFields: [] } })).toEqual([]);
+    expect(
+      teamChannelKeptSecrets({ mode: "create", channel: { storedAddressSecretFields: ["token"] } }),
+    ).toEqual([]);
   });
 });

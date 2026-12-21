@@ -1475,6 +1475,11 @@ function serializeTDigest(digest: TDigest): TDigestState
 function signOAuthState({ userId, returnUrl, purpose, defaultReturnUrl, secret, now, ttlMs, }: { userId: string; returnUrl: string | undefined; purpose: string; defaultReturnUrl: string; secret?: string; now?: number; ttlMs?: number; }): string
 ```
 
+### storedSecretFieldsOf
+```ts
+function storedSecretFieldsOf({ schema, data, }: { schema: z.ZodTypeAny; data: Record<string, unknown> | undefined; }): string[]
+```
+
 ### tdigestStateFromValues
 ```ts
 function tdigestStateFromValues(values: number[]): TDigestState | null

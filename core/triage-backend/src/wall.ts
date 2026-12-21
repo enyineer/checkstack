@@ -50,7 +50,11 @@ export function mergeTimelines({
 }: {
   buckets: number;
   timelines: readonly (TriageTimeline | undefined)[];
-}): { heartbeat: Array<StatusKind | null>; nextMaintenanceAt: string | null } {
+}): {
+  heartbeat: Array<StatusKind | null>;
+  nextMaintenanceAt: string | null;
+  maintenanceEndsAt: string | null;
+} {
   const heartbeat: Array<StatusKind | null> = [];
   for (let index = 0; index < buckets; index++) {
     const statuses: StatusKind[] = [];
@@ -70,7 +74,13 @@ export function mergeTimelines({
       nextMaintenanceAt = next;
     }
   }
-  return { heartbeat, nextMaintenanceAt };
+  // The window in progress that ends first.
+  let maintenanceEndsAt: string | null = null;
+  for (const timeline of timelines) {
+    const ends = timeline?.maintenanceEndsAt ?? null;
+    if (ends && (!maintenanceEndsAt || ends < maintenanceEndsAt)) maintenanceEndsAt = ends;
+  }
+  return { heartbeat, nextMaintenanceAt, maintenanceEndsAt };
 }
 
 /** The status a tile shows from its issues alone (before the strip is known). */
@@ -223,7 +233,7 @@ export function buildWallSnapshot({
 }): WallSnapshot {
   const nameById = new Map(systems.map((s) => [s.systemId, s.name]));
   const tiles = systems.map((system, index): WallTile => {
-    const { heartbeat, nextMaintenanceAt } = mergeTimelines({
+    const { heartbeat, nextMaintenanceAt, maintenanceEndsAt } = mergeTimelines({
       buckets: window.buckets,
       timelines: system.timelines,
     });
@@ -247,6 +257,7 @@ export function buildWallSnapshot({
       // Only name an upstream the wall itself shows (never leak another name).
       viaName: viaId ? (nameById.get(viaId) ?? null) : null,
       nextMaintenanceAt,
+      maintenanceEndsAt,
       heartbeat,
     };
   });

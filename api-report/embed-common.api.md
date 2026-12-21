@@ -457,12 +457,12 @@ const embedResourceTypes: { widget: ResourceType; }
 
 ### embedRoutes
 ```ts
-const embedRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on Backstage entity tabs, entity cards and the home page."; readonly icon: "LayoutGrid"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"]; readonly orde ...[len=2786 sha1=64fd4c03b95c]
+const embedRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on Backstage entity tabs, entity cards and the home page."; readonly icon: "Puzzle"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"]; readonly order: 3 ...[len=2782 sha1=501f5086d997]
 ```
 
 ### embedSettingsPage
 ```ts
-const embedSettingsPage: { readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on Backstage entity tabs, entity cards and the home page."; readonly icon: "LayoutGrid"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"]; readonly order: 30; readonly sections ...[len=2760 sha1=d08c598a64c4]
+const embedSettingsPage: { readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on Backstage entity tabs, entity cards and the home page."; readonly icon: "Puzzle"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"]; readonly order: 30; readonly sections: re ...[len=2756 sha1=0287fe94f706]
 ```
 
 ### embedSurfaceToggleSchema

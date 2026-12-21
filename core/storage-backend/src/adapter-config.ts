@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Versioned, type ConfigService } from "@checkstack/backend-api";
+import { storedSecretFieldsOf, Versioned, type ConfigService } from "@checkstack/backend-api";
 import {
   MAX_QUALIFIED_ID_CHARS,
   parseQualifiedId,
@@ -76,6 +76,8 @@ export interface AdapterConfigStore {
   view(args: {
     adapterId: string;
   }): Promise<Record<string, unknown> | undefined>;
+  /** The secret settings that hold a saved value. */
+  storedSecretFields(args: { adapterId: string }): Promise<string[]>;
   /** Validate and save (a blank secret keeps the stored one). */
   save(args: {
     adapterId: string;
@@ -288,6 +290,14 @@ export function createAdapterConfigStore({
     load,
     resolve,
     isConfigured,
+
+    async storedSecretFields({ adapterId }) {
+      const adapter = requireAdapter({ adapterId });
+      return storedSecretFieldsOf({
+        schema: adapter.config.schema,
+        data: await load({ adapterId }),
+      });
+    },
 
     async view({ adapterId }) {
       const adapter = requireAdapter({ adapterId });

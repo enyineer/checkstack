@@ -41,7 +41,6 @@ import {
   StatusBadge,
   applySchemaDefaults,
   configSaveErrors,
-  listSecretFieldKeys,
   prepareConfigSubmit,
   useAjvReady,
   useEditorSections,
@@ -56,6 +55,7 @@ import {
   connectionEditorDirty,
   connectionEditorIssues,
   connectionSaveSummary,
+  connectionKeptSecrets,
   connectionSettingsSummary,
   connectionTestPlan,
   type ConnectionSectionId,
@@ -173,11 +173,13 @@ const ConnectionEditorForm: React.FC<{
   const client = usePluginClient(IntegrationApi);
   const providerName = provider.displayName;
 
-  // Edit: every secret may be stored (secrets are redacted from the preview),
-  // so a blank input keeps it. Create: blank required secrets stay invalid.
+  // Edit: a blank input keeps a secret that is really stored (the connection
+  // lists them: secrets are redacted from the preview). An optional secret that
+  // was never saved is not kept, so it reads as empty. Create: blank required
+  // secrets stay invalid.
   const keepExistingSecretFields = useMemo(
-    () => (mode === "edit" ? listSecretFieldKeys(schema) : []),
-    [mode, schema],
+    () => connectionKeptSecrets({ mode, connection }),
+    [mode, connection],
   );
   // The draft starts from the stored values (or empty) with the provider
   // form's defaults filled in, so an untouched page is not dirty.

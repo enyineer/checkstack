@@ -487,7 +487,7 @@ await notificationClient.notifyFollowers({
 |----------|------------------|
 | SMTP (`wrapInEmailLayout`) | Card section under the body, one row per subject with a status glyph shape, the linked name and the status word |
 | Slack | Block Kit attachment: header block, body, field sections, an "Affected" section with status emoji and linked names, a context line and an action button |
-| Discord | Embed with a severity colour, the title linking to the action, "Affected" and fact fields, a footer and a timestamp |
+| Discord | Embed with a severity color, the title linking to the action, "Affected" and fact fields, a footer and a timestamp |
 | Teams | Adaptive Card: severity-styled header, body, `FactSet`, "Affected" bullet list and an `Action.OpenUrl` button |
 | Telegram | HTML message: bold title, severity emoji, bullet list with status emoji, inline-keyboard link button |
 | Pushover | HTML subset (`html: 1`): bold labels, linked subject names, italic footer |
@@ -766,8 +766,8 @@ const html = wrapInEmailLayout({
 **Features:**
 - Porcelain chrome: an ink header with the Checkstack mark (or your logo), a flat card on the warm ground background (1px border, no shadow), cobalt links and one ink call-to-action button
 - Responsive design (works on mobile) and compatible with major email clients
-- Importance as an outlined header label: info is neutral grey, warning uses the degraded colour and critical the down colour
-- Optional logo, a custom button colour (`primaryColor` / `accentColor`, default ink) and footer links; links stay cobalt
+- Importance as an outlined header label: info is neutral gray, warning uses the degraded color and critical the down color
+- Optional logo, a custom button color (`primaryColor` / `accentColor`, default ink) and footer links; links stay cobalt
 - `EMAIL_COLORS` exports the literal Porcelain hexes for strategies that need them (email clients cannot read CSS variables)
 
 

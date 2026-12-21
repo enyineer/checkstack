@@ -236,7 +236,7 @@ export function MetricStreamListPage() {
         ) : (<EmptyState
           icon={<Gauge className="h-8 w-8" />}
           title="Turn your metrics into health"
-          description="Stream metrics into Checkstack over OTLP, native JSON or Prometheus scraping. We keep windowed aggregates per series and let you assert on them - like 'error rate over 1% for 5 minutes' or 'queue depth above 1000' - right alongside your other health checks."
+          description="Stream metrics into Checkstack over OTLP, native JSON or Prometheus scraping. We keep windowed aggregates per series and let you assert on them, like 'error rate over 1% for 5 minutes' or 'queue depth above 1000', right alongside your other health checks."
           steps={[
             "Create a stream to get an ingest endpoint.",
             "Add a source, then point your monitoring tool at it or let Checkstack read it.",

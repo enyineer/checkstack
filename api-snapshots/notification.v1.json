@@ -1080,6 +1080,12 @@
             "requiresUserConfig": {
               "type": "boolean"
             },
+            "storedSecretFields": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "userConfigSchema": {
               "additionalProperties": {},
               "propertyNames": {
@@ -1096,7 +1102,8 @@
             "requiresUserConfig",
             "requiresOAuthLink",
             "configSchema",
-            "enabled"
+            "enabled",
+            "storedSecretFields"
           ],
           "type": "object"
         },
@@ -3017,6 +3024,12 @@
               ],
               "type": "object"
             },
+            "storedAddressSecretFields": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "strategyAvailable": {
               "type": "boolean"
             },
@@ -3047,7 +3060,8 @@
             "strategyAvailable",
             "schedule",
             "pendingCount",
-            "address"
+            "address",
+            "storedAddressSecretFields"
           ],
           "type": "object"
         },

@@ -121,7 +121,7 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
         <EmptyState
           icon={<MousePointerClick className="h-8 w-8" />}
           title="No spans"
-          description="This trace kept only a summary - its raw spans were not retained by the sampling policy, or have aged out of retention."
+          description="This trace kept only a summary. Its raw spans were not retained by the sampling policy, or have aged out of retention."
         />
         }
       >

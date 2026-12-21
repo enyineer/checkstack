@@ -282,3 +282,46 @@ describe("collapsible", () => {
     expect(view.queryByRole("button")).toBeNull();
   });
 });
+
+describe("SectionCard header order", () => {
+  const order = (html: Element) => {
+    const heading = html.querySelector("h2") as HTMLElement;
+    const icon = html.querySelector('[data-testid="icon"]') as HTMLElement;
+    const chevron = html.querySelector("svg.lucide-chevron-right");
+    const nodes = [...(heading.closest("header") as HTMLElement).querySelectorAll("*")];
+    return {
+      icon: nodes.indexOf(icon),
+      heading: nodes.indexOf(heading),
+      chevron: chevron ? nodes.indexOf(chevron) : -1,
+    };
+  };
+
+  it("a plain section reads icon, then title", () => {
+    const view = renderInRouter(
+      <SectionCard title="Reliability" icon={<svg data-testid="icon" />}>
+        body
+      </SectionCard>,
+    );
+    const { icon, heading } = order(view.container);
+    expect(icon).toBeGreaterThanOrEqual(0);
+    expect(icon).toBeLessThan(heading);
+  });
+
+  it("a foldable section reads chevron, then icon, then title (never icon, chevron, title)", () => {
+    const view = renderInRouter(
+      <SectionCard
+        title="Reliability"
+        icon={<svg data-testid="icon" />}
+        collapsible
+        collapsed={false}
+        onCollapsedChange={() => {}}
+      >
+        body
+      </SectionCard>,
+    );
+    const { chevron, icon } = order(view.container);
+    expect(chevron).toBeGreaterThanOrEqual(0);
+    expect(chevron).toBeLessThan(icon);
+  });
+});
+

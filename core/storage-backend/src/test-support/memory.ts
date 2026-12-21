@@ -194,8 +194,11 @@ export function createMemoryAdapter({
   sharedAcrossPods = "yes",
   defaultFor = [],
   connectCalls,
+  settings,
 }: {
   id: string;
+  /** The adapter's settings schema (default: one plain `label`). */
+  settings?: z.ZodObject<z.ZodRawShape>;
   store?: MemoryStore;
   sizeClasses?: readonly ("small" | "large")[];
   maxObjectBytes?: number | null;
@@ -221,7 +224,7 @@ export function createMemoryAdapter({
       cons: [],
       config: new Versioned({
         version: 1,
-        schema: z.object({ label: z.string().default("x") }),
+        schema: settings ?? z.object({ label: z.string().default("x") }),
       }),
       connect: async () => {
         if (connectCalls) connectCalls.count += 1;

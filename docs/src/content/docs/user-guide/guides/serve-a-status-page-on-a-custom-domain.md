@@ -128,7 +128,7 @@ If you use Cloudflare for SaaS to onboard customer domains:
 
 1. Create a **custom hostname** for `status.example.com`.
 2. Set the **fallback origin** to your Checkstack ingress hostname.
-3. Use `https://<your-checkstack>/.well-known/checkstack/authorize-domain?domain=status.example.com` as the validation check so Cloudflare only provisions for domains Checkstack recognises.
+3. Use `https://<your-checkstack>/.well-known/checkstack/authorize-domain?domain=status.example.com` as the validation check so Cloudflare only provisions for domains Checkstack recognizes.
 
 ## 6. Publish the page
 

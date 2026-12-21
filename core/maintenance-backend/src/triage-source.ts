@@ -44,14 +44,14 @@ export const MAINTENANCE_TASK_SOURCE_ID = "maintenance.tasks";
 export const MAINTENANCE_SOON_TASK_KIND = {
   id: "maintenance.soon",
   label: "Maintenance soon",
-  actionLabel: "Open maintenance",
+  actionLabel: "View maintenance",
   rank: 1,
   dueNoun: "Maintenance",
 } as const;
 export const MAINTENANCE_UPCOMING_TASK_KIND = {
   id: "maintenance.upcoming",
   label: "Upcoming maintenance",
-  actionLabel: "Open maintenance",
+  actionLabel: "View maintenance",
   rank: 2,
   dueNoun: "Maintenance",
 } as const;

@@ -159,7 +159,10 @@ export {
 // the access checker's "Why?" link.
 export { MissingAccessNotice } from "./components/MissingAccessNotice";
 export type { MissingAccessNoticeProps } from "./components/MissingAccessNotice";
-export { describeMissingAccess } from "./lib/missing-access.logic";
+export { describeMissingAccess, whoToAsk } from "./lib/missing-access.logic";
+// "Ask an Owner of team Payments for access." under an Access denied page.
+export { AccessRequestHint } from "./components/AccessRequestHint";
+export type { AccessRequestHintProps } from "./components/AccessRequestHint";
 export type { MissingAccessAction } from "./lib/missing-access.logic";
 
 // Re-export TeamOwnershipPicker for create forms (choose the owning team).

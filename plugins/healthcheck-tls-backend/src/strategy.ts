@@ -51,7 +51,7 @@ export const tlsConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "Hostname to connect to. Supports templating, e.g. {{ environment.host }}",
+      "Hostname to connect to.",
     ),
   port: z.number().int().min(1).max(65_535).default(443).describe("TLS port"),
   // Templatable and optional: an empty render legitimately means "unset" (SNI
@@ -60,7 +60,7 @@ export const tlsConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Server name sent in the TLS handshake (SNI); defaults to the host. Supports templating, e.g. {{ environment.host }}",
+      "Server name sent in the TLS handshake (SNI); defaults to the host.",
     )
     .meta({ title: "Server name (SNI)" }),
   minDaysUntilExpiry: z

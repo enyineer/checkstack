@@ -5,7 +5,7 @@ description: "Reusable prompt templates for the chat assistant and the AI Analyz
 
 AI skills are reusable prompt templates that help operators write good prompts and start quickly. A skill bundles a system-prompt fragment, an optional starter prompt, and (for the analyze action) suggested output fields. Skills are tagged with the surfaces they target, so each picker shows only the relevant ones.
 
-Skills come from two sources merged into one catalogue: builtin skills contributed in code by core and plugins, and global user skills authored by operators and stored in the `ai_skill` table. A user skill is visible to everyone who can read skills.
+Skills come from two sources merged into one catalog: builtin skills contributed in code by core and plugins, and global user skills authored by operators and stored in the `ai_skill` table. A user skill is visible to everyone who can read skills.
 
 ## Targets
 
@@ -48,4 +48,4 @@ Operators manage global skills on the **Assistant skills** page (**Automations >
 
 ## Safety + scale
 
-User skills live in shared Postgres (`ai_skill`), so the catalogue is identical on every pod. The resolver merges builtin + user skills on read; there is no pod-local skill state.
+User skills live in shared Postgres (`ai_skill`), so the catalog is identical on every pod. The resolver merges builtin + user skills on read; there is no pod-local skill state.

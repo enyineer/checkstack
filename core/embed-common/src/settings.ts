@@ -20,7 +20,7 @@ export const embedSettingsPage = defineSettingsPage({
   label: "Embeds",
   description:
     "Choose which widgets appear on Backstage entity tabs, entity cards and the home page.",
-  icon: "LayoutGrid",
+  icon: "Puzzle",
   keywords: ["widgets", "backstage", "surfaces", "embed", "home page"],
   order: 30,
   sections: [

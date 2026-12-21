@@ -60,7 +60,7 @@ actions:
 The trigger's `for:` dwell re-confirms the system is still down after the duration before opening (a recovery within the window cancels it). Each system of the target counts on its own, and the run is about the system that went down. After opening, the run waits until the system has been healthy continuously for the cooldown, then resolves the same incident. `concurrency_scope: context_key` with `mode: single` keeps one in-flight run per system, so a flapping system never stacks duplicate incidents.
 
 > [!NOTE]
-> The maintenance check is `!health.system.in_maintenance`, which reads the system the run is about. An outcome condition such as "System is in maintenance" reads a fixed target instead: over the whole group it would also skip an outage on a system whose neighbour is in maintenance.
+> The maintenance check is `!health.system.in_maintenance`, which reads the system the run is about. An outcome condition such as "System is in maintenance" reads a fixed target instead: over the whole group it would also skip an outage on a system whose neighbor is in maintenance.
 
 ### Flapping
 

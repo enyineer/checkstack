@@ -15,7 +15,7 @@ The schedule belongs to you. It only changes how you are reached on your own cha
 - **Critical** notifications skip quiet hours and digests by default, so a real outage still reaches you.
 
 > [!NOTE]
-> A digest shows the most important and most recent items, up to 25. The rest is summarised as "+N more" with a link to your inbox, where nothing is lost.
+> A digest shows the most important and most recent items, up to 25. The rest is summarized as "+N more" with a link to your inbox, where nothing is lost.
 
 ## Set it up
 

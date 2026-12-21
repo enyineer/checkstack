@@ -273,7 +273,7 @@ To let people who manage a system act on links, set `checkstack.allowLinkManagem
 | Link, Reject and Restore are hidden | The connection is read-only. Set `checkstack.allowLinkManagement: true` and reconnect. |
 | A template step says the connection is read-only or that Checkstack is not connected | The person who started the template connects Checkstack (or reconnects after you set `checkstack.allowScaffolderActions: true`) from `/checkstack` in Backstage. |
 | The Checkstack cards are missing from the overview | They attach to the tab by default. Move them with `attachTo` (see [Compose the entity page](#compose-the-entity-page)). |
-| Status dots and badges are grey | Update `@checkstack/backstage-plugin` to a release that ships the tone stylesheet. |
+| Status dots and badges are gray | Update `@checkstack/backstage-plugin` to a release that ships the tone stylesheet. |
 | Team sync adds no members | Members resolve through linked identities. Run the identity mapping first, then preview the team sync again. |
 
 ## Related

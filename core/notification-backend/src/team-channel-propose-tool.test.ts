@@ -37,6 +37,7 @@ const existing: TeamChannel = {
   schedule: DEFAULT_TEAM_CHANNEL_SCHEDULE,
   pendingCount: 0,
   address: {},
+  storedAddressSecretFields: [],
 };
 
 function rpcClient({ canManage }: { canManage: boolean }): RpcClient {

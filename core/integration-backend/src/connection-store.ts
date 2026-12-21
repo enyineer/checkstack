@@ -9,6 +9,7 @@
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import { Versioned } from "@checkstack/common";
+import { storedSecretFieldsOf } from "@checkstack/backend-api";
 import type { ConfigService, Logger } from "@checkstack/backend-api";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 import type {
@@ -284,6 +285,17 @@ export function createConnectionStore(
       : ConnectionConfigRecordSchema.parse(config);
   }
 
+  /** The secret fields of a connection that hold a stored value. */
+  async function getStoredSecretFields(
+    providerId: string,
+    connectionId: string
+  ): Promise<string[]> {
+    const provider = providerRegistry.getProvider(providerId);
+    if (!provider) return [];
+    const raw = await getConnectionConfigRaw(providerId, connectionId);
+    return storedSecretFieldsOf({ schema: provider.config.schema, data: raw });
+  }
+
   /**
    * Save connection config.
    */
@@ -415,6 +427,10 @@ export function createConnectionStore(
             providerId: metadata.providerId,
             name: metadata.name,
             configPreview,
+            storedSecretFields: await getStoredSecretFields(
+              providerId,
+              connectionId
+            ),
             createdAt: metadata.createdAt,
             updatedAt: metadata.updatedAt,
           });
@@ -448,6 +464,10 @@ export function createConnectionStore(
         providerId: metadata.providerId,
         name: metadata.name,
         configPreview,
+        storedSecretFields: await getStoredSecretFields(
+          providerId,
+          connectionId
+        ),
         createdAt: metadata.createdAt,
         updatedAt: metadata.updatedAt,
       };

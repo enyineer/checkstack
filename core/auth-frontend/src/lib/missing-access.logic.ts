@@ -77,25 +77,41 @@ export function describeMissingAccess({
   /** Ids of the teams the viewer belongs to; they are never suggested. */
   viewerTeamIds?: readonly string[];
 }): string {
-  const own = new Set(viewerTeamIds);
-  const teams = allTeams.filter(
-    (t) => t.teamId === undefined || !own.has(t.teamId),
-  );
   const needed = teamRoleLabel({ role: NEEDED_ROLE[action] });
   const head = canView
     ? `You can view ${subject} but not ${VERB[action]} (needs the ${needed} role)`
     : `You do not have access to ${subject}`;
+  return `${head}: ask ${whoToAsk({ action, teams: allTeams, viewerTeamIds })}.`;
+}
+
+/**
+ * Who can give the viewer access: an Owner of a team on the object, else a
+ * member of a team that already holds the needed role, else an administrator
+ * ("an Owner of team Payments", "an administrator"). The viewer's own teams
+ * are never suggested.
+ */
+export function whoToAsk({
+  action,
+  teams: allTeams,
+  viewerTeamIds,
+}: {
+  action: MissingAccessAction;
+  teams: readonly AccessTeam[];
+  viewerTeamIds?: readonly string[];
+}): string {
+  const own = new Set(viewerTeamIds);
+  const teams = allTeams.filter(
+    (t) => t.teamId === undefined || !own.has(t.teamId),
+  );
   const owners = teams.filter((t) => roleCan({ role: t.role, action: "share" }));
-  if (owners.length > 0) {
-    return `${head}: ask an Owner of ${teamsPhrase(owners)}.`;
-  }
+  if (owners.length > 0) return `an Owner of ${teamsPhrase(owners)}`;
   const doers = teams.filter((t) =>
     roleCan({ role: t.role, action: NEEDED_ACTION[action] }),
   );
   if (doers.length > 0) {
-    return `${head}: ask a member of ${teamsPhrase(doers)}, or an administrator.`;
+    return `a member of ${teamsPhrase(doers)}, or an administrator`;
   }
-  return `${head}: ask an administrator.`;
+  return "an administrator";
 }
 
 /** Merge direct teams with the teams reached through parent systems. */

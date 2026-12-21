@@ -210,7 +210,7 @@ so the `exports` map is respected and each subpath resolves to its own `.d.ts`:
 Scripts authored against `@checkstack/sdk/healthcheck` or
 `@checkstack/sdk/integration` in an external IDE behave identically when pasted
 into the in-app editor. The in-app runner rewrites the subpath import to its
-temp identity-function module at execution time, so the helper behaviour is
+temp identity-function module at execution time, so the helper behavior is
 exactly the same.
 
 ## Editor type injection

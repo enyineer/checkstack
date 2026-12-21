@@ -227,6 +227,7 @@ describe("ConnectionStore", () => {
         "https://secret.atlassian.net"
       );
       expect(connections[0].configPreview.apiKey).toBeUndefined();
+      expect(connections[0].storedSecretFields).toEqual(["apiKey"]);
     });
   });
 

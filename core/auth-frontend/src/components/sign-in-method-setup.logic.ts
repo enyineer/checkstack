@@ -155,3 +155,18 @@ export function testResetKey({
 }): string {
   return JSON.stringify(config);
 }
+
+/**
+ * The secrets a blank input keeps on save: only those the server lists as
+ * stored. A method that was never saved, or an optional secret never set,
+ * keeps nothing, so the field reads as empty instead of "stored".
+ */
+export function strategyKeptSecrets({
+  strategy,
+}: {
+  strategy: Pick<AuthStrategy, "configSchema" | "config" | "storedSecretFields">;
+}): string[] {
+  return strategyHasSettings({ strategy }) && strategyConfigured({ strategy })
+    ? [...strategy.storedSecretFields]
+    : [];
+}

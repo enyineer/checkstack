@@ -91,6 +91,8 @@ export const AdapterInfoSchema = z.object({
   configSchema: z.record(z.string(), z.unknown()),
   /** The saved settings with every secret removed, when any are saved. */
   config: z.record(z.string(), z.unknown()).optional(),
+  /** The secret settings that hold a saved value (a form says "stored" only for these). */
+  storedSecretFields: z.array(z.string()),
   /** Whether the adapter has saved settings or needs none. */
   configured: z.boolean(),
 });

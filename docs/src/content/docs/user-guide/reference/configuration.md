@@ -60,7 +60,7 @@ For the strategy-by-strategy walkthrough (credential, GitHub OAuth, SAML, LDAP, 
 | Variable | Required | Default | What it does |
 |----------|----------|---------|--------------|
 | `LOG_LEVEL` | no | `info` | Winston log level. One of `error`, `warn`, `info`, `debug`. Setting `debug` is verbose but useful when diagnosing plugin install or queue lag issues. |
-| `DEBUG` | no | unset | Only honoured by the satellite agent. Any non-empty value enables `[satellite:debug]` lines on stdout. |
+| `DEBUG` | no | unset | Only honored by the satellite agent. Any non-empty value enables `[satellite:debug]` lines on stdout. |
 
 ## Plugin development
 

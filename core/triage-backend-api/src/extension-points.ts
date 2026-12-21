@@ -344,6 +344,8 @@ export interface TriageTimeline {
   buckets: TriageTimelineBucket[];
   /** Start of the next maintenance within a day (ISO), if the provider knows one. */
   nextMaintenanceAt?: string | null;
+  /** End of the maintenance window in progress now (ISO), if the provider knows one. */
+  maintenanceEndsAt?: string | null;
 }
 
 /**

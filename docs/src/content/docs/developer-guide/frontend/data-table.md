@@ -192,7 +192,7 @@ Declare it here rather than in a standalone facet whenever a single column owns 
 
 This colocates the DECLARATION, not the rendering. Every filter - column-derived or standalone - renders in one shared bar above the table, in column order; a column's control does not appear at its header. That is deliberate: a single row is one place to scan, it is the only thing that works for filters no column owns, and it collapses onto a narrow viewport without crowding the sort affordances.
 
-`filterOptions` is optional. Omit it and the options are **derived from the distinct values present in `data`**, sorted and labelled by the raw value. Declare it when:
+`filterOptions` is optional. Omit it and the options are **derived from the distinct values present in `data`**, sorted and labeled by the raw value. Declare it when:
 
 - the raw values are not what a person should read (`authenticated` -> "Signed-in users"),
 - the order carries meaning (severity by impact - deriving sorts alphabetically into critical / info / warning), or
@@ -232,7 +232,7 @@ Do NOT pre-filter `data` yourself and hand the table the survivors. `emptyState`
 }
 ```
 
-Reserve `tone` for a dimension that genuinely IS a status. On a health surface green and red are the product's vocabulary, and a selected "Failing" that looks identical to a selected "Up" throws that away. Leave it unset for everything else - a neutral selected state is right for "enabled/disabled", and colouring those dilutes the tones that mean something. Tone is presentation only; it never affects matching.
+Reserve `tone` for a dimension that genuinely IS a status. On a health surface green and red are the product's vocabulary, and a selected "Failing" that looks identical to a selected "Up" throws that away. Leave it unset for everything else - a neutral selected state is right for "enabled/disabled", and coloring those dilutes the tones that mean something. Tone is presentation only; it never affects matching.
 
 ### Disabling a facet
 
@@ -289,7 +289,7 @@ const filters = useDataTableFilters({ facetIds: ["status", "severity"] });
 />;
 ```
 
-The hook persists to the URL, so a filtered view is shareable, survives a reload, and comes back intact after following a row into its detail page. It also hands the page `filters.active`, which is what you need to gate a control that a filtered view makes ambiguous - reorder arrows, for instance, whose neighbour may be hidden.
+The hook persists to the URL, so a filtered view is shareable, survives a reload, and comes back intact after following a row into its detail page. It also hands the page `filters.active`, which is what you need to gate a control that a filtered view makes ambiguous - reorder arrows, for instance, whose neighbor may be hidden.
 
 Pass `paramPrefix` when a page has two filtered tables, so they do not fight over `q`. Use `filters.debounced` when *you* run the filtering (a server-side query input, or a list that is not a `DataTable`); a plain table wants `filters.state`, since it debounces internally.
 

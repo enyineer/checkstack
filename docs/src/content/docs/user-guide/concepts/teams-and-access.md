@@ -186,7 +186,7 @@ When a plugin needs to know whether the current user can see or change a particu
 
 Both take a `hasGlobalAccess` argument (the caller's role-based verdict). On a private resource the global verdict is ignored. Otherwise the backend returns true when global access is granted, or when a team role covers the action. For a thing attached to systems, "a team role" includes the team's role on those systems, resolved in a fixed number of set-based queries however many items are listed.
 
-Every plugin that respects team access uses the same engine. If you make a team Editor of a system, the catalog, the incident list, the dependency map and any third-party plugin that integrates correctly all honour it.
+Every plugin that respects team access uses the same engine. If you make a team Editor of a system, the catalog, the incident list, the dependency map and any third-party plugin that integrates correctly all honor it.
 
 ## Why can or can't someone do this?
 

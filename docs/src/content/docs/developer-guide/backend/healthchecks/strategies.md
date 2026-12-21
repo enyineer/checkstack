@@ -318,7 +318,7 @@ Where the phases are measured depends on the transport:
 - Connection-based strategies (TLS, TCP, DB, Redis, SSH, RCON) measure
   `connectMs` (and `tlsMs` where a handshake applies) in `connect` and
   `processingMs` around the operation in `exec`.
-- Request-per-`exec` strategies (HTTP, DNS, gRPC, Jenkins) initialise an empty
+- Request-per-`exec` strategies (HTTP, DNS, gRPC, Jenkins) initialize an empty
   `timings` object in `connect` and mutate it from inside `exec`
   (last-request-wins). The HTTP probe derives the full DNS/connect/TLS/wait/
   transfer split from socket events.

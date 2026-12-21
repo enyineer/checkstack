@@ -36,9 +36,9 @@ If your plugin stores state on infrastructure SHARED across instances - a redis 
 
 > [!IMPORTANT]
 > Namespace rather than suppress. A secondary instance keeps all user-visible
-> behaviour running - notifications, integrations, AI, health-check probes - so
+> behavior running - notifications, integrations, AI, health-check probes - so
 > that those surfaces are actually testable in a preview. Only the shared KEYS
-> change, never the behaviour.
+> change, never the behavior.
 
 Two things need NO namespacing:
 
@@ -91,6 +91,6 @@ Both are full `node_modules` trees. Inside the checkout, installing or uninstall
 
 1. Resolve `coreServices.instanceRuntime` in `registerInit`'s `deps`.
 2. Fold `instanceRuntime.namespace` into every key/name you place on shared infrastructure (prefixes, topics, consumer groups).
-3. Leave default-instance behaviour byte-for-byte unchanged when the namespace is empty.
-4. Keep user-visible behaviour running; only the shared keys change.
+3. Leave default-instance behavior byte-for-byte unchanged when the namespace is empty.
+4. Keep user-visible behavior running; only the shared keys change.
 5. If a resource genuinely cannot be namespaced, pause it under a non-default namespace and surface that clearly.

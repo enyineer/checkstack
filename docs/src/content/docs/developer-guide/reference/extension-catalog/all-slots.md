@@ -51,7 +51,7 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 - `core.layout.app-status` (`@checkstack/frontend-api`): Headless slot mounted ONCE by the app shell.
 - `core.layout.navbar.user-menu.items` (`@checkstack/frontend-api`): The user menu's single item slot, rendered below the profile header and its divider.
 - `core.settings.shell` (`@checkstack/frontend-api`): The settings shell: ONE filler (contributed by `@checkstack/settings-frontend`) wraps every page under `/settings` with the section nav, search and page gate.
-- `core.shell.banner` (`@checkstack/frontend-api`): Global banners rendered above the whole app chrome (announcements, a maintenance-mode notice, a licence warning).
+- `core.shell.banner` (`@checkstack/frontend-api`): Global banners rendered above the whole app chrome (announcements, a maintenance-mode notice, a license warning).
 - `core.shell.breadcrumb.actions` (`@checkstack/frontend-api`): Small actions at the end of the shell's breadcrumb row (the navigation plugin's star toggle).
 - `core.shell.headless` (`@checkstack/frontend-api`): Headless components mounted ONCE by the app shell (synchronizers, guards, registrars).
 - `core.shell.ia-badge` (`@checkstack/frontend-api`): A live badge on a level-1 sidebar entry (e.g. open incidents).

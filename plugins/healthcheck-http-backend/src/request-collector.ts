@@ -70,7 +70,7 @@ const requestConfigSchema = z.object({
   url: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_URL_CHARS)
     .describe(
-      "Full URL to request. Supports templating, e.g. {{ environment.baseUrl }}/healthz",
+      "Full URL to request.",
     )
     .meta({ title: "URL" }),
   method: field
@@ -92,7 +92,7 @@ const requestConfigSchema = z.object({
         // tenant ids). `name` stays literal.
         value: configString({ "x-templatable": true })
           .max(MAX_VALUE_CHARS)
-          .describe("Header value. Supports templating."),
+          .describe("Header value."),
       }),
     )
     .max(MAX_LIST_ENTRIES)
@@ -104,7 +104,7 @@ const requestConfigSchema = z.object({
   })
     .max(MAX_REQUEST_BODY_CHARS)
     .optional()
-    .describe("Request body. Supports templating, e.g. {{ environment.* }}"),
+    .describe("Request body."),
   timeout: z
     .number()
     .int()

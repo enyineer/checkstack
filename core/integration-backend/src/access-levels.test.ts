@@ -38,6 +38,7 @@ const redactedConnection = {
   providerId: "demo.provider",
   name: "Demo connection",
   configPreview: { baseUrl: "https://demo.example" },
+  storedSecretFields: [],
   createdAt: new Date(),
   updatedAt: new Date(),
 };

@@ -50,7 +50,7 @@ export const tcpConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "Hostname or IP address. Supports templating, e.g. {{ environment.host }}",
+      "Hostname or IP address.",
     ),
   port: z.number().int().min(1).max(65_535).describe("TCP port number"),
 });

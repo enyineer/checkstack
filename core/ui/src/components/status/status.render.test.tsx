@@ -139,6 +139,14 @@ describe("SloScale / GraduatedScale", () => {
     );
   });
 
+  it("draws a used-up budget as an outlined track with a visible stub, not an empty rule", () => {
+    const { getByTestId, getByRole } = render(
+      <SloScale remainingPercent={0} status="down" />,
+    );
+    expect(getByTestId("graduated-scale-bar").className).toContain("min-w-[3px]");
+    expect(getByRole("meter").className).toContain("ring-status-down");
+  });
+
   it("draws no bar without data", () => {
     const { queryByTestId, getByRole } = render(
       <SloScale remainingPercent={null} status="nodata" />,

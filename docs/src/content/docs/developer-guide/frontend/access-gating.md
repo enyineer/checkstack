@@ -1,9 +1,9 @@
 ---
 title: "Frontend access gating"
-description: "Gate create buttons, management pages, and per-row actions so team-scoped users see exactly what the backend authorises."
+description: "Gate create buttons, management pages, and per-row actions so team-scoped users see exactly what the backend authorizes."
 ---
 
-Checkstack authorises actions with two layers: global RBAC access rules
+Checkstack authorizes actions with two layers: global RBAC access rules
 (role grants) and resource-level ReBAC grants (a team may manage a specific
 system, or create a whole type). The backend enforces both. Your frontend must
 gate its buttons on both too, or a team-scoped user either sees an action the

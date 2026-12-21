@@ -107,6 +107,7 @@ const ALLOWED: ReadonlyArray<{ file: string; reason: string }> = [
     "core/triage-common/src/access.ts",
     "core/navigation-backend/src/triage-scope.ts",
     "core/test-utils-backend/src/fake-auth.ts",
+    "core/problems-frontend/src/pages/ProblemsListPage.tsx",
   ].map((file) => ({
     file,
     reason:

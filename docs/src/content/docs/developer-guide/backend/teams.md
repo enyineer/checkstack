@@ -137,7 +137,7 @@ child with linked systems:
 Everything is computed on read, from the shared database: `auth.check`,
 `listAccessibleObjectIds` (the list post-filters), `hasAnyTypeGrant`,
 `myAccessibleTypes`, `myManageableTypes` and `listMyAccessibleResources` all
-honour edges, so no plugin repeats the logic. There is deliberately **no
+honor edges, so no plugin repeats the logic. There is deliberately **no
 pod-local cache** of any decision. The one cached derivative is the anonymous
 privacy filter's per-type private-id set (shared cache, key per type); it
 includes children of private systems, and `linksChanged` (or a change of the
@@ -469,7 +469,7 @@ types a team may create (replace `grantResourceCreate` / `revokeResourceCreate`
 
 ##### `canCreate` / `listMyAccessibleResources`
 Frontend-facing capability queries for the CURRENT caller, so the UI can show
-exactly the create and per-resource actions the backend would authorise. Both
+exactly the create and per-resource actions the backend would authorize. Both
 resolve ONLY the team-derived (ReBAC) grants (`hasGlobalAccess: false`); the
 frontend ORs the global RBAC rule on top via `useAccess`. They are the
 authenticated mirrors of the S2S `authorizeCreate` / `listAccessibleObjectIds`.

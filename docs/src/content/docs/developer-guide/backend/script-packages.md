@@ -180,7 +180,7 @@ const scanner = createAuditScanner({ scratchDir, registry });
 const { advisories } = await scanner.scan({ packages, ignoreScripts: true });
 ```
 
-`bun audit` reports purely from the resolved lockfile against the advisory DB - no package code runs (`--ignore-scripts` is still applied to the install that produces the lockfile). Its exit code is unreliable (non-zero even on a clean tree in some Bun versions), so the runner ignores it and parses stdout; a clean tree emits `{}` (or `[]` with no deps). `parseBunAudit` normalises severities to npm's scale (`low` | `moderate` | `high` | `critical`; `medium` maps to `moderate`, unknown values to `low`) and sorts deterministically.
+`bun audit` reports purely from the resolved lockfile against the advisory DB - no package code runs (`--ignore-scripts` is still applied to the install that produces the lockfile). Its exit code is unreliable (non-zero even on a clean tree in some Bun versions), so the runner ignores it and parses stdout; a clean tree emits `{}` (or `[]` with no deps). `parseBunAudit` normalizes severities to npm's scale (`low` | `moderate` | `high` | `critical`; `medium` maps to `moderate`, unknown values to `low`) and sorts deterministically.
 
 ### Threshold and problems
 
@@ -275,7 +275,7 @@ Lazy ATA can only register a package's types AFTER its name is in the buffer, so
 - It fires ONLY when the cursor is inside an import/require module-specifier string, detected by the pure, unit-tested `importSpecifierCompletionContext(lineUpToCursor)` (handles `from "…"`, bare `import "…"`, `require("…")`, dynamic `import("…")`; returns the partial specifier + replace range, or null once the string is closed / outside an import). Trigger characters are `"`, `'`, `/`, and `:` (to advance into a `node:`/`bun:` builtin); manual invoke also works.
 - Items are `kind: Module`, insert the bare name into the string range (without touching the quotes), and augment - never replace - the TS worker's own completions. Selecting `lodash` then lets the ATA loop load its `@types/lodash` closure so members complete.
 
-The suggestion list merges two sources (deduped + sorted via the pure `mergeImportCompletionEntries`, each labelled by `detail`):
+The suggestion list merges two sources (deduped + sorted via the pure `mergeImportCompletionEntries`, each labeled by `detail`):
 
 - **Always-available runtime built-ins** - Node and Bun modules (`node:fs`, bare `fs`, `bun`, `bun:test`, ...), importable in the sandbox regardless of the allowlist. The name list is DERIVED authoritatively at build time from the bundled `@types/node` + `bun-types` declarations: every importable built-in is a top-level `declare module "<spec>"`, so `core/ui/scripts/generate-stdlib-types.ts` parses those names (pure `extractBuiltinModuleSpecifiers`, dropping wildcard / asset-glob shims) and emits `generated/builtin-modules.json` next to the type bundle. No hand-maintained list - it tracks the bundled types automatically. Their types are already loaded ambiently, so completing one needs no acquisition.
 - **Installed allowlist packages** - supplied by `useScriptPackageTypeAcquisition().importablePackages`, derived from the installed manifest (what is resolvable at runtime) with `@types/*` companions excluded via the pure `importablePackageNames` helper - you import `lodash`, never `@types/lodash`. Selecting one drives the ATA loop above.

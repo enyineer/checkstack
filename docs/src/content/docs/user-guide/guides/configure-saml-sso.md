@@ -5,7 +5,7 @@ description: "Wire Checkstack to a SAML 2.0 identity provider like Okta, map IdP
 
 This walkthrough configures the SAML 2.0 authentication strategy against an external identity provider (IdP) and maps directory groups to Checkstack roles so users are provisioned with the right access on first login. Okta is used as the worked example; the steps are the same for Azure Active Directory, OneLogin, Google Workspace, or any SAML 2.0 compliant IdP.
 
-For the full strategy reference (every field, attribute mapping defaults, managed-role-sync behaviour), see [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
+For the full strategy reference (every field, attribute mapping defaults, managed-role-sync behavior), see [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
 
 ## 1. Install the SAML plugin
 
@@ -26,7 +26,7 @@ Configure these SAML settings:
 | Field | Value |
 |-------|-------|
 | **Single sign on URL** | `https://<your-checkstack-host>/api/auth/sso/saml/callback` |
-| **Audience URI (SP Entity ID)** | `checkstack` (default; can be customised in step 4) |
+| **Audience URI (SP Entity ID)** | `checkstack` (default; can be customized in step 4) |
 | **Name ID format** | `EmailAddress` |
 | **Application username** | `Email` |
 

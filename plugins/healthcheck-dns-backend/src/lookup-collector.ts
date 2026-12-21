@@ -38,7 +38,7 @@ const lookupConfigSchema = z.object({
     .min(1)
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "Hostname to resolve. Supports templating, e.g. {{ environment.hostname }}",
+      "Hostname to resolve.",
     ),
   recordType: field
     .enum(["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SOA", "SRV", "CAA", "PTR"], {
@@ -83,7 +83,7 @@ const lookupConfigSchema = z.object({
     .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Name server to ask instead of the system default (optional). Supports templating, e.g. {{ environment.nameserver }}",
+      "Name server to ask instead of the system default (optional).",
     )
     .meta({ title: "Name server" }),
 });

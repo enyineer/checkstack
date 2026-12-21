@@ -31,12 +31,21 @@ describe("blockSummary", () => {
         displayName: "System health",
         config: { items: [{ systemId: "a" }, { systemId: "b" }, { systemId: "c" }] },
       }),
-    ).toBe("System health - 3 items");
+    ).toBe("System health · 3 items");
   });
 
   it("leads with the block heading when the author set one", () => {
     expect(
       blockSummary({ label: " Core ", displayName: "Incidents", config: {} }),
     ).toBe("Core (Incidents)");
+  });
+
+  it("does not repeat the widget name when the heading is the same", () => {
+    expect(
+      blockSummary({ label: "Incidents", displayName: "Incidents", config: {} }),
+    ).toBe("Incidents");
+    expect(
+      blockSummary({ label: "incidents ", displayName: "Incidents", config: { systemIds: ["a"] } }),
+    ).toBe("Incidents · 1 system");
   });
 });

@@ -69,7 +69,7 @@ Checkstack follows semantic versioning from 1.0. A breaking change to a package 
 > [!IMPORTANT]
 > A major bump of a package can break plugins built against it. Read the changelog before you upgrade across a major version, and check that your installed plugins list a compatible version.
 
-## Upgrade behaviour
+## Upgrade behavior
 
 ### When a new plugin version is published, does Checkstack pick it up?
 
@@ -83,7 +83,7 @@ On restart, the platform re-loads every `is_uninstallable=true` row in the `plug
 
 Core plugins ship inside the Checkstack image. Pulling a newer image upgrades them as a set. There is no per-core-plugin version pinning.
 
-## Uninstall behaviour
+## Uninstall behavior
 
 When you uninstall a runtime plugin from **Settings > Platform > Plugins**, three pieces of state can be touched. The UI exposes each as an explicit checkbox in the uninstall dialog:
 
@@ -103,7 +103,7 @@ The defaults are conservative on purpose: an uninstall is reversible (re-install
 If other installed plugins declare a `@checkstack/<id>` dependency on the plugin you're removing, the uninstall dialog lists them as dependents. You then choose (the **Cascade - also uninstall dependents** checkbox):
 
 - Uninstall without cascade -> the platform refuses (would leave dangling deps).
-- Uninstall with cascade -> the platform walks the dependents transitively and uninstalls them too, in dependency order. Each dependent honours the same schema and configuration checkboxes you picked.
+- Uninstall with cascade -> the platform walks the dependents transitively and uninstalls them too, in dependency order. Each dependent honors the same schema and configuration checkboxes you picked.
 
 ### Core plugins cannot be uninstalled
 

@@ -47,7 +47,7 @@ interface RegistryDefinition<TConfig> {
 }
 ```
 
-Declare behaviour as a capability flag, never by testing the id: a queue backend says `capabilities: { distributed: true, persistent: true, ... }` and the UI reads the flag instead of comparing the id to `"memory"` (`QueuePlugin` and `CachePlugin` make `capabilities` required, and the in-process backend declares `isDefault`). Serve the shared fields on the wire with `toRegistryMetaDto({ definition, id })` (it resolves every `Text`) and sort pickers with `compareRegistryEntries`. A `deprecated` entry stays registered and keeps working; pickers stop offering it for new use and show the reason. Never invent `priority`, `rank` or `sortOrder`: the name is `order`.
+Declare behavior as a capability flag, never by testing the id: a queue backend says `capabilities: { distributed: true, persistent: true, ... }` and the UI reads the flag instead of comparing the id to `"memory"` (`QueuePlugin` and `CachePlugin` make `capabilities` required, and the in-process backend declares `isDefault`). Serve the shared fields on the wire with `toRegistryMetaDto({ definition, id })` (it resolves every `Text`) and sort pickers with `compareRegistryEntries`. A `deprecated` entry stays registered and keeps working; pickers stop offering it for new use and show the reason. Never invent `priority`, `rank` or `sortOrder`: the name is `order`.
 
 A queue backend, for example:
 

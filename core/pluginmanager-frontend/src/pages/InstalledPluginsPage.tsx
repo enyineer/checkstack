@@ -125,7 +125,7 @@ const InstalledPluginsPageContent: React.FC = () => {
       id="install"
       gate={{ procedure: pluginManagerContract.install }}
       title="Extend Checkstack at runtime"
-      description="Plugins add new health-check protocols, notification channels, integrations, even auth backends - without rebuilding the platform. Install one from npm, a GitHub release, or upload a tarball directly."
+      description="Plugins add new health-check protocols, notification channels, integrations, even auth backends, without rebuilding the platform. Install one from npm, a GitHub release, or upload a tarball directly."
       side="bottom"
       align="end"
     >
@@ -227,7 +227,7 @@ const InstalledPluginsPageContent: React.FC = () => {
           <EmptyState
             icon={<Puzzle className="size-10" />}
             title="No plugins discovered yet"
-            description="Almost everything in Checkstack is a plugin - health-check protocols, notification channels, integrations, even auth backends. New ones can be installed at runtime from npm, a GitHub release, or a tarball you upload."
+            description="Almost everything in Checkstack is a plugin: health-check protocols, notification channels, integrations, even auth backends. New ones can be installed at runtime from npm, a GitHub release, or a tarball you upload."
             steps={[
               "Click “Install plugin” to add a runtime plugin (e.g. a custom notification channel).",
               "Drop in a tarball, paste an npm package name, or point at a GitHub release.",

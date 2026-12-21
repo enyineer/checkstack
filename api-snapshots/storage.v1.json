@@ -118,6 +118,12 @@
                   },
                   "maxItems": 2,
                   "type": "array"
+                },
+                "storedSecretFields": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 }
               },
               "required": [
@@ -130,6 +136,7 @@
                 "pros",
                 "cons",
                 "configSchema",
+                "storedSecretFields",
                 "configured"
               ],
               "type": "object"
@@ -698,6 +705,12 @@
             },
             "maxItems": 2,
             "type": "array"
+          },
+          "storedSecretFields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -710,6 +723,7 @@
           "pros",
           "cons",
           "configSchema",
+          "storedSecretFields",
           "configured"
         ],
         "type": "object"

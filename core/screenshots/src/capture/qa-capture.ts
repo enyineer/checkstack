@@ -354,16 +354,17 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
     [A.signals, "log-streams-new-dialog", "/settings/telemetry/log-streams", /^(New|Add|Create)/i],
     [A.checks, "satellites-new-dialog", "/settings/satellites", /^(New|Add|Create)/i],
     [A.checks, "script-packages-add-dialog", "/settings/script-packages", /^(New|Add|Create|Install)/i],
-    [A.checks, "health-check-delete-dialog", "/health-checks", /^Delete configuration/],
     [A.automation, "automation-delete-dialog", "/automations", /^Delete automation/],
     [A.automation, "integrations-new-connection", "/settings/integrations/integration-jira.jira", /^(New|Add|Create)/i],
     [A.oncall, "oncall-delete-schedule-dialog", "/oncall", /^Delete Payments primary/],
-    [A.oncall, "paging-sync-new-dialog", "/oncall/paging-sync", /^(New|Add|Create)/i],
+    // Paging sync adds a target with an inline form (its "Add target" button is disabled until the form is valid), so there is no dialog to open; the page itself is the oncall-paging-sync shot.
     [A.admin, "storage-adapter-dialog", "/settings/storage", /^(Set up|Configure|Edit|Add|New)/i],
   ];
   for (const [area, name, route, re] of dialogs) {
     add({ area, name: `dialog-${name}`, route, state: `Dialog/drawer opened by the first button matching ${re}`, pre: async (p) => { await p.locator("main").getByRole("button", { name: re }).first().click({ timeout: 8000 }); await p.waitForTimeout(900); }, variants: ["desktop", "phone"] });
   }
+  // Delete lives in the row's "More actions" menu, not on a button of its own.
+  add({ area: A.checks, name: "dialog-health-check-delete-dialog", route: "/health-checks", state: "Delete confirmation opened from the first row's More actions menu", pre: async (p) => { await p.locator("main").getByRole("button", { name: "More actions" }).first().click({ timeout: 8000 }); await p.waitForTimeout(400); await p.getByText("Delete", { exact: true }).first().click({ timeout: 8000 }); await p.waitForTimeout(900); }, variants: ["desktop", "phone"] });
   for (const f of ["Open", "Early signals", "Suppressed", "History"]) {
     add({ area: A.signals, name: `anomalies-filter-${f.toLowerCase().replaceAll(' ', "-")}`, route: "/anomalies", state: `Anomalies filter: ${f}`, pre: clickText(new RegExp(`^${f}`)), variants: ["desktop"] });
   }

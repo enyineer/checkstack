@@ -42,7 +42,13 @@ export function tileStateLine({
 }): string {
   const parts: string[] = [];
   const word = STATUS_WORD[tile.status];
-  if (tile.since && tile.status !== "up") {
+  const endsMs = tile.maintenanceEndsAt
+    ? new Date(tile.maintenanceEndsAt).getTime() - now.getTime()
+    : 0;
+  if (tile.status === "maintenance" && endsMs > 0) {
+    // "Maintenance 1h" read as "starts in 1h"; say it is running and when it ends.
+    parts.push(`In maintenance (${formatWallDuration({ ms: endsMs })} left)`);
+  } else if (tile.since && tile.status !== "up") {
     const ms = Math.max(0, now.getTime() - new Date(tile.since).getTime());
     parts.push(`${word} ${formatWallDuration({ ms })}`);
   } else {

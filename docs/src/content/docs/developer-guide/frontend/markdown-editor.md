@@ -56,7 +56,7 @@ submission explicitly instead:
 </Button>
 ```
 
-## Toolbar behaviour
+## Toolbar behavior
 
 The toolbar's text transforms live in `MarkdownEditor.logic.ts` as pure
 functions over `{ value, selectionStart, selectionEnd }`, so every edge case is

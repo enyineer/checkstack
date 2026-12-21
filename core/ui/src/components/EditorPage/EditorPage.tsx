@@ -578,7 +578,7 @@ export function EditorSaveBar({
             !expanded &&
             summary[0] && (
               <p
-                className={cn("text-muted-foreground", compact ? "truncate" : "max-sm:truncate")}
+                className={cn("text-muted-foreground", compact ? "truncate" : "max-sm:line-clamp-2")}
                 title={summary[0]}
               >
                 {shortenAtWord({ text: summary[0], max: 110 })}

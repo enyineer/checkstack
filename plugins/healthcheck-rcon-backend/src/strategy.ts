@@ -52,7 +52,7 @@ export const rconConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "RCON server hostname. Supports templating, e.g. {{ environment.host }}",
+      "RCON server hostname.",
     ),
   port: configNumber({ "x-destination": true })
     .int()

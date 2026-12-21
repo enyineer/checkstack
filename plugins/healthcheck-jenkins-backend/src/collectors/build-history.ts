@@ -33,7 +33,7 @@ const buildHistoryConfigSchema = z.object({
     .min(1)
     .max(MAX_PATH_CHARS)
     .describe(
-      "Full job path (e.g., 'folder/job-name' or 'my-job'). Supports templating, e.g. {{ environment.jobName }}",
+      "Full job path (e.g., 'folder/job-name' or 'my-job').",
     ),
   buildCount: z
     .number()

@@ -429,7 +429,7 @@ default. See [Mentions](/checkstack/developer-guide/frontend/mentions/).
 The incident/maintenance history timeline itself is one shared component
 (`UpdatesTimeline` in the public kit of `status-page-frontend`), used by both
 the event widgets and the public detail pages, so the two surfaces cannot drift
-apart again. Each owning plugin passes its own status mapping (the colour and
+apart again. Each owning plugin passes its own status mapping (the color and
 label of an update's `statusChange`) as the `status` presenter.
 
 Its rail dot shows the status the event was IN at each entry, not just at the
@@ -439,7 +439,7 @@ one, which would claim an incident was already resolved while it was still
 being investigated. Only an entry older than every change in the published
 window (the widget caps how many updates it emits) falls back to
 `fallbackStatus`, which callers set to the event's own status: an incident's
-severity, a maintenance's status, per the "at most one coloured dimension per
+severity, a maintenance's status, per the "at most one colored dimension per
 row" rule on `StatusPill`.
 
 The carry-forward itself is `resolveEffectiveStatuses` in `@checkstack/ui`,

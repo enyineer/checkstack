@@ -29,6 +29,7 @@ const adapter = (
   requirements: [],
   pros: [],
   cons: [],
+  storedSecretFields: [],
   configSchema: {},
   configured: true,
   ...overrides,
@@ -256,10 +257,11 @@ describe("settings helpers", () => {
     const { secretFieldKeys, keptSecretKeys, hasSettings } =
       await import("./storage.logic");
     expect(secretFieldKeys({ schema })).toEqual(["secretAccessKey"]);
-    expect(keptSecretKeys({ schema, configured: true })).toEqual([
-      "secretAccessKey",
-    ]);
-    expect(keptSecretKeys({ schema, configured: false })).toEqual([]);
+    expect(
+      keptSecretKeys({ storedSecretFields: ["secretAccessKey"] }),
+    ).toEqual(["secretAccessKey"]);
+    // An optional secret that was never saved is not "stored".
+    expect(keptSecretKeys({ storedSecretFields: [] })).toEqual([]);
     expect(hasSettings({ schema })).toBe(true);
     expect(hasSettings({ schema: { type: "object", properties: {} } })).toBe(
       false,

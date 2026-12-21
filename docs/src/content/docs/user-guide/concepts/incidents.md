@@ -10,7 +10,7 @@ An Incident is the human-driven record of a disruption: someone noticed somethin
 Each incident has:
 
 - A **reference** such as `INC-208`: a number assigned in creation order, unique on your instance. Use it to talk about an incident ("we are on INC-208"), to find it in the incident search (type `INC-208`, `208` or `#208`) and to open it with the API or the AI assistant (`incident.get` accepts the reference in place of the id). Incidents created before references existed were numbered in the order they were created.
-- A **title** and an optional **description** to summarise the situation.
+- A **title** and an optional **description** to summarize the situation.
 - A **status** that moves through the lifecycle below.
 - A **severity**: **Informational**, **Major**, or **Critical**. Informational is stored and sent through the API, MCP and automations as `minor`; only the label differs.
 - A list of **affected systems** (the catalog systems impacted by the disruption).
@@ -72,7 +72,7 @@ You can attach systems when opening the incident or any time after.
 ## Override system health
 
 Some things break in ways no automated check can see. A desktop app keeps
-running but will not open because its licences were revoked; a vendor portal
+running but will not open because its licenses were revoked; a vendor portal
 answers health probes but returns wrong data; a physical device is unreachable
 by any collector. For these, an incident can **override the health status of its
 affected systems**.
@@ -99,7 +99,7 @@ the system health badge, dashboards, the dependency map, and status pages.
 The override is **active-only**: the moment you transition the incident to
 `resolved`, it lifts automatically and the systems fall back to whatever their
 health checks report. There is nothing to remember to switch back. A system with
-no health checks at all still honours the override, so this is the way to give a
+no health checks at all still honors the override, so this is the way to give a
 manually-monitored component a real status on your status page.
 
 Where a system reads worse because of an incident, the health badge explains why
@@ -155,9 +155,9 @@ For the full read-side contract see the developer-facing [Alert silencing](/chec
 
 ## Severity
 
-Severity is a label, not an automation. The platform does not change behaviour between informational and critical incidents; it is there so your team can filter and report on patterns. Use whatever scheme your team agrees on:
+Severity is a label, not an automation. The platform does not change behavior between informational and critical incidents; it is there so your team can filter and report on patterns. Use whatever scheme your team agrees on:
 
-- **Informational** (`minor`): worth recording, with no status colour because it is not a degraded or down state. Limited impact, no customer effect.
+- **Informational** (`minor`): worth recording, with no status color because it is not a degraded or down state. Limited impact, no customer effect.
 - **Major**: real customer impact, but not a full outage.
 - **Critical**: full outage or data-loss risk.
 
@@ -170,7 +170,7 @@ The incident's page has a **Links** section for free-form URL hotlinks. Common u
 - The runbook the responder is following.
 - The status page entry the customer-comms team posted.
 
-Hotlinks are just labelled URLs. They do not auto-update from anywhere.
+Hotlinks are just labeled URLs. They do not auto-update from anywhere.
 
 ## Incidents and integrations
 

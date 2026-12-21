@@ -66,7 +66,12 @@ export const GraduatedScale: React.FC<GraduatedScaleProps> = ({
         <span
           aria-hidden
           data-testid="graduated-scale-bar"
-          className={cn("absolute bottom-0 left-0 h-[6px]", statusKindStyles[status].fill)}
+          className={cn(
+            "absolute bottom-0 left-0 h-[6px]",
+            // 0 still draws a stub: an empty bar is not "no bar".
+            value === 0 && "min-w-[3px]",
+            statusKindStyles[status].fill,
+          )}
           style={{ width: `${value}%` }}
         />
       )}

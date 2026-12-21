@@ -1719,6 +1719,7 @@ export const createNotificationRouter = ({
 
           // Get redacted config (secrets stripped for frontend)
           const config = await strategyService.getStrategyConfigRedacted({ strategy });
+          const storedSecretFields = await strategyService.getStoredStrategySecretFields({ strategy });
 
           // Get redacted layout config (if strategy supports it)
           const layoutConfig = await strategyService.getLayoutConfigRedacted({ strategy });
@@ -1756,6 +1757,7 @@ export const createNotificationRouter = ({
             layoutConfigSchema,
             enabled: meta.enabled,
             config: toConfigRecord(config),
+            storedSecretFields,
             layoutConfig: toConfigRecord(layoutConfig),
             adminInstructions: resolveNotificationInstructions({
               instructions: strategy.adminInstructions,

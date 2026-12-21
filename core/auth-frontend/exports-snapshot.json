@@ -3,6 +3,8 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "AccessRequestHint": "const",
+      "AccessRequestHintProps": "interface",
       "AuthApi": "interface",
       "BulkScopeToTeamAction": "const",
       "BulkScopeToTeamActionProps": "interface",
@@ -58,7 +60,8 @@
       "useManageableTypes": "const",
       "usePickResourcesSource": "function",
       "useResourceNames": "function",
-      "useResourcesManagedBy": "function"
+      "useResourcesManagedBy": "function",
+      "whoToAsk": "function"
     },
     "./api": {
       "AccessRuleEntry": "interface",

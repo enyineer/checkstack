@@ -13,7 +13,7 @@ You need a SIP trunk or PBX extension that:
 
 - accepts outbound calls from Checkstack, authenticated by **IP address** or by **digest username and password**;
 - offers **G.711** audio (PCMU and/or PCMA). Other codecs such as G.729 or Opus are not supported;
-- sends keypad presses as **RFC 4733 telephone-event** (also called "RFC 2833" or "out-of-band DTMF"). SIP INFO key presses also work. In-band tones (audio beeps) are **not** recognised.
+- sends keypad presses as **RFC 4733 telephone-event** (also called "RFC 2833" or "out-of-band DTMF"). SIP INFO key presses also work. In-band tones (audio beeps) are **not** recognized.
 
 > [!IMPORTANT]
 > If your trunk is set to in-band DTMF, keypad presses never reach Checkstack and calls end as "no key pressed". Switch the trunk or extension to RFC 4733 (`rfc4733` in Asterisk `dtmf_mode`, `rfc2833` in older setups).

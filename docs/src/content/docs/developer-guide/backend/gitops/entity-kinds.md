@@ -118,7 +118,7 @@ A kind's `reconcile` and `delete` must call the SAME service function the plugin
 
 A shared write function that a procedure's framework-run effects (`meta.emits`, `meta.deletes`) would normally follow takes a `caller: "rpc" | "internal"` argument and runs them itself for `"internal"` with `runDeclaredProcedureEffects` from `@checkstack/backend-api`, so they happen exactly once on either path.
 
-Keep a kind's schema and its documentation (`docs`: description, examples, what applying does) in one module next to the kind's definition, and register the reconcile logic from a function in its neighbour (the catalog does this in `catalog-gitops-kinds.ts` and `catalog-gitops-register.ts`). The repository-wide kind-docs test then validates every example against the real schema without a database.
+Keep a kind's schema and its documentation (`docs`: description, examples, what applying does) in one module next to the kind's definition, and register the reconcile logic from a function in its neighbor (the catalog does this in `catalog-gitops-kinds.ts` and `catalog-gitops-register.ts`). The repository-wide kind-docs test then validates every example against the real schema without a database.
 
 ## Deriving the spec from the editor form
 

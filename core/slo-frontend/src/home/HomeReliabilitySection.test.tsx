@@ -165,7 +165,9 @@ describe("Home reliability section", () => {
     expect(rows[1]).toContain("checkout");
     expect(view.getByText("Database upgrade")).toBeTruthy();
     expect(view.getByText("in 2h")).toBeTruthy();
-    expect(view.getAllByRole("img", { name: "Burning budget faster than allowed" })).toHaveLength(1);
+    // The burn rate reads as words, never as an arrow and a bare number.
+    expect(view.getByText("2.4x too fast")).toBeTruthy();
+    expect(view.getByText("Within pace")).toBeTruthy();
     expect(view.getByText("checkout").closest("a")?.getAttribute("href")).toBe("/slos/o1");
   });
 

@@ -944,6 +944,8 @@ export const notificationContract = {
         layoutConfigSchema: z.record(z.string(), z.unknown()).optional(),
         enabled: z.boolean(),
         config: z.record(z.string(), z.unknown()).optional(),
+        /** The secret fields of `config` that hold a stored value (an edit form says "stored" only for these). */
+        storedSecretFields: z.array(z.string()),
         layoutConfig: z.record(z.string(), z.unknown()).optional(),
         adminInstructions: z.string().optional(),
         /** The address the service sends button clicks to, for channels with an Acknowledge button. */

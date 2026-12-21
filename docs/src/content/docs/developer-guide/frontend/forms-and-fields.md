@@ -85,7 +85,7 @@ Fields with `advanced: true` go under **More options**. The form lists the advan
 
 ## Render with `SchemaForm`
 
-`SchemaForm` (from `@checkstack/ui`) renders a `FormDefinition` with the platform's validation behaviour:
+`SchemaForm` (from `@checkstack/ui`) renders a `FormDefinition` with the platform's validation behavior:
 
 - **Error summary on submit.** Saving an invalid form shows a summary that links to each field.
 - **Inline errors after the first submit, then live.** Nothing turns red while you type a new form; after the first submit every change re-validates.
@@ -321,7 +321,7 @@ Some surfaces stay hand-built (a builder canvas, a dependency graph editor). The
 - **Layout.** Fields side by side go in `FormGrid` with `FormRow` children, never a hand-rolled `grid` / `flex` row; see [Form layout](/checkstack/developer-guide/frontend/form-layout/).
 - **Primitives.** `FormRow`, `FieldGroup`, `NumberInput`, `DurationInput`, `Select` and `KeyValueEditor` (`keyLabel`, `valueLabel`, `addLabel`, `emptyText`; duplicate keys are marked inline) from `@checkstack/ui`.
 - **Errors.** Validation never goes in a toast: show it with `FormError` under the field, revealed on the first submit, and show save errors with a `FormError` above the footer.
-- **No branching on built-in ids.** A frontend never switches or compares over `BUILTIN_*_IDS`. Derive defaults (`schema.parse({})`), editors and behaviour from the part's schema or its declared metadata.
+- **No branching on built-in ids.** A frontend never switches or compares over `BUILTIN_*_IDS`. Derive defaults (`schema.parse({})`), editors and behavior from the part's schema or its declared metadata.
 
 Plugin field kinds in use today: `telemetry.sample-rate` (a fraction from 0 to 1 edited as a percentage) and `tracestream.sampling-policy` (the trace tail-sampling policy). Status page widgets declare editor parts for keys the shared form cannot draw: `defineWidgetEditorPart({ id, schema })` in the owning `*-common`, attached with `withWidgetEditorParts(schema, [part])`, and a renderer contributed with `defineStatusWidgetEditorPart({ id, part, component })`.
 
@@ -350,7 +350,7 @@ export const sloSpec = toGitOpsSpec({
 | --- | --- |
 | `scripts/form-hints.test.ts` | a registered config schema does not convert to JSON Schema, or a field lacks a label, enum labels or `field.duration` for a time span |
 | `scripts/form-controls.test.ts` | frontend code has a native `<select>` or a number input for a time span |
-| `scripts/form-layout.test.ts` | frontend code has a raw `<label>`, a native `<datalist>`, an `h-*` class on a control, or a hand-rolled row of labelled controls instead of `FormGrid` |
+| `scripts/form-layout.test.ts` | frontend code has a raw `<label>`, a native `<datalist>`, an `h-*` class on a control, or a hand-rolled row of labeled controls instead of `FormGrid` |
 | `scripts/form-references.test.ts` | a `field.resource` type is not registered, a `field.options` ref is not defined in a `*-common` or not contributed by a frontend, or a `field.custom` kind has no renderer |
 | `scripts/registry-config-validators.test.ts` | a `registryConfig` marker has no validator, or the generated dry run does not report every issue of an invalid config |
 | `scripts/settings-forms.test.ts` | a `defineSettings` in a `*-common` package is not rendered through `SettingsForm` / `SchemaForm`, or a settings deep link names a field that does not exist |

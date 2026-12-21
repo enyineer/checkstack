@@ -30,7 +30,7 @@ of outcome. The dispatch helper that owns this contract lives at
   `errorMessage=null`.
 - The strategy resolves with `{ success: false, error }` -> `status="failure"`,
   `errorMessage = result.error ?? "Strategy reported failure"` (the
-  strategy's own already-sanitised message).
+  strategy's own already-sanitized message).
 - The strategy throws -> `status="failure"`,
   `errorMessage = extractErrorMessage(error)`. The raw error is **never**
   persisted, since strategy send contexts can carry webhook URLs and
@@ -174,7 +174,7 @@ A minimal admin-only page is wired at
 [`core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx`](https://github.com/enyineer/checkstack/blob/main/core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx).
 
 It renders the attempts matching the active filters (newest first) as a paginated table
-with columns: `Attempted at`, `Strategy`, `Status` (coloured badge),
+with columns: `Attempted at`, `Strategy`, `Status` (colored badge),
 `Duration`, and a truncated `Error` (full text on hover via
 `title`).
 

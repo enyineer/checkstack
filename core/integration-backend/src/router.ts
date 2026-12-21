@@ -215,6 +215,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         providerId: connection.providerId,
         name: connection.name,
         configPreview: redacted?.configPreview ?? {},
+        storedSecretFields: redacted?.storedSecretFields ?? [],
         createdAt: connection.createdAt,
         updatedAt: connection.updatedAt,
       };
@@ -261,6 +262,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
           providerId: connection.providerId,
           name: connection.name,
           configPreview: redacted?.configPreview ?? {},
+          storedSecretFields: redacted?.storedSecretFields ?? [],
           createdAt: connection.createdAt,
           updatedAt: connection.updatedAt,
         };

@@ -137,7 +137,7 @@ interface TriageTasksExtensionPoint { register(source: TriageTaskSource): void; 
 
 ### TriageTimeline
 ```ts
-interface TriageTimeline { buckets: TriageTimelineBucket[]; nextMaintenanceAt?: string | null; }
+interface TriageTimeline { buckets: TriageTimelineBucket[]; nextMaintenanceAt?: string | null; maintenanceEndsAt?: string | null; }
 ```
 
 ### TriageTimelineBucket

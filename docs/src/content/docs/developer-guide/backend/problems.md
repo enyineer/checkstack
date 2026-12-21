@@ -395,7 +395,7 @@ The resolution order is the stored label, then the registry, then "Unknown {noun
 
 ## Render the evidence
 
-The permalink page shows the evidence at open next to the latest (or the close). When the problem has no story with findings, this fills the Findings position; otherwise it sits under "Technical details". Without a renderer it shows a labelled table. Contribute a renderer typed from the kind:
+The permalink page shows the evidence at open next to the latest (or the close). When the problem has no story with findings, this fills the Findings position; otherwise it sits under "Technical details". Without a renderer it shows a labeled table. Contribute a renderer typed from the kind:
 
 ```tsx
 // plugins/queue-watch-frontend/src/index.tsx

@@ -111,6 +111,11 @@ export const TeamChannelSchema = z.object({
    * view the team's channels.
    */
   address: z.record(z.string(), z.unknown()),
+  /**
+   * The secret fields of the address that hold a stored value (empty for a
+   * caller who may only view). An edit form says "stored" only for these.
+   */
+  storedAddressSecretFields: z.array(z.string()),
 });
 export type TeamChannel = z.infer<typeof TeamChannelSchema>;
 

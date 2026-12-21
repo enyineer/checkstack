@@ -1,6 +1,6 @@
 ---
 title: "FAQ"
-description: "Short answers to the questions operators ask most often - incidents, databases, backups, plugin uninstall behaviour, secrets, and replicas."
+description: "Short answers to the questions operators ask most often - incidents, databases, backups, plugin uninstall behavior, secrets, and replicas."
 ---
 
 This page collects the questions that come up most often when running Checkstack in anger. Each answer is short and links to the canonical source for detail.
@@ -9,7 +9,7 @@ This page collects the questions that come up most often when running Checkstack
 
 **Not by default.** Checkstack does not open an incident on its own when a health check fails. Out of the box, a failing check produces an unhealthy status and, depending on what people follow, a notification - but the platform leaves the decision of "is this incident-worthy?" to a human.
 
-The rationale: unconditional auto-creation produces noise. The platform's job is to surface the failing state; whether that warrants an incident timeline, an SLA breach, or a public status update is a judgement call.
+The rationale: unconditional auto-creation produces noise. The platform's job is to surface the failing state; whether that warrants an incident timeline, an SLA breach, or a public status update is a judgment call.
 
 **You can opt in through automation.** Checkstack ships an `incident.create` automation action, so you can build an automation on health signals (for example `healthcheck.system_degraded` with a dwell window, or a flapping window) whose action opens an incident, and a follow-up automation that resolves it on recovery. Set `dedupe_open_for_system: true` to keep one open incident per system. Nothing is seeded for you; you build exactly the rules you want. See [Build auto-incident automations](/checkstack/user-guide/guides/customise-auto-incident/) and [Automations](/checkstack/user-guide/concepts/automations/).
 

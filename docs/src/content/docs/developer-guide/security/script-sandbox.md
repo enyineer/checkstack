@@ -218,13 +218,13 @@ the fail-closed default still runs) and the container cgroup `pids` controller
 > runtimes (Bun, Node, the JVM) reserve tens of GiB of virtual space at startup,
 > so an `--as` equal to the intended RSS makes the interpreter abort immediately.
 > Memory is instead enforced by (1) the ESM JS-heap cap
-> `NODE_OPTIONS=--max-old-space-size` (a real heap limit the runtime honours) and
+> `NODE_OPTIONS=--max-old-space-size` (a real heap limit the runtime honors) and
 > (2) the container CGROUP limit (Docker `--memory` / a Kubernetes
 > `resources.limits.memory`), which the deployment supplies.
 
 > [!WARNING]
 > Shell scripts have NO per-run memory enforcement. The
-> `NODE_OPTIONS=--max-old-space-size` heap cap is honoured only by the ESM/Node
+> `NODE_OPTIONS=--max-old-space-size` heap cap is honored only by the ESM/Node
 > interpreter; `sh -c` ignores it. So the `memoryBytes` policy value is NOT a
 > per-run guarantee for shell scripts - their only memory ceiling is the
 > container cgroup limit. The runner does NOT pretend otherwise: it surfaces a
@@ -315,7 +315,7 @@ host-root.
 > versions it is a silent no-op (the privilege drop is delivered by inheritance
 > from the non-root supervisor, or by the wrapper's `--uid` on a root
 > supervisor), AND passing it is a forward-compat hazard: a future Bun that
-> honoured it would spawn the namespace WRAPPER itself as the dropped id and
+> honored it would spawn the namespace WRAPPER itself as the dropped id and
 > break unprivileged-userns creation. The `EffectiveSandbox` report's `uid`
 > field is observability-only.
 

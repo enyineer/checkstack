@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   burnDirection,
+  burnWords,
   nextMaintenance,
   rankHomeSlos,
   recurringText,
@@ -155,5 +156,14 @@ describe("reliabilitySummary", () => {
   it("says on track when SLOs exist and nothing is wrong, empty when nothing at all", () => {
     expect(reliabilitySummary({ atRisk: 0, sloTotal: 4, recurring: 0, maintenance: 0 })).toBe("4 SLOs on track");
     expect(reliabilitySummary({ atRisk: 0, sloTotal: 0, recurring: 0, maintenance: 0 })).toBe("");
+  });
+});
+
+describe("burnWords", () => {
+  it("says the burn rate in words, not only an arrow", () => {
+    expect(burnWords({ direction: "faster", burnRateText: "2.7x" })).toBe("2.7x too fast");
+    expect(burnWords({ direction: "slower", burnRateText: "0.4x" })).toBe("Within pace");
+    expect(burnWords({ direction: "steady", burnRateText: "1.0x" })).toBe("Within pace");
+    expect(burnWords({ direction: null, burnRateText: "-" })).toBe("No data");
   });
 });

@@ -106,6 +106,8 @@ const StrategyDtoSchema = registryMetaDtoSchema.extend({
   configVersion: z.number(),
   configSchema: z.record(z.string(), z.unknown()),
   config: z.record(z.string(), z.unknown()).optional(),
+  /** The secret fields of `config` that hold a stored value (an edit form says "stored" only for these). */
+  storedSecretFields: z.array(z.string()),
   adminInstructions: z.string().optional(),
   /** How many accounts are connected to this sign-in method (one grouped count). */
   userCount: z.number().int().nonnegative(),

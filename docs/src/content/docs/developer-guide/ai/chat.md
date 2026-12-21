@@ -97,7 +97,7 @@ The backend adds the page to the system prompt as a `## Current page` section af
 
 ## A restarting server ends the stream cleanly
 
-A chat turn is a long-lived SSE response. When the backend shuts down (a rolling deploy), the chat plugin ends every active stream from a `quiesce` shutdown hook instead of letting the request drain cut it mid-event. Each stream receives one final custom data part, `{ "type": "data-server-shutdown", "data": { "resume": true } }`, followed by `data: [DONE]`, and the model call behind it is cancelled.
+A chat turn is a long-lived SSE response. When the backend shuts down (a rolling deploy), the chat plugin ends every active stream from a `quiesce` shutdown hook instead of letting the request drain cut it mid-event. Each stream receives one final custom data part, `{ "type": "data-server-shutdown", "data": { "resume": true } }`, followed by `data: [DONE]`, and the model call behind it is canceled.
 
 The frontend stream parser maps that part to a `server-restarting` event (not an error). The partial answer already streamed stays on screen and the assistant panel shows a "The server restarted" notice with a **Resume** button. Resume sends a normal follow-up turn ("Please continue where you left off.") that a surviving pod answers. Nothing is lost: the user message was persisted before streaming began, and the partial reply is not persisted because the turn never finished. Clients that do not know the part ignore it and see the stream end normally.
 

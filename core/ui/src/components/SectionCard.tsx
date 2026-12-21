@@ -323,7 +323,8 @@ export const SectionCardRow: React.FC<SectionCardRowProps> = ({
             )}
           </span>
         ))}
-      <span className="min-w-0 flex-1 truncate">
+      {/* One line from sm; on a phone a long title wraps instead of ending in an ellipsis. */}
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere] sm:truncate sm:[overflow-wrap:normal]">
         <span className="font-medium">{title}</span>
         {secondary !== undefined && secondary !== null && (
           <span className="ml-2 text-muted-foreground">{secondary}</span>

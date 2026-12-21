@@ -238,7 +238,7 @@ A task source declares the kinds it reports (`kinds: [{ id, label, actionLabel?,
 | maintenance | `maintenance_upcoming` (next 3 windows within 7 days) | anyone who can read an affected system (`catalog.system.read` or a team grant); windows already shown as `maintenance_soon` are skipped |
 | incident | `incident_needs_update` (no update for 1 h) | `incident.manage` holders or team managers of the incident |
 | automation | `automation_failed` (failed run in 24 h) | `automation.manage` holders or team managers of the automation |
-| catalog | `on_call` (the user is a user contact of the system labelled "On-Call") | users who can read the system (global rule or team grant) |
+| catalog | `on_call` (the user is a user contact of the system labeled "On-Call") | users who can read the system (global rule or team grant) |
 | triage | `follow_up` (systems the user acknowledged or snoozed) | the user themselves; built in, not an extension-point source |
 
 `getMyTasks({ scope, environmentId })` resolves the Home scope like `getIssues`. With an environment, the directory's optional `listSystemIdsInEnvironment` (the catalog: systems assigned to it plus systems assigned to none) is intersected with the scope, and the result is handed to every source as `systemIds` (`null` = all) together with `environmentId`. Windows and on-call contacts have no environment of their own, so they follow their systems. The follow-ups come from the durable acknowledgement and snooze tables, so every pod answers the same. The frontend orders the strip follow-ups, maintenance, on-call, then the rest (`orderTasks`).
@@ -380,7 +380,7 @@ interface SetHomePreferencesInput {
 // recordHomeVisit (mutation, no input) -> { previousVisitAt: string | null }
 ```
 
-- Both procedures are `userType: "user"` with no access rule: every signed-in user reads and writes exactly their own row (keyed on the caller's id, never on input). The behaviour is pinned by `home-preferences.test.ts` (own versus another user, non-user callers).
+- Both procedures are `userType: "user"` with no access rule: every signed-in user reads and writes exactly their own row (keyed on the caller's id, never on input). The behavior is pinned by `home-preferences.test.ts` (own versus another user, non-user callers).
 - Storage is `triage_home_preferences` (one Postgres row per user: nullable `scope`, `hidden_sections` jsonb, nullable `last_visit_at`), removed with the user (`userDeleted`).
 - `recordHomeVisit` stamps `lastVisitAt` on the server and returns the visit before it (`planHomeVisit`). A visit within a minute of the stored one counts as the same visit (a reload does not shrink the "since your last visit" window). `hiddenSections` ids of top-band sections are ignored by the shell.
 - Precedence on Home is a valid `?scope=` for that visit, else the saved value, else the default (`resolveEffectiveHomePreferences`). Only the scope switch saves; a link never does.
@@ -457,7 +457,7 @@ The system picker of the create dialog reads `searchWallLinkSystems` (a search a
 
 Incident issues carry the incident's `reference` (`INC-<n>`) on the issue, and a wall tile carries `incidentReference` (the most severe incident's reference, a public-safe field). Check issues get their `since` from one bulk query over the run history in `healthcheck-backend`.
 
-Authorization that a mode cannot express (the scope subset check, the creator re-validation and the token check) is enforced in the handler, pinned by behaviour tests in `wall-links.test.ts`, and documented with `accessNote` on `createWallLink` and `getWallLinkSnapshot`.
+Authorization that a mode cannot express (the scope subset check, the creator re-validation and the token check) is enforced in the handler, pinned by behavior tests in `wall-links.test.ts`, and documented with `accessNote` on `createWallLink` and `getWallLinkSnapshot`.
 
 ### Non-Home views
 

@@ -217,7 +217,7 @@ export default defineHealthCheck({
 
 ### Result shape
 
-`export default` whatever shape fits - the runner normalises it:
+`export default` whatever shape fits - the runner normalizes it:
 
 | Returned value                                           | Treated as                                                |
 | -------------------------------------------------------- | --------------------------------------------------------- |
@@ -512,7 +512,7 @@ the cross-platform enforcement matrix, see the
 The shell collector was migrated from a `{ command, args }` shape to
 a single `script` field at platform version 2. Existing checks are
 auto-migrated on load - your old command + args are joined into one
-script string with POSIX single-quote escaping, so the behaviour is
+script string with POSIX single-quote escaping, so the behavior is
 preserved verbatim. You can edit the resulting script to take
 advantage of the new shell features (pipes, conditionals, ...) any
 time.

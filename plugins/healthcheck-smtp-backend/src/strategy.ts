@@ -67,7 +67,7 @@ export const smtpConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "SMTP server hostname. Supports templating, e.g. {{ environment.host }}",
+      "SMTP server hostname.",
     ),
   port: configNumber({ "x-destination": true })
     .int()

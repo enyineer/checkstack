@@ -3,14 +3,14 @@ title: "Targets and outcomes"
 description: "Start an automation when something happens to a set of systems, choose each, first or all, and check this run's system with outcome conditions."
 ---
 
-An outcome trigger starts an automation when something happens to the systems you care about, for example "any system in group Payments becomes unhealthy for 5 minutes". You pick the outcome, a target (the systems it is about) and a behaviour. You do not write a filter expression. This guide shows how targets resolve, how each behaviour fires, how to add outcome conditions, and how to find out why an automation did or did not fire.
+An outcome trigger starts an automation when something happens to the systems you care about, for example "any system in group Payments becomes unhealthy for 5 minutes". You pick the outcome, a target (the systems it is about) and a behavior. You do not write a filter expression. This guide shows how targets resolve, how each behavior fires, how to add outcome conditions, and how to find out why an automation did or did not fire.
 
 ## Build an outcome trigger
 
 1. Open **Automations** and create an automation.
 2. Under **When**, pick an outcome such as **System becomes unhealthy**.
 3. Choose the target: systems, groups, environments or teams. The editor shows how many systems the target matches and how many are hidden from you.
-4. Choose the behaviour and, optionally, a **for** duration so a short blip does not fire.
+4. Choose the behavior and, optionally, a **for** duration so a short blip does not fire.
 5. Add actions and save.
 
 The same automation in YAML (GitOps or the YAML tab):
@@ -53,7 +53,7 @@ Ids are the ids the target picker stores. You never need to type them in the edi
 > [!IMPORTANT]
 > A target is evaluated as the automation's run-as service account. Systems it cannot read never count, even if you can see them. When you save, every id in a target must be one you can read; an id you cannot read or that does not exist is rejected with its path. An id that was deleted after the automation was saved does not block a later edit.
 
-## Choose a behaviour
+## Choose a behavior
 
 | Behaviour | Fires | The run is about |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ An outcome condition checks a state, such as **System is in maintenance**, over 
 
 ## Check this run's system
 
-Most conditions are about the system the run is about, not a fixed list. Pick **This run's system**, the first choice in a condition's target picker, and the condition reads "This run's system is in maintenance". In YAML it is `target: { subject: true }`. Prefer it over hard-coded systems: in the example above, a maintenance window on one payments system skips only that system's runs, never a run for a neighbour in the same group.
+Most conditions are about the system the run is about, not a fixed list. Pick **This run's system**, the first choice in a condition's target picker, and the condition reads "This run's system is in maintenance". In YAML it is `target: { subject: true }`. Prefer it over hard-coded systems: in the example above, a maintenance window on one payments system skips only that system's runs, never a run for a neighbor in the same group.
 
 Every run has a subject, the set of systems it is about:
 
@@ -121,7 +121,7 @@ The templates on the **Templates** tab of the Automations page are built on outc
 
 ## Find out why it fired or not
 
-- **Check event** on the automation walks each outcome trigger step by step: target, outcome edge, behaviour, filter and conditions. It names the reason a member is in the target ("In group Payments") or is not ("Excluded by exclude.systems"), shows the before and after state, and for `first` / `all` shows how many members hold and whether the latch is armed. Pick a member to build a realistic change from its current state and last recorded transition.
+- **Check event** on the automation walks each outcome trigger step by step: target, outcome edge, behavior, filter and conditions. It names the reason a member is in the target ("In group Payments") or is not ("Excluded by exclude.systems"), shows the before and after state, and for `first` / `all` shows how many members hold and whether the latch is armed. Pick a member to build a realistic change from its current state and last recorded transition.
 - **Explain run** shows the same steps for a run that happened.
 
 The assistant can do all of this too: it lists outcomes with `automation.listCapabilities`, previews a target with `automation.previewTarget` (with an example run, a subject target previews that run's systems) and proposes the automation for you to confirm.

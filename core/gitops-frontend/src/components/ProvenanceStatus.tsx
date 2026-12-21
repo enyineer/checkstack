@@ -175,7 +175,7 @@ export const ProvenanceStatus = () => {
   };
 
   const dismissMutation = client.dismissOrphan.useMutation({
-    toast: { ok: "Orphan dismissed - entity is no longer tracked by GitOps", fail: "Failed to dismiss orphan" },
+    toast: { ok: "Orphan dismissed. The entity is no longer tracked by GitOps", fail: "Failed to dismiss orphan" },
     onSuccess: () => {
       refetch();
     },
@@ -443,7 +443,7 @@ export const ProvenanceStatus = () => {
             ) : synced.length === 0 ? (
               <EmptyState
                 title="Nothing synced from Git yet"
-                description="Once a sync run finds and applies YAML descriptors from your Git providers, the resulting Checkstack entities (systems, groups, health checks, …) appear here with provenance - what file they came from and which commit. That's how you know which resources are managed in Git versus created in the UI."
+                description="Once a sync run finds and applies YAML descriptors from your Git providers, the resulting Checkstack entities (systems, groups, health checks, …) appear here with provenance: which file they came from and which commit. That's how you know which resources are managed in Git versus created in the UI."
               />
             ) : (
               <>

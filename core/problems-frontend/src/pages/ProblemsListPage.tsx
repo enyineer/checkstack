@@ -1,11 +1,31 @@
 import { Link, useSearchParams } from "react-router";
+import { ScopedResourcePicker } from "@checkstack/auth-frontend";
 import { IaNodes, iaNodeLanding } from "@checkstack/common";
-import { useGlobalScopeOptional } from "@checkstack/frontend-api";
-import type { ProblemState } from "@checkstack/problems-common";
-import { Button, PageLayout, SegmentedControl } from "@checkstack/ui";
+import { readyData, useGlobalScopeOptional, usePluginClient } from "@checkstack/frontend-api";
+import { ProblemsApi } from "@checkstack/problems-common";
+import {
+  Button,
+  PageLayout,
+  SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@checkstack/ui";
 import { ProblemsList } from "../components/ProblemsList";
+import {
+  PROBLEM_STATES_BY_VIEW,
+  parseProblemsFilters,
+  withProblemsFilters,
+  type ProblemsView,
+} from "../logic/problems-filters.logic";
 
-export type View = "active" | "closed" | "all";
+export type View = ProblemsView;
+export {
+  PROBLEMS_VIEW_PARAM,
+  parseProblemsView,
+} from "../logic/problems-filters.logic";
 
 const VIEW_OPTIONS: Array<{ value: View; label: string }> = [
   { value: "active", label: "Open" },
@@ -16,41 +36,32 @@ const VIEW_OPTIONS: Array<{ value: View; label: string }> = [
 /** The Monitors area (an IA constant: problems imports no health-check package). */
 const MONITORS_HREF = iaNodeLanding(IaNodes.monitors);
 
-/** The query parameter that keeps the Open / Closed / All switch in the URL. */
-export const PROBLEMS_VIEW_PARAM = "state";
+/** The catalog's system resource type (a string id: problems imports no catalog package). */
+const SYSTEM_RESOURCE_TYPE = "catalog.system";
 
-/** Parse `?state=`; anything unknown is the default "open" view. */
-export function parseProblemsView(value: string | null): View {
-  return value === "closed" || value === "all" ? value : "active";
-}
-
-const STATES: Record<View, ProblemState[]> = {
-  active: ["open", "recovering", "flapping"],
-  closed: ["closed"],
-  all: ["open", "recovering", "flapping", "closed"],
-};
+const ALL_KINDS = "__all__";
 
 /**
  * Every problem the caller can read. The top-bar environment narrows it to
  * that environment plus problems not tied to one.
  */
 export function ProblemsListPage() {
-  // The view lives in the URL (`?state=closed`) so a filtered list can be
-  // shared, bookmarked and survives a reload.
+  // The view, system and kind live in the URL (`?state=closed&system=...`)
+  // so a filtered list can be shared, bookmarked and survives a reload.
   const [searchParams, setSearchParams] = useSearchParams();
-  const view = parseProblemsView(searchParams.get(PROBLEMS_VIEW_PARAM));
-  const setView = (next: View) =>
+  const filters = parseProblemsFilters({ searchParams });
+  const { view, systemId, kindId } = filters;
+  const update = (patch: Partial<typeof filters>) =>
     setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev);
-        if (next === "active") params.delete(PROBLEMS_VIEW_PARAM);
-        else params.set(PROBLEMS_VIEW_PARAM, next);
-        return params;
-      },
+      (prev) =>
+        withProblemsFilters({ searchParams: prev, filters: { ...parseProblemsFilters({ searchParams: prev }), ...patch } }),
       { replace: true },
     );
+  const client = usePluginClient(ProblemsApi);
+  const kinds = readyData(client.listProblemKinds.useGatedQuery({}));
   const scope = useGlobalScopeOptional();
   const environmentId = scope?.environmentId ?? undefined;
+  const filtered = systemId !== undefined || kindId !== undefined;
   return (
     <PageLayout
       title="Problems"
@@ -60,24 +71,56 @@ export function ProblemsListPage() {
         <SegmentedControl
           value={view}
           options={VIEW_OPTIONS}
-          onValueChange={(next: View) => setView(next)}
+          onValueChange={(next: View) => update({ view: next })}
           size="sm"
           ariaLabel="Which problems"
         />
       }
     >
+      <div className="mb-4 grid gap-2 sm:grid-cols-2" data-testid="problems-filters">
+        <ScopedResourcePicker
+          resourceType={SYSTEM_RESOURCE_TYPE}
+          action="read"
+          noun="system"
+          placeholder="Any system"
+          aria-label="Filter by system"
+          value={systemId}
+          onChange={(next) => update({ systemId: next })}
+        />
+        <Select
+          value={kindId ?? ALL_KINDS}
+          onValueChange={(next) => update({ kindId: next === ALL_KINDS ? undefined : next })}
+        >
+          <SelectTrigger aria-label="Filter by kind">
+            <SelectValue placeholder="Any kind" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_KINDS}>Any kind</SelectItem>
+            {(kinds ?? []).map((kind) => (
+              <SelectItem key={kind.kindId} value={kind.kindId}>
+                {kind.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <ProblemsList
-        states={STATES[view]}
+        states={PROBLEM_STATES_BY_VIEW[view]}
+        countView={view}
+        {...(systemId ? { systemIds: [systemId] } : {})}
+        {...(kindId ? { kindIds: [kindId] } : {})}
         {...(environmentId ? { environmentId } : {})}
         limit={100}
         emptyTitle={view === "active" ? "No open problems" : "No problems"}
         emptyDescription={
-          view === "active"
-            ? "Nothing is failing right now. Problems open when something fails, for example a health check."
-            : "No problems match this view."
+          filtered
+            ? "No problems match these filters. Clear a filter to see more."
+            : view === "active"
+              ? "Nothing is failing right now. Problems open when something fails, for example a health check."
+              : "No problems match this view."
         }
         emptyActions={
-          view === "active" && MONITORS_HREF ? (
+          view === "active" && !filtered && MONITORS_HREF ? (
             <Button variant="secondary" asChild>
               <Link to={MONITORS_HREF}>Go to monitors</Link>
             </Button>

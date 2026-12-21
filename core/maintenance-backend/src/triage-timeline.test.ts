@@ -74,6 +74,28 @@ describe("deriveMaintenanceTimelines", () => {
   });
 });
 
+describe("maintenanceEndsAt", () => {
+  it("is the end of the window in progress, so the wall can say how long is left", () => {
+    const ends = new Date("2026-12-08T13:00:00Z");
+    const out = deriveMaintenanceTimelines({
+      maintenancesBySystem: {
+        s1: [
+          maintenance({
+            status: "in_progress",
+            startAt: new Date("2026-12-08T11:00:00Z"),
+            endAt: ends,
+          }),
+        ],
+        s2: [maintenance({ status: "completed" })],
+      },
+      window,
+      now: NOW,
+    });
+    expect(out.s1?.maintenanceEndsAt).toBe(ends.toISOString());
+    expect(out.s2?.maintenanceEndsAt).toBeNull();
+  });
+});
+
 describe("createMaintenanceTimelineProvider", () => {
   it("reads windows from the window start to a day ahead", async () => {
     const calls: Array<{ from: Date; to: Date; systemIds: string[] }> = [];

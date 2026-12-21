@@ -35,6 +35,7 @@ const adapter = (
   pros: ["Fast"],
   cons: ["Costs"],
   configSchema: { type: "object", properties: {} },
+  storedSecretFields: [],
   configured: true,
   ...overrides,
 });

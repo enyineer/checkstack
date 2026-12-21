@@ -17,7 +17,7 @@ export const AccessDenied: React.FC<{
    * A second, short line saying who can get in (e.g. "Only people who can
    * manage secrets can change this. Ask an admin."). Derive it from the gate.
    */
-  hint?: string;
+  hint?: React.ReactNode;
   /**
    * Heading level of "Access denied". `h1` when it is the whole screen (the
    * route guard), so the page still has its one h1; the default `h3` sits

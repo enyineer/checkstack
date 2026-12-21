@@ -72,7 +72,7 @@ computeTwilioSignature({
 | `hangup` | `<Hangup/>` |
 | `outcome` | nothing (the platform derives it from the events) |
 
-An assistant-written `say` node is spoken from the text the platform composed before the call, or its fallback. Twilio recognises speech itself; Checkstack never transcribes it again. Twilio has no limit for how long an answer may be, so a listen node's "listen up to" value is not enforced.
+An assistant-written `say` node is spoken from the text the platform composed before the call, or its fallback. Twilio recognizes speech itself; Checkstack never transcribes it again. Twilio has no limit for how long an answer may be, so a listen node's "listen up to" value is not enforced.
 
 In an assistant-mode listen node the webhook runs the shared `understandSpeech` (from `@checkstack/voice-backend-api`) on the transcript Twilio reports: the node's own phrases are matched first, and `host.respond` is called only when none fits, so a plain "yes" costs no AI request (a guard test fails when a provider calls the assistant any other way). `twilio.contract.it.test.ts` drives this through the stub: Twilio's speech webhook, then the platform's assistant, then the node's spoken answer, on two pods; it covers an intent the assistant picks, a spoken answer that is read back, a phrase that never reaches the assistant, an intent the node does not offer, a failing assistant and no connection chosen.
 

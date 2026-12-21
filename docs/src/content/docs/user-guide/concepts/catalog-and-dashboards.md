@@ -7,7 +7,7 @@ Three surfaces answer three different questions. The **catalog** (the **Systems*
 
 ## The catalog
 
-The catalog holds your **systems** (the logical services you monitor), the **groups** that organise them, the **environments** they run in, and the **dependencies** between them. A system is a logical unit, not a host or a pod: a database, an API, a worker, a third-party endpoint. Systems carry contacts and links so responders know who owns a service and where its runbook is.
+The catalog holds your **systems** (the logical services you monitor), the **groups** that organize them, the **environments** they run in, and the **dependencies** between them. A system is a logical unit, not a host or a pod: a database, an API, a worker, a third-party endpoint. Systems carry contacts and links so responders know who owns a service and where its runbook is.
 
 Open **Systems** (`/systems`) to browse every system, worst first, as a table or grouped with health rollups. Managers switch to **Configure** mode (`/systems?configure=1`) to add and edit systems. Everything else in Checkstack attaches to a system: health checks, SLOs, incidents, maintenance windows and dashboards. [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) covers the catalog and the system page in depth.
 

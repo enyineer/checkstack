@@ -7,7 +7,7 @@ Checkstack uses [Changesets](https://github.com/changesets/changesets) to versio
 
 ## When to add a changeset
 
-Add a changeset for any change that affects the runtime behaviour of a package or plugin:
+Add a changeset for any change that affects the runtime behavior of a package or plugin:
 
 - Bug fixes
 - New features

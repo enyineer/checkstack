@@ -8,7 +8,6 @@ import {
   ConnectorSetupLayout,
   ConnectorTypePicker,
   EditorSection,
-  listSecretFieldKeys,
   prepareConfigSubmit,
   schemaSectionIssues,
   useAjvReady,
@@ -40,6 +39,7 @@ import {
   sectionHint,
   setupIssues,
   stepPosition,
+  teamChannelKeptSecrets,
   TEAM_CHANNEL_FIELD_PREFIX,
   TEAM_CHANNEL_PREFIX,
   TEAM_CHANNEL_SECTIONS,
@@ -128,9 +128,10 @@ export function TeamChannelSetupForm({
   const [typeId, setTypeId] = useState<string | undefined>(channel?.strategyQualifiedId);
   const strategy = strategies.find((entry) => entry.qualifiedId === typeId);
   const schema = strategy?.addressSchema;
+  // Only secrets the channel really stores are kept on a blank input.
   const keptSecrets = useMemo(
-    () => (mode === "edit" && schema ? listSecretFieldKeys(schema) : []),
-    [mode, schema],
+    () => teamChannelKeptSecrets({ mode, channel }),
+    [mode, channel],
   );
   const seedAddress = (nextSchema: JsonSchema | undefined, value: Record<string, unknown>) =>
     nextSchema ? applySchemaDefaults({ schema: nextSchema, value }).value : value;

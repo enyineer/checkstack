@@ -21,7 +21,7 @@ A handful of operator-facing fields live as their own columns on the `automation
 
 `runAs` is the id of the application (service account) the automation runs as - see [Running as a service account](#running-as-a-service-account).
 
-`group` is a single optional free-text label (HA-style "category") used purely to organise the list view into collapsible sections. An empty / absent `group` means the automation lives in the implicit "Ungrouped" bucket. `listAutomations` accepts optional `group`, `status` and `query` filters (`query` is a case-insensitive name or description substring match done in SQL), and `listAutomationGroups` returns the distinct non-null group values (sorted) that power the editor's group picker. Because `group` is a row column, the list query can group and filter without parsing every definition blob.
+`group` is a single optional free-text label (HA-style "category") used purely to organize the list view into collapsible sections. An empty / absent `group` means the automation lives in the implicit "Ungrouped" bucket. `listAutomations` accepts optional `group`, `status` and `query` filters (`query` is a case-insensitive name or description substring match done in SQL), and `listAutomationGroups` returns the distinct non-null group values (sorted) that power the editor's group picker. Because `group` is a row column, the list query can group and filter without parsing every definition blob.
 
 For declaratively managed automations, the group is expressed in GitOps metadata - see the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
 
@@ -142,7 +142,7 @@ actions:
       prompt: "Summarise the failure."
 ```
 
-**To let the AI's *judgement* stop the run**, have it emit a structured field
+**To let the AI's *judgment* stop the run**, have it emit a structured field
 and gate the flow on it with the normal `choose` / `stop` primitives - the
 decision stays operator-authored and visible:
 
@@ -198,7 +198,7 @@ These guarantees keep suspended runs from being re-run or resurrected:
 
 - **A suspended (`waiting`) run is owned by the wait-lock / queue resume paths, never the sweeper.** `findStalledRunIds` only returns `status = 'running'` runs (it joins `automation_runs`), and the suspend-finalisation does NOT clobber the run's `lastActionPath` checkpoint to `null`. Together this stops the sweeper from re-walking an intentional wait from the top (which would re-fire pre-wait side effects and leak a second wait lock).
 - **Stalled recovery refuses a run that still holds a live wait lock.** `recoverStalledRun` only recovers a genuinely-`running` run with no wait lock; if a lock exists it leaves the run to the wait/resume paths and deletes nothing - so a crash-mid-wait recovery can't create a duplicate lock or duplicate delay job.
-- **A cancelled / terminal run can never resume.** `resumeRun` guards on `status === 'waiting'` (mirroring `checkWaitUntil`): any other status drops the stale wait lock and returns without resuming. Cancellation (operator `cancelRun` or `restart`-mode `cancelActiveRuns`) deletes the affected runs' wait locks and run-state in the same operation, so a later trigger / delay-expiry / racing queue job can't wake a cancelled run.
+- **A canceled / terminal run can never resume.** `resumeRun` guards on `status === 'waiting'` (mirroring `checkWaitUntil`): any other status drops the stale wait lock and returns without resuming. Cancellation (operator `cancelRun` or `restart`-mode `cancelActiveRuns`) deletes the affected runs' wait locks and run-state in the same operation, so a later trigger / delay-expiry / racing queue job can't wake a canceled run.
 - **A run resuming on a different pod re-seeds its output-mask set.** The run-wide secret-masking registry is in-memory and per-process, so a pod that did not originally run a suspended automation starts with an empty mask set. Before walking or persisting, both `resumeRun` and `recoverStalledRun` re-resolve the automation's declared secret refs (the `secretEnv` mappings and `connectionId` references in its action configs) through the run's wrapped `getService` (which auto-registers each resolved value), so the resuming pod re-populates the same least-privilege, by-value mask set. Without this, a carried-over scope value / artifact / error persisted on the new pod could leak a credential resolved on the original pod.
 
 ## Extension points

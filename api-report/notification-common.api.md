@@ -397,7 +397,7 @@ const NotificationActionSchema: z.ZodObject<{ label: z.ZodString; url: z.ZodStri
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47693 sha1=873c3aa1aa72]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47790 sha1=6284adb14ef8]
 ```
 
 ### NotificationContract
@@ -552,7 +552,7 @@ const TeamChannelScheduleSchema: z.ZodObject<{ mode: z.ZodEnum<{ hourly: "hourly
 
 ### TeamChannelSchema
 ```ts
-const TeamChannelSchema: z.ZodObject<{ id: z.ZodString; teamId: z.ZodString; strategyQualifiedId: z.ZodString; strategyDisplayName: z.ZodString; name: z.ZodString; destination: z.ZodString; enabled: z.ZodBoolean; verified: z.ZodBoolean; verifiedAt: z.ZodOptional<z.ZodDate>; lastDeliveredAt: z.ZodOptional<z.ZodDate>; lastError: z.ZodOptional<z.ZodString>; createdAt: z.ZodDate; strategyAvailable: z.ZodBoolean; schedule: z.ZodObject<{ mode: z.ZodEnum<{ hourly: "hourly"; daily: "daily"; instant: "instant"; }>; dailyAt: z.ZodString; quietHours: z.ZodObject<{ enabled: z.ZodBoolean; timeZone: z.ZodString; start: z.ZodString; end: z.ZodString; criticalBypass: z.ZodBoolean; }, z.core.$strip>; }, z.core.$strip>; pendingCount: z.ZodNumber; address: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
+const TeamChannelSchema: z.ZodObject<{ id: z.ZodString; teamId: z.ZodString; strategyQualifiedId: z.ZodString; strategyDisplayName: z.ZodString; name: z.ZodString; destination: z.ZodString; enabled: z.ZodBoolean; verified: z.ZodBoolean; verifiedAt: z.ZodOptional<z.ZodDate>; lastDeliveredAt: z.ZodOptional<z.ZodDate>; lastError: z.ZodOptional<z.ZodString>; createdAt: z.ZodDate; strategyAvailable: z.ZodBoolean; schedule: z.ZodObject<{ mode: z.ZodEnum<{ hourly: "hourly"; daily: "daily"; instant: "instant"; }>; dailyAt: z.ZodString; quietHours: z.ZodObject<{ enabled: z.ZodBoolean; timeZone: z.ZodString; start: z.ZodString; end: z.ZodString; criticalBypass: z.ZodBoolean; }, z.core.$strip>; }, z.core.$strip>; pendingCount: z.ZodNumber; address: z.ZodRecord<z.ZodString, z.ZodUnknown>; storedAddressSecretFields: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
 ### TeamChannelStrategy
@@ -697,7 +697,7 @@ const notificationCapabilities: Record<"manage" | "send", CapabilityDefinition>
 
 ### notificationContract
 ```ts
-const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47680 sha1=9d1d3a4bafed]
+const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47777 sha1=8442eda7a358]
 ```
 
 ### notificationRoutes
@@ -707,7 +707,7 @@ const notificationRoutes: PluginRoutes<{ readonly home: RouteDefinition<never>; 
 
 ### notificationRoutingSettingsPage
 ```ts
-const notificationRoutingSettingsPage: { readonly pluginId: string; readonly id: "notification-routing"; readonly group: "organization"; readonly label: "Notification routing"; readonly description: "Delivery channels for everyone, how long notifications are kept, and delivery attempts."; readonly icon: "Send"; readonly routes: { readonly page: "routing"; readonly section: "routingSection"; }; rea ...[len=5215 sha1=cf7d7494e9fe]
+const notificationRoutingSettingsPage: { readonly pluginId: string; readonly id: "notification-routing"; readonly group: "organization"; readonly label: "Notification routing"; readonly description: "Delivery channels for everyone, how long notifications are kept, and delivery attempts."; readonly icon: "Send"; readonly routes: { readonly page: "routing"; readonly section: "routingSection"; }; rea ...[len=5256 sha1=7519afe910eb]
 ```
 
 ### notificationStrategyRegistry
@@ -787,7 +787,7 @@ function targetToRegistration<TResource>(target: NotificationTarget<TResource>):
 
 ### teamChannelProcedures
 ```ts
-const teamChannelProcedures: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; lis ...[len=10293 sha1=9dcb89125e94]
+const teamChannelProcedures: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; lis ...[len=10345 sha1=d746b0c845f0]
 ```
 
 ### toAbsoluteUrl

@@ -1145,7 +1145,8 @@ export const StatusPageBuilderPage: React.FC = () => {
                       ) : (
                         <ChevronRight className="h-4 w-4 shrink-0" />
                       )}
-                      <span className="min-w-0 truncate">
+                      {/* Wraps on a phone: a truncated heading hides which block it is. */}
+                      <span className="min-w-0 text-left [overflow-wrap:anywhere] sm:truncate">
                         {open
                           ? displayName
                           : blockSummary({

@@ -26,12 +26,12 @@ const cronJobConfigSchema = z.object({
   namespace: configString({ "x-templatable": true })
     .min(1)
     .max(63)
-    .describe("Namespace of the CronJob. Supports templating, e.g. {{ environment.namespace }}")
+    .describe("Namespace of the CronJob.")
     .meta({ title: "Namespace" }),
   name: configString({ "x-templatable": true })
     .min(1)
     .max(253)
-    .describe("Name of the CronJob. Supports templating, e.g. {{ environment.name }}")
+    .describe("Name of the CronJob.")
     .meta({ title: "Name" }),
 });
 

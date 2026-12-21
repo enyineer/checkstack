@@ -52,7 +52,7 @@ export const imapConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "IMAP server hostname. Supports templating, e.g. {{ environment.host }}",
+      "IMAP server hostname.",
     ),
   port: configNumber({ "x-destination": true })
     .int()

@@ -1,7 +1,6 @@
 import {
   configSaveErrors,
   prepareConfigSubmit,
-  listSecretFieldKeys,
   type FieldErrorMap,
   type JsonSchema,
   type PluginIcon,
@@ -34,6 +33,8 @@ export interface DeliveryStrategy {
   enabled: boolean;
   /** The saved settings, secrets removed. Undefined until something is saved. */
   config?: Record<string, unknown>;
+  /** The secret settings that hold a stored value (a blank input keeps only these). */
+  storedSecretFields: string[];
   /** Current layout config values */
   layoutConfig?: Record<string, unknown>;
   /** Markdown instructions for admins (setup guides, etc.) */
@@ -167,17 +168,17 @@ export const CHANNEL_LAYOUT_SECTION = "layout";
 export const CHANNEL_PEOPLE_SECTION = "people";
 
 /**
- * Secret settings whose stored value a blank input keeps. Nothing is kept
- * while nothing is saved yet (a required secret must then be typed).
+ * Secret settings whose stored value a blank input keeps: only those the
+ * server says are really stored. An optional secret that was never saved is not
+ * kept (it reads as empty, not "stored"), and nothing is kept while nothing is
+ * saved yet (a required secret must then be typed).
  */
 export function channelKeptSecrets({
   strategy,
 }: {
-  strategy: DeliveryStrategy;
+  strategy: Pick<DeliveryStrategy, "storedSecretFields">;
 }): string[] {
-  return strategy.config === undefined
-    ? []
-    : listSecretFieldKeys(strategy.configSchema as JsonSchema);
+  return [...strategy.storedSecretFields];
 }
 
 /** A blank input and a missing key mean the same. */

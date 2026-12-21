@@ -29,6 +29,7 @@ export * from "./request-timeout";
 export * from "./config-limits";
 export * from "./config-audit";
 export * from "./zod-config";
+export * from "./stored-secrets";
 export * from "./render-templatable-config";
 export * from "./config-service";
 export { toJsonSchema, toInputJsonSchema } from "@checkstack/common";

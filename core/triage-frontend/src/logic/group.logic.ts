@@ -168,7 +168,7 @@ type TaskWords = Pick<TriageTask, "kindLabel" | "actionLabel">;
  * reads as a way to fix the thing, not a dead box (UX critic M11). Pure.
  */
 export function taskActionText({ task }: { task: Pick<TaskWords, "actionLabel"> }): string {
-  return task.actionLabel ?? "Open";
+  return task.actionLabel ?? "View";
 }
 
 /**

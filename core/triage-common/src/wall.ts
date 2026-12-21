@@ -36,6 +36,8 @@ export const WallTileSchema = z.object({
   viaName: z.string().nullable(),
   /** Next maintenance start within a day (ISO), when known. */
   nextMaintenanceAt: z.string().nullable(),
+  /** End of the maintenance window in progress now (ISO), when known: "In maintenance (1h left)". */
+  maintenanceEndsAt: z.string().nullable().optional(),
   /** Exactly `window.buckets` statuses, oldest first; `null` = no data. */
   heartbeat: z.array(statusKindSchema.nullable()),
 });

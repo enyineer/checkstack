@@ -77,6 +77,12 @@ export function sloDashboardStatus({
   }
 }
 
+/** The tier word in a table: a breached objective reads "Breached" (it is over, not "in progress"). */
+export function sloFrameStatusWord({ status }: { status: SloItem["status"] }): string {
+  const tier = classifySloStatus(status);
+  return tier === "breaching" ? "Breached" : SLO_TIER_WORD[tier];
+}
+
 export const SLO_STATUS_COLUMNS: TableColumn[] = [
   { key: "objective", label: "Objective", type: "string" },
   // An SLO is met or breached, never "down": the tier word, not the health enum.
@@ -89,7 +95,8 @@ export const SLO_STATUS_COLUMNS: TableColumn[] = [
     type: "number",
     unit: "percent",
   },
-  { key: "burnRate", label: "Burn rate", type: "number", unit: "x" },
+  // 1x spends the budget exactly over the window; above 1x it runs out early.
+  { key: "burnRate", label: "Burn rate (1x = on pace)", type: "number", unit: "x" },
 ];
 
 export function buildSloStatusFrame({ items }: { items: SloItem[] }): TableFrame {
@@ -98,7 +105,7 @@ export function buildSloStatusFrame({ items }: { items: SloItem[] }): TableFrame
     columns: SLO_STATUS_COLUMNS,
     rows: items.map((item) => ({
       objective: objectiveLabel(item.objective),
-      status: SLO_TIER_WORD[classifySloStatus(item.status)],
+      status: sloFrameStatusWord({ status: item.status }),
       availability: item.status.currentAvailability,
       target: item.objective.target,
       budgetRemaining: item.status.errorBudgetRemainingPercent,

@@ -78,6 +78,11 @@ export const ProviderConnectionRedactedSchema = z.object({
   name: z.string(),
   /** Redacted config (secret fields removed) */
   configPreview: z.record(z.string(), z.unknown()),
+  /**
+   * The secret fields that hold a stored value. An edit form shows "stored"
+   * only for these; an optional secret that was never saved reads as empty.
+   */
+  storedSecretFields: z.array(z.string()),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });

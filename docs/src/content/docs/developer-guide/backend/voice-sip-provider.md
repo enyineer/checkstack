@@ -3,7 +3,7 @@ title: "Direct SIP voice provider"
 description: "How the voice-sip-backend plugin dials over a SIP trunk, plays TTS over RTP, decodes RFC 4733 DTMF, and reports CallEvents to the voice platform."
 ---
 
-`plugins/voice-sip-backend` is a voice provider that implements SIP and RTP itself: Checkstack dials a trunk, plays what the voice platform's TTS engine produces, and recognises keypad presses. It depends only on `@checkstack/backend-api`, `@checkstack/common` and `@checkstack/voice-backend-api`, and registers itself through `voiceProviderExtensionPoint`. For the operator view see [Configure a SIP trunk](/checkstack/user-guide/guides/configure-a-sip-trunk/).
+`plugins/voice-sip-backend` is a voice provider that implements SIP and RTP itself: Checkstack dials a trunk, plays what the voice platform's TTS engine produces, and recognizes keypad presses. It depends only on `@checkstack/backend-api`, `@checkstack/common` and `@checkstack/voice-backend-api`, and registers itself through `voiceProviderExtensionPoint`. For the operator view see [Configure a SIP trunk](/checkstack/user-guide/guides/configure-a-sip-trunk/).
 
 ## Why an own implementation
 

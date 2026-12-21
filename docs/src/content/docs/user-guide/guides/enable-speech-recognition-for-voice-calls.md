@@ -3,7 +3,7 @@ title: "Enable speech recognition for voice calls"
 description: "Download the speech model once so voice calls understand spoken answers, and check what the assistant in calls needs."
 ---
 
-Voice calls can listen to a spoken answer ("yes, I'm on it") as well as key presses. Checkstack recognises speech **on your own server** with whisper.cpp, a small program that runs next to Checkstack. The program ships in the Checkstack image. This page is the whisper.cpp card of the [speech provider library](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/), where you can also choose other engines. The speech **model** (150 or 490 MB, your choice) does not, so you install it once from the whisper.cpp card. Nothing is sent to a cloud speech service.
+Voice calls can listen to a spoken answer ("yes, I'm on it") as well as key presses. Checkstack recognizes speech **on your own server** with whisper.cpp, a small program that runs next to Checkstack. The program ships in the Checkstack image. This page is the whisper.cpp card of the [speech provider library](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/), where you can also choose other engines. The speech **model** (150 or 490 MB, your choice) does not, so you install it once from the whisper.cpp card. Nothing is sent to a cloud speech service.
 
 Until you enable it, nothing breaks: **Listen** nodes in your call flows fall back to key presses, exactly like **Ask for a key**.
 

@@ -54,7 +54,7 @@ own. Incidents are the separate, human-driven record described below.
 - An **Incident** is a manual record of a real-world disruption. Operators open it, attach the affected Systems, post updates as they investigate, and resolve it. **Checkstack does not auto-open incidents from failing checks.**
 - A **Notification** is the delivery channel. In-app notifications appear in the bell icon for users who follow the affected thing (see [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following)); external notifications go to Slack, email, and so on via plugins.
 
-Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) next to see how the catalog is organised, then [Health checks](/checkstack/user-guide/concepts/health-checks/) to learn how probes are configured.
+Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) next to see how the catalog is organized, then [Health checks](/checkstack/user-guide/concepts/health-checks/) to learn how probes are configured.
 
 ## Plugins, in one paragraph
 

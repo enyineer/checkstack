@@ -27,7 +27,11 @@ import {
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
-import { TeamAccessEditor, TeamOwnershipPicker } from "@checkstack/auth-frontend";
+import {
+  AccessRequestHint,
+  TeamAccessEditor,
+  TeamOwnershipPicker,
+} from "@checkstack/auth-frontend";
 import { GitOpsLockBanner, useProvenanceLock } from "@checkstack/gitops-frontend";
 import {
   CATALOG_CLONE_FROM_PARAM,
@@ -120,7 +124,17 @@ export const EnvironmentEditorPage: React.FC = () => {
   if (sourceRead.state === "denied") {
     return (
       <PageLayout title={title}>
-        <AccessDenied message="You do not have access to this environment." />
+        <AccessDenied
+          message="You do not have access to this environment."
+          hint={
+            sourceId ? (
+              <AccessRequestHint
+                resourceType={catalogResourceTypes.environment}
+                resourceId={sourceId}
+              />
+            ) : undefined
+          }
+        />
       </PageLayout>
     );
   }

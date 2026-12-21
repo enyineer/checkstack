@@ -297,6 +297,7 @@
       "secret": "function",
       "serializeTDigest": "function",
       "signOAuthState": "function",
+      "storedSecretFieldsOf": "function",
       "tdigestStateFromValues": "function",
       "toInputJsonSchema": "function",
       "toJsonSchema": "function",

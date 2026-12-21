@@ -127,6 +127,9 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
                   setOwnerTeamError(null);
                 }}
                 allowGlobal={allowGlobal}
+                // Same name as the editor an existing group shows
+                // ("Who can change this"); more teams can be added after saving.
+                label="Who can change this"
                 error={ownerTeamError}
               />
             )}

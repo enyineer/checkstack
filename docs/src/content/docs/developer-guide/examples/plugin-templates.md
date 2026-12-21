@@ -151,7 +151,7 @@ export default tseslint.config(
 
 The root `package.json` lists `@checkstack/eslint-plugin` as a dev dependency. The
 preset turns `checkstack/porcelain-visual-rules` on as an error (gradients,
-shadows, blur, raw palette colours, `rounded-full` outside avatars, status
+shadows, blur, raw palette colors, `rounded-full` outside avatars, status
 stripes, unguarded infinite animations); each message names the token to use
 instead.
 

@@ -37,7 +37,7 @@ const pingConfigSchema = z.object({
     .min(1)
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "Hostname or IP address to ping. Supports templating, e.g. {{ environment.host }}",
+      "Hostname or IP address to ping.",
     ),
   count: z
     .number()

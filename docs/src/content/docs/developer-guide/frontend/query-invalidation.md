@@ -123,7 +123,7 @@ The alternative - calling
 `queryClient.removeQueries({ queryKey: ... })` inside the mutation's
 `onSuccess` - works but couples the mutator to the loader's query key
 and has to be repeated for every editor that reads the same data. The
-`gcTime: 0` approach localises the contract to the editor itself.
+`gcTime: 0` approach localizes the contract to the editor itself.
 
 ## Pillar 4 - Realtime signals: scope to a resource when a signal is high-frequency
 
@@ -221,7 +221,7 @@ Resource scoping applies only to the signal's OWNING plugin.
 
 ## One request per read on a page load
 
-A plugin client's `useGatedQuery` sends each read once per page load. Its query function does not take TanStack's abort signal, so a read that is in flight when its component remounts (the app remounts once when the auth plugin replaces the access placeholder, and StrictMode mounts twice in development) finishes into the cache instead of being cancelled and sent again. For a read that is not one procedure call (several calls merged, a client-side join), use `useGatedCustomQuery` from `@checkstack/frontend-api` with a key under your plugin id rather than an effect, which runs again on every remount. `reads` is the contract procedure the query function calls, so the read stays gated:
+A plugin client's `useGatedQuery` sends each read once per page load. Its query function does not take TanStack's abort signal, so a read that is in flight when its component remounts (the app remounts once when the auth plugin replaces the access placeholder, and StrictMode mounts twice in development) finishes into the cache instead of being canceled and sent again. For a read that is not one procedure call (several calls merged, a client-side join), use `useGatedCustomQuery` from `@checkstack/frontend-api` with a key under your plugin id rather than an effect, which runs again on every remount. `reads` is the contract procedure the query function calls, so the read stays gated:
 
 ```ts
 const client = usePluginClient(AuthApi);

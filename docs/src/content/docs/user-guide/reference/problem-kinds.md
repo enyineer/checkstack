@@ -41,7 +41,7 @@ These are about Checkstack itself. Only administrators (holders of the rule) can
 
 | Kind | One problem per | Opens / closes | Recovery | Who can see it |
 | --- | --- | --- | --- | --- |
-| Automation failing (`automation.run-failing`) | Automation | Opens when a run fails, closes at the next successful run. Cancelled and skipped runs change nothing | 0 (closes at once) | Read access to the automation. Automation managers are told without a follow |
+| Automation failing (`automation.run-failing`) | Automation | Opens when a run fails, closes at the next successful run. Canceled and skipped runs change nothing | 0 (closes at once) | Read access to the automation. Automation managers are told without a follow |
 | Automation problem (`automation.problem`) | Automation, key, system and environment | Opened by an **Open problem** step, closed by a **Close problem** step | The step's `recoveryMinutes` (default 0) | Read access to the automation |
 
 See [Open problems from automations](/checkstack/user-guide/guides/open-problems-from-automations/) for the two steps.

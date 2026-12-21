@@ -255,17 +255,16 @@ export function hasSettings({
 }
 
 /**
- * The secrets a saved adapter already holds: leaving them blank keeps them. The
- * redacted read never carries a secret, so a configured adapter keeps them all.
+ * The secrets a saved adapter already holds: leaving them blank keeps them.
+ * The redacted read never carries a secret, so the server lists which ones are
+ * really stored; an optional secret never saved reads as empty, not "stored".
  */
 export function keptSecretKeys({
-  schema,
-  configured,
+  storedSecretFields,
 }: {
-  schema: Record<string, unknown>;
-  configured: boolean;
+  storedSecretFields: readonly string[];
 }): string[] {
-  return configured ? secretFieldKeys({ schema }) : [];
+  return [...storedSecretFields];
 }
 
 const blank = (item: unknown) =>

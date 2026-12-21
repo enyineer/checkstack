@@ -95,7 +95,7 @@ Every artifact row stores a `key`: what the artifact is about. The engine sets i
 
 An artifact is open while `closed_at` is null. The lookups above (earlier-run seeding and `consumes`) and `find_artifact` with `state: open` skip closed artifacts. An artifact closes in two ways:
 
-- **Its type's lifecycle.** A type that declares `closesWhen` (see [extending automations](/checkstack/developer-guide/backend/automations/extending/)) ties each artifact to one entity of the owning plugin. When that entity reaches a final state (the incident is resolved or deleted, the maintenance window completes or is cancelled), every open artifact tracking it closes. One pod handles each entity change (work-queue delivery), the close is one set-based `UPDATE`, and a boot reconcile closes artifacts whose entity finished while no pod was listening.
+- **Its type's lifecycle.** A type that declares `closesWhen` (see [extending automations](/checkstack/developer-guide/backend/automations/extending/)) ties each artifact to one entity of the owning plugin. When that entity reaches a final state (the incident is resolved or deleted, the maintenance window completes or is canceled), every open artifact tracking it closes. One pod handles each entity change (work-queue delivery), the close is one set-based `UPDATE`, and a boot reconcile closes artifacts whose entity finished while no pod was listening.
 - **A `close_artifact` step** (below).
 
 ### Artifact retention

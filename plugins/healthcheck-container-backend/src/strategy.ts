@@ -55,7 +55,7 @@ export const containerConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_URL_CHARS)
     .default("http://socket-proxy:2375")
     .describe(
-      "URL of your read-only socket-proxy (e.g. http://socket-proxy:2375) or a runtime socket path (e.g. unix:///run/user/1000/podman/podman.sock). Never point this at the raw Docker socket - see the setup guide. Supports templating, e.g. {{ environment.endpoint }}",
+      "URL of your read-only socket-proxy (e.g. http://socket-proxy:2375) or a runtime socket path (e.g. unix:///run/user/1000/podman/podman.sock). Never point this at the raw Docker socket - see the setup guide.",
     ),
   // Templatable: supports `{{ environment.container }}` so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient`.
@@ -63,7 +63,7 @@ export const containerConfigSchema = baseStrategyConfigSchema.extend({
     .min(1)
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
-      "Container name or ID to monitor. Supports templating, e.g. {{ environment.container }}",
+      "Container name or ID to monitor.",
     ),
 });
 

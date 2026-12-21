@@ -65,6 +65,7 @@ const stored: TeamChannel = {
   schedule: DEFAULT_TEAM_CHANNEL_SCHEDULE,
   pendingCount: 0,
   address: {},
+  storedAddressSecretFields: [],
 };
 
 const sent = { status: "sent", challengeId: "ch1", expiresAt: new Date(Date.now() + 600_000) } as const;

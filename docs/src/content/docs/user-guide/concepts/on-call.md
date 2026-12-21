@@ -77,7 +77,7 @@ On-call has two resource types, **schedules** and **escalation policies**, each 
 
 ## Moving from "On-Call" contact labels
 
-Earlier versions treated a system contact labelled "On-Call" as the person on call. When you upgrade, every system with such user contacts gets a schedule named "<system> on-call" with one always-on layer holding those people (all on call together), a one-level policy, and an attachment to the system. Nothing is lost: the contacts and their labels stay as they were. The migrated schedules have no owning team yet; add one in the schedule's access settings.
+Earlier versions treated a system contact labeled "On-Call" as the person on call. When you upgrade, every system with such user contacts gets a schedule named "<system> on-call" with one always-on layer holding those people (all on call together), a one-level policy, and an attachment to the system. Nothing is lost: the contacts and their labels stay as they were. The migrated schedules have no owning team yet; add one in the schedule's access settings.
 
 Contacts no longer decide who is on call. Edit the schedule instead.
 

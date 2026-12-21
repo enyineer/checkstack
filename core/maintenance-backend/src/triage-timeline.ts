@@ -36,6 +36,7 @@ export function deriveMaintenanceTimelines({
       () => ({ status: null }),
     );
     let nextMaintenanceAt: string | null = null;
+    let maintenanceEndsAt: string | null = null;
     for (const maintenance of maintenances) {
       if (maintenance.status === "cancelled") continue;
       const startMs = maintenance.startAt.getTime();
@@ -53,6 +54,14 @@ export function deriveMaintenanceTimelines({
         }
       }
       if (
+        maintenance.status === "in_progress" &&
+        startMs <= now.getTime() &&
+        endMs > now.getTime()
+      ) {
+        const iso = maintenance.endAt.toISOString();
+        if (!maintenanceEndsAt || iso < maintenanceEndsAt) maintenanceEndsAt = iso;
+      }
+      if (
         maintenance.status === "scheduled" &&
         startMs > now.getTime() &&
         startMs <= now.getTime() + MAINTENANCE_LOOKAHEAD_MS
@@ -61,7 +70,7 @@ export function deriveMaintenanceTimelines({
         if (!nextMaintenanceAt || iso < nextMaintenanceAt) nextMaintenanceAt = iso;
       }
     }
-    out[systemId] = { buckets, nextMaintenanceAt };
+    out[systemId] = { buckets, nextMaintenanceAt, maintenanceEndsAt };
   }
   return out;
 }

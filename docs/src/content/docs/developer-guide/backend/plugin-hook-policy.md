@@ -24,7 +24,7 @@ per hook based on whether the failure is structural or operational.
 
 `pluginInitialized` fires immediately after a plugin's Phase 2 `init()`
 resolves, so downstream consumers can wire themselves against the
-freshly initialised plugin (register routes against its router,
+freshly initialized plugin (register routes against its router,
 materialise its service references, etc.).
 
 A throwing subscriber here means a downstream never got the chance to

@@ -3,7 +3,7 @@ title: Systems and groups
 description: Systems are the catalog units you monitor. Groups bundle them by team or domain, and dependencies model upstream/downstream impact.
 ---
 
-Systems are the backbone of Checkstack (the catalog). Everything else (health checks, incidents, maintenances, notifications) attaches to a System. This page explains what a System is, how Groups organise them, and how Dependencies model real-world impact between Systems.
+Systems are the backbone of Checkstack (the catalog). Everything else (health checks, incidents, maintenances, notifications) attaches to a System. This page explains what a System is, how Groups organize them, and how Dependencies model real-world impact between Systems.
 
 ## Systems
 
@@ -47,7 +47,7 @@ Everything on the page respects your access: a source you may not read is shown 
 
 ### What a System is not
 
-A System is not the same as a host, an environment, or a Kubernetes pod. It is the *logical* thing you care about. The health check is what decides "this URL on this host is the way I observe it". Where a System runs - production, staging, a region - is modelled with [Environments](/checkstack/user-guide/concepts/environments/), which attach to one System many-to-many so a single check fans out across all of them.
+A System is not the same as a host, an environment, or a Kubernetes pod. It is the *logical* thing you care about. The health check is what decides "this URL on this host is the way I observe it". Where a System runs - production, staging, a region - is modeled with [Environments](/checkstack/user-guide/concepts/environments/), which attach to one System many-to-many so a single check fans out across all of them.
 
 ## Groups
 
@@ -90,7 +90,7 @@ Payment API  ---------->  Payment DB
 
 ### Scoping a dependency (check / environment matrix)
 
-By default a dependency watches the upstream system's overall health: any failing check, in any environment, drives the impact at the edge's impact type. That is the behaviour when you configure nothing.
+By default a dependency watches the upstream system's overall health: any failing check, in any environment, drives the impact at the edge's impact type. That is the behavior when you configure nothing.
 
 For finer control you can add **scope cells** - a small matrix that narrows the dependency to specific slices of the upstream, each with its own severity. Each cell pins:
 
@@ -111,16 +111,16 @@ A dependency can also be marked **transitive** to let it cascade further down th
 > [!IMPORTANT]
 > Dependencies do not auto-open incidents. They affect derived health state and which alerts get suppressed in cascades, nothing more. See [Incidents](/checkstack/user-guide/concepts/incidents/) for the human workflow.
 
-The dependency map lives under **Systems > Dependency map** (`/systems/map`). Node positions are saved per user, so your layout follows you across devices. Each edge line is colored end-to-end by its impact type - muted grey for informational, the degraded status colour for degraded, the down status colour for critical - matching the legend, so you can read an edge's impact from any point along the line and not just its arrowhead. Selecting an edge turns the whole line the link blue.
+The dependency map lives under **Systems > Dependency map** (`/systems/map`). Node positions are saved per user, so your layout follows you across devices. Each edge line is colored end-to-end by its impact type - muted gray for informational, the degraded status color for degraded, the down status color for critical - matching the legend, so you can read an edge's impact from any point along the line and not just its arrowhead. Selecting an edge turns the whole line the link blue.
 
-The map arranges any box you have not placed yourself with an automatic layered layout: upstream systems sit to the right of the systems that depend on them, columns are ordered to minimise crossing edges, and systems with no dependencies are laid out in a compact grid to the side. Boxes you have already positioned never move - new systems drop into the free space below your saved layout. The toolbar sits above the map: **Refresh**, **Fit** (fits the map to the view but never zooms out past half size, so boxes stay readable; pan for the rest), and the two layout controls below. Your layout saves on its own a moment after you move a box; the toolbar shows the save status instead of a save button. On a phone the legend starts collapsed and the minimap is hidden. The layout controls:
+The map arranges any box you have not placed yourself with an automatic layered layout: upstream systems sit to the right of the systems that depend on them, columns are ordered to minimize crossing edges, and systems with no dependencies are laid out in a compact grid to the side. Boxes you have already positioned never move - new systems drop into the free space below your saved layout. The toolbar sits above the map: **Refresh**, **Fit** (fits the map to the view but never zooms out past half size, so boxes stay readable; pan for the rest), and the two layout controls below. Your layout saves on its own a moment after you move a box; the toolbar shows the save status instead of a save button. On a phone the legend starts collapsed and the minimap is hidden. The layout controls:
 
 - **Center on box** - select a system, then rebuild the layout around it, with everything it depends on fanning out to one side and everything that depends on it to the other. Useful when you only care about one central system.
 - **Reset layout** - re-arrange every box with the automatic layered layout, discarding your saved positions.
 
 ### The dependencies tab on a system
 
-Each system page has a **Dependencies** tab listing what the system depends on (upstream) and what depends on it (downstream). Every neighbour links to its own system page and carries a live health dot and the edge's impact severity, so you can trace impact without opening the full map. The panel and the dependency map are one capability, **View dependencies**: anyone who holds it sees both, and it can be given to guests through the Anonymous role (guests only see edges between systems that are not team-private). Editing edges needs **Edit dependencies** or manage access to the source system through a team grant. If you can manage the system, the tab shows the dependency editor instead, so you add and remove edges in place. The right rail repeats the upstream list under **Depends on**.
+Each system page has a **Dependencies** tab listing what the system depends on (upstream) and what depends on it (downstream). Every neighbor links to its own system page and carries a live health dot and the edge's impact severity, so you can trace impact without opening the full map. The panel and the dependency map are one capability, **View dependencies**: anyone who holds it sees both, and it can be given to guests through the Anonymous role (guests only see edges between systems that are not team-private). Editing edges needs **Edit dependencies** or manage access to the source system through a team grant. If you can manage the system, the tab shows the dependency editor instead, so you add and remove edges in place. The right rail repeats the upstream list under **Depends on**.
 
 > [!NOTE]
 > The full dependency map is gated by its own access rule and is only available to signed-in users (granted to them by default via their role). It cannot be granted to anonymous visitors: the map exposes the entire system topology, so its access rule is not usable by the anonymous role. Per-system dependency *warnings* (the badges and dashboard signals) stay public, so anonymous visitors still see when a system is affected by an upstream problem - they just do not get the full topology view.

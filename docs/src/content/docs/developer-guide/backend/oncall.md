@@ -144,7 +144,7 @@ The "You are on call for X" task on Home comes from `createOnCallTaskSource`, re
 
 ## Migration
 
-The first migration turns system contacts labelled "on call" into native schedules, one-level policies and system attachments (see [On-call](/checkstack/user-guide/concepts/on-call/)). Ids are derived from the system id, so a re-run converges. The source contacts are not touched. The migration reads the `plugin_catalog` schema and guards on `to_regclass`, so a fresh install is a no-op; oncall declares a catalog client, which orders its chain after catalog's. `oncall-migration.it.test.ts` runs it against the real catalog migrations on a populated database.
+The first migration turns system contacts labeled "on call" into native schedules, one-level policies and system attachments (see [On-call](/checkstack/user-guide/concepts/on-call/)). Ids are derived from the system id, so a re-run converges. The source contacts are not touched. The migration reads the `plugin_catalog` schema and guards on `to_regclass`, so a fresh install is a no-op; oncall declares a catalog client, which orders its chain after catalog's. `oncall-migration.it.test.ts` runs it against the real catalog migrations on a populated database.
 
 ## Paging
 

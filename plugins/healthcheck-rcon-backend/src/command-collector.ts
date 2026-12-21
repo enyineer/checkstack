@@ -38,7 +38,7 @@ const commandConfigSchema = z.object({
     .min(1)
     .max(MAX_COMMAND_CHARS)
     .describe(
-      "RCON command to execute. Supports templating, e.g. {{ environment.command }}",
+      "RCON command to execute.",
     ),
 });
 

@@ -192,7 +192,7 @@ In `@checkstack/healthcheck-frontend`, `useCollectorCustomView({ result, viewerK
 
 ## Pictures
 
-A binary body section with an `image/png`, `image/jpeg`, `image/webp` or `image/gif` content type (the bytes as base64 in `text`) is a picture. The viewer groups consecutive pictures into ONE tab named "Screenshots", with a labelled thumbnail per picture and a lightbox (Previous, Next and the arrow keys) instead of a hex dump per picture. The caption is the part of the section label after its last ` · `, so label each image section `<field> · <what it shows>`. Thumbnails have a fixed height and load lazily, so a dozen screenshots never stretch the page. A collector gets this by marking a result field `x-capture-images` (the browser check's per-step screenshots do); it needs no custom viewer.
+A binary body section with an `image/png`, `image/jpeg`, `image/webp` or `image/gif` content type (the bytes as base64 in `text`) is a picture. The viewer groups consecutive pictures into ONE tab named "Screenshots", with a labeled thumbnail per picture and a lightbox (Previous, Next and the arrow keys) instead of a hex dump per picture. The caption is the part of the section label after its last ` · `, so label each image section `<field> · <what it shows>`. Thumbnails have a fixed height and load lazily, so a dozen screenshots never stretch the page. A collector gets this by marking a result field `x-capture-images` (the browser check's per-step screenshots do); it needs no custom viewer.
 
 ```ts
 const screenshots = healthResultString({

@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { Plus } from "lucide-react";
 import {
   readyData,
   useGlobalScopeOptional,
@@ -279,7 +280,10 @@ const SystemsBrowse: React.FC<{
           actions={
             showCreate ? (
               <Button asChild>
-                <Link to={catalogCreateSystemHref()}>Add system</Link>
+                <Link to={catalogCreateSystemHref()}>
+                  <Plus className="size-4" aria-hidden />
+                  Add system
+                </Link>
               </Button>
             ) : undefined
           }
@@ -418,7 +422,10 @@ const SystemsPageContent: React.FC = () => {
   // Hidden while the empty catalog's own "Add system" is on screen.
   const createAction = showCreate ? (
     <Button asChild>
-      <Link to={catalogCreateSystemHref()}>Add system</Link>
+      <Link to={catalogCreateSystemHref()}>
+        <Plus className="size-4" aria-hidden />
+        Add system
+      </Link>
     </Button>
   ) : undefined;
 

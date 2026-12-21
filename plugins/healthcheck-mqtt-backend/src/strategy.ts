@@ -51,7 +51,7 @@ export const mqttConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "MQTT server hostname. Supports templating, e.g. {{ environment.host }}",
+      "MQTT server hostname.",
     ),
   port: configNumber({ "x-destination": true })
     .int()

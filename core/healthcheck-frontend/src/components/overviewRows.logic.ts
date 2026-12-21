@@ -409,3 +409,29 @@ export function buildOverviewRows({
 
   return rows;
 }
+
+/** The rows of one check: a header (the check) plus its per-environment rows. */
+export interface OverviewRowGroup {
+  configurationId: string;
+  name: string;
+  rows: HealthCheckOverviewItem[];
+}
+
+/**
+ * PURE: group rows by check (first appearance order). The Checks tab lists
+ * one group per check, with a row per environment inside, so its count
+ * ("Checks 2") matches what is listed.
+ */
+export function groupOverviewRows({
+  rows,
+}: {
+  rows: readonly HealthCheckOverviewItem[];
+}): OverviewRowGroup[] {
+  const groups = new Map<string, OverviewRowGroup>();
+  for (const row of rows) {
+    const group = groups.get(row.configurationId);
+    if (group) group.rows.push(row);
+    else groups.set(row.configurationId, { configurationId: row.configurationId, name: row.name, rows: [row] });
+  }
+  return [...groups.values()];
+}

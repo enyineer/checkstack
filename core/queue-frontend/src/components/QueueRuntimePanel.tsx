@@ -259,7 +259,7 @@ const JobsTableBody = ({
           >
             <div>
               <div className="flex items-start justify-between gap-2">
-                <span className="min-w-0 truncate font-medium">
+                <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
                   {humanizeQueueName({ name: job.name })}
                 </span>
                 <div className="flex shrink-0 items-center gap-2">

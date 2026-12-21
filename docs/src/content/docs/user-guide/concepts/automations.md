@@ -3,7 +3,7 @@ title: Automations
 description: How automations work - triggers, the data a run sees, how steps reference each other, and how to build, test, and debug one - with worked examples.
 ---
 
-An automation wires a trigger to an ordered set of actions, so Checkstack does not just tell you something happened, it reacts. "When a system stays degraded for ten minutes, open an incident, and resolve it when the system recovers" is one automation. "Mirror every Jira ticket labelled `checkstack` as an incident" is another. This page explains how automations work, using examples throughout. To build one click by click, follow [Build your first automation](/checkstack/user-guide/guides/build-your-first-automation/).
+An automation wires a trigger to an ordered set of actions, so Checkstack does not just tell you something happened, it reacts. "When a system stays degraded for ten minutes, open an incident, and resolve it when the system recovers" is one automation. "Mirror every Jira ticket labeled `checkstack` as an incident" is another. This page explains how automations work, using examples throughout. To build one click by click, follow [Build your first automation](/checkstack/user-guide/guides/build-your-first-automation/).
 
 ## A first example
 
@@ -136,7 +136,7 @@ Separately from the context, a run has a **subject**: the set of systems it is a
 
 ### Continue work across runs
 
-Each artifact also gets a **key**: what it is about. By default it is the run's system when the run is about exactly one system, otherwise the run's context, otherwise none. An artifact is **open** until it is closed. Incident artifacts close on their own when the incident is resolved or deleted, and maintenance window artifacts when the window ends or is cancelled. Other artifacts stay open until a **Close artifact** step closes them.
+Each artifact also gets a **key**: what it is about. By default it is the run's system when the run is about exactly one system, otherwise the run's context, otherwise none. An artifact is **open** until it is closed. Incident artifacts close on their own when the incident is resolved or deleted, and maintenance window artifacts when the window ends or is canceled. Other artifacts stay open until a **Close artifact** step closes them.
 
 To continue work an earlier run started, add a **Find artifact** step (`find_artifact`). It looks up the newest artifact of a type and binds it as `artifacts.<step id>.<name>`, exactly like a step that produced it:
 
@@ -334,7 +334,7 @@ Steps with a dry run: Log message, Notify user, AI analysis (the model is not ca
 - **Run now** on a saved automation opens a dialog: choose which trigger to simulate and edit the event payload. It is pre-filled from that trigger's most recent run (a real example), or with the trigger's fields if it has never fired. You can also test by causing the real event, for example a test ticket in Jira.
 - The **Playground** tab of the Automations page evaluates a template or condition against sample JSON, so you can try `{{ }}` templates and filters without running anything.
 
-**Debug.** The **Automations** list shows each automation's **Last run** (status and when), so a failing one stands out. **Runs** on an automation lists its runs, each labelled with its trigger and what it was about (*Jira issue lifecycle · OPS-42 · closed*). The **Runs** tab of the Automations page (`/automations/runs`) lists every automation's runs in one place, filterable by outcome, so you can find all failed runs at once. It needs the global automation read permission; team members use each automation's own **Runs**. A run's page shows:
+**Debug.** The **Automations** list shows each automation's **Last run** (status and when), so a failing one stands out. **Runs** on an automation lists its runs, each labeled with its trigger and what it was about (*Jira issue lifecycle · OPS-42 · closed*). The **Runs** tab of the Automations page (`/automations/runs`) lists every automation's runs in one place, filterable by outcome, so you can find all failed runs at once. It needs the global automation read permission; team members use each automation's own **Runs**. A run's page shows:
 
 - a **What happened** panel: the run in plain words, with the trigger that fired, whether its filter matched (with the actual values), which condition stopped the run (part by part for structured conditions), and for each failed step the reason and a suggested fix. **Explain with the assistant** opens the assistant with the run as context, and **Check this event** re-checks the run's event against the automation's triggers,
 - the trigger payload it started with,

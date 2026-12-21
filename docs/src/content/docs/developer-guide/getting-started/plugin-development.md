@@ -141,7 +141,7 @@ so `bun run lint` flags Tailwind classes that break the Porcelain look. See
 
 `create-checkstack-plugin`, `@checkstack/dev-server`, and `@checkstack/scripts`
 are published to npm and run through Bun's cache. Understanding how that cache
-behaves saves you from a confusing "I published a fix but the old behaviour is
+behaves saves you from a confusing "I published a fix but the old behavior is
 still running" loop.
 
 - **Resolving the latest version.** A bare `bunx create-checkstack-plugin`
@@ -287,7 +287,7 @@ runs.
 
 To keep a frontend plugin in line with the Checkstack visual language, add
 the published style rules to your `eslint.config.js`. They flag gradients,
-resting shadows, blurs, raw palette colours and the other effects the app does
+resting shadows, blurs, raw palette colors and the other effects the app does
 not use, and name the design token to use instead (see
 [UI guards](/checkstack/developer-guide/frontend/ui-guards/)):
 

@@ -23,6 +23,7 @@ const tile = (over: Partial<WallTile>): WallTile => ({
   viaName: null,
   incidentReference: null,
   nextMaintenanceAt: null,
+  maintenanceEndsAt: null,
   heartbeat: [],
   ...over,
 });
@@ -72,6 +73,19 @@ describe("tileStateLine", () => {
         now: NOW,
       }),
     ).toBe("Degraded 5m · 3 problems");
+  });
+
+  it("says a running maintenance is running and how long is left", () => {
+    expect(
+      tileStateLine({
+        tile: tile({
+          status: "maintenance",
+          since: "2026-12-08T11:00:00Z",
+          maintenanceEndsAt: "2026-12-08T13:00:00Z",
+        }),
+        now: NOW,
+      }),
+    ).toBe("In maintenance (1h left)");
   });
 
   it("announces upcoming maintenance and plain states", () => {

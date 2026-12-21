@@ -165,7 +165,7 @@ const walkConfigSchema = z.object({
     .min(1)
     .max(MAX_PATH_CHARS)
     .describe(
-      "Root of the subtree to walk, e.g. 1.3.6.1.2.1.2.2.1.8 (ifOperStatus). Supports templating, e.g. {{ environment.oid }}",
+      "Root of the subtree to walk, e.g. 1.3.6.1.2.1.2.2.1.8 (ifOperStatus).",
     )
     .meta({ title: "Subtree OID" }),
   maxEntries: z

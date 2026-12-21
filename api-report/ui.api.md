@@ -17,7 +17,7 @@ const APP_TITLE: "Checkstack"
 
 ### AccessDenied
 ```ts
-const AccessDenied: React.FC<{ message?: string; hint?: string; titleAs?: CardTitleProps["as"]; actions?: React.ReactNode; className?: string; }>
+const AccessDenied: React.FC<{ message?: string; hint?: React.ReactNode; titleAs?: CardTitleProps["as"]; actions?: React.ReactNode; className?: string; }>
 ```
 
 ### Accordion

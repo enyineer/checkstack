@@ -13,7 +13,7 @@ You land on [Home](/checkstack/user-guide/concepts/home/), which lists what need
 
 ## 2. Create a system
 
-A system is the unit of organisation in Checkstack: it groups one or more health checks, tracks an overall health status, and is the thing notifications and incidents reference. Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) for the full mental model.
+A system is the unit of organization in Checkstack: it groups one or more health checks, tracks an overall health status, and is the thing notifications and incidents reference. Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) for the full mental model.
 
 1. Open **Systems** in the sidebar (`/systems`).
 2. Click **Add system** in the page header (or **Add your first system** on an empty install). The **New system** page opens.

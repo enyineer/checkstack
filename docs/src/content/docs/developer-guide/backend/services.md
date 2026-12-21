@@ -66,7 +66,7 @@ const data = await response.json();
 
 ### 3. `hostServices.contractRegistry` - Live plugin contract map
 
-**Use for:** platform plugins that derive behaviour from every plugin's contract (for example `ai-backend` projecting procedures into AI tools) without importing any plugin's `*-common` package. It is a [host service](#host-services), not part of `coreServices`.
+**Use for:** platform plugins that derive behavior from every plugin's contract (for example `ai-backend` projecting procedures into AI tools) without importing any plugin's `*-common` package. It is a [host service](#host-services), not part of `coreServices`.
 
 ```typescript
 import { createBackendPlugin } from "@checkstack/backend-api";

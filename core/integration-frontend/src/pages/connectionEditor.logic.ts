@@ -156,3 +156,18 @@ export function connectionTestPlan({
   if (!keepsStoredSecret && configDirty) return { kind: "draft" };
   return { kind: "saved", stale: configDirty };
 }
+
+/**
+ * The secrets a blank input keeps on an edit: only those the connection lists
+ * as stored. An optional secret never saved stays empty (not "stored"); a new
+ * connection keeps nothing.
+ */
+export function connectionKeptSecrets({
+  mode,
+  connection,
+}: {
+  mode: "create" | "edit";
+  connection: { storedSecretFields: readonly string[] } | undefined;
+}): string[] {
+  return mode === "edit" ? [...(connection?.storedSecretFields ?? [])] : [];
+}

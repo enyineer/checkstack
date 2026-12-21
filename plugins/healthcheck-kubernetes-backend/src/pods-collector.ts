@@ -31,7 +31,7 @@ const podsConfigSchema = z.object({
   namespace: configString({ "x-templatable": true })
     .max(63)
     .optional()
-    .describe("Namespace to look in. Leave empty for all namespaces. Supports templating, e.g. {{ environment.namespace }}")
+    .describe("Namespace to look in. Leave empty for all namespaces.")
     .meta({ title: "Namespace" }),
   labelSelector: configString({ "x-templatable": true })
     .max(1024)

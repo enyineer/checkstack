@@ -3,7 +3,7 @@ title: "Theming system"
 description: "Porcelain: the single token source, the Tailwind preset, fonts, density, light and dark mode, and the visual rules every Checkstack surface follows."
 ---
 
-Checkstack's look is called **Porcelain**: a calm, flat, high-contrast system built for reading operational state quickly. Every colour, radius and type size comes from one token source, is applied globally in light and dark mode, and reaches components through a shared Tailwind preset. This page covers where the tokens live, how to use them, and the visual rules a new surface has to follow.
+Checkstack's look is called **Porcelain**: a calm, flat, high-contrast system built for reading operational state quickly. Every color, radius and type size comes from one token source, is applied globally in light and dark mode, and reaches components through a shared Tailwind preset. This page covers where the tokens live, how to use them, and the visual rules a new surface has to follow.
 
 ## Architecture overview
 
@@ -26,7 +26,7 @@ bun run --filter '@checkstack/ui' generate:tokens
 
 Never hand-edit the generated region. A unit test (`porcelain.test.ts`) fails when `themes.css` drifts from the token source, and contrast tests (`porcelain.contrast.test.ts` on the palette, `themes.contrast.test.ts` on the shipped CSS variables, including every status text token and `border-strong` on `background`, `card`, `surface` and `surface-inset`) fail when a pair drops below WCAG AA: text tokens need 4.5:1 and graphic or input tokens need 3:1 on surface, ground and inset, in both themes.
 
-Literal colours that cannot read CSS variables (the boot splash in `index.html`, `public/favicon.svg`, the live favicon) import `porcelainTokens` or are pinned to it by a test.
+Literal colors that cannot read CSS variables (the boot splash in `index.html`, `public/favicon.svg`, the live favicon) import `porcelainTokens` or are pinned to it by a test.
 
 ## Token reference
 
@@ -66,11 +66,11 @@ Each status has a graphic token (glyph, tick or bar fill, 3:1) and a `-text` var
 | maintenance | `bg-status-maintenance` (or `.hatch`) | `text-status-maintenance-text` |
 | no data | `bg-status-nodata` | `text-status-nodata-text` |
 
-The legacy names (`--status-ok`, `--status-warn`, `--success`, `--warning`, `--destructive`, `--info`, `--accent`, `--muted`, `--surface-inset`, `--grid-line`) still resolve, remapped onto Porcelain values. `--primary` is ink, `--accent` is the neutral inset (not a brand colour) and `--info` is muted. New code uses the Porcelain names.
+The legacy names (`--status-ok`, `--status-warn`, `--success`, `--warning`, `--destructive`, `--info`, `--accent`, `--muted`, `--surface-inset`, `--grid-line`) still resolve, remapped onto Porcelain values. `--primary` is ink, `--accent` is the neutral inset (not a brand color) and `--info` is muted. New code uses the Porcelain names.
 
 ### Charts
 
-`--chart-1` to `--chart-10` are the categorical series colours (each at least 3:1 on surface, pairwise distinct, no violet). `chart-1` is cobalt, `chart-2` is muted ink; slots 7 to 10 are sand, rose, sky and ink. Do not reuse status colours as series colours, and assign them with `seriesStyle({ index })` from `@checkstack/ui` rather than picking slots by hand: it orders them for neighbour contrast and varies the dash past ten series.
+`--chart-1` to `--chart-10` are the categorical series colors (each at least 3:1 on surface, pairwise distinct, no violet). `chart-1` is cobalt, `chart-2` is muted ink; slots 7 to 10 are sand, rose, sky and ink. Do not reuse status colors as series colors, and assign them with `seriesStyle({ index })` from `@checkstack/ui` rather than picking slots by hand: it orders them for neighbor contrast and varies the dash past ten series.
 
 ## Typography
 
@@ -127,11 +127,11 @@ const { theme, resolvedTheme, setTheme } = useTheme();
 
 ## Foundations in Storybook
 
-The **Foundations** page in the `@checkstack/ui` Storybook shows the tokens as live swatches in both themes: surfaces, ink and text, borders, status colours, the type scale, radii, spacing and the focus ring. Check it before adding a new colour or size.
+The **Foundations** page in the `@checkstack/ui` Storybook shows the tokens as live swatches in both themes: surfaces, ink and text, borders, status colors, the type scale, radii, spacing and the focus ring. Check it before adding a new color or size.
 
 ## Accessibility checks in Storybook
 
-`bun run storybook:test` (in `core/ui`) runs axe on every story in both themes, and any violation fails. The runner waits for running animations and transitions to finish before it measures, so a colour that is only wrong mid-fade is not reported. The Porcelain text tokens already meet 4.5:1 on every surface, so a contrast failure usually means a component uses a graphic status token for words (use the `-text` variant) or paints a tinted background. There is no baseline and no per-story opt-out: fix the component instead.
+`bun run storybook:test` (in `core/ui`) runs axe on every story in both themes, and any violation fails. The runner waits for running animations and transitions to finish before it measures, so a color that is only wrong mid-fade is not reported. The Porcelain text tokens already meet 4.5:1 on every surface, so a contrast failure usually means a component uses a graphic status token for words (use the `-text` variant) or paints a tinted background. There is no baseline and no per-story opt-out: fix the component instead.
 
 ## Tabs as links
 
@@ -173,11 +173,11 @@ A domain wrapper (for example `formatWindowDuration`) may add a domain rule such
 Every new surface follows these rules. Reviewers check them; most cannot be linted.
 
 - **One filled ink button per view.** `<Button>` (primary) is the main action. Everything else is `variant="secondary"` (bordered) or `variant="ghost"`. `destructive` is an outlined red button; the filled `destructiveSolid` belongs only inside a confirmation dialog.
-- **Cobalt only for links, focus and selection.** Never colour a heading, icon or button cobalt for emphasis. Every interactive primitive (buttons, inputs, tabs, toggles, menu items, links, clickable rows) uses the shared `focusRing` from `@checkstack/ui`; use it for custom focusable elements too, and never re-spell the ring classes.
-- **Status is shape plus word.** Use `StatusGlyph` / `StatusBadge` (see [Status model and glyphs](/checkstack/developer-guide/frontend/status-model/)). No tinted status backgrounds, no coloured left stripes, no status by hue alone.
+- **Cobalt only for links, focus and selection.** Never color a heading, icon or button cobalt for emphasis. Every interactive primitive (buttons, inputs, tabs, toggles, menu items, links, clickable rows) uses the shared `focusRing` from `@checkstack/ui`; use it for custom focusable elements too, and never re-spell the ring classes.
+- **Status is shape plus word.** Use `StatusGlyph` / `StatusBadge` (see [Status model and glyphs](/checkstack/developer-guide/frontend/status-model/)). No tinted status backgrounds, no colored left stripes, no status by hue alone.
 - **Opaque surfaces.** Every bordered box carries its own background (`bg-card`, `bg-surface`, `bg-inset`); see the opaque-surfaces code-style rule.
 - **No gradients, glow, blur, aurora or violet.** Overlay scrims are `bg-ink/40` without `backdrop-blur`.
-- **Flat cards.** `<Card>` and `detailCardSurface` are a 1px border on the surface colour, 6px radius, no shadow.
+- **Flat cards.** `<Card>` and `detailCardSurface` are a 1px border on the surface color, 6px radius, no shadow.
 
 ```tsx
 import { Button, Card, CardContent, CardHeader, CardTitle, StatusBadge } from "@checkstack/ui";

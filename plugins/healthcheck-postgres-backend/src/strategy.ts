@@ -61,7 +61,7 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "PostgreSQL server hostname. Supports templating, e.g. {{ environment.host }}",
+      "PostgreSQL server hostname.",
     ),
   port: configNumber({ "x-destination": true })
     .int()
@@ -72,12 +72,12 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
   database: configString({ "x-templatable": true })
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
-      "Database name. Supports templating, e.g. {{ environment.database }}",
+      "Database name.",
     ),
   user: configString({ "x-templatable": true })
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
-      "Database user. Supports templating, e.g. {{ environment.user }}",
+      "Database user.",
     ),
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)

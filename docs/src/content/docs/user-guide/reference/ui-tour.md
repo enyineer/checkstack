@@ -25,9 +25,9 @@ The sidebar has six areas and **Settings** at the bottom. The area you are in ex
 
 **Monitors**, **Explore** and **Settings** also have a landing page (`/monitors`, `/explore`, `/settings`) that lists their pages with a count where one helps, such as how many checks are failing.
 
-The sidebar is either docked (a list with the open area expanded) or a labelled rail; the **Collapse** / **Expand** button at the bottom, or the `[` key, switches between them. In the rail, hover or focus an area to see its pages in a flyout. The area holding the page you are on is always open. **Settings** appears only if there is at least one settings page you can change something on.
+The sidebar is either docked (a list with the open area expanded) or a labeled rail; the **Collapse** / **Expand** button at the bottom, or the `[` key, switches between them. In the rail, hover or focus an area to see its pages in a flyout. The area holding the page you are on is always open. **Settings** appears only if there is at least one settings page you can change something on.
 
-Open **Settings** and the left column shows **Search settings** and the three sections (**Personal**, **Organization**, **Platform**, each labelled with who it is for: you, managers, admins), listing every settings page you can change something on. Organization and Platform pages you can only read are hidden (see [Settings pages](/checkstack/user-guide/reference/settings/)). An **About Checkstack** link sits below the list. Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The search box in the top bar (`Cmd/Ctrl+K`) jumps to any page or command. The user guide opens from **Help > Documentation** in the account menu.
+Open **Settings** and the left column shows **Search settings** and the three sections (**Personal**, **Organization**, **Platform**, each labeled with who it is for: you, managers, admins), listing every settings page you can change something on. Organization and Platform pages you can only read are hidden (see [Settings pages](/checkstack/user-guide/reference/settings/)). An **About Checkstack** link sits below the list. Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The search box in the top bar (`Cmd/Ctrl+K`) jumps to any page or command. The user guide opens from **Help > Documentation** in the account menu.
 
 **Starred** and **Recent** sit at the top of the sidebar; systems show their current status before the name, and you can reorder Starred by dragging a row by its handle (or focus the handle, press Space and use the arrow keys). Recent also leads the search palette when you open it. Items you can no longer read disappear from both lists. The top bar holds search, the freshness marker, the **Environment** picker, the time range (on pages that show data over time), the Assistant toggle (only if you may use the assistant; on narrow screens it opens as a sheet), the notification bell and the account menu (Settings, Help, About Checkstack, Sign out; the header links to your profile). See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/).
 
@@ -67,7 +67,7 @@ The header's **...** menu collects actions such as **Add health check**, **Add S
 
 ### Dependency map
 
-The visual graph of every dependency between systems (`/systems/map`). Click a system to connect it to another; each edge's colour shows its impact type.
+The visual graph of every dependency between systems (`/systems/map`). Click a system to connect it to another; each edge's color shows its impact type.
 
 ### Groups and Environments
 

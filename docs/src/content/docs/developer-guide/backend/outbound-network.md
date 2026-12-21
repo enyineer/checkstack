@@ -62,7 +62,7 @@ interface OutboundNetworkService {
 | `unauthorized`, `forbidden`, `not-found`, `http` | The server's answer (401, 403, 404/410, other) |
 | `checksum-mismatch`, `size-mismatch` | Bytes received are not the pinned file; discarded |
 | `config` | Bad pin or URL, or the mirror credential secret cannot be read |
-| `aborted` | The caller cancelled |
+| `aborted` | The caller canceled |
 
 Transient failures (connection errors, 429, 5xx, a proxy 502 to 504) are retried with exponential backoff and jitter; 401, 403, 404, TLS and checksum failures are not.
 

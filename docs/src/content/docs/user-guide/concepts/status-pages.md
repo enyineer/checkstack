@@ -39,7 +39,7 @@ The **Preview** beside the builder shows the saved draft with real data, exactly
 
 The **Custom domain** and **Email subscribers** sections are not part of the draft. They are marked **Applies immediately** and take effect as soon as you change them, without **Save draft** or **Publish**.
 
-**Link color** is your brand color. Pick it with the color swatch or type a hex value such as `24409e`; it is stored as an HSL triple (`226 63% 38%`), which is also what the API takes. It colours the page's links and focus ring only. Buttons and status colours stay the same on every page, so a brand colour can never make a down system look healthy.
+**Link color** is your brand color. Pick it with the color swatch or type a hex value such as `24409e`; it is stored as an HSL triple (`226 63% 38%`), which is also what the API takes. It colors the page's links and focus ring only. Buttons and status colors stay the same on every page, so a brand color can never make a down system look healthy.
 
 ```text
 /statuspage/view/acme                  the published page

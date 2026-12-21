@@ -25,7 +25,7 @@ the JWT plugin remains enabled only for signing keys and ID tokens.
 A scope string is a fully-qualified access-rule ID, the same vocabulary the authorization middleware enforces (for example `incident.incident.read`). On top of that there is a thin umbrella layer:
 
 - `checkstack:read` expands to every registered `*.read` rule.
-- `checkstack:write` expands to every registered `*.read`, `*.operate` and `*.manage` rule. Narrowing honours level implication: a principal holding only `manage` still carries the implied `operate` and `read` rules.
+- `checkstack:write` expands to every registered `*.read`, `*.operate` and `*.manage` rule. Narrowing honors level implication: a principal holding only `manage` still carries the implied `operate` and `read` rules.
 
 Three further scopes carry the **write level** a user chose for one connection. They grant no access rules themselves (except that `checkstack:write:safe` expands like the write bundle); the MCP server reads them off the narrowed principal to cap tool effects:
 
@@ -33,7 +33,7 @@ Three further scopes carry the **write level** a user chose for one connection. 
 - `checkstack:write:safe` - non-destructive (create and update, never delete or revoke).
 - `checkstack:write` - everything (it doubles as the write bundle and the `all` marker).
 
-A client is granted exactly one of them (plus its rule scopes). A token with none of them was issued before the per-connection choice existed; it reads as `all` and is capped at the admin ceiling, so its behaviour is unchanged. See [MCP server](/checkstack/developer-guide/ai/mcp-server/) for how the choice and the ceiling combine.
+A client is granted exactly one of them (plus its rule scopes). A token with none of them was issued before the per-connection choice existed; it reads as `all` and is capped at the admin ceiling, so its behavior is unchanged. See [MCP server](/checkstack/developer-guide/ai/mcp-server/) for how the choice and the ceiling combine.
 
 Bundles are expanded from the live access-rule catalog before any intersection, so a bundle can only ever narrow. They never drift, because they are derived from the catalog rather than a hand-maintained list.
 

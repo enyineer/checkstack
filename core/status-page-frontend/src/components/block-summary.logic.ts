@@ -39,7 +39,12 @@ export function blockSummary({
 }): string {
   const heading = label?.trim();
   const counts = configCounts({ config });
-  const parts = [heading ? `${heading} (${displayName})` : displayName];
+  // A heading that repeats the widget's name ("Incidents (Incidents)") adds nothing.
+  const named =
+    heading && heading.toLowerCase() !== displayName.toLowerCase()
+      ? `${heading} (${displayName})`
+      : displayName;
+  const parts = [named];
   if (counts.length > 0) parts.push(counts.join(", "));
-  return parts.join(" - ");
+  return parts.join(" · ");
 }

@@ -207,7 +207,7 @@ export function LogStreamListPage() {
               ? "No log streams you can see"
               : "Turn your logs into health"
           }
-          description="Stream logs into Checkstack over OTLP, native JSON or syslog. We group them into patterns, keep windowed aggregates, and let you assert on log-derived metrics - like 'more than 5 errors in 5 minutes' or 'no logs for 10 minutes' - right alongside your other health checks."
+          description="Stream logs into Checkstack over OTLP, native JSON or syslog. We group them into patterns, keep windowed aggregates, and let you assert on log-derived metrics, like 'more than 5 errors in 5 minutes' or 'no logs for 10 minutes', right alongside your other health checks."
           steps={[
             "Create a stream to get an ingest endpoint.",
             "Add a source and point your logging tool at it.",

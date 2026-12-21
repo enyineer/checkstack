@@ -12,6 +12,7 @@ const base = {
   contactResolution: { type: "oauth-link" as const },
   requiresUserConfig: false,
   requiresOAuthLink: true,
+  storedSecretFields: [],
 };
 
 const teams: DeliveryStrategy = {

@@ -19,6 +19,7 @@ import {
   type ConfigService,
   type SettingsService,
   toJsonSchema,
+  storedSecretFieldsOf,
   implementContract,
   coreHooks,
   notFound,
@@ -995,6 +996,14 @@ export const createAuthRouter = (
           config: strategy.config,
         });
 
+        const storedSecretFields = storedSecretFieldsOf({
+          schema: strategy.config.schema,
+          data: (await configService.get({
+            id: strategy.id,
+            config: strategy.config,
+          })) as Record<string, unknown> | undefined,
+        });
+
         // Convert Zod schema to JSON Schema with automatic secret metadata
         const jsonSchema = toJsonSchema(strategy.config.schema);
 
@@ -1011,6 +1020,7 @@ export const createAuthRouter = (
           configVersion: strategy.config.version,
           configSchema: jsonSchema,
           config,
+          storedSecretFields,
           adminInstructions,
           userCount: userCounts.get(strategy.id) ?? 0,
           setupUrls,

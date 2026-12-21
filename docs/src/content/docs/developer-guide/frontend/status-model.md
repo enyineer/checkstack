@@ -25,7 +25,7 @@ A seventh value, `neutral` (`StatusOrNeutral`), marks a value that carries no st
 | `nodata` | dashed outline | No data |
 | `paused` | two bars, uncoloured | Paused |
 
-Each kind has a distinct shape, so a status never depends on colour alone.
+Each kind has a distinct shape, so a status never depends on color alone.
 
 ## Worst status
 
@@ -93,7 +93,7 @@ Each domain maps its own vocabulary onto the model in its `*-common` package (a 
 |---|---|---|
 | `healthcheck-common` | `healthStatusToKind({ status, paused? })` | `unhealthy` is `down`, `unknown` is `nodata`, a paused check is `paused`. |
 | `status-page-common` | `publicStatusToKind({ status })` | `partial_outage` is `degraded`, `major_outage` is `down`. |
-| `incident-common` | `incidentSeverityToKind`, `incidentSeverityLabel` | A minor incident is neutral and labelled "Informational" (the stored value stays `minor`); lifecycle words (`INCIDENT_STATUS_LABELS`) are always neutral. |
+| `incident-common` | `incidentSeverityToKind`, `incidentSeverityLabel` | A minor incident is neutral and labeled "Informational" (the stored value stays `minor`); lifecycle words (`INCIDENT_STATUS_LABELS`) are always neutral. |
 | `maintenance-common` | `maintenanceStatusToKind` | Only `in_progress` is `maintenance`. |
 | `slo-common` | `sloTierToKind({ tier, hasData? })` | Breaching is `down`, at risk and degraded are `degraded`. |
 | `logstream-common` | `logEventToKind`, `logSeverityToKind` | A log error spike is `degraded`, silence is `nodata`. |
@@ -106,7 +106,7 @@ Anomaly, dependency, trace, telemetry span, automation, GitOps, satellite, queue
 
 ## Values that stay neutral
 
-Some values describe a kind or a lifecycle step, not good or bad. They render as plain words in the neutral kind (muted text, no glyph), never as a tinted or ad-hoc grey, and they go through the status model so the rule has one home:
+Some values describe a kind or a lifecycle step, not good or bad. They render as plain words in the neutral kind (muted text, no glyph), never as a tinted or ad-hoc gray, and they go through the status model so the rule has one home:
 
 | Value | Where | How it is neutral |
 |---|---|---|
@@ -139,13 +139,13 @@ import { healthStatusToKind } from "@checkstack/healthcheck-common";
 | Component | Use |
 |---|---|
 | `StatusGlyph` | The shape alone. Decorative (`aria-hidden`) unless you pass `label`. `statusGlyphSvg` renders it as an SVG string for non-React targets. |
-| `StatusBadge` | Glyph plus word in the AA text colour, with no tinted background. `neutral` renders the word only. |
+| `StatusBadge` | Glyph plus word in the AA text color, with no tinted background. `neutral` renders the word only. |
 | `StatusPill` | `status` is a `StatusOrNeutral`; renders glyph plus word, or the word alone for `neutral`. |
 | `HeartbeatStrip` | One tick per time bucket; status is tick HEIGHT (up short, degraded mid, down full, maintenance full and hatched, no data a 1px dot). Carries an aria summary such as "24 h: 92 up, 3 degraded, 1 down". |
-| `SloScale` / `GraduatedScale` | A flat graduated ruler with a bar in the status colour, never the accent. |
+| `SloScale` / `GraduatedScale` | A flat graduated ruler with a bar in the status color, never the accent. |
 | `CountPill` | A square mono count: a red outlined "1/4" when there are problems, a muted total otherwise. |
 | `SystemChip` | Glyph, mono system name and a muted environment tag. |
-| `KpiValue` | A big mono number with a muted unit; coloured only together with a glyph. |
+| `KpiValue` | A big mono number with a muted unit; colored only together with a glyph. |
 | `FreshnessIndicator` | "Live · updated 8s ago" / "Paused at 14:22" with a static mode square, re-rendered on the shared `useNow` ticker. |
 
 `statusKindStyles` exposes the `text`, `fill` and `border` classes per kind for custom layouts. `text` is the `-text` token variant (words, at least 4.5:1 on `background`, `card`, `surface` and `surface-inset`); `fill` and `border` use the base token (glyphs, ticks and bars, at least 3:1).
@@ -171,5 +171,5 @@ import { HeartbeatStrip, SloScale } from "@checkstack/ui";
 - `scripts/status-glossary.test.ts` fails on a hand-written "Healthy" / "Unhealthy" word in any frontend, `*-common` package or `@checkstack/ui`.
 - Never let an incident improve a system: a check folds into an incident only when the incident is at least as bad, and every surface combines the triage verdict with the measured check health through `resolveSystemStatus`.
 - Give hue to at most one dimension per row (usually urgency); state lifecycle in neutral words.
-- Never tint a background or draw a coloured left stripe to signal status.
+- Never tint a background or draw a colored left stripe to signal status.
 - None of these components animate, so they need no low-power fallback.

@@ -83,11 +83,11 @@ The guard test `core/embed-backend/src/widget-clients.guard.test.ts` fails when 
 
 ### Maintenance status
 
-A maintenance window's stored status is flipped by a background job, so a window whose start has passed can still read `scheduled`. The maintenance widgets derive the status from the window: in progress while `startAt <= now <= endAt` and the window was not completed or cancelled, scheduled before the start, and not listed after the end even if the job has not closed it yet.
+A maintenance window's stored status is flipped by a background job, so a window whose start has passed can still read `scheduled`. The maintenance widgets derive the status from the window: in progress while `startAt <= now <= endAt` and the window was not completed or canceled, scheduled before the start, and not listed after the end even if the job has not closed it yet.
 
 ## The widget layout schema
 
-A widget is data, not code. Its layout is a JSON tree of layout primitives (`stack`, `row`, `columns`, `grid`, `section`, `divider`) and elements (`stat`, `bigNumber`, `badge`, `statusDot`, `icon`, `text`, `keyValue`, `list`, `table`, `progress`, `sparkline`, `timeSeries`, `bar`, `heatStrip`, `link`). There is no raw CSS, HTML or JS, and no colour literal: every visual choice is a semantic token (`tone`, `accent`, `emphasis`, `size`, `density`), which the host maps to its own theme.
+A widget is data, not code. Its layout is a JSON tree of layout primitives (`stack`, `row`, `columns`, `grid`, `section`, `divider`) and elements (`stat`, `bigNumber`, `badge`, `statusDot`, `icon`, `text`, `keyValue`, `list`, `table`, `progress`, `sparkline`, `timeSeries`, `bar`, `heatStrip`, `link`). There is no raw CSS, HTML or JS, and no color literal: every visual choice is a semantic token (`tone`, `accent`, `emphasis`, `size`, `density`), which the host maps to its own theme.
 
 The vocabulary is versioned (`WIDGET_LAYOUT_VERSION`). It is published as a JSON Schema and pinned by a sha256, so a host copies the bytes once and a change is an explicit, versioned bump:
 

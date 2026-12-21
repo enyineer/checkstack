@@ -89,7 +89,7 @@ With **Retry once before failing** on (the default), a failed flow runs again in
 
 ### Screenshots
 
-In a run's detail the screenshots show as one strip of labelled thumbnails (step number and sentence). Click a thumbnail to open it larger and use the arrow keys or **Previous** and **Next** to move between steps.
+In a run's detail the screenshots show as one strip of labeled thumbnails (step number and sentence). Click a thumbnail to open it larger and use the arrow keys or **Previous** and **Next** to move between steps.
 
 Every step gets a screenshot (a JPEG whose quality drops until it fits the size limit). The element the step matched, how many elements the locator matched, and up to three alternative locators when nothing matched are stored with the step. A failing run keeps all of them, a passing one keeps the last page (or every step with **Screenshots: Every step**). They are stored like other captures: for failing runs and the last healthy run per check, and removed with run retention.
 

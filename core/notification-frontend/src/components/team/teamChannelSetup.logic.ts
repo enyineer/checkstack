@@ -312,3 +312,17 @@ export function createDirty({
   if (!progress.verified) return true;
   return scheduleDirty;
 }
+
+/**
+ * The address secrets a blank input keeps on an edit: only those the channel
+ * stores. A secret never saved stays empty (not "stored"); create keeps none.
+ */
+export function teamChannelKeptSecrets({
+  mode,
+  channel,
+}: {
+  mode: "create" | "edit";
+  channel: { storedAddressSecretFields: readonly string[] } | undefined;
+}): string[] {
+  return mode === "edit" ? [...(channel?.storedAddressSecretFields ?? [])] : [];
+}

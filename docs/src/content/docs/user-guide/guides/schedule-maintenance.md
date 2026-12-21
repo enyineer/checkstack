@@ -49,7 +49,7 @@ Each affected system's page now lists the window on its **Incidents** tab (`/sys
 
 ## 5. Recurring vs one-off windows
 
-Checkstack treats every maintenance as a single window. A "recurring weekly backup" is not modelled as a recurrence rule; it is one window per occurrence.
+Checkstack treats every maintenance as a single window. A "recurring weekly backup" is not modeled as a recurrence rule; it is one window per occurrence.
 
 Two ways to handle this:
 

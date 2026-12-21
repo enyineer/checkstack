@@ -37,7 +37,7 @@ A maintenance moves through four statuses, driven by the configured start and en
 - **scheduled**: the window is in the future. The maintenance is announced but not yet "live".
 - **in_progress**: `start_at` has passed and `end_at` has not. The maintenance is the current state of affairs.
 - **completed**: `end_at` has passed without cancellation. The work is over.
-- **cancelled**: an operator cancelled the maintenance before or during the window.
+- **canceled**: an operator canceled the maintenance before or during the window.
 
 Status transitions are automated. A background job evaluates every minute and flips the status the moment the corresponding boundary is crossed. You can also force transitions manually (for example, completing early when work finishes ahead of schedule).
 
@@ -50,7 +50,7 @@ People hear about a maintenance window when they follow it, one of its affected 
 
 ## Suppress notifications
 
-Like incidents, maintenances have a **suppress notifications** toggle. The behaviour is intentionally similar, with one important difference: the toggle is only active while the maintenance is `in_progress`. A scheduled maintenance does not pre-arm suppression; the silencing kicks in only when the window opens, and lifts the moment it closes.
+Like incidents, maintenances have a **suppress notifications** toggle. The behavior is intentionally similar, with one important difference: the toggle is only active while the maintenance is `in_progress`. A scheduled maintenance does not pre-arm suppression; the silencing kicks in only when the window opens, and lifts the moment it closes.
 
 When `in_progress` and `suppressNotifications = true`:
 
@@ -109,7 +109,7 @@ Standard hotlink slots, identical to incidents: free-form URL labels for change 
 
 ## Maintenances and integrations
 
-The lifecycle events (created, status changed, completed, cancelled) flow through the integration system the same way incident events do. You can mirror them to a Slack channel, a status page, or any HTTP webhook. See [Integrations](/checkstack/user-guide/concepts/integrations/).
+The lifecycle events (created, status changed, completed, canceled) flow through the integration system the same way incident events do. You can mirror them to a Slack channel, a status page, or any HTTP webhook. See [Integrations](/checkstack/user-guide/concepts/integrations/).
 
 ## Mass actions
 
@@ -117,7 +117,7 @@ The maintenances list supports acting on many windows at once. Select rows with
 the leading checkboxes (or use "Select all"), then use the toolbar to:
 
 - **Mass complete**: close every selected, still-open window early (status ->
-  `completed`). Windows already completed or cancelled are skipped.
+  `completed`). Windows already completed or canceled are skipped.
 - **Mass delete**: permanently delete the selected maintenances. This is
   destructive and asks for confirmation first.
 
@@ -125,7 +125,7 @@ You can only select maintenances you are allowed to manage: a checkbox appears
 only on rows you can act on, so a team-scoped member sees checkboxes only for the
 windows their team manages. After a mass action, Checkstack shows a short
 summary such as "3 completed, 1 skipped" - a skipped entry is one that no longer
-qualified (already completed/cancelled, deleted, or not yours to manage).
+qualified (already completed/canceled, deleted, or not yours to manage).
 
 ## UI tour
 

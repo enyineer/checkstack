@@ -66,7 +66,7 @@ Spikes and drifts on the same metric are tracked independently (`kind = 'spike'`
 
 ## 2. The `x-anomaly-*` Schema Annotations
 
-Every chartable health-result field **must** declare its anomaly behaviour. The type system enforces this - see the discriminated union `HealthResultMeta` in [core/common/src/chart-types.ts](https://github.com/enyineer/checkstack/blob/main/core/common/src/chart-types.ts).
+Every chartable health-result field **must** declare its anomaly behavior. The type system enforces this - see the discriminated union `HealthResultMeta` in [core/common/src/chart-types.ts](https://github.com/enyineer/checkstack/blob/main/core/common/src/chart-types.ts).
 
 ### 2.1 Authoring Result Schemas
 
@@ -372,7 +372,7 @@ Plugin authors should pick conservative defaults for `x-anomaly-sensitivity`, `x
 "Silent" above means **no operator notification**. Every transition - including
 `suspicious → normal` - still drops the router-level anomaly cache and
 broadcasts `ANOMALY_STATE_CHANGED`, because a suspicious row is rendered on the
-dashboard (the "Suspicious behaviour" badge and system signal) and must
+dashboard (the "Suspicious behavior" badge and system signal) and must
 disappear the moment it clears. A suspicious row is DELETED rather than moved to
 `recovered`, so it has no persisted state left to report; the signal carries the
 dedicated `newState: "cleared"` for that case.
@@ -409,7 +409,7 @@ The constants live in [engine/self-resolution.ts](https://github.com/enyineer/ch
 
 Operators can **suppress** a confirmed anomaly so it disappears from the active feed until it "changes again". Suppression is **global (per row), not per-user** - distinct from the per-user notification mute in [8.2](#82-per-field-and-per-system-mute), which only silences notifications while the row stays active.
 
-Suppression is modelled as a **flag layered on top of `state`** (a nullable `suppressedAt`), not a new enum value: the suspicious/anomaly/recovered state machine stays intact and un-suppressing simply reveals the underlying state again. Suppressing snapshots `suppressedValue` (the observed value) and `suppressedBaseline`.
+Suppression is modeled as a **flag layered on top of `state`** (a nullable `suppressedAt`), not a new enum value: the suspicious/anomaly/recovered state machine stays intact and un-suppressing simply reveals the underlying state again. Suppressing snapshots `suppressedValue` (the observed value) and `suppressedBaseline`.
 
 - `suppressAnomaly` / `unsuppressAnomaly` RPCs (gated by `anomaly_feed.manage`) set and clear the flag. Both are scoped by `(anomalyId, systemId)` so a caller authorized on one system cannot mutate another system's row, and `suppressAnomaly` only acts on rows already in the `anomaly` state.
 - `getAnomalies` takes a `suppression` filter: `"active"` (default, hides suppressed rows), `"suppressed"`, or `"all"`. The dashboard badge and widget use the default, so suppressed rows drop out of the active count.

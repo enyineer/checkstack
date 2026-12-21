@@ -53,7 +53,7 @@ export const webSocketConfigSchema = baseStrategyConfigSchema.extend({
   url: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_URL_CHARS)
     .describe(
-      "WebSocket URL, ws://host:port/path or wss://host/path. Supports templating, e.g. wss://{{ environment.host }}/socket",
+      "WebSocket URL, ws://host:port/path or wss://host/path.",
     )
     .meta({ title: "URL" }),
   subprotocols: z
@@ -67,7 +67,7 @@ export const webSocketConfigSchema = baseStrategyConfigSchema.extend({
         name: z.string().min(1).max(MAX_KEY_CHARS).describe("Header name, e.g. Origin"),
         value: configString({ "x-templatable": true })
           .max(MAX_VALUE_CHARS)
-          .describe("Header value. Supports templating."),
+          .describe("Header value."),
       }),
     )
     .max(MAX_LIST_ENTRIES)

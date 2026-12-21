@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { toJsonSchema, type ConfigService, type Logger, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
+import { storedSecretFieldsOf, toJsonSchema, type ConfigService, type Logger, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
   resolveOptionalText,
@@ -639,11 +639,17 @@ export function createTeamChannelService({
       rows.map(async (row) => {
         const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
         let destination = "(unavailable)";
+        let storedAddressSecretFields: string[] = [];
         if (strategy?.team) {
           try {
-            destination = strategy.team.describe({
-              address: await addressOf({ strategy, channelId: row.id }),
-            });
+            const fullAddress = await addressOf({ strategy, channelId: row.id });
+            if (includeAddress) {
+              storedAddressSecretFields = storedSecretFieldsOf({
+                schema: strategy.team.address.schema,
+                data: fullAddress as Record<string, unknown>,
+              });
+            }
+            destination = strategy.team.describe({ address: fullAddress });
           } catch (error) {
             logger.warn(
               `[team-channels] Cannot describe channel ${row.id}: ${extractErrorMessage(error)}`,
@@ -667,6 +673,7 @@ export function createTeamChannelService({
           schedule: scheduleOfRow(row),
           pendingCount: pendingBy.get(teamChannelRecipient(row.id)) ?? 0,
           address: includeAddress ? redactedAddressOf(row) : {},
+          storedAddressSecretFields,
         };
       }),
     );

@@ -42,7 +42,7 @@ const queryConfigSchema = z.object({
     .max(MAX_COMMAND_CHARS)
     .default("SELECT 1")
     .describe(
-      "SQL query to execute. Supports templating, e.g. {{ environment.query }}",
+      "SQL query to execute.",
     ),
 });
 

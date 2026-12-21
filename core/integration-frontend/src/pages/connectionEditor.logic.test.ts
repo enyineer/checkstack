@@ -4,6 +4,7 @@ import type { JsonSchema } from "@checkstack/ui";
 import {
   connectionEditorDirty,
   connectionEditorIssues,
+  connectionKeptSecrets,
   connectionSaveSummary,
   connectionSettingsSummary,
   connectionTestPlan,
@@ -109,5 +110,23 @@ describe("connectionTestPlan", () => {
         configDirty: true,
       }),
     ).toEqual({ kind: "draft" });
+  });
+});
+
+describe("connectionKeptSecrets", () => {
+  it("keeps only the secrets the connection stores", () => {
+    expect(
+      connectionKeptSecrets({ mode: "edit", connection: { storedSecretFields: ["apiToken"] } }),
+    ).toEqual(["apiToken"]);
+  });
+  it("leaves an optional secret that was never saved empty", () => {
+    expect(
+      connectionKeptSecrets({ mode: "edit", connection: { storedSecretFields: [] } }),
+    ).toEqual([]);
+  });
+  it("keeps nothing on create", () => {
+    expect(
+      connectionKeptSecrets({ mode: "create", connection: { storedSecretFields: ["apiToken"] } }),
+    ).toEqual([]);
   });
 });

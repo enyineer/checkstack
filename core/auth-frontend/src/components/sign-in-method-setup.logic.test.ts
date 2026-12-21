@@ -7,6 +7,7 @@ import {
   strategyConfigured,
   strategyDraftDirty,
   strategyHasSettings,
+  strategyKeptSecrets,
   strategySaveSummary,
   strategyStatusDescription,
   strategyUserCountLabel,
@@ -127,5 +128,25 @@ describe("strategyStatusDescription / strategySaveSummary / testResetKey", () =>
   it("resets the test result when the settings change, not when only the switch does", () => {
     expect(testResetKey({ enabled: true, config: { a: 1 } })).toBe(testResetKey({ enabled: false, config: { a: 1 } }));
     expect(testResetKey({ enabled: true, config: { a: 1 } })).not.toBe(testResetKey({ enabled: true, config: { a: 2 } }));
+  });
+});
+
+describe("strategyKeptSecrets", () => {
+  it("keeps only the secrets the server says are stored", () => {
+    expect(
+      strategyKeptSecrets({
+        strategy: { ...withSettings, config: { url: "u" }, storedSecretFields: ["clientSecret"] },
+      }),
+    ).toEqual(["clientSecret"]);
+  });
+  it("keeps an optional secret that was never saved as empty", () => {
+    expect(
+      strategyKeptSecrets({ strategy: { ...withSettings, config: { url: "u" }, storedSecretFields: [] } }),
+    ).toEqual([]);
+  });
+  it("keeps nothing for a method that was never saved", () => {
+    expect(
+      strategyKeptSecrets({ strategy: { ...withSettings, config: undefined, storedSecretFields: ["x"] } }),
+    ).toEqual([]);
   });
 });

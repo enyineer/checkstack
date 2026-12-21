@@ -67,7 +67,7 @@ If nothing arrives:
 Once delivery works, prune false-positive noise:
 
 - Adjust the system's state thresholds so it does not flip on a single failed run.
-- Follow only the alert types you need (for example Incidents but not Health status), or raise the minimum importance in the Follow menu. The Slack message colour and emoji are driven by importance (`info`, `warning`, `critical`).
+- Follow only the alert types you need (for example Incidents but not Health status), or raise the minimum importance in the Follow menu. The Slack message color and emoji are driven by importance (`info`, `warning`, `critical`).
 - During known disruptions, set a suppress-notifications flag. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
 ## See also

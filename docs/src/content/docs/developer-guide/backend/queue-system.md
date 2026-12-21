@@ -100,7 +100,7 @@ type QueueCapabilities = {
 
 All queue plugins must implement this interface to be compatible with the system.
 
-The platform never recognises a backend by its id. The settings page shows the "single-instance queue" warning for any backend whose `capabilities.distributed` is `false`, and a fresh install starts on the backend that declares `isDefault` (the in-memory one). A stored active backend id such as `"memory"` is persisted data and keeps resolving through the registry. At most one registered backend may declare `isDefault`, and its config schema must parse `{}` (every field has a default); a violation throws at registration, naming both plugins.
+The platform never recognizes a backend by its id. The settings page shows the "single-instance queue" warning for any backend whose `capabilities.distributed` is `false`, and a fresh install starts on the backend that declares `isDefault` (the in-memory one). A stored active backend id such as `"memory"` is persisted data and keeps resolving through the registry. At most one registered backend may declare `isDefault`, and its config schema must parse `{}` (every field has a default); a violation throws at registration, naming both plugins.
 
 #### Queue backend extension point
 
@@ -460,7 +460,7 @@ the handler runs:
 - A job that does not match is logged with the worker id, the queue and the
   job id, and moved straight to **failed without retries** (it can never
   succeed, so retrying would only repeat the error). Both queue backends
-  honour this through `UnrecoverableJobError` from `@checkstack/queue-api`.
+  honor this through `UnrecoverableJobError` from `@checkstack/queue-api`.
 
 Keep the schema accepting every shape an older release may have enqueued and
 that is still in the queue at deploy time. Add new fields as optional or with
@@ -496,7 +496,7 @@ A job that predates this convention pins its historic strings with `names: { que
 - A job runs once per tick across all pods. Jobs of one plugin that share a queue and group share one consumer and are dispatched by their `id`.
 - A failing `run` is caught and logged. With `retries` above 0 it is rethrown so the queue retries; the default for a job is 0 because the next tick is the retry. A worker uses the queue default of 3 retries and rethrows after logging.
 - Schedules left behind by a job that no longer exists are removed when the plugin starts.
-- Jobs start after every plugin has initialised. A job registered in `afterPluginsReady` starts right after that hook.
+- Jobs start after every plugin has initialized. A job registered in `afterPluginsReady` starts right after that hook.
 - `queueManager` stays available for dynamic per-record schedules (for example one schedule per health check assignment).
 
 ## Implementing Custom Queue Plugins

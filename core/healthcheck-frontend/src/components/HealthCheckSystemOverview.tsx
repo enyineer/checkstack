@@ -1,6 +1,6 @@
 import React, { useState, lazy, Suspense } from "react";
 import { useSearchParams } from "react-router";
-import { STATUS_WORD } from "@checkstack/common";
+import { STATUS_WORD, countLabel } from "@checkstack/common";
 import {
   readyData,
   usePluginClient,
@@ -26,7 +26,7 @@ import {
   HealthCheckOverviewRow,
   type HealthCheckOverviewItem,
 } from "./HealthCheckOverviewRow";
-import { buildOverviewRows } from "./overviewRows.logic";
+import { buildOverviewRows, groupOverviewRows } from "./overviewRows.logic";
 // Lazy-loaded: the drawer pulls in the full chart stack (timeline, latency,
 // auto-chart tiles). This component is an eagerly-registered slot extension,
 // so a static import would ship all of that in the initial bundle. The drawer
@@ -238,13 +238,43 @@ export function HealthCheckSystemOverview(props: SlotProps) {
             <>
               {currentRows.length > 0 ? (
                 <div className="divide-y divide-border/60">
-                  {currentRows.map((item) => (
-                    <HealthCheckOverviewRow
-                      key={item.rowKey}
-                      item={item}
-                      onSelect={setSelectedCheck}
-                    />
-                  ))}
+                  {/* One group per check (the tab's count), with a row per
+                      environment inside. A check with one row stays flat. */}
+                  {groupOverviewRows({ rows: currentRows }).map((group) =>
+                    group.rows.length === 1 ? (
+                      <HealthCheckOverviewRow
+                        key={group.rows[0].rowKey}
+                        item={group.rows[0]}
+                        onSelect={setSelectedCheck}
+                      />
+                    ) : (
+                      <section
+                        key={group.configurationId}
+                        aria-label={group.name}
+                        data-testid="check-group"
+                      >
+                        <h3 className="bg-surface-inset px-5 py-2 text-sm font-medium text-foreground">
+                          {group.name}
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            {countLabel({
+                              count: new Set(group.rows.map((r) => r.environmentId ?? "")).size,
+                              singular: "environment",
+                            })}
+                          </span>
+                        </h3>
+                        <div className="divide-y divide-border/60">
+                          {group.rows.map((item) => (
+                            <HealthCheckOverviewRow
+                              key={item.rowKey}
+                              item={item}
+                              grouped
+                              onSelect={setSelectedCheck}
+                            />
+                          ))}
+                        </div>
+                      </section>
+                    ),
+                  )}
                 </div>
               ) : (
                 <div className="px-4 py-6 text-center text-xs text-muted-foreground">

@@ -151,10 +151,7 @@ const AdapterSetupForm: React.FC<{
   const withForm = hasSettings({ schema: adapter.configSchema });
   const kept = useMemo(
     () =>
-      keptSecretKeys({
-        schema: adapter.configSchema,
-        configured: adapter.configured,
-      }),
+      keptSecretKeys({ storedSecretFields: adapter.storedSecretFields }),
     [adapter],
   );
 

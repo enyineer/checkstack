@@ -41,7 +41,7 @@ const expiryConfigSchema = z.object({
     .min(1)
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "Registered domain to check, e.g. example.com (the registered name, not a subdomain). Supports templating, e.g. {{ environment.domain }}",
+      "Registered domain to check, e.g. example.com (the registered name, not a subdomain).",
     )
     .meta({ title: "Domain" }),
 });

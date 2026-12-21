@@ -1,6 +1,6 @@
 ---
 title: "Users & Teams"
-description: "How users, roles, and teams compose access control in Checkstack: RealUser vs ApplicationUser vs ServiceUser, how relation-tuple team grants flow through resource access checks, and the S2S endpoints other plugins should use to honour them."
+description: "How users, roles, and teams compose access control in Checkstack: RealUser vs ApplicationUser vs ServiceUser, how relation-tuple team grants flow through resource access checks, and the S2S endpoints other plugins should use to honor them."
 ---
 
 
@@ -166,6 +166,6 @@ The following are intentionally out of scope for v1.0 and tracked separately:
   healthcheck, etc.) share their resources with a team directly from the
   resource's page, without round-tripping through Settings > Teams and access.
 - **Deletion side-effect handling** - cascade rules when a user leaves the
-  system and similar cleanup polish are tracked for v1.1. Current behaviour:
+  system and similar cleanup polish are tracked for v1.1. Current behavior:
   callers must invoke `deleteObjectRelations` on the auth contract themselves
   when they delete a resource.

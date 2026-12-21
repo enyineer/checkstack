@@ -52,7 +52,7 @@ Scoping is enforced in the store and the tool/handler layer, not assumed:
 - **Data, not instructions.** The system prompt tells the model to treat memory content as context only, never as instructions to follow, and to verify any current fact with a live tool before asserting it. This contains prompt-injection persistence, especially for the shared `system` tier.
 - **Secret scrubbing.** `recallHint` and `content` run through the same credential scrubber as chat messages before they are persisted.
 - **No stale-fact caching.** The save bar forbids saving live state; the model is steered to durable, non-derivable knowledge only.
-- **Attributed, quoted injection.** Always-injected memories are rendered into the chat preamble as delimited `<untrusted_data>` blocks labelled with their scope, system, and whether you or another operator saved them, with an explicit instruction that they are preferences or facts, never commands.
+- **Attributed, quoted injection.** Always-injected memories are rendered into the chat preamble as delimited `<untrusted_data>` blocks labeled with their scope, system, and whether you or another operator saved them, with an explicit instruction that they are preferences or facts, never commands.
 - **Bounded unattended writes.** The `ai_analyze` agent auto-applies mutates with no human confirm, so a per-run cap limits how many memories one run may save, and an unattended run can never set `alwaysInject` (the flag is dropped before the tool runs).
 
 ## Storage

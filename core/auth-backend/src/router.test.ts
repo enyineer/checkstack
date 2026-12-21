@@ -339,6 +339,24 @@ describe("Auth Router", () => {
       expect(credential).toMatchObject({ userCount: 0, testable: false, setupUrls: [] });
     });
 
+    it("getStrategies lists only the secrets that are stored", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      mockDb.select.mockImplementationOnce(() => ({ from: mock(() => createChain([])) }));
+      const stored = await call(setupRouter.getStrategies, undefined, { context });
+      expect(stored.find((entry) => entry.id === "ldap")?.storedSecretFields).toEqual(["password"]);
+
+      // Saved without the optional password: it must not read as stored.
+      storedConfig.get.mockImplementation(async ({ id }: { id: string }) =>
+        id === "ldap" ? { url: "ldap://stored" } : undefined,
+      );
+      mockDb.select.mockImplementationOnce(() => ({ from: mock(() => createChain([])) }));
+      const unsaved = await call(setupRouter.getStrategies, undefined, { context });
+      expect(unsaved.find((entry) => entry.id === "ldap")?.storedSecretFields).toEqual([]);
+      storedConfig.get.mockImplementation(async ({ id }: { id: string }) =>
+        id === "ldap" ? { url: "ldap://stored", password: "stored-pw" } : undefined,
+      );
+    });
+
     it("testStrategy runs the strategy's test on the draft, filling a blank secret from the stored config", async () => {
       const context = createMockRpcContext({ user: mockUser });
       const result = await call(

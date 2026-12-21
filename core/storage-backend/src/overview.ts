@@ -39,6 +39,7 @@ export async function describeAdapter({
       unknown
     >,
     ...(config ? { config } : {}),
+    storedSecretFields: await configs.storedSecretFields({ adapterId: adapter.id }),
     configured: await configs.isConfigured({ adapterId: adapter.id }),
   };
 }

@@ -75,6 +75,7 @@
       "sloDigestAlertType": "const",
       "sloDigestCollapseKey": "const",
       "sloDigestTarget": "const",
+      "sloFrameStatusWord": "function",
       "sloHooks": "const",
       "sloObjectiveEditForm": "const",
       "sloObjectiveForm": "const",

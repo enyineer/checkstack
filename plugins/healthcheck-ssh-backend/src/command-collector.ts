@@ -41,7 +41,7 @@ const commandConfigSchema = z.object({
     .min(1)
     .max(MAX_COMMAND_CHARS)
     .describe(
-      "Shell command to execute. Supports templating, e.g. {{ environment.command }}",
+      "Shell command to execute.",
     ),
 });
 

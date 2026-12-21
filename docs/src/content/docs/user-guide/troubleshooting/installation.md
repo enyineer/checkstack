@@ -73,7 +73,7 @@ You set the dev-auth bypass in a production container. The platform fail-fasts t
 
 ## `BASE_URL` problems
 
-`BASE_URL` is the single most common source of confusing UI behaviour. It is used for CORS, OAuth/SAML callback URLs, OpenAPI server URL, the runtime config endpoint, and frontend redirects.
+`BASE_URL` is the single most common source of confusing UI behavior. It is used for CORS, OAuth/SAML callback URLs, OpenAPI server URL, the runtime config endpoint, and frontend redirects.
 
 ### Symptom: blank UI, infinite loading, or onboarding never appears
 

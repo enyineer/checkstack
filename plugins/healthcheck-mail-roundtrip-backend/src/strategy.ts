@@ -49,7 +49,7 @@ import {
 export const mailRoundTripConfigSchema = baseStrategyConfigSchema.extend({
   smtpHost: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_HOSTNAME_CHARS)
-    .describe("Sending server hostname. Supports templating.")
+    .describe("Sending server hostname.")
     .meta({ title: "Sending host" }),
   smtpPort: configNumber({ "x-destination": true })
     .int()
@@ -89,7 +89,7 @@ export const mailRoundTripConfigSchema = baseStrategyConfigSchema.extend({
     .meta({ title: "Recipient address" }),
   imapHost: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_HOSTNAME_CHARS)
-    .describe("Receiving (IMAP) server hostname. Supports templating.")
+    .describe("Receiving (IMAP) server hostname.")
     .meta({ title: "Receiving (IMAP) host" }),
   imapPort: configNumber({ "x-destination": true })
     .int()

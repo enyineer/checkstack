@@ -53,13 +53,13 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "SSH server hostname. Supports templating, e.g. {{ environment.host }}",
+      "SSH server hostname.",
     ),
   port: configNumber({ "x-destination": true }).int().min(1).max(65_535).default(22).describe("SSH port"),
   username: configString({ "x-templatable": true })
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
-      "SSH username. Supports templating, e.g. {{ environment.user }}",
+      "SSH username.",
     ),
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)

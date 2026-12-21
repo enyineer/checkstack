@@ -6,7 +6,7 @@ import {
   type StrategyService,
 } from "./strategy-service";
 import type { ConfigService } from "@checkstack/backend-api";
-import { Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/backend-api";
 import { z } from "zod";
 
 const NO_CAPABILITIES = {
@@ -409,6 +409,25 @@ describe("StrategyService", () => {
   // ─────────────────────────────────────────────────────────────────────────
   // Strategy Cleanup
   // ─────────────────────────────────────────────────────────────────────────
+
+  describe("getStoredStrategySecretFields", () => {
+    const secretConfig = new Versioned({
+      version: 1,
+      schema: z.object({
+        host: z.string().default("h"),
+        password: secret().optional(),
+      }),
+    });
+    const ref = { qualifiedId: "test-plugin.secretive", config: secretConfig };
+
+    it("is empty until the secret is saved with a value", async () => {
+      expect(await strategyService.getStoredStrategySecretFields({ strategy: ref })).toEqual([]);
+      await strategyService.setStrategyConfig({ strategy: ref, config: { host: "h" } });
+      expect(await strategyService.getStoredStrategySecretFields({ strategy: ref })).toEqual([]);
+      await strategyService.setStrategyConfig({ strategy: ref, config: { host: "h", password: "p" } });
+      expect(await strategyService.getStoredStrategySecretFields({ strategy: ref })).toEqual(["password"]);
+    });
+  });
 
   describe("getStrategyConfig", () => {
     it("returns undefined when nothing is stored and the schema requires fields", async () => {

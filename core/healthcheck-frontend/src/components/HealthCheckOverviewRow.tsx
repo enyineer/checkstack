@@ -103,7 +103,12 @@ export function formatLastHealthy(date: Date | undefined): string {
 export const HealthCheckOverviewRow: React.FC<{
   item: HealthCheckOverviewItem;
   onSelect: (item: HealthCheckOverviewItem) => void;
-}> = ({ item, onSelect }) => {
+  /**
+   * The row sits under its check's group header: the environment (and
+   * source) is the row's title, the check name is not repeated.
+   */
+  grouped?: boolean;
+}> = ({ item, onSelect, grouped = false }) => {
   const kind = statusToKind({ status: item.state });
   const historyLength = item.recentStatusHistory.length;
   const healthyCount = countHealthy({ history: item.recentStatusHistory });
@@ -144,10 +149,16 @@ export const HealthCheckOverviewRow: React.FC<{
       {/* Status pill + check name (with env pill when scoped) */}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="truncate text-sm font-medium text-foreground">
-            {item.name}
-          </span>
-          {envScoped && <EnvironmentPill label={envLabel} />}
+          {grouped && (envScoped || item.environmentId === null) ? (
+            <EnvironmentPill label={envLabel} />
+          ) : (
+            <>
+              <span className="truncate text-sm font-medium text-foreground">
+                {item.name}
+              </span>
+              {envScoped && <EnvironmentPill label={envLabel} />}
+            </>
+          )}
           {item.sourceLabel && <SourcePill label={item.sourceLabel} />}
         </div>
         <HealthStatusPill
@@ -207,15 +218,17 @@ export const HealthCheckOverviewRow: React.FC<{
 
       {/* Last run — compact fixed-width to prevent shift */}
       <span
-        className="hidden w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground md:block"
+        className="hidden w-16 shrink-0 text-right tabular-nums md:block"
         title={
           item.lastRunAt
             ? `Last run ${formatCompactTime(item.lastRunAt)} ago`
             : "No run yet"
         }
       >
-        <span className="sr-only">Last run </span>
-        {formatCompactTime(item.lastRunAt)}
+        <span className="block text-xs text-foreground">
+          {item.lastRunAt ? `${formatCompactTime(item.lastRunAt)} ago` : "No run"}
+        </span>
+        <span className="mt-0.5 block text-[10px] text-muted-foreground">last run</span>
       </span>
     </button>
   );

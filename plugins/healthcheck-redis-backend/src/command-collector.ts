@@ -50,7 +50,7 @@ const commandConfigSchema = z.object({
     .max(MAX_VALUE_CHARS)
     .optional()
     .describe(
-      "Command argument (section for INFO, key for GET). Supports templating, e.g. {{ environment.key }}",
+      "Command argument (section for INFO, key for GET).",
     )
     .meta({ title: "Argument" }),
 });

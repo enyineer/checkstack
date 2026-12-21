@@ -72,10 +72,48 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
     return table.rows.toSorted((a, b) => sort.dir * compareCells(a[sort.key] ?? null, b[sort.key] ?? null));
   }, [table.rows, sort]);
 
-  const compact = tableDensity({ width, columnCount: table.columns.length }) === "compact";
+  const density = tableDensity({ width, columnCount: table.columns.length });
+  const compact = density === "compact";
 
   if (table.rows.length === 0) {
     return <PanelMessage icon={<Table2 className="h-6 w-6" />} title="No rows" />;
+  }
+
+  if (density === "stacked") {
+    const [titleColumn, ...otherColumns] = table.columns;
+    return (
+      <ul className="h-full w-full divide-y divide-border/60 overflow-auto text-sm">
+        {rows.map((row, i) => (
+          <li key={i} className="space-y-1 px-2 py-2">
+            {titleColumn && (
+              <p className="font-medium">
+                {renderCell({
+                  column: titleColumn,
+                  value: row[titleColumn.key] ?? null,
+                  unitOverride: options.unit,
+                  decimals: options.decimals,
+                })}
+              </p>
+            )}
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
+              {otherColumns.map((c) => (
+                <div key={c.key} className="flex min-w-0 items-baseline justify-between gap-2">
+                  <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{c.label}</dt>
+                  <dd className="shrink-0 tabular-nums">
+                    {renderCell({
+                      column: c,
+                      value: row[c.key] ?? null,
+                      unitOverride: options.unit,
+                      decimals: options.decimals,
+                    })}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    );
   }
 
   return (

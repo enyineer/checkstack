@@ -20,3 +20,21 @@ export function britishIn({ text }: { text: string }): string | undefined {
   if (!/\s/.test(text.trim()) && hit[0] !== "Cancelled" && hit[0] !== "Cancelling") return undefined;
   return hit[0];
 }
+
+/**
+ * The prose of a docs page: fenced code, inline code spans, link targets and
+ * bare URLs are dropped (they hold stored values, slugs and identifiers).
+ */
+export function docsProseOf({ source }: { source: string }): string[] {
+  const lines: string[] = [];
+  let fenced = false;
+  for (const line of source.split("\n")) {
+    if (line.trimStart().startsWith("```")) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced) continue;
+    lines.push(line.replaceAll(/`[^`]*`|\]\([^)]*\)|https?:\/\/\S+/g, " "));
+  }
+  return lines;
+}

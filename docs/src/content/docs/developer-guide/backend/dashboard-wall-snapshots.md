@@ -90,7 +90,7 @@ return {
 | Data source and mode | Wall form | Read |
 | --- | --- | --- |
 | `logstream.logs` `volume` | Severity volume series (as signed in). | `getSeverityBuckets` |
-| `logstream.logs` `events` (a table of lines) | Severity volume series, labelled as a summary. The text filter cannot narrow a count and is not applied. | `getSeverityBuckets` |
+| `logstream.logs` `events` (a table of lines) | Severity volume series, labeled as a summary. The text filter cannot narrow a count and is not applied. | `getSeverityBuckets` |
 | `logstream.logs` `patterns` | Ranked series `Pattern 1..N` (the template is a masked log line, so it is never served). | `getPatternBuckets` |
 | `tracestream.traces` `throughput`, `errors`, `errorRate`, `latency` | Aggregate series (as signed in). | `getOpBuckets` |
 | `tracestream.traces` `traces` (a table of trace ids) | Table grouped by service and operation: traces, errors, average and maximum duration, status. No ids or times. | `searchTraces`, aggregated in the reader |

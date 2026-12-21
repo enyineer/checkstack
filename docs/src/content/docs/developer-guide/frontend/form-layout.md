@@ -25,7 +25,7 @@ Never put an `h-*` class on a control: pass `controlSize="sm"` instead. A contro
 
 ## Label and lay out with FormRow and FormGrid
 
-`FormRow` is one labelled control: a label line, an optional `hint` under the label, the control, then `help` and `error` under the control. Side-by-side fields go in a `FormGrid`, which collapses to one column on small screens:
+`FormRow` is one labeled control: a label line, an optional `hint` under the label, the control, then `help` and `error` under the control. Side-by-side fields go in a `FormGrid`, which collapses to one column on small screens:
 
 ```tsx
 import { FormGrid, FormRow, Input, NumberInput } from "@checkstack/ui";
@@ -80,8 +80,8 @@ import { SuggestInput } from "@checkstack/ui";
 
 | Guard | Fails when |
 | --- | --- |
-| `scripts/form-layout.test.ts` | frontend code has a raw `<label>` (use `Label` or `FormRow`), a `<datalist>` or `list=` on an input, an `h-*` class on a control, or a grid / flex container whose direct children hold two or more labelled controls (use `FormGrid`) |
+| `scripts/form-layout.test.ts` | frontend code has a raw `<label>` (use `Label` or `FormRow`), a `<datalist>` or `list=` on an input, an `h-*` class on a control, or a grid / flex container whose direct children hold two or more labeled controls (use `FormGrid`) |
 | `core/ui/src/components/controlHeight.test.tsx` | a control in `@checkstack/ui` does not carry the shared height, or carries another `h-*` |
 | `bun run storybook:test` | rows side by side in a `FormGrid` story do not share their control top (measured in Chromium) |
 
-An inline pair (a switch or checkbox next to its caption in one `flex` row) is not a labelled column and is allowed.
+An inline pair (a switch or checkbox next to its caption in one `flex` row) is not a labeled column and is allowed.

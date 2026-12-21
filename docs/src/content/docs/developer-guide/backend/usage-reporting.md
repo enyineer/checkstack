@@ -98,9 +98,9 @@ toolCalls.increment({ label: tool.name });
 ### Naming rules
 
 - `name` must match `^[a-zA-Z0-9_-]{1,60}$`. A violation throws at registration.
-- The reported key is `<pluginId>.<name>`, with `.<label>` appended for a labelled counter or gauge. It must match `FEATURE_KEY_PATTERN` (`^[a-z0-9-]+\.[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_:.-]+)?$`, at most 160 characters). The plugin id comes from the metadata you pass, so you cannot write into another plugin's namespace.
+- The reported key is `<pluginId>.<name>`, with `.<label>` appended for a labeled counter or gauge. It must match `FEATURE_KEY_PATTERN` (`^[a-z0-9-]+\.[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_:.-]+)?$`, at most 160 characters). The plugin id comes from the metadata you pass, so you cannot write into another plugin's namespace.
 - A `label` must match `^[a-zA-Z0-9][a-zA-Z0-9_:.-]{0,63}$` and, when the metric declares `labels` (a list or a pattern), also be in it. A label that does not match drops that increment silently, and a gauge label that does not match is skipped. Declare `labels` for any metric whose vocabulary you know, so a bug can never send an arbitrary string.
-- The level is part of the contract: a size defaults to `basic`, gauges and counters are `usage` (they describe per-feature behaviour, which the basic level promises never to include).
+- The level is part of the contract: a size defaults to `basic`, gauges and counters are `usage` (they describe per-feature behavior, which the basic level promises never to include).
 - A duplicate registration of the same key throws.
 - **Never use text a user typed** as a label or as a key. Labels must come from a closed set (strategy ids, tool names, route ids). Do not use entity names, ids of user data, URLs or free text. A report parse drops any key that fails the pattern, but the pattern cannot tell a closed id from a customer name, so this is on you.
 - A failing `collect` is logged at debug and skipped; it never spoils the report. Keep it cheap, since it also runs when an administrator previews the report.
@@ -109,7 +109,7 @@ toolCalls.increment({ label: tool.name });
 
 Third-party plugins are a count in the report, never a name. `buildUsageReport` therefore keeps a size, counter, gauge or page id only when its leading plugin id belongs to a first-party plugin; everything else is dropped. The set of first-party ids is built from `platformInfo.listLoadedPlugins()` (`firstParty` rows of both the backend and the frontend halves, mapped from `@checkstack/<id>-backend` or `-frontend` to `<id>`; hyphens are ignored when matching, because `status-page-backend` registers the id `statuspage`).
 
-A labelled metric whose labels are plugin-owned ids (a health check strategy id such as `healthcheck-http.http`, an AI tool name such as `catalog_listSystems`) declares `pluginScopedLabels: { foldInto }`. A label whose leading segment is not a first-party plugin is reported as `<metric>.<foldInto>` instead, for example `healthcheck.configurations_by_strategy.other` and `ai.tool_calls.third_party`.
+A labeled metric whose labels are plugin-owned ids (a health check strategy id such as `healthcheck-http.http`, an AI tool name such as `catalog_listSystems`) declares `pluginScopedLabels: { foldInto }`. A label whose leading segment is not a first-party plugin is reported as `<metric>.<foldInto>` instead, for example `healthcheck.configurations_by_strategy.other` and `ai.tool_calls.third_party`.
 
 ```ts
 usageMetrics.register({

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   collectAccessTeams,
   describeMissingAccess,
+  whoToAsk,
 } from "./missing-access.logic";
 
 describe("describeMissingAccess", () => {
@@ -133,5 +134,24 @@ describe("collectAccessTeams", () => {
       { teamName: "A", role: "viewer" },
       { teamName: "B", role: "owner", via: "System Checkout" },
     ]);
+  });
+});
+
+describe("whoToAsk", () => {
+  it("names the Owner team where the grants are known", () => {
+    expect(
+      whoToAsk({ action: "edit", teams: [{ teamName: "Payments", role: "owner" }] }),
+    ).toBe("an Owner of team Payments");
+  });
+
+  it("falls back to an administrator when no team is known or all are the viewer's own", () => {
+    expect(whoToAsk({ action: "edit", teams: [] })).toBe("an administrator");
+    expect(
+      whoToAsk({
+        action: "edit",
+        teams: [{ teamId: "t1", teamName: "Payments", role: "owner" }],
+        viewerTeamIds: ["t1"],
+      }),
+    ).toBe("an administrator");
   });
 });

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { ArrowRight } from "lucide-react";
 import {
   accessApiRef,
   ExtensionComponent,
@@ -28,7 +29,11 @@ import {
 } from "@checkstack/catalog-common";
 import { TriageApi } from "@checkstack/triage-common";
 import { useProvenanceLock } from "@checkstack/gitops-frontend";
-import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
+import {
+  AccessRequestHint,
+  ownershipPhrase,
+  useResourcesManagedBy,
+} from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
 import {
   AccessDenied,
@@ -452,10 +457,13 @@ const ContributedTab: React.FC<{
   return (
     <div className="space-y-6">
       {link && (
-        <p className="flex justify-end text-sm">
+        // A caption for the tab's card: tucked against it (negative margin
+        // cancels the stack gap), not floating alone between tabs and card.
+        <p className="-mb-3 flex justify-end text-sm">
           {linkAccess.allowed ? (
-            <Link to={link.href} className="text-link hover:underline">
+            <Link to={link.href} className="inline-flex items-center gap-1 text-link hover:underline">
               {resolveText(link.label)}
+              <ArrowRight className="size-3.5" aria-hidden />
             </Link>
           ) : (
             <span className="text-muted-foreground">
@@ -519,7 +527,17 @@ export const SystemHubPage: React.FC = () => {
   if (systemRead.state === "denied") {
     return (
       <PageLayout title="System">
-        <AccessDenied message="You do not have access to this system." />
+        <AccessDenied
+          message="You do not have access to this system."
+          hint={
+            systemId ? (
+              <AccessRequestHint
+                resourceType={catalogResourceTypes.system}
+                resourceId={systemId}
+              />
+            ) : undefined
+          }
+        />
       </PageLayout>
     );
   }

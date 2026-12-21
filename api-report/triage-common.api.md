@@ -167,7 +167,7 @@ type GetWallLinkSnapshotOutput = z.infer<typeof GetWallLinkSnapshotOutputSchema>
 
 ### GetWallLinkSnapshotOutputSchema
 ```ts
-const GetWallLinkSnapshotOutputSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ state: z.ZodLiteral<"ok">; snapshot: z.ZodObject<{ title: z.ZodString; generatedAt: z.ZodString; window: z.ZodObject<{ from: z.ZodString; to: z.ZodString; buckets: z.ZodNumber; }, z.core.$strip>; kpis: z.ZodObject<{ down: z.ZodNumber; degraded: z.ZodNumber; maintenance: z.ZodNumber; up: z.ZodNumber; nodata: z.ZodNumber;  ...[len=1481 sha1=a9e6730968d2]
+const GetWallLinkSnapshotOutputSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ state: z.ZodLiteral<"ok">; snapshot: z.ZodObject<{ title: z.ZodString; generatedAt: z.ZodString; window: z.ZodObject<{ from: z.ZodString; to: z.ZodString; buckets: z.ZodNumber; }, z.core.$strip>; kpis: z.ZodObject<{ down: z.ZodNumber; degraded: z.ZodNumber; maintenance: z.ZodNumber; up: z.ZodNumber; nodata: z.ZodNumber;  ...[len=1543 sha1=1851b01018fc]
 ```
 
 ### HOME_PREFERENCES_IMPORTED_KEY
@@ -312,7 +312,7 @@ type SignedInWallSnapshot = z.infer<typeof SignedInWallSnapshotSchema>;
 
 ### SignedInWallSnapshotSchema
 ```ts
-const SignedInWallSnapshotSchema: z.ZodObject<{ title: z.ZodString; generatedAt: z.ZodString; window: z.ZodObject<{ from: z.ZodString; to: z.ZodString; buckets: z.ZodNumber; }, z.core.$strip>; kpis: z.ZodObject<{ down: z.ZodNumber; degraded: z.ZodNumber; maintenance: z.ZodNumber; up: z.ZodNumber; nodata: z.ZodNumber; }, z.core.$strip>; tiles: z.ZodArray<z.ZodObject<{ key: z.ZodString; name: z.ZodString; status: z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodString>; issueCount: z.ZodNumber; incidentReference: z.ZodNullable<z.ZodString>; viaName: z.ZodNullable<z.ZodString>; nextMaintenanceAt: z.ZodNullable<z.ZodString>; heartbeat: z.ZodArray<z.ZodNullable<z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>>>; }, z.core.$strip>>; truncated: z.ZodBoolean; incomplete: z.ZodBoolean; systemStatuses: z.ZodRecord<z.ZodString, z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>>; }, z.core.$strip>
+const SignedInWallSnapshotSchema: z.ZodObject<{ title: z.ZodString; generatedAt: z.ZodString; window: z.ZodObject<{ from: z.ZodString; to: z.ZodString; buckets: z.ZodNumber; }, z.core.$strip>; kpis: z.ZodObject<{ down: z.ZodNumber; degraded: z.ZodNumber; maintenance: z.ZodNumber; up: z.ZodNumber; nodata: z.ZodNumber; }, z.core.$strip>; tiles: z.ZodArray<z.ZodObject<{ key: z.ZodString; name: z.ZodS ...[len=1214 sha1=453df84a2e03]
 ```
 
 ### SnoozeSystemInputSchema
@@ -407,7 +407,7 @@ const TriageAcknowledgementSchema: z.ZodObject<{ byUserId: z.ZodString; byName: 
 
 ### TriageApi
 ```ts
-const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=17729 sha1=f70ef37e647f]
+const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=17853 sha1=d7bcff83050f]
 ```
 
 ### TriageCreatorIssueReader
@@ -707,7 +707,7 @@ type WallSnapshot = z.infer<typeof WallSnapshotSchema>;
 
 ### WallSnapshotSchema
 ```ts
-const WallSnapshotSchema: z.ZodObject<{ title: z.ZodString; generatedAt: z.ZodString; window: z.ZodObject<{ from: z.ZodString; to: z.ZodString; buckets: z.ZodNumber; }, z.core.$strip>; kpis: z.ZodObject<{ down: z.ZodNumber; degraded: z.ZodNumber; maintenance: z.ZodNumber; up: z.ZodNumber; nodata: z.ZodNumber; }, z.core.$strip>; tiles: z.ZodArray<z.ZodObject<{ key: z.ZodString; name: z.ZodString; status: z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodString>; issueCount: z.ZodNumber; incidentReference: z.ZodNullable<z.ZodString>; viaName: z.ZodNullable<z.ZodString>; nextMaintenanceAt: z.ZodNullable<z.ZodString>; heartbeat: z.ZodArray<z.ZodNullable<z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>>>; }, z.core.$strip>>; truncated: z.ZodBoolean; incomplete: z.ZodBoolean; }, z.core.$strip>
+const WallSnapshotSchema: z.ZodObject<{ title: z.ZodString; generatedAt: z.ZodString; window: z.ZodObject<{ from: z.ZodString; to: z.ZodString; buckets: z.ZodNumber; }, z.core.$strip>; kpis: z.ZodObject<{ down: z.ZodNumber; degraded: z.ZodNumber; maintenance: z.ZodNumber; up: z.ZodNumber; nodata: z.ZodNumber; }, z.core.$strip>; tiles: z.ZodArray<z.ZodObject<{ key: z.ZodString; name: z.ZodString; status: z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodString>; issueCount: z.ZodNumber; incidentReference: z.ZodNullable<z.ZodString>; viaName: z.ZodNullable<z.ZodString>; nextMaintenanceAt: z.ZodNullable<z.ZodString>; maintenanceEndsAt: z.ZodOptional<z.ZodNullable<z.ZodString>>; heartbeat: z.ZodArray<z.ZodNullable<z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>>>; }, z.core.$strip>>; truncated: z.ZodBoolean; incomplete: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### WallTile
@@ -717,7 +717,7 @@ type WallTile = z.infer<typeof WallTileSchema>;
 
 ### WallTileSchema
 ```ts
-const WallTileSchema: z.ZodObject<{ key: z.ZodString; name: z.ZodString; status: z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodString>; issueCount: z.ZodNumber; incidentReference: z.ZodNullable<z.ZodString>; viaName: z.ZodNullable<z.ZodString>; nextMaintenanceAt: z.ZodNullable<z.ZodString>; heartbeat: z.ZodArray<z.ZodNullable<z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>>>; }, z.core.$strip>
+const WallTileSchema: z.ZodObject<{ key: z.ZodString; name: z.ZodString; status: z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodString>; issueCount: z.ZodNumber; incidentReference: z.ZodNullable<z.ZodString>; viaName: z.ZodNullable<z.ZodString>; nextMaintenanceAt: z.ZodNullable<z.ZodString>; maintenanceEndsAt: z.ZodOptional<z.ZodNullable<z.ZodString>>; heartbeat: z.ZodArray<z.ZodNullable<z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>>>; }, z.core.$strip>
 ```
 
 ### WallViewPayload
@@ -872,7 +872,7 @@ const triageCapabilities: Record<"viewIssues" | "acknowledgeIssues" | "viewWalls
 
 ### triageContract
 ```ts
-const triageContract: { getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ g ...[len=17716 sha1=e468bcb2bfb9]
+const triageContract: { getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ g ...[len=17840 sha1=ea50185fa4dd]
 ```
 
 ### triageHooks

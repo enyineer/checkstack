@@ -370,7 +370,7 @@ createSlotExtension(SettingsShellSlot, {
 
 ### `core.shell.banner`
 
-Global banners rendered above the whole app chrome (announcements, a maintenance-mode notice, a licence warning). The shell mounts every filler in `order`; a filler renders nothing when it has nothing to say. The shell imports no plugin: the owner of a banner contributes it here.
+Global banners rendered above the whole app chrome (announcements, a maintenance-mode notice, a license warning). The shell mounts every filler in `order`; a filler renders nothing when it has nothing to say. The shell imports no plugin: the owner of a banner contributes it here.
 
 - Export: `AppBannerSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`

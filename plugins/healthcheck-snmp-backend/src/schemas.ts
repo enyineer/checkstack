@@ -60,7 +60,7 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "Hostname or IP address of the SNMP agent. Supports templating, e.g. {{ environment.host }}",
+      "Hostname or IP address of the SNMP agent.",
     ),
   port: configNumber({ "x-destination": true })
     .int()

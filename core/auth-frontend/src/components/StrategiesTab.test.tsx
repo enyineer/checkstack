@@ -14,6 +14,7 @@ const strategy = (overrides: Partial<AuthStrategy> & Pick<AuthStrategy, "id" | "
   configVersion: 1,
   configSchema: { properties: { url: { type: "string" } } },
   userCount: 0,
+  storedSecretFields: [],
   setupUrls: [],
   testable: false,
   ...overrides,

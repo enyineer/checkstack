@@ -4,7 +4,8 @@ import {
   createAdapterConfigStore,
   mergeAdapterInput,
 } from "./adapter-config";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { secret, unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { z } from "zod";
 import { createAdapterRegistry } from "./adapter-registry";
 import {
   MEMORY_ADAPTER_PLUGIN_ID,
@@ -281,5 +282,30 @@ describe("qualifying adapter ids in saved settings (data written before ids were
     expect((await configs.classSelection({ sizeClass: "small" })).state).toBe(
       "missing-adapter",
     );
+  });
+});
+
+describe("storedSecretFields", () => {
+  const adapterWithSecrets = () => {
+    const registry = createAdapterRegistry();
+    const { adapter } = createMemoryAdapter({
+      id: "secrets",
+      settings: z.object({
+        bucket: z.string().default("b"),
+        accessKey: secret().optional(),
+      }),
+    });
+    registry.register({ adapter, owner });
+    return { registry, adapterId: memoryAdapterId({ id: "secrets" }) };
+  };
+
+  it("lists a secret only once it is saved with a value", async () => {
+    const { registry, adapterId } = adapterWithSecrets();
+    const configs = createAdapterConfigStore({ config: createMemoryConfig(), registry });
+    expect(await configs.storedSecretFields({ adapterId })).toEqual([]);
+    await configs.save({ adapterId, input: { bucket: "x" } });
+    expect(await configs.storedSecretFields({ adapterId })).toEqual([]);
+    await configs.save({ adapterId, input: { bucket: "x", accessKey: "k" } });
+    expect(await configs.storedSecretFields({ adapterId })).toEqual(["accessKey"]);
   });
 });
