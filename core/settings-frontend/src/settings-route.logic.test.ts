@@ -24,7 +24,7 @@ const ADMIN_RULE = {
   qualifiedId: "secrets.secret.manage",
   pluginId: "secrets",
   resource: "secret",
-  resourceLabel: "Test resource",
+  resourceLabel: "Secret",
   level: "manage" as const,
   description: "Manage secrets",
 };

@@ -171,7 +171,7 @@ describe("validateCapabilityRegistry", () => {
 
   test("a plugin without a display title is reported with a fix", () => {
     const untitled = defineCapabilities(
-      testPluginMetadata({ pluginId: "raw" }),
+      { pluginId: "raw", title: "" },
       { a: { title: "A", description: "A", level: "view", rules: [] } },
     );
     const issues = validateCapabilityRegistry({ capabilities: [untitled.a] });
