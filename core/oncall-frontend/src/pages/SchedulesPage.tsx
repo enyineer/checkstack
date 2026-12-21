@@ -147,6 +147,7 @@ const SchedulesPageContent: React.FC = () => {
         {() => (
           <DataTable
             data={schedules}
+            searchable={schedules.length > 0}
             columns={columns}
             getRowId={(s) => s.id}
             searchPlaceholder="Search schedules..."
@@ -158,7 +159,6 @@ const SchedulesPageContent: React.FC = () => {
                 actions={
                   canCreate ? (
                     <Button
-                      variant="secondary"
                       onClick={() => void navigate(createHref)}
                     >
                       <Plus className="mr-2 h-4 w-4" />

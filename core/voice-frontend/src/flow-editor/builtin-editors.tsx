@@ -284,8 +284,9 @@ function SayForm({
             placeholder="Briefly describe what happened and what is affected."
           />
           <FormGrid>
-            <FormRow label="Longest (words)" htmlFor={`${idPrefix}-max-words`}>
+            <FormRow label="Longest message" htmlFor={`${idPrefix}-max-words`}>
               <NumberInput
+                unit="words"
                 id={`${idPrefix}-max-words`}
                 value={node.maxWords ?? DEFAULT_COMPOSE_MAX_WORDS}
                 min={5}
@@ -296,8 +297,9 @@ function SayForm({
                 }
               />
             </FormRow>
-            <FormRow label="Time to write (seconds)" htmlFor={`${idPrefix}-compose-budget`} help="Past this the fallback text is spoken. The call waits at most this long before it dials.">
+            <FormRow label="Time to write" htmlFor={`${idPrefix}-compose-budget`} help="Past this the fallback text is spoken. The call waits at most this long before it dials.">
               <NumberInput
+                unit="seconds"
                 id={`${idPrefix}-compose-budget`}
                 value={node.budgetSeconds ?? DEFAULT_COMPOSE_BUDGET_SECONDS}
                 min={1}
@@ -373,8 +375,9 @@ function AskingFields<
         hint='Say what the keys do, for example "Press 1 to acknowledge, press 2 to decline."'
       />
       <FormGrid columns={3}>
-        <FormRow label="Wait (seconds)" htmlFor={`${idPrefix}-timeout`}>
+        <FormRow label="Wait" htmlFor={`${idPrefix}-timeout`}>
           <NumberInput
+            unit="seconds"
             id={`${idPrefix}-timeout`}
             value={node.timeoutSeconds}
             min={1}
@@ -402,8 +405,9 @@ function AskingFields<
         {listens &&
           "maxSeconds" in node &&
           typeof node.maxSeconds === "number" && (
-        <FormRow label="Listen up to (seconds)" htmlFor={`${idPrefix}-max-seconds`}>
+        <FormRow label="Listen up to" htmlFor={`${idPrefix}-max-seconds`}>
           <NumberInput
+            unit="seconds"
                 id={`${idPrefix}-max-seconds`}
                 value={node.maxSeconds}
                 min={1}
@@ -436,8 +440,9 @@ function ListenForm({
         onModeChange={(mode) => onChange({ ...node, mode })}
       />
       <FormGrid>
-        <FormRow label="Time to hear the answer (seconds)" htmlFor={`${idPrefix}-transcribe-budget`} help="How long the caller waits for the speech engine. Raise it on a slow server.">
+        <FormRow label="Time to hear the answer" htmlFor={`${idPrefix}-transcribe-budget`} help="How long the caller waits for the speech engine. Raise it on a slow server.">
           <NumberInput
+            unit="seconds"
             id={`${idPrefix}-transcribe-budget`}
             value={node.transcribeSeconds ?? DEFAULT_TRANSCRIBE_BUDGET_SECONDS}
             min={1}
@@ -450,8 +455,9 @@ function ListenForm({
           />
         </FormRow>
         {node.mode === "assistant" && (
-        <FormRow label="Time for the assistant (seconds)" htmlFor={`${idPrefix}-assistant-budget`} help="After this the step simply asks again.">
+        <FormRow label="Time for the assistant" htmlFor={`${idPrefix}-assistant-budget`} help="After this the step simply asks again.">
           <NumberInput
+            unit="seconds"
               id={`${idPrefix}-assistant-budget`}
               value={node.assistantSeconds ?? DEFAULT_ASSISTANT_BUDGET_SECONDS}
               min={1}
@@ -544,8 +550,9 @@ function PauseEditor({
 }: FlowNodeEditorProps<FlowNode & PauseConfig>): React.ReactElement {
   return (
     <div className="grid gap-1">
-      <Label htmlFor={`${idPrefix}-seconds`}>Pause (seconds)</Label>
+      <Label htmlFor={`${idPrefix}-seconds`}>Pause for</Label>
       <NumberInput
+        unit="seconds"
         id={`${idPrefix}-seconds`}
         value={node.seconds}
         min={1}

@@ -16,6 +16,7 @@ import {
   type CallFlowSummary,
   type StoredCallFlow,
 } from "@checkstack/voice-common";
+import { AuthApi } from "@checkstack/auth-common";
 import { ProblemsApi, type ProblemSummary } from "@checkstack/problems-common";
 import { AssistantPreview } from "../components/AssistantPreview";
 import { CallBuilderPage } from "./CallBuilderPage";
@@ -183,11 +184,18 @@ describe("call builder page", () => {
 });
 
 describe("voice settings page", () => {
-  const renderHome = ({ rules }: { rules: string[] }) =>
+  const renderHome = ({
+    rules,
+    secretStored = false,
+  }: {
+    rules: string[];
+    secretStored?: boolean;
+  }) =>
     renderPlugin({
       ui: <VoiceSettingsPage />,
       as: userPersona({ rules }),
       apis: [
+        mockApi(AuthApi, { getTeams: async () => [] }),
         mockApi(VoiceApi, {
           listCallFlows: async () => ({ flows: [summary] }),
           listProviders: async () => ({
@@ -206,7 +214,13 @@ describe("voice settings page", () => {
           getProviderConfig: async () => ({
             providerId: "fake",
             displayName: "Fake",
-            schema: { type: "object", properties: {} },
+            schema: {
+              type: "object",
+              properties: {
+                password: { type: "string", "x-secret": true, title: "Password" },
+              },
+            },
+            storedSecretFields: secretStored ? ["password"] : [],
           }),
         }),
       ],
@@ -215,9 +229,24 @@ describe("voice settings page", () => {
   it("lists the flows with their scope and default marker, and offers New call flow to a manager", async () => {
     const view = await renderHome({ rules: [MANAGE, READ, OPERATE, PROVIDER] });
     expect(await view.findByText("Platform alert call")).toBeTruthy();
-    expect(view.getByText("Default")).toBeTruthy();
-    expect(view.getByText("Global")).toBeTruthy();
+    expect(view.getByText("Default for everyone")).toBeTruthy();
+    expect(view.getByText("Everyone")).toBeTruthy();
     expect(view.getAllByText("New call flow").length).toBeGreaterThan(0);
+  });
+
+  it("offers 'leave empty to keep' only for a secret that is actually stored", async () => {
+    const fresh = await renderHome({ rules: [MANAGE, READ, OPERATE, PROVIDER] });
+    await fresh.findByText("Platform alert call");
+    await waitFor(() => expect(fresh.queryByText("Password")).not.toBeNull());
+    expect(fresh.queryByPlaceholderText(/leave empty to keep/)).toBeNull();
+    cleanup();
+    const stored = await renderHome({
+      rules: [MANAGE, READ, OPERATE, PROVIDER],
+      secretStored: true,
+    });
+    await waitFor(() =>
+      expect(stored.queryByPlaceholderText(/leave empty to keep/)).not.toBeNull(),
+    );
   });
 
   it("shows a reader the flows without New, Edit or Delete", async () => {

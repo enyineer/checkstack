@@ -52,7 +52,7 @@ export function DestinationPicker({
     choice: currentChoice({ graph, nodeId, port }),
   });
   const nodeTypes = useFlowNodeTypes();
-  const options = nodeOptions({ graph, locale, nodeTypes });
+  const options = nodeOptions({ graph, locale, nodeTypes, fromNodeId: nodeId });
   return (
     <Select
       value={value}

@@ -16,6 +16,27 @@ const configId = ({ providerId }: { providerId: string }) =>
 const versionedOf = ({ provider }: { provider: VoiceProvider }) =>
   provider.config as Versioned<Record<string, unknown>>;
 
+/** The secret fields (marked `x-secret` in the JSON schema) that hold a non-empty stored value. */
+export function storedSecretFieldsOf({
+  schema,
+  stored,
+}: {
+  schema: Record<string, unknown>;
+  stored: Record<string, unknown> | undefined;
+}): string[] {
+  const properties = (schema.properties ?? {}) as Record<
+    string,
+    { "x-secret"?: boolean } | undefined
+  >;
+  return Object.entries(properties)
+    .filter(([name, property]) => {
+      if (property?.["x-secret"] !== true) return false;
+      const value = stored?.[name];
+      return value !== undefined && value !== null && value !== "";
+    })
+    .map(([name]) => name);
+}
+
 /** Drop blank values so a blank secret keeps the stored one. */
 export function mergeProviderInput({
   stored,
@@ -175,11 +196,16 @@ export function createProviderConfigService({
         id: configId({ providerId }),
         config: versionedOf({ provider }),
       });
+      const schema = toJsonSchema(provider.config.schema);
       return {
         providerId,
         displayName: resolveText(provider.displayName),
-        schema: toJsonSchema(provider.config.schema),
+        schema,
         ...(redacted ? { config: redacted as Record<string, unknown> } : {}),
+        storedSecretFields: storedSecretFieldsOf({
+          schema: schema as Record<string, unknown>,
+          stored: await load({ providerId }),
+        }),
       };
     },
 

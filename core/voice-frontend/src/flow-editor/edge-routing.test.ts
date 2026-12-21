@@ -363,7 +363,10 @@ function demoRouting({ graph }: { graph: FlowGraph }) {
     width: box.width,
     height: box.height,
   }));
-  const edges: RoutingEdge[] = graph.edges.map((edge) => {
+  // A loop to the same step is not drawn, so it is not routed either.
+  const edges: RoutingEdge[] = graph.edges
+    .filter((edge) => edge.from.nodeId !== edge.to)
+    .map((edge) => {
     const source = geometry.get(edge.from.nodeId)!;
     const target = geometry.get(edge.to)!;
     return {
@@ -422,16 +425,14 @@ describe("the demo call flow", () => {
     const graph = autoLayout({ graph: demoFlow(), catalog });
     const { flowRoutes, rects } = demoRouting({ graph });
     const repeat = flowRoutes.get(edgeIdOf({ nodeId: "ask", port: "9" }))!;
-    const again = flowRoutes.get(edgeIdOf({ nodeId: "ask", port: "invalid" }))!;
+    expect(flowRoutes.has(edgeIdOf({ nodeId: "ask", port: "invalid" }))).toBe(false);
     const forward = flowRoutes.get(edgeIdOf({ nodeId: "ask", port: "1" }))!;
     expect(repeat.loopBack).toBe(true);
-    expect(again.loopBack).toBe(true);
     expect(forward.loopBack).toBe(false);
     const involved = ({ ids }: { ids: string[] }) =>
       rects.filter((r) => ids.includes(r.id));
     for (const { route, ids } of [
       { route: repeat, ids: ["ask", "summary"] },
-      { route: again, ids: ["ask"] },
     ]) {
       // The detour clears the cards it joins: it runs above their tops or below their bottoms.
       const cards = involved({ ids });

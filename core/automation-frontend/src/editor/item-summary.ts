@@ -35,6 +35,7 @@ import {
   type TargetNameLookup,
 } from "./outcomes.logic";
 import type { OutcomeCondition } from "@checkstack/automation-common";
+import { countLabel } from "@checkstack/common";
 
 /** Collapse internal whitespace and clip to `max` chars with an ellipsis. */
 function clip(text: string, max = 80): string {
@@ -86,7 +87,7 @@ export function summarizeTrigger(
   if (trigger.filter) parts.push("with a condition");
   if (trigger.for) parts.push("after a wait");
   if (trigger.window) {
-    const rate = `${trigger.window.count} times within ${trigger.window.minutes} min`;
+    const rate = `${countLabel({ count: trigger.window.count, singular: "time" })} within ${trigger.window.minutes} min`;
     parts.push(trigger.window.partitionBy ? `${rate}, counted per value` : rate);
   }
   if (parts.length === 0) return undefined;

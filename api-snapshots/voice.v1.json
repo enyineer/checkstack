@@ -912,12 +912,21 @@
               "type": "string"
             },
             "type": "object"
+          },
+          "storedSecretFields": {
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
           "providerId",
           "displayName",
-          "schema"
+          "schema",
+          "storedSecretFields"
         ],
         "type": "object"
       }

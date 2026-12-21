@@ -12,6 +12,7 @@ import {
   Button,
   DynamicForm,
   DynamicIcon,
+  Label,
   MarkdownBlock,
   Spinner,
   Toggle,
@@ -263,12 +264,12 @@ export function UserChannelCard({
                 onCheckedChange={() => void handleToggle()}
                 disabled={saving}
               />
-              <label
+              <Label
                 htmlFor={`channel-enabled-${channel.strategyId}`}
                 className="text-sm font-medium"
               >
                 {localEnabled ? "On" : "Off"}
-              </label>
+              </Label>
             </div>
           )}
 

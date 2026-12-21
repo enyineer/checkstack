@@ -797,6 +797,7 @@ export function AssistantConversation({
                     key={prompt}
                     size="sm"
                     variant="secondary"
+                    className="h-auto max-w-full whitespace-normal py-1.5 text-left"
                     onClick={() => setInput(prompt)}
                   >
                     {prompt}

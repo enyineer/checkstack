@@ -4219,6 +4219,7 @@
       "name": "@checkstack/voice-frontend",
       "version": "0.0.1",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",

@@ -647,7 +647,7 @@
    "slack": 1
   },
   "notification-smtp": {
-   "smtp": 2
+   "smtp": 3
   },
   "notification-teams": {
    "teams": 1

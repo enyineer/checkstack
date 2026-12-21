@@ -208,7 +208,7 @@ export function createJiraProvider(): IntegrationProvider<JiraConnectionConfig> 
   return {
     id: JIRA_PROVIDER_LOCAL_ID,
     label: "Jira",
-    description: "Create Jira issues from integration events",
+    description: "Create and update Jira issues from automations",
     icon: "Ticket",
 
     // Connection configuration schema for generic connection management

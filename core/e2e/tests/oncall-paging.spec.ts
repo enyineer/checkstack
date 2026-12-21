@@ -128,7 +128,7 @@ test("a failing check on a system with on-call opens a page that shows in Pages"
 
   await page.goto("/oncall/pages");
   await expect(
-    page.getByRole("heading", { name: "Pages" }).first(),
+    page.getByRole("heading", { name: "On-call pages" }).first(),
   ).toBeVisible({ timeout: NAV });
   await expect(page.getByText(systemName).first()).toBeVisible({
     timeout: NAV,

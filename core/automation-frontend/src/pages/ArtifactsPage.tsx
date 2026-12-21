@@ -29,13 +29,13 @@ import {
   LoadingSpinner,
   PageLayout,
   QueryErrorState,
-  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@checkstack/ui";
+import { StateFilterGroup } from "../components/StateFilterGroup";
 import { ArtifactsTable } from "../components/ArtifactsTable";
 import {
   ARTIFACT_STATE_OPTIONS,
@@ -174,9 +174,8 @@ const ArtifactsPageContent: React.FC = () => {
               <span aria-hidden="true" className="text-xs text-muted-foreground">
                 State
               </span>
-              <SegmentedControl<ArtifactStateFilter>
+              <StateFilterGroup<ArtifactStateFilter>
                 ariaLabel="State"
-                size="sm"
                 options={ARTIFACT_STATE_OPTIONS}
                 value={filters.state}
                 onValueChange={(state) => setFilters({ ...filters, state })}

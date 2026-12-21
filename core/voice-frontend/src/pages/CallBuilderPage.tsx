@@ -380,14 +380,17 @@ function CallBuilderForm({
           description="What the call says, and where each key, answer or silence leads. Connect every output; the call can loop back to a question a few times."
           summary={`${draft.graph.nodes.length} step${draft.graph.nodes.length === 1 ? "" : "s"}${validation.valid ? "" : `, ${validation.errors.length} to fix`}`}
           actions={
-            <LocaleTabs
-              locales={SUPPORTED_LOCALES.map((l) => ({
-                code: l.code,
-                label: l.label,
-              }))}
-              active={locale}
-              onChange={setLocale}
-            />
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">Language</span>
+              <LocaleTabs
+                locales={SUPPORTED_LOCALES.map((l) => ({
+                  code: l.code,
+                  label: l.label,
+                }))}
+                active={locale}
+                onChange={setLocale}
+              />
+            </div>
           }
         >
           <FlowEditor

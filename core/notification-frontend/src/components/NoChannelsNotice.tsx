@@ -23,10 +23,10 @@ export function NoChannelsNotice(): React.ReactElement {
     return (
       <div className="flex flex-col items-start gap-3">
         <p className="text-sm text-muted-foreground">
-          No delivery channel is switched on yet. Turn one on for everyone, such
-          as email or chat, then come back here to connect it.
+          No notification channel is switched on yet. Turn one on for everyone,
+          such as email or chat, then come back here to connect it.
         </p>
-        <Button asChild size="sm" variant="primary">
+        <Button asChild variant="primary">
           <Link to={resolveRoute(notificationRoutes.routes.routing)}>
             Turn on a channel
           </Link>
@@ -36,7 +36,7 @@ export function NoChannelsNotice(): React.ReactElement {
   }
   return (
     <p className="text-sm text-muted-foreground">
-      No delivery channel is switched on yet. Ask a notification administrator
+      No notification channel is switched on yet. Ask a notification administrator
       to turn one on under Settings, Organization, Notification routing.
     </p>
   );

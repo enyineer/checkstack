@@ -8,7 +8,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import {
   oncallAccess,
   oncallResourceTypes,
@@ -101,7 +101,7 @@ const PoliciesPageContent: React.FC = () => {
         <span className="text-sm">
           {p.levels.length} {p.levels.length === 1 ? "level" : "levels"}
           {p.repeatCount > 0
-            ? `, repeated ${p.repeatCount === 1 ? "once" : `${p.repeatCount} times`}`
+            ? `, repeated ${p.repeatCount === 1 ? "once" : countLabel({ count: p.repeatCount, singular: "time" })}`
             : ""}
         </span>
       ),
@@ -136,6 +136,7 @@ const PoliciesPageContent: React.FC = () => {
         {() => (
           <DataTable
             data={policies}
+            searchable={policies.length > 0}
             columns={columns}
             getRowId={(p) => p.id}
             searchPlaceholder="Search policies..."
@@ -147,7 +148,6 @@ const PoliciesPageContent: React.FC = () => {
                 actions={
                   canCreate ? (
                     <Button
-                      variant="secondary"
                       onClick={() => void navigate(createHref)}
                     >
                       <Plus className="mr-2 h-4 w-4" />

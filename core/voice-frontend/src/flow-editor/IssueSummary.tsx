@@ -13,7 +13,7 @@ export function IssueSummary({
   onFocusNode: (args: { nodeId: string }) => void;
 }): React.ReactElement {
   return (
-    <ul className="space-y-1" aria-label="Problems in this flow">
+    <ul className="space-y-1 rounded-md border border-border bg-card px-3 py-2" aria-label="Problems in this flow">
       {issues.map((issue, index) => (
         <li
           key={`${issue.code}-${issue.nodeId ?? ""}-${issue.port ?? ""}-${index}`}

@@ -158,11 +158,11 @@ export const sipConfigSchema = defineForm(
         description: "Which audio format to prefer. Most providers accept either.",
         labels: {
           ulaw: {
-            label: "North America and Japan (u-law)",
+            label: "u-law (North America and Japan)",
             description: "The usual choice in North America and Japan.",
           },
           alaw: {
-            label: "Europe and most of the world (A-law)",
+            label: "A-law (Europe and most of the world)",
             description: "The usual choice in Europe and most of the world.",
           },
         },

@@ -32,6 +32,7 @@ import type {
   TriggerInfo,
   TriggerOutcomeInfo,
 } from "@checkstack/automation-common";
+import { countLabel } from "@checkstack/common";
 
 /** Every target dimension, in display order (mirrors `TARGET_DIMENSIONS`). */
 export const TARGET_DIMENSION_ORDER: readonly BuiltinTargetDimension[] = [
@@ -528,7 +529,7 @@ export function summarizeOutcomeTrigger({
   ];
   if (trigger.filter) parts.push("with a condition");
   if (trigger.for) parts.push("after a wait");
-  if (trigger.window) parts.push(`${trigger.window.count} times within ${trigger.window.minutes} min`);
+  if (trigger.window) parts.push(`${countLabel({ count: trigger.window.count, singular: "time" })} within ${trigger.window.minutes} min`);
   return parts.join(" · ");
 }
 

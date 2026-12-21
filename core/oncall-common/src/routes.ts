@@ -19,7 +19,7 @@ export const oncallRoutes = createRoutes("oncall", {
     path: "/pages",
     ia: {
       parent: IaNodes.incidents,
-      label: "Pages",
+      label: "On-call pages",
       icon: "BellRing",
       order: 6,
       keywords: [

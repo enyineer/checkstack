@@ -100,7 +100,7 @@ There is one open page per system and problem: a second problem on the same syst
 
 ### Answering
 
-Acknowledge from the page itself (**Incidents > Pages**), from the chat button or phone key, or with **Acknowledge** on Home. All of them are the same acknowledgement: escalation stops, you become the problem's **responder**, and the system shows as acknowledged on Home. If the problem recovers, its pages resolve by themselves.
+Acknowledge from the page itself (**Incidents > On-call pages**), from the chat button or phone key, or with **Acknowledge** on Home. All of them are the same acknowledgement: escalation stops, you become the problem's **responder**, and the system shows as acknowledged on Home. If the problem recovers, its pages resolve by themselves.
 
 Being paged is enough to acknowledge **that page**: the Acknowledge button on the page, the chat button and the phone key work for the person the page was sent to, even without the **Respond to pages** capability. It grants nothing else. Acknowledging from Home, answering other pages and resolving still need the capability (or the Responder role of the team).
 

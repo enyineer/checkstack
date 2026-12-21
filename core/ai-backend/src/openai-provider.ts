@@ -183,7 +183,7 @@ export function createOpenAiCompatibleProvider({
     id: OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
     label: "OpenAI-compatible",
     description:
-      "LLM provider for the AI platform (OpenAI, Azure, OpenRouter, Ollama, vLLM, LM Studio).",
+      "Use OpenAI, Azure, OpenRouter or a model on your own server for the assistant and AI steps.",
     icon: "Sparkles",
     config: new Versioned({
       version: 1,

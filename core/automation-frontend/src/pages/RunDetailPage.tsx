@@ -274,7 +274,7 @@ const RunDetailContent: React.FC = () => {
               <CardHeader className="border-b">
                 <CardTitle className="text-base">Event data</CardTitle>
               </CardHeader>
-              <CardContent className="p-3">
+              <CardContent className="min-w-0 overflow-x-auto p-3">
                 <ResultValue value={data.run.triggerPayload} label="Event data" hideLabel />
               </CardContent>
             </Card>

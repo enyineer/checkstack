@@ -28,7 +28,7 @@ From now on every page that opens is mirrored to this target. Use the **Mirrorin
 
 ## What you see on a page
 
-Open a page (**Incidents > Pages**). When it is mirrored, a **Mirrored to** section lists each target with the incident id and an **Open there** link, and says how delivery is going:
+Open a page (**Incidents > On-call pages**). When it is mirrored, a **Mirrored to** section lists each target with the incident id and an **Open there** link, and says how delivery is going:
 
 | State | Meaning |
 | --- | --- |
