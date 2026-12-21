@@ -16,6 +16,7 @@ import {
   verdictReason,
   verdictsFromGroups,
 } from "@checkstack/triage-common";
+import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "../api";
 import { useKeptPreviousRead } from "./useKeptPreviousRead";
 import {
@@ -41,6 +42,7 @@ export function useHealthStatusData({
 }: DataSourceUseQueryDataArgs<HealthStatusQuery>): DataSourceQueryResult {
   const client = usePluginClient(HealthCheckApi);
   const triageClient = usePluginClient(TriageApi);
+  const catalogClient = usePluginClient(CatalogApi);
   const { systemId } = context;
   const refreshMs = context.timeRange.to.getTime();
   const { includeSystemRow } = query;
@@ -80,6 +82,14 @@ export function useHealthStatusData({
     },
   );
   const issues = readyData(issuesRead);
+
+  // The rolled-up row is labeled with the system's own name. Best effort: it
+  // never blocks or fails the panel, the label just falls back.
+  const systemRead = catalogClient.getSystem.useGatedQuery(
+    { systemId },
+    { enabled: enabled && systemId !== "" && includeSystemRow },
+  );
+  const systemName = readyData(systemRead)?.name ?? null;
   const verdict = useMemo(
     () =>
       issues
@@ -120,6 +130,7 @@ export function useHealthStatusData({
         includeSystemRow,
         verdict,
         verdictReason: reason,
+        systemName,
       }),
     ]);
   }, [
@@ -130,5 +141,6 @@ export function useHealthStatusData({
     includeSystemRow,
     verdict,
     reason,
+    systemName,
   ]);
 }

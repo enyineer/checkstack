@@ -145,7 +145,7 @@ const PluginEventsPageContent: React.FC = () => {
           <EmptyState
             icon={<History className="w-12 h-12" />}
             title="No plugin events yet"
-            description="Whenever a plugin is installed, uninstalled, enabled, or fails to load, the lifecycle event lands here with phase, status and any error message. Useful for diagnosing why a freshly installed plugin didn't show up where you expected."
+            description="Installs, removals and load errors show up here, newest first. Check here when a new plugin does not appear where you expect it."
           />
         }
       >

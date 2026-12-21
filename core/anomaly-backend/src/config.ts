@@ -72,7 +72,7 @@ function migrateFieldOverridesV1(
 }
 
 const SENSITIVITY_STEP_DESCRIPTION =
-  "Sensitivity becomes a labelled level (very-high .. minimal) instead of a band multiplier";
+  "Sensitivity becomes a labeled level (very-high .. minimal) instead of a band multiplier";
 
 /**
  * Template-level anomaly settings. Version 2 stores `sensitivity` as a level

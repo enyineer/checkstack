@@ -578,3 +578,15 @@ export function moveNode({
     ),
   };
 }
+
+/**
+ * Canvas height in pixels for a graph: tall enough for the cards (about 260px
+ * for the tallest one) plus padding, never taller than the default, so a small
+ * flow does not float in an empty band.
+ */
+export function canvasHeightOf({ graph }: { graph: FlowGraph }): number {
+  const ys = graph.nodes.map((node) => node.position?.y ?? 0);
+  if (ys.length === 0) return 320;
+  const extent = Math.max(...ys) - Math.min(...ys) + 280;
+  return Math.min(620, Math.max(320, Math.round(extent * 1.3)));
+}

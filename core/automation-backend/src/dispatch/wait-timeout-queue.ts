@@ -42,7 +42,7 @@ export function createWaitTimeoutQueueWorker(
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);
       if (!lock || lock.kind !== "until") {
         args.logger.debug(
-          `wait-timeout: lock ${waitLockId} gone (woken / cancelled)`,
+          `wait-timeout: lock ${waitLockId} gone (woken / canceled)`,
         );
         return;
       }

@@ -36,7 +36,7 @@ describe("deriveAnomalySignals", () => {
     expect(map["sys-2"]?.[0]).toMatchObject({
       source: ANOMALY_SIGNAL_SOURCE_ID,
       tone: "info",
-      label: "Suspicious behaviour",
+      label: "Suspicious behavior",
     });
   });
 

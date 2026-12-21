@@ -177,7 +177,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
       collapsed={collapsed}
       onCollapsedChange={setCollapsed}
       summary={summary || (showCreate ? "No SLOs yet" : "Some parts could not load")}
-      meta={`SLOs now, recurring problems over ${RECURRING_WINDOW_DAYS}d`}
+      meta={summary || undefined}
     >
       {slos.state === "error" && (
         <LoadError what="SLOs" onRetry={() => void slos.refetch()} />
@@ -192,6 +192,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
                   key={row.objectiveId}
                   to={resolveRoute(sloRoutes.routes.detail, { sloId: row.objectiveId })}
                   title={row.systemName}
+                  secondary={row.targetText}
                   trailing={
                     <span className="flex items-center gap-2 sm:gap-3">
                       <span
@@ -201,7 +202,13 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
                             ? "No data yet"
                             : `${Math.round(row.remainingPercent)}% of the error budget left`
                         }
-                        className="h-1.5 w-14 shrink-0 overflow-hidden rounded-sm bg-status-ok/15 sm:w-24"
+                        className={cn(
+                          "h-1.5 w-14 shrink-0 overflow-hidden rounded-sm bg-status-ok/15 sm:w-24",
+                          // An used-up budget must not read as a pale "fine" track.
+                          row.remainingPercent !== null &&
+                            row.remainingPercent <= 0 &&
+                            "bg-transparent ring-1 ring-status-down",
+                        )}
                       >
                         <span
                           className={cn("block h-full rounded-sm", BAR_CLASS[row.kind])}

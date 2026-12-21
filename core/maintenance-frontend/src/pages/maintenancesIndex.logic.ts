@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { formatClock } from "../utils/clock";
 
 /**
  * Pure helpers for the Maintenance index (the one page that lists maintenance
@@ -19,8 +20,9 @@ export function filterBySystem<T extends { systemIds: string[] }>({
 }
 
 /**
- * A window's time range on one line: "May 3, 14:00 - 16:30" when it starts and
- * ends on the same day, "May 3, 22:00 - May 4, 02:00" otherwise. Local time.
+ * A window's time range on one line: "May 3, 2:00 PM - 4:30 PM" when it starts and
+ * ends on the same day, "May 3, 10:00 PM - May 4, 2:00 AM" otherwise. Local time,
+ * in the viewer's own clock style.
  */
 export function formatWindowRange({
   startAt,
@@ -32,8 +34,8 @@ export function formatWindowRange({
   const start = new Date(startAt);
   const end = new Date(endAt);
   const sameDay = format(start, "yyyy-MM-dd") === format(end, "yyyy-MM-dd");
-  return `${format(start, "MMM d, HH:mm")} - ${format(
-    end,
-    sameDay ? "HH:mm" : "MMM d, HH:mm",
-  )}`;
+  const endLabel = sameDay
+    ? formatClock(end)
+    : `${format(end, "MMM d")}, ${formatClock(end)}`;
+  return `${format(start, "MMM d")}, ${formatClock(start)} - ${endLabel}`;
 }

@@ -5,8 +5,10 @@ import {
   accessApiRef,
   mergeReads,
   readyData,
+  useGlobalScopeOptional,
   usePluginClient,
 } from "@checkstack/frontend-api";
+import { TriageApi } from "@checkstack/triage-common";
 import { Group, CatalogApi } from "../../api";
 import {
   CATALOG_CREATED_PARAM,
@@ -65,6 +67,7 @@ import {
   filterManagementLists,
 } from "../browse/filterEntities.logic";
 import { SystemsTab } from "./SystemsTab";
+import { resolveSystemStatuses } from "../systems/systemsTable.logic";
 import { GroupsTab } from "./GroupsTab";
 import { EnvironmentsTab } from "./EnvironmentsTab";
 import { catalogContract } from "@checkstack/catalog-common";
@@ -169,6 +172,33 @@ export const CatalogManagement = ({
   // tabs can show a per-row placeholder instead of health badges popping in.
   const [healthLoading, setHealthLoading] = useState(false);
   const systemIds = useMemo(() => systems.map((s) => s.id), [systems]);
+
+  // The same one status per system the Systems table shows (issue verdict plus
+  // check health), so the Health column leads with the status word ("Down")
+  // even when an incident or SLO, not a check, took the system down.
+  const triageClient = usePluginClient(TriageApi);
+  const globalScope = useGlobalScopeOptional();
+  const issuesQuery = triageClient.getIssues.useGatedQuery(
+    {
+      scope: "all",
+      environmentId: globalScope?.environmentId ?? null,
+      includeAcknowledged: true,
+      includeSnoozed: true,
+    },
+    { enabled: section === "systems" },
+  );
+  const issuesData = readyData(issuesQuery);
+  const resolvedStatuses = useMemo(
+    () =>
+      resolveSystemStatuses({
+        systems,
+        statuses: healthStatuses ?? undefined,
+        verdicts: issuesData
+          ? new Map(issuesData.groups.map((g) => [g.systemId, g.status]))
+          : undefined,
+      }),
+    [systems, healthStatuses, issuesData],
+  );
 
   const filtered = useMemo(
     () =>
@@ -555,6 +585,7 @@ export const CatalogManagement = ({
           totalCount={systems.length}
           scope={systemsScope}
           healthLoading={healthLoading}
+          resolvedStatuses={healthStatuses === null ? undefined : resolvedStatuses}
           allGroups={groups}
           systemGroupMap={systemGroupMap}
           allEnvironments={environments}

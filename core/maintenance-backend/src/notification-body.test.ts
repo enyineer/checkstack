@@ -10,11 +10,20 @@ const WINDOW = {
 };
 
 describe("formatMaintenanceWindow", () => {
+  test("states the end time only when the window is within one UTC day", () => {
+    expect(
+      formatMaintenanceWindow({
+        startAt: "2026-08-01T13:00:00.000Z",
+        endAt: "2026-08-01T15:30:00.000Z",
+      }),
+    ).toBe("Aug 1, 2026, 1:00 PM - 3:30 PM UTC");
+  });
+
   test("renders both ends in UTC with an explicit zone", () => {
     // The zone suffix is not decoration: recipients span timezones and the
     // pipeline has no per-recipient zone, so an unlabelled time is unreadable.
     expect(formatMaintenanceWindow(WINDOW)).toBe(
-      "2026-08-01 22:00 - 2026-08-02 02:30 UTC",
+      "Aug 1, 2026, 10:00 PM - Aug 2, 2026, 2:30 AM UTC",
     );
   });
 
@@ -24,7 +33,7 @@ describe("formatMaintenanceWindow", () => {
         startAt: "2026-08-01T22:00:00.000Z",
         endAt: "2026-08-02T02:30:00.000Z",
       }),
-    ).toBe("2026-08-01 22:00 - 2026-08-02 02:30 UTC");
+    ).toBe("Aug 1, 2026, 10:00 PM - Aug 2, 2026, 2:30 AM UTC");
   });
 
   test("omits the window when either end is missing", () => {
@@ -59,7 +68,7 @@ describe("buildMaintenanceNotificationBody", () => {
     });
 
     expect(body).toContain('Maintenance **"Database upgrade"** has been scheduled.');
-    expect(body).toContain("**When:** 2026-08-01 22:00 - 2026-08-02 02:30 UTC");
+    expect(body).toContain("**When:** Aug 1, 2026, 10:00 PM - Aug 2, 2026, 2:30 AM UTC");
     expect(body).toContain("Upgrading Postgres to 17");
   });
 

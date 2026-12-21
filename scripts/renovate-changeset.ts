@@ -412,7 +412,7 @@ export function expectedChangeset({
   // A pending changeset is an in-flight, still-unreleased refresh we must never
   // silently cancel, so its mere presence keeps the changeset alive even when
   // THIS refresh is a no-op / dev-only. Combined with the image gate above, this
-  // is what closes the release-cancelling hole.
+  // is what closes the release-canceling hole.
   const pendingIsShippable = pendingSet.owners.length > 0 || pendingSet.changes.length > 0;
   const owners = incrementalAffectsImage || pendingIsShippable ? [...anchors] : [];
 

@@ -193,7 +193,7 @@ const DownstreamSection: React.FC<{
               key={`${component.statusPageId}:${component.label}`}
               label={`${component.label} on ${component.statusPageName}`}
               title={`${component.label} on ${component.statusPageName}`}
-              meta={component.published ? "public" : "draft"}
+              meta={component.published ? "published" : "draft"}
             />
           ))}
         </ul>

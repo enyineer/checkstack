@@ -53,6 +53,7 @@ import type {
   BoundResource,
   WidgetResolveContext,
 } from "@checkstack/status-page-backend-api";
+import { pagePublicSystemLabels } from "./public-system-labels";
 import {
   subscriptionCategoryIdOf,
   type WidgetTypeRegistry,
@@ -955,39 +956,9 @@ export class StatusPageService {
       // One public name per system for the WHOLE page (see the context doc).
       ...(layout === undefined
         ? {}
-        : { publicSystemLabels: this.pagePublicSystemLabels({ layout }) }),
+        : { publicSystemLabels: pagePublicSystemLabels({ layout, registry: this.deps.registry }) }),
     };
     return { ctx };
-  }
-
-  /**
-   * The public system labels the page's blocks declare, merged in block order
-   * (the first block to name a system wins). A block whose widget does not
-   * declare labels, or whose config the widget cannot read, contributes none.
-   */
-  private pagePublicSystemLabels({
-    layout,
-  }: {
-    layout: StatusPageLayout;
-  }): Record<string, string> {
-    const labels: Record<string, string> = {};
-    for (const block of layout) {
-      const widget = this.deps.registry.get(block.type);
-      if (!widget?.publicSystemLabels) continue;
-      try {
-        for (const [systemId, label] of Object.entries(
-          widget.publicSystemLabels({ config: block.config }),
-        )) {
-          const trimmed = label.trim();
-          if (trimmed !== "" && labels[systemId] === undefined) {
-            labels[systemId] = trimmed;
-          }
-        }
-      } catch {
-        // A malformed block config simply names no systems.
-      }
-    }
-    return labels;
   }
 
   /**

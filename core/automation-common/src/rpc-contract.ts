@@ -520,7 +520,7 @@ export const automationContract = {
     docs: {
       summary: "Cancel an in-flight automation run",
       sideEffects: [
-        "Marks the run cancelled and removes its pending wait locks and durable state in one transaction, so a later trigger event cannot resume it.",
+        "Marks the run canceled and removes its pending wait locks and durable state in one transaction, so a later trigger event cannot resume it.",
       ],
       notes: [
         "A run already finished (success, failed, cancelled or skipped) is a no-op that returns success.",
@@ -559,7 +559,7 @@ export const automationContract = {
   listTriggers: proc({
     docs: {
       summary: "List the trigger types available in the automation editor",
-      description: "Registry catalogue for the editor. Agents get the same information from `automation.listCapabilities`.",
+      description: "Registry catalog for the editor. Agents get the same information from `automation.listCapabilities`.",
     },
     ai: { handTool: automationAiTools.listCapabilities },
     operationType: "query",
@@ -573,7 +573,7 @@ export const automationContract = {
   listActions: proc({
     docs: {
       summary: "List the action types available in the automation editor",
-      description: "Registry catalogue for the editor. Agents get the same information from `automation.listCapabilities`.",
+      description: "Registry catalog for the editor. Agents get the same information from `automation.listCapabilities`.",
     },
     ai: { handTool: automationAiTools.listCapabilities },
     operationType: "query",
@@ -587,7 +587,7 @@ export const automationContract = {
   listArtifactTypes: proc({
     docs: {
       summary: "List the artifact types an automation run can produce",
-      description: "Registry catalogue for the editor. Agents get the same information from `automation.listCapabilities`.",
+      description: "Registry catalog for the editor. Agents get the same information from `automation.listCapabilities`.",
     },
     ai: { handTool: automationAiTools.listCapabilities },
     operationType: "query",
@@ -602,7 +602,7 @@ export const automationContract = {
     docs: {
       summary: "List the outcomes available as automation triggers and conditions",
       description:
-        "Registry catalogue of purpose-specific outcomes (System becomes unhealthy, System is in maintenance, ...) for the editor's Outcomes tab, including condition-only outcomes that listTriggers does not have. Agents get the same information from `automation.listCapabilities`.",
+        "Registry catalog of purpose-specific outcomes (System becomes unhealthy, System is in maintenance, ...) for the editor's Outcomes tab, including condition-only outcomes that listTriggers does not have. Agents get the same information from `automation.listCapabilities`.",
     },
     ai: { handTool: automationAiTools.listCapabilities },
     operationType: "query",

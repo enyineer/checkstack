@@ -98,11 +98,26 @@ export function systemRowDetail({
     : null;
 }
 
+/**
+ * The label of the rolled-up row: the system's own name ("Checkout API
+ * (overall)") so it reads as a name beside the check names, never the bare
+ * word "System". Without a known name it is "Overall status".
+ */
+export function systemRowLabel({
+  systemName,
+}: {
+  systemName?: string | null;
+}): string {
+  const name = systemName?.trim();
+  return name ? `${name} (overall)` : "Overall status";
+}
+
 export function buildHealthStatusFrame({
   response,
   includeSystemRow,
   verdict,
   verdictReason,
+  systemName,
 }: {
   response: HealthStatusInput;
   includeSystemRow: boolean;
@@ -118,6 +133,8 @@ export function buildHealthStatusFrame({
    * verdict, not the checks, decided the status.
    */
   verdictReason?: string | null;
+  /** The system's display name, used to label the rolled-up row. */
+  systemName?: string | null;
 }): TableFrame {
   const checkRows = response.checkStatuses.map((check) => ({
     check: check.configurationName,
@@ -136,7 +153,7 @@ export function buildHealthStatusFrame({
     .map((r) => r.lastRunAt)
     .filter((t): t is number => t !== null);
   const systemRow = {
-    check: "System",
+    check: systemRowLabel({ systemName }),
     status: toDashboardStatus(resolveSystemRowStatus({ response, verdict })),
     lastRunAt: lastRuns.length > 0 ? Math.max(...lastRuns) : null,
     failing: checkRows.reduce((sum, r) => sum + r.failing, 0),

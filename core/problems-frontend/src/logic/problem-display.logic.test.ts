@@ -5,6 +5,7 @@ import {
   problemEventLabel,
   problemFlappingLine,
   problemLifecycleLine,
+  problemMetaFacts,
   problemOpenedWording,
   problemResponderLine,
   problemRecoveryLine,
@@ -166,5 +167,30 @@ describe("responder line", () => {
       problemResponderLine({ responderUserId: "u1", responderName: "Ada", closed: true }),
     ).toBe("Handled by Ada");
     expect(problemResponderLine({ closed: true })).toBe("Nobody took it");
+  });
+});
+
+describe("problemMetaFacts", () => {
+  const base = {
+    kindLabel: "Health check failing",
+    severity: "error" as const,
+    backfilled: false,
+    occurrence: 1,
+  };
+  it("shows the age for an open problem and never a second duration", () => {
+    const facts = problemMetaFacts({
+      problem: { ...base, state: "open" },
+      duration: "3h 29m",
+      openedAgo: "about 4 hours ago",
+    });
+    expect(facts).toEqual(["Health check failing", "Critical", "opened about 4 hours ago"]);
+  });
+  it("shows how long a closed problem lasted", () => {
+    const facts = problemMetaFacts({
+      problem: { ...base, state: "closed", occurrence: 2 },
+      duration: "3h 29m",
+      openedAgo: "about 4 hours ago",
+    });
+    expect(facts).toEqual(["Health check failing", "Critical", "lasted 3h 29m", "occurrence 2"]);
   });
 });

@@ -100,7 +100,7 @@ describe("describeAuthError", () => {
 
   it("keeps the older messages", () => {
     expect(describeAuthError({ error: undefined }).message).toContain("unexpected");
-    expect(describeAuthError({ error: "access_denied" }).message).toContain("cancelled");
+    expect(describeAuthError({ error: "access_denied" }).message).toContain("canceled");
     expect(describeAuthError({ error: "Something_odd" }).message).toBe("Something odd");
   });
 });

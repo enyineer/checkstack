@@ -177,7 +177,7 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
         resolveMention={resolveMention}
         renderStatusBadge={getMaintenanceStatusBadge}
         // Maintenance has NO severity, so its lifecycle is the one coloured
-        // dimension (see the "at most one coloured dimension per row" rule on
+        // dimension (see the "at most one colored dimension per row" rule on
         // `StatusPill`). Colouring the rail dot by the update's own status
         // therefore adds no competing scale - it just makes the timeline
         // readable at a glance. Updates that change nothing stay neutral, so

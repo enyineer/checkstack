@@ -32,6 +32,7 @@ import { NodeInspector } from "./NodeInspector";
 import { NodeSheet } from "./NodeSheet";
 import {
   applyDestination,
+  canvasHeightOf,
   createNode,
   issuesByNode,
   nodeLabelOf,
@@ -217,6 +218,7 @@ function DesktopEditor({
     before: FlowGraph;
     after: FlowGraph;
   }>();
+  const canvasHeight = canvasHeightOf({ graph });
   const rootRef = React.useRef<HTMLDivElement>(null);
   const wide = useIsWide({ ref: rootRef });
   const actions = useActions({ graph, onChange, select });
@@ -308,7 +310,7 @@ function DesktopEditor({
             );
           })}
         </div>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-1.5">
           {tidied?.after === graph && (
             <Button
               variant="ghost"
@@ -346,12 +348,17 @@ function DesktopEditor({
               fit();
             }}
           >
-            <LayoutGrid className="mr-1 h-3.5 w-3.5" aria-hidden />
-            Tidy up
+            <LayoutGrid className="h-3.5 w-3.5" aria-hidden />
+            <span className="sr-only">Tidy up</span>
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => fit()}>
-            <Maximize className="mr-1 h-3.5 w-3.5" aria-hidden />
-            Fit view
+          <Button
+            variant="secondary"
+            size="sm"
+            title="Fit the whole call flow into view"
+            onClick={() => fit()}
+          >
+            <Maximize className="h-3.5 w-3.5" aria-hidden />
+            <span className="sr-only">Fit view</span>
           </Button>
         </div>
       </div>
@@ -379,6 +386,8 @@ function DesktopEditor({
             announce("Added a Hang up step and connected the output to it.");
           }}
           onTapNode={context.onTapNode}
+          className="overflow-hidden rounded-lg border border-border bg-surface-inset"
+          style={{ height: canvasHeight }}
         />
         <section
           aria-label="Step settings"

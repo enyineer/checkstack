@@ -130,15 +130,22 @@ export const SystemStateBadgesSlot = createSlot<{
    * rows bail out of re-rendering.
    */
   resolvedStatus?: StatusKind;
+  /**
+   * The surface already shows the system's status in a column of its own (the
+   * Systems table), so a filler that only repeats that status (the health
+   * badge) renders nothing; it still shows hints that add information.
+   */
+  statusShown?: boolean;
 }>("catalog.system-state-badges", {
   // Mounted once per system row, and `system` is a fresh object whenever the
   // list refetches: key on what identifies and versions the record, not on the
   // object, so an unchanged row does not re-render its badges.
-  contextKey: ({ system, resolvedStatus }) => [
+  contextKey: ({ system, resolvedStatus, statusShown }) => [
     system.id,
     system.name,
     String(system.updatedAt),
     resolvedStatus,
+    statusShown,
   ],
 });
 

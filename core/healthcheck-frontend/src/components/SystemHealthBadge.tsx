@@ -33,6 +33,7 @@ type Props = SlotContext<typeof SystemStateBadgesSlot>;
 export const SystemHealthBadge: React.FC<Props> = ({
   system,
   resolvedStatus,
+  statusShown,
 }) => {
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const badgeData = useSystemHealthBadgeDataOptional();
@@ -87,7 +88,8 @@ export const SystemHealthBadge: React.FC<Props> = ({
       </span>
     );
   }
-  if (!badge) return <></>;
+  // The Status column already says it: do not repeat it among the signals.
+  if (!badge || statusShown) return <></>;
 
   return (
     <StatusBadge

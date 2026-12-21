@@ -85,6 +85,7 @@ export function FlowCanvas({
   onTapNode,
   readOnly = false,
   className,
+  style,
 }: {
   graph: FlowGraph;
   selectedId?: string;
@@ -97,6 +98,7 @@ export function FlowCanvas({
   /** A read-only overview: no dragging, no connecting, pinch and pan only. */
   readOnly?: boolean;
   className?: string;
+  style?: React.CSSProperties;
 }): React.ReactElement {
   const { isLowPower } = usePerformance();
   const flowTypes = useFlowNodeTypes();
@@ -212,6 +214,7 @@ export function FlowCanvas({
   return (
     <div
       data-testid="flow-canvas"
+      style={style}
       className={cn(
         "flex flex-col",
         className ??

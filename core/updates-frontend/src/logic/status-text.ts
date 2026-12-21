@@ -45,7 +45,7 @@ export function updateStatusText(view: UpdateStatusView): string {
       return "Turned off";
     }
     case "never": {
-      return "Not checked yet";
+      return "No update check has run yet. Select Check now to look for a newer release.";
     }
     case "up-to-date": {
       return "Up to date";

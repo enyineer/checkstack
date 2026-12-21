@@ -12,7 +12,7 @@ import {
   PastRow,
   Section,
   UpdatesTimeline,
-  formatAt,
+  formatAtRange,
 } from "@checkstack/status-page-frontend/public-kit";
 import {
   MAINTENANCE_DETAIL_KIND,
@@ -67,7 +67,7 @@ export const MaintenanceRenderer: React.FC<RendererProps<MaintenanceDto>> = ({
                 </StatusPill>
               </div>
               <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
-                {formatAt(m.startAt)} – {formatAt(m.endAt)}
+                {formatAtRange({ from: m.startAt, to: m.endAt })}
               </p>
               {m.systems.length > 0 && (
                 <p className="mt-0.5 text-xs text-muted-foreground">

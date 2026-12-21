@@ -12,6 +12,7 @@ import {
 import {
   Badge,
   Button,
+  EmptyState,
   Input,
   LoadingSpinner,
   QueryErrorState,
@@ -130,12 +131,13 @@ export function PronunciationsView({
       </p>
 
       {custom.length === 0 ? (
-        <p
-          className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground"
-          data-testid="pronunciations-empty"
-        >
-          No pronunciations of your own yet.
-        </p>
+        <div data-testid="pronunciations-empty">
+          <EmptyState
+            embedded
+            title="No pronunciations yet"
+            description="Add a word that calls should say differently, such as a product name."
+          />
+        </div>
       ) : (
         <ul
           className="divide-y divide-border rounded-md border border-border bg-card"

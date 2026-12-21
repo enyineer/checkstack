@@ -182,7 +182,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
           Health checks · last 24 hours
         </h3>
         <Link to={tabHref} className="text-sm text-link hover:underline">
-          Health checks tab
+          View all
         </Link>
       </header>
       <ul>
@@ -199,7 +199,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
                   configId: row.id,
                 })}
                 title={row.name}
-                className="truncate font-mono text-sm text-foreground no-underline hover:underline"
+                className="truncate text-sm text-foreground no-underline hover:underline"
               >
                 {row.name}
               </Link>

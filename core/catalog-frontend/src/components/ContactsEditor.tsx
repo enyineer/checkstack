@@ -239,7 +239,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
           <TabPanel id="user" activeTab={activeTab} className="space-y-3 pt-3">
             <div className="space-y-2">
               <Label htmlFor="user-select" required>
-                Platform user
+                User
               </Label>
               <ResourcePicker
                 id="user-select"

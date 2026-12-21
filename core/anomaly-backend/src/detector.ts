@@ -579,7 +579,7 @@ export async function processCheckCompleted({
 
           // A cleared suspicion is a dashboard-visible state going away, so it
           // needs the same cache-drop + signal every other transition does —
-          // otherwise the "Suspicious behaviour" badge/signal sticks around
+          // otherwise the "Suspicious behavior" badge/signal sticks around
           // until an incidental refetch.
           await routerCache?.invalidateAnomalies();
 

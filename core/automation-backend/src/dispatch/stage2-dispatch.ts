@@ -214,7 +214,7 @@ export async function handleDispatchJob(args: {
   }
   if (!lock || lock.kind !== "until") {
     deps.logger.debug(
-      `stage2: wait lock ${job.waitLockId} gone (resumed / cancelled); dropping wake job`,
+      `stage2: wait lock ${job.waitLockId} gone (resumed / canceled); dropping wake job`,
     );
     return;
   }

@@ -403,7 +403,7 @@ export function buildSpawnHardening({
         layer: "resources",
         note:
           "per-run memory (memoryBytes) is NOT enforced for this run: the " +
-          "NODE_OPTIONS=--max-old-space-size heap cap is honoured only by the " +
+          "NODE_OPTIONS=--max-old-space-size heap cap is honored only by the " +
           "ESM/Node interpreter, not by `sh -c`. The hard memory ceiling for " +
           "shell scripts is the container cgroup limit (Docker --memory / " +
           "Kubernetes resources.limits.memory), which the deployment supplies.",

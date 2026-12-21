@@ -12,6 +12,7 @@ import {
 import { authApiRef, defaultAuthApi } from "@checkstack/auth-frontend/api";
 import { ProblemsApi } from "@checkstack/problems-common";
 import { TriageApi, triageAccess } from "@checkstack/triage-common";
+import { TipsApi } from "@checkstack/tips-common";
 import {
   GlobalScopeContext,
   useHomeAttention,
@@ -303,6 +304,47 @@ describe("Home triage queue", () => {
     networkDown = false;
     fireEvent.click(retry);
     expect((await chevron()).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  describe("a fresh instance (no systems)", () => {
+    const emptyIssues = makeIssuesOutput({
+      groups: [],
+      healthy: { count: 0, noData: 0 },
+    });
+    const renderEmpty = async ({ dismissed }: { dismissed: string[] }) =>
+      renderPlugin({
+        ui: home,
+        as: userPersona({ rules: [issuesRule] }),
+        overrides: [signedIn],
+        apis: [
+          problemsApi,
+          mockApi(TipsApi, {
+            listDismissed: async () => ({
+              dismissed: dismissed.map((tipId) => ({
+                tipId,
+                dismissedAt: new Date("2026-12-01T00:00:00Z"),
+              })),
+            }),
+          }),
+          mockApi(TriageApi, {
+            getHomePreferences: async () => noPreferences,
+            getMyTasks: async () => noTasks,
+            getIssues: async () => emptyIssues,
+          }),
+        ],
+      });
+
+    it("folds 'No systems yet' into the Get started checklist while it is on the page", async () => {
+      const view = await renderEmpty({ dismissed: [] });
+      await view.findByRole("group", { name: "Health verdict" });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(view.queryByText(/No systems yet/)).toBeNull();
+    });
+
+    it("keeps saying 'No systems yet' once the checklist is dismissed", async () => {
+      const view = await renderEmpty({ dismissed: ["tips.home-get-started"] });
+      expect(await view.findByText(/No systems yet/)).toBeTruthy();
+    });
   });
 
   it("renders nothing and calls nothing for a caller who may not read the queue", async () => {

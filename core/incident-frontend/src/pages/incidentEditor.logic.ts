@@ -171,6 +171,23 @@ function systemsPhrase(count: number): string {
   return countLabel({ count, singular: "system" });
 }
 
+/**
+ * One line for the collapsed "What happened" section: "Major: <title>", or
+ * "Major incident, no title yet" until a title is typed.
+ */
+export function whatSectionSummary({
+  severityLabel,
+  title,
+}: {
+  severityLabel: string;
+  title: string;
+}): string {
+  const trimmed = title.trim();
+  return trimmed
+    ? `${severityLabel}: ${trimmed}`
+    : `${severityLabel} incident, no title yet`;
+}
+
 /** One line for the collapsed "Affected systems" section. */
 export function systemsSectionSummary({
   systemCount,

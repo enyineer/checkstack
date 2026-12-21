@@ -422,7 +422,7 @@ const SystemSituationSectionSchema: z.ZodObject<{ id: z.ZodString; sourceId: z.Z
 
 ### SystemStateBadgesSlot
 ```ts
-const SystemStateBadgesSlot: SlotDefinition<{ system: System; resolvedStatus?: StatusKind; }, SlotOrdering>
+const SystemStateBadgesSlot: SlotDefinition<{ system: System; resolvedStatus?: StatusKind; statusShown?: boolean; }, SlotOrdering>
 ```
 
 ### SystemStatusPageComponent

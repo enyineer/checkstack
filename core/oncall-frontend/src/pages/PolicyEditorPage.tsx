@@ -518,6 +518,7 @@ const LevelCard: React.FC<{
 }) => {
   const [kind, setKind] = useState<EscalationTargetKind>("schedule");
   const prefix = `ep-level-${level.key}`;
+  const defaultFlowName = flows?.find((flow) => flow.isDefault)?.name;
   const add = (id: string | undefined) => {
     if (!id || level.targets.some((t) => t.kind === kind && t.id === id))
       return;
@@ -560,11 +561,11 @@ const LevelCard: React.FC<{
         />
       </div>
       {(flows !== null || flowsFailed) && (
-        <div className="grid gap-2 sm:max-w-xs">
-          <Label htmlFor={`${prefix}-flow`}>Phone call script</Label>
+        <div className="grid gap-2 sm:max-w-sm">
+          <Label htmlFor={`${prefix}-flow`}>Call flow</Label>
           {flows === null ? (
             <p className="text-sm text-muted-foreground">
-              The phone call scripts could not be loaded. The default script is used.
+              The call flows could not be loaded. The default call flow is used.
             </p>
           ) : (
             <Select
@@ -575,22 +576,25 @@ const LevelCard: React.FC<{
             >
               <SelectTrigger
                 id={`${prefix}-flow`}
-                aria-label={`Phone call script for level ${index + 1}`}
+                aria-label={`Call flow for level ${index + 1}`}
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={DEFAULT_FLOW}>Whichever script is the default</SelectItem>
+                <SelectItem value={DEFAULT_FLOW}>
+                  {defaultFlowName
+                    ? `Use the default call flow (currently ${defaultFlowName})`
+                    : "Use the default call flow"}
+                </SelectItem>
                 {flows.map((flow) => (
                   <SelectItem key={flow.id} value={flow.id}>
                     {flow.name}
-                    {flow.isDefault ? " (default)" : ""}
                   </SelectItem>
                 ))}
                 {level.callFlowId &&
                   !flows.some((flow) => flow.id === level.callFlowId) && (
                     <SelectItem value={level.callFlowId}>
-                      A script you cannot see
+                      A call flow you cannot see
                     </SelectItem>
                   )}
               </SelectContent>

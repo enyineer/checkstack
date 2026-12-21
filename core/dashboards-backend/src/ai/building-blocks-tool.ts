@@ -154,7 +154,7 @@ export function describeBuildingBlocks({
     },
     thresholds: {
       colours:
-        "Threshold colours are statuses: ok = up, warn = degraded, down = down, muted = neutral (no status). info and the other values also render neutral.",
+        "Threshold colors are statuses: ok = up, warn = degraded, down = down, muted = neutral (no status). info and the other values also render neutral.",
       example: {
         mode: "absolute",
         base: "ok",

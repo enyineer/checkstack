@@ -144,14 +144,14 @@ const aiActionConfigSchema = z.object({
     "x-help": {
       summary: "The task for the AI, in plain words.",
       details:
-        "The trigger payload and earlier steps' output are added for you, so describe the goal and the expected answer rather than pasting data. {{ }} templates work if you want to point at one value.",
+        "The event data and earlier steps' results are added for you, so describe the goal and the expected answer rather than pasting data. {{ }} templates work if you want to point at one value.",
       example: "Find the likely cause of {{ trigger.payload.title }} and rate the customer impact.",
     },
   })
     .max(50_000)
     .optional()
     .describe(
-      "What the AI should do. The automation's trigger payload and upstream artifacts are appended automatically. May be left blank when a skill supplies a starter prompt.",
+      "What the AI should do. The event data and the results of earlier steps are appended automatically. May be left blank when a skill supplies a starter prompt.",
     ),
   systemPrompt: configString({
     "x-help": {

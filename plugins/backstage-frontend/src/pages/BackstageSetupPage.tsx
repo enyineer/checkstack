@@ -640,7 +640,7 @@ function IdentitySection({
             const ok = await confirm({
               title: `Link ${matches.length} account(s)?`,
               description:
-                "Each match is stored as an admin-mapped (vouched) link, labelled 'linked by admin mapping'. It is not proof by the person.",
+                "Each match is stored as an admin-mapped (vouched) link, labeled 'linked by admin mapping'. It is not proof by the person.",
               confirmLabel: "Confirm links",
             });
             if (!ok) return;

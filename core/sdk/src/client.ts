@@ -789,7 +789,7 @@ export interface CheckstackClient {
     acknowledgeMigrationFailure: InferClient<typeof AutomationApi>["acknowledgeMigrationFailure"];
     /**
      * Cancel an in-flight automation run.
-     * Side effects: Marks the run cancelled and removes its pending wait locks and durable state in one transaction, so a later trigger event cannot resume it.
+     * Side effects: Marks the run canceled and removes its pending wait locks and durable state in one transaction, so a later trigger event cannot resume it.
      */
     cancelRun: InferClient<typeof AutomationApi>["cancelRun"];
     /**

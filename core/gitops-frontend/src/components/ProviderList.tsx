@@ -271,6 +271,7 @@ export const ProviderList = () => {
             </div>
           ) : providers.length === 0 ? (
             <EmptyState
+              embedded
               icon={<GitBranch className="size-10" />}
               title="Manage Checkstack from a Git repository"
               description="Keep your systems, groups and health checks in files in Git. Checkstack applies every change you push, and you review changes like any other code."

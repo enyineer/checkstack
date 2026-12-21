@@ -282,7 +282,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
   stat: builtinViz({
     id: "stat",
     label: "Stat",
-    description: "One big number per series, coloured by status thresholds (up / degraded / down)",
+    description: "One big number per series, colored by status thresholds (up / degraded / down)",
     acceptsQueries: true,
     accepts: ["timeseries"],
     defaultSize: { w: 6, h: 5 },
@@ -376,7 +376,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
   divider: builtinViz({
     id: "divider",
     label: "Divider",
-    description: "A horizontal line, optionally labelled, between groups",
+    description: "A horizontal line, optionally labeled, between groups",
     acceptsQueries: false,
     accepts: [],
     defaultSize: { w: 24, h: 1 },

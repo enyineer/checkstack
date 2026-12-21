@@ -259,8 +259,8 @@ const SystemAboutFields: React.FC<{ about: SystemAboutEditor }> = ({ about }) =>
       <div className="space-y-2">
         <h3 className="text-sm font-medium text-foreground">Custom fields</h3>
         <p className="text-xs text-muted-foreground">
-          Optional details such as an owner or a base URL. Health-check settings
-          can read them, so one check fits many systems.
+          Optional details such as an owner or a base URL. Use them in
+          health-check settings so one check works for many systems.
         </p>
         <CustomFieldsEditor
           id={ABOUT_ANCHORS.fields}

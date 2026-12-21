@@ -491,7 +491,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
         type="button"
         onClick={handleAddTeam}
         disabled={!selectedTeamId || adding}
-        size="sm"
+        size="icon"
         aria-label="Add team"
       >
         <Plus className="h-4 w-4" />

@@ -14,7 +14,7 @@ export interface Rgb {
 export function hexToRgb({ hex }: { hex: string }): Rgb {
   const match = /^#([0-9a-f]{6})$/i.exec(hex.trim());
   if (!match) {
-    throw new Error(`Invalid hex colour "${hex}" (expected #RRGGBB)`);
+    throw new Error(`Invalid hex color "${hex}" (expected #RRGGBB)`);
   }
   const value = Number.parseInt(match[1], 16);
   return {

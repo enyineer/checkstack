@@ -84,7 +84,7 @@ describe("buildHealthProblemNotification", () => {
   it("links to the problem permalink and threads every message of one problem", () => {
     const opened = buildHealthProblemNotification(context());
     const recovered = buildHealthProblemNotification(context({ message: "recovered" }));
-    expect(opened.action).toEqual({ label: "Open problem", url: "/problems/p1" });
+    expect(opened.action).toEqual({ label: "View problem", url: "/problems/p1" });
     expect(opened.collapseKey).toBe(healthProblemCollapseKey("p1"));
     expect(recovered.collapseKey).toBe(opened.collapseKey);
     expect(opened.thread).toEqual({ event: "start" });

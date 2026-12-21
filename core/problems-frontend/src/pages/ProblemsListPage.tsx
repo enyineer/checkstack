@@ -54,7 +54,8 @@ export function ProblemsListPage() {
   return (
     <PageLayout
       title="Problems"
-      subtitle="Things that went wrong: failing now, recovering, flapping, or closed."
+      maxWidth="5xl"
+      subtitle="Things that went wrong: failing now, recovering, failing on and off, or closed."
       actions={
         <SegmentedControl
           value={view}
@@ -72,7 +73,7 @@ export function ProblemsListPage() {
         emptyTitle={view === "active" ? "No open problems" : "No problems"}
         emptyDescription={
           view === "active"
-            ? "Problems open when something fails, for example a health check. Nothing you can see is failing right now."
+            ? "Nothing is failing right now. Problems open when something fails, for example a health check."
             : "No problems match this view."
         }
         emptyActions={

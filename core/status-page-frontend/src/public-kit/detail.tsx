@@ -7,6 +7,9 @@ import {
   QueryErrorState,
   type MentionResolver,
 } from "@checkstack/ui";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { StatusPageApi } from "@checkstack/status-page-common";
+import { brandColorStyle } from "../utils/brandColorStyle";
 
 /**
  * Layout pieces of a public DETAIL page (one incident, one maintenance, ...).
@@ -25,15 +28,56 @@ export const BackLink: React.FC<{ href: string }> = ({ href }) => (
   </a>
 );
 
-export const DetailShell: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => (
-  <div className="min-h-dvh bg-background text-foreground">
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-14 sm:px-6">
-      {children}
+/**
+ * The shell of a detail page. With the page's `slug` (and the `backHref` of
+ * its status page) it keeps the status page's identity on the detail view: the
+ * page's logo and name lead the page and its brand color styles the links, so
+ * a visitor who followed an incident link still knows whose status page this
+ * is. The page read is the same one the status page itself makes, so it is
+ * already cached; while it loads (or if it fails) the shell simply has no
+ * header.
+ */
+export const DetailShell: React.FC<{
+  children: React.ReactNode;
+  slug?: string;
+  backHref?: string;
+}> = ({ children, slug, backHref }) => {
+  const client = usePluginClient(StatusPageApi);
+  const read = client.getPublishedStatusPage.useGatedQuery(
+    { slug: slug ?? "" },
+    { enabled: Boolean(slug) },
+  );
+  const page = slug ? readyData(read) : undefined;
+  const style: React.CSSProperties & Record<string, string> = brandColorStyle({
+    ...(page?.theme.brandColorHsl === undefined
+      ? {}
+      : { brandColorHsl: page.theme.brandColorHsl }),
+  });
+  return (
+    <div style={style} className="min-h-dvh bg-background text-foreground">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-10 sm:px-6">
+        {page && (
+          <a
+            href={backHref}
+            className="mb-6 flex items-center gap-3 text-foreground hover:opacity-80"
+          >
+            {page.theme.logoUrl && (
+              <img
+                src={page.theme.logoUrl}
+                alt=""
+                className="h-8 max-w-[160px] object-contain"
+              />
+            )}
+            <span className="text-lg font-semibold tracking-tight">
+              {page.title}
+            </span>
+          </a>
+        )}
+        {children}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 /**
  * The event's long-form description, rendered as BLOCK markdown when present.
@@ -66,20 +110,22 @@ export const LoadingShell: React.FC = () => (
 /** A read that failed is not "not found": say so, with a retry. */
 export const ErrorShell: React.FC<{
   backHref: string;
+  slug?: string;
   error: Error;
   onRetry: () => void;
-}> = ({ backHref, error, onRetry }) => (
-  <DetailShell>
+}> = ({ backHref, slug, error, onRetry }) => (
+  <DetailShell backHref={backHref} {...(slug ? { slug } : {})}>
     <BackLink href={backHref} />
     <QueryErrorState error={error} onRetry={onRetry} />
   </DetailShell>
 );
 
-export const NotFoundShell: React.FC<{ backHref: string; kind: string }> = ({
-  backHref,
-  kind,
-}) => (
-  <DetailShell>
+export const NotFoundShell: React.FC<{
+  backHref: string;
+  slug?: string;
+  kind: string;
+}> = ({ backHref, slug, kind }) => (
+  <DetailShell backHref={backHref} {...(slug ? { slug } : {})}>
     <BackLink href={backHref} />
     <EmptyState
       icon={<FileQuestion className="h-12 w-12" />}

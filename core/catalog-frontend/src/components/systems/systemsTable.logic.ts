@@ -134,3 +134,28 @@ export function buildSystemsTableRows({
         a.system.name.localeCompare(b.system.name),
     );
 }
+
+/**
+ * The one resolved status of every system (issue verdict combined with check
+ * health), keyed by system id, for surfaces that render per-row state badges
+ * without building table rows (the Configure list).
+ */
+export function resolveSystemStatuses({
+  systems,
+  statuses,
+  verdicts,
+}: {
+  systems: readonly System[];
+  statuses: CatalogHealthStatuses | undefined;
+  verdicts?: SystemVerdicts | undefined;
+}): ReadonlyMap<string, StatusKind> {
+  return new Map(
+    systems.map((system) => [
+      system.id,
+      resolveSystemStatus({
+        issueStatus: verdicts?.get(system.id) ?? null,
+        healthStatus: catalogHealthToStatus(statuses?.[system.id]),
+      }),
+    ]),
+  );
+}

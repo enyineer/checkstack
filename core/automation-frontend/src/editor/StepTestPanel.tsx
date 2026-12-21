@@ -111,7 +111,7 @@ export const StepTestPanel: React.FC<{
       inputs={
         <>
           <Label htmlFor="step-test-context" className="text-xs text-muted-foreground">
-            Fake data the step sees (trigger payload and earlier step outputs)
+            Fake data the step sees (the event data and earlier steps' results)
           </Label>
           <Textarea
             id="step-test-context"

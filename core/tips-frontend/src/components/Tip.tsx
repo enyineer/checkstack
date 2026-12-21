@@ -127,6 +127,7 @@ const TipBody: React.FC<Omit<TipProps, "gate" | "readOnly">> = ({
           <button
             type="button"
             aria-label={`Show tip: ${title}`}
+            title={`Tip: ${title}`}
             className={cn(
               "inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors",
               triggerClassName,

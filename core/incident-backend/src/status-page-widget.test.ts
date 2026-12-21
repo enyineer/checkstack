@@ -426,3 +426,47 @@ describe("incidents widget - public renderer remote", () => {
     expect(capture().rendererRemote).toBe("@checkstack/incident-frontend");
   });
 });
+
+describe("incidents widget - public system name fallback", () => {
+  const systems = [{ id: "s1", name: "Checkout" }];
+
+  const names = async ({
+    systemLabels,
+    publicSystemLabels,
+    systemId = "s1",
+  }: {
+    systemLabels?: Record<string, string>;
+    publicSystemLabels?: Record<string, string>;
+    systemId?: string;
+  }) => {
+    const ctx = { ...makeCtx({ systems }), ...(publicSystemLabels ? { publicSystemLabels } : {}) };
+    const detailed = await capture().resolveScopedSystemsDetailed!({
+      config: { systemIds: [systemId], ...(systemLabels ? { systemLabels } : {}) },
+      ctx,
+    });
+    return detailed.map((d) => d.name);
+  };
+
+  test("the block's own label wins over the page-wide label and the catalog name", async () => {
+    expect(
+      await names({
+        systemLabels: { s1: "Block label" },
+        publicSystemLabels: { s1: "Page label" },
+      }),
+    ).toEqual(["Block label"]);
+  });
+
+  test("the page-wide public label wins over the catalog name", async () => {
+    expect(await names({ publicSystemLabels: { s1: "Page label" } })).toEqual([
+      "Page label",
+    ]);
+  });
+
+  test("with no label the catalog display name is shown", async () => {
+    expect(await names({})).toEqual(["Checkout"]);
+  });
+
+  test("the raw id is only the last resort for a system the catalog no longer has", async () => {
+    expect(await names({ systemId: "gone-id" })).toEqual(["gone-id"]);
+  });
+});

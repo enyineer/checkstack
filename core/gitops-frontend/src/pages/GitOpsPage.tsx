@@ -31,7 +31,7 @@ export const GitOpsPage = () => {
         <SettingsSection
           id="providers"
           title="Providers"
-          description="Git repositories Checkstack syncs from. Provider tokens are secrets on Settings > Secrets."
+          description="Git repositories Checkstack syncs from. Provider tokens are stored as secrets."
         >
           <ProviderList />
         </SettingsSection>

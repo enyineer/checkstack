@@ -7,12 +7,6 @@ import {
   DateRangeFilter,
   DateRangePreset,
   getPresetRange,
-  Input,
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
   EmptyState,
   QueryErrorState,
   Skeleton,
@@ -28,15 +22,13 @@ import {
   TracestreamApi,
   buildSignalsTraceHref,
 } from "@checkstack/tracestream-common";
-import { useDebouncedValue } from "@checkstack/ui";
 import { toMetricSeries, hasMetricSamples } from "../lib/metric-series";
 import { ExemplarLane } from "./ExemplarLane";
+import { MetricCombobox, type MetricChoice } from "./MetricCombobox";
 
 export interface MetricQuickChartProps {
   streamId: string;
 }
-
-const PICKER_LIMIT = 200;
 
 /** The default window: the last 24 hours, the first preset of the range picker. */
 function last24h(): DateRange {
@@ -57,9 +49,8 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
   const toast = useToast();
   const { isLowPower } = usePerformance();
   const [range, setRange] = useState<DateRange>(last24h);
-  const [search, setSearch] = useState("");
-  const [metricName, setMetricName] = useState<string | undefined>();
-  const debouncedSearch = useDebouncedValue(search, 250);
+  const [metric, setMetric] = useState<MetricChoice | undefined>();
+  const metricName = metric?.name;
 
   // Exemplar -> trace jump-off: on marker click, resolve which stream holds the
   // trace, then deep-link into its waterfall (or toast when it was not
@@ -104,15 +95,6 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
     }
     setPendingTraceId(null);
   }, [pendingTraceId, traceFailed, traceDenied, traceMatches, navigate, toast]);
-
-  const namesRead = client.listMetricNames.useGatedQuery({
-    streamId,
-    query: debouncedSearch.trim() || undefined,
-    limit: PICKER_LIMIT,
-  });
-  // Picker options (neutral fallback); a failed read is shown below.
-  const names = readyData(namesRead);
-  const namesLoading = namesRead.state === "loading";
 
   const bucketsRead = client.getMetricBuckets.useGatedQuery(
     {
@@ -160,36 +142,21 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
   );
 
   const hasData = hasMetricSamples(avgSeries.points);
-  const metricUnit = names?.names.find((m) => m.name === metricName)?.unit;
+  const metricUnit = metric?.unit;
 
   return (
     <ChartCard
       title="Metric explorer"
       actions={
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          {/* Metric-picking controls wrap together as one unit... */}
-          <div className="flex flex-wrap items-center gap-3">
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search metrics..."
-              className="w-44"
-            />
-            <Select value={metricName} onValueChange={setMetricName}>
-              <SelectTrigger className="w-56">
-                <SelectValue placeholder="Select a metric" />
-              </SelectTrigger>
-              <SelectContent>
-                {(names?.names ?? []).map((m) => (
-                  <SelectItem key={m.name} value={m.name}>
-                    {m.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {/* ...and the time-range filter wraps to its own line when tight, so
-              both custom datetime pickers stay reachable. */}
+          <MetricCombobox
+            streamId={streamId}
+            value={metricName}
+            onChange={setMetric}
+            className="w-64"
+          />
+          {/* The time-range filter wraps to its own line when tight, so both
+              custom datetime pickers stay reachable. */}
           <DateRangeFilter value={range} onChange={setRange} />
         </div>
       }
@@ -233,16 +200,10 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
         ) : (
           <Skeleton variant="chart" />
         )
-      ) : namesRead.state === "error" ? (
-        <QueryErrorState
-          error={namesRead.error}
-          resource="metrics"
-          onRetry={() => void namesRead.refetch()}
-        />
       ) : (
         <EmptyState
           icon={<LineChart className="h-6 w-6" />}
-          title={namesLoading ? "Loading metrics..." : "Pick a metric to chart"}
+          title="Pick a metric to chart"
           description="Choose one of this stream's metrics to see its average and peak over the selected time."
           footprint="chart"
         />

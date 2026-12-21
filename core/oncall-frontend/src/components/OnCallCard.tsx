@@ -75,24 +75,34 @@ const OnCallBody: React.FC<{
           {timeFormat().format(summary.next.start)}
         </p>
       )}
-      {summary.followUps.map((line) => (
-        <p key={line} className="text-xs text-muted-foreground">
-          {line}
+      {summary.followUps.length > 0 && (
+        <div className="space-y-0.5 pt-1" data-testid="oncall-escalation">
+          <p className="font-medium">Escalation</p>
+          {summary.followUps.map((line) => (
+            <p key={line} className="text-muted-foreground">
+              {line}
+            </p>
+          ))}
+        </div>
+      )}
+      {(summary.inheritedFrom || result.schedule) && (
+        <p className="text-muted-foreground">
+          {summary.inheritedFrom ? `${summary.inheritedFrom}. ` : ""}
+          {result.schedule && (
+            <>
+              Schedule:{" "}
+              <Link
+                to={resolveRoute(oncallRoutes.routes.scheduleEdit, {
+                  scheduleId: result.schedule.id,
+                })}
+                className="text-link underline-offset-2 hover:underline"
+              >
+                {result.schedule.name}
+              </Link>
+            </>
+          )}
         </p>
-      ))}
-      <p className="text-xs text-muted-foreground">
-        {summary.inheritedFrom ? `${summary.inheritedFrom}. ` : ""}
-        {result.schedule && (
-          <Link
-            to={resolveRoute(oncallRoutes.routes.scheduleEdit, {
-              scheduleId: result.schedule.id,
-            })}
-            className="text-link underline-offset-2 hover:underline"
-          >
-            {result.schedule.name}
-          </Link>
-        )}
-      </p>
+      )}
     </div>
   );
 };
@@ -231,7 +241,10 @@ export const GroupOnCallCell: React.FC<{
     return <span className="text-sm text-muted-foreground">-</span>;
   }
   return (
-    <span className="text-sm" title={summary.inheritedFrom ?? undefined}>
+    <span
+      className="whitespace-nowrap text-sm"
+      title={summary.inheritedFrom ?? undefined}
+    >
       {summary.headline}
     </span>
   );

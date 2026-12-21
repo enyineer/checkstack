@@ -40,7 +40,7 @@ export function createDwellQueueWorker(
       const dwell = await args.deps.dwellStore.load(dwellId);
       if (!dwell) {
         args.logger.debug(
-          `dwell-queue: dwell ${dwellId} no longer exists (cancelled / re-armed / already fired)`,
+          `dwell-queue: dwell ${dwellId} no longer exists (canceled / re-armed / already fired)`,
         );
         return;
       }

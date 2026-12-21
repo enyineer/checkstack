@@ -128,7 +128,7 @@ const Section: React.FC<{
         <Input
           id="new-secret-name"
           value={name}
-          placeholder="api_password"
+          placeholder="API_PASSWORD"
           invalid={problem !== undefined}
           autoComplete="off"
           onChange={(event) => setName(event.target.value)}

@@ -225,3 +225,28 @@ export function problemDurationMs({
 }): number {
   return Math.max(0, (problem.closedAt ?? now).getTime() - problem.openedAt.getTime());
 }
+
+/**
+ * The facts on a problem's meta line, in order: kind, severity, when it
+ * opened, and the length ONLY once it is closed ("lasted 3h 29m"); an open
+ * problem shows its age, never the age and a duration side by side.
+ */
+export function problemMetaFacts({
+  problem,
+  duration,
+  openedAgo,
+}: {
+  problem: Pick<ProblemSummary, "kindLabel" | "severity" | "backfilled" | "state" | "occurrence">;
+  /** Compact length of the problem ("3h 29m"). */
+  duration: string;
+  /** Relative age of `openedAt` ("about 4 hours ago"). */
+  openedAgo: string;
+}): string[] {
+  const facts = [
+    problem.kindLabel,
+    problemSeverityLabel({ severity: problem.severity }),
+    problem.state === "closed" ? `lasted ${duration}` : `${problemOpenedWording({ problem }).verb} ${openedAgo}`,
+  ];
+  if (problem.occurrence > 1) facts.push(`occurrence ${problem.occurrence}`);
+  return facts;
+}

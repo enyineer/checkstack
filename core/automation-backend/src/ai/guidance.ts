@@ -112,7 +112,7 @@ export const AUTOMATION_OUTCOMES_INSTRUCTION =
   "in conditions. It resolves per run to the systems the run is about (the " +
   "run's subject: the system an outcome trigger fired for, or the systemId of " +
   "a trigger about a system), so \"this run's system is in maintenance\" " +
-  "never suppresses a run because a neighbour is in maintenance. It combines " +
+  "never suppresses a run because a neighbor is in maintenance. It combines " +
   "with exclude and with environments (a scope), not with systems, groups or " +
   "teams, and is rejected on triggers. listCapabilities shows providesSubject " +
   "(one, many or none) per trigger; with none (a Jira trigger, a schedule) " +

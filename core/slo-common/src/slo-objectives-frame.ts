@@ -85,7 +85,7 @@ export const SLO_STATUS_COLUMNS: TableColumn[] = [
   { key: "target", label: "Target", type: "number", unit: "percent" },
   {
     key: "budgetRemaining",
-    label: "Budget remaining",
+    label: "Budget left",
     type: "number",
     unit: "percent",
   },

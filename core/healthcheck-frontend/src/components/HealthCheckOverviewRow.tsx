@@ -155,6 +155,15 @@ export const HealthCheckOverviewRow: React.FC<{
           label={displayLabel}
           className="self-start"
         />
+        {/* Phone: the figures that the wide layout shows in columns. */}
+        {historyLength > 0 && (
+          <span className="text-xs tabular-nums text-muted-foreground sm:hidden">
+            {healthyCount}/{historyLength} healthy
+            {item.lastRunAt
+              ? ` · last run ${formatCompactTime(item.lastRunAt)} ago`
+              : ""}
+          </span>
+        )}
         {/* Since-when indicator: for a live, currently-unhealthy/degraded row,
             surface when it was last healthy so operators see how long it has
             been failing without opening the drawer. Hidden for healthy/paused
@@ -197,7 +206,15 @@ export const HealthCheckOverviewRow: React.FC<{
       )}
 
       {/* Last run — compact fixed-width to prevent shift */}
-      <span className="hidden w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground md:block">
+      <span
+        className="hidden w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground md:block"
+        title={
+          item.lastRunAt
+            ? `Last run ${formatCompactTime(item.lastRunAt)} ago`
+            : "No run yet"
+        }
+      >
+        <span className="sr-only">Last run </span>
         {formatCompactTime(item.lastRunAt)}
       </span>
     </button>

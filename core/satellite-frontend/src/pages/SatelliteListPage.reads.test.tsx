@@ -54,7 +54,7 @@ describe("SatelliteListPage reads", () => {
     expect(view.queryByText("Run checks from another network")).toBeNull();
   });
 
-  it("shows 'No satellites yet' for a ready empty list", async () => {
+  it("shows the empty state for a ready empty list", async () => {
     const view = await renderPlugin({
       ui: <SatelliteListPage />,
       overrides: [signedOutSession],

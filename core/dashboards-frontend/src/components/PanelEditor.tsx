@@ -81,7 +81,7 @@ const SystemSelect: React.FC<{
   onChange: (systemId: string) => void;
 }> = ({ value, systems, onChange }) => (
   <Select value={value ?? ""} onValueChange={onChange}>
-    <SelectTrigger className="w-56 text-sm" aria-label="System">
+    <SelectTrigger className="w-full min-w-0 text-sm sm:w-56" aria-label="System">
       <SelectValue placeholder="Pick a system" />
     </SelectTrigger>
     <SelectContent>
@@ -100,7 +100,7 @@ const DataSourceSelect: React.FC<{
   onChange: (dataSourceId: string) => void;
 }> = ({ value, dataSources, onChange }) => (
   <Select value={value} onValueChange={onChange}>
-    <SelectTrigger className="w-56 text-sm">
+    <SelectTrigger className="w-full min-w-0 text-sm sm:w-56">
       <SelectValue placeholder="Data source" />
     </SelectTrigger>
     <SelectContent>
@@ -144,7 +144,7 @@ export const QueryRow: React.FC<{
   const picksSystem = dashboardSystemId === null;
   return (
     <div className="rounded-lg border border-border bg-card">
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
@@ -249,7 +249,7 @@ export const QueryRow: React.FC<{
           <FormRow
             size="sm"
             label="Legend"
-            hint="Series name override. {{name}} inserts the original name."
+            hint="A custom name for the line. Leave empty to use the original name."
           >
             <Input
               className="text-sm"

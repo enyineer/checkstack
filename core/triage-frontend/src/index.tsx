@@ -5,7 +5,7 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
-import { defineTourChapters } from "@checkstack/tips-common";
+import { defineTourChapters, TipsApi } from "@checkstack/tips-common";
 import { IaNodes, PUBLIC_GATE } from "@checkstack/common";
 import {
   pluginMetadata,
@@ -72,6 +72,7 @@ export const triagePlugin = createFrontendPlugin({
         triageContract.getMyTasks,
         triageContract.getHomePreferences,
         problemsContract.listProblems,
+        TipsApi.contract.listDismissed,
       ],
       metadata: {
         id: "triage",

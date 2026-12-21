@@ -13,7 +13,7 @@ import { z } from "zod";
 export const ThresholdColorSchema = z
   .enum(["ok", "warn", "down", "info", "primary", "muted"])
   .describe(
-    "Status colour of the band: ok = up (healthy), warn = degraded, down = down. Use muted for a neutral band with no status; info and the remaining values also render neutral.",
+    "Status color of the band: ok = up (healthy), warn = degraded, down = down. Use muted for a neutral band with no status; info and the remaining values also render neutral.",
   );
 export type ThresholdColor = z.infer<typeof ThresholdColorSchema>;
 
@@ -110,7 +110,7 @@ export const BarGaugeOptionsSchema = z.object({
     .enum(["gradient", "basic"])
     .default("gradient")
     .describe(
-      "Bar style. The default draws segmented bars: one flat segment per threshold band the value crosses. 'basic' draws one solid bar in the value's status colour.",
+      "Bar style. The default draws segmented bars: one flat segment per threshold band the value crosses. 'basic' draws one solid bar in the value's status color.",
     ),
   sort: z.enum(["none", "desc", "asc"]).default("desc"),
   thresholds: ThresholdsSchema.default({ mode: "none", base: "ok", steps: [] }),

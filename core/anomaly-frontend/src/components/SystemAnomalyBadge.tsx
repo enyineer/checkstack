@@ -74,7 +74,7 @@ export const SystemAnomalyBadge: React.FC<Props> = ({ system }) => {
     <StatusBadge
       status="neutral"
       size="sm"
-      label="Suspicious behaviour"
+      label="Suspicious behavior"
       className={systemBadgeOrderClass({ status: "neutral" })}
     />
   );

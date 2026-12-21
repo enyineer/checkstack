@@ -45,7 +45,7 @@ import {
   resolveSystemLabel,
   QueryBoundary,
 } from "@checkstack/ui";
-import { Edit2, Plus, Trash} from "lucide-react";
+import { Edit2, Plus, Target, Trash} from "lucide-react";
 import { MilestoneFeed } from "../components/MilestoneFeed";
 import {
   describeMeasures,
@@ -312,33 +312,36 @@ const SlosPageContent: React.FC = () => {
       createAction={
         canCreate ? (
           <Button onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
+            <Plus className="h-4 w-4" />
             New SLO
           </Button>
         ) : undefined
       }
     >
-      <TipBanner
-        plugin={sloPluginMetadata}
-        id="config.intro"
-        gate={{ open: "Explains the concept; suggests no action." }}
-        title="What an SLO does"
-        description={
-          <>
-            An SLO is a reliability target for a system, for example healthy
-            99.9% of the time over 30 days. Checkstack measures it from your
-            health check history and tracks the error budget.{" "}
-            <a
-              href={DOCS_SLO}
-              target="_blank"
-              rel="noreferrer"
-              className="text-link underline-offset-2 hover:underline"
-            >
-              Learn more
-            </a>
-          </>
-        }
-      />
+      {/* The empty state already explains what an SLO is. */}
+      {rows.length > 0 && (
+        <TipBanner
+          plugin={sloPluginMetadata}
+          id="config.intro"
+          gate={{ open: "Explains the concept; suggests no action." }}
+          title="What an SLO does"
+          description={
+            <>
+              An SLO is a reliability target for a system, for example healthy
+              99.9% of the time over 30 days. Checkstack measures it from your
+              health check history and tracks the error budget.{" "}
+              <a
+                href={DOCS_SLO}
+                target="_blank"
+                rel="noreferrer"
+                className="text-link underline-offset-2 hover:underline"
+              >
+                Learn more
+              </a>
+            </>
+          }
+        />
+      )}
       {systemFilter && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">System</span>
@@ -372,16 +375,18 @@ const SlosPageContent: React.FC = () => {
           data={rows}
           columns={columns}
           getRowId={(row) => row.objective.id}
+          searchable={rows.length > 0}
           searchPlaceholder="Search SLOs..."
           emptyState={
             <EmptyState
               ownsCreateAction
+              icon={<Target className="h-10 w-10" />}
               title="No SLOs yet"
               description="An SLO (service level objective) is a reliability target for a system, such as healthy 99.9% of the time over 30 days. Checkstack tracks how much downtime is left from your health check history."
               actions={
                 canCreate ? (
                   <Button onClick={openCreate}>
-                    <Plus className="mr-2 h-4 w-4" />
+                    <Plus className="h-4 w-4" />
                     New SLO
                   </Button>
                 ) : undefined
