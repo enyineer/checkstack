@@ -15,6 +15,7 @@ import {
   Label,
   useToast,
   toastError,
+  DialogCancel,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -190,14 +191,10 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
           </div>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
+            <DialogCancel
               onClick={() => onOpenChange(false)}
               disabled={applying}
-            >
-              Cancel
-            </Button>
+            >Cancel</DialogCancel>
             <Button type="submit" disabled={!teamId || count === 0 || applying}>
               {applying
                 ? count > 1

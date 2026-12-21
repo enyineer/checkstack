@@ -102,7 +102,7 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
         onBlur={() => handleBlur("hour")}
         placeholder="HH"
         aria-label="Hour"
-        className="w-7 text-center bg-transparent border-none outline-none text-sm font-mono disabled:opacity-50"
+        className="w-7 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50"
         maxLength={2}
         disabled={disabled}
       />
@@ -115,7 +115,7 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
         onBlur={() => handleBlur("minute")}
         placeholder="MM"
         aria-label="Minute"
-        className="w-7 text-center bg-transparent border-none outline-none text-sm font-mono disabled:opacity-50"
+        className="w-7 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50"
         maxLength={2}
         disabled={disabled}
       />

@@ -26,6 +26,7 @@ export const healthcheckRoutes = mergeRoutes(
             parent: IaNodes.monitors,
             icon: "Activity",
             label: "Health checks",
+            description: "The probes that test your systems, and where they run.",
             order: 0,
             keywords: ["checks", "probes", "monitoring"],
             sections: [{ id: "runs", label: "Runs" }],

@@ -13,6 +13,7 @@ import {
   FormError,
   ResultViewer,
   cn,
+  DialogCancel,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { LogstreamApi } from "@checkstack/logstream-common";
@@ -289,14 +290,12 @@ export function PatternBuilderDialog({
             {advanced ? "Back to guided" : "Advanced: edit the raw template"}
           </Button>
           <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="ghost"
+            <DialogCancel
               onClick={() => onOpenChange(false)}
               disabled={createMutation.isPending}
             >
               Cancel
-            </Button>
+            </DialogCancel>
             <Button
               type="button"
               onClick={handleSave}

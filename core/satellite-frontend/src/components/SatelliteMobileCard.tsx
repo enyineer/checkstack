@@ -1,5 +1,10 @@
 import React from "react";
-import { RowActions, RowAction, formatRelativeTime } from "@checkstack/ui";
+import {
+  RowActions,
+  RowAction,
+  RowActionMenu,
+  formatRelativeTime,
+} from "@checkstack/ui";
 import {
   satelliteTarget,
   type SatelliteWithStatus,
@@ -97,19 +102,22 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
           title={lock.isLocked ? "Managed by GitOps" : "Edit satellite"}
           onClick={() => onEdit(satellite)}
         />
-        <RowAction
-          icon={KeyRound}
-          label={`Rotate token for ${satellite.name}`}
-          title="Rotate token"
-          onClick={() => onRotate(satellite)}
-        />
-        <RowAction
-          icon={Trash}
-          tone="destructive"
-          label={`Delete ${satellite.name}`}
-          disabled={lock.isLocked}
-          title={lock.isLocked ? "Managed by GitOps" : "Delete satellite"}
-          onClick={() => onDelete(satellite)}
+        <RowActionMenu
+          label={`More actions for ${satellite.name}`}
+          items={[
+            {
+              label: "Rotate token",
+              icon: KeyRound,
+              onClick: () => onRotate(satellite),
+            },
+            {
+              label: "Delete satellite",
+              icon: Trash,
+              tone: "destructive",
+              disabled: lock.isLocked,
+              onClick: () => onDelete(satellite),
+            },
+          ]}
         />
       </RowActions>
       )}

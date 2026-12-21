@@ -233,19 +233,19 @@ export function ConnectorSetupLayout({
             {...editor.sectionProps(CONNECTOR_SECTION_IDS.status)}
             summary={statusSummary({ enabled: status.enabled })}
           >
-            <div className="flex items-start gap-3">
-              <Toggle
-                id={statusId}
-                checked={status.enabled}
-                onCheckedChange={status.onEnabledChange}
-                {...(status.disabled === undefined ? {} : { disabled: status.disabled })}
-              />
+            <div className="flex items-start justify-between gap-4">
               <Label htmlFor={statusId} className="font-normal leading-normal min-w-0 text-sm">
                 <span className="block">{status.label ?? "Enabled"}</span>
                 {status.description && (
                   <span className="mt-0.5 block text-xs text-muted-foreground">{status.description}</span>
                 )}
               </Label>
+              <Toggle
+                id={statusId}
+                checked={status.enabled}
+                onCheckedChange={status.onEnabledChange}
+                {...(status.disabled === undefined ? {} : { disabled: status.disabled })}
+              />
             </div>
           </EditorSection>
         )}

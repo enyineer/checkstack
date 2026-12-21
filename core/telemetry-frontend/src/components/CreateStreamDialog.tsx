@@ -13,6 +13,7 @@ import {
   DialogTitle,
   FormError,
   SchemaForm,
+  DialogCancel,
 } from "@checkstack/ui";
 
 /** What a new stream is created with. */
@@ -149,9 +150,7 @@ function CreateStreamFields({
         <FormError>{formError}</FormError>
       </div>
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onCancel} disabled={creating}>
-          Cancel
-        </Button>
+        <DialogCancel onClick={onCancel} disabled={creating}>Cancel</DialogCancel>
         <Button type="submit" form={formId} disabled={creating}>
           {creating ? "Creating..." : "Create stream"}
         </Button>

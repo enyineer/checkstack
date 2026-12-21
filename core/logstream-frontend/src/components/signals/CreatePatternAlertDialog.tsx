@@ -31,6 +31,7 @@ import {
   SelectValue,
   FormGrid,
   FormRow,
+  DialogCancel,
 } from "@checkstack/ui";
 import { LogstreamApi } from "@checkstack/logstream-common";
 import { useManageableSystems } from "../../hooks/usePatternAlertAccess";
@@ -368,9 +369,7 @@ function PatternAlertForm({
       <DialogFooter>
         {step === "edit" ? (
           <>
-            <Button variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <DialogCancel onClick={onClose}>Cancel</DialogCancel>
             <Button
               onClick={review}
               disabled={

@@ -247,7 +247,7 @@ type AutomationTemplateInput = z.input<typeof AutomationTemplateInputSchema>;
 
 ### AutomationTemplateInputSchema
 ```ts
-const AutomationTemplateInputSchema: z.ZodObject<{ icon: z.ZodOptional<z.ZodType<IconName, unknown, z.core.$ZodTypeInternals<IconName, unknown>>>; name: z.ZodString; description: z.ZodString; category: z.ZodString; id: z.ZodString; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodStr ...[len=2459 sha1=3dc43c6c1412]
+const AutomationTemplateInputSchema: z.ZodObject<{ description: z.ZodString; icon: z.ZodOptional<z.ZodType<IconName, unknown, z.core.$ZodTypeInternals<IconName, unknown>>>; name: z.ZodString; category: z.ZodString; id: z.ZodString; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodStr ...[len=2459 sha1=76317546c330]
 ```
 
 ### AutomationTemplateRequirement

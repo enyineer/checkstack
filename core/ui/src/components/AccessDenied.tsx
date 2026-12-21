@@ -1,5 +1,7 @@
 import React from "react";
-import { ShieldExclamationPoint} from "lucide-react";
+import { ShieldExclamationPoint } from "lucide-react";
+import { Link, useInRouterContext } from "react-router";
+import { Button } from "./Button";
 import {
   Card,
   CardHeader,
@@ -22,13 +24,17 @@ export const AccessDenied: React.FC<{
    * under a page header that already has it.
    */
   titleAs?: CardTitleProps["as"];
+  /** Extra actions next to "Back to Home" (e.g. a link to who can grant access). */
+  actions?: React.ReactNode;
   className?: string;
 }> = ({
   message = "You do not have access to this page.",
   hint,
   titleAs,
+  actions,
   className,
 }) => {
+  const inRouter = useInRouterContext();
   return (
     <div
       className={cn(
@@ -39,11 +45,23 @@ export const AccessDenied: React.FC<{
       <Card className="max-w-md w-full">
         <CardHeader className="flex flex-row items-center gap-4 pb-2">
           <ShieldExclamationPoint className="w-8 h-8 text-status-down-text" aria-hidden="true" />
-          <CardTitle as={titleAs}>Access denied</CardTitle>
+          <CardTitle as={titleAs} className="text-xl">
+            Access denied
+          </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">{message}</p>
+          <p className="text-sm text-muted-foreground">{message}</p>
           {hint && <p className="mt-2 text-sm text-muted-foreground">{hint}</p>}
+          {(inRouter || actions) && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {inRouter && (
+                <Button asChild variant="secondary">
+                  <Link to="/">Back to Home</Link>
+                </Button>
+              )}
+              {actions}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

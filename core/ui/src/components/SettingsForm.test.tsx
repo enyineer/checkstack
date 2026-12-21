@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, mock } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { z } from "zod";
 import { defineSettings } from "@checkstack/common";
-import { SettingsForm } from "./SettingsForm";
+import { SettingsForm, storedSettingsSecrets } from "./SettingsForm";
+import { secret } from "@checkstack/common";
 
 const retention = defineSettings({
   id: "demo.retention",
@@ -134,5 +135,18 @@ describe("SettingsForm", () => {
     typeInto(days, "999");
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(queryByRole("button", { name: "Discard" })).toBeNull();
+  });
+});
+
+describe("storedSettingsSecrets", () => {
+  const withSecret = z.object({ url: secret().optional(), name: z.string().optional() });
+
+  it("claims nothing is stored unless the caller reports it", () => {
+    expect(storedSettingsSecrets({ schema: withSecret, stored: undefined })).toEqual([]);
+    expect(storedSettingsSecrets({ schema: withSecret, stored: [] })).toEqual([]);
+  });
+
+  it("passes only reported keys that are secrets of the schema", () => {
+    expect(storedSettingsSecrets({ schema: withSecret, stored: ["url", "name", "other"] })).toEqual(["url"]);
   });
 });

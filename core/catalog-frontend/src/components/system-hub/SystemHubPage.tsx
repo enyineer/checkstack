@@ -40,7 +40,7 @@ import {
   StatusGlyph,
   Tabs,
   useNow,
-  getDisplayIntlZone,
+  formatClockTime,
 } from "@checkstack/ui";
 import { resolveActiveTab, tabIntentFromSearch } from "./systemHubTabs.logic";
 import {
@@ -204,12 +204,7 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
   const situationSummary = buildSituationSummary({
     status,
     situation,
-    formatTime: (date) =>
-      date.toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: getDisplayIntlZone(),
-      }),
+    formatTime: (date) => formatClockTime({ value: date }),
   });
   useDeclarePageSubjects([
     {
@@ -542,7 +537,10 @@ export const SystemHubPage: React.FC = () => {
   if (systemRead.state === "idle" || (systemRead.state === "ready" && !system)) {
     return (
       <PageLayout title="System not found">
-        <NotFound message="This system doesn't exist or has been removed." />
+        <NotFound
+          subject="System"
+          message="This system doesn't exist or has been removed."
+        />
       </PageLayout>
     );
   }

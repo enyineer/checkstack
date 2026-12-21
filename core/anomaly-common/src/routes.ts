@@ -14,6 +14,7 @@ export const anomalyRoutes = createRoutes(
         parent: IaNodes.monitors,
         icon: "ScanSearch",
         label: "Anomalies",
+        description: "Unusual behavior the platform spots in your checks and signals.",
         order: 2,
         keywords: ["anomaly detection", "spikes", "drift", "baselines"],
         sections: [

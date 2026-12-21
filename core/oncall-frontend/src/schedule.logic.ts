@@ -424,3 +424,23 @@ export function overrideIssue({
   if (end <= start) return "The cover must end after it starts.";
   return null;
 }
+
+/**
+ * A plain calendar day (`YYYY-MM-DD`, the schedule's own zone) as a local
+ * `Date` at midnight, for the date picker. Only the day parts matter, so the
+ * browser's zone never shifts it. `undefined` for anything that is not a day.
+ */
+export function parseLocalDate({ text }: { text: string }): Date | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return undefined;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(year, month - 1, day);
+  return date.getMonth() === month - 1 && date.getDate() === day ? date : undefined;
+}
+
+const padTwo = (value: number): string => String(value).padStart(2, "0");
+
+/** The `YYYY-MM-DD` of a picked local day (the inverse of {@link parseLocalDate}). */
+export function formatLocalDate({ date }: { date: Date }): string {
+  return `${date.getFullYear()}-${padTwo(date.getMonth() + 1)}-${padTwo(date.getDate())}`;
+}

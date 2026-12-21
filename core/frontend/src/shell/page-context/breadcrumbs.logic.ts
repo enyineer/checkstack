@@ -115,3 +115,16 @@ export function buildBreadcrumbs({
   }
   return crumbs;
 }
+
+/**
+ * Whether the trail is worth drawing. A trail of one crumb is just this page's
+ * own name, which the page title right below already says ("Home" over a
+ * "Home" heading). A crumb with `more` siblings is a real choice, so it stays.
+ */
+export function shouldShowBreadcrumbTrail({
+  crumbs,
+}: {
+  crumbs: readonly ShellCrumb[];
+}): boolean {
+  return crumbs.length > 1 || crumbs.some((crumb) => (crumb.more?.length ?? 0) > 0);
+}

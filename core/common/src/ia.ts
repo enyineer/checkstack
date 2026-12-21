@@ -37,6 +37,8 @@ export interface IaLevel1Node {
   label: Text;
   /** Path of the node's landing page. */
   landing: string;
+  /** One sentence under the landing page's title: what this area is for. */
+  description?: string;
 }
 
 /**
@@ -47,10 +49,20 @@ export interface IaLevel1Node {
 export const IA_LEVEL1: readonly IaLevel1Node[] = [
   { id: IaNodes.home, label: "Home", landing: "/" },
   { id: IaNodes.systems, label: "Systems", landing: "/systems" },
-  { id: IaNodes.monitors, label: "Monitors", landing: "/monitors" },
+  {
+    id: IaNodes.monitors,
+    label: "Monitors",
+    landing: "/monitors",
+    description: "Health checks, SLOs and anomalies that watch your systems.",
+  },
   { id: IaNodes.problems, label: "Problems", landing: "/problems" },
   { id: IaNodes.incidents, label: "Incidents", landing: "/incidents" },
-  { id: IaNodes.explore, label: "Explore", landing: "/explore" },
+  {
+    id: IaNodes.explore,
+    label: "Explore",
+    landing: "/explore",
+    description: "Dashboards and raw signals for your systems.",
+  },
   { id: IaNodes.automations, label: "Automations", landing: "/automations" },
 ];
 
@@ -59,6 +71,7 @@ export const IA_SETTINGS: IaLevel1Node = {
   id: IaNodes.settings,
   label: "Settings",
   landing: "/settings",
+  description: "Your preferences, your organization's setup and the platform itself.",
 };
 
 /** A settings section: a group of settings pages with the audience it serves. */
@@ -92,6 +105,11 @@ export interface IaSection {
 interface IaPlacementCommon {
   /** Glossary name, sentence case. Used by breadcrumbs, nav and palette. */
   label: Text;
+  /**
+   * One line on what the page is for, shown on its card on the shell landing
+   * page of its area (Explore, Monitors). Optional.
+   */
+  description?: Text;
   /** Palette and settings-search synonyms. */
   keywords?: readonly string[];
   /** Searchable sub-features (tabs) of this page. */

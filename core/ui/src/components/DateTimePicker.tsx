@@ -24,6 +24,11 @@ export interface DateTimePickerProps {
   maxDate?: Date;
   /** Disable all interactions */
   disabled?: boolean;
+  /**
+   * Pick a calendar day only: no time-of-day fields, and the value is that day
+   * at 00:00 local time. For "starts on" fields where an hour is noise.
+   */
+  dateOnly?: boolean;
   className?: string;
 }
 
@@ -52,6 +57,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   minDate,
   maxDate,
   disabled = false,
+  dateOnly = false,
   className,
 }) => {
   const isValidDate = value instanceof Date && !Number.isNaN(value.getTime());
@@ -106,8 +112,8 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     const day = Number.parseInt(f.day, 10);
     const month = Number.parseInt(f.month, 10);
     const year = Number.parseInt(f.year, 10);
-    const hour = Number.parseInt(f.hour, 10);
-    const minute = Number.parseInt(f.minute, 10);
+    const hour = dateOnly ? 0 : Number.parseInt(f.hour, 10);
+    const minute = dateOnly ? 0 : Number.parseInt(f.minute, 10);
 
     if (
       Number.isNaN(day) ||
@@ -142,7 +148,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     }
 
     return date;
-  }, []);
+  }, [dateOnly]);
 
   const handleFieldChange = (field: keyof FieldState, inputValue: string) => {
     const filtered = filterNumeric(inputValue);
@@ -346,10 +352,10 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           </Popover.Portal>
         </Popover.Root>
 
-        {/* Separator */}
-        <div className="w-px h-6 bg-border" />
+        {!dateOnly && <div className="w-px h-6 bg-border" />}
 
         {/* Time section */}
+        {!dateOnly && (
         <div className="flex items-center px-2">
           <Clock className="h-4 w-4 text-muted-foreground mr-2" />
           <input
@@ -399,6 +405,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
             </button>
           )}
         </div>
+        )}
       </div>
     </div>
   );

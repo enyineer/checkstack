@@ -122,8 +122,8 @@ describe("SourceEditorPage: create", () => {
     expect(view.getByText("Poller")).toBeTruthy();
     expect(view.getByText("Hook")).toBeTruthy();
 
-    fireEvent.click(view.getByRole("button", { name: /Create source/ }));
-    expect(await view.findByText("Choose a source type")).toBeTruthy();
+    // The save button waits for a type and says why instead of failing on click.
+    expect(await view.findByText("Choose a source type first.")).toBeTruthy();
     expect(view.calls.some((call) => call.procedure === "createSource")).toBe(false);
   });
 

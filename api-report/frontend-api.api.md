@@ -727,7 +727,7 @@ type ResolvedDefinitionName = { loading: true; } | { loading: false; name: Text 
 
 ### ResolvedNavEntry
 ```ts
-interface ResolvedNavEntry { group: IaNodeId; label: Text; order: number; icon: LucideIconName; gate: Gate; }
+interface ResolvedNavEntry { group: IaNodeId; label: Text; order: number; icon: LucideIconName; description?: Text; gate: Gate; }
 ```
 
 ### RouteConflict

@@ -817,7 +817,7 @@ type IaExemptPlacement = Extract<IaPlacement, { exempt: string; }>;
 
 ### IaLevel1Node
 ```ts
-interface IaLevel1Node { id: IaNodeId; label: Text; landing: string; }
+interface IaLevel1Node { id: IaNodeId; label: Text; landing: string; description?: string; }
 ```
 
 ### IaNodeId

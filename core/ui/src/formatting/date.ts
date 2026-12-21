@@ -11,7 +11,8 @@
  * Appearance: local time, UTC or a named zone, see `time-zone.ts`).
  */
 
-import { getTimeZonePreference, resolveIntlZone } from "./time-zone";
+import { formatClockParts } from "./clock";
+import { getTimeZonePreference, resolveIntlZone, zonedParts } from "./time-zone";
 
 export type DateInput = Date | string | number;
 
@@ -44,14 +45,6 @@ const DATE_TIME_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
 };
 
-/** Default options for a 24-hour time-of-day with seconds (e.g. "14:30:05"). */
-const TIME_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
-  hour12: false,
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-};
-
 /**
  * Format a date value as a short, locale-aware date string (e.g. "Jan 5,
  * 2025"). Returns an empty string for absent or invalid input.
@@ -74,12 +67,59 @@ export function formatDateTime(value: DateInput | null | undefined): string {
 }
 
 /**
- * Format a date value as a locale-aware 24-hour time-of-day string with
- * seconds (e.g. "14:30:05"). Returns an empty string for absent or invalid
- * input.
+ * Format a date value as a time-of-day string with seconds on the viewer's
+ * clock ("3:37:05 PM", or "15:37:05" on a 24-hour clock). Returns an empty
+ * string for absent or invalid input.
  */
 export function formatTime(value: DateInput | null | undefined): string {
   const date = toDate(value);
   if (!date) return "";
-  return date.toLocaleTimeString(undefined, { ...TIME_FORMAT_OPTIONS, timeZone: zone() });
+  const parts = zonedParts({ t: date.getTime(), zone: zone() });
+  return formatClockParts({ hour: parts.hour, minute: parts.minute, second: parts.second });
+}
+
+/**
+ * Format the time of day only, in the viewer's locale clock (12-hour in
+ * en-US: "3:37 PM", never "03:37 PM"; 24-hour where the locale uses it).
+ * `timeZone` overrides the display zone (a schedule shown in its own zone).
+ * Every "at <time>" in the product goes through this or
+ * {@link formatWeekdayDateTime}, so one page never mixes 12h and 24h.
+ */
+export function formatClockTime({
+  value,
+  timeZone,
+}: {
+  value: DateInput | null | undefined;
+  timeZone?: string;
+}): string {
+  const date = toDate(value);
+  if (!date) return "";
+  return date.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: timeZone ?? zone(),
+  });
+}
+
+/**
+ * Format a short weekday + date + time ("Fri, Dec 25, 4:00 PM") in the
+ * viewer's locale clock. `timeZone` overrides the display zone.
+ */
+export function formatWeekdayDateTime({
+  value,
+  timeZone,
+}: {
+  value: DateInput | null | undefined;
+  timeZone?: string;
+}): string {
+  const date = toDate(value);
+  if (!date) return "";
+  return date.toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: timeZone ?? zone(),
+  });
 }

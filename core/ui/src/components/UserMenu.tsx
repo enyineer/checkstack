@@ -96,7 +96,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
 
   const userInfoContent = (
     <div className="flex flex-col">
-      <span className="text-sm font-bold text-foreground truncate">
+      <span className="text-sm font-bold text-foreground truncate group-hover/profile:underline group-focus-visible/profile:underline">
         {user.name || "User"}
       </span>
       <span className="text-xs font-normal text-muted-foreground truncate">
@@ -110,9 +110,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({
       href={profileHref}
       onClick={() => setIsOpen(false)}
       className={cn(
-        "col-span-full block px-4 py-2 rounded-sm",
-        focusRing, "hover:bg-accent focus-visible:ring-offset-1",
-        "transition-colors",
+        // No grey fill: the header is a link to the profile, but a filled
+        // block reads as a hovered/selected menu item. The name underlines.
+        "group/profile col-span-full block px-4 py-2 rounded-sm",
+        focusRing, "focus-visible:ring-offset-1",
       )}
     >
       {userInfoContent}

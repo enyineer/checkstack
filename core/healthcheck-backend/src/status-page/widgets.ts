@@ -378,8 +378,8 @@ const banner = defineWidgetType({
 /**
  * The public label of each system a system-health widget shows: the page
  * author's own label for the row, never the catalog name. Only items that carry
- * a label appear. Registered as the widget's `publicSystemLabels` hook once the
- * status-page `WidgetResolveContext.publicSystemLabels` seam is on this branch.
+ * a label appear. Registered as the widget's `publicSystemLabels` hook, so the
+ * status page shows the same public name in every block (never a system id).
  */
 export function systemHealthPublicLabels({
   config,
@@ -419,6 +419,7 @@ const systemHealth = defineWidgetType({
     label: "Health & status changes",
     defaultEnabled: false,
   },
+  publicSystemLabels: ({ config }) => systemHealthPublicLabels({ config }),
   async resolveScopedSystems({ config, ctx }) {
     const items = await systemHealthScopedItems(config, ctx);
     return new Set(items.map((i) => i.systemId));

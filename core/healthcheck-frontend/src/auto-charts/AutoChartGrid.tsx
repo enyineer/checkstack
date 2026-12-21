@@ -513,6 +513,7 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
                   }
             }
             height={160}
+            maxValue={tile.unit === "%" ? 100 : undefined}
             formatY={(v) => formatMetricValue({ value: v, unit: tile.unit })}
             ariaLabel={`${tile.label} over the loaded window`}
           />

@@ -13,6 +13,7 @@ import {
   FormError,
   FormRow,
   useSeedFormOnOpen,
+  DialogCancel,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import type { RoleDto } from "@checkstack/auth-common";
@@ -221,14 +222,10 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
             <FormError>{saveError}</FormError>
           </div>
           <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
+            <DialogCancel
               onClick={() => onOpenChange(false)}
               disabled={loading}
-            >
-              Cancel
-            </Button>
+            >Cancel</DialogCancel>
             <Button type="submit" disabled={loading}>
               {loading ? "Adding..." : "Add user"}
             </Button>

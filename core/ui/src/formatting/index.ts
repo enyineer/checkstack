@@ -7,7 +7,21 @@
  * date / number / byte / percent / duration formatting inline.
  */
 
-export { formatDate, formatDateTime, formatTime, type DateInput } from "./date";
+export {
+  formatClockParts,
+  setClockPreference,
+  uses12Hour,
+  usesTwelveHourClock,
+  type ClockPreference,
+} from "./clock";
+export {
+  formatClockTime,
+  formatDate,
+  formatDateTime,
+  formatTime,
+  formatWeekdayDateTime,
+  type DateInput,
+} from "./date";
 export {
   formatRelativeTime,
   formatCompactAgo,

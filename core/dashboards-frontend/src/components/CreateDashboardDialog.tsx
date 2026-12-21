@@ -42,6 +42,7 @@ import {
   cn,
   FormGrid,
   FormRow,
+  DialogCancel,
 } from "@checkstack/ui";
 import { useDataSources } from "../hooks/registries";
 import { instantiateTemplate, useDashboardTemplates } from "../lib/templates";
@@ -407,14 +408,10 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
           <FormError>{formError}</FormError>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
+            <DialogCancel
               onClick={close}
               disabled={createMutation.isPending}
-            >
-              Cancel
-            </Button>
+            >Cancel</DialogCancel>
             <Button type="submit" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Creating..." : "Create dashboard"}
             </Button>

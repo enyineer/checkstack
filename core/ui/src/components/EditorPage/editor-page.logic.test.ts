@@ -23,6 +23,15 @@ describe("editorSaveState", () => {
     ).toEqual({ label: "Schedule maintenance", enabled: true });
   });
 
+  it("create mode that edits existing state (requireChanges) is disabled until dirty", () => {
+    expect(
+      editorSaveState({ mode: "create", dirty: false, failedCount: 0, createLabel: "Save settings", requireChanges: true }),
+    ).toEqual({ label: "No changes", enabled: false });
+    expect(
+      editorSaveState({ mode: "create", dirty: true, failedCount: 0, createLabel: "Save settings", requireChanges: true }),
+    ).toEqual({ label: "Save settings", enabled: true });
+  });
+
   it("disables Save in edit mode until something changes", () => {
     expect(editorSaveState({ mode: "edit", dirty: false, failedCount: 0 })).toEqual({
       label: "No changes",

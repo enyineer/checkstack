@@ -122,18 +122,21 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
       )}
       {internalPairs.map((pair, index) => (
         <div key={index} className="space-y-1">
-        <div className="flex items-center gap-2">
+        {/* Key and value sit side by side from `sm`; on a phone they stack
+            (a key and a value each truncated to half a line were unreadable). */}
+        <div className="flex items-start gap-2 sm:items-center">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
           <Input
             id={`${id}-key-${index}`}
             aria-label={`${keyLabel} ${index + 1}`}
             value={pair.key}
             onChange={(e) => handleKeyChange(index, e.target.value)}
             placeholder={keyPlaceholder}
-            className="flex-1 font-mono text-sm"
+            className="font-mono text-sm sm:flex-1"
             invalid={duplicates.has(index)}
             aria-describedby={duplicates.has(index) ? `${id}-key-${index}-error` : undefined}
           />
-          <span className="text-muted-foreground">=</span>
+          <span className="hidden text-muted-foreground sm:inline">=</span>
           <TemplateValueInput
             id={`${id}-value-${index}`}
             aria-label={`${valueLabel} ${index + 1}`}
@@ -142,6 +145,7 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
             placeholder={valuePlaceholder}
             templateProperties={templateProperties}
           />
+          </div>
           <Button
             type="button"
             variant="ghost"

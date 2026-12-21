@@ -27,6 +27,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  DialogCancel,
 } from "@checkstack/ui";
 import { IncidentApi } from "../api";
 import { incidentCreateHref } from "../pages/incidentEditor.logic";
@@ -190,9 +191,7 @@ function LinkIncidentDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+          <DialogCancel onClick={() => onOpenChange(false)}>Cancel</DialogCancel>
           <Button
             disabled={!chosen || !link.allowed || link.isPending}
             onClick={() => link.mutate({ incidentId, problemIds: [problemId] })}

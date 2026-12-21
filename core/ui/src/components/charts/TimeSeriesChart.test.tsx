@@ -1,7 +1,12 @@
 import "@checkstack/test-dom-setup";
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, beforeAll, afterAll } from "bun:test";
+import { setClockPreference } from "../../formatting/clock";
 import { render } from "@testing-library/react";
 import { TimeSeriesChart, type TimeSeries } from "./TimeSeriesChart";
+
+// These assertions are about the 24-hour rendering; the locale-driven default is covered in clock.test.ts.
+beforeAll(() => setClockPreference("24h"));
+afterAll(() => setClockPreference(undefined));
 
 const primary: TimeSeries = {
   id: "p50",

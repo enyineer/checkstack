@@ -443,6 +443,11 @@ export interface EditorSaveBarProps {
   createLabel?: string;
   /** The edit-mode button label (default "Save"). */
   saveLabel?: string;
+  /**
+   * Create mode only: keep Save disabled ("No changes") until the form is
+   * dirty. For a settings page that edits existing state through the create kit.
+   */
+  requireChanges?: boolean;
   onSave: () => void;
   /** Reset the draft to the saved values (shown while dirty). */
   onDiscard?: () => void;
@@ -474,6 +479,7 @@ export function EditorSaveBar({
   readOnlyReason,
   createLabel,
   saveLabel,
+  requireChanges,
   onSave,
   onDiscard,
   onCancel,
@@ -508,6 +514,7 @@ export function EditorSaveBar({
     failedCount: failed.length,
     ...(createLabel ? { createLabel } : {}),
     ...(saveLabel ? { saveLabel } : {}),
+    ...(requireChanges ? { requireChanges } : {}),
   });
   return (
     <div

@@ -30,6 +30,7 @@ const explorerRoutes = createRoutes(
       ia: {
         parent: IaNodes.explore,
         label: "Signals",
+        description: "Logs, metrics and traces your systems send, in one place.",
         icon: "Radio",
         order: 10,
         keywords: ["logs", "metrics", "traces", "explore", "search"],

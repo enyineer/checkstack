@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, beforeAll, afterAll } from "bun:test";
+import { setClockPreference } from "../../formatting/clock";
 import {
   dedupeTickLabels,
   formatTickNumber,
@@ -6,6 +7,10 @@ import {
   tickDecimals,
   timeTicks,
 } from "./chart-axis";
+
+// These assertions are about the 24-hour rendering; the locale-driven default is covered in clock.test.ts.
+beforeAll(() => setClockPreference("24h"));
+afterAll(() => setClockPreference(undefined));
 
 describe("niceTicks", () => {
   it("returns round ticks that cover the data", () => {

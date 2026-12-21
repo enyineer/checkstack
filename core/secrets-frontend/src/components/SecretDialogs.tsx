@@ -11,6 +11,7 @@ import {
   FormRow,
   Input,
   useSeedFormOnOpen,
+  DialogCancel,
 } from "@checkstack/ui";
 import { TeamOwnershipPicker } from "@checkstack/auth-frontend";
 import type { SecretReference } from "@checkstack/secrets-common";
@@ -161,14 +162,10 @@ export function AddSecretDialog({
           </div>
           <FormError>{error}</FormError>
           <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
+            <DialogCancel
               onClick={() => onOpenChange(false)}
               disabled={saving}
-            >
-              Cancel
-            </Button>
+            >Cancel</DialogCancel>
             <Button type="submit" disabled={saving}>
               {saving ? "Adding..." : "Add secret"}
             </Button>
@@ -253,9 +250,7 @@ export function RotateSecretDialog({
           </FormRow>
           <FormError>{error}</FormError>
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
-              Cancel
-            </Button>
+            <DialogCancel onClick={onClose} disabled={saving}>Cancel</DialogCancel>
             <Button type="submit" disabled={saving}>
               {saving ? "Rotating..." : "Rotate"}
             </Button>
@@ -330,9 +325,7 @@ export function RotationPolicyDialog({
           </FormRow>
           <FormError>{error}</FormError>
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
-              Cancel
-            </Button>
+            <DialogCancel onClick={onClose} disabled={saving}>Cancel</DialogCancel>
             <Button type="submit" disabled={saving}>
               {saving ? "Saving..." : "Save policy"}
             </Button>
@@ -406,9 +399,7 @@ export function DeleteSecretDialog({
         )}
         {conflictMessage && <FormError>{conflictMessage}</FormError>}
         <DialogFooter>
-          <Button type="button" variant="secondary" onClick={onClose} disabled={deleting}>
-            Cancel
-          </Button>
+          <DialogCancel onClick={onClose} disabled={deleting}>Cancel</DialogCancel>
           <Button
             type="button"
             variant="destructive"

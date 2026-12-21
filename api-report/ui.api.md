@@ -17,7 +17,7 @@ const APP_TITLE: "Checkstack"
 
 ### AccessDenied
 ```ts
-const AccessDenied: React.FC<{ message?: string; hint?: string; titleAs?: CardTitleProps["as"]; className?: string; }>
+const AccessDenied: React.FC<{ message?: string; hint?: string; titleAs?: CardTitleProps["as"]; actions?: React.ReactNode; className?: string; }>
 ```
 
 ### Accordion
@@ -268,6 +268,11 @@ const ClickableCard: React.ForwardRefExoticComponent<ClickableCardProps & React.
 ### ClickableCardProps
 ```ts
 interface ClickableCardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "onClick" | "role"> { onActivate: () => void; label: string; }
+```
+
+### ClockPreference
+```ts
+type ClockPreference = "12h" | "24h";
 ```
 
 ### CodeEditor
@@ -537,7 +542,7 @@ const DateTimePicker: React.FC<DateTimePickerProps>
 
 ### DateTimePickerProps
 ```ts
-interface DateTimePickerProps { value: Date | undefined; onChange: (date: Date | undefined) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; className?: string; }
+interface DateTimePickerProps { value: Date | undefined; onChange: (date: Date | undefined) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; dateOnly?: boolean; className?: string; }
 ```
 
 ### DateTimeText
@@ -802,12 +807,12 @@ interface EditorMarker { startLineNumber: number; startColumn: number; endLineNu
 
 ### EditorSaveBar
 ```ts
-function EditorSaveBar({ mode, summary, detail, warning, issues, dirty, saving, results, readOnlyReason, createLabel, saveLabel, onSave, onDiscard, onCancel, onJump, extra, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
+function EditorSaveBar({ mode, summary, detail, warning, issues, dirty, saving, results, readOnlyReason, createLabel, saveLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
 ```
 
 ### EditorSaveBarProps
 ```ts
-interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; saving: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; saveLabel?: string; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
+interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; saving: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; saveLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
 ```
 
 ### EditorSaveResult
@@ -2077,12 +2082,12 @@ type ServerValidationData = z.infer<typeof serverValidationDataSchema>;
 
 ### SettingsForm
 ```ts
-function SettingsForm<S extends z.ZodObject>({ settings, value, onSave, saving, saveLabel, id, idPrefix, saveBar, autoSave, }: SettingsFormProps<S>): React.ReactElement
+function SettingsForm<S extends z.ZodObject>({ settings, value, onSave, saving, saveLabel, id, idPrefix, saveBar, autoSave, storedSecretFields, }: SettingsFormProps<S>): React.ReactElement
 ```
 
 ### SettingsFormProps
 ```ts
-interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> { settings: Pick<SettingsStoreDefinition<S>, "schema" | "default">; value: Partial<z.input<S>> | undefined; onSave: (value: z.output<S>) => void | Promise<unknown>; saving?: boolean; saveLabel: string; autoSave?: boolean; id?: string; idPrefix?: string; saveBar?: "sticky" | "static"; }
+interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> { settings: Pick<SettingsStoreDefinition<S>, "schema" | "default">; value: Partial<z.input<S>> | undefined; onSave: (value: z.output<S>) => void | Promise<unknown>; saving?: boolean; saveLabel: string; autoSave?: boolean; id?: string; idPrefix?: string; saveBar?: "sticky" | "static"; storedSecretFields?: readonly string[]; }
 ```
 
 ### SettingsPageLayout
@@ -3302,7 +3307,7 @@ function downsampleStacked({ buckets, maxBars, }: { buckets: ReadonlyArray<Stack
 
 ### editorSaveState
 ```ts
-function editorSaveState({ mode, dirty, failedCount, createLabel, saveLabel, }: { mode: "create" | "edit"; dirty: boolean; failedCount: number; createLabel?: string; saveLabel?: string; }): { label: string; enabled: boolean; }
+function editorSaveState({ mode, dirty, failedCount, createLabel, saveLabel, requireChanges, }: { mode: "create" | "edit"; dirty: boolean; failedCount: number; createLabel?: string; saveLabel?: string; requireChanges?: boolean; }): { label: string; enabled: boolean; }
 ```
 
 ### editorSectionAnchor
@@ -3368,6 +3373,16 @@ function formatChartTimeSpan({ from, to, preference, }: { from: number; to: numb
 ### formatChartTimestamp
 ```ts
 function formatChartTimestamp({ t, seconds, preference, }: { t: number; seconds?: boolean; preference?: TimeZonePreference; }): string
+```
+
+### formatClockParts
+```ts
+function formatClockParts({ hour, minute, second, twelveHour, }: { hour: number; minute: number; second?: number; twelveHour?: boolean; }): string
+```
+
+### formatClockTime
+```ts
+function formatClockTime({ value, timeZone, }: { value: DateInput | null | undefined; timeZone?: string; }): string
 ```
 
 ### formatCompactAgo
@@ -3438,6 +3453,11 @@ function formatTestDuration({ durationMs }: { durationMs: number; }): string
 ### formatTime
 ```ts
 function formatTime(value: DateInput | null | undefined): string
+```
+
+### formatWeekdayDateTime
+```ts
+function formatWeekdayDateTime({ value, timeZone, }: { value: DateInput | null | undefined; timeZone?: string; }): string
 ```
 
 ### formatZonedClock
@@ -3965,6 +3985,11 @@ const serverValidationDataSchema: z.ZodObject<{ code: z.ZodLiteral<"CONFIG_VALID
 function serviceColorIndex(serviceName: string | null | undefined): number | null
 ```
 
+### setClockPreference
+```ts
+function setClockPreference(preference: ClockPreference | undefined): void
+```
+
 ### setDocumentIcon
 ```ts
 function setDocumentIcon({ doc, href, }: { doc: Document; href: string; }): string
@@ -4068,6 +4093,11 @@ function stepHighlightedKey({ options, highlightedKey, delta, }: { options: read
 ### stepVariableCompletionFields
 ```ts
 function stepVariableCompletionFields({ groups, values, namespace, }: { groups: readonly StepVariableGroup[]; values?: StepVariableValues; namespace?: string; }): CompletionField[]
+```
+
+### storedSettingsSecrets
+```ts
+function storedSettingsSecrets({ schema, stored, }: { schema: z.ZodObject; stored: readonly string[] | undefined; }): string[]
 ```
 
 ### stripMarkdown
@@ -4368,6 +4398,16 @@ function useUnsavedChanges({ isDirty, message, blockNavigation, }: UseUnsavedCha
 ### useUnsavedChangesGuard
 ```ts
 function useUnsavedChangesGuard({ dirty, prompt, }: UseUnsavedChangesGuardOptions): UnsavedChangesGuard
+```
+
+### uses12Hour
+```ts
+function uses12Hour({ locale, }?: { locale?: string | readonly string[]; }): boolean
+```
+
+### usesTwelveHourClock
+```ts
+function usesTwelveHourClock(): boolean
 ```
 
 ### validateAgainstJsonSchema

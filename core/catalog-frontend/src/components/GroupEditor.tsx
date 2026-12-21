@@ -11,6 +11,7 @@ import {
   DialogFooter,
   FormError,
   useSeedFormOnOpen,
+  DialogCancel,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
@@ -147,9 +148,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
             <FormError>{saveError}</FormError>
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
-              Cancel
-            </Button>
+            <DialogCancel onClick={onClose} disabled={loading}>Cancel</DialogCancel>
             <Button type="submit" disabled={loading}>
               {loading
                 ? "Saving..."

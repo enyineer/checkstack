@@ -72,6 +72,21 @@ interface PageLayoutProps {
     | "full";
 }
 
+/** Static class names, so Tailwind sees every one (never built from a string). */
+const MAX_WIDTH_CLASS: Record<NonNullable<PageLayoutProps["maxWidth"]>, string | undefined> = {
+  sm: "max-w-sm",
+  md: "max-w-md",
+  lg: "max-w-lg",
+  xl: "max-w-xl",
+  "2xl": "max-w-2xl",
+  "3xl": "max-w-3xl",
+  "4xl": "max-w-4xl",
+  "5xl": "max-w-5xl",
+  "6xl": "max-w-6xl",
+  "7xl": "max-w-7xl",
+  full: undefined,
+};
+
 export const PageLayout: React.FC<PageLayoutProps> = ({
   title,
   subtitle,
@@ -125,6 +140,9 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
       meta={meta}
       breadcrumbs={breadcrumbs}
       onBreadcrumbNavigate={onBreadcrumbNavigate}
+      // The header ends where the content column ends, so its actions (a
+      // scope switch, a create button) line up with the cards below.
+      className={MAX_WIDTH_CLASS[maxWidth]}
     />
   );
 
@@ -164,7 +182,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
       >
         <div
           className={cn(
-            maxWidth === "full" ? undefined : `max-w-${maxWidth}`,
+            MAX_WIDTH_CLASS[maxWidth],
             // fillHeight: fill the bounded content area and let children scroll.
             // Otherwise: normal document flow with vertical rhythm.
             fillHeight ? "flex min-h-0 flex-1 flex-col" : "space-y-6",

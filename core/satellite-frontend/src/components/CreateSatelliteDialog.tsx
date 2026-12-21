@@ -15,6 +15,7 @@ import {
   Label,
   SegmentedControl,
   useToast,
+  DialogCancel,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -304,14 +305,10 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
             <FormError>{saveError}</FormError>
           </div>
           <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
+            <DialogCancel
               onClick={handleClose}
               disabled={createMutation.isPending}
-            >
-              Cancel
-            </Button>
+            >Cancel</DialogCancel>
             <Button type="submit" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Adding..." : "Add satellite"}
             </Button>

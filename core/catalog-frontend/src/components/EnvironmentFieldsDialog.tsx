@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -13,6 +12,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  DialogCancel,
 } from "@checkstack/ui";
 import type { Environment } from "../api";
 import { toFieldEntries } from "./environment-access.logic";
@@ -81,9 +81,7 @@ export const EnvironmentFieldsDialog: React.FC<
           </div>
         )}
         <DialogFooter>
-          <Button variant="secondary" onClick={onClose}>
-            Close
-          </Button>
+          <DialogCancel onClick={onClose}>Close</DialogCancel>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -35,7 +35,7 @@ function KioskClock(): React.ReactElement {
     >
       {now.toLocaleTimeString(undefined, {
         timeZone: getDisplayIntlZone(),
-        hour: "2-digit",
+        hour: "numeric",
         minute: "2-digit",
         second: "2-digit",
       })}

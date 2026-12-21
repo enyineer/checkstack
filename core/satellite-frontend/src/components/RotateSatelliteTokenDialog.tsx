@@ -17,6 +17,7 @@ import {
   Label,
   useToast,
   IdText,
+  DialogCancel,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { Copy, AlertTriangle, RefreshCw } from "lucide-react";
@@ -192,14 +193,10 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
 
         <FormError>{rotateError}</FormError>
         <DialogFooter>
-          <Button
-            type="button"
-            variant="ghost"
+          <DialogCancel
             onClick={handleClose}
             disabled={rotateMutation.isPending}
-          >
-            Cancel
-          </Button>
+          >Cancel</DialogCancel>
           <Button
             type="button"
             onClick={() => rotateMutation.mutate({ id: satellite.id })}

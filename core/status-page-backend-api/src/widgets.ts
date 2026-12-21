@@ -337,6 +337,8 @@ export interface WidgetTypeSpec<
     config: TConfig;
     ctx: WidgetResolveContext;
   }): Promise<Array<{ id: string; name: string }>>;
+  /** See {@link WidgetTypeDefinition.publicSystemLabels}. */
+  publicSystemLabels?(args: { config: TConfig }): Record<string, string>;
 }
 
 /**
@@ -381,6 +383,7 @@ export function defineWidgetType<TConfig, TDto, TDetail = never>(
     assertBindingsReadable,
     resolveScopedSystems,
     resolveScopedSystemsDetailed,
+    publicSystemLabels,
     ...meta
   } = spec;
   const parse = (raw: unknown): Promise<TConfig> => config.parseAssumingV1(raw);
@@ -409,6 +412,12 @@ export function defineWidgetType<TConfig, TDto, TDetail = never>(
   if (resolveScopedSystemsDetailed) {
     registration.resolveScopedSystemsDetailed = async ({ config: raw, ctx }) =>
       resolveScopedSystemsDetailed({ config: await parse(raw), ctx });
+  }
+  if (publicSystemLabels) {
+    // Synchronous (the status page merges labels while it lays out blocks), so
+    // it validates the stored config like `boundResources` does.
+    registration.publicSystemLabels = ({ config: raw }) =>
+      publicSystemLabels({ config: config.validate(raw) });
   }
   return registration;
 }

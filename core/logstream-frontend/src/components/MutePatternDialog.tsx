@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
   Textarea,
+  DialogCancel,
 } from "@checkstack/ui";
 import {
   MAX_PATTERN_MUTE_REASON_CHARS,
@@ -103,9 +104,7 @@ export function MutePatternDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="secondary" onClick={close} disabled={isPending}>
-            Cancel
-          </Button>
+          <DialogCancel onClick={close} disabled={isPending}>Cancel</DialogCancel>
           <Button
             disabled={isPending}
             onClick={() => {

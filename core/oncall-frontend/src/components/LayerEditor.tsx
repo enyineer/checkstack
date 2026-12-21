@@ -2,6 +2,7 @@ import React from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import {
   Button,
+  DateTimePicker,
   FormError,
   Input,
   Label,
@@ -24,6 +25,8 @@ import {
 import {
   describeDays,
   describeLayer,
+  formatLocalDate,
+  parseLocalDate,
   scheduleFieldAnchors,
   type LayerDraft,
 } from "../schedule.logic";
@@ -138,11 +141,12 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
           />
         </FormRow>
         <FormRow label="Rotation starts" htmlFor={`${prefix}-start`} required>
-          <Input
-            id={`${prefix}-start`}
-            type="date"
-            value={layer.startDate}
-            onChange={(event) => onChange({ startDate: event.target.value })}
+          <DateTimePicker
+            dateOnly
+            value={parseLocalDate({ text: layer.startDate })}
+            onChange={(date) =>
+              onChange({ startDate: date ? formatLocalDate({ date }) : "" })
+            }
           />
         </FormRow>
       </FormGrid>

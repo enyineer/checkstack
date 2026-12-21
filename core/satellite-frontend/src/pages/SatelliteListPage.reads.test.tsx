@@ -51,7 +51,7 @@ describe("SatelliteListPage reads", () => {
       apis: [mockApi(SatelliteApi, { listSatellites: backendDown })],
     });
     expect(await view.findByText("Could not load satellites")).toBeTruthy();
-    expect(view.queryByText("No satellites yet")).toBeNull();
+    expect(view.queryByText("Run checks from another network")).toBeNull();
   });
 
   it("shows 'No satellites yet' for a ready empty list", async () => {
@@ -60,7 +60,7 @@ describe("SatelliteListPage reads", () => {
       overrides: [signedOutSession],
       apis: [mockApi(SatelliteApi, { listSatellites: async () => ({ satellites: [] }) })],
     });
-    expect(await view.findByText("No satellites yet")).toBeTruthy();
+    expect(await view.findByText("Run checks from another network")).toBeTruthy();
   });
 
   it("offers Add satellite once while empty, in the empty state and not the header", async () => {
@@ -70,7 +70,7 @@ describe("SatelliteListPage reads", () => {
       as: adminPersona(),
       apis: [mockApi(SatelliteApi, { listSatellites: async () => ({ satellites: [] }) })],
     });
-    await view.findByText("No satellites yet");
+    await view.findByText("Run checks from another network");
     expect(view.getAllByRole("button", { name: /Add satellite/ })).toHaveLength(1);
     expectNoDuplicateActions(view.container);
   });
@@ -83,7 +83,7 @@ describe("SatelliteListPage reads", () => {
       apis: [mockApi(SatelliteApi, { listSatellites: async () => ({ satellites: [] }) })],
     });
     await settle();
-    expect(view.queryByText("No satellites yet")).toBeNull();
+    expect(view.queryByText("Run checks from another network")).toBeNull();
     expect(listCalls(view.calls)).toBe(0);
   });
 });

@@ -1,14 +1,14 @@
 import React, { useId, useMemo, useState } from "react";
 import { ScrollText } from "lucide-react";
 import type { LogEntry, VisualizationProps } from "@checkstack/dashboards-common";
-import { StatusGlyph, cn, statusKindStyles, getDisplayIntlZone, IdText} from "@checkstack/ui";
+import { StatusGlyph, cn, statusKindStyles, getDisplayIntlZone, IdText, formatTime } from "@checkstack/ui";
 import { LOG_LEVEL_STATUS } from "../lib/palette";
 import { LogsOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
 
 function timeLabel(ts: number): string {
   const d = new Date(ts);
-  return `${d.toLocaleDateString(undefined, { month: "2-digit", day: "2-digit", timeZone: getDisplayIntlZone() })} ${d.toLocaleTimeString(undefined, { hour12: false, timeZone: getDisplayIntlZone() })}`;
+  return `${d.toLocaleDateString(undefined, { month: "2-digit", day: "2-digit", timeZone: getDisplayIntlZone() })} ${formatTime(d)}`;
 }
 
 const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = ({

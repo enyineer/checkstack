@@ -47,7 +47,7 @@ type WidgetTypeRegistration = WidgetTypeDefinition & { readonly [widgetTypeBrand
 
 ### WidgetTypeSpec
 ```ts
-interface WidgetTypeSpec<TConfig, TDto, TDetail = never> extends WidgetTypeMeta { config: Versioned<TConfig>; dtoSchema: z.ZodType<TDto>; dtoVersion?: number; boundResources(config: TConfig): BoundResource[]; resolvePublic(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<NoInfer<TDto>>; resolveDetail?(args: { id: string; config: TConfig; ctx: WidgetResolveContext; }): Promise<TDetail | null>; assertBindingsReadable?(args: { userClient: RpcClient; config: TConfig; }): Promise<void>; resolveScopedSystems?(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<Set<string>>; resolveScopedSystemsDetailed?(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<Array<{ id: string; name: string; }>>; }
+interface WidgetTypeSpec<TConfig, TDto, TDetail = never> extends WidgetTypeMeta { config: Versioned<TConfig>; dtoSchema: z.ZodType<TDto>; dtoVersion?: number; boundResources(config: TConfig): BoundResource[]; resolvePublic(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<NoInfer<TDto>>; resolveDetail?(args: { id: string; config: TConfig; ctx: WidgetResolveContext; }): Promise<TDetail | null>; assertBindingsReadable?(args: { userClient: RpcClient; config: TConfig; }): Promise<void>; resolveScopedSystems?(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<Set<string>>; resolveScopedSystemsDetailed?(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<Array<{ id: string; name: string; }>>; publicSystemLabels?(args: { config: TConfig; }): Record<string, string>; }
 ```
 
 ### defineWidgetType

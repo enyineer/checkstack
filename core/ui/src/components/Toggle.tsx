@@ -50,7 +50,9 @@ export const Toggle: React.FC<ToggleProps> = ({
       onClick={handleToggle}
       className={cn(
         focusRing, "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded border-2 border-transparent transition-colors duration-200 ease-in-out disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "bg-primary" : "bg-input",
+        // Dark theme: the ink-coloured "on" track is about as light as the grey "off"
+        // track, so on reads as the brighter grey. A success green separates them.
+        checked ? "bg-primary dark:bg-success" : "bg-input",
         className
       )}
     >

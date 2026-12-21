@@ -44,10 +44,23 @@ interface SheetContentProps
   side?: "right" | "bottom";
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Whether the sheet's own content (not its corner close button) has anything to focus. */
+function sheetHasFocusableBody(content: HTMLElement | null): boolean {
+  if (!content) return true;
+  for (const element of content.querySelectorAll(FOCUSABLE_SELECTOR)) {
+    if ((element as HTMLElement).dataset.sheetClose !== undefined) continue;
+    return true;
+  }
+  return false;
+}
+
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   SheetContentProps
->(({ className, children, size, side = "right", onEscapeKeyDown, ...props }, ref) => {
+>(({ className, children, size, side = "right", onEscapeKeyDown, onOpenAutoFocus, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   // Expose the content element so popovers/comboboxes rendered inside the
   // sheet portal INTO it — otherwise the modal scroll-lock blocks their
@@ -90,6 +103,18 @@ const SheetContent = React.forwardRef<
           className,
         )}
         {...props}
+        onOpenAutoFocus={(event) => {
+          onOpenAutoFocus?.(event);
+          if (event.defaultPrevented) return;
+          // A sheet with nothing focusable in its body would hand initial
+          // focus to the corner close button and draw a focus ring on it the
+          // moment it opens. Focus the sheet itself instead.
+          const sheet = event.target instanceof HTMLElement ? event.target : content;
+          if (!sheetHasFocusableBody(sheet)) {
+            event.preventDefault();
+            sheet?.focus({ preventScroll: true });
+          }
+        }}
         onEscapeKeyDown={(event) => {
           // An open suggestion list inside the sheet owns this Escape.
           if (isEscapeOwnedByOpenCombobox(event.target)) {
@@ -101,7 +126,7 @@ const SheetContent = React.forwardRef<
       >
         <PortalContainerContext.Provider value={content}>
           {children}
-          <DialogPrimitive.Close className={cn("absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100", focusRing)}>
+          <DialogPrimitive.Close data-sheet-close="" className={cn("absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100", focusRing)}>
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>

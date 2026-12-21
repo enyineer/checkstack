@@ -9,6 +9,7 @@ import {
   DialogTitle,
   Textarea,
   cn,
+  DialogCancel,
 } from "@checkstack/ui";
 import { ClipboardPaste, FileUp, PencilLine } from "lucide-react";
 import { MAX_RECORDING_BYTES } from "../logic/import-review.logic";
@@ -183,9 +184,7 @@ export const RecordingOnramp: React.FC<{
             onChange={(event) => setPasted(event.target.value)}
           />
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setPasteOpen(false)}>
-              Cancel
-            </Button>
+            <DialogCancel onClick={() => setPasteOpen(false)}>Cancel</DialogCancel>
             <Button
               disabled={pasted.trim().length === 0}
               onClick={() => {

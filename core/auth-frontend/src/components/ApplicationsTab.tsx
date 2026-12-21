@@ -29,6 +29,7 @@ import {
   QueryErrorState,
   Label,
   EmptyState,
+  DialogCancel,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { Plus, Trash, RotateCcw, Copy } from "lucide-react";
@@ -425,14 +426,10 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               <FormError>{createError}</FormError>
             </div>
             <DialogFooter>
-              <Button
-                type="button"
-                variant="ghost"
+              <DialogCancel
                 onClick={closeCreateDialog}
                 disabled={createApplicationMutation.isPending}
-              >
-                Cancel
-              </Button>
+              >Cancel</DialogCancel>
               <Button
                 type="submit"
                 disabled={createApplicationMutation.isPending}

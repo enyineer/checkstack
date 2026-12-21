@@ -1,7 +1,16 @@
 import React, { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { extractErrorMessage } from "@checkstack/common";
-import { Button, DateTimePicker, FormError, Label, useConfirm, FormGrid, FormRow } from "@checkstack/ui";
+import {
+  Button,
+  DateTimePicker,
+  FormError,
+  Label,
+  useConfirm,
+  FormGrid,
+  FormRow,
+  formatWeekdayDateTime,
+} from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { OncallApi } from "../api";
 import type { ScheduleOverride } from "@checkstack/oncall-common";
@@ -21,16 +30,8 @@ const formatRange = ({
   end: Date;
   timeZone: string;
 }): string => {
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-  return `${fmt.format(start)} to ${fmt.format(end)}`;
+  const fmt = (value: Date) => formatWeekdayDateTime({ value, timeZone });
+  return `${fmt(start)} to ${fmt(end)}`;
 };
 
 /**

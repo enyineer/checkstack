@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
   Textarea,
+  DialogCancel,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AutomationApi, type Trigger } from "@checkstack/automation-common";
@@ -143,9 +144,7 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+          <DialogCancel onClick={() => onOpenChange(false)}>Cancel</DialogCancel>
           <Button
             disabled={!parsed.ok || pending || !selected}
             onClick={() => {

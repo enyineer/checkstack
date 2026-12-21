@@ -312,6 +312,7 @@ const BackendSetupForm: React.FC<{
       formError={formError}
       saveBar={{
         dirty,
+        requireChanges: true,
         saving: setMutation.isPending,
         createLabel: plan.switching ? `Switch to ${plan.toLabel}` : "Save settings",
         summary: bar.summary,

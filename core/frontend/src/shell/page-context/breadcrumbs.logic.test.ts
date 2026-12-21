@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { IaNodes, defineMessages } from "@checkstack/common";
 import { buildIaTree } from "@checkstack/frontend-api";
-import { buildBreadcrumbs } from "./breadcrumbs.logic";
+import { buildBreadcrumbs, shouldShowBreadcrumbTrail } from "./breadcrumbs.logic";
 
 const tree = buildIaTree({
   routes: [
@@ -190,5 +190,21 @@ describe("buildBreadcrumbs with message refs", () => {
       { label: "Systems", to: "/systems" },
       { label: "System" },
     ]);
+  });
+});
+
+describe("shouldShowBreadcrumbTrail", () => {
+  it("hides a trail that is only the current page's own name", () => {
+    expect(shouldShowBreadcrumbTrail({ crumbs: [{ label: "Home" }] })).toBe(false);
+    expect(shouldShowBreadcrumbTrail({ crumbs: [] })).toBe(false);
+  });
+
+  it("shows a trail with somewhere to go back to, or with siblings to pick", () => {
+    expect(
+      shouldShowBreadcrumbTrail({ crumbs: [{ label: "Systems", to: "/systems" }, { label: "checkout-api" }] }),
+    ).toBe(true);
+    expect(
+      shouldShowBreadcrumbTrail({ crumbs: [{ label: "Explore", more: [{ label: "Logs", to: "/logs" }] }] }),
+    ).toBe(true);
   });
 });

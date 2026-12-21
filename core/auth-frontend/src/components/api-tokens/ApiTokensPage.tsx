@@ -35,6 +35,7 @@ import {
   formatDate,
   formatRelativeTime,
   QueryBoundary,
+  DialogCancel,
 } from "@checkstack/ui";
 import {
   EXPIRY_CHOICES,
@@ -142,9 +143,7 @@ function CreateTokenDialog({
             <Button onClick={() => close(false)}>Done</Button>
           ) : (
             <>
-              <Button variant="secondary" onClick={() => close(false)}>
-                Cancel
-              </Button>
+              <DialogCancel onClick={() => close(false)}>Cancel</DialogCancel>
               <Button
                 type="submit"
                 form="create-api-token"

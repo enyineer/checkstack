@@ -88,3 +88,22 @@ describe("PageHeader heading", () => {
     expect(headings[0]?.textContent).toBe("Systems");
   });
 });
+
+describe("PageHeader breadcrumbs", () => {
+  it("renders no trail for a single crumb that only repeats the title", () => {
+    const { container } = render(
+      <PageHeader title="Systems" breadcrumbs={[{ label: "Systems" }]} />,
+    );
+    expect(container.querySelector("nav[aria-label=Breadcrumb]")).toBeNull();
+  });
+
+  it("renders the trail once there is somewhere to go back to", () => {
+    const { container } = render(
+      <PageHeader
+        title="checkout-api"
+        breadcrumbs={[{ label: "Systems", to: "/systems" }, { label: "checkout-api" }]}
+      />,
+    );
+    expect(container.querySelector("nav[aria-label=Breadcrumb]")).not.toBeNull();
+  });
+});

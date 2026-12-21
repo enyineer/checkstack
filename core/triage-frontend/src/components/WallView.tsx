@@ -10,6 +10,7 @@ import {
   TightText,
   useNow,
   usePerformance,
+  formatClockTime,
   getDisplayIntlZone,
 } from "@checkstack/ui";
 import {
@@ -30,7 +31,7 @@ export const WallClock: React.FC = () => {
       <TightText
         text={now.toLocaleTimeString(undefined, {
           timeZone: getDisplayIntlZone(),
-          hour: "2-digit",
+          hour: "numeric",
           minute: "2-digit",
           ...(isLowPower ? {} : { second: "2-digit" }),
         })}
@@ -55,7 +56,7 @@ export const WallFreshness: React.FC<{
       role="status"
     >
       {pausedAt
-        ? `Paused at ${pausedAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", timeZone: getDisplayIntlZone() })}: no fresh data`
+        ? `Paused at ${formatClockTime({ value: pausedAt })}: no fresh data`
         : lastUpdatedAt
           ? `Updated ${formatCompactAgo({ from: lastUpdatedAt, now })}`
           : "Loading"}

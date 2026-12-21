@@ -1,3 +1,7 @@
+import type { DayPeriod } from "../formatting/clock";
+
+export { uses12Hour, to12Hour, type DayPeriod } from "../formatting/clock";
+
 export type DateField = "day" | "month" | "year";
 
 /**
@@ -21,25 +25,6 @@ export function dateFieldOrder({
   const [first, second, third] = order;
   if (order.length !== 3 || !first || !second || !third) return ["month", "day", "year"];
   return [first, second, third];
-}
-
-/** Does the viewer's locale write the clock in 12 hours ("en-US") or 24 ("de-DE")? */
-export function uses12Hour({
-  locale,
-}: { locale?: string | readonly string[] } = {}): boolean {
-  const resolved = new Intl.DateTimeFormat(locale as string | string[] | undefined, {
-    hour: "numeric",
-  }).resolvedOptions();
-  return resolved.hour12 === true || resolved.hourCycle === "h12" || resolved.hourCycle === "h11";
-}
-
-export type DayPeriod = "AM" | "PM";
-
-/** A 24-hour value (0-23) as the 12-hour clock face: 0 -> 12 AM, 12 -> 12 PM, 13 -> 1 PM. */
-export function to12Hour({ hour24 }: { hour24: number }): { hour12: number; period: DayPeriod } {
-  const period: DayPeriod = hour24 >= 12 ? "PM" : "AM";
-  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return { hour12, period };
 }
 
 /**

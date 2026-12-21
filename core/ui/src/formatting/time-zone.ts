@@ -1,3 +1,5 @@
+import { formatClockParts } from "./clock";
+
 /**
  * The user's display time zone for chart axes, tooltips and the shared
  * timestamp formatters.
@@ -225,8 +227,6 @@ const MONTHS = [
   "Dec",
 ];
 
-const two = (n: number) => String(n).padStart(2, "0");
-
 /** "Jun 15" in the zone. */
 export function formatZonedMonthDay({
   t,
@@ -239,7 +239,10 @@ export function formatZonedMonthDay({
   return `${MONTHS[p.month - 1]} ${p.day}`;
 }
 
-/** "14:30" (or "14:30:05" with seconds) in the zone, 24-hour. */
+/**
+ * "2:30 PM" (or "14:30" on a 24-hour clock; seconds on request) in the zone,
+ * on the viewer's clock convention (see `formatClockParts`).
+ */
 export function formatZonedClock({
   t,
   zone,
@@ -250,7 +253,11 @@ export function formatZonedClock({
   seconds?: boolean;
 }): string {
   const p = zonedParts({ t, zone });
-  return `${two(p.hour)}:${two(p.minute)}${seconds ? `:${two(p.second)}` : ""}`;
+  return formatClockParts({
+    hour: p.hour,
+    minute: p.minute,
+    ...(seconds ? { second: p.second } : {}),
+  });
 }
 
 /** Short zone name at `t` ("UTC", "CET", "GMT+2"). */

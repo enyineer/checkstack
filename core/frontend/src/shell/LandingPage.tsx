@@ -12,7 +12,7 @@ import {
   IA_SETTINGS_SECTIONS,
   type IaNodeId,
 } from "@checkstack/common";
-import { DynamicIcon, EmptyState, cn, focusRing } from "@checkstack/ui";
+import { DynamicIcon, EmptyState, PageLayout, cn, focusRing } from "@checkstack/ui";
 import { useVisibleNavRoutes, type NavRoute } from "../components/Sidebar";
 import { landingCards, type LandingSection } from "./landing.logic";
 
@@ -51,6 +51,11 @@ function LandingCard({ route }: { route: NavRoute }): React.ReactElement {
         />
         <span className="font-bold text-foreground">{t(route.nav.label)}</span>
       </div>
+      {route.nav.description && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t(route.nav.description)}
+        </p>
+      )}
       <CardStat routeId={route.id} />
     </Link>
   );
@@ -85,19 +90,22 @@ function Section({
 export function LandingPage({ node }: { node: IaNodeId }): React.ReactElement {
   const t = useText();
   const visibleRoutes = useVisibleNavRoutes();
-  const title =
+  const level1 =
     node === IA_SETTINGS.id
-      ? t(IA_SETTINGS.label)
-      : t(IA_LEVEL1.find((candidate) => candidate.id === node)?.label ?? node);
+      ? IA_SETTINGS
+      : IA_LEVEL1.find((candidate) => candidate.id === node);
+  const title = t(level1?.label ?? node);
+  const subtitle = level1?.description;
   const sections = landingCards({
     node,
     routes: visibleRoutes,
     settingsSections: IA_SETTINGS_SECTIONS,
   });
 
+  // The shared page header, so the title sits at the same height as on every
+  // other page (and the browser tab is named) instead of jumping on arrival.
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">{title}</h1>
+    <PageLayout title={title} {...(subtitle ? { subtitle } : {})}>
       {sections.length === 0 ? (
         <EmptyState
           title="Nothing here yet"
@@ -108,6 +116,6 @@ export function LandingPage({ node }: { node: IaNodeId }): React.ReactElement {
           <Section key={section.id} section={section} />
         ))
       )}
-    </div>
+    </PageLayout>
   );
 }

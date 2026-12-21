@@ -247,9 +247,8 @@ describe("Settings > Storage", () => {
         "2 of 2 instances cannot see the files of the others.",
       ),
     ).toBeTruthy();
-    expect(view.container.textContent).toMatch(
-      /pod-a \(this instance\) cannot see pod-b/,
-    );
+    expect(view.container.textContent).toMatch(/This server cannot see pod-b/);
+    expect(view.container.textContent).toMatch(/pod-b cannot see pod-a/);
   });
 
   it("shows success when every instance sees the folder", async () => {

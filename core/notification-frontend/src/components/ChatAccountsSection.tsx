@@ -19,6 +19,7 @@ import {
   formatDateTime,
   toastSuccess,
   useToast,
+  DialogCancel,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -203,9 +204,9 @@ function ChatLinkConfirmDialog() {
           )}
           {result && <Alert variant="error">{result}</Alert>}
           <DialogFooter>
-            <Button variant="secondary" onClick={close}>
+            <DialogCancel onClick={close}>
               {claimedChannel ? "Close" : "Cancel"}
-            </Button>
+            </DialogCancel>
             {!claimedChannel && (
               <Button
                 disabled={claim.isPending}
@@ -294,9 +295,9 @@ function ChatLinkConfirmDialog() {
         )}
         {result && <Alert variant="error">{result}</Alert>}
         <DialogFooter>
-          <Button variant="secondary" onClick={close}>
+          <DialogCancel onClick={close}>
             {pending ? "Cancel" : "Close"}
-          </Button>
+          </DialogCancel>
           {pending && (
             <Button disabled={!canSubmit} onClick={submit}>
               {confirm.isPending ? "Linking..." : "Link this account"}

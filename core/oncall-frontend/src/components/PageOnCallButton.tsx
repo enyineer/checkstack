@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
   Tooltip,
+  DialogCancel,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 
@@ -109,9 +110,7 @@ export const PageOnCallButton: React.FC<PageOnCallButtonProps> = ({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="secondary" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
+            <DialogCancel onClick={() => setOpen(false)}>Cancel</DialogCancel>
             <Button
               disabled={page.isPending}
               onClick={() =>

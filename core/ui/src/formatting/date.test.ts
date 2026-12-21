@@ -1,6 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { setClockPreference } from "./clock";
 
 import { formatDate, formatDateTime, formatTime } from "./date";
+
+// These assertions are about the 24-hour rendering; the locale-driven default is covered in clock.test.ts.
+beforeAll(() => setClockPreference("24h"));
+afterAll(() => setClockPreference(undefined));
 
 describe("formatDate", () => {
   test("formats a Date object", () => {

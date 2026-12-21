@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
   Button,
+  DialogCancel,
 } from "@checkstack/ui";
 import {
   TelemetryApi,
@@ -116,14 +117,10 @@ export function RotateSecretDialog({
           </div>
         ) : (
           <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
+            <DialogCancel
               onClick={() => onOpenChange(false)}
               disabled={rotating}
-            >
-              Cancel
-            </Button>
+            >Cancel</DialogCancel>
             <Button
               type="button"
               variant="destructive"

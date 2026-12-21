@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, beforeAll, afterAll } from "bun:test";
+import { setClockPreference } from "./clock";
 import { timeTicks } from "../components/charts/chart-axis";
 import { formatDateTime, formatTime } from "./date";
 import {
@@ -14,6 +15,10 @@ import {
   zoneOffsetMs,
   zonedParts,
 } from "./time-zone";
+
+// These assertions are about the 24-hour rendering; the locale-driven default is covered in clock.test.ts.
+beforeAll(() => setClockPreference("24h"));
+afterAll(() => setClockPreference(undefined));
 
 const HOUR = 3_600_000;
 // 2026-06-15 12:00 UTC (summer: Berlin is UTC+2, New York UTC-4)

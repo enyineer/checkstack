@@ -13,6 +13,7 @@ import {
   QueryBoundary,
   Skeleton,
   type QueryBoundaryProps,
+  formatWeekdayDateTime,
 } from "@checkstack/ui";
 import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 import { OncallApi } from "../api";
@@ -21,16 +22,10 @@ import { chunkContaining, summarizeOnCall } from "../onCallView.logic";
 
 type Gated = QueryBoundaryProps<OnCallResult>["query"];
 
-const timeFormat = (zone?: string) =>
-  new Intl.DateTimeFormat("en-US", {
-    ...(zone ? { timeZone: zone } : {}),
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
+const timeFormat = (zone?: string) => ({
+  format: (value: Date) =>
+    formatWeekdayDateTime({ value, ...(zone ? { timeZone: zone } : {}) }),
+});
 
 /** The body of an on-call card: who now, who next, where it comes from. */
 const OnCallBody: React.FC<{

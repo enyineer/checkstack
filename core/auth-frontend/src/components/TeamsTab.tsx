@@ -25,6 +25,7 @@ import {
   Textarea,
   LoadingSpinner,
   QueryErrorState,
+  DialogCancel,
 } from "@checkstack/ui";
 import { Plus, Edit, Trash, Users2, Crown } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -415,13 +416,10 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
             <FormError>{saveError}</FormError>
           </div>
           <DialogFooter>
-            <Button
-              variant="secondary"
+            <DialogCancel
               onClick={() => setEditDialogOpen(false)}
               disabled={formSaving}
-            >
-              Cancel
-            </Button>
+            >Cancel</DialogCancel>
             <Button onClick={handleSaveTeam} disabled={formSaving}>
               {formSaving ? "Saving..." : editingTeam ? "Update" : "Create"}
             </Button>

@@ -54,7 +54,10 @@ export function issueCountsBySection<Id extends string>({
 /**
  * The save button. Edit: "Save" while dirty, "Retry" after a failed step,
  * "No changes" (disabled) otherwise. Create: always enabled, with the page's
- * own label (e.g. "Schedule maintenance"), also after a failed attempt.
+ * own label (e.g. "Schedule maintenance"), also after a failed attempt. A
+ * create-mode page that edits something that already exists (a settings page
+ * built on the create kit) passes `requireChanges`: it then reads "No changes"
+ * (disabled) until the form is dirty, like an edit page.
  */
 export function editorSaveState({
   mode,
@@ -62,14 +65,21 @@ export function editorSaveState({
   failedCount,
   createLabel = "Create",
   saveLabel = "Save",
+  requireChanges = false,
 }: {
   mode: "create" | "edit";
   dirty: boolean;
   failedCount: number;
   createLabel?: string;
   saveLabel?: string;
+  requireChanges?: boolean;
 }): { label: string; enabled: boolean } {
-  if (mode === "create") return { label: createLabel, enabled: true };
+  if (mode === "create") {
+    if (requireChanges && !dirty && failedCount === 0) {
+      return { label: "No changes", enabled: false };
+    }
+    return { label: createLabel, enabled: true };
+  }
   if (failedCount > 0) return { label: "Retry", enabled: true };
   return dirty ? { label: saveLabel, enabled: true } : { label: "No changes", enabled: false };
 }

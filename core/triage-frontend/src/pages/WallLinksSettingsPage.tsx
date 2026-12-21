@@ -51,6 +51,7 @@ import {
   formatRelativeTime,
   useIsMobile,
   useLocalResourceSource,
+  DialogCancel,
 } from "@checkstack/ui";
 import { useWallLinkSystemSource } from "../components/useWallLinkSystemSource";
 import {
@@ -376,14 +377,10 @@ function CreateWallLinkDialog({
             <Button onClick={() => close(false)}>Done</Button>
           ) : (
             <>
-              <Button
-                type="button"
-                variant="ghost"
+              <DialogCancel
                 onClick={() => close(false)}
                 disabled={createMutation.isPending}
-              >
-                Cancel
-              </Button>
+              >Cancel</DialogCancel>
               <Button
                 type="submit"
                 form="create-wall-link"

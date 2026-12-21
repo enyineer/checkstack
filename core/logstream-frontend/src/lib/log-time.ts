@@ -38,7 +38,7 @@ export function logTimeParts({
       timeZone,
     }),
     time: date.toLocaleTimeString(undefined, {
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
       second: "2-digit",
       timeZone,

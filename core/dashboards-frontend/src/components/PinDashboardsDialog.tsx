@@ -18,6 +18,7 @@ import {
   QueryErrorState,
   ResourcePicker,
   useLocalResourceSource,
+  DialogCancel,
 } from "@checkstack/ui";
 
 /** What the dialog says when it has nothing to offer. */
@@ -140,9 +141,7 @@ export const PinDashboardsDialog: React.FC<{
           )
         )}
         <DialogFooter>
-          <Button variant="ghost" onClick={() => close(false)}>
-            Cancel
-          </Button>
+          <DialogCancel onClick={() => close(false)}>Cancel</DialogCancel>
           <Button
             disabled={picked.length === 0 || pending}
             onClick={() => {

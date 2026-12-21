@@ -46,6 +46,10 @@ const actions = {
 };
 
 mock.module("./useTourModel", () => ({ useTourModel: () => model }));
+// The Home checklist is not under test: it never claims the onboarding slot here.
+mock.module("../home/HomeGetStartedSection", () => ({
+  useGetStartedState: () => ({ ready: true, view: { visible: false }, dismiss: mock() }),
+}));
 mock.module("./useTourActions", () => ({ useTourActions: () => actions }));
 
 afterAll(() => {

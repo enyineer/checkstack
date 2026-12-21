@@ -11,6 +11,7 @@ import {
   StepTypePicker,
   Textarea,
   type StepTypeOption,
+  DialogCancel,
 } from "@checkstack/ui";
 import type { RequestStep } from "@checkstack/healthcheck-http-common";
 import { importCurl } from "./curl.logic";
@@ -119,9 +120,7 @@ export const AddStep: React.FC<{
               </p>
             ))}
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setCurlOpen(false)}>
-              Cancel
-            </Button>
+            <DialogCancel onClick={() => setCurlOpen(false)}>Cancel</DialogCancel>
             <Button
               type="button"
               disabled={!parsed?.ok}

@@ -5,6 +5,7 @@ import {
   zonedTimeToUtc,
   type Shift,
 } from "@checkstack/oncall-common";
+import { formatWeekdayDateTime } from "@checkstack/ui";
 
 /** Number of chart colors a person can have (`--chart-1` ... `--chart-5`). */
 export const TIMELINE_COLORS = 5;
@@ -113,15 +114,6 @@ export function describeBar({
   bar: TimelineBar;
   timeZone: string;
 }): string {
-  const fmt = (d: Date) =>
-    new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).format(d);
+  const fmt = (value: Date) => formatWeekdayDateTime({ value, timeZone });
   return `${bar.name}, ${fmt(bar.start)} to ${fmt(bar.end)}`;
 }

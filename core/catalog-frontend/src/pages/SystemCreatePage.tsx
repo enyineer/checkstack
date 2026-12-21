@@ -101,7 +101,7 @@ export const SystemCreatePage: React.FC = () => {
     if (sourceRead.state === "ready" && !source) {
       return (
         <PageLayout title="System not found">
-          <NotFound message="The system to clone doesn't exist or has been removed." />
+          <NotFound subject="System" message="The system to clone doesn't exist or has been removed." />
         </PageLayout>
       );
     }

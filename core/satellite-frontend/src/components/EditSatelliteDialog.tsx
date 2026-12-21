@@ -21,6 +21,7 @@ import {
   Label,
   Toggle,
   useSeedFormOnOpen,
+  DialogCancel,
 } from "@checkstack/ui";
 import {
   extractErrorMessage,
@@ -238,14 +239,10 @@ export const EditSatelliteDialog: React.FC<Props> = ({
             <FormError>{saveError}</FormError>
           </div>
           <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
+            <DialogCancel
               onClick={onClose}
               disabled={updateMutation.isPending}
-            >
-              Cancel
-            </Button>
+            >Cancel</DialogCancel>
             <Button type="submit" disabled={updateMutation.isPending}>
               {updateMutation.isPending ? "Saving..." : "Save changes"}
             </Button>

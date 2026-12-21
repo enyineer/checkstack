@@ -19,7 +19,6 @@ const OWN_TITLE_LAYOUTS: Record<string, string> = {
   "core/ui/src/components/NotFound.tsx": "not-found screen, no PageHeader",
   "core/frontend/src/App.tsx": "error boundary screen, no PageHeader",
   "core/frontend/src/public-app.tsx": "public bundle 'no status page' screen",
-  "core/frontend/src/shell/LandingPage.tsx": "landing page without PageLayout",
   "core/dashboards-frontend/src/components/DashboardView.tsx":
     "kiosk variant only (the shell variant uses PageLayout)",
   "core/dashboards-frontend/src/components/DashboardWallView.tsx": "wall view, no shell",

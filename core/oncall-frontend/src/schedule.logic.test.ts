@@ -4,6 +4,8 @@ import {
   deriveScheduleErrors,
   describeDays,
   describeLayer,
+  formatLocalDate,
+  parseLocalDate,
   draftFromSchedule,
   isScheduleDraftDirty,
   layerInputsFromDraft,
@@ -280,5 +282,17 @@ describe("overrides", () => {
         end: new Date(now.getTime() + 1),
       }),
     ).toBeNull();
+  });
+});
+
+describe("parseLocalDate / formatLocalDate", () => {
+  test("round-trips a plain day without a zone shift", () => {
+    const date = parseLocalDate({ text: "2026-12-21" });
+    expect(date && formatLocalDate({ date })).toBe("2026-12-21");
+  });
+
+  test("rejects text that is not a real day", () => {
+    expect(parseLocalDate({ text: "" })).toBeUndefined();
+    expect(parseLocalDate({ text: "2026-02-31" })).toBeUndefined();
   });
 });

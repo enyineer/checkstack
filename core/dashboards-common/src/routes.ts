@@ -6,7 +6,13 @@ import { createRoutes, IaNodes } from "@checkstack/common";
 export const dashboardsRoutes = createRoutes("dashboards", {
   list: {
     path: "/",
-    ia: { parent: IaNodes.explore, label: "Dashboards", icon: "LayoutDashboard", order: 0 },
+    ia: {
+      parent: IaNodes.explore,
+      label: "Dashboards",
+      description: "Boards of charts and status for the systems you care about.",
+      icon: "LayoutDashboard",
+      order: 0,
+    },
   },
   // Ad-hoc query (one data-source query without a dashboard). Declared before
   // `view` for readability; static segments outrank `/:dashboardId` anyway.

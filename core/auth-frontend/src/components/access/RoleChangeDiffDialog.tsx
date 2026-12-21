@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
   FormError,
+  DialogCancel,
 } from "@checkstack/ui";
 import type { DiffGroup, RoleDiffModel } from "./role-preview.logic";
 
@@ -126,14 +127,12 @@ export const RoleChangeDiffDialog: React.FC<RoleChangeDiffDialogProps> = ({
 
       <FormError>{error}</FormError>
       <DialogFooter>
-        <Button
-          type="button"
-          variant="secondary"
+        <DialogCancel
           onClick={() => onOpenChange(false)}
           disabled={saving}
         >
           Back to editing
-        </Button>
+        </DialogCancel>
         <Button
           type="button"
           onClick={onConfirm}

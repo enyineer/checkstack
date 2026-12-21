@@ -10,6 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogCancel,
 } from "@checkstack/ui";
 import { addPins, canAddPins, movePin, removePin } from "../lib/home-pins";
 import { PinDashboardsDialog } from "./PinDashboardsDialog";
@@ -114,9 +115,7 @@ export const GlobalPinsDialog: React.FC<{
             </Button>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => close(false)}>
-              Cancel
-            </Button>
+            <DialogCancel onClick={() => close(false)}>Cancel</DialogCancel>
             <Button
               disabled={!dirty || pending}
               onClick={() => {

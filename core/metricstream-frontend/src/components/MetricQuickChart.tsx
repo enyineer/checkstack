@@ -213,6 +213,7 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
               // Same 192px footprint as the `chart` Skeleton / EmptyState, so
               // swapping between the three states never shifts the layout.
               height={192}
+              maxValue={metricUnit === "%" ? 100 : undefined}
             />
             <ExemplarLane
               exemplars={buckets?.exemplars ?? []}

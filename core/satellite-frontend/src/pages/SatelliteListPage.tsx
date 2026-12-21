@@ -29,6 +29,7 @@ import {
   type DataTableColumn,
   RowActions,
   RowAction,
+  RowActionMenu,
   useConfirm,
   SettingsPageLayout,
   SettingsSection,
@@ -211,19 +212,22 @@ const SatelliteListPageContent: React.FC = () => {
               title={lock.isLocked ? "Managed by GitOps" : "Edit satellite"}
               onClick={() => setEditTarget(sat)}
             />
-            <RowAction
-              icon={KeyRound}
-              label={`Rotate token for ${sat.name}`}
-              title="Rotate token"
-              onClick={() => setRotateTarget(sat)}
-            />
-            <RowAction
-              icon={Trash}
-              tone="destructive"
-              label={`Delete ${sat.name}`}
-              disabled={lock.isLocked}
-              title={lock.isLocked ? "Managed by GitOps" : "Delete satellite"}
-              onClick={() => void handleDelete(sat)}
+            <RowActionMenu
+              label={`More actions for ${sat.name}`}
+              items={[
+                {
+                  label: "Rotate token",
+                  icon: KeyRound,
+                  onClick: () => setRotateTarget(sat),
+                },
+                {
+                  label: "Delete satellite",
+                  icon: Trash,
+                  tone: "destructive",
+                  disabled: lock.isLocked,
+                  onClick: () => void handleDelete(sat),
+                },
+              ]}
             />
           </RowActions>
         );

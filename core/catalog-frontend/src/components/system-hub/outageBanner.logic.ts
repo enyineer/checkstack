@@ -1,4 +1,4 @@
-import { getDisplayIntlZone } from "@checkstack/ui";
+import { formatClockTime } from "@checkstack/ui";
 import {
   formatDuration,
   type StatusKind,
@@ -179,12 +179,7 @@ function reachFact(situation: SystemSituation | undefined): BannerFact | null {
     : null;
 }
 
-const defaultFormatTime = (date: Date) =>
-  date.toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: getDisplayIntlZone(),
-  });
+const defaultFormatTime = (date: Date) => formatClockTime({ value: date });
 
 /**
  * Build the outage banner: shown for down, degraded and maintenance only.

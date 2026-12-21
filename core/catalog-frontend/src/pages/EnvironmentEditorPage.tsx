@@ -127,7 +127,7 @@ export const EnvironmentEditorPage: React.FC = () => {
   if (sourceRead.state === "ready" && !source) {
     return (
       <PageLayout title="Environment not found">
-        <NotFound message="This environment doesn't exist or has been removed." />
+        <NotFound subject="Environment" message="This environment doesn't exist or has been removed." />
       </PageLayout>
     );
   }

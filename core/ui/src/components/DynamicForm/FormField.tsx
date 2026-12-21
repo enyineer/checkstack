@@ -12,6 +12,7 @@ import {
 
 import {
   Input,
+  SuggestInput,
   Label,
   Select,
   SelectContent,
@@ -651,7 +652,18 @@ export const FormField: React.FC<FormFieldProps> = ({
             completionProvider={templateCompletionProvider}
           />
         ) : (
-          <>
+          suggestions ? (
+            <SuggestInput
+              id={id}
+              value={(value as string) || ""}
+              onChange={onChange}
+              onBlur={onBlur}
+              placeholder={placeholder}
+              invalid={invalid}
+              aria-describedby={describedBy}
+              suggestions={suggestions}
+            />
+          ) : (
             <Input
               id={id}
               value={(value as string) || ""}
@@ -660,17 +672,8 @@ export const FormField: React.FC<FormFieldProps> = ({
               placeholder={placeholder}
               invalid={invalid}
               aria-describedby={describedBy}
-              list={suggestions ? `${id}-suggestions` : undefined}
-              autoComplete={suggestions ? "off" : undefined}
             />
-            {suggestions && (
-              <datalist id={`${id}-suggestions`}>
-                {suggestions.map((option) => (
-                  <option key={option} value={option} />
-                ))}
-              </datalist>
-            )}
-          </>
+          )
         )}
         {isTemplatable && templatePreviewContext && (
           <TemplatePreviewLine

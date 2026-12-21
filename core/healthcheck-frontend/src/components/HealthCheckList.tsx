@@ -31,6 +31,8 @@ import {
   type DataTableFilterState,
   RowActions,
   RowAction,
+  RowActionMenu,
+  type RowActionMenuItem,
   Card,
   StatusGlyph,
 } from "@checkstack/ui";
@@ -408,55 +410,55 @@ const HealthCheckActionButtons: React.FC<HealthCheckActionButtonsProps> = ({
   onResume,
   canManage,
   canOperate,
-}) => (
-  <RowActions>
-    <FollowButton
-      target={healthCheckTarget}
-      resourceKey={config.id}
-      label={config.name}
-      compact
-    />
-    {canOperate &&
-      onPause &&
-      onResume &&
-      (config.paused ? (
-        <RowAction
-          icon={Play}
-          label="Resume"
-          onClick={() => onResume(config.id)}
-          title={isLocked ? "Managed by GitOps" : "Resume health check"}
-          disabled={isLocked}
-        />
-      ) : (
-        <RowAction
-          icon={Pause}
-          label="Pause"
-          onClick={() => onPause(config.id)}
-          title={isLocked ? "Managed by GitOps" : "Pause health check"}
-          disabled={isLocked}
-        />
-      ))}
-    {canManage && (
-      <RowAction
-        icon={Edit}
-        label="Edit configuration"
-        onClick={() => onEdit(config)}
-        title={
-          isLocked
-            ? "View configuration (Managed by GitOps)"
-            : "Edit configuration"
-        }
+}) => {
+  const menuItems: RowActionMenuItem[] = [];
+  if (canOperate && onPause && onResume) {
+    menuItems.push(
+      config.paused
+        ? {
+            label: "Resume checks",
+            icon: Play,
+            disabled: isLocked,
+            onClick: () => onResume(config.id),
+          }
+        : {
+            label: "Pause checks",
+            icon: Pause,
+            disabled: isLocked,
+            onClick: () => onPause(config.id),
+          },
+    );
+  }
+  if (canManage) {
+    menuItems.push({
+      label: "Delete",
+      icon: Trash,
+      tone: "destructive",
+      disabled: isLocked,
+      onClick: () => onDelete(config.id),
+    });
+  }
+  return (
+    <RowActions>
+      <FollowButton
+        target={healthCheckTarget}
+        resourceKey={config.id}
+        label={config.name}
+        compact
       />
-    )}
-    {canManage && (
-      <RowAction
-        icon={Trash}
-        label="Delete configuration"
-        tone="destructive"
-        onClick={() => onDelete(config.id)}
-        disabled={isLocked}
-        title={isLocked ? "Managed by GitOps" : "Delete configuration"}
-      />
-    )}
-  </RowActions>
-);
+      {canManage && (
+        <RowAction
+          icon={Edit}
+          label="Edit configuration"
+          onClick={() => onEdit(config)}
+          title={
+            isLocked
+              ? "View configuration (Managed by GitOps)"
+              : "Edit configuration"
+          }
+        />
+      )}
+      {menuItems.length > 0 && <RowActionMenu items={menuItems} />}
+    </RowActions>
+  );
+};

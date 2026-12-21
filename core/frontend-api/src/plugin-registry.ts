@@ -48,6 +48,8 @@ export interface ResolvedNavEntry {
   order: number;
   /** From `ia.icon`. */
   icon: LucideIconName;
+  /** From `ia.description`: one line for the area's landing card. */
+  description?: Text;
   /** The route's gate. */
   gate: Gate;
 }
@@ -120,6 +122,7 @@ export function resolveAppRoute(route: PluginRoute): AppRoute {
           label: listedIn.label,
           order: listedIn.order ?? 0,
           icon: listedIn.icon,
+          ...(listedIn.description === undefined ? {} : { description: listedIn.description }),
           gate: route.gate,
         }
       : undefined,

@@ -15,6 +15,7 @@ import {
   PopoverTrigger,
 } from "@checkstack/ui";
 import { BreadcrumbsContext } from "./page-context/PageContextProvider";
+import { shouldShowBreadcrumbTrail } from "./page-context/breadcrumbs.logic";
 
 /**
  * The breadcrumb row under the top bar: IA trail (never history), a
@@ -26,6 +27,10 @@ export function ShellBreadcrumbs(): React.ReactElement | null {
   const location = useLocation();
   const origin = readNavigationOrigin(location.state);
   if (crumbs.length === 0 && origin === undefined) return null;
+  // A trail of one crumb is just this page's name, which the page title right
+  // below already says ("Home" over a "Home" heading): no trail, only the
+  // row's actions (the star). `more` crumbs are a real choice, so they stay.
+  const showTrail = shouldShowBreadcrumbTrail({ crumbs });
 
   return (
     <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 pb-3 text-sm">
@@ -41,10 +46,11 @@ export function ShellBreadcrumbs(): React.ReactElement | null {
           Back to {origin.label}
         </Link>
       )}
+      {showTrail && (
       <nav
         aria-label="Breadcrumb"
         data-nav-ok="breadcrumb trail"
-        className="min-w-0"
+        className="min-w-0 flex-1"
         onClickCapture={(event) =>
           markNavigationSourceFromClick({
             source: "breadcrumb",
@@ -52,7 +58,7 @@ export function ShellBreadcrumbs(): React.ReactElement | null {
           })
         }
       >
-        <ol className="flex flex-wrap items-center gap-1 text-muted-foreground">
+        <ol className="flex flex-nowrap items-center gap-1 text-muted-foreground">
           {crumbs.map((crumb, index) => {
             const last = index === crumbs.length - 1;
             return (
@@ -115,7 +121,9 @@ export function ShellBreadcrumbs(): React.ReactElement | null {
           })}
         </ol>
       </nav>
-      <div className="ml-auto flex items-center gap-1">
+      )}
+      {/* Never wraps under the trail on a phone: the trail truncates instead. */}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         <ExtensionSlot slot={BreadcrumbActionsSlot} />
       </div>
     </div>

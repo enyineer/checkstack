@@ -43,6 +43,31 @@ export interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> {
   idPrefix?: string;
   /** `static` (default) for a section or dialog; `sticky` for a long page. */
   saveBar?: "sticky" | "static";
+  /**
+   * The secret fields that really hold a stored value. Only these show the
+   * "stored, leave empty to keep" state; a never-saved secret shows an empty
+   * input. The redacted read cannot tell the two apart, so a caller that
+   * knows (a stored-secret list from its API) passes it; without it no secret
+   * claims to be stored (a blank secret still keeps the stored one on save).
+   */
+  storedSecretFields?: readonly string[];
+}
+
+/**
+ * The secret fields to show as stored: the schema's secrets that the caller
+ * reports as stored. Never the whole schema: a never-saved form must not claim
+ * a secret is stored.
+ */
+export function storedSettingsSecrets({
+  schema,
+  stored,
+}: {
+  schema: z.ZodObject;
+  stored: readonly string[] | undefined;
+}): string[] {
+  if (!stored) return [];
+  const known = new Set(secretFieldNames(schema));
+  return stored.filter((key) => known.has(key));
 }
 
 /** The form definition of a settings schema (sections come from `defineForm`). */
@@ -72,11 +97,12 @@ export function SettingsForm<S extends z.ZodObject>({
   idPrefix,
   saveBar = "static",
   autoSave = false,
+  storedSecretFields,
 }: SettingsFormProps<S>): React.ReactElement {
   const form = useMemo(() => settingsForm(settings.schema), [settings.schema]);
   const secrets = useMemo(
-    () => secretFieldNames(settings.schema),
-    [settings.schema],
+    () => storedSettingsSecrets({ schema: settings.schema, stored: storedSecretFields }),
+    [settings.schema, storedSecretFields],
   );
   const loaded = useMemo(
     () => (value ? { ...settings.default, ...value } : undefined),

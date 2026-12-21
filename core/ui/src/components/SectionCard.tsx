@@ -118,6 +118,15 @@ export const SectionCard: React.FC<SectionCardProps> = ({
     onOpenChange: (open) => onCollapsedChange?.(!open),
   });
   const folded = collapsible && !disclosure.open;
+  const iconNode = icon ? (
+    <span aria-hidden className="shrink-0 text-muted-foreground [&>svg]:size-4">
+      {icon}
+    </span>
+  ) : null;
+  // One anatomy for every section: chevron FIRST (when foldable), then the
+  // optional icon, then the title. The icon lives inside the fold button, so a
+  // foldable section never reads "icon, chevron, title" while its neighbour
+  // reads "chevron, title".
   const titleText = (
     <>
       {collapsible && (
@@ -130,6 +139,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           )}
         />
       )}
+      {collapsible && iconNode}
       {title}
     </>
   );
@@ -158,11 +168,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           )}
         >
           <div className="flex min-w-0 flex-[1_1_auto] items-center gap-2">
-            {icon && (
-              <span aria-hidden className="shrink-0 text-muted-foreground [&>svg]:size-4">
-                {icon}
-              </span>
-            )}
+            {!collapsible && iconNode}
             <Heading
               id={titleId}
               className="shrink-0 text-sm font-semibold leading-5 text-foreground"

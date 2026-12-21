@@ -35,6 +35,7 @@ import {
   FormError,
   cn,
   QueryBoundary,
+  DialogCancel,
 } from "@checkstack/ui";
 
 const TARGETS: { value: AiSkillTarget; label: string }[] = [
@@ -379,14 +380,10 @@ const SkillsContent: React.FC = () => {
                   <FormError>{saveError}</FormError>
                 </div>
                 <DialogFooter>
-                  <Button
-                    type="button"
-                    variant="ghost"
+                  <DialogCancel
                     onClick={closeForm}
                     disabled={saving}
-                  >
-                    Cancel
-                  </Button>
+                  >Cancel</DialogCancel>
                   <Button type="submit" disabled={saving}>
                     {saving
                       ? "Saving..."

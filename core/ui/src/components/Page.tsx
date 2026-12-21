@@ -40,7 +40,8 @@ interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
   /**
    * Optional breadcrumb trail rendered above the title. Opt-in: pages without
    * this prop are unchanged. Provide a `onBreadcrumbNavigate` handler to route
-   * crumb clicks through the SPA router.
+   * crumb clicks through the SPA router. A trail of one crumb (just this
+   * page, repeating the title) renders nothing.
    */
   breadcrumbs?: BreadcrumbItem[];
   /** SPA navigation handler for breadcrumb link clicks. */
@@ -71,7 +72,7 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
       )}
       {...props}
     >
-      {breadcrumbs && breadcrumbs.length > 0 && (
+      {breadcrumbs && breadcrumbs.length > 1 && (
         <Breadcrumb items={breadcrumbs} onNavigate={onBreadcrumbNavigate} />
       )}
       <div className="flex flex-col items-start justify-between gap-3 md:flex-row md:flex-wrap md:items-center">
