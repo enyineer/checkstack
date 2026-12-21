@@ -39,7 +39,7 @@ export const selfHostedEntry: SpeechLibraryEntry = {
       {
         spdx: "MIT",
         scope:
-          "Checkstack client code only; the server software and models you run bring their own licenses",
+          "Only the Checkstack connection code; the server and models you run have their own licenses",
       },
     ],
     installOnRequest: false,
@@ -79,7 +79,7 @@ export const openAiEntry: SpeechLibraryEntry = {
       {
         spdx: "MIT",
         scope:
-          "Checkstack client code only; a hosted service under OpenAI's terms",
+          "Only the Checkstack connection code; the service itself is under OpenAI's terms",
       },
     ],
     installOnRequest: false,

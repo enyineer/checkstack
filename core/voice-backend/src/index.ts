@@ -506,6 +506,10 @@ export default createBackendPlugin({
             const problem = await entryHooks.get(entryId)?.engineProblem?.();
             return problem === undefined ? undefined : resolveText(problem);
           },
+          providerNameOf: ({ providerId }) => {
+            const provider = providers.get(providerId);
+            return provider ? resolveText(provider.displayName) : undefined;
+          },
           testerOf: ({ entryId }) => entryHooks.get(entryId)?.testConnection,
           storage: createLibraryStoragePort({ storage }),
           config,

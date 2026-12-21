@@ -1316,6 +1316,12 @@
                   ],
                   "type": "object"
                 },
+                "onlyWithProviderName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "pods": {
                   "items": {
                     "additionalProperties": false,
@@ -1587,7 +1593,8 @@
                 "downloadBytes",
                 "variants",
                 "voices",
-                "files"
+                "files",
+                "onlyWithProviderName"
               ],
               "type": "object"
             },

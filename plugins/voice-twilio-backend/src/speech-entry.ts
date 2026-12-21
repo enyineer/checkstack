@@ -29,7 +29,7 @@ export const twilioSpeechEntry: SpeechLibraryEntry = {
       {
         spdx: "MIT",
         scope:
-          "Checkstack provider code only; a hosted service under Twilio's terms",
+          "Only the Checkstack connection code; the service itself is under Twilio's terms",
       },
     ],
     installOnRequest: false,

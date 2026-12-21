@@ -265,6 +265,8 @@ export const SpeechLibraryEntryStatusSchema = z.object({
   voices: z.array(SpeechLibraryVoiceSchema).default([]),
   /** The pinned files of the entry, for an upload without internet access (empty for a connection). */
   files: z.array(SpeechLibraryFileSchema).default([]),
+  /** The display name of the call provider `meta.onlyWithProvider` names (null when that provider is not installed). */
+  onlyWithProviderName: z.string().nullable().default(null),
   /** Why the engine program itself is missing on this server (a build without it), if it is. */
   engineProblem: z.string().max(500).optional(),
 });

@@ -89,13 +89,12 @@ const KOKORO_OTHER_VOICES = kokoroPackVoiceIds({
 
 const MISAKI_JS_LICENSE = {
   spdx: "Apache-2.0",
-  scope:
-    "misaki-js text to phoneme conversion (an npm package of Checkstack; no eSpeak, no GPL code)",
+  scope: "Turns English text into sounds (built into Checkstack, no GPL code)",
   url: "https://github.com/CrealikaCom/misaki-js/blob/main/LICENSE",
 } as const;
 const ONNX_RUNTIME_LICENSE = {
   spdx: "MIT",
-  scope: "onnxruntime-web WebAssembly runtime (an npm package of Checkstack)",
+  scope: "Runs the voice model (built into Checkstack)",
   url: "https://github.com/microsoft/onnxruntime/blob/main/LICENSE",
 } as const;
 
@@ -134,7 +133,7 @@ export const kokoroEntry: SpeechLibraryEntry = {
     licenses: [
       {
         spdx: "Apache-2.0",
-        scope: "Kokoro-82M model weights and voices (hexgrad), ONNX export",
+        scope: "The Kokoro voice model and its voices",
         url: KOKORO_LICENSE_URL,
       },
       MISAKI_JS_LICENSE,
@@ -150,7 +149,9 @@ export const kokoroEntry: SpeechLibraryEntry = {
   variants: [
     {
       artifactId: voiceArtifact(KOKORO_ENGLISH_VOICES[0]!),
-      alsoArtifactIds: KOKORO_ENGLISH_VOICES.slice(1).map((id) => voiceArtifact(id)),
+      alsoArtifactIds: KOKORO_ENGLISH_VOICES.slice(1).map((id) =>
+        voiceArtifact(id),
+      ),
       label: "English (US and UK)",
       description:
         "American and British English voices. Nothing else is downloaded, no GPL software involved.",
@@ -238,7 +239,7 @@ export const kittenEntry: SpeechLibraryEntry = {
     licenses: [
       {
         spdx: "Apache-2.0",
-        scope: "Kitten TTS 2 Mini model (int8) and voice pack (KittenML)",
+        scope: "The Kitten TTS voice model and its voices",
         url: KITTEN_LICENSE_URL,
       },
       MISAKI_JS_LICENSE,

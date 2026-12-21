@@ -63,12 +63,12 @@ export const whisperEntry: SpeechLibraryEntry = {
     licenses: [
       {
         spdx: "MIT",
-        scope: "whisper.cpp engine (built into the image)",
+        scope: "The speech recognition engine (built into Checkstack)",
         url: "https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE",
       },
       {
         spdx: "MIT",
-        scope: "Whisper model weights (OpenAI)",
+        scope: "The Whisper speech model (by OpenAI)",
         url: "https://github.com/openai/whisper/blob/main/LICENSE",
       },
     ],

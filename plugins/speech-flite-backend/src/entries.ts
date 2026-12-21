@@ -76,13 +76,13 @@ export const fliteEntry: SpeechLibraryEntry = {
     licenses: [
       {
         spdx: "BSD-4-Clause",
-        scope: "Flite engine and its built-in voices",
+        scope: "The Flite voice engine and its voices",
         url: "https://github.com/festvox/flite/blob/master/COPYING",
       },
       {
         spdx: "LGPL-2.1-or-later",
         scope:
-          "alsa-lib (a separate shared library Flite is linked to; unmodified, downloaded on request)",
+          "A sound library Flite uses (separate, unmodified, downloaded on request)",
         url: "https://github.com/alsa-project/alsa-lib/blob/master/COPYING",
       },
     ],

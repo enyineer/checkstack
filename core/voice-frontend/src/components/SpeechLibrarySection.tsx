@@ -17,6 +17,9 @@ import {
   filterVoicesByLanguage,
   groupVoicesByLanguage,
   languageOptions,
+  formatBytes,
+  formatMegabytes,
+  sizeText,
   languageName,
   LanguageTagSchema,
   variantOffering,
@@ -60,7 +63,6 @@ import {
   type PreviewOutcome,
 } from "./SpeechPreviewButton";
 
-const MB = 1_000_000;
 const AUTOMATIC = "__automatic__";
 const ANY_LANGUAGE = "__any__";
 
@@ -80,11 +82,8 @@ export const KIND_LABEL: Record<
 > = {
   tts: "Text to speech",
   stt: "Speech recognition",
-  both: "Both",
+  both: "Speaks and listens",
 };
-
-const megabytes = (bytes: number) =>
-  `${Math.max(1, Math.round(bytes / MB))} MB`;
 
 /** Whether any server is still installing something (the page polls while true). */
 export function anyInstalling({
@@ -119,7 +118,13 @@ export function groupEntries({
   const entries = filterEntriesByLanguage({
     entries: library.entries,
     language,
-  });
+  })
+    // The recommended voice leads its group.
+    .toSorted(
+      (a, b) =>
+        Number(b.meta.id === library.recommendedVoiceId) -
+        Number(a.meta.id === library.recommendedVoiceId),
+    );
   return [
     {
       id: "tts",
@@ -197,7 +202,7 @@ function Facts({
   const { requirements } = meta;
   const requirementText =
     meta.setup === "install"
-      ? `${requirements.cpuCores} CPU core${requirements.cpuCores === 1 ? "" : "s"}${requirements.recommendedCpuCores !== undefined && requirements.recommendedCpuCores > requirements.cpuCores ? ` (${requirements.recommendedCpuCores} recommended)` : ""}, ${requirements.ramMb} MB RAM on each server that speaks, ${requirements.diskMb} MB disk, ${requirements.gpu === "none" ? "no GPU" : `GPU ${requirements.gpu}`}, ${requirements.arches.join(" and ")}`
+      ? `${requirements.cpuCores} CPU core${requirements.cpuCores === 1 ? "" : "s"}${requirements.recommendedCpuCores !== undefined && requirements.recommendedCpuCores > requirements.cpuCores ? ` (${requirements.recommendedCpuCores} recommended)` : ""}, ${formatMegabytes({ mb: requirements.ramMb })} RAM on each server that ${meta.kind === "stt" ? "listens" : meta.kind === "tts" ? "speaks" : "takes calls"}, ${formatMegabytes({ mb: requirements.diskMb })} disk, ${requirements.gpu === "none" ? "no GPU" : `GPU ${requirements.gpu}`}, ${requirements.arches.join(" and ")}`
       : requirements.gpu === "none"
         ? "None on your servers"
         : `GPU ${requirements.gpu} on the speech server`;
@@ -205,8 +210,6 @@ function Facts({
     <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[8rem_1fr]">
       <dt className="text-muted-foreground">Requirements</dt>
       <dd className="break-words">{requirementText}</dd>
-      <dt className="text-muted-foreground">Latency</dt>
-      <dd className="break-words">{meta.latency}</dd>
       <dt className="text-muted-foreground">Languages</dt>
       <dd className="break-words">
         {languagesSummary({ languages: meta.languages })}
@@ -223,29 +226,73 @@ function Facts({
       <dd className="break-words">{meta.cost}</dd>
       <dt className="text-muted-foreground">Privacy</dt>
       <dd className="break-words">{meta.privacy}</dd>
-      <dt className="text-muted-foreground">Good</dt>
-      <dd className="break-words">{meta.pros.join(" - ")}</dd>
-      <dt className="text-muted-foreground">Limits</dt>
-      <dd className="break-words">{meta.cons.join(" - ")}</dd>
-      <dt className="text-muted-foreground">Licenses</dt>
-      <dd className="break-words">
-        <ul className="space-y-0.5">
-          {meta.licenses.map((license) => (
-            <li key={`${license.spdx}-${license.scope}`}>
-              <span className="font-medium">{license.spdx}</span>:{" "}
-              {license.scope}
-            </li>
-          ))}
-        </ul>
+      <dt className="text-muted-foreground">Strengths</dt>
+      <dd>
+        <BulletList items={meta.pros} />
+      </dd>
+      <dt className="text-muted-foreground">Limitations</dt>
+      <dd>
+        <BulletList items={meta.cons} />
       </dd>
       {entry.downloadBytes > 0 && (
         <>
           <dt className="text-muted-foreground">Download</dt>
-          <dd>{megabytes(entry.downloadBytes)} per server</dd>
+          <dd>{sizeText({ bytes: entry.downloadBytes })} per server</dd>
         </>
       )}
+      <dt className="text-muted-foreground">More</dt>
+      <dd>
+        <details data-testid={`details-${meta.id}`}>
+          <summary className="cursor-pointer font-medium">
+            Speed and licenses
+          </summary>
+          <div className="mt-2 space-y-2">
+            <p>
+              <span className="text-muted-foreground">Speed: </span>
+              {meta.latency}
+            </p>
+            <div>
+              <p className="text-muted-foreground">
+                What this uses, and under which license
+              </p>
+              <ul className="space-y-0.5">
+                {meta.licenses.map((license) => (
+                  <li key={`${license.spdx}-${license.scope}`}>
+                    {license.scope}:{" "}
+                    <span className="font-medium">
+                      {licenseKindText({ spdx: license.spdx })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </details>
+      </dd>
     </dl>
   );
+}
+
+/** A short list: one item per line instead of items joined with dashes. */
+function BulletList({
+  items,
+}: {
+  items: readonly string[];
+}): React.ReactElement {
+  return (
+    <ul className="list-disc space-y-0.5 pl-4">
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** A license in plain words: the SPDX name and what it means for an administrator. */
+export function licenseKindText({ spdx }: { spdx: string }): string {
+  if (needsLicenseAcknowledgement({ licenses: [{ spdx, scope: "" }] }))
+    return `${spdx} (copyleft: read the license notice)`;
+  return `${spdx} (free to use)`;
 }
 
 /** Install button, with the license acknowledgement for a copyleft entry. */
@@ -330,9 +377,15 @@ export function InstallControl({
   );
 }
 
-/** A readable name for a qualified provider id (`voice-twilio.twilio` -> `twilio`). */
-function providerLabelOf({ providerId }: { providerId: string }): string {
-  return providerId.slice(providerId.indexOf(".") + 1);
+/** The provider an entry is tied to, by the name the provider gives itself (never its id). */
+export function providerBadgeText({
+  providerName,
+}: {
+  providerName: string | null;
+}): string {
+  return providerName === null
+    ? "Only with one call provider"
+    : `Only with ${providerName}`;
 }
 
 /** Connection form of a self-hosted server or a cloud entry. */
@@ -523,7 +576,7 @@ export function VariantPicker({
                 className="font-normal leading-normal min-w-0 flex-1 text-sm"
               >
                 <span className="font-medium">{variant.label}</span> (
-                {megabytes(variant.sizeBytes)})
+                {formatBytes({ bytes: variant.sizeBytes }) ?? "size unknown"})
                 {variant.recommended && (
                   <Badge variant="outline" className="ml-2">
                     Recommended for this server
@@ -728,7 +781,7 @@ export function UploadFiles({
                     {file.label}
                   </span>
                   <span className="text-muted-foreground">
-                    {megabytes(file.size)}
+                    {sizeText({ bytes: file.size })}
                   </span>
                   {file.uploaded ? (
                     <Badge>Uploaded</Badge>
@@ -882,24 +935,28 @@ export function EntryCard({
       aria-labelledby={`vc-card-${meta.id}`}
       data-testid={`entry-${meta.id}`}
     >
-      <header className="flex flex-wrap items-center gap-2">
+      <header className="space-y-2">
         <h4
           id={`vc-card-${meta.id}`}
-          className="min-w-[8rem] flex-1 break-words text-base font-semibold"
+          className="text-base font-semibold [overflow-wrap:anywhere]"
         >
           {meta.name}
         </h4>
-        <Badge variant="outline">{KIND_LABEL[meta.kind]}</Badge>
-        <Badge variant="outline">{SETUP_LABEL[meta.setup]}</Badge>
-        {entry.installed && <Badge>{local ? "Installed" : "Configured"}</Badge>}
-        {meta.onlyWithProvider && (
-          <Badge variant="outline">
-            Only with {providerLabelOf({ providerId: meta.onlyWithProvider })}
-          </Badge>
-        )}
-        {isRecommended && (
-          <Badge data-testid={`recommended-${meta.id}`}>Recommended</Badge>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="outline">{KIND_LABEL[meta.kind]}</Badge>
+          <Badge variant="outline">{SETUP_LABEL[meta.setup]}</Badge>
+          {entry.installed && (
+            <Badge>{local ? "Installed" : "Configured"}</Badge>
+          )}
+          {meta.onlyWithProvider && (
+            <Badge variant="outline">
+              {providerBadgeText({ providerName: entry.onlyWithProviderName })}
+            </Badge>
+          )}
+          {isRecommended && (
+            <Badge data-testid={`recommended-${meta.id}`}>Recommended</Badge>
+          )}
+        </div>
       </header>
       <p className="text-sm text-muted-foreground">{meta.summary}</p>
       <Facts entry={entry} />

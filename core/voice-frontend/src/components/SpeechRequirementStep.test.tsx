@@ -59,6 +59,7 @@ const flite = (
   settings: null,
   pods: [],
   downloadBytes: 13_700_000,
+  onlyWithProviderName: null,
   variants: [],
   voices: [],
   files: [],
@@ -85,6 +86,7 @@ const kokoro = (): SpeechLibraryEntryStatus => {
       },
     },
     downloadBytes: 95_000_000,
+    onlyWithProviderName: null,
   };
 };
 

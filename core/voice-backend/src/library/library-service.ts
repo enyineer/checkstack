@@ -330,6 +330,7 @@ export function createSpeechLibraryService({
   reconcilerDeps,
   storage,
   engineProblem = async (_args) => {},
+  providerNameOf = (_args) => {},
   testerOf = (_args) => {},
   config,
   secretValue,
@@ -352,6 +353,8 @@ export function createSpeechLibraryService({
   storage: StoragePort;
   /** Why the engine program of an entry is missing on this server (a build without it), if it is. */
   engineProblem?: (args: { entryId: string }) => Promise<string | undefined>;
+  /** The display name of a call provider (for "Only with Twilio"), if it is installed. */
+  providerNameOf?: (args: { providerId: string }) => string | undefined;
   /** The connection test a plugin registered for an entry, if any. */
   testerOf?: (args: {
     entryId: string;
@@ -653,6 +656,9 @@ export function createSpeechLibraryService({
       licenseAcknowledgedAt: row?.licenseAcknowledgedAt?.toISOString() ?? null,
       licenseAcknowledgedBy: row?.licenseAcknowledgedBy ?? null,
       connection: entry.connection ?? null,
+      onlyWithProviderName: meta.onlyWithProvider
+        ? (providerNameOf({ providerId: meta.onlyWithProvider }) ?? null)
+        : null,
       settings: settingsOf({ row }),
       voices: voicesOf({
         entry,

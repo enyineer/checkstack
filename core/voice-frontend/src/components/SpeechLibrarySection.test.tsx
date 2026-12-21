@@ -10,6 +10,8 @@ import {
   anyInstalling,
   defaultVariantChoice,
   EntryCard,
+  licenseKindText,
+  providerBadgeText,
   groupEntries,
   localeLabel,
   SETUP_LABEL,
@@ -60,6 +62,7 @@ const entry = (
   settings: null,
   pods: [],
   downloadBytes: 13_000_000,
+  onlyWithProviderName: null,
   variants: [],
   voices: [],
   files: [],
@@ -848,7 +851,7 @@ describe("model voices and the preview", () => {
     );
     expect(
       getByText(
-        /2 CPU cores \(4 recommended\), 1200 MB RAM on each server that speaks/,
+        /2 CPU cores \(4 recommended\), 1.2 GB RAM on each server that speaks/,
       ),
     ).toBeTruthy();
   });
@@ -992,6 +995,80 @@ describe("a model with language packs (Kokoro)", () => {
       </MemoryRouter>,
     );
     expect(queryByTestId("variant-offers-kokoro")).toBeNull();
+  });
+});
+
+describe("a readable card", () => {
+  const CARD = entry({
+    meta: meta({
+      id: "twilio",
+      name: "Twilio speech",
+      onlyWithProvider: "voice-twilio.twilio",
+      pros: ["Natural voices", "No server to run"],
+      cons: ["Needs internet access"],
+      licenses: [{ spdx: "MIT", scope: "Only the connection code" }],
+    }),
+    onlyWithProviderName: "Twilio",
+    downloadBytes: 0,
+  });
+  const lib = library([CARD]);
+
+  it("shows the provider by its display name, never by its id", () => {
+    const { getByText, container } = render(
+      <MemoryRouter>
+        <EntryCard entry={CARD} handlers={handlers()} storage={lib.storage} />
+      </MemoryRouter>,
+    );
+    expect(getByText("Only with Twilio")).toBeTruthy();
+    expect(container.textContent).not.toContain("voice-twilio");
+    expect(providerBadgeText({ providerName: null })).toBe(
+      "Only with one call provider",
+    );
+  });
+
+  it("lists strengths and limitations as bullets and keeps licenses behind a disclosure", () => {
+    const { container, getByTestId } = render(
+      <MemoryRouter>
+        <EntryCard entry={CARD} handlers={handlers()} storage={lib.storage} />
+      </MemoryRouter>,
+    );
+    expect(container.textContent).not.toContain(" - ");
+    expect(container.querySelectorAll("li").length).toBeGreaterThanOrEqual(3);
+    const details = getByTestId("details-twilio") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.textContent).toContain("MIT (free to use)");
+    expect(licenseKindText({ spdx: "GPL-3.0-or-later" })).toContain("copyleft");
+  });
+
+  it("an unknown download size is never shown as 1 MB", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <EntryCard
+          entry={{
+            ...CARD,
+            variants: [
+              {
+                id: "a",
+                label: "Small",
+                description: "x",
+                sizeBytes: 0,
+                selected: false,
+                recommended: true,
+                languages: null,
+                requires: [],
+                notice: null,
+                licenseNotice: null,
+              },
+            ],
+            meta: { ...CARD.meta, setup: "install" },
+          }}
+          handlers={handlers()}
+          storage={lib.storage}
+        />
+      </MemoryRouter>,
+    );
+    expect(container.textContent).toContain("Small (size unknown)");
+    expect(container.textContent).not.toContain("1 MB");
   });
 });
 

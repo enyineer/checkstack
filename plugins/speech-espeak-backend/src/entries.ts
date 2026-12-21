@@ -127,17 +127,17 @@ export const espeakEntry: SpeechLibraryEntry = {
     licenses: [
       {
         spdx: "GPL-3.0-or-later",
-        scope: "espeak-ng engine and voice data",
+        scope: "The eSpeak NG voice engine and its language data",
         url: "https://github.com/espeak-ng/espeak-ng/blob/master/COPYING",
       },
       {
         spdx: "GPL-3.0-or-later",
-        scope: "pcaudiolib (audio library of espeak-ng)",
+        scope: "A sound library eSpeak NG uses",
         url: "https://github.com/espeak-ng/pcaudiolib/blob/master/COPYING",
       },
       {
         spdx: "LGPL-2.1-or-later",
-        scope: "alsa-lib (separate shared library)",
+        scope: "A second sound library (separate, unmodified)",
         url: "https://github.com/alsa-project/alsa-lib/blob/master/COPYING",
       },
     ],

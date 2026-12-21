@@ -1,0 +1,35 @@
+import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dir, "..");
+const read = (file: string) => readFileSync(path.join(root, file), "utf8");
+const FILES = [
+  "core/voice-frontend/src/components/SpeechLibrarySection.tsx",
+  "core/voice-frontend/src/components/SpeechRequirementStep.tsx",
+];
+
+describe("speech library display guards", () => {
+  it("never clamps a size up to 1 MB: sizes go through formatBytes/sizeText", () => {
+    for (const file of FILES) {
+      const source = read(file);
+      expect(source).not.toMatch(/Math\.max\(1,[^)]*(\/|MB)/);
+      expect(source).not.toMatch(/\bmegabytes\s*=/);
+      expect(source).not.toMatch(/\$\{[^}]*(ramMb|diskMb)[^}]*\}\s*MB/);
+      expect(source).not.toMatch(/ramMb\s*\/\s*1000/);
+    }
+  });
+
+  it("never shows a provider id: the badge uses the provider's display name", () => {
+    for (const file of FILES) {
+      const source = read(file);
+      expect(source).not.toContain("providerLabelOf");
+      expect(source).not.toMatch(/indexOf\("\."\)/);
+    }
+  });
+
+  it("joins no list with dashes", () => {
+    const source = read(FILES[0]!);
+    expect(source).not.toContain('.join(" - ")');
+  });
+});

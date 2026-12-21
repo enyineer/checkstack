@@ -26,10 +26,10 @@ describe("the natural voices (Kokoro, Kitten TTS)", () => {
       }
       // The grapheme-to-phoneme library and the runtime are listed with their own licenses.
       expect(meta.licenses.map((license) => license.scope).join(" ")).toMatch(
-        /misaki-js/,
+        /Turns English text into sounds/,
       );
       expect(meta.licenses.map((license) => license.scope).join(" ")).toMatch(
-        /onnxruntime-web/,
+        /Runs the voice model/,
       );
     }
   });
