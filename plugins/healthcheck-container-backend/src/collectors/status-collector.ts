@@ -119,13 +119,13 @@ export type ContainerStatusAggregatedResult = InferAggregatedResult<
 export const statusResultContract = defineCollectorResult({
   schema: statusResultSchema,
   assertable: {
-    exists: { label: "Exists", kind: "boolean" },
-    running: { label: "Running", kind: "boolean" },
-    state: { label: "State", kind: "enum", enumLabels: {"running": "Running", "exited": "Exited", "paused": "Paused", "restarting": "Restarting", "created": "Created", "dead": "Dead", "removing": "Removing"} },
-    health: { label: "Health", kind: "enum", enumLabels: {"healthy": "Healthy", "unhealthy": "Unhealthy", "starting": "Starting", "none": "No health check"} },
-    exitCode: { label: "Exit code", kind: "number" },
-    restartCount: { label: "Restart count", kind: "number" },
-    oomKilled: { label: "OOM killed", kind: "boolean" },
+    exists: { label: "Exists", symptom: "does not exist", kind: "boolean" },
+    running: { label: "Running", symptom: "is not running", kind: "boolean" },
+    state: { label: "State", symptom: "is in an unexpected state", kind: "enum", enumLabels: {"running": "Running", "exited": "Exited", "paused": "Paused", "restarting": "Restarting", "created": "Created", "dead": "Dead", "removing": "Removing"} },
+    health: { label: "Health", symptom: "reports an unexpected health status", kind: "enum", enumLabels: {"healthy": "Healthy", "unhealthy": "Unhealthy", "starting": "Starting", "none": "No health check"} },
+    exitCode: { label: "Exit code", symptom: "exited with an unexpected code", kind: "number" },
+    restartCount: { label: "Restart count", symptom: "restarted too often", kind: "number" },
+    oomKilled: { label: "OOM killed", symptom: "was killed for running out of memory", kind: "boolean" },
   },
   defaults: [
     { field: "running", operator: "isTrue" },

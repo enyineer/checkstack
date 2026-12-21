@@ -145,13 +145,13 @@ export type ExpiryAggregatedResult = InferAggregatedResult<
 export const expiryResultContract = defineCollectorResult({
   schema: expiryResultSchema,
   assertable: {
-    registered: { label: "Registered", kind: "boolean" },
-    daysRemaining: { label: "Days remaining", kind: "number", unit: "days" },
-    expiresAt: { label: "Expires at", kind: "string" },
-    registrar: { label: "Registrar", kind: "string" },
-    statuses: { label: "Status codes", kind: "list" },
-    nameservers: { label: "Nameservers", kind: "list" },
-    lookupMs: { label: "Lookup time", kind: "duration", unit: "ms" },
+    registered: { label: "Registered", symptom: "is not registered", kind: "boolean" },
+    daysRemaining: { label: "Days remaining", symptom: "is close to expiring", kind: "number", unit: "days" },
+    expiresAt: { label: "Expires at", symptom: "expires at an unexpected time", kind: "string" },
+    registrar: { label: "Registrar", symptom: "has an unexpected registrar", kind: "string" },
+    statuses: { label: "Status codes", symptom: "has unexpected registry statuses", kind: "list" },
+    nameservers: { label: "Nameservers", symptom: "has unexpected nameservers", kind: "list" },
+    lookupMs: { label: "Lookup time", symptom: "took too long to look up", kind: "duration", unit: "ms" },
   },
   defaults: [
     { field: "registered", operator: "isTrue" },

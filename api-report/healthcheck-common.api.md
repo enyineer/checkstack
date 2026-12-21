@@ -192,7 +192,7 @@ type CollectorDto = z.infer<typeof CollectorDtoSchema>;
 
 ### CollectorDtoSchema
 ```ts
-const CollectorDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; resultSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; aggregatedResultSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; allowMultiple: z.ZodBoolean; result: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ f ...[len=4089 sha1=d5e8eff94628]
+const CollectorDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; resultSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; aggregatedResultSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; allowMultiple: z.ZodBoolean; result: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ f ...[len=4111 sha1=00b81a3f2469]
 ```
 
 ### CollectorEditorHostProvider
@@ -285,6 +285,16 @@ const DEFAULT_RETENTION_CONFIG: { rawRetentionDays: number; hourlyRetentionDays:
 const DEFAULT_STATE_THRESHOLDS: { mode: "consecutive"; degraded: { minFailureCount: number; }; unhealthy: { minFailureCount: number; }; } | { mode: "window"; windowSize: number; degraded: { minFailureCount: number; }; unhealthy: { minFailureCount: number; }; }
 ```
 
+### DefinitionNames
+```ts
+type DefinitionNames = z.infer<typeof DefinitionNamesSchema>;
+```
+
+### DefinitionNamesSchema
+```ts
+const DefinitionNamesSchema: z.ZodObject<{ collectors: z.ZodRecord<z.ZodString, z.ZodObject<{ displayName: z.ZodString; fields: z.ZodRecord<z.ZodString, z.ZodString>; }, z.core.$strip>>; strategies: z.ZodRecord<z.ZodString, z.ZodString>; }, z.core.$strip>
+```
+
 ### DescribeDraftInput
 ```ts
 interface DescribeDraftInput { name: string; strategyLabel: string; intervalSeconds: number; collectors: ReadonlyArray<{ collectorId: string; assertions?: unknown; }>; collectorInfo: (collectorId: string) => { label: string; assertable: ReadonlyArray<AssertableFieldDto>; } | undefined; assignmentDefaults?: AssignmentDefaults; systemNames?: ReadonlyArray<string>; satelliteName?: (id: string) => string | undefined; runVolume?: { runsPerDay: number; breakdown: string; }; }
@@ -375,14 +385,29 @@ const HEALTH_METRIC_LABELS: Record<"runCount" | "successRate" | "latencyAvg" | "
 const HEALTH_PROBLEM_TEXT_MAX: 200
 ```
 
+### HEALTH_RUN_LINK_RESOURCE_TYPE
+```ts
+const HEALTH_RUN_LINK_RESOURCE_TYPE: "healthcheck.run"
+```
+
 ### HEALTH_STATUS_COLUMNS
 ```ts
 const HEALTH_STATUS_COLUMNS: TableColumn[]
 ```
 
+### HEALTH_STORY_LINK_KINDS
+```ts
+const HEALTH_STORY_LINK_KINDS: { readonly check: "check"; readonly run: "run"; }
+```
+
+### HEALTH_STORY_LINK_NAMESPACE
+```ts
+const HEALTH_STORY_LINK_NAMESPACE: "healthcheck"
+```
+
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=102464 sha1=bc61b72b1c18]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=103526 sha1=7e50350c1696]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -487,7 +512,7 @@ const HealthCheckRunResultSchema: z.ZodObject<{ status: z.ZodEnum<{ degraded: "d
 
 ### HealthCheckRunSchema
 ```ts
-const HealthCheckRunSchema: z.ZodObject<{ id: z.ZodString; configurationId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; result: z.ZodRecord<z.ZodString, z.ZodUnknown>; timestamp: z.ZodDate; latencyMs: z.ZodOptional<z.ZodNumber>; environmentId: z.ZodOptional<z.ZodString>; sourceId: z.ZodOptional<z.ZodString>; sourceLabel: z.ZodOptional<z.ZodString>; explanation: z.ZodOptional<z.ZodObject<{ headline: z.ZodOptional<z.ZodString>; items: z.ZodArray<z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; rules: z.ZodArray<z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
+const HealthCheckRunSchema: z.ZodObject<{ id: z.ZodString; configurationId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; result: z.ZodRecord<z.ZodString, z.ZodUnknown>; timestamp: z.ZodDate; latencyMs: z.ZodOptional<z.ZodNumber>; environmentId: z.ZodOptional<z.ZodString>; sourceId: z.ZodOptional<z.ZodString>; sourceLabel: z.ZodOptional<z.ZodString>; explanation: z.ZodOptional<z.ZodObject<{ headline: z.ZodOptional<z.ZodString>; items: z.ZodArray<z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; rules: z.ZodArray<z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; field: z.ZodString; fieldLabel: z.ZodString; symptom: z.ZodOptional<z.ZodString>; actual: z.ZodOptional<z.ZodString>; expected: z.ZodOptional<z.ZodString>; failing: z.ZodBoolean; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### HealthCheckStatus
@@ -807,12 +832,12 @@ type RunExplanationRule = z.infer<typeof RunExplanationRuleSchema>;
 
 ### RunExplanationRuleSchema
 ```ts
-const RunExplanationRuleSchema: z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; }, z.core.$strip>
+const RunExplanationRuleSchema: z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; field: z.ZodString; fieldLabel: z.ZodString; symptom: z.ZodOptional<z.ZodString>; actual: z.ZodOptional<z.ZodString>; expected: z.ZodOptional<z.ZodString>; failing: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### RunExplanationSchema
 ```ts
-const RunExplanationSchema: z.ZodObject<{ headline: z.ZodOptional<z.ZodString>; items: z.ZodArray<z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; rules: z.ZodArray<z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const RunExplanationSchema: z.ZodObject<{ headline: z.ZodOptional<z.ZodString>; items: z.ZodArray<z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; rules: z.ZodArray<z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; field: z.ZodString; fieldLabel: z.ZodString; symptom: z.ZodOptional<z.ZodString>; actual: z.ZodOptional<z.ZodString>; expected: z.ZodOptional<z.ZodString>; failing: z.ZodBoolean; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### RunSliceKey
@@ -956,9 +981,9 @@ interface TlsSessionPeer { protocol: string | undefined; authorized: boolean; su
 type TypedAggregatedBucket<TAggregatedResult> = Omit<AggregatedBucket, "aggregatedResult"> & { aggregatedResult?: TAggregatedResult; };
 ```
 
-### UNKNOWN_CATEGORY_SORT_ORDER
+### UNKNOWN_ITEM_LABEL
 ```ts
-const UNKNOWN_CATEGORY_SORT_ORDER: 50
+const UNKNOWN_ITEM_LABEL: "Unknown check item"
 ```
 
 ### UpdateHealthCheckConfiguration
@@ -1133,7 +1158,7 @@ function describeStatusQuery({ query, }: { query: HealthStatusQuery; }): string
 
 ### describeStrategyCategory
 ```ts
-function describeStrategyCategory({ category, categoryLabel, }: { category?: string; categoryLabel?: Text; }): StrategyCategoryDescription
+function describeStrategyCategory({ category, }: { category: StrategyCategory; }): StrategyCategoryDescription
 ```
 
 ### describeThresholds
@@ -1198,7 +1223,7 @@ const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ re
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=102451 sha1=8e359b531809]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=103513 sha1=b85ce2e5d9af]
 ```
 
 ### healthCheckEditorSectionAnchor
@@ -1309,6 +1334,11 @@ function healthResultSchema<T extends HealthResultShape>(shape: T): z.ZodObject<
 ### healthResultString
 ```ts
 function healthResultString(meta: ChartMeta): HealthResultField<z.ZodString>
+```
+
+### healthRunLinkId
+```ts
+function healthRunLinkId({ configurationId, systemId, runId, }: { configurationId: string; systemId: string; runId: string; }): string
 ```
 
 ### healthStatusAlertType
@@ -1424,6 +1454,11 @@ function outcomeState(outcome: AssertionOutcome): "pass" | "fail" | "skipped" | 
 ### parseAssertionKey
 ```ts
 function parseAssertionKey({ key, }: { key: string; }): AssertionKeyParts | undefined
+```
+
+### parseHealthRunLinkId
+```ts
+function parseHealthRunLinkId({ resourceId, }: { resourceId: string; }): { configId: string; systemId: string; runId: string; } | undefined
 ```
 
 ### pickResultViewerFiller
@@ -1543,7 +1578,7 @@ const tlsCertificateChainViewer: ResultViewerKind<{ subject: string; issuer: str
 
 ### tlsSessionAssertable
 ```ts
-const tlsSessionAssertable: { readonly tlsEstablished: { readonly label: "Encrypted (TLS)"; readonly kind: "boolean"; }; readonly tlsProtocol: { readonly label: "TLS version"; readonly kind: "string"; }; readonly certValid: { readonly label: "Certificate valid"; readonly kind: "boolean"; }; readonly certSelfSigned: { readonly label: "Certificate self-signed"; readonly kind: "boolean"; }; readonly certSubject: { readonly label: "Certificate subject"; readonly kind: "string"; }; readonly certIssuer: { readonly label: "Certificate issuer"; readonly kind: "string"; }; readonly certDaysRemaining: { readonly label: "Certificate days remaining"; readonly kind: "number"; readonly unit: "days"; }; }
+const tlsSessionAssertable: { readonly tlsEstablished: { readonly label: "Encrypted (TLS)"; readonly symptom: "is not encrypted"; readonly kind: "boolean"; }; readonly tlsProtocol: { readonly label: "TLS version"; readonly symptom: "uses an unexpected TLS version"; readonly kind: "string"; }; readonly certValid: { readonly label: "Certificate valid"; readonly symptom: "has an invalid certificate"; readonly kind: "boolean"; }; readonly certSelfSigned: { readonly label: "Certificate self-signed"; readonly symptom: "has a self-signed certificate"; readonly kind: "boolean"; }; readonly certSubject: { readonly label: "Certificate subject"; readonly symptom: "has an unexpected certificate subject"; readonly kind: "string"; }; readonly certIssuer: { readonly label: "Certificate issuer"; readonly symptom: "has an unexpected certificate issuer"; readonly kind: "string"; }; readonly certDaysRemaining: { readonly label: "Certificate days remaining"; readonly symptom: "has a certificate close to expiring"; readonly kind: "number"; readonly unit: "days"; }; }
 ```
 
 ### tlsSessionResultFields

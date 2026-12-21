@@ -37,7 +37,7 @@ interface RegistryDefinition<TConfig> {
   config: Versioned<TConfig>; // schema, version, migrations
   // optional, additive metadata every registry understands:
   docsUrl?: string;
-  category?: string; // open grouping id, never a closed enum (a strategy adds an optional categoryLabel)
+  category?: string; // open grouping id (a health-check strategy instead declares a required StrategyCategory)
   order?: number; // THE ordering name: ascending, ties by label
   deprecated?: { reason: Text; since?: string; replacedBy?: string };
   stability?: "stable" | "beta" | "experimental";

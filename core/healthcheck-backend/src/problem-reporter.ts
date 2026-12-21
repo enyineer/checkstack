@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import type { ProblemKindHandle } from "@checkstack/problems-backend-api";
 import {
   collectorErrorOf,
@@ -16,6 +17,8 @@ import {
 import * as schema from "./schema";
 import { healthCheckConfigurations, systemHealthChecks } from "./schema";
 import { summarizeRunFailure } from "./run-failure-summary";
+import { envelopeCollectorsFor } from "./run-explanation";
+import { buildHealthProblemStory } from "./problem-story";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Health-check problems
@@ -231,6 +234,8 @@ export async function reportHealthCheckProblem({
   latencyMs,
   sourceLabel,
   result,
+  collectorRegistry,
+  runId,
 }: {
   db: SafeDatabase<typeof schema>;
   logger: Logger;
@@ -247,6 +252,10 @@ export async function reportHealthCheckProblem({
   latencyMs?: number;
   sourceLabel?: string;
   result?: Record<string, unknown>;
+  /** Names the check's items for the story (`describeInstance`); without it every item reads "Unknown check item". */
+  collectorRegistry?: Pick<CollectorRegistry, "getCollector">;
+  /** The stored run this report is about, when it stored one (links "Open this run"). */
+  runId?: string;
 }): Promise<void> {
   if (!handle || checkStatus === undefined || checkStatus === "unknown") return;
   try {
@@ -257,6 +266,7 @@ export async function reportHealthCheckProblem({
       .select({
         intervalSeconds: healthCheckConfigurations.intervalSeconds,
         recoverySeconds: systemHealthChecks.recoverySeconds,
+        collectors: healthCheckConfigurations.collectors,
       })
       .from(systemHealthChecks)
       .innerJoin(
@@ -281,6 +291,24 @@ export async function reportHealthCheckProblem({
       sourceLabel,
       result,
     });
+    // The story is only for a bad condition; a clear keeps the last one.
+    const story =
+      plan === "bad"
+        ? buildHealthProblemStory({
+            checkName,
+            configurationId: key.configurationId,
+            systemId: key.systemId,
+            ...(runId ? { runId } : {}),
+            run: result,
+            collectors: collectorRegistry
+              ? await envelopeCollectorsFor({
+                  entries: assignment?.collectors ?? [],
+                  result,
+                  collectorRegistry,
+                })
+              : [],
+          })
+        : undefined;
     await handle.report({
       key,
       condition: plan === "bad" ? "bad" : "clear",
@@ -289,6 +317,7 @@ export async function reportHealthCheckProblem({
       title: `${checkName} failing on ${environmentName ? `${systemName} (${environmentName})` : systemName}`,
       ...(evidence.failure ? { summary: evidence.failure } : {}),
       evidence,
+      ...(story ? { story } : {}),
       observedAt: runAt,
       ...(healthProblemAlreadyOngoing({ previous: previousCheckStatus, next: checkStatus })
         ? { alreadyOngoing: true }

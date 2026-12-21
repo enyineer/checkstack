@@ -127,8 +127,8 @@ function buildDeps({
     resultContract: defineCollectorResult({
       schema: resultSchema,
       assertable: {
-        statusCode: { label: "Status code", kind: "number" },
-        body: { label: "Response body", kind: "string" },
+        statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" },
+        body: { label: "Response body", symptom: "had an unexpected value", kind: "string" },
       },
     }),
     execute: mock(execute),

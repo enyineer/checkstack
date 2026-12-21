@@ -17,6 +17,7 @@ describe("StrategyRegistry", () => {
   const mockStrategy1: HealthCheckStrategy = {
     id: "test-strategy-1",
     label: "Test Strategy 1",
+    category: "other",
     description: "A test strategy",
     config: new Versioned({
       version: 1,
@@ -49,6 +50,7 @@ describe("StrategyRegistry", () => {
   const mockStrategy2: HealthCheckStrategy = {
     id: "test-strategy-2",
     label: "Test Strategy 2",
+    category: "other",
     description: "Another test strategy",
     config: new Versioned({
       version: 1,
@@ -94,6 +96,7 @@ describe("StrategyRegistry", () => {
       const conflictingStrategy: HealthCheckStrategy = {
         id: "conflicting-strategy",
         label: "Conflicting",
+        category: "other",
         description: "Has a field that is both secret and templatable",
         config: new Versioned({
           version: 1,

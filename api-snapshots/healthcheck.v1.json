@@ -3457,6 +3457,10 @@
                       "label": {
                         "type": "string"
                       },
+                      "symptom": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
                       "unit": {
                         "type": "string"
                       }
@@ -3464,6 +3468,7 @@
                     "required": [
                       "field",
                       "label",
+                      "symptom",
                       "kind"
                     ],
                     "type": "object"
@@ -5125,6 +5130,79 @@
         "type": "object"
       }
     },
+    "getDefinitionNames": {
+      "input": {
+        "properties": {
+          "collectorIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "strategyIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "collectors": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "displayName": {
+                  "type": "string"
+                },
+                "fields": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "displayName",
+                "fields"
+              ],
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "strategies": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "collectors",
+          "strategies"
+        ],
+        "type": "object"
+      }
+    },
     "getDetailedAggregatedHistory": {
       "input": {
         "properties": {
@@ -5373,8 +5451,23 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "actual": {
+                            "type": "string"
+                          },
                           "deciding": {
                             "type": "boolean"
+                          },
+                          "expected": {
+                            "type": "string"
+                          },
+                          "failing": {
+                            "type": "boolean"
+                          },
+                          "field": {
+                            "type": "string"
+                          },
+                          "fieldLabel": {
+                            "type": "string"
                           },
                           "itemId": {
                             "type": "string"
@@ -5400,6 +5493,9 @@
                             ],
                             "type": "string"
                           },
+                          "symptom": {
+                            "type": "string"
+                          },
                           "text": {
                             "type": "string"
                           }
@@ -5412,7 +5508,10 @@
                           "state",
                           "deciding",
                           "rule",
-                          "text"
+                          "text",
+                          "field",
+                          "fieldLabel",
+                          "failing"
                         ],
                         "type": "object"
                       },
@@ -5832,8 +5931,23 @@
                     "items": {
                       "additionalProperties": false,
                       "properties": {
+                        "actual": {
+                          "type": "string"
+                        },
                         "deciding": {
                           "type": "boolean"
+                        },
+                        "expected": {
+                          "type": "string"
+                        },
+                        "failing": {
+                          "type": "boolean"
+                        },
+                        "field": {
+                          "type": "string"
+                        },
+                        "fieldLabel": {
+                          "type": "string"
                         },
                         "itemId": {
                           "type": "string"
@@ -5859,6 +5973,9 @@
                           ],
                           "type": "string"
                         },
+                        "symptom": {
+                          "type": "string"
+                        },
                         "text": {
                           "type": "string"
                         }
@@ -5871,7 +5988,10 @@
                         "state",
                         "deciding",
                         "rule",
-                        "text"
+                        "text",
+                        "field",
+                        "fieldLabel",
+                        "failing"
                       ],
                       "type": "object"
                     },
@@ -8955,6 +9075,10 @@
                 "sectionId": {
                   "type": "string"
                 },
+                "symptom": {
+                  "minLength": 1,
+                  "type": "string"
+                },
                 "unit": {
                   "type": "string"
                 }
@@ -8962,6 +9086,7 @@
               "required": [
                 "field",
                 "label",
+                "symptom",
                 "kind"
               ],
               "type": "object"

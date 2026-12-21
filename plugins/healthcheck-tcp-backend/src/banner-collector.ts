@@ -120,9 +120,9 @@ export type BannerAggregatedResult = InferAggregatedResult<
 export const bannerResultContract = defineCollectorResult({
   schema: bannerResultSchema,
   assertable: {
-    banner: { label: "Banner", kind: "string" },
-    hasBanner: { label: "Has banner", kind: "boolean" },
-    readTimeMs: { label: "Read time", kind: "duration", unit: "ms" },
+    banner: { label: "Banner", symptom: "sent an unexpected banner", kind: "string" },
+    hasBanner: { label: "Has banner", symptom: "sent no banner", kind: "boolean" },
+    readTimeMs: { label: "Read time", symptom: "took too long to read", kind: "duration", unit: "ms" },
   },
 });
 

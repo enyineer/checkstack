@@ -339,12 +339,12 @@ function isExecuteConfigV1(
 export const executeResultContract = defineCollectorResult({
   schema: executeResultSchema,
   assertable: {
-    exitCode: { label: "Exit code", kind: "number" },
-    stdout: { label: "Standard output", kind: "string" },
-    stderr: { label: "Standard error", kind: "string" },
-    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
-    success: { label: "Success", kind: "boolean" },
-    timedOut: { label: "Timed out", kind: "boolean" },
+    exitCode: { label: "Exit code", symptom: "exited with a failure code", kind: "number" },
+    stdout: { label: "Standard output", symptom: "printed unexpected output", kind: "string" },
+    stderr: { label: "Standard error", symptom: "printed errors", kind: "string" },
+    executionTimeMs: { label: "Execution time", symptom: "ran too long", kind: "duration", unit: "ms" },
+    success: { label: "Success", symptom: "reported a failure", kind: "boolean" },
+    timedOut: { label: "Timed out", symptom: "ran into its time limit", kind: "boolean" },
   },
   defaults: [
     { field: "exitCode", operator: "equals", value: 0, expectedType: "number" },

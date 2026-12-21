@@ -74,7 +74,7 @@ function build({ storedRow }: { storedRow?: Record<string, unknown> } = {}) {
     result: new Versioned({ version: 1, schema: resultSchema }),
     resultContract: defineCollectorResult({
       schema: resultSchema,
-      assertable: { statusCode: { label: "Status code", kind: "number" } },
+      assertable: { statusCode: { label: "Status code", symptom: "had an unexpected value", kind: "number" } },
     }),
     execute: mock(async () => ({ result: { statusCode: 200 } })),
     mergeResult: mock(() => ({})),

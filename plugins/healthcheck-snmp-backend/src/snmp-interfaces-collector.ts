@@ -182,16 +182,16 @@ export type SnmpInterfacesAggregatedResult = InferAggregatedResult<
 export const snmpInterfacesResultContract = defineCollectorResult({
   schema: interfacesResultSchema,
   assertable: {
-    interfaceCount: { label: "Interfaces", kind: "number" },
-    upCount: { label: "Interfaces up", kind: "number" },
-    downCount: { label: "Interfaces down", kind: "number" },
-    totalInBitsPerSecond: { label: "Inbound traffic", kind: "number", unit: "bit/s" },
-    totalOutBitsPerSecond: { label: "Outbound traffic", kind: "number", unit: "bit/s" },
-    busiestInBitsPerSecond: { label: "Busiest inbound interface", kind: "number", unit: "bit/s" },
-    busiestOutBitsPerSecond: { label: "Busiest outbound interface", kind: "number", unit: "bit/s" },
-    errorsPerSecond: { label: "Interface errors per second", kind: "number" },
-    interfaceDetails: { label: "Interface details", kind: "json" },
-    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+    interfaceCount: { label: "Interfaces", symptom: "has an unexpected number of interfaces", kind: "number" },
+    upCount: { label: "Interfaces up", symptom: "has too few interfaces up", kind: "number" },
+    downCount: { label: "Interfaces down", symptom: "has interfaces down", kind: "number" },
+    totalInBitsPerSecond: { label: "Inbound traffic", symptom: "has unexpected inbound traffic", kind: "number", unit: "bit/s" },
+    totalOutBitsPerSecond: { label: "Outbound traffic", symptom: "has unexpected outbound traffic", kind: "number", unit: "bit/s" },
+    busiestInBitsPerSecond: { label: "Busiest inbound interface", symptom: "has an overloaded inbound interface", kind: "number", unit: "bit/s" },
+    busiestOutBitsPerSecond: { label: "Busiest outbound interface", symptom: "has an overloaded outbound interface", kind: "number", unit: "bit/s" },
+    errorsPerSecond: { label: "Interface errors per second", symptom: "has interface errors", kind: "number" },
+    interfaceDetails: { label: "Interface details", symptom: "has unexpected interface details", kind: "json" },
+    responseTimeMs: { label: "Response time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
   },
 });
 

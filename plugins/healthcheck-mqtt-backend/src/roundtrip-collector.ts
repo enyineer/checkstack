@@ -120,9 +120,9 @@ export type RoundTripAggregatedResult = InferAggregatedResult<typeof roundTripAg
 export const roundTripResultContract = defineCollectorResult({
   schema: roundTripResultSchema,
   assertable: {
-    delivered: { label: "Delivered", kind: "boolean" },
-    subscribed: { label: "Subscription granted", kind: "boolean" },
-    roundTripMs: { label: "Round-trip time", kind: "duration", unit: "ms" },
+    delivered: { label: "Delivered", symptom: "was not delivered", kind: "boolean" },
+    subscribed: { label: "Subscription granted", symptom: "was not granted a subscription", kind: "boolean" },
+    roundTripMs: { label: "Round-trip time", symptom: "had a slow round trip", kind: "duration", unit: "ms" },
   },
   defaults: [{ field: "delivered", operator: "isTrue" }],
 });

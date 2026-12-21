@@ -5,8 +5,8 @@ import { runToResultEnvelope } from "./run-envelope";
 
 const occurrenceContract: CollectorResultContractDto = {
   assertable: [
-    { field: "occurrenceCount", label: "Occurrences", kind: "number" },
-    { field: "minutesSinceLastSeen", label: "Time since last seen", kind: "duration", unit: "min" },
+    { field: "occurrenceCount", label: "Occurrences", symptom: "had an unexpected value", kind: "number" },
+    { field: "minutesSinceLastSeen", label: "Time since last seen", symptom: "had an unexpected value", kind: "duration", unit: "min" },
   ],
   defaults: [],
 };
@@ -96,11 +96,12 @@ describe("explainRun", () => {
     );
   });
 
-  it("falls back to the field key only when no contract labels it", () => {
+  it("falls back to the field key only when no contract labels it, and never names an item by its collector id", () => {
     const explanation = explainRun({ run: playerRun });
     expect(explanation.headline).toBe(
-      "logstream.pattern-occurrence #1: occurrenceCount 1, expected less than 1",
+      "Unknown check item #1: occurrenceCount 1, expected less than 1",
     );
+    for (const item of explanation.items) expect(item.label).not.toContain("logstream.");
   });
 
   it("says which item could not complete on a transport failure", () => {
@@ -171,7 +172,7 @@ describe("explainRun", () => {
           entryId: "a",
           label: "HTTP request",
           contract: {
-            assertable: [{ field: "statusCode", label: "Status code", kind: "number" }],
+            assertable: [{ field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" }],
             defaults: [],
           },
         },

@@ -128,12 +128,12 @@ export type RetainedAggregatedResult = InferAggregatedResult<typeof retainedAggr
 export const retainedResultContract = defineCollectorResult({
   schema: retainedResultSchema,
   assertable: {
-    received: { label: "Message received", kind: "boolean" },
-    subscribed: { label: "Subscription granted", kind: "boolean" },
-    retained: { label: "Retained message", kind: "boolean" },
-    payload: { label: "Payload", kind: "string" },
-    value: { label: "Value", kind: "number" },
-    waitedMs: { label: "Time to message", kind: "duration", unit: "ms" },
+    received: { label: "Message received", symptom: "received no message", kind: "boolean" },
+    subscribed: { label: "Subscription granted", symptom: "was not granted a subscription", kind: "boolean" },
+    retained: { label: "Retained message", symptom: "has no retained message", kind: "boolean" },
+    payload: { label: "Payload", symptom: "received an unexpected payload", kind: "string" },
+    value: { label: "Value", symptom: "had an unexpected value", kind: "number" },
+    waitedMs: { label: "Time to message", symptom: "waited too long for a message", kind: "duration", unit: "ms" },
   },
   defaults: [{ field: "received", operator: "isTrue" }],
 });

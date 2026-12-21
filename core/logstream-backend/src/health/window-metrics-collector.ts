@@ -243,16 +243,16 @@ function resolveWindowSeconds({
 export const windowMetricsResultContract = defineCollectorResult({
   schema: windowMetricsResultSchema,
   assertable: {
-    totalCount: { label: "Total lines", kind: "number" },
-    fatalCount: { label: "Fatal lines", kind: "number" },
-    errorCount: { label: "Error lines", kind: "number" },
-    warnCount: { label: "Warning lines", kind: "number" },
-    infoCount: { label: "Info lines", kind: "number" },
-    debugCount: { label: "Debug lines", kind: "number" },
-    errorRatePerMinute: { label: "Error rate", kind: "number", unit: "/min" },
-    secondsSinceLastLog: { label: "Time since last log line", kind: "duration", unit: "s" },
-    newPatternCount: { label: "New patterns", kind: "number" },
-    distinctPatternCount: { label: "Distinct patterns", kind: "number" },
+    totalCount: { label: "Total lines", symptom: "had an unexpected number of log lines", kind: "number" },
+    fatalCount: { label: "Fatal lines", symptom: "logged fatal errors", kind: "number" },
+    errorCount: { label: "Error lines", symptom: "logged errors", kind: "number" },
+    warnCount: { label: "Warning lines", symptom: "logged warnings", kind: "number" },
+    infoCount: { label: "Info lines", symptom: "had an unexpected number of info lines", kind: "number" },
+    debugCount: { label: "Debug lines", symptom: "had an unexpected number of debug lines", kind: "number" },
+    errorRatePerMinute: { label: "Error rate", symptom: "had a high error rate", kind: "number", unit: "/min" },
+    secondsSinceLastLog: { label: "Time since last log line", symptom: "stopped receiving log lines", kind: "duration", unit: "s" },
+    newPatternCount: { label: "New patterns", symptom: "logged new message patterns", kind: "number" },
+    distinctPatternCount: { label: "Distinct patterns", symptom: "had an unexpected number of message patterns", kind: "number" },
   },
 });
 

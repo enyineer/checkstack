@@ -99,11 +99,11 @@ export type ConnectionAggregatedResult = InferAggregatedResult<typeof connection
 export const connectionResultContract = defineCollectorResult({
   schema: connectionResultSchema,
   assertable: {
-    connected: { label: "Upgraded", kind: "boolean" },
-    upgradeStatus: { label: "Handshake HTTP status", kind: "number" },
-    subprotocol: { label: "Subprotocol", kind: "string" },
-    viaProxy: { label: "Through proxy", kind: "boolean" },
-    connectMs: { label: "Connect time", kind: "duration", unit: "ms" },
+    connected: { label: "Upgraded", symptom: "could not upgrade to a WebSocket", kind: "boolean" },
+    upgradeStatus: { label: "Handshake HTTP status", symptom: "got an unexpected handshake status", kind: "number" },
+    subprotocol: { label: "Subprotocol", symptom: "negotiated an unexpected subprotocol", kind: "string" },
+    viaProxy: { label: "Through proxy", symptom: "went through an unexpected proxy", kind: "boolean" },
+    connectMs: { label: "Connect time", symptom: "took too long to connect", kind: "duration", unit: "ms" },
     ...tlsSessionAssertable,
   },
   defaults: [{ field: "connected", operator: "isTrue" }],

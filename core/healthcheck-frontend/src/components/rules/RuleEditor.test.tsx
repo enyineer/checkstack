@@ -9,8 +9,8 @@ import { RuleEditor, type AssertionItemInput } from "./RuleEditor";
  * severity chip only for Degraded, and the validation timing.
  */
 const assertable: AssertableFieldDto[] = [
-  { field: "statusCode", label: "Status code", kind: "number" },
-  { field: "body", label: "Response body", kind: "json" },
+  { field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" },
+  { field: "body", label: "Response body", symptom: "had an unexpected value", kind: "json" },
 ];
 const noop = () => {};
 const render = (props: Partial<Parameters<typeof RuleEditor>[0]> & { value: AssertionItemInput[] }) =>

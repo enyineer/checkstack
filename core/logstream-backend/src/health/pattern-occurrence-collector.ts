@@ -188,11 +188,11 @@ export type PatternOccurrenceAggregatedResult = InferAggregatedResult<
 export const patternOccurrenceResultContract = defineCollectorResult({
   schema: patternOccurrenceResultSchema,
   assertable: {
-    occurrenceCount: { label: "Occurrences", kind: "number" },
-    minutesSinceLastSeen: { label: "Time since last seen", kind: "duration", unit: "min" },
-    pattern: { label: "Pattern", kind: "string" },
-    lastMatchedLine: { label: "Latest matching line", kind: "string" },
-    lastMatchedAt: { label: "Last matched at", kind: "string" },
+    occurrenceCount: { label: "Occurrences", symptom: "occurred an unexpected number of times", kind: "number" },
+    minutesSinceLastSeen: { label: "Time since last seen", symptom: "has not been seen recently", kind: "duration", unit: "min" },
+    pattern: { label: "Pattern", symptom: "had an unexpected pattern", kind: "string" },
+    lastMatchedLine: { label: "Latest matching line", symptom: "matched an unexpected line", kind: "string" },
+    lastMatchedAt: { label: "Last matched at", symptom: "matched at an unexpected time", kind: "string" },
   },
 });
 

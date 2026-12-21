@@ -507,16 +507,16 @@ A collector declares the fields a rule may read EXPLICITLY, in its result
 contract (`resultContract`, built with `defineCollectorResult` from
 `@checkstack/common`). A result field that is not declared is not a rule
 target. Each entry names a top-level result field, a sentence-case label, a
-kind (`number`, `duration`, `bytes`, `percent`, `string`, `enum`, `boolean`,
+`symptom` (see below), a kind (`number`, `duration`, `bytes`, `percent`, `string`, `enum`, `boolean`,
 `json`, `list`) and an optional unit:
 
 ```ts
 export const requestResultContract = defineCollectorResult({
   schema: requestResultSchema,
   assertable: {
-    statusCode: { label: "Status code", kind: "number" },
-    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
-    body: { label: "Response body", kind: "json" },
+    statusCode: { label: "Status code", symptom: "returned an unexpected status code", kind: "number" },
+    responseTimeMs: { label: "Response time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
+    body: { label: "Response body", symptom: "returned an unexpected body", kind: "json" },
   },
   defaults: [{ field: "statusCode", operator: "lessThan", value: 400, expectedType: "number" }],
 });
@@ -528,6 +528,63 @@ that is not declared assertable does not compile. Where a rule's field is
 known statically (tests, seeded checks), author it with `contract.rule({ ... })`
 so an undeclared field is a compile error too; `AssertableFieldOf<typeof contract>`
 is the union of the declared fields.
+
+### The `symptom` phrase (required)
+
+Every assertable field declares a `symptom`: a short predicate, lower-case with
+no trailing period, that finishes the sentence "item ...". When an
+assertion on the field fails, the problem story reads it back: "4 of 5 items in
+Centrifugo stopped receiving samples". Omitting it does not compile, and
+`scripts/collector-result-contracts.test.ts` fails when a phrase is empty, ends
+with a period, starts upper-case or only repeats the label.
+
+```ts
+secondsSinceLastSample: {
+  label: "Time since last sample",
+  symptom: "stopped receiving samples",
+  kind: "duration",
+  unit: "s",
+},
+```
+
+## The health-check problem story
+
+When a check goes unhealthy, `core/healthcheck-backend` builds a `ProblemStory`
+from the run (`buildHealthProblemStory` in `problem-story.ts`, driven by
+`explainRun`) and hands it to the problems platform with the report:
+
+- **Headline**: names the check and what broke ("4 of 5 items in Centrifugo &
+  scrape targets stopped receiving samples", or "Website is down: connection
+  refused").
+- **Groups**: one per failing rule (collector plus rule key), whose title is the
+  rule's `symptom`. Items that break the same rule share a group; a different
+  rule on the same items makes a second group.
+- **Items**: one per collector entry. The label is the entry's own name
+  (`describeInstance`, for example `up{job="centrifugo"}`), the context is the
+  collector's display name. Entries that pass the same rule appear as `ok`.
+- **Facts**: the failing field's human label, its current value with unit, and
+  what was expected.
+- **Links**: the check (subject and "Open check") and the stored run. The
+  `healthcheck` link namespace is resolved by `core/healthcheck-frontend`.
+
+Ids are stable across runs (collector entry id, plus a hash of the rule key for
+groups), so the platform can show what changed since the problem opened.
+
+## Display names for collectors, check types and result fields
+
+`core/healthcheck-frontend` owns three display-name namespaces. Render ids with
+`<DefinitionName namespace="..." id="..." />` and never as text:
+
+| Namespace | Id | Shows |
+| --- | --- | --- |
+| `collector` | qualified collector id | the collector's display name ("Metric window") |
+| `healthCheckStrategy` | qualified strategy id | the check type's display name ("HTTP") |
+| `resultField` | `<collectorId>::<field>` (`resultFieldId`) | the field's label ("Time since last sample") |
+
+All three read the open `getDefinitionNames` procedure (names only, never
+configuration). `core/healthcheck-frontend/src/no-raw-ids.guard.test.ts` fails
+when the frontend derives a label from a collector id or falls back to a raw
+id as a name.
 
 At run time, one validator (`validateAssertionSet`, wrapped by
 `validateCollectorAssertions` in healthcheck-backend) checks every rule against

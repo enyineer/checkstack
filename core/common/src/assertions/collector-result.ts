@@ -54,6 +54,14 @@ export type AssertableKindFor<V> = [NonNullable<V>] extends [number]
 export interface AssertableField<K extends AssertableKind = AssertableKind> {
   /** Sentence-case label, e.g. "Response time". */
   label: string;
+  /**
+   * REQUIRED. The short failure phrase for a rule on this field, said as a
+   * predicate that follows the item's name in a problem story: "stopped
+   * receiving samples", "returned an unexpected status code". Lower-case, no
+   * trailing period, never the bare label. A field a rule can target but that
+   * has no phrase does not compile.
+   */
+  symptom: string;
   kind: K;
   /** Display unit, e.g. "ms", "bytes", "%". */
   unit?: string;
@@ -66,6 +74,7 @@ export interface AssertableField<K extends AssertableKind = AssertableKind> {
 export const AssertableFieldDtoSchema = z.object({
   field: z.string(),
   label: z.string(),
+  symptom: z.string().min(1),
   kind: AssertableKindSchema,
   unit: z.string().optional(),
   description: z.string().optional(),
@@ -236,6 +245,7 @@ export function defineCollectorResult<
             {
               field,
               label: value.label,
+              symptom: value.symptom,
               kind: value.kind,
               ...(value.unit ? { unit: value.unit } : {}),
               ...(value.description ? { description: value.description } : {}),

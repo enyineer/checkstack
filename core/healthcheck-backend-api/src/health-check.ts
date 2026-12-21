@@ -17,6 +17,7 @@ import type {
   AggregatedResultShape,
   InferAggregatedResult,
 } from "./aggregated-result";
+import type { StrategyCategory } from "@checkstack/healthcheck-common";
 import type { BaseStrategyConfig } from "./base-strategy-config";
 import type { CollectorRegistry } from "./collector-registry";
 import type { HealthCheckExecution, PushRunRecorder } from "./push-execution";
@@ -173,17 +174,11 @@ export interface HealthCheckStrategy<
   TAggregatedFields extends AggregatedResultShape = AggregatedResultShape,
 > extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> {
   /**
-   * Open grouping id for the strategy picker (`"networking"`, `"database"`, a
-   * plugin's own `"mainframe"`). Never a closed enum: the well-known ids carry
-   * a label and order owned by the health-check plugin; an unknown id is
-   * grouped under a label derived from the id unless {@link categoryLabel} names it.
+   * REQUIRED grouping id for the strategy picker. One of the platform's
+   * {@link StrategyCategory} ids; the platform owns each label, so a category is
+   * never shown from its id.
    */
-  category?: string;
-  /**
-   * The label of {@link category} when it is not one of the well-known ids.
-   * Ignored for a well-known category (the platform's label wins).
-   */
-  categoryLabel?: Text;
+  category: StrategyCategory;
   /**
    * Optional operator setup guide, in Markdown. Rendered as a collapsible
    * "Setup guide" callout above the strategy config fields in the health-check
@@ -443,13 +438,13 @@ export abstract class HealthCheckStrategyBase<
 > implements HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields> {
   abstract id: string;
   abstract label: Text;
+  /** REQUIRED: the strategy picker group (see {@link HealthCheckStrategy.category}). */
+  abstract category: StrategyCategory;
   // `declare`: typed for subclasses, never emitted, so the base defines no own
   // `undefined` properties that would shadow nothing but still show up on the
   // instance.
   declare description?: Text;
   declare icon?: PluginIcon;
-  declare category?: string;
-  declare categoryLabel?: Text;
   declare setupInstructions?: Text;
   declare templates?: ReadonlyArray<StrategyTemplate>;
   declare createObservationClient?: (

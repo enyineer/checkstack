@@ -17,17 +17,17 @@ import {
 } from "./rule-fields.logic";
 import type { RuleInput } from "./rule-tree.logic";
 
-const status: AssertableFieldDto = { field: "statusCode", label: "Status code", kind: "number" };
-const latency: AssertableFieldDto = { field: "responseTimeMs", label: "Response time", kind: "duration", unit: "ms" };
-const body: AssertableFieldDto = { field: "body", label: "Response body", kind: "json" };
-const tags: AssertableFieldDto = { field: "tags", label: "Tags", kind: "list" };
+const status: AssertableFieldDto = { field: "statusCode", label: "Status code", symptom: "had an unexpected value", kind: "number" };
+const latency: AssertableFieldDto = { field: "responseTimeMs", label: "Response time", symptom: "had an unexpected value", kind: "duration", unit: "ms" };
+const body: AssertableFieldDto = { field: "body", label: "Response body", symptom: "had an unexpected value", kind: "json" };
+const tags: AssertableFieldDto = { field: "tags", label: "Tags", symptom: "had an unexpected value", kind: "list" };
 const grpc: AssertableFieldDto = {
   field: "status",
-  label: "Status",
+  label: "Status", symptom: "had an unexpected value",
   kind: "enum",
   enumLabels: { SERVING: "Serving", NOT_SERVING: "Not serving" },
 };
-const ok: AssertableFieldDto = { field: "ok", label: "OK", kind: "boolean" };
+const ok: AssertableFieldDto = { field: "ok", label: "OK", symptom: "had an unexpected value", kind: "boolean" };
 const assertable = [status, latency, body, tags, grpc, ok];
 
 describe("operators and value inputs", () => {

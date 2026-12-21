@@ -141,10 +141,10 @@ export type CommandAggregatedResult = InferAggregatedResult<
 export const commandResultContract = defineCollectorResult({
   schema: commandResultSchema,
   assertable: {
-    exitCode: { label: "Exit code", kind: "number" },
-    stdout: { label: "Standard output", kind: "string" },
-    stderr: { label: "Standard error", kind: "string" },
-    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+    exitCode: { label: "Exit code", symptom: "exited with a failure code", kind: "number" },
+    stdout: { label: "Standard output", symptom: "printed unexpected output", kind: "string" },
+    stderr: { label: "Standard error", symptom: "printed errors", kind: "string" },
+    executionTimeMs: { label: "Execution time", symptom: "ran too long", kind: "duration", unit: "ms" },
   },
   defaults: [
     { field: "exitCode", operator: "equals", value: 0, expectedType: "number" },

@@ -14,6 +14,7 @@ import { notificationDefaultsSettings } from "./notification-defaults-settings";
 import {
   HealthCheckStrategyDtoSchema,
   CollectorDtoSchema,
+  DefinitionNamesSchema,
   HealthCheckConfigurationSchema,
   CreateHealthCheckConfigurationSchema,
   UpdateHealthCheckConfigurationSchema,
@@ -281,6 +282,39 @@ export const healthCheckContract = {
   })
     .input(z.object({ strategyId: ResourceIdSchema }))
     .output(z.array(CollectorDtoSchema)),
+
+  /**
+   * The names of health-check definitions by id, for every screen that has to
+   * show a collector, a check type or a result field it only knows by id (a
+   * problem, a run, a notification). Names are display text, not config: no
+   * management right is needed, so a viewer of a problem can read them.
+   */
+  getDefinitionNames: proc({
+    docs: {
+      summary: "Look up the display names of collectors, check types and result fields by id",
+      description:
+        "Display names only (never config or schema). An id that is not installed is simply absent from the answer.",
+      idempotent: true,
+    },
+    ai: {
+      exclude:
+        "Display-name lookup for the UI. Agents already get names from healthcheck.listCapabilities and the run explanation.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [],
+    accessNote: {
+      summary:
+        "Open to any signed-in user: it returns display names of installed definitions only, never a check's configuration.",
+    },
+  })
+    .input(
+      z.object({
+        collectorIds: z.array(ResourceIdSchema).max(200).default([]),
+        strategyIds: z.array(ResourceIdSchema).max(200).default([]),
+      }),
+    )
+    .output(DefinitionNamesSchema),
 
   /**
    * Run a collector script (inline-script TS or the shell `script`

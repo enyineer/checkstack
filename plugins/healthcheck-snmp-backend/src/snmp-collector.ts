@@ -62,11 +62,11 @@ const renderedOidSchema = z.string().trim().min(1);
 export const snmpResultContract = defineCollectorResult({
   schema: snmpResultSchema,
   assertable: {
-    value: { label: "OID value", kind: "number" },
-    valueString: { label: "OID value (text)", kind: "string" },
-    valueType: { label: "SNMP type", kind: "string" },
-    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
-    error: { label: "Error", kind: "string" },
+    value: { label: "OID value", symptom: "returned an unexpected value", kind: "number" },
+    valueString: { label: "OID value (text)", symptom: "had an unexpected text value", kind: "string" },
+    valueType: { label: "SNMP type", symptom: "returned an unexpected value type", kind: "string" },
+    responseTimeMs: { label: "Response time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
+    error: { label: "Error", symptom: "reported an error", kind: "string" },
   },
 });
 

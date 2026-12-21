@@ -284,6 +284,9 @@
     "problems.evidence": [
       "healthcheck.problem-evidence.healthcheck.check-failing"
     ],
+    "problems.story-links": [
+      "healthcheck.story-links.healthcheck"
+    ],
     "statuspage.widget-renderer": [
       "healthcheck.widget-renderer.banner",
       "healthcheck.widget-renderer.groupStatus",

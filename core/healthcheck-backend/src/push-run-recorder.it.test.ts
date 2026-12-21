@@ -67,6 +67,7 @@ class StubStrategy extends HealthCheckStrategyBase<
   typeof aggregatedFields
 > {
   id = "push";
+  category = "other" as const;
   label = "Stub push";
   transport = stubTransport;
   capabilities = { execution: "push" as const };
@@ -93,7 +94,7 @@ class StubCollector implements CollectorStrategy<StubClient, Record<string, neve
   result = new Versioned({ version: 1, schema: resultSchema });
   resultContract = defineCollectorResult({
     schema: resultSchema,
-    assertable: { status: { label: "Status", kind: "enum" }, ok: { label: "Ok", kind: "boolean" } },
+    assertable: { status: { label: "Status", symptom: "had an unexpected value", kind: "enum" }, ok: { label: "Ok", symptom: "reported a failure", kind: "boolean" } },
   });
   aggregatedResult = new VersionedAggregated({ version: 1, fields: aggregatedFields });
   async execute({ client }: { client: StubClient }): Promise<CollectorResult<z.infer<typeof resultSchema>>> {

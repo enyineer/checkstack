@@ -149,12 +149,12 @@ export type MemoryAggregatedResult = InferAggregatedResult<
 export const memoryResultContract = defineCollectorResult({
   schema: memoryResultSchema,
   assertable: {
-    totalMb: { label: "Total memory", kind: "number", unit: "MB" },
-    usedMb: { label: "Used memory", kind: "number", unit: "MB" },
-    freeMb: { label: "Free memory", kind: "number", unit: "MB" },
-    usedPercent: { label: "Memory usage", kind: "percent", unit: "%" },
-    swapUsedMb: { label: "Swap used", kind: "number", unit: "MB" },
-    swapTotalMb: { label: "Swap total", kind: "number", unit: "MB" },
+    totalMb: { label: "Total memory", symptom: "has an unexpected amount of memory", kind: "number", unit: "MB" },
+    usedMb: { label: "Used memory", symptom: "is using too much memory", kind: "number", unit: "MB" },
+    freeMb: { label: "Free memory", symptom: "is running out of memory", kind: "number", unit: "MB" },
+    usedPercent: { label: "Memory usage", symptom: "is running low on memory", kind: "percent", unit: "%" },
+    swapUsedMb: { label: "Swap used", symptom: "is using too much swap", kind: "number", unit: "MB" },
+    swapTotalMb: { label: "Swap total", symptom: "has an unexpected swap size", kind: "number", unit: "MB" },
   },
   defaults: [
     { field: "usedPercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },
