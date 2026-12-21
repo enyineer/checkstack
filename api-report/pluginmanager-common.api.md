@@ -55,6 +55,11 @@ type InstalledPlugin = z.infer<typeof installedPluginSchema>;
 type NpmPluginSource = z.infer<typeof npmPluginSourceSchema>;
 ```
 
+### PluginFeature
+```ts
+interface PluginFeature<TPackage extends { name: string; version: string; }> { pluginId: string; title: string; packages: TPackage[]; version: string; }
+```
+
 ### PluginManagerApi
 ```ts
 const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.Z ...[len=9109 sha1=3408d4f7067c]
@@ -78,6 +83,11 @@ type UninstallPreview = z.infer<typeof uninstallPreviewSchema>;
 ### compatibilityIssueSchema
 ```ts
 const compatibilityIssueSchema: z.ZodObject<{ pluginName: z.ZodString; kind: z.ZodEnum<{ "missing-dependency": "missing-dependency"; "version-mismatch": "version-mismatch"; "platform-version-mismatch": "platform-version-mismatch"; "remote-name-collision": "remote-name-collision"; }>; dependency: z.ZodString; declared: z.ZodString; actual: z.ZodOptional<z.ZodString>; message: z.ZodString; }, z.core.$strip>
+```
+
+### groupPackagesByFeature
+```ts
+function groupPackagesByFeature<TPackage extends { name: string; version: string; }>({ packages, titles, }: { packages: readonly TPackage[]; titles: Readonly<Record<string, string>>; }): PluginFeature<TPackage>[]
 ```
 
 ### installEventActionEnum
@@ -120,6 +130,16 @@ const installSourceSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; de
 const installedPluginSchema: z.ZodObject<{ name: z.ZodString; version: z.ZodString; type: z.ZodEnum<{ plugin: "plugin"; backend: "backend"; frontend: "frontend"; common: "common"; "backend-api": "backend-api"; }>; enabled: z.ZodBoolean; isUninstallable: z.ZodBoolean; isPrimary: z.ZodBoolean; bundleId: z.ZodNullable<z.ZodString>; source: z.ZodNullable<z.ZodObject<{ type: z.ZodString; }, z.core.$loo ...[len=1375 sha1=c56d012ddb6a]
 ```
 
+### packageKindLabel
+```ts
+function packageKindLabel({ type, }: { type: InstalledPlugin["type"]; }): string
+```
+
+### pluginIdFromPackageName
+```ts
+function pluginIdFromPackageName({ name }: { name: string; }): string
+```
+
 ### pluginManagerAccess
 ```ts
 const pluginManagerAccess: { view: AccessRule; manage: AccessRule; }
@@ -143,6 +163,11 @@ const pluginManagerSettingsPage: { readonly pluginId: string; readonly id: "plug
 ### pluginMetadata
 ```ts
 const pluginMetadata: { pluginId: string; title: string; }
+```
+
+### pluginOriginLabel
+```ts
+function pluginOriginLabel({ installedByYou, }: { installedByYou: boolean; }): "Built in" | "Installed by you"
 ```
 
 ### pluginSourceSchema

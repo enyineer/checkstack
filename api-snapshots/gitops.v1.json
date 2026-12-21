@@ -575,6 +575,12 @@
                 "maxLength": 255,
                 "type": "string"
               },
+              "entityTitle": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "errorMessage": {
                 "type": [
                   "string",
@@ -1085,6 +1091,12 @@
                   "maxLength": 255,
                   "type": "string"
                 },
+                "entityTitle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "errorMessage": {
                   "type": [
                     "string",
@@ -1521,6 +1533,12 @@
                 "entityName": {
                   "maxLength": 255,
                   "type": "string"
+                },
+                "entityTitle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "errorMessage": {
                   "type": [
