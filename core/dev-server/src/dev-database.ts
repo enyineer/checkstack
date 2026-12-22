@@ -353,6 +353,7 @@ export async function exitDevProcess({ code }: { code: number }): Promise<void> 
     process.exitCode = code;
     gracefulExit();
   } catch {
+    // eslint-disable-next-line unicorn/no-process-exit -- the end of the CLI, when embedded-postgres is not installed
     process.exit(code);
   }
 }

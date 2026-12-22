@@ -101,7 +101,7 @@ const nodeResolve: Resolve = (from, request) => {
   try {
     return createRequire(from).resolve(request);
   } catch {
-    return undefined;
+    return;
   }
 };
 
@@ -136,7 +136,7 @@ export function resolveDevBackendPlugins({
       );
       if (found) return found;
     }
-    return undefined;
+    return;
   };
 
   const frontendOf = ({
@@ -153,7 +153,7 @@ export function resolveDevBackendPlugins({
       return entry ? { name, entry: path.resolve(packageDir, entry) } : undefined;
     }
     const sibling = name.replace(/-backend$/, "-frontend");
-    if (sibling === name || own.has(sibling) || sibling in HOST_FRONTENDS) return undefined;
+    if (sibling === name || own.has(sibling) || sibling in HOST_FRONTENDS) return;
     const file = locate({ name: sibling, fromDir: packageDir });
     return file
       ? {

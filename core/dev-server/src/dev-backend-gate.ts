@@ -33,7 +33,7 @@ export function createBackendStatus(): BackendStatus {
       if (to === state) return;
       const from = state;
       state = to;
-      for (const listener of [...listeners]) listener({ from, to });
+      for (const listener of listeners) listener({ from, to });
     },
     onChange: (listener) => {
       listeners.add(listener);

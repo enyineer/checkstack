@@ -28,11 +28,16 @@ const OUTPUTS = [
 
 /**
  * Ids of the platform itself, which no `plugin-metadata.ts` declares. The last
- * line is names built-in plugins use for a cache scope next to their own.
+ * three are names built-in plugins use for a cache scope next to their own.
  */
 const PLATFORM_IDS = [
-  ...["api", "checkstack", "common", "core"],
-  ...["anomaly-router", "notification-identity", "status-page"],
+  "api",
+  "checkstack",
+  "common",
+  "core",
+  "anomaly-router",
+  "notification-identity",
+  "status-page",
 ];
 
 const moduleSchema = z.object({

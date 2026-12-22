@@ -86,6 +86,12 @@ const CHECKS = [
     fix: "Start k3s with `docker compose -f docker-compose-it.yml --profile kubernetes up -d --wait k3s`, then run `CHECKSTACK_IT_KUBERNETES=1 bun run test:it:protocols plugins/healthcheck-kubernetes`. Fix the implementation; do not weaken or skip the tests. Tear down with `docker compose -f docker-compose-it.yml --profile kubernetes down -v`.",
   },
   {
+    label: "Scaffold matrix",
+    jobs: ["scaffold_matrix"],
+    artifact: "scaffold-output",
+    fix: "Reproduce one scaffold with `CHECKSTACK_SCAFFOLD_MATRIX=1 CHECKSTACK_SCAFFOLD_ONLY=<id> bun test core/create-checkstack-plugin/src/scaffold-matrix.it.test.ts` (it publishes the tree to a throwaway registry first), or the monorepo lane with `CHECKSTACK_SCAFFOLD_MONOREPO=1 bun test core/create-checkstack-plugin/src/scaffold-monorepo.it.test.ts`. Fix the template, the tool or the package it uses; a newcomer sees the same failure.",
+  },
+  {
     label: "Browser image",
     jobs: ["browser_image"],
     artifact: "browser-image-output",

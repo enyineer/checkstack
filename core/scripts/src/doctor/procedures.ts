@@ -57,6 +57,12 @@ function objectOf(schema: unknown): z.ZodObject | undefined {
 /** The input field a REST-style update carries its changes in. */
 const CHANGES = new Set(["data", "body", "patch", "changes"]);
 
+/** Whether a missing value is replaced by one. */
+function fillsIn({ field }: { field: z.ZodType }): boolean {
+  const probe = z.object({ value: field }).safeParse({});
+  return probe.success && probe.data.value !== undefined;
+}
+
 /**
  * The fields of an update a missing value is filled in for, at the top level
  * and in the object that carries the changes. Deeper objects are values of
@@ -67,7 +73,7 @@ function defaultedFields({ schema }: { schema: z.ZodObject }): string[] {
     Object.entries(object.shape as Record<string, unknown>)
       .filter(
         ([, field]) =>
-          field instanceof z.ZodType && field.safeParse(undefined).data !== undefined,
+          field instanceof z.ZodType && fillsIn({ field }),
       )
       .map(([key]) => `${prefix}${key}`);
   return [

@@ -143,7 +143,7 @@ export function renderPersonaSwitcherScript({
       title: DEV_PERSONA_DESCRIPTIONS[id],
     })),
   });
-  return `(() => {
+  return String.raw`(() => {
   const config = ${config};
   const match = document.cookie
     .split(";")
@@ -164,7 +164,7 @@ export function renderPersonaSwitcherScript({
   const select = document.createElement("select");
   select.id = "checkstack-dev-persona";
   select.setAttribute("aria-label", "Dev persona");
-  select.title = config.personas.map((p) => p.id + ": " + p.title).join("\\n");
+  select.title = config.personas.map((p) => p.id + ": " + p.title).join("\n");
   select.style.cssText = "padding:0;background:#222;color:#eee;border:1px solid #555;border-radius:4px;font:inherit";
   for (const persona of config.personas) {
     const option = document.createElement("option");

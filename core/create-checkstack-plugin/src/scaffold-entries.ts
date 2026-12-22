@@ -143,7 +143,7 @@ export async function showsEntry({
       : showsPlugin({ page, title: titleOf({ name: entry.baseName }) }));
   } catch (error) {
     throw new Error(
-      `${String(error)}\n\nPage: ${page.url()}\n${await page.locator("body").innerText()}\n\nDev server:\n${session.output()}`,
+      `${String(error)}\n\nPage: ${page.url()}\n${await page.locator("body").textContent()}\n\nDev server:\n${session.output()}`,
       { cause: error },
     );
   }

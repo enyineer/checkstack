@@ -202,6 +202,12 @@ jobs:
         if: success() || failure()
         run: bun run generate:release-version:check 2>&1 | tee -a "$OUT"
 
+      # The plugin ids no plugin from outside may use. Run
+      # `bun run generate:builtin-plugin-ids`.
+      - name: Built-in plugin id list is up to date
+        if: success() || failure()
+        run: bun run generate:builtin-plugin-ids:check 2>&1 | tee -a "$OUT"
+
       # Every published @checkstack/* package ships an exports-snapshot.json
       # (entry points and exported names) for `checkstack-scripts compat`.
       # Run `bun run generate:export-snapshots`.
@@ -576,7 +582,7 @@ jobs:
       CHECKSTACK_IT: "1"
       CHECKSTACK_IT_PG_URL: postgres://checkstack:checkstack@localhost:5432/checkstack
       CHECKSTACK_IT_REDIS_URL: redis://localhost:6379
-      # The external-plugin-lifecycle test publishes the current tree to this
+      # The external-plugin-install test publishes the current tree to this
       # throwaway local registry and installs from it.
       CHECKSTACK_SCAFFOLD_REGISTRY: http://localhost:4873
       # renovate: datasource=npm depName=verdaccio
@@ -604,7 +610,7 @@ jobs:
             plugins/integration-script-backend/src/run-script-packages-e2e.test.ts \
             2>&1 | tee -a /tmp/integration-output.txt
 
-      # The external-plugin lifecycle test needs the CURRENT tree's
+      # The external-plugin install test needs the CURRENT tree's
       # @checkstack/* packages served as PUBLISHED tarballs. Verdaccio runs as a
       # background process (it needs a generated config, so not a service
       # container) and `bun publish` resolves workspace:* to real versions.
@@ -688,8 +694,7 @@ jobs:
             fi
           done
 
-      # The lifecycle test drives a real browser to assert the Monaco
-      # CodeEditor renders in the standalone dev server, and the browser check
+      # The plugin install test drives a real browser, and the browser check
       # tests (script sandbox lane below) run Playwright's Chromium inside the
       # sandbox. The browsers are cached by lockfile so a run skips the ~150 MB
       # download; `--with-deps` still installs the OS libraries (apt) every run,
@@ -1072,6 +1077,58 @@ jobs:
 
   # Derive the E2E shard count from the actual spec files (~11 per shard,
   # at most 5 runners), so adding or removing a spec needs no workflow edit.
+  # Everything `create-checkstack-plugin` and `bun run create` can produce works
+  # the first time: install, dev server with the contribution on its page, tests,
+  # lint, typecheck, generate, doctor and pack. The standalone shards install the
+  # current tree's packages from a throwaway registry, as published, in an
+  # environment without Node or any variable; the last one scaffolds into a copy of
+  # this repository and runs its checks.
+  scaffold_matrix:
+    name: Scaffold matrix
+    needs: [security_deps]
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ["1/4", "2/4", "3/4", "4/4", monorepo]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+
+      - name: Install Playwright Chromium
+        run: bun run playwright:install --with-deps
+
+      - name: Run the published scaffolds
+        if: matrix.lane != 'monorepo'
+        env:
+          CHECKSTACK_SCAFFOLD_MATRIX: "1"
+          CHECKSTACK_SCAFFOLD_SHARD: ${{ matrix.lane }}
+        run: |
+          bun test core/create-checkstack-plugin/src/scaffold-matrix.it.test.ts \
+            2>&1 | tee /tmp/scaffold-output.txt
+
+      - name: Run the monorepo scaffolds
+        if: matrix.lane == 'monorepo'
+        env:
+          CHECKSTACK_SCAFFOLD_MONOREPO: "1"
+        run: |
+          bun test core/create-checkstack-plugin/src/scaffold-monorepo.it.test.ts \
+            2>&1 | tee /tmp/scaffold-output.txt
+
+      - name: Upload output
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scaffold-output-${{ strategy.job-index }}
+          path: /tmp/scaffold-output.txt
+          if-no-files-found: ignore
+          retention-days: 1
+
   e2e_matrix:
     name: E2E matrix
     runs-on: ubuntu-latest
@@ -1327,6 +1384,7 @@ jobs:
       - protocol_integration
       - kubernetes_integration
       - browser_image
+      - scaffold_matrix
       - e2e_matrix
       - e2e_build
       - e2e

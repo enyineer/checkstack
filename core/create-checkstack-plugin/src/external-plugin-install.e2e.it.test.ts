@@ -2,7 +2,7 @@
  * Full external-plugin E2E: scaffold → pack → install into a REAL running
  * Checkstack instance via the Plugin Manager UI → verify it loads.
  *
- * Distinct from `external-plugin-lifecycle.it.test.ts` (which boots the dev
+ * Distinct from `scaffold-matrix.it.test.ts` (which boots the dev
  * SERVER): this boots the real backend + built SPA on a port (same launcher the
  * e2e suite uses), then drives a browser through the actual install wizard
  * (tarball upload + typed confirmation) and asserts:

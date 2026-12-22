@@ -15,6 +15,7 @@ import {
   backendEntryFile,
   extractErrorMessage,
   isFirstPartyPackage,
+  type PluginMetadata,
 } from "@checkstack/common";
 
 /**
@@ -125,6 +126,46 @@ function versionOf({ arg }: { arg: unknown }): number | undefined {
   if (typeof config !== "object" || config === null) return undefined;
   const version = (config as Record<string, unknown>).version;
   return typeof version === "number" ? version : undefined;
+}
+
+/** A recording handle that also checks each call against what the point declares. */
+function checkedHandle({
+  ref,
+  recorder,
+  plugin,
+  packageName,
+  seen,
+  onProblem,
+}: {
+  ref: ExtensionPoint<unknown>;
+  recorder: unknown;
+  plugin: PluginMetadata;
+  packageName: string;
+  /** The ids the plugin contributed so far. */
+  seen: Set<string>;
+  onProblem: (message: string) => void;
+}): unknown {
+  return new Proxy(recorder as object, {
+    get: (target, method) => {
+      const call = Reflect.get(target, method) as unknown;
+      if (typeof method === "symbol" || typeof call !== "function") return call;
+      return (...args: unknown[]) => {
+        try {
+          checkContribution({
+            point: ref,
+            method,
+            definition: args[0],
+            plugin,
+            firstParty: isFirstPartyPackage({ name: packageName }),
+            seen,
+          });
+        } catch (error) {
+          onProblem(extractErrorMessage(error));
+        }
+        return (call as (...a: unknown[]) => unknown)(...args);
+      };
+    },
+  });
 }
 
 /** Reject when `promise` does not settle within 3 seconds. */
@@ -245,37 +286,6 @@ async function captureRegistrationsUnguarded(
     }> = [];
 
     const contributed = new Set<string>();
-    const checkedHandle = ({
-      ref,
-      recorder,
-    }: {
-      ref: ExtensionPoint<unknown>;
-      recorder: unknown;
-    }): unknown =>
-      new Proxy(recorder as object, {
-        get: (target, method) => {
-          const call = Reflect.get(target, method) as unknown;
-          if (typeof method === "symbol" || typeof call !== "function") return call;
-          return (...args: unknown[]) => {
-            try {
-              checkContribution({
-                point: ref,
-                method,
-                definition: args[0],
-                plugin: plugin.metadata,
-                firstParty: isFirstPartyPackage({ name: packageName }),
-                seen: contributed,
-              });
-            } catch (error) {
-              result.contributionProblems.push({
-                pluginId,
-                message: extractErrorMessage(error),
-              });
-            }
-            return (call as (...a: unknown[]) => unknown)(...args);
-          };
-        },
-      });
 
     let registering = true;
     const env = new Proxy(
@@ -297,7 +307,16 @@ async function captureRegistrationsUnguarded(
                 );
               }
               const recorder = deepProxy({ record });
-              return ref ? checkedHandle({ ref, recorder }) : recorder;
+              if (!ref) return recorder;
+              return checkedHandle({
+                ref,
+                recorder,
+                plugin: plugin.metadata,
+                packageName,
+                seen: contributed,
+                onProblem: (message) =>
+                  result.contributionProblems.push({ pluginId, message }),
+              });
             };
           }
           if (prop === "registerExtensionPoint") return () => {};

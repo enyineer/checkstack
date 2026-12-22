@@ -81,7 +81,7 @@ export function pluginIdFor({
 async function ask({
   message,
   initial,
-  validate = () => undefined,
+  validate = () => {},
 }: {
   message: string;
   initial?: string;
@@ -140,7 +140,7 @@ async function gatherAnswers(args: CliArgs): Promise<Answers> {
         validate: (input) => {
           try {
             normalizeScope({ scope: input });
-            return undefined;
+            return;
           } catch (error) {
             return extractErrorMessage(error);
           }

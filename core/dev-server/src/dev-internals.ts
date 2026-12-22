@@ -257,7 +257,7 @@ export function resolveDevTarget({
         checkstack?: { type?: string; bundle?: unknown };
       };
     } catch {
-      return undefined;
+      return;
     }
   };
   const pkg = read(cwd);

@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -49,6 +50,6 @@ export function describeImportError({ error }: { error: unknown }): string {
         : []),
     ].join("\n");
   }
-  if (error instanceof Error) return `  ${error.stack ?? error.message}`;
-  return `  ${parsed.success ? parsed.data.message : String(error)}`;
+  const { stack } = (error ?? {}) as { stack?: unknown };
+  return `  ${typeof stack === "string" ? stack : extractErrorMessage(error)}`;
 }
