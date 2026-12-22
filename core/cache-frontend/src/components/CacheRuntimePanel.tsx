@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient, useText } from "@checkstack/frontend-api";
 import { CacheApi } from "@checkstack/cache-common";
 import {
   Card,
@@ -11,7 +11,6 @@ import {
   SegmentedControl,
   formatBytes,
   formatNumber,
-  DefinitionName,
   QueryErrorState,
 } from "@checkstack/ui";
 import {
@@ -23,6 +22,7 @@ import {
 } from "lucide-react";
 import { HitRateHero, SupportingTile } from "./CacheRuntimeStats";
 import { CacheEntriesTable } from "./CacheEntriesTable";
+import { cacheBackendName } from "./cacheDisplay.logic";
 
 const REFRESH_INTERVAL_MS = 5000;
 
@@ -57,10 +57,12 @@ const SUB_TABS = [
  */
 export const CacheRuntimePanel = () => {
   const cacheClient = usePluginClient(CacheApi);
+  const text = useText();
   const stats = cacheClient.getRuntimeStats.useGatedQuery(undefined, {
     refetchInterval: REFRESH_INTERVAL_MS,
   });
   const data = readyData(stats);
+  const backends = readyData(cacheClient.getPlugins.useGatedQuery());
   const isLoading = stats.state === "loading";
   const [sortBy, setSortBy] = useState<SortBy>("biggest");
 
@@ -79,10 +81,10 @@ export const CacheRuntimePanel = () => {
             Cache runtime
           </CardTitle>
           <CardDescription>
-            {data?.pluginId ? (
+            {data?.pluginId && backends ? (
               <>
-                Active provider:{" "}
-                <DefinitionName namespace="plugin" id={data.pluginId} />. Refreshes
+                Active backend:{" "}
+                {cacheBackendName({ id: data.pluginId, backends, text })}. Refreshes
                 every {REFRESH_INTERVAL_MS / 1000}s. Backends that can&apos;t
                 report a metric cheaply show &quot;—&quot;.
               </>

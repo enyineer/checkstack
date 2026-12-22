@@ -1,3 +1,4 @@
+import type { CachePluginDto } from "@checkstack/cache-common";
 /**
  * Pure, DOM-free display helpers for the cache runtime panel.
  *
@@ -75,4 +76,22 @@ export function maxByteSize({
     }
   }
   return max;
+}
+
+/**
+ * The name of the active cache backend. Its id is a backend id (`memory`,
+ * `acme.disk`), not a plugin id, so the plugin names do not know it.
+ */
+export function cacheBackendName({
+  id,
+  backends,
+  text,
+}: {
+  id: string;
+  backends: ReadonlyArray<Pick<CachePluginDto, "id" | "label">>;
+  /** `useText()`. */
+  text: (label: CachePluginDto["label"]) => string;
+}): string {
+  const backend = backends.find((candidate) => candidate.id === id);
+  return backend ? text(backend.label) : "a backend that is not installed";
 }

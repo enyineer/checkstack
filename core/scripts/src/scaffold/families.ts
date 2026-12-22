@@ -273,7 +273,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
       "A first-in first-out queue with consumer groups and retries, without recurring jobs.",
     seeIt: {
       path: "/settings/queue-and-cache",
-      where: "open the Queue plugin list",
+      where: "open the Queue type list",
     },
     dependencies: {
       backend: { host: ["@checkstack/queue-api"] },
