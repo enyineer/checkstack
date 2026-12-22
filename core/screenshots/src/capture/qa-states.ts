@@ -158,7 +158,7 @@ export function stateEntries({ ids, inventory }: { ids: StateIds; inventory: Inv
   } });
 
   // System tabs that stay hidden until the system has content: try systems until the tab opens.
-  for (const tab of ["anomalies"]) {
+  for (const tab of ["anomalies", "automations"]) {
     add({ name: `state-system-tab-${tab}-with-content`, route: `/systems/${ids.system}/${tab}`, state: `System hub tab ${tab} on a system that has content (first system whose tab opens)`, variants: ["desktop", "phone"], kind: "state", pre: async (p) => {
       for (const sid of ids.systemIds ?? []) {
         await p.goto(`/systems/${sid}/${tab}`, { waitUntil: "domcontentloaded" });
@@ -229,27 +229,57 @@ export function stateEntries({ ids, inventory }: { ids: StateIds; inventory: Inv
 }
 
 /**
- * The guided tour, step by step: starts it from the welcome card and shoots every
- * step. Needs the one-time welcome state reset first (the caller does that).
+ * The guided tour, chapter by chapter: opens the tour panel from the welcome card, then
+ * for every chapter shoots the chapter view, its first step expanded, and the step's
+ * "show me" spotlight when it has one. Names start with `tour-chapter-`.
  */
-export async function captureTour({ runner, area }: { runner: Pick<QaRunner, "page" | "capture">; area: string }): Promise<void> {
-  const page = await runner.page({ who: "admin", variant: "desktop" });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle").catch(() => {});
-  await page.waitForTimeout(1500);
-  await page.getByRole("button", { name: /Welcome to Checkstack/ }).first().click({ timeout: 10_000 });
-  await page.waitForTimeout(600);
-  await page.getByRole("button", { name: /Take the full tour/ }).first().click({ timeout: 10_000 });
-  await page.waitForTimeout(1500);
-  for (let step = 1; step <= 12; step++) {
-    await runner.capture({
-      entry: { area, name: `tour-step-${String(step).padStart(2, "0")}`, route: "/", state: `Guided tour, step ${step}`, kind: "state", fast: true },
-      variant: "desktop",
-      action: async () => {},
-    });
-    const next = page.getByRole("button", { name: /^(Next|Continue)/i }).first();
-    if (!(await next.isVisible().catch(() => false))) break;
-    await next.click({ timeout: 4000 }).catch(() => {});
-    await page.waitForTimeout(900);
+export async function captureTour({ runner, area, variant, reset }: { runner: Pick<QaRunner, "page" | "capture">; area: string; variant: "desktop" | "phone"; reset: () => Promise<void> }): Promise<number> {
+  const page = await runner.page({ who: "admin", variant });
+  const open = async (): Promise<void> => {
+    await reset();
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForTimeout(1200);
+    const card = page.getByRole("button", { name: /Welcome to Checkstack/ }).first();
+    if (await card.isVisible().catch(() => false)) {
+      await card.click({ timeout: 10_000 });
+      await page.waitForTimeout(500);
+    }
+    await page.getByRole("button", { name: /Take the full tour/ }).first().click({ timeout: 10_000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+  };
+  await open();
+  const labels = await page.locator("section[aria-label] button").evaluateAll((els) => els.map((e) => (e.textContent ?? "").replaceAll(/\s+/g, " ").trim()).filter((t) => t.length > 0));
+  const shoot = async ({ name, state }: { name: string; state: string }): Promise<void> => {
+    await runner.capture({ entry: { area, name, route: "/", state, kind: "state", fast: true }, variant, action: async () => {} });
+  };
+  let taken = 0;
+  for (const [index, label] of labels.entries()) {
+    const slug = label.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-").slice(0, 28).replaceAll(/^-|-$/g, "");
+    const stem = `tour-chapter-${String(index + 1).padStart(2, "0")}-${slug}`;
+    try {
+      if (index > 0) await open();
+      await page.locator("section[aria-label] button").nth(index).click({ timeout: 6000 });
+      await page.waitForTimeout(900);
+      await shoot({ name: stem, state: `Tour chapter "${label}"` });
+      taken++;
+      const step = page.locator("main ~ * button[aria-expanded], [role=complementary] button[aria-expanded], aside button[aria-expanded]").first();
+      if (await step.isVisible().catch(() => false)) {
+        await step.click({ timeout: 3000 }).catch(() => {});
+        await page.waitForTimeout(600);
+        await shoot({ name: `${stem}-step-open`, state: `Tour chapter "${label}", first step expanded` });
+        taken++;
+      }
+      const show = page.getByRole("button", { name: /^(Show me|Show)$/ }).first();
+      if (await show.isVisible().catch(() => false)) {
+        await show.click({ timeout: 3000 }).catch(() => {});
+        await page.waitForTimeout(1500);
+        await shoot({ name: `${stem}-spotlight`, state: `Tour chapter "${label}", spotlight on the first step's target` });
+        taken++;
+      }
+    } catch (error) {
+      console.warn(`  tour chapter ${label} failed: ${String(error).slice(0, 120)}`);
+    }
   }
+  return taken;
 }

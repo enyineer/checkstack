@@ -133,7 +133,7 @@ async function errorSettle(page: Page): Promise<string[]> {
   while (Date.now() < deadline) {
     const text = await page.evaluate(() => document.body.textContent ?? "").catch(() => "");
     const spinning = await page.locator("svg.animate-spin:visible").count().catch(() => 0);
-    if (spinning === 0 && /couldn.t load|failed to|something went wrong|unable to|try again|retry|error/i.test(text)) break;
+    if (spinning === 0 && /couldn.t load|failed to|something went wrong|unable to|try again|retry|error|could not/i.test(text)) break;
     await page.waitForTimeout(1000);
   }
   await page.waitForTimeout(700);

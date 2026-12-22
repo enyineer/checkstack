@@ -110,9 +110,13 @@ export function sourceOf({ pluginId, loader }: { pluginId: string; loader?: stri
  * Parts that cannot be shot on the seeded demo instance, with the reason. They stay
  * visible in COVERAGE.md; everything NOT listed here fails the QA set when missing.
  */
-export const KNOWN_GAPS: ReadonlyMap<string, string> = new Map([
-  ["/systems/:systemId/:tab|tab automations", "the tab only appears once a system has automation runs; the seeded runs are not tied to a system"],
-]);
+/**
+ * Dialog-like components that were PROVEN not reachable from the app (dead code), with the
+ * evidence. Keyed by repo-relative file path. Everything else uncovered fails the QA set.
+ */
+export const KNOWN_UNREACHABLE_DIALOGS: ReadonlyMap<string, string> = new Map<string, string>();
+
+export const KNOWN_GAPS: ReadonlyMap<string, string> = new Map<string, string>();
 
 export function routeCoverage({ inventory, records }: { inventory: Inventory; records: readonly ShotRecord[] }): RouteRow[] {
   const patterns = [...inventory.routes.map((r) => r.path), ...inventory.shell.map((r) => r.path).filter((p) => p !== "*")];

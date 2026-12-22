@@ -4,10 +4,11 @@ import path from "node:path";
 import pg from "pg";
 import type { Page } from "@playwright/test";
 import { signInSession } from "../seed/client.ts";
-import { seedTeamChannel } from "../seed/qa.ts";
+import { ensureQaExtras } from "./qa-extras.ts";
+import { dialogEntries } from "./qa-dialogs.ts";
 import { AREAS, areaOf } from "./qa-areas.ts";
 import { crawl } from "./qa-crawl.ts";
-import { dialogCoverage, loadInventory, routeCoverage, writeCoverage, writeIssues, writeManifest, type Inventory } from "./qa-report.ts";
+import { KNOWN_UNREACHABLE_DIALOGS, dialogCoverage, loadInventory, routeCoverage, writeCoverage, writeIssues, writeManifest, type Inventory } from "./qa-report.ts";
 import { captureTour, stateEntries } from "./qa-states.ts";
 import { createRunner, QA_OUT_DIR, type QaEntry, type ShotRecord, type Variant } from "./qa-shoot.ts";
 
@@ -91,6 +92,8 @@ export async function lookups({ databaseUrl }: { databaseUrl: string }) {
     teamChannel: await one(`select id from plugin_notification.notification_team_channels limit 1`),
     teamChannelTeam: await one(`select team_id from plugin_notification.notification_team_channels limit 1`),
     jiraConnection: undefined as string | undefined,
+    browserCheck: await one(`select id from plugin_healthcheck.health_check_configurations where strategy_id like '%browser%' limit 1`),
+    pushCheck: await one(`select id from plugin_healthcheck.health_check_configurations where strategy_id like '%push%' limit 1`),
     secret: await one(String.raw`select name from "plugin_secrets-backend-local".secrets where name not like '\_\_internal\_\_:%' order by name limit 1`),
   };
   if (ids.check && ids.system) {
@@ -395,7 +398,7 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   return { entries, skipped };
 }
 
-type Phase = "pages" | "states" | "crawl" | "report";
+type Phase = "dialogs" | "tour" | "extra" | "pages" | "states" | "crawl" | "report";
 
 /** Param-free routes and every settings section / system tab the inventory knows. */
 function inventoryEntries({ inventory, taken, systemId }: { inventory: Inventory; taken: ReadonlySet<string>; systemId?: string }): QaEntry[] {
@@ -431,7 +434,7 @@ async function readRecords(): Promise<{ records: ShotRecord[]; failed: { area: s
 }
 
 /** Coverage, issues and manifest from every phase's records; throws when a route has no shot. */
-export async function reportQa(): Promise<{ missingRoutes: number }> {
+export async function reportQa(): Promise<{ missingRoutes: number; missingDialogs: number }> {
   const inventory = await loadInventory();
   const { records, failed } = await readRecords();
   const rows = routeCoverage({ inventory, records });
@@ -453,7 +456,9 @@ export async function reportQa(): Promise<{ missingRoutes: number }> {
   await writeManifest({ records, inventory, storybook });
   console.log(`QA report: ${records.length} shots, ${stillFailed} failed entries (not retaken), ${withIssues} shots with issues; routes ${rows.length - missingRoutes.length}/${rows.length}, dialog components ${dialogs.length - uncoveredDialogs.length}/${dialogs.length}`);
   for (const r of missingRoutes) console.error(`  MISSING route ${r.pattern} ${r.missingParts.join(", ")}`);
-  return { missingRoutes: missingRoutes.length };
+  const missingDialogs = uncoveredDialogs.filter((d) => !KNOWN_UNREACHABLE_DIALOGS.has(d.file));
+  for (const d of missingDialogs) console.error(`  MISSING dialog ${d.file}`);
+  return { missingRoutes: missingRoutes.length, missingDialogs: missingDialogs.length };
 }
 
 export async function captureQa({
@@ -464,10 +469,10 @@ export async function captureQa({
   const phases = (process.env.SHOTS_QA_PHASES ?? "pages,states,crawl,report").split(",") as Phase[];
   const run = (p: Phase): boolean => phases.includes(p);
   await mkdir(QA_OUT_DIR, { recursive: true });
-  if (run("pages") || run("states") || run("crawl")) {
+  if (run("pages") || run("states") || run("crawl") || run("dialogs") || run("tour") || run("extra")) {
     const { client } = await signInSession();
     // The team-channel editor needs a record; instances seeded before it existed get one now.
-    await seedTeamChannel({ client }).catch(() => {});
+    await ensureQaExtras({ client, databaseUrl });
     const refs = await lookups({ databaseUrl });
     const inventory = await loadInventory();
     // Interactive shots consume one-time state (the welcome card / tour): reset it.
@@ -495,16 +500,51 @@ export async function captureQa({
         await runner.close();
       }
     }
+    if (run("dialogs")) {
+      const dialogs = dialogEntries({ ids: refs.ids });
+      const runner = await createRunner({ limited, label: "dialogs" });
+      try {
+        await runner.shoot(dialogs);
+      } finally {
+        await runner.close();
+      }
+    }
+    if (run("tour")) {
+      const resetTourState = async (): Promise<void> => {
+        const db = new pg.Client({ connectionString: databaseUrl });
+        await db.connect();
+        try {
+          await db.query("delete from plugin_tips.tour_chapter_progress");
+          await db.query("delete from plugin_tips.user_tip_dismissal");
+          await db.query("delete from plugin_tips.tour_baseline");
+        } finally {
+          await db.end();
+        }
+      };
+      const runner = await createRunner({ limited, label: "tour" });
+      try {
+        // The welcome card is one-time state: reset it, then walk the tour.
+        await loose.tips.reset({}).catch(() => {});
+        await loose.tips.resetTour?.({}).catch(() => {});
+        for (const variant of ["desktop", "phone"] as const) {
+          await loose.tips.reset({}).catch(() => {});
+          await loose.tips.resetTour?.({}).catch(() => {});
+          const n = await captureTour({ runner, area: AREAS.I, variant, reset: resetTourState }).catch((error: unknown) => {
+            console.warn(`  tour (${variant}) failed: ${String(error).slice(0, 160)}`);
+            return 0;
+          });
+          console.log(`  tour ${variant}: ${n} shots`);
+        }
+      } finally {
+        await runner.close();
+      }
+    }
     if (run("states")) {
       const states = stateEntries({ ids: { check: refs.ids.check, system: refs.ids.system, systemIds: refs.systemIds, statusSlug: refs.ids.statusSlug, dashboard: refs.ids.dashboard, incidentActive: refs.ids.incidentActive }, inventory })
         .map((e) => ({ ...e, area: AREAS[areaOf({ route: e.route, name: e.name })] }));
       const runner = await createRunner({ limited, label: "states" });
       try {
         await runner.shoot(states);
-        // The welcome card is one-time state: reset it, then walk the tour.
-        await loose.tips.reset({}).catch(() => {});
-        await loose.tips.resetTour?.({}).catch(() => {});
-        await captureTour({ runner, area: AREAS.I }).catch((error: unknown) => console.warn(`  tour failed: ${String(error).slice(0, 160)}`));
       } finally {
         await runner.close();
       }
@@ -529,9 +569,9 @@ export async function captureQa({
     }
   }
   if (run("report")) {
-    const { missingRoutes } = await reportQa();
-    if (missingRoutes > 0 && process.env.SHOTS_QA_ALLOW_GAPS !== "1") {
-      throw new Error(`${missingRoutes} registered route(s) have no QA shot (see COVERAGE.md)`);
+    const { missingRoutes, missingDialogs } = await reportQa();
+    if (missingRoutes + missingDialogs > 0 && process.env.SHOTS_QA_ALLOW_GAPS !== "1") {
+      throw new Error(`${missingRoutes} route(s) and ${missingDialogs} dialog component(s) have no QA shot (see COVERAGE.md)`);
     }
   }
 }
