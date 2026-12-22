@@ -1,13 +1,12 @@
 import React from "react";
 import { Link } from "react-router";
-import { formatDistanceToNow } from "date-fns";
 import { ChevronRight, History } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { runStatusWord } from "./healthcheckDisplay.logic";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes, healthStatusToKind } from "@checkstack/healthcheck-common";
-import { Card, CardContent, CardHeader, CardTitle, QueryErrorState, Skeleton, StatusBadge } from "@checkstack/ui";
+import { Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
 import { EnvironmentPill } from "./EnvironmentPill";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
@@ -84,7 +83,7 @@ export function CheckStatusPanel({
       </CardHeader>
       <CardContent className="grid gap-4 lg:grid-cols-2">
         <section aria-label="Status per system" className="min-w-0">
-          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Per system</h3>
+          <Subheading tone="label" className="mb-2">Per system</Subheading>
           {matrixLoading ? (
             <Skeleton className="h-16" />
           ) : matrixQuery.state === "error" ? (
@@ -113,7 +112,7 @@ export function CheckStatusPanel({
                     </span>
                   )}
                   <span className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
-                    {row.lastRunAt ? `Last run ${formatDistanceToNow(new Date(row.lastRunAt), { addSuffix: true })}` : "No runs yet"}
+                    {row.lastRunAt ? <span>Last run <DateTimeText value={row.lastRunAt} /></span> : "No runs yet"}
                     <Link
                       to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                         systemId: row.systemId,
@@ -132,7 +131,7 @@ export function CheckStatusPanel({
         </section>
         {runsQuery.state !== "denied" && (
         <section aria-label="Latest runs" className="min-w-0">
-          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Latest runs</h3>
+          <Subheading tone="label" className="mb-2">Latest runs</Subheading>
           {runsQuery.state === "loading" || runsQuery.state === "idle" ? (
             <Skeleton className="h-16" />
           ) : runsQuery.state === "error" ? (
@@ -163,7 +162,7 @@ export function CheckStatusPanel({
                       <EnvironmentPill label={environmentNames.get(run.environmentId) ?? ""} />
                     )}
                     <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                      {formatDistanceToNow(new Date(run.timestamp), { addSuffix: true })}
+                      <DateTimeText value={run.timestamp} />
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                   </Link>

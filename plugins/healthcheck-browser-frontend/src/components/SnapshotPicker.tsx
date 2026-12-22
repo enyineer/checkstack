@@ -10,7 +10,7 @@ import {
   FormRow,
   Input,
   Skeleton,
-  usePerformance,
+  FormError,
 } from "@checkstack/ui";
 import type { Target } from "@checkstack/healthcheck-browser-common";
 import { Crosshair, RefreshCw } from "lucide-react";
@@ -55,7 +55,6 @@ export const SnapshotPicker: React.FC<SnapshotPickerProps> = ({
   onRetry,
   onPick,
 }) => {
-  const { isLowPower } = usePerformance();
   const [hover, setHover] = React.useState<SnapshotElement>();
   const [query, setQuery] = React.useState("");
   const overlayRef = React.useRef<HTMLDivElement>(null);
@@ -110,7 +109,7 @@ export const SnapshotPicker: React.FC<SnapshotPickerProps> = ({
         )}
         {!loading && error && (
           <div className="space-y-2" role="alert">
-            <p className="text-sm text-status-down-text">{error}</p>
+            <FormError>{error}</FormError>
             <Button variant="secondary" size="sm" onClick={onRetry}>
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
               Try again
@@ -163,13 +162,11 @@ export const SnapshotPicker: React.FC<SnapshotPickerProps> = ({
                 {visible.length === 0 && <li className="p-2 text-sm text-muted-foreground">No element matches your search.</li>}
                 {visible.map((element, index) => (
                   <li key={`${index}-${elementTitle({ element })}`}>
-                    <button
+                    <Button
                       type="button"
-                      className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        hover === element && "bg-hover",
-                        !isLowPower && "transition-colors",
-                      )}
+                      variant="ghost"
+                      size="sm"
+                      className={cn("w-full justify-between gap-2", hover === element && "bg-hover")}
                       onMouseEnter={() => setHover(element)}
                       onFocus={() => setHover(element)}
                       onClick={() => choose(element)}
@@ -178,7 +175,7 @@ export const SnapshotPicker: React.FC<SnapshotPickerProps> = ({
                       {element.matches > 1 && (
                         <span className="shrink-0 text-xs text-status-degraded-text">{element.matches} match</span>
                       )}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

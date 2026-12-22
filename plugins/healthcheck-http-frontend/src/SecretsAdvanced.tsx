@@ -1,5 +1,9 @@
 import React from "react";
-import { Disclosure } from "@checkstack/ui";
+import {
+  Disclosure,
+  Panel,
+  Subheading,
+} from "@checkstack/ui";
 import type { RequestStep } from "@checkstack/healthcheck-http-common";
 import { describeSecretEnv, type SecretEnv } from "./secrets.logic";
 
@@ -14,8 +18,8 @@ export const SecretsAdvanced: React.FC<{
   const rows = describeSecretEnv({ secretEnv, steps });
   return (
     <Disclosure label="Advanced" summary={rows.length === 0 ? undefined : `${rows.length} secret${rows.length === 1 ? "" : "s"}`}>
-      <div className="mt-2 space-y-2 rounded-md border border-border bg-surface-inset p-3">
-        <h4 className="text-xs font-semibold">Secrets this flow can read</h4>
+      <Panel tone="inset" className="mt-2 space-y-2">
+        <Subheading level={4}>Secrets this flow can read</Subheading>
         {rows.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             None. Use Insert secret in a URL, header or body to bring in a stored secret.
@@ -35,7 +39,7 @@ export const SecretsAdvanced: React.FC<{
         <p className="text-xs text-muted-foreground">
           Managed for you. The values are never shown, and are hidden in traces and run output.
         </p>
-      </div>
+      </Panel>
     </Disclosure>
   );
 };

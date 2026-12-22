@@ -46,6 +46,7 @@ import {
   SheetDescription,
   SheetBody,
   Badge,
+  Button,
   Accordion,
   AccordionItem,
   AccordionTrigger,
@@ -53,8 +54,8 @@ import {
   Spinner,
   cn,
   statusKindStyles,
+  useDateFormatters,
 } from "@checkstack/ui";
-import { format, formatDistanceToNow } from "date-fns";
 import { Link } from "react-router";
 import { HealthCheckLatencyChart } from "./HealthCheckLatencyChart";
 import { HealthCheckSparkline } from "./HealthCheckSparkline";
@@ -166,6 +167,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   open,
   onOpenChange,
 }) => {
+  const formatters = useDateFormatters();
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const satelliteClient = usePluginClient(SatelliteApi);
   // The type's display name, not its raw strategy id (final UX critique L4).
@@ -432,14 +434,14 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 <BannerStat
                   value={
                     item.lastRunAt
-                      ? formatDistanceToNow(item.lastRunAt, { addSuffix: true })
+                      ? formatters.relative(item.lastRunAt)
                       : "Never"
                   }
                   label={runIsStale ? "last run (stale)" : "last run"}
                   warn={runIsStale}
                   title={
                     item.lastRunAt
-                      ? format(item.lastRunAt, "PPpp")
+                      ? formatters.dateTimeSeconds(item.lastRunAt)
                       : undefined
                   }
                 />
@@ -466,7 +468,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                     {canReadSatellites && satellites.length > 0 && (
                       <div className="flex items-center gap-1.5 bg-muted/50 text-muted-foreground px-2 py-0.5 rounded-md border border-border/50">
                         {sourceFilter && sourceFilter !== "local" ? (
-                          <SatelliteIcon className="h-3.5 w-3.5 text-status-warn" />
+                          <SatelliteIcon className="h-3.5 w-3.5 text-status-degraded-text" />
                         ) : (
                           <Server className="h-3.5 w-3.5" />
                         )}
@@ -485,16 +487,16 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                         disabled={chartFetching}
                       />
                       {pendingCustomRange && (
-                        <button
+                        <Button
+                          size="sm"
                           onClick={handleApplyCustomRange}
                           disabled={
                             chartFetching ||
                             pendingCustomRange.startDate >= pendingCustomRange.endDate
                           }
-                          className="px-3 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
                         >
                           Apply
-                        </button>
+                        </Button>
                       )}
                       {chartFetching && (
                         <Spinner

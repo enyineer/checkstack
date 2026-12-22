@@ -48,7 +48,9 @@ import { FollowButton } from "@checkstack/notification-frontend";
 import {
   AccessDenied,
   Button,
+  Disclosure,
   EmptyState,
+  Panel as SurfacePanel,
   LoadingSpinner,
   PageLayout,
   QueryErrorState,
@@ -720,17 +722,14 @@ function DependencyMapContent() {
           {/* Top-left legend: the zoom controls own the bottom-left corner, so
               the two can never overlap. */}
           <Panel position="top-left">
-            <div
+            <SurfacePanel
               className={cn(
-                "border border-border rounded-lg p-3 shadow-float max-w-[calc(100vw-2rem)] sm:max-w-64 bg-card",
+                "shadow-float max-w-[calc(100vw-2rem)] sm:max-w-64",
               )}
             >
               {/* Collapsed by default on every width: open it covered the
                 bottom-left nodes of the map (UX re-check N8). */}
-              <details className="group/legend">
-                <summary className="text-xs font-semibold text-muted-foreground cursor-pointer select-none group-open/legend:mb-2">
-                  Legend
-                </summary>
+              <Disclosure label="Legend">
 
                 {/* Direction legend */}
                 <div className="space-y-1.5 mb-3">
@@ -787,10 +786,7 @@ function DependencyMapContent() {
                     </span>
                   </div>
                 </div>
-                <details className="mt-2.5 group">
-                  <summary className="text-xs text-muted-foreground cursor-pointer select-none hover:text-foreground transition-colors">
-                    How multi-hop works
-                  </summary>
+                <Disclosure className="mt-2.5" label="How multi-hop works">
                   <div className="mt-2 space-y-2 text-xs text-muted-foreground leading-relaxed">
                     <p>
                       A <strong className="text-foreground">multi-hop</strong>{" "}
@@ -811,9 +807,9 @@ function DependencyMapContent() {
                       to C's failure; single-hop only sees B directly.
                     </p>
                   </div>
-                </details>
-              </details>
-            </div>
+                </Disclosure>
+              </Disclosure>
+            </SurfacePanel>
           </Panel>
 
           {hasNoDependencies && (
@@ -834,9 +830,10 @@ function DependencyMapContent() {
               }).isLocked;
               return (
                 <Panel position="top-left">
-                  <div
+                  <SurfacePanel
+                    padding="lg"
                     className={cn(
-                      "border border-border rounded-lg shadow-float p-4 w-[calc(100vw-2rem)] sm:w-72 space-y-3 bg-card",
+                      "shadow-float w-[calc(100vw-2rem)] sm:w-72 space-y-3",
                     )}
                   >
                     <div className="space-y-1">
@@ -932,7 +929,7 @@ function DependencyMapContent() {
                         </Button>
                       </div>
                     </div>
-                  </div>
+                  </SurfacePanel>
                 </Panel>
               );
             })()}

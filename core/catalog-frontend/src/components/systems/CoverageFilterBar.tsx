@@ -1,6 +1,5 @@
 import React from "react";
-import { X } from "lucide-react";
-import { Badge } from "@checkstack/ui";
+import { Chip, Panel } from "@checkstack/ui";
 import { coverageGapCopy } from "./coverageFilter.logic";
 
 /**
@@ -16,23 +15,15 @@ export const CoverageFilterBar: React.FC<{
 }> = ({ gapId, matchCount, onRemove }) => {
   const copy = coverageGapCopy({ gapId });
   return (
-    <div
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border bg-card px-3 py-2"
+    <Panel
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2"
       data-testid="coverage-filter"
     >
-      <Badge variant="secondary" className="gap-1 pr-1">
+      <Chip onRemove={onRemove} removeLabel={`Remove filter: ${copy.chip}`}>
         {copy.chip}
         {matchCount === undefined ? "" : ` (${matchCount})`}
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={`Remove filter: ${copy.chip}`}
-          className="rounded-sm p-0.5 hover:bg-muted focus-visible:outline focus-visible:outline-2"
-        >
-          <X className="h-3 w-3" aria-hidden="true" />
-        </button>
-      </Badge>
+      </Chip>
       <p className="text-sm text-muted-foreground">{copy.explanation}</p>
-    </div>
+    </Panel>
   );
 };

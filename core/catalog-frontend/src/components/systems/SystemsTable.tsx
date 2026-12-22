@@ -12,6 +12,7 @@ import {
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
   Button,
+  Panel,
   StatusBadge,
   Table,
   TableBody,
@@ -63,10 +64,11 @@ export const SystemsTable: React.FC<{
         {rows.map(({ system, status, groups }) => {
           const team = ownership.canReadTeams ? teamsOf(system.id) : undefined;
           return (
-            <li
+            <Panel
+              as="li"
               key={system.id}
               data-testid="systems-table-row"
-              className="space-y-2 rounded-md border border-border bg-card p-3"
+              className="space-y-2"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -127,7 +129,7 @@ export const SystemsTable: React.FC<{
               >
                 Preview
               </Button>
-            </li>
+            </Panel>
           );
         })}
       </ul>

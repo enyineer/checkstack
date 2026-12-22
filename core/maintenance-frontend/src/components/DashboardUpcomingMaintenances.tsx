@@ -13,8 +13,8 @@ import {
   QueryErrorState,
   SectionHeader,
   usePerformance,
+  useDateFormatters,
 } from "@checkstack/ui";
-import { formatDistanceToNow } from "date-fns";
 import { Wrench, ArrowRight } from "lucide-react";
 import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
 import {
@@ -128,11 +128,12 @@ const UpcomingMaintenanceRow: React.FC<{
   systems: { id: string; name: string }[];
 }> = ({ maintenance, systems }) => {
   const { isLowPower } = usePerformance();
+  const format = useDateFormatters();
   const start = new Date(maintenance.startAt);
 
   // Relative hint for when the window starts ("in 3 days"). Falls back to an
   // absolute start time when the distance is too small to be useful.
-  const hint = `starts ${formatDistanceToNow(start, { addSuffix: true })}`;
+  const hint = `starts ${format.relative(start)}`;
 
   return (
     <Link

@@ -337,9 +337,8 @@ export function EnvironmentsTab(
             onDone={clearSelection}
           />
           <Button
-            variant="ghost"
+            variant="destructive"
             size="sm"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
             onClick={() => {
               props.onBulkDeleteEnvironments(selectedVisible);
               clearSelection();

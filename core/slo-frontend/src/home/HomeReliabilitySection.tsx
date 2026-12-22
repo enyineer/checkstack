@@ -51,7 +51,7 @@ const BAR_CLASS: Record<HomeSloRow["kind"], string> = {
 
 const BURN: Record<BurnDirection, { Icon: typeof ArrowUp; label: string; className: string }> = {
   faster: { Icon: ArrowUp, label: "Burning budget faster than allowed", className: "text-status-down-text" },
-  slower: { Icon: ArrowDown, label: "Burning budget slower than allowed", className: "text-status-ok" },
+  slower: { Icon: ArrowDown, label: "Burning budget slower than allowed", className: "text-status-up-text" },
   steady: { Icon: ArrowRight, label: "Burning budget at the allowed pace", className: "text-muted-foreground" },
 };
 
@@ -204,7 +204,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
                             : `${Math.round(row.remainingPercent)}% of the error budget left`
                         }
                         className={cn(
-                          "h-1.5 w-14 shrink-0 overflow-hidden rounded-sm bg-status-ok/15 sm:w-24",
+                          "h-1.5 w-14 shrink-0 overflow-hidden rounded-sm bg-inset sm:w-24",
                           // An used-up budget must not read as a pale "fine" track.
                           row.remainingPercent !== null &&
                             row.remainingPercent <= 0 &&

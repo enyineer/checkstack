@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { MoreHorizontal } from "lucide-react";
 import {
   Button,
+  DropdownMenuItem,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -17,9 +18,6 @@ export interface BuiltInMenuItem {
   group: "manage" | "danger";
   onSelect: () => void;
 }
-
-const itemClass =
-  "flex h-8 w-full items-center rounded px-2 text-left text-sm text-foreground hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent";
 
 /**
  * The hub header's overflow menu: `SystemActionsSlot` menu items grouped
@@ -44,13 +42,11 @@ export const SystemActionsMenu: React.FC<{
     const state = action.state;
     if (!state) return null;
     return (
-      <button
+      <DropdownMenuItem
         key={action.id}
-        type="button"
-        role="menuitem"
-        className={itemClass}
+        dense
         disabled={state.disabledReason !== undefined}
-        title={state.disabledReason}
+        disabledReason={state.disabledReason}
         onClick={() => {
           close();
           if (state.href) void navigate(state.href);
@@ -58,22 +54,21 @@ export const SystemActionsMenu: React.FC<{
         }}
       >
         {resolveText(state.label)}
-      </button>
+      </DropdownMenuItem>
     );
   };
   const renderBuiltIn = (item: BuiltInMenuItem) => (
-    <button
+    <DropdownMenuItem
       key={item.id}
-      type="button"
-      role="menuitem"
-      className={item.group === "danger" ? `${itemClass} text-status-down-text` : itemClass}
+      dense
+      tone={item.group === "danger" ? "destructive" : "default"}
       onClick={() => {
         close();
         item.onSelect();
       }}
     >
       {item.label}
-    </button>
+    </DropdownMenuItem>
   );
   const sections: React.ReactNode[] = groups.map((group) => group.map((action) => renderAction(action)));
   if (builtInManage.length > 0) sections.push(builtInManage.map((item) => renderBuiltIn(item)));

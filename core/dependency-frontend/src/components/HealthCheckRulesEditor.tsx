@@ -10,14 +10,16 @@ import {
 import {
   Badge,
   Button,
+  Disclosure,
   FormError,
+  Panel,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@checkstack/ui";
-import { Plus, Trash, ChevronDown, ChevronUp, Filter } from "lucide-react";
+import { Plus, Trash, Filter } from "lucide-react";
 import {
   ANY_SCOPE,
   scopeAxisId,
@@ -112,34 +114,24 @@ export const HealthCheckRulesEditor: React.FC<Props> = ({
   }
 
   return (
-    <div
-      className={`rounded-lg border border-border ${compact ? "p-2" : "p-3"} bg-surface-inset`}
-    >
-      <button
-        type="button"
-        className="flex items-center justify-between w-full text-left"
-        aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
-      >
-        <div className="flex items-center gap-2">
-          <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className={`font-medium ${compact ? "text-xs" : "text-sm"}`}>
-            Scope (check / environment)
+    <Panel tone="inset" padding={compact ? "sm" : "md"}>
+      <Disclosure
+        open={expanded}
+        onOpenChange={setExpanded}
+        label={
+          <span className="flex items-center gap-2">
+            <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className={compact ? "text-xs" : "text-sm"}>
+              Scope (check / environment)
+            </span>
+            {rules.length > 0 && (
+              <Badge variant="outline" className="text-xs h-5">
+                {rules.length}
+              </Badge>
+            )}
           </span>
-          {rules.length > 0 && (
-            <Badge variant="outline" className="text-xs h-5">
-              {rules.length}
-            </Badge>
-          )}
-        </div>
-        {expanded ? (
-          <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
-        ) : (
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-        )}
-      </button>
-
-      {expanded && (
+        }
+      >
         <div className="mt-2 space-y-2">
           <p className="text-xs text-muted-foreground">
             Narrow this dependency to a specific check and/or environment of the
@@ -176,8 +168,8 @@ export const HealthCheckRulesEditor: React.FC<Props> = ({
             </p>
           )}
         </div>
-      )}
-    </div>
+      </Disclosure>
+    </Panel>
   );
 };
 

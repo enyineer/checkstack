@@ -8,7 +8,7 @@ import {
   defineProblemEvidenceRenderer,
   type ProblemEvidenceRendererProps,
 } from "@checkstack/problems-common";
-import { DefinitionName, StatusGlyph, StatusPill, formatRelativeTime } from "@checkstack/ui";
+import { DefinitionName, FormError, StatusGlyph, StatusPill, formatRelativeTime } from "@checkstack/ui";
 import {
   checkStatusWord,
   statusToKind,
@@ -54,7 +54,7 @@ export function HealthCheckProblemEvidence({
         </StatusPill>
       </div>
       {evidence.failure && (
-        <p className="text-sm text-destructive">{evidence.failure}</p>
+        <FormError role="note">{evidence.failure}</FormError>
       )}
       {rows.length > 0 && (
         <ul className="space-y-2">

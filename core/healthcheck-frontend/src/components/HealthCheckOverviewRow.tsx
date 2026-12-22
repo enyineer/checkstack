@@ -1,5 +1,5 @@
 import React from "react";
-import { cn, formatDateTime } from "@checkstack/ui";
+import { Button, cn, formatDateTime } from "@checkstack/ui";
 import { EnvironmentPill, SourcePill } from "./EnvironmentPill";
 import { HealthCheckSparkline } from "./HealthCheckSparkline";
 import { HealthStatusPill } from "./HealthStatusPill";
@@ -133,8 +133,9 @@ export const HealthCheckOverviewRow: React.FC<{
       ? "No environment"
       : (item.environmentName ?? "Removed environment");
   return (
-    <button
-      className="group relative flex w-full items-center gap-3 py-3 pl-5 pr-4 text-left transition-colors hover:bg-surface-inset"
+    <Button
+      variant="ghost"
+      className="group relative h-auto w-full justify-start gap-3 whitespace-normal rounded-none py-3 pl-5 pr-4 text-left font-normal"
       onClick={() => onSelect(item)}
     >
       {/* Status accent stripe: status by position + hue. */}
@@ -230,6 +231,6 @@ export const HealthCheckOverviewRow: React.FC<{
         </span>
         <span className="mt-0.5 block text-[10px] text-muted-foreground">last run</span>
       </span>
-    </button>
+    </Button>
   );
 };

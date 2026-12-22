@@ -1,5 +1,13 @@
 import React from "react";
-import { Button, StepBadge, StepTestDrawer } from "@checkstack/ui";
+import {
+  Button,
+  StepBadge,
+  StepTestDrawer,
+  Panel,
+  Subheading,
+  FactList,
+  CodeBlock,
+} from "@checkstack/ui";
 import { describeStep, locatorKey, primaryLocator, type BrowserStep, type Locator } from "@checkstack/healthcheck-browser-common";
 import { Play } from "lucide-react";
 import {
@@ -92,39 +100,33 @@ export const StepResultDrawer: React.FC<{
             </p>
           )}
           {entry && (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-              {entry.failureClass && (
-                <>
-                  <dt className="text-muted-foreground">What happened</dt>
-                  <dd className="font-medium text-status-down-text">
-                    {FAILURE_CLASS_LABELS[entry.failureClass] ?? entry.failureClass}
-                  </dd>
-                </>
-              )}
-              {entry.matchCount !== undefined && (
-                <>
-                  <dt className="text-muted-foreground">Elements</dt>
-                  <dd data-testid="match-count">{describeMatchCount({ count: entry.matchCount })}</dd>
-                </>
-              )}
-              {entry.locatorUsed !== undefined && entry.locatorUsed > 0 && (
-                <>
-                  <dt className="text-muted-foreground">Locator used</dt>
-                  <dd>Fallback {entry.locatorUsed}: the first locator found nothing</dd>
-                </>
-              )}
-              {entry.attempts !== undefined && entry.attempts > 1 && (
-                <>
-                  <dt className="text-muted-foreground">Attempts</dt>
-                  <dd>{entry.attempts}</dd>
-                </>
-              )}
-            </dl>
+            <FactList
+              facts={[
+                !!entry.failureClass && {
+                  label: "What happened",
+                  value: (
+                    <span className="font-medium text-status-down-text">
+                      {FAILURE_CLASS_LABELS[entry.failureClass] ?? entry.failureClass}
+                    </span>
+                  ),
+                },
+                entry.matchCount !== undefined && {
+                  label: "Elements",
+                  value: <span data-testid="match-count">{describeMatchCount({ count: entry.matchCount })}</span>,
+                },
+                entry.locatorUsed !== undefined &&
+                  entry.locatorUsed > 0 && {
+                    label: "Locator used",
+                    value: `Fallback ${entry.locatorUsed}: the first locator found nothing`,
+                  },
+                entry.attempts !== undefined && entry.attempts > 1 && { label: "Attempts", value: entry.attempts },
+              ]}
+            />
           )}
           {entry?.message && (
-            <p className="rounded-md border border-border bg-surface-inset p-2 font-mono text-xs" role={failed ? "alert" : undefined}>
+            <Panel tone="inset" padding="sm" className="font-mono text-xs" role={failed ? "alert" : undefined}>
               {entry.message}
-            </p>
+            </Panel>
           )}
           {frame === "before" && beforeScreenshot && (
             <figure className="space-y-1">
@@ -170,7 +172,7 @@ export const StepResultDrawer: React.FC<{
           )}
           {entry?.variables && Object.keys(entry.variables).length > 0 && (
             <div>
-              <h4 className="text-xs font-semibold">Saved values</h4>
+              <Subheading level={4}>Saved values</Subheading>
               <ul className="mt-1 space-y-0.5 text-sm">
                 {Object.entries(entry.variables).map(([name, value]) => (
                   <li key={name}>
@@ -181,16 +183,14 @@ export const StepResultDrawer: React.FC<{
             </div>
           )}
           {entry?.console && entry.console.length > 0 && (
-            <pre className="max-h-40 overflow-auto rounded-md border border-border bg-surface-inset p-2 font-mono text-xs">
-              {entry.console.join("\n")}
-            </pre>
+            <CodeBlock code={entry.console.join("\n")} ariaLabel="Browser console" maxHeight="sm" />
           )}
           {suggestions.length > 0 && canReplaceTarget && (
             <div className="space-y-2" data-testid="suggestions">
-              <h4 className="text-xs font-semibold">The browser found these instead</h4>
+              <Subheading level={4}>The browser found these instead</Subheading>
               <ul className="space-y-1">
                 {suggestions.map((suggestion, index) => (
-                  <li key={index} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2">
+                  <Panel as="li" key={index} padding="sm" className="flex flex-wrap items-center justify-between gap-2">
                     <span className="min-w-0 truncate text-sm">{candidateText({ suggestion })}</span>
                     <Button
                       size="sm"
@@ -200,7 +200,7 @@ export const StepResultDrawer: React.FC<{
                     >
                       Use suggested target
                     </Button>
-                  </li>
+                  </Panel>
                 ))}
               </ul>
             </div>

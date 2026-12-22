@@ -8,6 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
   Textarea,
+  useCopyToClipboard,
+  Subheading,
 } from "@checkstack/ui";
 import { Copy, Download } from "lucide-react";
 import { EXPORT_LIMITS_NOTE, type PreparedExport } from "../logic/export-recording.logic";
@@ -18,7 +20,7 @@ export const ExportDialog: React.FC<{
   onOpenChange: (open: boolean) => void;
   prepared: PreparedExport;
 }> = ({ open, onOpenChange, prepared }) => {
-  const [copied, setCopied] = React.useState(false);
+  const { copy, copied } = useCopyToClipboard({ label: "Recording JSON" });
   const download = () => {
     const url = URL.createObjectURL(new Blob([prepared.json], { type: "application/json" }));
     const link = document.createElement("a");
@@ -26,14 +28,6 @@ export const ExportDialog: React.FC<{
     link.download = prepared.fileName;
     link.click();
     URL.revokeObjectURL(url);
-  };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(prepared.json);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -47,7 +41,7 @@ export const ExportDialog: React.FC<{
         <p className="text-sm text-muted-foreground">{EXPORT_LIMITS_NOTE}</p>
         {prepared.warnings.length > 0 && (
           <div className="space-y-1">
-            <h4 className="text-sm font-medium">Left out</h4>
+            <Subheading level={4}>Left out</Subheading>
             <ul className="list-disc space-y-0.5 pl-5 text-sm" data-testid="export-warnings">
               {prepared.warnings.map((warning, index) => (
                 <li key={index}>{warning.message}</li>
@@ -63,7 +57,7 @@ export const ExportDialog: React.FC<{
           className="font-mono text-xs"
         />
         <DialogFooter>
-          <Button variant="secondary" onClick={() => void copy()}>
+          <Button variant="secondary" onClick={() => void copy(prepared.json)}>
             <Copy className="mr-2 h-4 w-4" aria-hidden />
             {copied ? "Copied" : "Copy JSON"}
           </Button>

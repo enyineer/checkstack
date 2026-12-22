@@ -7,6 +7,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Panel,
 } from "@checkstack/ui";
 import { organizationDefaultEnvironmentId } from "./environment-scope.logic";
 
@@ -42,7 +43,7 @@ export function OrganizationDefaultEnvironmentCard() {
   if (!setDefault.allowed || sorted.length === 0) return null;
 
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
+    <Panel padding="lg" className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <p className="text-sm font-medium text-foreground">
           Default environment
@@ -74,6 +75,6 @@ export function OrganizationDefaultEnvironmentCard() {
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </Panel>
   );
 }

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
 import {
   Button,
+  IconButton,
   Card,
   Checkbox,
   DataTable,
@@ -401,9 +402,8 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
             onDone={clearSelection}
           />
           <Button
-            variant="ghost"
+            variant="destructive"
             size="sm"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
             onClick={() => {
               props.onBulkDeleteGroups(selectedVisible);
               clearSelection();
@@ -539,26 +539,22 @@ function ReorderControls({
   return (
     <div className="flex items-center gap-1">
       <div className="flex flex-col">
-        <button
-          type="button"
+        <IconButton
+          size="xs"
           disabled={disabled || !canMoveUp}
+          label={`Move ${groupName} up`}
           title={filteredTitle ?? "Move up"}
-          aria-label={`Move ${groupName} up`}
+          icon={<ChevronUp />}
           onClick={onMoveUp}
-          className="flex items-center justify-center text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-30 max-md:h-8 max-md:w-8"
-        >
-          <ChevronUp className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
+        />
+        <IconButton
+          size="xs"
           disabled={disabled || !canMoveDown}
+          label={`Move ${groupName} down`}
           title={filteredTitle ?? "Move down"}
-          aria-label={`Move ${groupName} down`}
+          icon={<ChevronDown />}
           onClick={onMoveDown}
-          className="flex items-center justify-center text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-30 max-md:h-8 max-md:w-8"
-        >
-          <ChevronDown className="h-4 w-4" />
-        </button>
+        />
       </div>
       <span className="text-xs tabular-nums text-muted-foreground">
         {position}

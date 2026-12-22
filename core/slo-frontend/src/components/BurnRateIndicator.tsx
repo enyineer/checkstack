@@ -34,7 +34,7 @@ export const BurnRateIndicator: React.FC<BurnRateIndicatorProps> = ({
     <span
       className={`inline-flex items-center gap-1 text-sm font-medium ${
         isGood
-          ? "text-status-ok"
+          ? "text-status-up-text"
           : isBad
             ? "text-status-down-text"
             : "text-muted-foreground"

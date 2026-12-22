@@ -19,6 +19,7 @@ import {
   DateTimePicker,
   FormError,
   Spinner,
+  Panel,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { presentMaintenanceStatus } from "../utils/badges";
@@ -129,7 +130,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   const pending = addUpdateMutation.isPending || editUpdateMutation.isPending;
 
   return (
-    <div className="p-4 bg-surface-inset rounded-lg border space-y-3">
+    <Panel tone="inset" padding="lg" className="space-y-3">
       <div className="grid gap-2">
         <Label htmlFor="updateMessage" required>
           Update message
@@ -231,6 +232,6 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
           )}
         </Button>
       </div>
-    </div>
+    </Panel>
   );
 };

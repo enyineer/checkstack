@@ -24,9 +24,9 @@ import {
   ListEmptyState,
   QueryBoundary,
   type DataTableColumn,
+  DateTimeText,
 } from "@checkstack/ui";
 import { Clock, Plus } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { IncidentApi } from "../api";
 import { sortIncidentHistory } from "../utils/incident.logic";
 import {
@@ -111,9 +111,7 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <Clock className="h-3 w-3" />
           <span className="tabular-nums">
-            {formatDistanceToNow(new Date(incident.createdAt), {
-              addSuffix: true,
-            })}
+            <DateTimeText value={incident.createdAt} />
           </span>
         </div>
       ),
@@ -185,9 +183,7 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                 <Clock className="h-3 w-3" />
                 <span className="tabular-nums">
-                  {formatDistanceToNow(new Date(incident.createdAt), {
-                    addSuffix: true,
-                  })}
+                  <DateTimeText value={incident.createdAt} />
                 </span>
               </span>
             </div>

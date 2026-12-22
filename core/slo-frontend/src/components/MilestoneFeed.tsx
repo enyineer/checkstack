@@ -1,12 +1,12 @@
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { SloApi } from "../api";
-import { formatDistanceToNow } from "date-fns";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  DateTimeText,
   QueryBoundary,
   Skeleton,
 } from "@checkstack/ui";
@@ -74,9 +74,7 @@ export const MilestoneFeed: React.FC<MilestoneFeedProps> = ({
                       <div className="text-xs text-muted-foreground">
                         {milestone.systemName ?? "Unknown system"}
                         <span className="mx-1">·</span>
-                        {formatDistanceToNow(new Date(milestone.unlockedAt), {
-                          addSuffix: true,
-                        })}
+                        <DateTimeText value={milestone.unlockedAt} />
                       </div>
                     </div>
                   </div>

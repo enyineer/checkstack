@@ -50,6 +50,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  Disclosure,
   DynamicForm,
   EditorSaveBar,
   EditorSection,
@@ -57,6 +58,7 @@ import {
   FormHostProvider,
   MarkdownBlock,
   PageLayout,
+  Panel,
   QueryErrorState,
   Sheet,
   SheetBody,
@@ -64,6 +66,8 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  Spinner,
+  Subheading,
   createReferenceCompletionProvider,
   isDeepEqual,
   listSecretFieldKeys,
@@ -1278,13 +1282,9 @@ const HealthCheckEditorPageContent = () => {
               <AlertTitle>This check is not running</AlertTitle>
               <AlertDescription>
                 A health check runs only on the systems it is assigned to.{" "}
-                <button
-                  type="button"
-                  className="underline underline-offset-2 hover:no-underline"
-                  onClick={() => jumpTo("hc-systems")}
-                >
+                <Button variant="link" size="inline" className="text-current underline" onClick={() => jumpTo("hc-systems")}>
                   Add a system
-                </button>{" "}
+                </Button>{" "}
                 to start it.
               </AlertDescription>
             </AlertContent>
@@ -1375,15 +1375,21 @@ const HealthCheckEditorPageContent = () => {
                 {typePicked && (
                   <>
                     {strategy?.setupInstructions && (
-                      <details className="rounded-md border border-border bg-surface-inset">
-                        <summary className="flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-sm font-medium">
-                          <BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden />
-                          Setup guide
-                        </summary>
-                        <div className="border-t border-border px-3 py-2 text-sm">
-                          <MarkdownBlock size="sm">{strategy.setupInstructions}</MarkdownBlock>
-                        </div>
-                      </details>
+                      <Panel tone="inset" padding="none" className="overflow-hidden">
+                        <Disclosure
+                          variant="row"
+                          label={
+                            <>
+                              <BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden />
+                              Setup guide
+                            </>
+                          }
+                        >
+                          <div className="border-t border-border px-3 py-2 text-sm">
+                            <MarkdownBlock size="sm">{strategy.setupInstructions}</MarkdownBlock>
+                          </div>
+                        </Disclosure>
+                      </Panel>
                     )}
                     <fieldset disabled={checkReadOnly} className="min-w-0 max-w-xl">
                       <DynamicForm
@@ -1407,8 +1413,8 @@ const HealthCheckEditorPageContent = () => {
                       </fieldset>
                     )}
                     <div className="space-y-3">
-                      <h3 className="text-sm font-semibold">Check items</h3>
-                      {collectorsLoading && <p className="text-sm text-muted-foreground">Loading check items...</p>}
+                      <Subheading>Check items</Subheading>
+                      {collectorsLoading && <Spinner label="Loading check items..." />}
                       {draft.collectors.length === 0 && !collectorsLoading && (
                         <p className="rounded-md border border-dashed border-border bg-card px-3 py-2 text-sm text-muted-foreground" data-testid="hc-no-items">
                           Nothing else is checked yet. Add what this check should look at, for example a DNS record or a
@@ -1430,7 +1436,7 @@ const HealthCheckEditorPageContent = () => {
                       <MoreOptionsDisclosure key={`more-${discardKey}`} id="hc-more-options" changed={moreOptions.changed}>
                         {strategy?.configSchema && (
                           <fieldset disabled={checkReadOnly} className="min-w-0 space-y-3 empty:hidden">
-                            <h4 className="text-sm font-semibold">Check settings</h4>
+                            <Subheading level={4}>Check settings</Subheading>
                             {renderStrategyForm("rest")}
                           </fieldset>
                         )}
@@ -1462,7 +1468,7 @@ const HealthCheckEditorPageContent = () => {
                     const values = sampleValuesFor({ result: testRun?.result, entryId: entry.id });
                     return (
                       <div key={`${entry.id}-${discardKey}`} id={`hc-rules-${entry.id}`} className="scroll-mt-20 space-y-2">
-                        <h3 className="text-sm font-semibold">{itemLabel(entry)}</h3>
+                        <Subheading>{itemLabel(entry)}</Subheading>
                         <RuleEditor
                           assertable={def?.result.assertable ?? []}
                           value={entry.assertions ?? []}
@@ -1567,7 +1573,7 @@ const HealthCheckEditorPageContent = () => {
                   />
                   {configPlaneReader && (
                     <div className="space-y-2">
-                      <h3 className="text-sm font-semibold">Ownership</h3>
+                      <Subheading>Ownership</Subheading>
                       {configurationId ? (
                         <>
                           {/* "Who can change this": filled by auth-frontend, it

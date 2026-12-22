@@ -21,6 +21,7 @@ import {
   QueryErrorState,
   StatusPill,
   formatRelativeTime,
+  Panel,
 } from "@checkstack/ui";
 import { IncidentApi } from "../api";
 
@@ -96,7 +97,7 @@ function LinkedProblemRow({
   });
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-md border bg-card px-3 py-2">
+    <Panel padding="sm" className="flex flex-wrap items-center gap-3 px-3">
       <StatusPill status={problemStateStatus({ state: problem.state, severity: problem.severity })} size="sm">
         {problemStateLabel({ state: problem.state })}
       </StatusPill>
@@ -120,6 +121,6 @@ function LinkedProblemRow({
           <LinkBroken className="h-4 w-4" />
         </Button>
       )}
-    </div>
+    </Panel>
   );
 }

@@ -10,6 +10,7 @@ import {
   cn,
   usePerformance,
   type JsonSchema,
+  Subheading,
 } from "@checkstack/ui";
 import {
   anomalyFieldConfigForm,
@@ -69,7 +70,7 @@ export function AnomalyFieldOverridesEditor({
   return (
     <div className="mt-10 space-y-6">
       <div>
-        <h3 className="text-lg font-medium tracking-tight">{title}</h3>
+        <Subheading level={3}>{title}</Subheading>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       </div>
 

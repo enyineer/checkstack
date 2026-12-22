@@ -7,7 +7,7 @@ import {
   AcknowledgeButton,
   acknowledgementText,
 } from "@checkstack/triage-frontend";
-import { Button, cn, TightText } from "@checkstack/ui";
+import { Button, cn, FactList, Panel, TightText } from "@checkstack/ui";
 import {
   dedupeBannerLinks,
   type BannerFact,
@@ -22,23 +22,20 @@ const TOP_RULE: Partial<Record<StatusKind, string>> = {
   maintenance: "border-t-status-maintenance",
 };
 
-const Fact: React.FC<{ fact: BannerFact }> = ({ fact }) => (
-  <div className="min-w-0" data-testid={`outage-fact-${fact.id}`}>
-    <dt className="text-xs text-muted-foreground">{fact.label}</dt>
-    <dd className="text-sm text-foreground">
-      {fact.lead && (
-        <TightText className="numeric font-mono font-bold" text={fact.lead} />
-      )}
-      {fact.lead && fact.text ? " · " : null}
-      {fact.link && (
-        <Link to={fact.link.href} className="text-link hover:underline">
-          {fact.link.text}
-        </Link>
-      )}
-      {fact.link && fact.text ? " " : null}
-      <span className={cn(fact.lead && "font-bold")}>{fact.text}</span>
-    </dd>
-  </div>
+const factValue = ({ fact }: { fact: BannerFact }): React.ReactNode => (
+  <>
+    {fact.lead && (
+      <TightText className="numeric font-mono font-bold" text={fact.lead} />
+    )}
+    {fact.lead && fact.text ? " · " : null}
+    {fact.link && (
+      <Link to={fact.link.href} className="text-link hover:underline">
+        {fact.link.text}
+      </Link>
+    )}
+    {fact.link && fact.text ? " " : null}
+    <span className={cn(fact.lead && "font-bold")}>{fact.text}</span>
+  </>
 );
 
 /**
@@ -70,25 +67,31 @@ export const SystemOutageBanner: React.FC<{
 }) => {
   const primaryState = primary?.state;
   return (
-    <section
+    <Panel
+      as="section"
+      padding="lg"
       aria-label="System status"
       data-testid="system-outage-banner"
       data-status={banner.status}
       className={cn(
-        "mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-md border border-border border-t-[3px] bg-card px-4 py-3",
+        "mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t-[3px] py-3",
         TOP_RULE[banner.status],
       )}
     >
       <div className="min-w-0 flex-[1_1_320px] space-y-2">
         {banner.facts.length > 0 && (
-          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-            {dedupeBannerLinks({
+          <FactList
+            layout="stacked"
+            columns={2}
+            facts={dedupeBannerLinks({
               facts: banner.facts,
               primaryHref: primaryState?.href,
-            }).map((fact) => (
-              <Fact key={fact.id} fact={fact} />
-            ))}
-          </dl>
+            }).map((fact) => ({
+              key: fact.id,
+              label: fact.label,
+              value: factValue({ fact }),
+            }))}
+          />
         )}
         {acknowledgement && (
           <p className="text-sm text-muted-foreground">
@@ -117,6 +120,6 @@ export const SystemOutageBanner: React.FC<{
             </Button>
           ))}
       </div>
-    </section>
+    </Panel>
   );
 };

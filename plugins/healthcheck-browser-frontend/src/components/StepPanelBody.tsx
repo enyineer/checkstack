@@ -12,6 +12,7 @@ import {
   type TemplateCompletionProvider,
   TemplateValueInput,
   Toggle,
+  Spinner,
 } from "@checkstack/ui";
 import {
   EXTRACT_SOURCES,
@@ -511,7 +512,7 @@ export const StepPanelBody: React.FC<StepPanelBodyProps> = ({
     case "script": {
       const script: StepOfType<"script"> = step;
       body = (
-        <React.Suspense fallback={<p className="text-sm text-muted-foreground">Loading the code editor...</p>}>
+        <React.Suspense fallback={<Spinner label="Loading the code editor..." />}>
           <ScriptStepEditor
             id={`${idPrefix}-code`}
             code={script.code}

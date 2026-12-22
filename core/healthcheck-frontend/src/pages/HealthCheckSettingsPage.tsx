@@ -1,4 +1,5 @@
 import {
+  FactList,
   SettingsForm,
   SettingsPageLayout,
   SettingsSection,
@@ -81,24 +82,21 @@ function BuiltInDefaultsSection() {
       title="Built-in defaults"
       description="Every check uses these unless it sets its own. They are fixed in Checkstack and cannot be changed here."
     >
-      <dl className="divide-y divide-border">
-        {builtInHealthCheckDefaults().map((line) => (
-          <div
-            key={line.id}
-            className="grid gap-1 px-4 py-3 sm:grid-cols-[12rem_1fr]"
-          >
-            <dt className="text-sm font-medium text-foreground">
-              {line.label}
-            </dt>
-            <dd className="space-y-0.5">
-              <p className="text-sm text-foreground">{line.value}</p>
-              <p className="text-xs text-muted-foreground">
-                {line.whereToChange}
-              </p>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <FactList
+        divided
+        labelWidth="12rem"
+        className="px-4"
+        facts={builtInHealthCheckDefaults().map((line) => ({
+          key: line.id,
+          label: <span className="font-medium text-foreground">{line.label}</span>,
+          value: (
+            <span className="block space-y-0.5 py-1">
+              <span className="block text-foreground">{line.value}</span>
+              <span className="block text-xs text-muted-foreground">{line.whereToChange}</span>
+            </span>
+          ),
+        }))}
+      />
     </SettingsSection>
   );
 }

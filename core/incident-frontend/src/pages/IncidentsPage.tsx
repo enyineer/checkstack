@@ -55,6 +55,8 @@ import {
   QueryBoundary,
   Label,
   useIsMobile,
+  DateTimeText,
+  Panel,
 } from "@checkstack/ui";
 import {
   Plus,
@@ -64,7 +66,6 @@ import {
   CheckCircle2,
   ExternalLink,
 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { incidentCreateHref } from "./incidentEditor.logic";
 import {
   incidentSeverityRank,
@@ -566,8 +567,7 @@ const IncidentsPageContent: React.FC = () => {
       header: "Started",
       sortValue: (incident) => new Date(incident.createdAt).getTime(),
       cellClassName: "numeric whitespace-nowrap text-sm text-muted-foreground",
-      cell: (incident) =>
-        formatDistanceToNow(new Date(incident.createdAt), { addSuffix: true }),
+      cell: (incident) => <DateTimeText value={incident.createdAt} />,
     },
     {
       id: "actions",
@@ -666,7 +666,7 @@ const IncidentsPageContent: React.FC = () => {
           {/* The bulk bar only exists while something is selected; a phone
               has no table header, so it also carries "Select all". */}
           {canManageAny && (selectedIds.size > 0 || isMobile) && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-2">
+            <Panel padding="sm" className="mb-3 flex flex-wrap items-center justify-between gap-3 px-4">
               <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
                 <Checkbox
                   checked={allSelected}
@@ -691,11 +691,10 @@ const IncidentsPageContent: React.FC = () => {
                     Resolve
                   </Button>
                   <Button
-                    variant="secondary"
+                    variant="destructive"
                     size="sm"
                     onClick={() => void handleBulkDelete()}
                     disabled={deletableSelected.length === 0}
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
                   >
                     <Trash className="mr-2 h-4 w-4" />
                     Delete
@@ -709,7 +708,7 @@ const IncidentsPageContent: React.FC = () => {
                   </Button>
                 </div>
               )}
-            </div>
+            </Panel>
           )}
 
           <FollowStatesProvider items={followItems}>
@@ -786,11 +785,11 @@ const IncidentsPageContent: React.FC = () => {
               renderMobileCard={(incident) => {
                 const incidentRef = incidentDisplayId({ incident });
                 return (
-                  <div
+                  <Panel
                     data-state={
                       selectedIds.has(incident.id) ? "selected" : undefined
                     }
-                    className="rounded-md border border-border bg-card p-3 data-[state=selected]:border-primary"
+                    className="data-[state=selected]:border-primary"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
@@ -820,9 +819,7 @@ const IncidentsPageContent: React.FC = () => {
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
                       <SeverityCell severity={incident.severity} />
                       <span className="numeric text-xs text-muted-foreground">
-                        {formatDistanceToNow(new Date(incident.createdAt), {
-                          addSuffix: true,
-                        })}
+                        <DateTimeText value={incident.createdAt} />
                       </span>
                     </div>
                     {incident.systemIds.length > 0 && (
@@ -834,7 +831,7 @@ const IncidentsPageContent: React.FC = () => {
                       {followButton(incident)}
                       {rowActions(incident)}
                     </div>
-                  </div>
+                  </Panel>
                 );
               }}
             />

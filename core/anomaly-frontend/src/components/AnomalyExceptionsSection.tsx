@@ -4,6 +4,8 @@ import {
   QueryErrorState,
   SectionHeader,
   useEditorForm,
+  Panel,
+  Spinner,
 } from "@checkstack/ui";
 import { Activity } from "lucide-react";
 import {
@@ -134,9 +136,11 @@ export function AnomalyExceptionsSection({
   }
 
   return (
-    <section
+    <Panel
+      as="section"
+      padding="lg"
       aria-label="Anomaly exceptions"
-      className="space-y-4 rounded-lg border bg-card p-4"
+      className="space-y-4"
     >
       <SectionHeader
         className="mb-0"
@@ -151,7 +155,7 @@ export function AnomalyExceptionsSection({
           onRetry={() => void failedQuery.refetch()}
         />
       ) : loaded === undefined ? (
-        <p className="text-sm text-muted-foreground">Loading anomaly exceptions...</p>
+        <Spinner label="Loading anomaly exceptions..." />
       ) : (
         <AnomalySettingsForm
           values={editor.form}
@@ -165,6 +169,6 @@ export function AnomalyExceptionsSection({
         />
       )}
       <FormError>{problems?.formError}</FormError>
-    </section>
+    </Panel>
   );
 }

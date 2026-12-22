@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { formatDistanceToNow } from "date-fns";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AnomalyApi,
@@ -15,6 +14,9 @@ import { resolveRoute } from "@checkstack/common";
 import {
   Button,
   DataTable,
+  DateTimeText,
+  Panel,
+  SegmentedControl,
   formatDateTime,
   EmptyState,
   Skeleton,
@@ -144,9 +146,6 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
       }`,
       deviation: describeDeviation({ anomaly, fieldPath: anomaly.fieldPath }),
       deviationDetail: describeDeviationDetail({ anomaly }),
-      started: formatDistanceToNow(new Date(anomaly.startedAt), {
-        addSuffix: true,
-      }),
     };
   };
 
@@ -217,12 +216,10 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
       header: "Started",
       desktopOnly: true,
       cell: (anomaly) => (
-        <time
-          dateTime={anomaly.startedAt}
-          className="whitespace-nowrap text-sm text-muted-foreground"
-        >
-          {rowView(anomaly).started}
-        </time>
+        <DateTimeText
+          value={anomaly.startedAt}
+          className="text-sm text-muted-foreground"
+        />
       ),
     },
     {
@@ -236,45 +233,16 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
 
   return (
     <div className="space-y-4">
-      <div
-        role="group"
-        aria-label="Which anomalies to show"
-        className="inline-flex rounded-md border border-border bg-card p-0.5"
-      >
-        {DETECTED_VIEWS.map((option) => {
-          const count = detectedViewCount({ view: option.id, counts });
-          const active = option.id === view;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onViewChange(option.id)}
-              className={
-                active
-                  ? "rounded-sm bg-inset px-3 py-1 text-sm font-bold text-foreground"
-                  : "rounded-sm px-3 py-1 text-sm text-muted-foreground hover:text-foreground"
-              }
-            >
-              {/* The bold width is reserved so the control never jumps. */}
-              <span className="inline-grid whitespace-nowrap">
-                <span
-                  aria-hidden
-                  className="invisible col-start-1 row-start-1 font-bold"
-                >
-                  {option.label}
-                </span>
-                <span className="col-start-1 row-start-1 text-center">
-                  {option.label}
-                </span>
-              </span>
-              {count !== undefined && (
-                <span className="ml-1.5 text-xs numeric">{count}</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedControl
+        ariaLabel="Which anomalies to show"
+        value={view}
+        onValueChange={onViewChange}
+        options={DETECTED_VIEWS.map((option) => ({
+          value: option.id,
+          label: option.label,
+          count: detectedViewCount({ view: option.id, counts }),
+        }))}
+      />
       {view === "open" && (
         <p className="text-sm text-muted-foreground">
           Confirmed anomalies and unusual readings that are being watched.
@@ -347,7 +315,7 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
             renderMobileCard={(anomaly) => {
               const row = rowView(anomaly);
               return (
-                <div className="rounded-md border border-border bg-card p-3">
+                <Panel>
                   <div className="flex items-center justify-between gap-2">
                     <Link
                       to={resolveRoute(catalogRoutes.routes.systemDetail, {
@@ -372,12 +340,12 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
                     {row.deviation}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    Started {row.started}
+                    Started <DateTimeText value={anomaly.startedAt} />
                   </div>
                   <div className="mt-2">
                     <SuppressAction anomaly={anomaly} />
                   </div>
-                </div>
+                </Panel>
               );
             }}
           />

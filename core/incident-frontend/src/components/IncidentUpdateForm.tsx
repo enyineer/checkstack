@@ -19,6 +19,7 @@ import {
   DateTimePicker,
   useToast,
   Spinner,
+  Panel,
 } from "@checkstack/ui";
 import { validateIncidentUpdate } from "../utils/incident.logic";
 import { presentIncidentStatus } from "../utils/badges";
@@ -123,7 +124,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   const pending = addUpdateMutation.isPending || editUpdateMutation.isPending;
 
   return (
-    <div className="p-4 bg-surface-inset rounded-lg border space-y-3">
+    <Panel tone="inset" padding="lg" className="space-y-3">
       <div className="grid gap-2">
         <Label htmlFor="updateMessage">Update message</Label>
         <MarkdownEditor
@@ -222,6 +223,6 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
           )}
         </Button>
       </div>
-    </div>
+    </Panel>
   );
 };

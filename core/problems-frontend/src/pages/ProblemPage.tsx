@@ -14,6 +14,9 @@ import {
   formatDateTime,
   formatRelativeTime,
   useNow,
+  FactList,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { ProblemsApi } from "@checkstack/problems-common";
@@ -229,10 +232,10 @@ function SideCard({
   testId?: string;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-card p-3" data-testid={testId}>
-      <h2 className="mb-2 text-sm font-semibold text-foreground">{title}</h2>
+    <Panel as="section" data-testid={testId}>
+      <Subheading level={2} className="mb-2">{title}</Subheading>
       {children}
-    </section>
+    </Panel>
   );
 }
 
@@ -242,33 +245,28 @@ function LifecycleCard({ problem }: { problem: ProblemDetail }) {
     <SideCard title="Status" testId="problem-status">
       <div className="space-y-2 text-sm">
         <p>{problemLifecycleLine({ problem, formatTime: (value) => formatDateTime(value) })}</p>
-        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-muted-foreground">
-          <dt>{problemOpenedWording({ problem }).durationLabel}</dt>
-          <dd>{compactDuration(problemDurationMs({ problem, now }))}</dd>
-          <dt>Responder</dt>
-          <dd className="text-foreground">
-            <ResponderControl problem={problem} />
-          </dd>
-          {problem.flapCount > 0 && (
-            <>
-              <dt>Flapping</dt>
-              <dd>
-                {problemFlappingLine({
-                  problem,
-                  stableMs: problem.stableMs,
-                  formatTime: (value) => formatDateTime(value),
-                  formatDuration: compactDuration,
-                })}
-              </dd>
-            </>
-          )}
-          {problem.mutedBy && (
-            <>
-              <dt>Notifications</dt>
-              <dd>Muted when it opened (for example by a maintenance window).</dd>
-            </>
-          )}
-        </dl>
+        <FactList
+          facts={[
+            {
+              label: problemOpenedWording({ problem }).durationLabel,
+              value: compactDuration(problemDurationMs({ problem, now })),
+            },
+            { label: "Responder", value: <ResponderControl problem={problem} /> },
+            problem.flapCount > 0 && {
+              label: "Flapping",
+              value: problemFlappingLine({
+                problem,
+                stableMs: problem.stableMs,
+                formatTime: (value) => formatDateTime(value),
+                formatDuration: compactDuration,
+              }),
+            },
+            problem.mutedBy && {
+              label: "Notifications",
+              value: "Muted when it opened (for example by a maintenance window).",
+            },
+          ]}
+        />
       </div>
     </SideCard>
   );
@@ -329,7 +327,7 @@ function LinksCard({ problem }: { problem: ProblemDetail }) {
 
 function PreviousCard({ problem }: { problem: ProblemDetail }) {
   return (
-    <section className="rounded-lg border border-border bg-card p-3">
+    <Panel as="section">
       <Disclosure label="Earlier occurrences" summary={`${problem.previousOccurrences.length}`}>
         <ul className="mt-2 space-y-1 text-sm">
           {problem.previousOccurrences.map((previous) => (
@@ -351,6 +349,6 @@ function PreviousCard({ problem }: { problem: ProblemDetail }) {
           ))}
         </ul>
       </Disclosure>
-    </section>
+    </Panel>
   );
 }

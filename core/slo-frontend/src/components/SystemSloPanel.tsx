@@ -4,7 +4,7 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import type { System } from "@checkstack/catalog-common";
 import { sloRoutes } from "@checkstack/slo-common";
 import { resolveRoute } from "@checkstack/common";
-import { QueryBoundary, SloScale, StatusGlyph } from "@checkstack/ui";
+import { Panel, QueryBoundary, SloScale, StatusGlyph } from "@checkstack/ui";
 import { SloApi } from "../api";
 import { buildSloCards, type SloCardModel } from "./sloCards.logic";
 
@@ -20,9 +20,11 @@ interface Props {
 
 /** One SLO: glyph + name, the big mono availability, the error-budget ruler, a note. */
 const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
-  <section
+  <Panel
+    as="section"
+    padding="lg"
     data-testid="system-slo-card"
-    className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3"
+    className="flex min-w-0 flex-col gap-2"
   >
     <Link
       to={resolveRoute(sloRoutes.routes.detail, { sloId: card.id })}
@@ -49,7 +51,7 @@ const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
       }
     />
     <p className="text-sm text-muted-foreground">{card.note}</p>
-  </section>
+  </Panel>
 );
 
 /**

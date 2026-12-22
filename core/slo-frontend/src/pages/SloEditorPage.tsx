@@ -23,7 +23,9 @@ import {
   EditorBody,
   EditorSaveBar,
   EditorSection,
+  FactList,
   FormError,
+  Panel,
   HIDDEN_SYSTEM_LABEL,
   PageLayout,
   QueryErrorState,
@@ -247,15 +249,14 @@ const SloEditorPageContent: React.FC = () => {
           {mode === "create" ? (
             <SchemaForm form={sloScopeForm} {...formProps} />
           ) : (
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-muted-foreground">System</dt>
-                <dd className="font-medium">{systemName ?? HIDDEN_SYSTEM_LABEL}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Measures</dt>
-                <dd className="font-medium">
-                  {describeMeasures({
+            <FactList
+              layout="stacked"
+              columns={2}
+              facts={[
+                { label: "System", value: systemName ?? HIDDEN_SYSTEM_LABEL },
+                {
+                  label: "Measures",
+                  value: describeMeasures({
                     healthCheckConfigurationId:
                       editor.data?.objective.healthCheckConfigurationId ??
                       null,
@@ -265,10 +266,11 @@ const SloEditorPageContent: React.FC = () => {
                         editor.data?.objective.healthCheckConfigurationId ??
                           "",
                       ),
-                  })}
-                </dd>
-              </div>
-            </dl>
+                  }),
+                },
+              ]}
+            />
+
           )}
         </EditorSection>
         <EditorSection
@@ -277,9 +279,9 @@ const SloEditorPageContent: React.FC = () => {
           description="How often the system must be healthy, and over which rolling window."
         >
           <SchemaForm form={sloTargetForm} {...formProps} />
-          <p className="rounded-md border border-border bg-surface-inset px-3 py-2 text-sm text-muted-foreground" aria-live="polite">
+          <Panel tone="inset" className="text-sm text-muted-foreground" aria-live="polite">
             {targetSummary}.
-          </p>
+          </Panel>
         </EditorSection>
         <EditorSection
           {...editorSections.sectionProps("budget")}

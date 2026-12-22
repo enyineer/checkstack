@@ -10,6 +10,9 @@ import {
   Textarea,
   cn,
   DialogCancel,
+  Panel,
+  Subheading,
+  FormError,
 } from "@checkstack/ui";
 import { ClipboardPaste, FileUp, PencilLine } from "lucide-react";
 import { MAX_RECORDING_BYTES } from "../logic/import-review.logic";
@@ -73,11 +76,11 @@ export const RecordingOnramp: React.FC<{
 
   const message = readError ?? error;
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-card p-4" data-testid="recording-onramp">
+    <Panel padding="lg" className="space-y-4" data-testid="recording-onramp">
       <div className="flex flex-wrap items-center gap-4">
         <Illustration />
         <div className="min-w-[14rem] flex-1 space-y-1">
-          <h3 className="text-base font-semibold">Record the flow in Chrome, then bring it here</h3>
+          <Subheading>Record the flow in Chrome, then bring it here</Subheading>
           <p className="text-sm text-muted-foreground">
             You click through your site once. Checkstack turns the recording into steps you can read and edit, and
             keeps every way Chrome found to locate each element.
@@ -86,7 +89,7 @@ export const RecordingOnramp: React.FC<{
       </div>
       <ol className="grid gap-2 text-sm sm:grid-cols-3">
         {HOW_TO.map((text, index) => (
-          <li key={text} className="flex gap-2 rounded-md border border-border bg-surface p-2">
+          <Panel as="li" key={text} padding="sm" className="flex gap-2 bg-surface">
             <span
               aria-hidden
               className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary text-xs font-semibold text-primary-foreground"
@@ -94,7 +97,7 @@ export const RecordingOnramp: React.FC<{
               {index + 1}
             </span>
             <span>{text}</span>
-          </li>
+          </Panel>
         ))}
       </ol>
       <div
@@ -148,9 +151,7 @@ export const RecordingOnramp: React.FC<{
         }}
       />
       {message && (
-        <p className="text-sm text-status-down-text" role="alert">
-          {message}
-        </p>
+        <FormError>{message}</FormError>
       )}
       <div className="flex flex-wrap gap-2">
         <Button disabled={disabled} onClick={() => fileInput.current?.click()}>
@@ -198,6 +199,6 @@ export const RecordingOnramp: React.FC<{
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Panel>
   );
 };

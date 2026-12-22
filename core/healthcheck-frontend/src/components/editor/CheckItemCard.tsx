@@ -8,8 +8,11 @@ import {
 import {
   Button,
   DynamicForm,
+  FormError,
   healthcheckScriptContext,
   listSecretFieldKeys,
+  Panel,
+  Subheading,
   type FormPart,
   type TemplateCompletionProvider,
 } from "@checkstack/ui";
@@ -150,26 +153,29 @@ export function CheckItemCard({
   if (part === "rest") {
     return (
       <div className="space-y-3">
-        <h4 className="text-sm font-semibold">{label}</h4>
+        <Subheading level={4}>{label}</Subheading>
         {fields}
       </div>
     );
   }
 
   return (
-    <article
+    <Panel
+      as="section"
+      tone="inset"
+      padding="lg"
       id={`hc-item-${entry.id}`}
       aria-label={label}
-      className="scroll-mt-20 space-y-4 rounded-md border border-border bg-surface-inset p-4"
+      className="scroll-mt-20 space-y-4"
     >
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold">{label}</h3>
+          <Subheading>{label}</Subheading>
           {collectorDef?.description && <p className="text-xs text-muted-foreground">{collectorDef.description}</p>}
           {!collectorDef && (
-            <p className="text-xs text-status-down-text">
+            <FormError className="text-xs">
               This check item&apos;s plugin is not installed. Remove it or install the plugin.
-            </p>
+            </FormError>
           )}
         </div>
         {removable && !readOnly && (
@@ -185,6 +191,6 @@ export function CheckItemCard({
         )}
       </header>
       {fields}
-    </article>
+    </Panel>
   );
 }

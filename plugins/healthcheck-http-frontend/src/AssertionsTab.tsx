@@ -1,4 +1,5 @@
 import React from "react";
+import { FormError } from "@checkstack/ui";
 import type { FieldIssue } from "@checkstack/frontend-api";
 import { useCollectorEditorHost } from "@checkstack/healthcheck-common";
 import type { RequestStep } from "@checkstack/healthcheck-http-common";
@@ -54,9 +55,9 @@ export const AssertionsTab: React.FC<{
         </p>
       )}
       {issues.map((issue) => (
-        <p key={`${issue.path.join(".")}:${issue.message}`} className="text-xs text-destructive" role="alert">
+        <FormError key={`${issue.path.join(".")}:${issue.message}`} className="text-xs">
           {issue.message}
-        </p>
+        </FormError>
       ))}
     </div>
   );

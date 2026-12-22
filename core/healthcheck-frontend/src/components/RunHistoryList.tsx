@@ -1,6 +1,5 @@
 import React from "react";
-import { Skeleton, VirtualList, cn } from "@checkstack/ui";
-import { format } from "date-fns";
+import { Skeleton, VirtualList, cn, useDateFormatters } from "@checkstack/ui";
 import { Archive, GitCompare } from "lucide-react";
 import { RESULT_VERDICT_WORD, type ResultVerdict } from "@checkstack/common";
 import type { AggregatedBucket } from "@checkstack/healthcheck-common";
@@ -118,6 +117,7 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
   emptyMessage,
   className,
 }) => {
+  const formatters = useDateFormatters();
   const envNameById = new Map(
     environmentLabels.map((e) => [e.id, e.name]),
   );
@@ -258,7 +258,7 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
                 <div className="flex items-center gap-3 px-3 py-2.5">
                   <div className="h-px flex-1 bg-border" />
                   <span className="text-xs text-muted-foreground">
-                    Aggregated before {format(item.cutoff, "PP")}
+                    Aggregated before {formatters.date(item.cutoff)}
                   </span>
                   <div className="h-px flex-1 bg-border" />
                 </div>
@@ -275,8 +275,8 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
                   />
                   <div className="min-w-0 flex-1">
                     <span className="block truncate text-xs text-muted-foreground">
-                      {format(new Date(bucket.bucketStart), "PP p")} –{" "}
-                      {format(new Date(bucket.bucketEnd), "p")}
+                      {formatters.dateTime(bucket.bucketStart)} –{" "}
+                      {formatters.time(bucket.bucketEnd)}
                     </span>
                   </div>
                   <span

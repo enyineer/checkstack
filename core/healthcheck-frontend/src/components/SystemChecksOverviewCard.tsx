@@ -11,6 +11,8 @@ import { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
   HeartbeatAxis,
   HeartbeatStrip,
+  Panel,
+  Subheading,
   QueryErrorState,
   StatusGlyph,
   useNow,
@@ -157,8 +159,10 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
         : undefined;
   if (failed?.state === "error") {
     return (
-      <section
-        className="rounded-lg border border-border bg-card px-4 py-3"
+      <Panel
+        as="section"
+        padding="none"
+        className="px-4 py-3"
         data-testid="system-checks-card"
       >
         <QueryErrorState
@@ -166,25 +170,29 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
           onRetry={() => void failed.refetch()}
           resource="health checks"
         />
-      </section>
+      </Panel>
     );
   }
 
   if (!checks || checks.length === 0) return null;
 
   return (
-    <section
-      className="@container rounded-lg border border-border bg-card px-4 py-3"
+    <Panel
+      as="section"
+      padding="none"
+      className="@container px-4 py-3"
       data-testid="system-checks-card"
     >
-      <header className="mb-2 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-foreground">
-          Health checks · last 24 hours
-        </h3>
-        <Link to={tabHref} className="text-sm text-link hover:underline">
-          View all
-        </Link>
-      </header>
+      <Subheading
+        className="mb-2"
+        actions={
+          <Link to={tabHref} className="text-sm font-normal text-link hover:underline">
+            View all
+          </Link>
+        }
+      >
+        Health checks · last 24 hours
+      </Subheading>
       <ul>
         {rows.map((row) => {
           const strip = strips.get(row.id);
@@ -226,6 +234,6 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
       {hidden > 0 && (
         <p className="mt-1 text-xs text-muted-foreground">{hidden} more</p>
       )}
-    </section>
+    </Panel>
   );
 };

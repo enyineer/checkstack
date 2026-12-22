@@ -1,6 +1,5 @@
 import React from "react";
 import { Link } from "react-router";
-import { formatDistanceToNow } from "date-fns";
 import {
   readyData,
   usePluginClient,
@@ -10,9 +9,10 @@ import { countLabel, resolveRoute } from "@checkstack/common";
 import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
 import {
+  DateTimeText,
+  Disclosure,
   LoadingSpinner,
   QueryBoundary,
-  formatDateTime,
 } from "@checkstack/ui";
 import {
   ArtifactDataView,
@@ -67,24 +67,25 @@ const RecordGroup: React.FC<{
     <ul className="divide-y divide-border">
       {group.records.map((record) => (
         <li key={record.id} className="flex items-start gap-3 px-4 py-2">
-          <details className="min-w-0 flex-1">
-            <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span className="font-medium text-foreground">{record.typeLabel}</span>
-              <time
-                dateTime={record.createdAt.toISOString()}
-                title={formatDateTime(record.createdAt)}
-                className="text-xs text-muted-foreground numeric"
-              >
-                {formatDistanceToNow(record.createdAt, { addSuffix: true })}
-              </time>
-            </summary>
+          <Disclosure
+            className="min-w-0 flex-1"
+            label={
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>{record.typeLabel}</span>
+                <DateTimeText
+                  value={record.createdAt}
+                  className="text-xs font-normal text-muted-foreground"
+                />
+              </span>
+            }
+          >
             <div className="mt-2">
               <ArtifactDataView
                 data={record.data}
                 schema={schemaOf(record.artifactType)}
               />
             </div>
-          </details>
+          </Disclosure>
           {/* A link must not live inside <summary> (an interactive element in
               the disclosure's own control); it sits beside the details. */}
           <Link

@@ -36,6 +36,7 @@ import {
   ListEmptyState,
   LoadingSpinner,
   PageLayout,
+  Panel,
   RowAction,
   RowActions,
   SloScale,
@@ -400,7 +401,7 @@ const SlosPageContent: React.FC = () => {
             />
           }
           renderMobileCard={(row) => (
-            <div className="rounded-md border border-border bg-card p-3">
+            <Panel>
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate font-medium">{row.systemName}</span>
                 <span className="inline-flex items-center gap-2 text-sm">
@@ -423,7 +424,7 @@ const SlosPageContent: React.FC = () => {
                 · burn rate {row.view.burnRateText}
               </div>
               <div className="mt-2">{rowActions(row)}</div>
-            </div>
+            </Panel>
           )}
         />
         )}

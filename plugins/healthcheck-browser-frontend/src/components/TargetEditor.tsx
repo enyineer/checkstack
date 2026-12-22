@@ -10,6 +10,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Panel,
 } from "@checkstack/ui";
 import { describeLocator, type Locator, type LocatorStrategy, type Target } from "@checkstack/healthcheck-browser-common";
 import { ArrowDown, ArrowUp, Crosshair, Plus, Trash } from "lucide-react";
@@ -187,7 +188,7 @@ export const TargetEditor: React.FC<{
 }> = ({ idPrefix, target, onChange, pick, disabled }) => {
   const { primary, fallbacks } = splitTarget({ target });
   return (
-    <div className="space-y-3 rounded-md border border-border bg-surface p-3">
+    <Panel className="space-y-3 bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 truncate text-sm font-medium" data-testid="target-summary">
           {describeLocator({ locator: primary })}
@@ -291,6 +292,6 @@ export const TargetEditor: React.FC<{
           )}
         </div>
       </Disclosure>
-    </div>
+    </Panel>
   );
 };

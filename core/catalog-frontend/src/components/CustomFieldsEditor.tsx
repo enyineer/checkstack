@@ -1,11 +1,11 @@
 import React from "react";
 import {
   CopyableValue,
+  Disclosure,
   FormError,
   KeyValueEditor,
-  useDisclosure,
+  Panel,
 } from "@checkstack/ui";
-import { ChevronRight } from "lucide-react";
 import type { CustomFieldRow } from "./environment-fields.logic";
 import {
   customFieldReferences,
@@ -42,7 +42,6 @@ export const CustomFieldsEditor: React.FC<CustomFieldsEditorProps> = ({
   error,
 }) => {
   const references = customFieldReferences({ fields, scope });
-  const howTo = useDisclosure();
   return (
     <div id={id} className="space-y-3">
       <div role="group" aria-label="Custom fields">
@@ -60,18 +59,9 @@ export const CustomFieldsEditor: React.FC<CustomFieldsEditorProps> = ({
       </div>
       <FormError>{error}</FormError>
       {references.length > 0 && (
-        <div className="rounded-md border border-border bg-surface-inset px-3 py-2 text-sm">
-          <button
-            {...howTo.triggerProps}
-            className="inline-flex items-center gap-1 text-sm font-medium text-foreground hover:underline"
-          >
-            <ChevronRight
-              className={`h-4 w-4 transition-transform ${howTo.open ? "rotate-90" : ""}`}
-              aria-hidden="true"
-            />
-            How to use these in a health check
-          </button>
-          <div {...howTo.panelProps} className="mt-2 space-y-2">
+        <Panel tone="inset" className="text-sm">
+          <Disclosure label="How to use these in a health check" keepMounted>
+          <div className="mt-2 space-y-2">
             <p className="text-muted-foreground">
               Type a field&apos;s reference into a health check setting, for
               example its URL, and each system or environment fills in its own
@@ -85,7 +75,8 @@ export const CustomFieldsEditor: React.FC<CustomFieldsEditorProps> = ({
               ))}
             </ul>
           </div>
-        </div>
+          </Disclosure>
+        </Panel>
       )}
     </div>
   );

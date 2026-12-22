@@ -8,7 +8,7 @@ import {
   type AssignmentDefaults,
   type NotificationPolicy,
 } from "@checkstack/healthcheck-common";
-import { Button, SegmentedControl } from "@checkstack/ui";
+import { Button, SegmentedControl, Subheading } from "@checkstack/ui";
 import {
   NotificationPolicyEditor,
   RecoveryEditor,
@@ -54,7 +54,7 @@ export function AlertingSection({
     <>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">Status changes after</h3>
+          <Subheading>Status changes after</Subheading>
           {defaults.stateThresholds && !readOnly && (
             <Button variant="ghost" size="sm" onClick={() => onChange(without(defaults, "stateThresholds"))}>
               Reset to platform default
@@ -74,7 +74,7 @@ export function AlertingSection({
         />
       </div>
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Recovery</h3>
+        <Subheading>Recovery</Subheading>
         <RecoveryEditor
           idPrefix="hc-defaults"
           value={defaults.recoverySeconds ?? null}
@@ -86,7 +86,7 @@ export function AlertingSection({
         />
       </div>
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Notifications</h3>
+        <Subheading>Notifications</Subheading>
         <SegmentedControl
           ariaLabel="Notifications"
           size="sm"
@@ -134,7 +134,7 @@ export function RetentionDefault({
 }: Pick<CheckDefaultsProps, "defaults" | "onChange" | "readOnly">): React.ReactElement {
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-semibold">Data retention</h3>
+      <Subheading>Data retention</Subheading>
       <SegmentedControl
         ariaLabel="Data retention"
         size="sm"

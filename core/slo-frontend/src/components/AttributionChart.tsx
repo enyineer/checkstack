@@ -71,7 +71,7 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
         {remainingPercent > 0 && (
           <div
             className={cn(
-              "bg-success/30",
+              "bg-inset",
               !isLowPower && "transition-all duration-500",
             )}
             style={{ width: `${remainingPercent}%` }}
@@ -97,7 +97,7 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
           </div>
         )}
         <div className="flex items-center gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-sm bg-success/30" />
+          <div className="w-2.5 h-2.5 rounded-sm bg-inset border border-border" />
           <span className="text-muted-foreground">
             {describeBudgetBalance({
               remainingMinutes:

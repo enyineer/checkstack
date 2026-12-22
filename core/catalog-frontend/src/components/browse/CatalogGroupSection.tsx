@@ -1,7 +1,7 @@
 import React from "react";
 import type { StatusKind } from "@checkstack/common";
-import { StatusBadge, cn, usePerformance } from "@checkstack/ui";
-import { ChevronDown, FolderTree, Layers } from "lucide-react";
+import { Disclosure, Panel, StatusBadge, cn } from "@checkstack/ui";
+import { FolderTree, Layers } from "lucide-react";
 import { FollowButton } from "@checkstack/notification-frontend";
 import { catalogGroupTarget } from "@checkstack/catalog-common";
 import type { GroupSection } from "./filterEntities.logic";
@@ -81,7 +81,6 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
   statusBySystemId,
   filtersActive = false,
 }) => {
-  const { isLowPower } = usePerformance();
   const Icon = section.isUngrouped ? Layers : FolderTree;
 
   // Follow buttons hide themselves for guests. The group-level button needs a
@@ -89,22 +88,23 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
   const canFollowGroup = !section.isUngrouped;
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card">
-      <div className="flex items-center pl-1">
-        <button
-          type="button"
-          onClick={() => onToggle(section.id, !section.open)}
-          aria-expanded={section.open}
-          className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ChevronDown
-            className={cn(
-              "h-4 w-4 shrink-0 text-muted-foreground",
-              !isLowPower && "transition-transform",
-              section.open ? "rotate-0" : "-rotate-90",
-            )}
-            aria-hidden="true"
-          />
+    <Panel padding="none" className="relative overflow-hidden">
+      <Disclosure
+        variant="row"
+        open={section.open}
+        onOpenChange={(open) => onToggle(section.id, open)}
+        trailing={
+          canFollowGroup ? (
+            <FollowButton
+              target={catalogGroupTarget}
+              resourceKey={section.id}
+              label={section.name}
+              compact
+            />
+          ) : undefined
+        }
+        label={
+          <span className="flex min-w-0 flex-1 items-center gap-3 py-1">
           <Icon
             className="h-4 w-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
@@ -131,20 +131,9 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
               {section.totalCount === 1 ? "system" : "systems"}
             </span>
           </span>
-        </button>
-        {canFollowGroup && (
-          <div className="shrink-0 pr-2 pl-1">
-            <FollowButton
-              target={catalogGroupTarget}
-              resourceKey={section.id}
-              label={section.name}
-              compact
-            />
-          </div>
-        )}
-      </div>
-
-      {section.open && (
+          </span>
+        }
+      >
         <div
           className={cn(
             "px-4 pb-4 pl-5",
@@ -168,7 +157,7 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
             ))
           )}
         </div>
-      )}
-    </div>
+      </Disclosure>
+    </Panel>
   );
 };

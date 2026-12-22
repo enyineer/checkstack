@@ -20,6 +20,7 @@ import {
   Skeleton,
   StackedTimeline,
   StatTile,
+  Subheading,
   TimeSeriesChart,
   cn,
   useDefinitionName,
@@ -264,9 +265,9 @@ function CollectorGroup({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-2 border-b border-border/60 pb-2">
-        <h3 className="text-sm font-medium">
+        <Subheading>
           <DefinitionName namespace="collector" id={group.collectorId} />
-        </h3>
+        </Subheading>
         {group.instanceLabel && (
           <span className="text-xs text-muted-foreground">
             {group.instanceLabel}

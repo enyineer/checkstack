@@ -51,6 +51,7 @@ import {
   QueryBoundary,
   Label,
   useIsMobile,
+  Panel,
 } from "@checkstack/ui";
 import { Plus, Wrench, Trash, Edit2, CheckCircle2 } from "lucide-react";
 import {
@@ -559,7 +560,7 @@ const MaintenancesPageContent: React.FC = () => {
           {/* The bulk bar only exists while something is selected; a phone
               has no table header, so it also carries "Select all". */}
           {canManageAny && (selectedIds.size > 0 || isMobile) && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-2">
+            <Panel padding="sm" className="mb-3 flex flex-wrap items-center justify-between gap-3 px-4">
               <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
                 <Checkbox
                   checked={allSelected}
@@ -584,11 +585,10 @@ const MaintenancesPageContent: React.FC = () => {
                     Complete
                   </Button>
                   <Button
-                    variant="secondary"
+                    variant="destructive"
                     size="sm"
                     onClick={() => void handleBulkDelete()}
                     disabled={deletableSelected.length === 0}
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
                   >
                     <Trash className="mr-2 h-4 w-4" />
                     Delete
@@ -602,7 +602,7 @@ const MaintenancesPageContent: React.FC = () => {
                   </Button>
                 </div>
               )}
-            </div>
+            </Panel>
           )}
 
           <FollowStatesProvider items={followItems}>
@@ -673,11 +673,11 @@ const MaintenancesPageContent: React.FC = () => {
                 />
               }
               renderMobileCard={(maintenance) => (
-                <div
+                <Panel
                   data-state={
                     selectedIds.has(maintenance.id) ? "selected" : undefined
                   }
-                  className="rounded-md border border-border bg-card p-3 data-[state=selected]:border-primary"
+                  className="data-[state=selected]:border-primary"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
@@ -717,7 +717,7 @@ const MaintenancesPageContent: React.FC = () => {
                     {followButton(maintenance)}
                     {rowActions(maintenance)}
                   </div>
-                </div>
+                </Panel>
               )}
             />
           </FollowStatesProvider>

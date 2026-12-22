@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
   Toggle,
+  Panel,
 } from "@checkstack/ui";
 import { HealthCheckRulesEditor, type ScopeCell } from "./HealthCheckRulesEditor";
 
@@ -81,7 +82,7 @@ export const DependencyEdgeForm: React.FC<Props> = ({
           {IMPACT_TYPE_LABELS[impactType].description}
         </p>
       </div>
-      <div className="flex items-center justify-between rounded-lg border border-border bg-card p-3">
+      <Panel className="flex items-center justify-between">
         <div className="space-y-0.5">
           <Label>{compact ? "Multi-hop" : "Multi-hop propagation"}</Label>
           <p className="text-xs text-muted-foreground">
@@ -95,7 +96,7 @@ export const DependencyEdgeForm: React.FC<Props> = ({
           onCheckedChange={onTransitiveChange}
           aria-label="Enable multi-hop propagation"
         />
-      </div>
+      </Panel>
       <HealthCheckRulesEditor
         targetSystemId={targetSystemId}
         rules={healthCheckRules}

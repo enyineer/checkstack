@@ -1,6 +1,6 @@
 import React from "react";
 import { FlaskConical } from "lucide-react";
-import { Button, Tabs, type StepVariableGroup, type TabItem } from "@checkstack/ui";
+import { Button, Panel, Subheading, Tabs, type StepVariableGroup, type TabItem } from "@checkstack/ui";
 import type { FieldIssue } from "@checkstack/frontend-api";
 import type { RequestStep } from "@checkstack/healthcheck-http-common";
 import { AssertionsTab } from "./AssertionsTab";
@@ -98,12 +98,9 @@ export const StepPanelBody: React.FC<{
         />
       )}
       {onRunUpToHere && (
-        <section
-          className="space-y-2 rounded-md border border-border bg-surface p-3"
-          aria-label="Last run of this step"
-        >
+        <Panel as="section" className="space-y-2" aria-label="Last run of this step">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-sm font-semibold">Last run</h4>
+            <Subheading level={4}>Last run</Subheading>
             {stale && run?.trace && (
               <span className="text-xs text-muted-foreground">Out of date: the flow changed since.</span>
             )}
@@ -128,7 +125,7 @@ export const StepPanelBody: React.FC<{
               Not run yet. Run the flow up to this step to see what was sent and what came back.
             </p>
           )}
-        </section>
+        </Panel>
       )}
     </div>
   );

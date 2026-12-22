@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button, usePerformance } from "@checkstack/ui";
+import { Button, Panel, usePerformance } from "@checkstack/ui";
 import type { AssertableFieldDto } from "@checkstack/common";
 import { Plus, Sparkles } from "lucide-react";
 import { GroupBlock } from "./GroupBlock";
@@ -357,7 +357,7 @@ export function RuleEditor({
   };
 
   const undoBar = undo && !readOnly && (
-    <div role="status" className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm">
+    <Panel role="status" padding="none" className="flex items-center gap-2 px-3 py-2 text-sm">
       <span>{undo.message}</span>
       <Button
         ref={(element) => registerControl("undo", element)}
@@ -369,13 +369,13 @@ export function RuleEditor({
       >
         Undo
       </Button>
-    </div>
+    </Panel>
   );
 
   if (value.length === 0) {
     return (
       <div className="space-y-2" data-rule-editor={idPrefix}>
-        <div className="rounded-md border border-dashed border-border bg-card p-4 text-sm">
+        <Panel padding="lg" className="border-dashed text-sm">
           <p className="text-muted-foreground">No rules: a run is healthy as long as the check completes.</p>
           {!readOnly && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -395,7 +395,7 @@ export function RuleEditor({
               )}
             </div>
           )}
-        </div>
+        </Panel>
         {undoBar}
       </div>
     );

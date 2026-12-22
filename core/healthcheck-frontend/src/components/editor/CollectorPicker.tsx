@@ -3,7 +3,7 @@ import type {
   CollectorConfigEntry,
   CollectorDto,
 } from "@checkstack/healthcheck-common";
-import { Badge } from "@checkstack/ui";
+import { Badge, Button, Spinner, Subheading } from "@checkstack/ui";
 import { Search } from "lucide-react";
 import { isBuiltInCollector } from "../../hooks/useCollectors";
 
@@ -38,7 +38,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
     return (
       <div className="space-y-4">
         <h2 className="text-lg font-semibold">Add check item</h2>
-        <p className="text-sm text-muted-foreground">Loading collectors...</p>
+        <Spinner label="Loading collectors..." />
       </div>
     );
   }
@@ -48,19 +48,15 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
     const canAdd = !alreadyAdded || collector.allowMultiple;
 
     return (
-      <button
+      <Button
         key={collector.id}
-        type="button"
+        variant="secondary"
         disabled={!canAdd}
         onClick={() => onAdd(collector.id)}
-        className={`flex flex-col items-start gap-1.5 rounded-lg border p-4 text-left transition-all ${
-          canAdd
-            ? "hover:border-primary/50 cursor-pointer"
-            : "opacity-50 cursor-not-allowed"
-        }`}
+        className="h-auto flex-col items-start justify-start gap-1.5 whitespace-normal p-4 text-left font-normal"
       >
         <div className="flex w-full items-center justify-between gap-2">
-          <h3 className="font-semibold text-sm">{collector.displayName}</h3>
+          <span className="text-sm font-semibold">{collector.displayName}</span>
           <div className="flex gap-1.5 shrink-0">
             {collector.allowMultiple && (
               <Badge variant="outline" className="text-[10px]">
@@ -79,7 +75,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
             {collector.description}
           </p>
         )}
-      </button>
+      </Button>
     );
   };
 
@@ -101,9 +97,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
         <div className="space-y-6">
           {builtInCollectors.length > 0 && (
             <section>
-              <h3 className="text-xs font-semibold text-muted-foreground mb-3">
-                Built-in
-              </h3>
+              <Subheading tone="label" className="mb-3">Built-in</Subheading>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {builtInCollectors.map((col) => renderCollectorCard(col))}
               </div>
@@ -112,9 +106,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
 
           {externalCollectors.length > 0 && (
             <section>
-              <h3 className="text-xs font-semibold text-muted-foreground mb-3">
-                External
-              </h3>
+              <Subheading tone="label" className="mb-3">External</Subheading>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {externalCollectors.map((extCol) =>
                   renderCollectorCard(extCol),
