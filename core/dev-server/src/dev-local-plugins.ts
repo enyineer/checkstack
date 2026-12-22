@@ -88,7 +88,7 @@ function tsxTargets({ manifest }: { manifest: SourceManifest }): string[] {
     if (typeof value === "string") {
       if (value.endsWith(".tsx")) targets.add(value);
     } else if (typeof value === "object" && value !== null) {
-      Object.values(value).forEach(collect);
+      for (const entry of Object.values(value)) collect(entry);
     }
   };
   collect([manifest.main, manifest.exports]);

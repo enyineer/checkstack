@@ -226,7 +226,7 @@ export function auditSharedDeps({
   if (!type.success || !hasFrontendPart({ type: type.data })) return [];
 
   const findings: CompatFinding[] = [];
-  const sections = DEPENDENCY_SECTIONS.map((section) => pkg[section]).filter(isRecord);
+  const sections = DEPENDENCY_SECTIONS.map((section) => pkg[section]).filter((block) => isRecord(block));
   const name = typeof pkg.name === "string" ? pkg.name : "";
   const undeclared = Object.entries(shared).filter(
     ([dependency, { requiredVersion }]) =>
