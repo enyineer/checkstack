@@ -71,8 +71,9 @@ export const {{pluginNameCamel}}Contract = {
   // capability from the mode and cannot drift:
   //   createItem: instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" }
   //   updateItem: instanceAccess: { by: "id", param: "id" }
-  //   deleteItem: the same, plus `deletes: { type: {{pluginNameCamel}}ResourceTypes.item, idParam: "id" }`
-  //     (removes the item's team grants with it, so none are left behind)
+  //   deleteItem: the same, plus `deletes: { resourceType: {{pluginNameCamel}}ResourceTypes.item, idParam: "id" }`
+  //     (removes the item's team grants with it; without it they stay behind as
+  //     orphans, and `bun run doctor` reports the procedure)
   //   getItem: instanceAccess: { by: "id", param: "id" }
   //   ("for a parent" instead: instanceAccess: { by: "parent",
   //     type: catalogResourceTypes.system, action: "manage", idParam: "systemId" })

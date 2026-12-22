@@ -103,25 +103,59 @@ export function auditUpdateDefaults({ module }: { module: LoadedModule }): strin
   });
 }
 
+/** A procedure that removes something, and what its name says it removes. */
+const DELETE_NAME =
+  /^(?:delete|remove|destroy|purge|bulk(?:Delete|Remove|Destroy|Purge))(?![a-z])(.*)$/;
+
+/** The modes that let a team's grant on the object itself decide. */
+const GRANTED_MODES = new Set(["id", "bulk", "create", "listFilter", "record"]);
+
+function typeOf({ meta }: { meta: Partial<ProcedureMetadata> }): string | undefined {
+  const rule = (meta.access as readonly AccessRule[] | undefined)?.[0];
+  return rule ? qualifyResourceType(rule.pluginId, rule.resource) : undefined;
+}
+
+/** `deleteWidget`, `removeWidgets` and a bare `delete` on the rule of `widget`. */
+function namesResource({ target, resource }: { target: string; resource: string }): boolean {
+  const noun = resource.replaceAll(/[-_]/g, "").toLowerCase();
+  const named = target.toLowerCase();
+  return ["", noun, `${noun}s`, `${noun}es`, noun.replace(/y$/, "ies")].includes(named);
+}
+
 /**
  * A procedure that deletes a team-scoped object without saying so: the grants
  * that point at the object stay behind.
  */
 export function auditTeamScopedDeletes({ module }: { module: LoadedModule }): string[] {
-  return proceduresOf({ module }).flatMap(({ name, meta }) => {
-    if (!/^delete(?:[A-Z]|$)/.test(name) || meta.deletes) return [];
+  const procedures = proceduresOf({ module });
+  const granted = new Set(
+    procedures.flatMap(({ meta }) =>
+      GRANTED_MODES.has(meta.instanceAccess?.by ?? "") ? [typeOf({ meta })] : [],
+    ),
+  );
+  return procedures.flatMap(({ name, meta, input }) => {
+    const target = DELETE_NAME.exec(name)?.[1];
+    if (target === undefined || meta.deletes) return [];
     const access = meta.instanceAccess;
-    if (access?.by !== "id") return [];
     const rule = (meta.access as readonly AccessRule[] | undefined)?.[0];
-    if (!rule) return [];
-    // `deleteWidget` on the rule of `widget`; a delete of something INSIDE the
-    // object (`deleteIncidentUpdate`) leaves the object and its grants alone.
-    const noun = rule.resource.replaceAll(/[-_]/g, "").toLowerCase();
-    const target = name.slice("delete".length).toLowerCase();
-    if (target !== "" && target !== noun) return [];
-    const type = qualifyResourceType(rule.pluginId, rule.resource);
+    const type = typeOf({ meta });
+    if (!access || !rule || !type || !granted.has(type)) return [];
+
+    const keys = Object.keys(objectOf(input)?.shape ?? {});
+    const idParam =
+      access.by === "id" ? access.param : access.by === "bulk" ? access.idsParam : undefined;
+    // An input that carries nothing but the object's own id deletes the object,
+    // whatever its name says. A second id (`deleteUpdate({ incidentId, updateId })`)
+    // names something INSIDE the object, which keeps its grants.
+    const onlyNamesObject = idParam !== undefined && keys.length === 1 && keys[0] === idParam;
+    if (!onlyNamesObject && !namesResource({ target, resource: rule.resource })) return [];
+
+    const source =
+      access.by === "bulk"
+        ? 'resultsKey: "<the output field with the per-id results>"'
+        : `idParam: ${JSON.stringify(idParam ?? (keys.length === 1 ? keys[0] : "<the input field with the id>"))}`;
     return [
-      `${name}: it deletes a \`${type}\`, which teams can be granted, without declaring it, so its grants outlive it. Add \`deletes: { resourceType: <the resource>.type, idParam: ${JSON.stringify(access.param)} }\` to the procedure. See ${DOCS}/backend/teams/.`,
+      `${name}: it deletes a \`${type}\`, which teams can be granted, without declaring it, so its grants outlive it. Add \`deletes: { resourceType: <the resource>.type, ${source} }\` to the procedure. See ${DOCS}/backend/teams/.`,
     ];
   });
 }

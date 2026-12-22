@@ -64,6 +64,56 @@ describe("auditTeamScopedDeletes", () => {
     expect(message).toContain("deletes: {");
   });
 
+  const audit = (procedures: Record<string, unknown>) =>
+    auditTeamScopedDeletes({ module: contract(procedures) });
+  const updateWidget = proc(base).input(input).output(z.object({}));
+
+  it("names the procedure and the id field to declare", () => {
+    const [message] = audit({
+      removeWidget: proc({ ...base, instanceAccess: { by: "id", param: "widgetId" } })
+        .input(z.object({ widgetId: z.string().max(5) }))
+        .output(z.object({})),
+    });
+    expect(message).toStartWith("removeWidget: ");
+    expect(message).toContain('idParam: "widgetId"');
+  });
+
+  it("finds a delete whose name does not repeat the resource's", () => {
+    expect(
+      audit({ deleteObjective: proc(base).input(input).output(z.object({})) }),
+    ).toEqual([expect.stringContaining("deleteObjective: ")]);
+  });
+
+  it("finds a bulk delete and asks for its results", () => {
+    expect(
+      audit({
+        bulkDeleteWidgets: proc({ ...base, instanceAccess: { by: "bulk", idsParam: "ids" } })
+          .input(z.object({ ids: z.array(z.string().max(5)).max(5) }))
+          .output(z.object({})),
+      }),
+    ).toEqual([expect.stringContaining("resultsKey: ")]);
+  });
+
+  it("finds a global delete only when another procedure lets teams in", () => {
+    const deleteWidget = proc({ ...base, instanceAccess: { by: "global" } })
+      .input(input)
+      .output(z.object({}));
+    expect(audit({ deleteWidget })).toEqual([]);
+    expect(audit({ deleteWidget, updateWidget })).toEqual([
+      expect.stringContaining('idParam: "id"'),
+    ]);
+  });
+
+  it("leaves a delete of something inside the object alone, whatever its id is called", () => {
+    expect(
+      audit({
+        deleteUpdate: proc({ ...base, instanceAccess: { by: "id", param: "widgetId" } })
+          .input(z.object({ widgetId: z.string().max(5), updateId: z.string().max(5) }))
+          .output(z.object({})),
+      }),
+    ).toEqual([]);
+  });
+
   it("accepts a declared delete, and a delete of something inside the object", () => {
     expect(
       auditTeamScopedDeletes({
@@ -74,7 +124,9 @@ describe("auditTeamScopedDeletes", () => {
           })
             .input(input)
             .output(z.object({})),
-          deleteWidgetNote: proc(base).input(input).output(z.object({})),
+          deleteWidgetNote: proc(base)
+            .input(input.extend({ noteId: z.string().max(5) }))
+            .output(z.object({})),
         }),
       }),
     ).toEqual([]);
@@ -85,7 +137,7 @@ describe("auditTeamScopedDeletes", () => {
 describe("the contracts of this repository", () => {
   const root = path.resolve(import.meta.dirname, "../../../..");
   const contracts = [
-    ...new Bun.Glob("{core,plugins}/*-common/src/rpc-contract.ts").scanSync({ cwd: root }),
+    ...new Bun.Glob("{core,plugins}/*-common/src/**/*contract.ts").scanSync({ cwd: root }),
   ];
 
   it("fill in no defaults on update and declare every delete", async () => {

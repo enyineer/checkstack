@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from "bun:test";
+import { foreignResourceType, type ProcedureMetadata } from "@checkstack/common";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -280,6 +281,23 @@ describe("scaffoldSinglePackage", () => {
         io: { log: () => {}, warn: () => {} },
       }),
     ).rejects.toThrow("resolveVersion");
+  });
+});
+
+describe("the team-scoping comment of a scaffolded contract", () => {
+  it("names a `deletes` that the contract type accepts, and the doctor", () => {
+    const template = fs.readFileSync(
+      path.resolve(import.meta.dirname, "../templates/common/src/rpc-contract.ts.hbs"),
+      "utf8",
+    );
+    const declared = /plus `deletes: \{ (\w+): \S+, (\w+): "id" \}`/.exec(template);
+    // The literal is held to the type, so a renamed field fails to compile here.
+    const deletes = {
+      resourceType: foreignResourceType({ qualified: "acme.item" }),
+      idParam: "id",
+    } satisfies NonNullable<ProcedureMetadata["deletes"]>;
+    expect(declared?.slice(1)).toEqual(Object.keys(deletes));
+    expect(template).toContain("`bun run doctor` reports the procedure");
   });
 });
 

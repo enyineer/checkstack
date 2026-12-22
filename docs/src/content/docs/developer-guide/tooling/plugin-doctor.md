@@ -90,6 +90,13 @@ deleteFeed: proc({
 })
 ```
 
+The doctor names every `delete`, `remove`, `destroy`, `purge` or bulk procedure
+that lacks it, including a `by: "global"` delete of a resource that another
+procedure opens to teams. A bulk delete names its results instead:
+`deletes: { resourceType: feedResource.type, resultsKey: "results" }`. A procedure
+that removes something inside the object, such as `deleteFeedNote({ id, noteId })`,
+needs nothing: the object keeps its grants.
+
 ## One copy of what you share
 
 Your plugin and the platform must use the same copy of `react`, `react-dom`,
