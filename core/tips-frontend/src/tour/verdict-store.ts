@@ -166,6 +166,27 @@ export function visibleSteps({
     .map(({ step }) => step);
 }
 
+/**
+ * What the store holds once a probe reports `incoming`. A verdict that was
+ * answered keeps its answer while the probe re-reads (a refetch after another
+ * session or tab changed the data): the answer is replaced when the new one
+ * arrives, never by "unknown". Otherwise every background refetch of a probe's
+ * query would flip the whole tour to "loading", unmount the open chapter and
+ * lose its active step, the ring and the opened drawer. Only a probe that has
+ * not answered yet is `loading`. Pure.
+ */
+export function settleVerdict({
+  current,
+  incoming,
+}: {
+  current: GateVerdict | undefined;
+  incoming: GateVerdict;
+}): GateVerdict {
+  return incoming.loading && current !== undefined && !current.loading
+    ? current
+    : incoming;
+}
+
 export function publishVerdict({
   key,
   verdict,
@@ -174,15 +195,16 @@ export function publishVerdict({
   verdict: GateVerdict;
 }): void {
   const current = verdicts.get(key);
+  const settled = settleVerdict({ current, incoming: verdict });
   if (
     current &&
-    current.loading === verdict.loading &&
-    current.allowed === verdict.allowed
+    current.loading === settled.loading &&
+    current.allowed === settled.allowed
   ) {
     return;
   }
   const next = new Map(verdicts);
-  next.set(key, verdict);
+  next.set(key, settled);
   verdicts = next;
   emit();
 }
@@ -211,6 +233,11 @@ const subscribe = (listener: Listener): (() => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
+
+/** The current verdicts (the snapshot `useVerdicts` renders from). */
+export function verdictsSnapshot(): ReadonlyMap<string, GateVerdict> {
+  return verdicts;
+}
 
 export function useVerdicts(): ReadonlyMap<string, GateVerdict> {
   return useSyncExternalStore(

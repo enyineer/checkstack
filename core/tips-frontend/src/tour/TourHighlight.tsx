@@ -5,10 +5,9 @@ import { useShellNavigation } from "@checkstack/frontend-api";
 import { cn, usePerformance } from "@checkstack/ui";
 import { findAnchorElement } from "./anchor";
 import {
-  MAX_SETTLE_FRAMES,
-  SETTLED_FRAMES,
   giveUpDelay,
   sameBox,
+  shouldKeepSettling,
   shouldRequestReveal,
   type AnchorStatus,
 } from "./highlight.logic";
@@ -84,19 +83,24 @@ export function TourHighlight({
     const measure = (): void => {
       setRect(element ? element.getBoundingClientRect() : undefined);
     };
-    // A drawer slides in: follow the entry until it stops moving.
+    // A drawer slides in: follow the entry until it stops moving (and for a
+    // minimum time, as its animation may start late on a busy machine).
     const settle = (): void => {
       let last = element?.getBoundingClientRect();
       let still = 0;
-      let frames = 0;
+      const startedAt = performance.now();
       const step = (): void => {
-        frames += 1;
         if (!element || !last) return;
         const now = element.getBoundingClientRect();
         still = sameBox({ a: now, b: last }) ? still + 1 : 0;
         last = now;
         measure();
-        if (still < SETTLED_FRAMES && frames < MAX_SETTLE_FRAMES) {
+        if (
+          shouldKeepSettling({
+            stillFrames: still,
+            elapsedMs: performance.now() - startedAt,
+          })
+        ) {
           frame = requestAnimationFrame(step);
         }
       };
@@ -166,12 +170,18 @@ export function TourHighlight({
     }
     globalThis.addEventListener("resize", measure);
     globalThis.addEventListener("scroll", measure, true);
+    // A slide-in that finishes after the follow loop gave up still lands the
+    // ring: the entry's final box is measured when the animation ends.
+    globalThis.addEventListener("animationend", measure, true);
+    globalThis.addEventListener("transitionend", measure, true);
     return () => {
       observer?.disconnect();
       if (giveUp) clearTimeout(giveUp);
       if (frame !== undefined) cancelAnimationFrame(frame);
       globalThis.removeEventListener("resize", measure);
       globalThis.removeEventListener("scroll", measure, true);
+      globalThis.removeEventListener("animationend", measure, true);
+      globalThis.removeEventListener("transitionend", measure, true);
     };
   }, [anchor, pathname, isLowPower, showNonce, dismissed, key]);
 

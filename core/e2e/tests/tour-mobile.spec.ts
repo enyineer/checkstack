@@ -133,8 +133,11 @@ for (const viewport of VIEWPORTS) {
 
       const ring = page.getByTestId("tour-highlight");
       await expect(ring).toBeVisible({ timeout: 10_000 });
-      // Wait for a drawer slide-in to settle before measuring: poll until the
-      // ring's centre sits on a tour anchor instead of guessing a duration.
+      // Wait for the ring to settle on the sidebar entry before measuring:
+      // poll until it is fully on screen with its centre on a sidebar entry
+      // (not on the step's earlier ring, which a tablet already shows for
+      // the first step, nor mid-slide of a phone drawer), instead of guessing
+      // a duration.
       await expect
         .poll(
           () =>
@@ -143,31 +146,18 @@ for (const viewport of VIEWPORTS) {
                 .querySelector("[data-testid='tour-highlight']")
                 ?.getBoundingClientRect();
               if (!rect) return false;
+              const onScreen =
+                rect.top >= 0 &&
+                rect.bottom <= window.innerHeight &&
+                rect.left >= 0 &&
+                rect.right <= window.innerWidth;
               const element = document.elementFromPoint(
                 rect.left + rect.width / 2,
                 rect.top + rect.height / 2,
               );
-              return Boolean(element?.closest("[data-tour]"));
-            }),
-          { timeout: 5000 },
-        )
-        .toBe(true);
-
-      // The drawer slides in and the ring follows it: wait until the ring is
-      // fully on screen (a slow machine otherwise samples it mid-slide).
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() => {
-              const rect = document
-                .querySelector("[data-testid='tour-highlight']")
-                ?.getBoundingClientRect();
-              return Boolean(
-                rect &&
-                  rect.top >= 0 &&
-                  rect.bottom <= window.innerHeight &&
-                  rect.left >= 0 &&
-                  rect.right <= window.innerWidth,
+              return (
+                onScreen &&
+                Boolean(element?.closest("[data-tour^='nav:route:']"))
               );
             }),
           { timeout: 5000 },

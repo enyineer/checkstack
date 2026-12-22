@@ -53,7 +53,31 @@ export function sameBox({
   );
 }
 
-/** Frames of an unchanged box after which a slide-in is considered settled. */
+/** Frames of an unchanged box after which a slide-in can be considered settled. */
 export const SETTLED_FRAMES = 3;
-/** Upper bound on the frames spent waiting for a slide-in to settle. */
-export const MAX_SETTLE_FRAMES = 40;
+/**
+ * The least time the ring keeps following an entry before it may stop. A
+ * drawer's slide-in is 300ms, but on a busy machine its animation does not
+ * start for several frames: the entry then sits at its start position for
+ * more than `SETTLED_FRAMES` frames and would wrongly count as "stopped",
+ * leaving the ring behind off screen.
+ */
+export const MIN_SETTLE_MS = 500;
+/** Upper bound on the time spent waiting for a slide-in to settle. */
+export const MAX_SETTLE_MS = 2500;
+
+/**
+ * Whether the ring keeps following the entry after a frame: until its box
+ * held still for `SETTLED_FRAMES` frames AND `MIN_SETTLE_MS` passed since the
+ * look began, and never past `MAX_SETTLE_MS`. Pure.
+ */
+export function shouldKeepSettling({
+  stillFrames,
+  elapsedMs,
+}: {
+  stillFrames: number;
+  elapsedMs: number;
+}): boolean {
+  if (elapsedMs >= MAX_SETTLE_MS) return false;
+  return stillFrames < SETTLED_FRAMES || elapsedMs < MIN_SETTLE_MS;
+}

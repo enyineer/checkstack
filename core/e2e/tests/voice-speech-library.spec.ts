@@ -58,6 +58,16 @@ async function restoreInstance({
     const { json } = (await listed.json()) as {
       json: { entries: Array<{ meta: { id: string }; installed: boolean }> };
     };
+    // The chosen voice outlives an uninstall (it is a preference, not install
+    // state). A serial retry after the voice test switched it would otherwise
+    // find "High" in use instead of the first voice and fail on that alone.
+    const reset = await admin.request.post("/api/voice/setSpeechVoice", {
+      data: { json: { entryId: FIXTURE_PERMISSIVE_ID, voiceId: "low" } },
+    });
+    expect(
+      reset.ok(),
+      `reset the fixture voice: ${await reset.text()}`,
+    ).toBeTruthy();
     for (const entryId of [
       FIXTURE_PERMISSIVE_ID,
       FIXTURE_GPL_ID,
@@ -459,7 +469,7 @@ test("pronunciations: add, reject a duplicate, edit, hear, delete", async ({
   await section.getByLabel("How it sounds").fill("zorb if eye");
   await section.getByRole("button", { name: "Add pronunciation" }).click();
   await expect(row).toBeVisible({ timeout: NAV });
-  await expect(row).toContainText("Respelling");
+  await expect(row).toContainText("Sounds like (plain spelling)");
   await expect(row).toContainText("zorb if eye");
 
   // The same word again (any case) is refused with a message.
