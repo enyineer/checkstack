@@ -355,6 +355,7 @@ export const createNotificationRouter = ({
   const strategyService: StrategyService = createStrategyService({
     db: database,
     configService,
+    strategyRegistry,
   });
 
   const delivery: ExternalDelivery =
@@ -1818,10 +1819,9 @@ export const createNotificationRouter = ({
         const userId = (context.user as RealUser).id;
         const strategies = strategyRegistry.getStrategies();
 
-        // Get user's preferences (redacted - no secrets)
-        const userPrefs = await strategyService.getAllUserPreferencesRedacted(
-          userId
-        );
+        // Decrypted: a channel may need a secret to know its address. Only the
+        // redacted view of the settings is returned below.
+        const userPrefs = await strategyService.getAllUserPreferences(userId);
         const prefsMap = new Map(
           userPrefs.map((p) => [p.strategyId, p.preference])
         );
@@ -1902,6 +1902,10 @@ export const createNotificationRouter = ({
             const userConfigSchema = strategy.userConfig
               ? toJsonSchema(strategy.userConfig.schema)
               : undefined;
+            const userConfigView = strategyService.viewUserConfig({
+              strategyId: strategy.qualifiedId,
+              userConfig: pref?.userConfig,
+            });
 
             return {
               strategyId: strategy.qualifiedId,
@@ -1915,7 +1919,8 @@ export const createNotificationRouter = ({
               isConfigured,
               linkedAt: pref?.linkedAt ? new Date(pref.linkedAt) : undefined,
               userConfigSchema,
-              userConfig: pref?.userConfig,
+              userConfig: userConfigView?.config,
+              storedUserSecretFields: userConfigView?.storedSecretFields ?? [],
               userInstructions: resolveNotificationInstructions({
                 instructions: strategy.userInstructions,
                 publicBaseUrl: publicBaseUrl({ env: process.env }),
@@ -1940,7 +1945,8 @@ export const createNotificationRouter = ({
 
         await strategyService.setUserPreference(userId, strategyId, {
           enabled,
-          userConfig,
+          // Switching a channel on or off sends no settings: keep them.
+          ...(userConfig === undefined ? {} : { userConfig }),
         });
       }
     ),

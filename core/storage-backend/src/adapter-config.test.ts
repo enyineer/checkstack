@@ -20,6 +20,7 @@ describe("adapter settings", () => {
   it("keeps a stored value when the input leaves it blank", () => {
     expect(
       mergeAdapterInput({
+        schema: z.object({ secret: secret(), bucket: z.string() }),
         stored: { secret: "kept", bucket: "a" },
         input: { secret: "", bucket: "b" },
       }),

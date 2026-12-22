@@ -6,7 +6,7 @@ import {
   qualifyId,
   resolveOptionalText,
   resolveText,
-  secretFieldNames,
+  topLevelSecretFields,
 } from "@checkstack/common";
 import {
   gitopsProviderTypeRegistry,
@@ -47,6 +47,9 @@ export function createProviderTypeRegistry(): GitOpsProviderTypeRegistry {
   });
   return {
     register({ type, owner }) {
+      // A provider row encrypts its secrets by field name: refuse a type whose
+      // form holds one deeper, before any row could store it in the clear.
+      secretFieldsOf({ type });
       types.register({
         owner,
         definition: {
@@ -70,9 +73,12 @@ export function createProviderTypeRegistry(): GitOpsProviderTypeRegistry {
 export function secretFieldsOf({
   type,
 }: {
-  type: Pick<GitOpsProviderType, "configForm">;
+  type: Pick<GitOpsProviderType, "configForm"> & { id?: string };
 }): string[] {
-  return secretFieldNames(type.configForm.schema);
+  return topLevelSecretFields({
+    schema: type.configForm.schema,
+    label: `GitOps provider type${type.id ? ` "${type.id}"` : ""}`,
+  });
 }
 
 /** `listProviderTypes`: every type with its config form as JSON Schema. */

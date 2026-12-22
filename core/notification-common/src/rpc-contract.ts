@@ -1059,7 +1059,10 @@ export const notificationContract = {
         isConfigured: z.boolean(),
         linkedAt: z.coerce.date().optional(),
         userConfigSchema: z.record(z.string(), z.unknown()).optional(),
+        /** The caller's settings without their secrets. */
         userConfig: z.record(z.string(), z.unknown()).optional(),
+        /** The secrets of `userConfig` that hold a stored value (dotted paths). */
+        storedUserSecretFields: z.array(z.string()),
         userInstructions: z.string().optional(),
       })
     )
@@ -1084,7 +1087,7 @@ export const notificationContract = {
         userConfig: z
           .record(z.string(), z.unknown())
           .optional()
-          .describe("Per-user channel settings."),
+          .describe("Per-user channel settings. Leave out to keep them; a secret left out or blank keeps its stored value."),
       })
     )
     .output(z.void()),

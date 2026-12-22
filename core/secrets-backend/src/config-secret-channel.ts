@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { isSecretSchema } from "@checkstack/backend-api";
-import { isSecretClearSentinel } from "@checkstack/common";
+import { redactConfigSecrets } from "@checkstack/backend-api";
 import {
   isSecretReference,
   configSecretMarker,
@@ -193,57 +192,13 @@ export async function collectScopeSecretValues({
 }
 
 // ============================================================================
-// REDACT / MERGE / SIGNAL (schema-only, channel-agnostic)
+// REDACT (schema-only, channel-agnostic)
 // ============================================================================
 
-function unwrapZod(schema: z.ZodTypeAny): z.ZodTypeAny {
-  let current = schema;
-  for (;;) {
-    if (current instanceof z.ZodOptional || current instanceof z.ZodNullable) {
-      current = current.unwrap() as z.ZodTypeAny;
-      continue;
-    }
-    if (current instanceof z.ZodDefault) {
-      current = current.def.innerType as z.ZodTypeAny;
-      continue;
-    }
-    return current;
-  }
-}
-
 /**
- * Resolve the concrete union branch a value inhabits, mirroring
- * `walkSecretFields`: a discriminated union picks by discriminator literal, a
- * plain union by the first option that parses. Undefined for a non-union schema.
- */
-function matchUnionOption(
-  schema: z.ZodTypeAny,
-  value: unknown,
-): z.ZodTypeAny | undefined {
-  if (typeof value !== "object" || value === null) return undefined;
-  if (schema instanceof z.ZodDiscriminatedUnion) {
-    const discriminator = (schema.def as { discriminator: string }).discriminator;
-    const discriminatorValue = (value as Record<string, unknown>)[discriminator];
-    const options = schema.options as z.ZodObject<z.ZodRawShape>[];
-    return options.find((option) => {
-      const discField = option.shape[discriminator];
-      return discField instanceof z.ZodLiteral
-        ? discField.value === discriminatorValue
-        : false;
-    });
-  }
-  if (schema instanceof z.ZodUnion) {
-    const options = schema.options as z.ZodTypeAny[];
-    return options.find((option) => option.safeParse(value).success);
-  }
-  return undefined;
-}
-
-/**
- * Remove every `x-secret` field from a config (recursing objects, arrays, and
- * unions), KEEPING a `${{ secrets.NAME }}` reference verbatim (a pointer, not a
- * value). The redacted shape is what UI/AI reads receive; the editor treats a
- * blank secret as "keep existing". Neither a value nor an internal marker leaks.
+ * A config for a UI / AI read: every secret is removed (`redactConfigSecrets`),
+ * KEEPING a `${{ secrets.NAME }}` reference verbatim (a pointer, not a value).
+ * Neither a value nor an internal marker leaks.
  */
 export function redactSecretFields({
   schema,
@@ -252,142 +207,11 @@ export function redactSecretFields({
   schema: z.ZodTypeAny;
   config: Record<string, unknown>;
 }): Record<string, unknown> {
-  const walk = (nodeSchema: z.ZodTypeAny, value: unknown): unknown => {
-    if (value === null || value === undefined) return value;
-    const unwrapped = unwrapZod(nodeSchema);
-
-    if (
-      unwrapped instanceof z.ZodObject &&
-      typeof value === "object" &&
-      !Array.isArray(value)
-    ) {
-      const shape = unwrapped.shape as Record<string, z.ZodTypeAny>;
-      const result: Record<string, unknown> = {
-        ...(value as Record<string, unknown>),
-      };
-      for (const [key, fieldSchema] of Object.entries(shape)) {
-        if (!(key in result)) continue;
-        if (isSecretSchema(fieldSchema)) {
-          const fieldValue = result[key];
-          const isReference =
-            typeof fieldValue === "string" && isSecretReference(fieldValue);
-          if (!isReference) delete result[key];
-          continue;
-        }
-        result[key] = walk(fieldSchema, result[key]);
-      }
-      return result;
-    }
-
-    if (unwrapped instanceof z.ZodArray && Array.isArray(value)) {
-      const elementSchema = unwrapped.element as z.ZodTypeAny;
-      return value.map((item) => walk(elementSchema, item));
-    }
-
-    const option = matchUnionOption(unwrapped, value);
-    if (option) return walk(option, value);
-
-    return value;
-  };
-
-  return walk(schema, config) as Record<string, unknown>;
-}
-
-/**
- * Restore stored secret values into an incoming (edited) config. A blank/absent
- * secret means "keep existing"; a non-empty value wins; the CLEAR sentinel drops
- * the field (positively remove). Runs before validation and extraction. Descends
- * objects, index-paired arrays, and unions.
- */
-export function mergeSecretFields({
-  schema,
-  incoming,
-  stored,
-}: {
-  schema: z.ZodTypeAny;
-  incoming: Record<string, unknown>;
-  stored: Record<string, unknown> | undefined;
-}): Record<string, unknown> {
-  const walk = (
-    nodeSchema: z.ZodTypeAny,
-    incomingValue: unknown,
-    storedValue: unknown,
-  ): unknown => {
-    const unwrapped = unwrapZod(nodeSchema);
-
-    if (isSecretSchema(nodeSchema)) {
-      if (isSecretClearSentinel(incomingValue)) return undefined;
-      const incomingIsSet =
-        typeof incomingValue === "string" && incomingValue.trim() !== "";
-      if (incomingIsSet) return incomingValue;
-      const storedIsSet =
-        typeof storedValue === "string" && storedValue.trim() !== "";
-      return storedIsSet ? storedValue : incomingValue;
-    }
-
-    if (
-      unwrapped instanceof z.ZodObject &&
-      typeof incomingValue === "object" &&
-      incomingValue !== null &&
-      !Array.isArray(incomingValue)
-    ) {
-      const storedRecord =
-        typeof storedValue === "object" &&
-        storedValue !== null &&
-        !Array.isArray(storedValue)
-          ? (storedValue as Record<string, unknown>)
-          : undefined;
-      const shape = unwrapped.shape as Record<string, z.ZodTypeAny>;
-      const result: Record<string, unknown> = {
-        ...(incomingValue as Record<string, unknown>),
-      };
-      for (const [key, fieldSchema] of Object.entries(shape)) {
-        const merged = walk(fieldSchema, result[key], storedRecord?.[key]);
-        if (merged === undefined && !(key in result)) continue;
-        result[key] = merged;
-      }
-      return result;
-    }
-
-    if (unwrapped instanceof z.ZodArray && Array.isArray(incomingValue)) {
-      const storedArray = Array.isArray(storedValue) ? storedValue : [];
-      const elementSchema = unwrapped.element as z.ZodTypeAny;
-      return incomingValue.map((item, index) =>
-        walk(elementSchema, item, storedArray[index]),
-      );
-    }
-
-    const option = matchUnionOption(unwrapped, incomingValue);
-    if (option) return walk(option, incomingValue, storedValue);
-
-    return incomingValue;
-  };
-
-  return walk(schema, incoming, stored) as Record<string, unknown>;
-}
-
-/**
- * The TOP-LEVEL `x-secret` field keys of a config that actually hold a stored
- * value (marker, reference, or legacy literal - any non-empty string). Lets a
- * UI tell a stored secret from a never-set optional one. Keys only, never values.
- */
-export function listPopulatedSecretKeys({
-  schema,
-  config,
-}: {
-  schema: z.ZodTypeAny;
-  config: Record<string, unknown>;
-}): string[] {
-  const obj = unwrapZod(schema);
-  if (!(obj instanceof z.ZodObject)) return [];
-  const shape = obj.shape as Record<string, z.ZodTypeAny>;
-  return Object.entries(shape)
-    .filter(([key, fieldSchema]) => {
-      if (!isSecretSchema(fieldSchema)) return false;
-      const value = config[key];
-      return typeof value === "string" && value.length > 0;
-    })
-    .map(([key]) => key);
+  return redactConfigSecrets({
+    schema,
+    data: config,
+    keep: isSecretReference,
+  });
 }
 
 // ============================================================================

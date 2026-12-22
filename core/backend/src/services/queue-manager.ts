@@ -19,6 +19,7 @@ import {
 } from "@checkstack/backend-api";
 import { z } from "zod";
 import { QueueProxy } from "./queue-proxy";
+import { withKeptSecrets } from "./kept-secrets";
 import {
   countLabel,
   defineSettings,
@@ -287,8 +288,25 @@ export class QueueManagerImpl implements QueueManager {
     if (!plugin) {
       throw new Error(`Plugin '${pluginId}' not found`);
     }
-    const validated = plugin.config.validate(config);
+    const validated = plugin.config.validate(
+      await withKeptSecrets({
+        configService: this.configService,
+        id: pluginId,
+        config: plugin.config,
+        submitted: config,
+      }),
+    );
+    return this.probeBackend({ plugin, config: validated });
+  }
 
+  /** Test a backend with a complete config (its secrets filled in). */
+  private async probeBackend({
+    plugin,
+    config: validated,
+  }: {
+    plugin: QueuePlugin<unknown>;
+    config: unknown;
+  }): Promise<ConnectionTestResult> {
     return runConnectionTest({
       test: async () => {
         // A throwing createQueue is a failed outcome via runConnectionTest.
@@ -312,7 +330,7 @@ export class QueueManagerImpl implements QueueManager {
 
   async setActiveBackend({
     pluginId,
-    config,
+    config: submitted,
   }: {
     pluginId: string;
     config: unknown;
@@ -325,12 +343,21 @@ export class QueueManagerImpl implements QueueManager {
       throw new Error(`Plugin '${pluginId}' not found`);
     }
 
-    // 2. Validate config against schema
+    // 2. Keep the stored secrets the form left blank, then validate
+    const config = await withKeptSecrets({
+      configService: this.configService,
+      id: pluginId,
+      config: newPlugin.config,
+      submitted,
+    });
     newPlugin.config.validate(config);
 
     // 3. Test connection
     this.logger.info("🔍 Testing queue connection...");
-    const outcome = await this.testBackend({ pluginId, config });
+    const outcome = await this.probeBackend({
+      plugin: newPlugin,
+      config: newPlugin.config.validate(config),
+    });
     if (!outcome.ok) {
       this.logger.error(`❌ Connection test failed: ${outcome.message}`);
       throw new Error(
@@ -432,7 +459,12 @@ export class QueueManagerImpl implements QueueManager {
     }
 
     // 10. Save configuration
-    await this.configService.set({ id: pluginId, config: newPlugin.config, data: config });
+    await this.configService.set({
+      id: pluginId,
+      config: newPlugin.config,
+      data: config,
+      complete: true,
+    });
 
     await this.settings.set({
       def: activePluginPointerSettings,

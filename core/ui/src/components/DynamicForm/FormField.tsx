@@ -105,8 +105,8 @@ export const FormField: React.FC<FormFieldProps> = ({
   importablePackages,
   templatePreviewContext,
   siblingSecretEnv,
-  storedSecret,
-  clearableSecret,
+  path,
+  storedSecretPaths,
   invalid,
   errorId,
   fieldErrors,
@@ -114,6 +114,8 @@ export const FormField: React.FC<FormFieldProps> = ({
   onChange,
 }) => {
   const description = propSchema.description || "";
+  const storedSecret = storedSecretPaths?.has(path) ?? false;
+  const clearableSecret = storedSecret && !isRequired;
   const host = useFormHost();
   // `reportIssues` keeps one identity for the field's lifetime, so a renderer
   // may list it in an effect's dependencies without re-reporting every render.
@@ -839,7 +841,32 @@ export const FormField: React.FC<FormFieldProps> = ({
     );
   }
 
+  // A record of secrets (header values, tokens per name): one masked input per
+  // entry. A JSON editor would show every typed secret in the clear.
+  if (
+    propSchema.type === "object" &&
+    typeof propSchema.additionalProperties === "object" &&
+    propSchema.additionalProperties["x-secret"] === true
+  ) {
+    return (
+      <SecretRecordField
+        id={id}
+        label={label}
+        description={getCleanDescription(description)}
+        help={fieldHelp}
+        isRequired={isRequired}
+        value={(value as Record<string, unknown> | undefined) ?? {}}
+        path={path}
+        storedSecretPaths={storedSecretPaths}
+        onChange={onChange}
+      />
+    );
+  }
+
   if (propSchema.type === "object" && propSchema.additionalProperties) {
+    const storedBelow = [...(storedSecretPaths ?? [])]
+      .filter((stored) => stored.startsWith(`${path}.`))
+      .map((stored) => stored.slice(path.length + 1));
     const cleanDesc = getCleanDescription(description);
     return (
       <div className="space-y-2">
@@ -855,6 +882,12 @@ export const FormField: React.FC<FormFieldProps> = ({
           propSchema={propSchema}
           onChange={(val) => onChange(val)}
         />
+        {storedBelow.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Stored and hidden: {storedBelow.join(", ")}. Leave them out to keep
+            them.
+          </p>
+        )}
       </div>
     );
   }
@@ -905,6 +938,8 @@ export const FormField: React.FC<FormFieldProps> = ({
             importablePackages={importablePackages}
             templatePreviewContext={templatePreviewContext}
             siblingSecretEnv={nestedSecretEnv}
+            path={`${path}.${key}`}
+            storedSecretPaths={storedSecretPaths}
             onChange={(val) =>
               onChange({ ...(value as Record<string, unknown>), [key]: val })
             }
@@ -1034,6 +1069,8 @@ export const FormField: React.FC<FormFieldProps> = ({
                 sdkTypesResetKey={sdkTypesResetKey}
                 importablePackages={importablePackages}
                 templatePreviewContext={templatePreviewContext}
+                path={`${path}.${index}`}
+                storedSecretPaths={storedSecretPaths}
                 onChange={(val) => {
                   const next = [...(items as unknown[])];
                   next[index] = val;
@@ -1188,6 +1225,8 @@ export const FormField: React.FC<FormFieldProps> = ({
                 importablePackages={importablePackages}
                 templatePreviewContext={templatePreviewContext}
                 siblingSecretEnv={variantSecretEnv}
+                path={`${path}.${key}`}
+                storedSecretPaths={storedSecretPaths}
                 onChange={(val) => onChange({ ...currentValue, [key]: val })}
               />
             ))}
@@ -1531,6 +1570,90 @@ const SecretField: React.FC<{
           onKeepStored={marker.hasStoredMarker ? marker.keepStored : undefined}
         />
       )}
+    </div>
+  );
+};
+
+/**
+ * A record whose VALUES are secrets: a name and a masked value per entry.
+ * Removing an entry removes its stored secret; an entry left blank keeps it.
+ */
+const SecretRecordField: React.FC<{
+  id: string;
+  label: string;
+  description?: string;
+  help?: FieldHelpContent;
+  isRequired?: boolean;
+  value: Record<string, unknown>;
+  path: string;
+  storedSecretPaths?: ReadonlySet<string>;
+  onChange: (val?: unknown) => void;
+}> = ({
+  id,
+  label,
+  description,
+  help,
+  isRequired,
+  value,
+  path,
+  storedSecretPaths,
+  onChange,
+}) => {
+  const [name, setName] = useState("");
+  const newName = name.trim();
+  const canAdd = newName !== "" && !Object.hasOwn(value, newName);
+  return (
+    <div className="space-y-3">
+      <div>
+        <LabelWithHelp htmlFor={`${id}-new`} required={isRequired} help={help} subject={label}>{label}</LabelWithHelp>
+        {description && (
+          <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
+        )}
+      </div>
+      {Object.entries(value).map(([key, entry]) => (
+        <ArrayItemRow
+          key={key}
+          item={entry}
+          isObject={false}
+          label={key}
+          onRemove={() =>
+            onChange(
+              Object.fromEntries(
+                Object.entries(value).filter(([other]) => other !== key),
+              ),
+            )
+          }
+        >
+          <SecretField
+            id={`${id}.${key}`}
+            label={key}
+            value={typeof entry === "string" ? entry : ""}
+            storedSecret={storedSecretPaths?.has(`${path}.${key}`)}
+            onChange={(next) => onChange({ ...value, [key]: next ?? "" })}
+          />
+        </ArrayItemRow>
+      ))}
+      <div className="flex items-center gap-2">
+        <Input
+          id={`${id}-new`}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Name"
+          aria-label={`Name of the new entry in ${label}`}
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!canAdd}
+          onClick={() => {
+            onChange({ ...value, [newName]: "" });
+            setName("");
+          }}
+        >
+          <Plus className="h-4 w-4" />
+          Add
+        </Button>
+      </div>
     </div>
   );
 };

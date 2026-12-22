@@ -59,6 +59,7 @@ function manager({ active }: { active: ReturnType<typeof plugin> }) {
 }
 
 const configService = {
+  get: mock(async () => ({})),
   getRedacted: mock(async () => ({})),
 } as never;
 

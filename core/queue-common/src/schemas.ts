@@ -48,6 +48,11 @@ export const QueueConfigurationDtoSchema = z.object({
   config: z.record(z.string(), z.unknown()),
   status: QueueBackendStatusSchema,
   unavailableReason: z.string().optional(),
+  /**
+   * The secrets of `config` that hold a stored value, as dotted paths. `config`
+   * itself never contains them; saving with one left blank keeps it.
+   */
+  storedSecretFields: z.array(z.string()),
 });
 
 export type QueueConfigurationDto = z.infer<typeof QueueConfigurationDtoSchema>;

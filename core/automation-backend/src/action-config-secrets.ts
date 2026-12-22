@@ -32,11 +32,11 @@
  * Reads return the marker (an opaque handle, never a value) so the editor, an
  * AI agent or an API client can round-trip an untouched secret losslessly.
  * A blank or absent secret on update also keeps the stored value (the
- * platform's `mergeSecretFields` convention) and the clear sentinel drops it.
+ * platform's `mergeConfigSecrets` convention) and the clear sentinel drops it.
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { SecretsService } from "@checkstack/backend-api";
+import { mergeConfigSecrets, type SecretsService } from "@checkstack/backend-api";
 import {
   AUTOMATION_SECRET_MARKER_PREFIX,
   isSecretClearSentinel,
@@ -44,7 +44,6 @@ import {
 import {
   extractScopeSecrets,
   inflateScopeSecrets,
-  mergeSecretFields,
   pruneScopeSecrets,
   deleteScopeSecrets,
   walkSecretFields,
@@ -302,7 +301,7 @@ export async function prepareDefinitionSecrets({
     const schema = getActionSchema(located.node.action);
     if (!schema) continue;
     const partner = partnerOf(located);
-    const config = mergeSecretFields({
+    const config = mergeConfigSecrets({
       schema,
       incoming: located.node.config,
       stored: partner?.config,

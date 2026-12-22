@@ -4,7 +4,7 @@ import type { AccessRule } from "./access-utils";
 import type { Text } from "./text";
 import { Versioned } from "./config-versioning";
 import type { MigrationChain } from "./migration";
-import { isSecretSchema } from "./zod-config";
+import { redactSchema, secretsOptionalSchema } from "./secret-schema";
 
 /**
  * `defineSettings`: ONE declaration per set of settings.
@@ -200,59 +200,6 @@ function buildUpdateProcedure<Input, Redacted>({
     .output(output);
 }
 
-/**
- * `schema` with every secret field removed (recursively through objects and
- * arrays of objects). Secrets are write-only: a read never carries them.
- */
-export function redactSchema<T extends z.ZodTypeAny>(schema: T): z.ZodTypeAny {
-  if (schema instanceof z.ZodOptional) {
-    return redactSchema(schema.unwrap() as z.ZodTypeAny).optional();
-  }
-  if (schema instanceof z.ZodNullable) {
-    return redactSchema(schema.unwrap() as z.ZodTypeAny).nullable();
-  }
-  if (schema instanceof z.ZodDefault) {
-    // Keep the default: a read always returns the stored value with the
-    // defaults of fields an older row lacks filled in, so the output field is
-    // required (not optional) for the callers that consume it.
-    return redactSchema(schema.def.innerType as z.ZodTypeAny).default(
-      schema.def.defaultValue as never,
-    );
-  }
-  if (schema instanceof z.ZodArray) {
-    return z.array(redactSchema(schema.element as z.ZodTypeAny));
-  }
-  if (schema instanceof z.ZodObject) {
-    const shape: Record<string, z.ZodTypeAny> = {};
-    for (const [key, field] of Object.entries(
-      schema.shape as Record<string, z.ZodTypeAny>,
-    )) {
-      if (isSecretSchema(field)) continue;
-      shape[key] = redactSchema(field);
-    }
-    return z.object(shape);
-  }
-  return schema;
-}
-
-/** Names of the secret fields of an object schema's top level. */
-export function secretFieldNames(schema: z.ZodObject): string[] {
-  return Object.entries(schema.shape as Record<string, z.ZodTypeAny>)
-    .filter(([, field]) => isSecretSchema(field))
-    .map(([key]) => key);
-}
-
-/** Make the secret fields optional: a blank or absent secret keeps the stored one. */
-function secretsOptional(schema: z.ZodObject): z.ZodObject {
-  const shape: Record<string, z.ZodTypeAny> = {};
-  for (const [key, field] of Object.entries(
-    schema.shape as Record<string, z.ZodTypeAny>,
-  )) {
-    shape[key] = isSecretSchema(field) ? field.optional() : field;
-  }
-  return z.object(shape);
-}
-
 function pascal(id: string): string {
   return id
     .split(/[^a-zA-Z0-9]+/)
@@ -306,10 +253,12 @@ export function defineSettings<
     };
     const { read, write } =
       "read" in access ? access : { read: access, write: access };
+    // An object maps to an object: its secrets, at any depth, become optional.
+    // Rebuilt from its shape: a cross-field rule cannot be checked on a patch
+    // or on a kept secret. The save validates the merged value in full.
+    const writable = z.object((secretsOptionalSchema(schema) as z.ZodObject).shape);
     const inputSchema =
-      updateMode === "merge"
-        ? secretsOptional(schema).partial()
-        : secretsOptional(schema);
+      updateMode === "merge" ? writable.partial() : writable;
     procedures = {
       [names.get]: buildGetProcedure({
         access: read,

@@ -1187,7 +1187,6 @@ const init = async () => {
     registry.registerFactory(coreServices.auth, async (metadata) =>
       createDevAuthService({
         getAllAccessRules: () => pluginManager.getAllAccessRules(),
-        pluginId: metadata.pluginId,
         productionAuth: await productionAuthFactory(metadata),
         persona: personaEnv.data,
       }),
@@ -1289,6 +1288,12 @@ const init = async () => {
   await pluginManager.loadPlugins(app, manualPlugins, {
     skipDiscovery: !!devPluginPath,
     manualPluginPaths,
+    // Every cache backend registered in its `init`. Serve the chosen one before
+    // `afterPluginsReady`, where plugins read, write and invalidate.
+    onPluginsInitialized: async () => {
+      rootLogger.info("Loading cache configuration...");
+      await cacheManager.loadConfiguration();
+    },
   });
 
   // 4. Wire up auth client for access-based signal filtering
@@ -1334,9 +1339,7 @@ const init = async () => {
   // 7. Start config polling for multi-instance coordination
   queueManager.startPolling(5000);
 
-  // 8. Load Cache Configuration AFTER plugins (cache plugins register first)
-  rootLogger.info("📦 Loading cache configuration...");
-  await cacheManager.loadConfiguration();
+  // 8. The cache backend already serves (onPluginsInitialized above).
   // Follow backend switches made on other pods (the pointer is shared).
   cacheManager.startPolling(5000);
 

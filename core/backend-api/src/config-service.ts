@@ -21,10 +21,24 @@ import type { z } from "zod";
  */
 export interface ConfigService {
   /**
-   * Store a configuration: secrets are encrypted in place (a blank or absent
-   * secret keeps the stored one) and the row is stamped with `config.version`.
+   * Store a configuration: secrets are encrypted in place, at any depth, and
+   * the row is stamped with `config.version`.
+   *
+   * A blank or absent secret keeps the stored one, so a form can send back what
+   * {@link getRedacted} gave it; `SECRET_CLEAR_SENTINEL` removes it. An array
+   * item keeps its secret only when it is certain which stored item it is
+   * (same `id`, or unchanged); otherwise the call throws `SecretReentryError`.
+   *
+   * `complete: true` stores `data` exactly as given: an absent secret is
+   * removed. Use it after `mergeConfigSecrets`, when you validate the merged
+   * value yourself.
    */
-  set<T>(args: { id: string; config: Versioned<T>; data: T }): Promise<void>;
+  set<T>(args: {
+    id: string;
+    config: Versioned<T>;
+    data: T;
+    complete?: boolean;
+  }): Promise<void>;
 
   /**
    * Load a configuration with secrets decrypted, migrated to `config.version`
@@ -33,8 +47,9 @@ export interface ConfigService {
   get<T>(args: { id: string; config: Versioned<T> }): Promise<T | undefined>;
 
   /**
-   * Load a configuration with every secret field removed (safe to return to a
-   * browser). `undefined` when no row exists.
+   * Load a configuration with every secret removed, at any depth (safe to
+   * return to a browser). A secret record value or array item reads as `""`.
+   * `undefined` when no row exists.
    */
   getRedacted<T>(args: {
     id: string;

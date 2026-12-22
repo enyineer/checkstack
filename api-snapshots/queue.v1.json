@@ -24,6 +24,12 @@
             ],
             "type": "string"
           },
+          "storedSecretFields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "unavailableReason": {
             "type": "string"
           }
@@ -31,7 +37,8 @@
         "required": [
           "pluginId",
           "config",
-          "status"
+          "status",
+          "storedSecretFields"
         ],
         "type": "object"
       }
@@ -460,6 +467,12 @@
             ],
             "type": "string"
           },
+          "storedSecretFields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "unavailableReason": {
             "type": "string"
           }
@@ -467,7 +480,8 @@
         "required": [
           "pluginId",
           "config",
-          "status"
+          "status",
+          "storedSecretFields"
         ],
         "type": "object"
       }

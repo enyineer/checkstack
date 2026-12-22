@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isDestinationSchema, isSecretSchema } from "@checkstack/backend-api";
-import { isSecretClearSentinel } from "@checkstack/common";
+import { isSecretClearSentinel, schemaAlternatives } from "@checkstack/common";
 
 /**
  * Shared, domain-agnostic half of the "kept secret + changed destination"
@@ -19,21 +19,6 @@ export interface DestinationSecretConflicts {
   changedDestinations: string[];
   /** Paths of secret fields whose stored value is kept by this update. */
   keptSecrets: string[];
-}
-
-function unwrap(schema: z.ZodTypeAny): z.ZodTypeAny {
-  let current = schema;
-  for (;;) {
-    if (current instanceof z.ZodOptional || current instanceof z.ZodNullable) {
-      current = current.unwrap() as z.ZodTypeAny;
-      continue;
-    }
-    if (current instanceof z.ZodDefault) {
-      current = current.def.innerType as z.ZodTypeAny;
-      continue;
-    }
-    return current;
-  }
 }
 
 /** The schema's `.default()` value, if any wrapper declares one. */
@@ -72,6 +57,9 @@ function normalizeDestination(schema: z.ZodTypeAny, value: unknown): unknown {
   }
   return fallback;
 }
+
+const isAnnotated = (schema: z.ZodTypeAny): boolean =>
+  isSecretSchema(schema) || isDestinationSchema(schema);
 
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -128,7 +116,7 @@ export function scanDestinationSecretScope({
       const storedIsSet =
         typeof storedValue === "string" && storedValue.trim() !== "";
       if (!storedIsSet) return;
-      // Blank/absent = "keep existing" (mergeSecretFields); a value identical
+      // Blank/absent = "keep existing" (mergeConfigSecrets); a value identical
       // to the stored one (e.g. a `${{ secrets.* }}` reference round-tripped
       // by the redacted read) is kept too. A newly typed value is not.
       if (!incomingIsSet || incomingValue === storedValue) {
@@ -144,48 +132,61 @@ export function scanDestinationSecretScope({
       return;
     }
 
-    const unwrapped = unwrap(nodeSchema);
-
-    if (unwrapped instanceof z.ZodObject) {
-      const incomingRecord = asRecord(incomingValue);
-      const storedRecord = asRecord(storedValue);
-      if (!incomingRecord && !storedRecord) return;
-      const shape = unwrapped.shape as Record<string, z.ZodTypeAny>;
-      for (const [key, fieldSchema] of Object.entries(shape)) {
-        walk(
-          fieldSchema,
-          incomingRecord?.[key],
-          storedRecord?.[key],
-          `${path}.${key}`,
-        );
+    // Conservative: scan every union branch and both sides of a pipe (fields
+    // are keyed by name, so a field shared across branches is found once per
+    // branch; callers dedupe).
+    for (const alternative of schemaAlternatives(nodeSchema)) {
+      if (alternative !== nodeSchema && isAnnotated(alternative)) {
+        walk(alternative, incomingValue, storedValue, path);
+        continue;
       }
-      return;
-    }
-
-    if (unwrapped instanceof z.ZodArray) {
-      const incomingArray = Array.isArray(incomingValue) ? incomingValue : [];
-      const storedArray = Array.isArray(storedValue) ? storedValue : [];
-      const element = unwrapped.element as z.ZodTypeAny;
-      const length = Math.max(incomingArray.length, storedArray.length);
-      for (let index = 0; index < length; index++) {
-        walk(
-          element,
-          incomingArray[index],
-          storedArray[index],
-          `${path}[${index}]`,
-        );
+      if (alternative instanceof z.ZodObject) {
+        const incomingRecord = asRecord(incomingValue);
+        const storedRecord = asRecord(storedValue);
+        if (!incomingRecord && !storedRecord) continue;
+        const shape = alternative.shape as Record<string, z.ZodTypeAny>;
+        for (const [key, fieldSchema] of Object.entries(shape)) {
+          walk(
+            fieldSchema,
+            incomingRecord?.[key],
+            storedRecord?.[key],
+            `${path}.${key}`,
+          );
+        }
+        continue;
       }
-      return;
-    }
-
-    if (
-      unwrapped instanceof z.ZodDiscriminatedUnion ||
-      unwrapped instanceof z.ZodUnion
-    ) {
-      // Conservative: scan every branch (fields are keyed by name, so a field
-      // shared across branches is found once per branch; callers dedupe).
-      for (const option of unwrapped.options as z.ZodTypeAny[]) {
-        walk(option, incomingValue, storedValue, path);
+      if (
+        alternative instanceof z.ZodRecord ||
+        alternative instanceof z.ZodMap
+      ) {
+        const incomingRecord = asRecord(incomingValue) ?? {};
+        const storedRecord = asRecord(storedValue) ?? {};
+        for (const key of new Set([
+          ...Object.keys(incomingRecord),
+          ...Object.keys(storedRecord),
+        ])) {
+          walk(
+            alternative.def.valueType as z.ZodTypeAny,
+            incomingRecord[key],
+            storedRecord[key],
+            `${path}.${key}`,
+          );
+        }
+        continue;
+      }
+      if (alternative instanceof z.ZodArray) {
+        const incomingArray = Array.isArray(incomingValue) ? incomingValue : [];
+        const storedArray = Array.isArray(storedValue) ? storedValue : [];
+        const element = alternative.element as z.ZodTypeAny;
+        const length = Math.max(incomingArray.length, storedArray.length);
+        for (let index = 0; index < length; index++) {
+          walk(
+            element,
+            incomingArray[index],
+            storedArray[index],
+            `${path}[${index}]`,
+          );
+        }
       }
     }
   };

@@ -100,12 +100,12 @@ describe("migrateConnectionCredentials", () => {
       id: "integration_connection_credbackup_integration-jira_jira_c1",
       config: new Versioned({
         version: 1,
-        schema: z.object({ config: z.record(z.string(), z.unknown()) }),
+        schema: z.object({ config: secret() }),
       }),
     });
-    expect((backup as { config: Record<string, unknown> }).config.apiToken).toBe(
-      "inline-secret-1",
-    );
+    // The whole config is ONE secret value, so the config store encrypts it.
+    const raw = (backup as unknown as { config: string }).config;
+    expect(JSON.parse(raw).apiToken).toBe("inline-secret-1");
 
     // Parity: inflating the stored form yields the original plaintext.
     const { config: inflated } = await inflateConnectionCredentials({

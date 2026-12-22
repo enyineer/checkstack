@@ -29,9 +29,21 @@ export * from "./request-timeout";
 export * from "./config-limits";
 export * from "./config-audit";
 export * from "./zod-config";
-export * from "./stored-secrets";
+export {
+  SecretReentryError,
+  formatSecretPath,
+  listConfigSecrets,
+  mergeConfigSecrets,
+  redactConfigSecrets,
+  storedSecretFieldsOf,
+  visitConfigSecrets,
+  type ConfigSecretLeaf,
+  type SecretPathSegment,
+} from "./config-secrets";
 export * from "./render-templatable-config";
 export * from "./config-service";
+export { healStoredConfigs } from "./heal-stored-configs";
+export { readConfigView, type ConfigView } from "./config-view";
 export { toJsonSchema, toInputJsonSchema } from "@checkstack/common";
 export * from "./config-versioning";
 // `autoAuthMiddleware` and `correlationMiddleware` are deliberately NOT

@@ -348,6 +348,7 @@ export default createBackendPlugin({
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
+        advisoryLock: coreServices.advisoryLock,
         config: coreServices.config,
         cacheManager: coreServices.cacheManager,
         rpcClientAsUser: hostServices.rpcClientAsUser,
@@ -740,7 +741,7 @@ export default createBackendPlugin({
           `Voice backend initialized (${providers.list().length} provider(s), ${speechEngines.size} speech engine(s)).`,
         );
       },
-      afterPluginsReady: async ({ emitHook, onHook, logger }) => {
+      afterPluginsReady: async ({ emitHook, onHook, logger, advisoryLock }) => {
         emitHookRef = emitHook;
         // Provider settings saved before ids were qualified name a provider by
         // its bare id; rename them now that every provider plugin registered.
@@ -756,6 +757,7 @@ export default createBackendPlugin({
             `Could not qualify saved voice provider settings: ${extractErrorMessage(error)}`,
           );
         }
+        await providerConfigRef?.heal({ advisoryLock, logger });
         // Every app pod reconciles its own data volume when the library changes.
         onHook({
           hook: voiceHooks.speechLibraryChanged,

@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "default": "const",
+      "githubConfigV1": "const",
       "githubConfigV2": "const",
       "githubStrategy": "const"
     }

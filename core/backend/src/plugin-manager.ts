@@ -1,3 +1,4 @@
+import { createScopedCache } from "@checkstack/cache-api";
 import { corePluginMetadata } from "@checkstack/common";
 import { hostServices } from "@checkstack/backend-api/host";
 import type { VerificationServiceImpl } from "./services/verification-service";
@@ -73,6 +74,12 @@ import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { prepareRuntimeMigrationsFolder } from "./utils/strip-public-schema";
 import { hasFrontendRemote } from "./services/frontend-lifecycle-signals";
 import { runPluginMigrations } from "./utils/run-plugin-migrations";
+import {
+  adoptPreviousPluginData,
+  listPluginDataConflicts,
+  resolvePluginDataConflict,
+  type PluginDataConflict,
+} from "./utils/adopt-previous-plugin-data";
 import { createScopedDb } from "./utils/scoped-db";
 import {
   createPluginJobs,
@@ -231,6 +238,8 @@ export class PluginManager {
 
   // Plugin metadata registry - stores PluginMetadata for request-time context injection
   private pluginMetadataRegistry = new Map<string, PluginMetadata>();
+  // Package directory of each plugin, to find its migrations again later
+  private pluginPaths = new Map<string, string>();
 
   // Cleanup handlers registered by plugins (LIFO execution)
   private cleanupHandlers = new Map<string, CleanupHandler[]>();
@@ -299,7 +308,6 @@ export class PluginManager {
     });
     const registries = registerCoreServices({
       registry: this.registry,
-      adminPool,
       pluginRpcRouters: this.pluginRpcRouters,
       pluginHttpHandlers: this.pluginHttpHandlers,
       pluginContractRegistry: this.pluginContractRegistry,
@@ -321,6 +329,13 @@ export class PluginManager {
       getAnonymousUsableAccessRuleIds: () =>
         this.getAnonymousUsableAccessRuleIds(),
       getResourceKinds: () => this.getResourceKinds(),
+      getRenamedPlugins: () =>
+        [...this.pluginMetadataRegistry.values()].flatMap(
+          ({ pluginId, previousPluginIds }) =>
+            previousPluginIds && previousPluginIds.length > 0
+              ? [{ pluginId, previousPluginIds }]
+              : [],
+        ),
     });
   }
 
@@ -574,6 +589,64 @@ export class PluginManager {
     return new Map(this.pluginContractRegistry);
   }
 
+  /**
+   * Renamed plugins whose old and new data both exist, waiting for an
+   * administrator (see `adopt-previous-plugin-data.ts`). Only plugins that run
+   * here are listed: nothing can be decided for one that is not installed.
+   */
+  async listDataConflicts(): Promise<PluginDataConflict[]> {
+    const conflicts = await listPluginDataConflicts({ pool: adminPool });
+    return conflicts.filter(({ pluginId }) =>
+      this.pluginMetadataRegistry.has(pluginId),
+    );
+  }
+
+  /**
+   * Carry out an administrator's choice. Returns `false` when it was already
+   * decided. Every pod reads the plugin's data from the same schema name, so all
+   * of them switch at once; the plugin's shared cache is emptied for the same
+   * reason.
+   */
+  async resolveDataConflict({
+    pluginId,
+    previousPluginId,
+    choice,
+  }: {
+    pluginId: string;
+    previousPluginId: string;
+    choice: "current" | "previous";
+  }): Promise<boolean> {
+    const pluginPath = this.pluginPaths.get(pluginId);
+    const folder = pluginPath ? path.join(pluginPath, "drizzle") : undefined;
+    const runtime =
+      folder && fs.existsSync(folder)
+        ? prepareRuntimeMigrationsFolder({ migrationsFolder: folder })
+        : undefined;
+    try {
+      const resolved = await resolvePluginDataConflict({
+        pool: adminPool,
+        pluginId,
+        previousPluginId,
+        choice,
+        migrationsFolder: runtime?.folder,
+        logger: rootLogger,
+      });
+      if (resolved && choice === "previous") {
+        const cacheManager = await this.registry.get(
+          coreServices.cacheManager,
+          corePluginMetadata,
+        );
+        await createScopedCache({
+          pluginId,
+          provider: cacheManager.getProvider(),
+        }).deleteByPrefix({ prefix: "" });
+      }
+      return resolved;
+    } finally {
+      runtime?.cleanup();
+    }
+  }
+
   /** Display titles of the registered plugins (`pluginId -> title`), for the API reference. */
   getPluginTitles(): Map<string, string> {
     return new Map(
@@ -620,6 +693,8 @@ export class PluginManager {
     options: {
       skipDiscovery?: boolean;
       manualPluginPaths?: Map<string, string>;
+      /** Awaited between the last `init` and the first `afterPluginsReady`. */
+      onPluginsInitialized?: () => Promise<void>;
     } = {}
   ) {
     await loadPluginsImpl({
@@ -628,6 +703,7 @@ export class PluginManager {
       manualPluginPaths: options.manualPluginPaths,
       skipDiscovery: options.skipDiscovery,
       deps: {
+        onPluginsInitialized: options.onPluginsInitialized,
         registry: this.registry,
         pluginRpcRouters: this.pluginRpcRouters,
         pluginHttpHandlers: this.pluginHttpHandlers,
@@ -641,6 +717,7 @@ export class PluginManager {
         getResourceKinds: () => this.getResourceKinds(),
         db,
         pluginMetadataRegistry: this.pluginMetadataRegistry,
+        pluginPaths: this.pluginPaths,
         cleanupHandlers: this.cleanupHandlers,
         shutdownHooks: this.shutdownHooks,
         onInitOrder: (sortedIds) => {
@@ -799,6 +876,7 @@ export class PluginManager {
           hookSubscriptions: this.hookSubscriptions,
           pluginHttpHandlers: this.pluginHttpHandlers,
           pluginMetadataRegistry: this.pluginMetadataRegistry,
+          pluginPaths: this.pluginPaths,
           pluginJobs: this.pluginJobs,
           removeRouters: ({ pluginId }) =>
             deregisterVersionedRouters({
@@ -1385,6 +1463,7 @@ export class PluginManager {
 
       // Store metadata for request-time context injection
       this.pluginMetadataRegistry.set(metaPluginId, backendPlugin.metadata);
+      this.pluginPaths.set(metaPluginId, pluginPath);
 
       // 2. Register plugin (Phase 1)
       const pendingInits: {
@@ -1618,6 +1697,13 @@ export class PluginManager {
       // query. Mirrors the full-system loader; a runtime-installed plugin
       // ships its `drizzle/` folder inside the package.
       const migrationsFolder = path.join(pluginPath, "drizzle");
+      // A renamed plugin takes its old schema and settings over first.
+      await adoptPreviousPluginData({
+        pool: adminPool,
+        metadata: backendPlugin.metadata,
+        installedPluginIds: new Set(this.pluginMetadataRegistry.keys()),
+        logger: rootLogger,
+      });
       if (fs.existsSync(migrationsFolder)) {
         const runtime = prepareRuntimeMigrationsFolder({ migrationsFolder });
         try {

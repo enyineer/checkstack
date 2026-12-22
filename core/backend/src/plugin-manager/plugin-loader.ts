@@ -44,6 +44,7 @@ import { registerPluginSettings } from "./settings-registry";
 import { plugins } from "../schema";
 import { prepareRuntimeMigrationsFolder } from "../utils/strip-public-schema";
 import { runPluginMigrations } from "../utils/run-plugin-migrations";
+import { adoptPreviousPluginData } from "../utils/adopt-previous-plugin-data";
 import { adminPool } from "../db";
 import {
   discoverLocalPlugins,
@@ -109,12 +110,14 @@ export interface PluginLoaderDeps {
    * Map of pluginId -> PluginMetadata for request-time context injection.
    */
   pluginMetadataRegistry: Map<string, PluginMetadata>;
+  /** Package directory by plugin id, for a plugin that has one (its migrations). */
+  pluginPaths?: Map<string, string>;
   /**
    * Map of pluginId -> cleanup handlers (stored in registration order, executed LIFO)
    */
   cleanupHandlers: Map<string, CleanupHandler[]>;
   /**
-   * Adds a plugin's readiness probe to the host's `/ready` registry, namespaced
+   * Adds a plugin's readiness probe to the host's `/.checkstack/ready` registry, namespaced
    * as `<pluginId>.<name>` and owned by the plugin (removed on uninstall).
    */
   registerReadinessCheck: (args: {
@@ -160,6 +163,12 @@ export interface PluginLoaderDeps {
   onBackendPluginsLoaded?: (
     loaded: Array<{ packageName: string; metadataPluginId: string }>,
   ) => Promise<void>;
+  /**
+   * Awaited once every plugin's `init` has run and before any
+   * `afterPluginsReady`: the platform starts here what plugins contribute in
+   * `init` and use from `afterPluginsReady` on (the cache backend).
+   */
+  onPluginsInitialized?: () => Promise<void>;
   /** Called once the boot-time `accessRulesRegistered` hooks have been emitted. */
   onAccessRulesAnnounced?: () => void;
   /**
@@ -262,6 +271,7 @@ export async function registerPlugin({
 
   // Store metadata for request-time context injection
   deps.pluginMetadataRegistry.set(pluginId, backendPlugin.metadata);
+  if (pluginPath) deps.pluginPaths?.set(pluginId, pluginPath);
 
   // `register` DECLARES (init, services, extension points offered, rules); it
   // never contributes. Contributions happen in `init`, where the services they
@@ -856,6 +866,14 @@ export async function loadPlugins({
         ? path.join(p.pluginPath, "drizzle")
         : undefined;
       const migrationsSchema = getPluginSchemaName(p.metadata.pluginId);
+      // A renamed plugin takes its old schema and settings over FIRST: the
+      // migrations below would create a new, empty schema next to it.
+      await adoptPreviousPluginData({
+        pool: adminPool,
+        metadata: p.metadata,
+        installedPluginIds: new Set(deps.pluginMetadataRegistry.keys()),
+        logger: rootLogger,
+      });
       if (migrationsFolder && fs.existsSync(migrationsFolder)) {
         // Strip "public". schema references in a temp COPY of the folder;
         // the plugin's own files are never rewritten.
@@ -1030,6 +1048,8 @@ export async function loadPlugins({
     throw new Error(`Contract validation failed:\n${validationErrors.join("\n")}`);
   }
   rootLogger.debug("✅ Contract access rules and instanceAccess are valid");
+
+  await deps.onPluginsInitialized?.();
 
   // Phase 3: Run afterPluginsReady callbacks
   rootLogger.debug("🔄 Running afterPluginsReady callbacks...");
@@ -1452,6 +1472,7 @@ function discardRegisteredPlugin({
   });
   deps.pluginHttpHandlers.delete(pluginId);
   deps.pluginMetadataRegistry.delete(pluginId);
+  deps.pluginPaths?.delete(pluginId);
   deps.cleanupHandlers.delete(pluginId);
   deps.shutdownHooks.delete(pluginId);
   const keepRules = deps.registeredAccessRules.filter(

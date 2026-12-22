@@ -249,6 +249,41 @@
         "type": "object"
       }
     },
+    "listDataConflicts": {
+      "input": {},
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "conflicts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "detectedAt": {},
+                "pluginId": {
+                  "type": "string"
+                },
+                "previousPluginId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pluginId",
+                "title",
+                "previousPluginId",
+                "detectedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "conflicts"
+        ],
+        "type": "object"
+      }
+    },
     "listEvents": {
       "input": {
         "properties": {
@@ -1041,6 +1076,48 @@
           "dependents",
           "schemasToDrop",
           "pluginConfigCount"
+        ],
+        "type": "object"
+      }
+    },
+    "resolveDataConflict": {
+      "input": {
+        "properties": {
+          "choice": {
+            "enum": [
+              "current",
+              "previous"
+            ],
+            "type": "string"
+          },
+          "pluginId": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "previousPluginId": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pluginId",
+          "previousPluginId",
+          "choice"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "resolved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "resolved"
         ],
         "type": "object"
       }

@@ -243,6 +243,17 @@ export interface RegistryConfigHint {
  */
 export const configRegistry = z.registry<ConfigMeta>();
 
+/**
+ * THE lookup of a schema's own markers (`x-secret`, `x-secret-id`, every other
+ * hint). Every read goes through here: `getConfigMeta`, `isSecretSchema`,
+ * `getSecretId` and, through them, the walk that encrypts, redacts and merges
+ * stored secrets. Where the markers live (which registry, shared by which
+ * copies of this package) is decided in this one place.
+ */
+export function readConfigMarkers(schema: z.ZodTypeAny): ConfigMeta | undefined {
+  return configRegistry.get(schema);
+}
+
 /** {@link ConfigMeta} without the secret markers: those are set by {@link secret}. */
 export type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
 
@@ -255,6 +266,8 @@ export type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
  * - ZodOptional
  * - ZodDefault / ZodPrefault
  * - ZodNullable
+ * - ZodReadonly / ZodCatch
+ * - ZodPipe (`.transform()`, `z.preprocess()`): the side that carries a shape
  *
  * Loops so that multi-level wrappers (e.g. `.optional().default()`) are fully
  * peeled — a single-pass strip misses the inner wrapper and causes
@@ -264,15 +277,9 @@ export type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
 function unwrapSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
   let current = schema;
   for (;;) {
-    if (current instanceof z.ZodOptional || current instanceof z.ZodNullable) {
-      current = current.unwrap() as z.ZodTypeAny;
-      continue;
-    }
-    if (current instanceof z.ZodDefault || current instanceof z.ZodPrefault) {
-      current = current.def.innerType as z.ZodTypeAny;
-      continue;
-    }
-    return current;
+    const inner = peelOnce(current);
+    if (inner === current) return current;
+    current = inner;
   }
 }
 
@@ -288,17 +295,13 @@ export function getConfigMeta(schema: z.ZodTypeAny): ConfigMeta | undefined {
   const wrapperMetas: ConfigMeta[] = [];
   let current = schema;
   for (;;) {
-    const isWrapper =
-      current instanceof z.ZodOptional ||
-      current instanceof z.ZodNullable ||
-      current instanceof z.ZodDefault ||
-      current instanceof z.ZodPrefault;
-    if (!isWrapper) break;
-    const meta = configRegistry.get(current);
+    const next = peelOnce(current);
+    if (next === current) break;
+    const meta = readConfigMarkers(current);
     if (meta) wrapperMetas.push(meta);
-    current = peelOnce(current);
+    current = next;
   }
-  const inner = configRegistry.get(current);
+  const inner = readConfigMarkers(current);
   if (wrapperMetas.length === 0) return inner;
   // Outermost wins: apply inner first, then wrappers from innermost outwards.
   let merged: ConfigMeta = { ...inner };
@@ -308,13 +311,28 @@ export function getConfigMeta(schema: z.ZodTypeAny): ConfigMeta | undefined {
   return merged;
 }
 
-/** Strip exactly one Optional/Nullable/Default/Prefault wrapper. */
+/** Strip exactly one wrapper, or return the schema itself when it is none. */
 function peelOnce(schema: z.ZodTypeAny): z.ZodTypeAny {
   if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) {
     return schema.unwrap() as z.ZodTypeAny;
   }
-  if (schema instanceof z.ZodDefault || schema instanceof z.ZodPrefault) {
+  if (
+    schema instanceof z.ZodDefault ||
+    schema instanceof z.ZodPrefault ||
+    schema instanceof z.ZodReadonly ||
+    schema instanceof z.ZodCatch
+  ) {
     return schema.def.innerType as z.ZodTypeAny;
+  }
+  if (schema instanceof z.ZodPipe) {
+    // `.transform()` keeps its input side, `z.preprocess()` its output side.
+    // Two real schemas piped together are both walked by whoever descends.
+    if (schema.def.out instanceof z.ZodTransform) {
+      return schema.def.in as z.ZodTypeAny;
+    }
+    if (schema.def.in instanceof z.ZodTransform) {
+      return schema.def.out as z.ZodTypeAny;
+    }
   }
   return schema;
 }
@@ -455,6 +473,7 @@ export function validateSecretIds({
   //     PLAINTEXT. (Use .extend() - which yields a plain ZodObject - instead.)
   // Rejecting a secret found under ANY of these keeps the boot guard and the
   // extraction walk in lock-step.
+  const lazies = new Set<z.ZodTypeAny>();
   const walk = (
     node: z.ZodTypeAny,
     seen: Set<string>,
@@ -503,6 +522,8 @@ export function validateSecretIds({
       )) {
         walk(field, seen, container, [...path, key]);
       }
+      const catchall = s.def.catchall as z.ZodTypeAny | undefined;
+      if (catchall) walk(catchall, seen, "a record / map", path);
       return;
     }
     // Unsupported composites: descend so a secret nested inside is FOUND and
@@ -528,6 +549,23 @@ export function validateSecretIds({
       // does not descend either, so any secret here is unsupported.
       walk(s.def.left as z.ZodTypeAny, seen, "an intersection (z.intersection / .and())", path);
       walk(s.def.right as z.ZodTypeAny, seen, "an intersection (z.intersection / .and())", path);
+      return;
+    }
+    if (s instanceof z.ZodPipe) {
+      for (const side of [s.def.in, s.def.out] as z.ZodTypeAny[]) {
+        walk(side, new Set(seen), container, path);
+      }
+      return;
+    }
+    if (s instanceof z.ZodSet) {
+      walk(s.def.valueType as z.ZodTypeAny, seen, "a set", path);
+      return;
+    }
+    if (s instanceof z.ZodLazy) {
+      // The depth of a recursive schema has no bound, so no fixed key exists.
+      if (lazies.has(s)) return;
+      lazies.add(s);
+      walk(s.def.getter() as z.ZodTypeAny, seen, "a z.lazy schema", path);
       return;
     }
     if (s instanceof z.ZodDiscriminatedUnion || s instanceof z.ZodUnion) {

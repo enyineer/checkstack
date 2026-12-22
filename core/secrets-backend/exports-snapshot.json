@@ -29,8 +29,6 @@
       "extractScopeSecrets": "function",
       "inflateScopeSecrets": "function",
       "listAllSecretMetadata": "function",
-      "listPopulatedSecretKeys": "function",
-      "mergeSecretFields": "function",
       "pruneScopeSecrets": "function",
       "redactSecretFields": "function",
       "resolveSecretsBySchema": "function",

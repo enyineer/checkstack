@@ -17,7 +17,7 @@ import { hasGlobalConfigurationManage } from "./secret-reference-access";
  * Write-time guard against redirecting a STORED credential.
  *
  * The configuration editor round-trips a redacted config, so a blank/absent
- * `x-secret` field means "keep the stored value" (`mergeSecretFields`). Without
+ * `x-secret` field means "keep the stored value" (`mergeConfigSecrets`). Without
  * this guard a team-scoped manager could change WHERE a check connects (an
  * `x-destination` field: host, URL, base URL, port, proxy URL) while keeping a
  * password/token they never saw, and the platform would send that credential

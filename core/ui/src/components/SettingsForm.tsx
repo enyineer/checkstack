@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
-  secretFieldNames,
+  isSecretFieldPath,
   toJsonSchema,
   type FormDefinition,
   type SettingsStoreDefinition,
@@ -66,8 +66,7 @@ export function storedSettingsSecrets({
   stored: readonly string[] | undefined;
 }): string[] {
   if (!stored) return [];
-  const known = new Set(secretFieldNames(schema));
-  return stored.filter((key) => known.has(key));
+  return stored.filter((path) => isSecretFieldPath({ schema, path }));
 }
 
 /** The form definition of a settings schema (sections come from `defineForm`). */

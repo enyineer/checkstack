@@ -440,14 +440,14 @@ spec:
     connectionString: "postgres://user:${{ secrets.DB_PASS }}@host/db"
 ```
 
-Secret resolution is **schema-driven** - only fields marked with `configString({ "x-secret": true })` are resolved. This is the same annotation pattern used by DynamicForm for the admin UI:
+Secret resolution is **schema-driven** - only fields marked with `secret()` are resolved. This is the same annotation pattern used by DynamicForm for the admin UI:
 
 ```typescript
-import { configString } from "@checkstack/backend-api";
+import { configString, secret } from "@checkstack/backend-api";
 
 const postgresConfigSchema = z.object({
   host: configString({}).describe("Hostname"),
-  password: configString({ "x-secret": true }).describe("Database password"),
+  password: secret().max(4096).describe("Database password"),
 });
 ```
 
@@ -483,7 +483,7 @@ interface ReconcileContext {
 
   /**
    * Schema-driven secret resolution. Walks the provided Zod schema,
-   * finds fields annotated with configString({ "x-secret": true }),
+   * finds fields annotated with secret(),
    * and resolves ${{ secrets.NAME }} templates only in those fields.
    */
   resolveSecretsBySchema: <T>(params: {

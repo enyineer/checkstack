@@ -229,7 +229,7 @@ export type CleanupHandler = {
 export type PluginReadinessCheck = {
   /**
    * Probe id, unique within the plugin (`"pool-connected"`). Operator-facing
-   * and stable: `/ready` lists the probe as `<pluginId>.<name>`.
+   * and stable: `/.checkstack/ready` lists the probe as `<pluginId>.<name>`.
    */
   name: string;
   /** Sentence-case description of what the probe checks, shown next to it. */
@@ -238,7 +238,7 @@ export type PluginReadinessCheck = {
   critical?: boolean;
   /**
    * Return quickly (under 1s); cache a slow probe's last result and refresh in
-   * the background, as `/ready` is polled on a tight loop.
+   * the background, as `/.checkstack/ready` is polled on a tight loop.
    */
   check: (context: {
     /** Aborts when the probe exceeds its time budget. */
@@ -447,7 +447,7 @@ export type BackendPluginRegistry = {
    */
   registerCleanup: (cleanup: CleanupHandler) => void;
   /**
-   * Contribute a readiness probe to the platform's `/ready` endpoint. The
+   * Contribute a readiness probe to the platform's `/.checkstack/ready` endpoint. The
    * platform namespaces it as `<pluginId>.<name>`, passes an abort `signal`
    * that fires when the probe exceeds its budget, and removes it when the
    * plugin is uninstalled. Use it for preconditions that must hold before the

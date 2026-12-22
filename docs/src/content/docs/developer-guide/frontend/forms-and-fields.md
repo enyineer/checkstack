@@ -293,7 +293,7 @@ Three more shapes use the same marker:
 
 - `field.duration({ storedAs: "d", min: "1d", max: "90d", integer: true })` keeps a whole-unit column whole (`retentionDays`, `windowMinutes`) and rejects a fraction with "Must be a whole number of days.". `ms` storage is always whole.
 - Do not chain `.int()`, `.min()`, `.trim()` or `.describe()` after a `field.*` builder: a clone-producing call drops the hints. Put the constraint in the builder, or wrap a constrained schema with `field.ui(schema, { ... })`.
-- To add a duration hint without narrowing a released contract bound (`field.duration` adds `.nonnegative()`), wrap the original number: `field.ui(withConfigMeta(z.number().positive(), { "x-duration": { storedAs: "s" } }), { label: "Timeout" })`.
+- To add a duration hint without narrowing a released contract bound (`field.duration` adds `.nonnegative()`), wrap the original number: `field.ui(withConfigMeta({ schema: z.number().positive(), meta: { "x-duration": { storedAs: "s" } } }), { label: "Timeout" })`.
 - There is no bytes kind. Store bytes with `field.number({ unit: "bytes" })`; when people edit in MB, convert in a view form (see `sandboxPolicyForm` in `@checkstack/script-packages-common`).
 - Hints survive `.optional()`, `.nullable()`, `.default()`, `.prefault()`, `z.preprocess` and `.pipe`, including the hints of fields nested in a prefaulted object.
 - The generic renderer edits a plain number whose key ends in `Ms`, `Seconds`, `Secs`, `Minutes`, `Mins`, `Hours` or `Days` with the duration input in that unit. Opt out with `x-duration: false` or an explicit `x-unit`. Number fields show their schema bounds as a hint ("Between 1 and 100.") instead of native `min` / `max` attributes.

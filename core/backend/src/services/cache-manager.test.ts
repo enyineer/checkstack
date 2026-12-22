@@ -35,8 +35,10 @@ class FakeInMemoryCache implements CacheProvider {
   async delete({ key }: { key: string }): Promise<void> {
     this.store.delete(key);
   }
-  async deleteByPrefix(): Promise<number> {
-    return 0;
+  async deleteByPrefix({ prefix }: { prefix: string }): Promise<number> {
+    const keys = [...this.store.keys()].filter((key) => key.startsWith(prefix));
+    for (const key of keys) this.store.delete(key);
+    return keys.length;
   }
   async has({ key }: { key: string }): Promise<boolean> {
     return this.store.has(key);
@@ -538,5 +540,36 @@ describe("CacheManagerImpl: following a switch made on another pod", () => {
     const count = instances.length;
     await podB.pollOnce();
     expect(instances).toHaveLength(count);
+  });
+});
+
+describe("CacheManagerImpl: while the platform starts", () => {
+  it("carries out deletes on the backend once it serves; values are not kept", async () => {
+    const registry = new CachePluginRegistryImpl();
+    // A shared cache that still holds what the previous version stored.
+    const shared = new FakeInMemoryCache();
+    shared.store.set("auth:role:1", "stale");
+    shared.store.set("auth:rules:a", "stale");
+    shared.store.set("other", "kept");
+    const manager = new CacheManagerImpl(
+      registry,
+      new StubConfigService(),
+      createMockLogger() as unknown as Logger,
+    );
+    const cache = manager.getProvider();
+    await cache.delete({ key: "auth:role:1" });
+    await cache.deleteByPrefix({ prefix: "auth:rules:" });
+    await cache.set({ key: "early", value: 1 });
+    expect(await cache.get({ key: "early" })).toBeUndefined();
+
+    registry.register({
+      plugin: createMemoryPlugin(() => shared),
+      owner: { pluginId: "cache-test" },
+    });
+    await manager.loadConfiguration();
+    expect([...shared.store.keys()]).toEqual(["other"]);
+
+    await cache.set({ key: "now", value: 1 });
+    expect(shared.store.get("now")).toBe(1);
   });
 });

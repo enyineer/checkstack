@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { Logger } from "@checkstack/backend-api";
 import { foldBackstageEntityName } from "@checkstack/backstage-common";
 
-import { secretFieldNames } from "@checkstack/common";
+import { topLevelSecretFields } from "@checkstack/common";
 import {
   BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
   createBackstageImportProviderType,
@@ -45,7 +45,7 @@ describe("backstage import provider type", () => {
     expect(type.id).toBe("import");
     expect(BACKSTAGE_IMPORT_PROVIDER_TYPE_ID).toBe("backstage.import");
     expect(type.label).toBe("Backstage");
-    expect(secretFieldNames(type.configForm.schema)).toEqual(["authToken"]);
+    expect(topLevelSecretFields({ schema: type.configForm.schema, label: "test" })).toEqual(["authToken"]);
   });
 
   it("reads the catalog and emits a System manifest per allow-listed entity", async () => {

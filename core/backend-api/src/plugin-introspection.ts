@@ -30,4 +30,10 @@ export interface PluginIntrospection {
    * admin UI.
    */
   getResourceKinds(): PluginResourceKind[];
+  /**
+   * The loaded plugins that were renamed, with the ids they were known by
+   * (oldest first). Whoever stores ids that start with a plugin id (roles, team
+   * grants) carries them over to the new id.
+   */
+  getRenamedPlugins(): Array<{ pluginId: string; previousPluginIds: string[] }>;
 }

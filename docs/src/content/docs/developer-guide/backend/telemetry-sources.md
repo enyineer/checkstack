@@ -56,7 +56,7 @@ const cloudwatchSource = defineTelemetrySourceType({
       region: z.string().max(64).describe("AWS region, e.g. eu-west-1."),
       logGroup: z.string().max(512).optional().describe("Log group to poll."),
       // Marked x-secret: encrypted at rest, masked in the editor, never read back.
-      secretAccessKey: configString({ "x-secret": true }).describe("AWS secret access key."),
+      secretAccessKey: secret().max(4096).describe("AWS secret access key."),
     }),
   }),
   pull: {

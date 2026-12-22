@@ -80,3 +80,20 @@ describe("assertOrderingDeclared (the contributes ordering trap)", () => {
     ).not.toThrow();
   });
 });
+
+describe("what the platform starts between init and afterPluginsReady", () => {
+  it("awaits onPluginsInitialized after the last init, before any afterPluginsReady", async () => {
+    // The cache backend serves from here on: plugins write and invalidate in
+    // `afterPluginsReady`, and both used to be dropped.
+    const source = await Bun.file(new URL("plugin-loader.ts", import.meta.url)).text();
+    const at = (text: string) => {
+      const index = source.indexOf(text);
+      expect(index).toBeGreaterThan(-1);
+      return index;
+    };
+    expect(at("await deps.onPluginsInitialized?.()")).toBeGreaterThan(at("Phase 2, pass 2"));
+    expect(at("await deps.onPluginsInitialized?.()")).toBeLessThan(at("await p.afterPluginsReady("));
+    const server = await Bun.file(new URL("../index.ts", import.meta.url)).text();
+    expect(server).toMatch(/onPluginsInitialized: async \(\) => \{[^}]*cacheManager\.loadConfiguration\(\)/);
+  });
+});
