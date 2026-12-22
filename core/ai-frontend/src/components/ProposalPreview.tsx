@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { cn, ResultValue } from "@checkstack/ui";
+import { Button, CodeBlock, FactList, cn, ResultValue } from "@checkstack/ui";
 import { buildPreviewDetails } from "@checkstack/ai-common";
 import type { FieldDiff, PreviewDetail } from "../lib/stream-parser";
 import { DiffView } from "./DiffView";
@@ -36,9 +36,11 @@ export function ProposalPreview({
       <div className="flex items-center justify-between gap-2 px-2 pt-2">
         <p className="text-xs font-medium text-muted-foreground">{heading}</p>
         {hasRaw ? (
-          <button
+          <Button
             type="button"
-            className="inline-flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
+            variant="ghost"
+            size="sm"
+            className="h-6 gap-0.5 px-1.5 text-xs text-muted-foreground"
             aria-expanded={showRaw}
             onClick={() => setShowRaw((open) => !open)}
           >
@@ -48,7 +50,7 @@ export function ProposalPreview({
               <ChevronRight className="h-3 w-3" aria-hidden />
             )}
             Raw
-          </button>
+          </Button>
         ) : null}
       </div>
       {hasDiff ? (
@@ -56,32 +58,30 @@ export function ProposalPreview({
           <DiffView diff={diff} />
         </div>
       ) : rows.length > 0 ? (
-        <dl className="grid max-h-72 grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 gap-y-1.5 overflow-auto p-2 pt-1 text-xs">
-          {rows.map((row, index) => (
-            <PreviewRow key={`${row.label}-${index}`} row={row} />
-          ))}
-        </dl>
+        <div className="max-h-72 overflow-auto p-2 pt-1">
+          <FactList
+            size="sm"
+            labelWidth="10rem"
+            facts={rows.map((row, index) => ({
+              key: `${row.label}-${index}`,
+              label: row.label,
+              value: row.multiline ? (
+                <CodeBlock
+                  code={row.value}
+                  ariaLabel={row.label}
+                  maxHeight="sm"
+                  wrap
+                />
+              ) : (
+                row.value
+              ),
+            }))}
+          />
+        </div>
       ) : null}
       {showRaw && hasRaw ? (
         <ResultValue value={raw} label="Raw" hideLabel className="m-2 mt-1" />
       ) : null}
     </div>
-  );
-}
-
-function PreviewRow({ row }: { row: PreviewDetail }) {
-  return (
-    <>
-      <dt className="break-words text-muted-foreground">{row.label}</dt>
-      <dd className="min-w-0 text-foreground">
-        {row.multiline ? (
-          <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-surface px-1.5 py-1 font-mono text-[11px]">
-            {row.value}
-          </pre>
-        ) : (
-          <span className="break-words">{row.value}</span>
-        )}
-      </dd>
-    </>
   );
 }

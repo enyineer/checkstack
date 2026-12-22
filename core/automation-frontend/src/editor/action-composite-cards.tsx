@@ -15,6 +15,7 @@ import {
   TemplateValueInput,
   type TemplateCompletionProvider,
   type VariableNode,
+  IconButton,
 } from "@checkstack/ui";
 import type {
   ActionInput,
@@ -81,11 +82,11 @@ export const ChooseActionBody: React.FC<{
                 <HelpLabel helpId="action.choose" subject="Branch condition">
                   {`When (branch ${branchIndex + 1})`}
                 </HelpLabel>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 text-destructive hover:bg-destructive/10"
+                <IconButton
+                  label="Remove branch"
+                  icon={<Trash />}
+                  size="sm"
+                  className="text-destructive hover:text-destructive"
                   onClick={() =>
                     onChange({
                       ...value,
@@ -93,10 +94,7 @@ export const ChooseActionBody: React.FC<{
                     })
                   }
                   disabled={disabled}
-                  aria-label="Remove branch"
-                >
-                  <Trash className="h-3 w-3" />
-                </Button>
+                />
               </div>
               <ConditionEditor
                 value={branch.when}

@@ -11,6 +11,7 @@ import {
   SelectValue,
   cn,
   Label,
+  Panel,
 } from "@checkstack/ui";
 import { AutomationApi } from "@checkstack/automation-common";
 import { useAutomationRegistry } from "./registry-context";
@@ -104,8 +105,9 @@ export const ExampleDataBar: React.FC = () => {
     loading: exampleLoading,
   });
   return (
-    <div
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card px-3 py-2"
+    <Panel
+      padding="none"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
       data-testid="example-data-bar"
     >
       <Label htmlFor="example-data-picker" className="leading-normal text-xs font-medium">
@@ -116,12 +118,12 @@ export const ExampleDataBar: React.FC = () => {
         role="status"
         className={cn(
           "min-w-0 basis-full flex-1 text-xs sm:basis-auto",
-          source.tone === "warning" ? "text-status-warn" : "text-muted-foreground",
+          source.tone === "warning" ? "text-status-degraded-text" : "text-muted-foreground",
         )}
       >
         {source.text}
       </p>
-    </div>
+    </Panel>
   );
 };
 

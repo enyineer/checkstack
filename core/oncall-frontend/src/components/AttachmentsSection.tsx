@@ -16,6 +16,7 @@ import {
   LoadingSpinner,
   FormGrid,
   FormRow,
+  Panel,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -254,7 +255,7 @@ export const AttachmentsSection: React.FC<{
         }
       </QueryBoundary>
 
-      <div className="space-y-3 rounded-md border border-border bg-card p-4">
+      <Panel padding="lg" className="space-y-3">
         <SegmentedControl
           ariaLabel="Attach to"
           value={kind}
@@ -392,7 +393,7 @@ export const AttachmentsSection: React.FC<{
             it.
           </p>
         )}
-      </div>
+      </Panel>
     </div>
   );
 };

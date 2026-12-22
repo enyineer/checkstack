@@ -27,6 +27,7 @@ import {
   RowActions,
   useConfirm,
   type DataTableColumn,
+  Panel,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 
@@ -164,7 +165,7 @@ const PoliciesPageContent: React.FC = () => {
               />
             }
             renderMobileCard={(p) => (
-              <div className="rounded-md border border-border bg-card p-3">
+              <Panel>
                 <Link
                   to={editHref(p.id)}
                   className="font-medium hover:underline"
@@ -172,7 +173,7 @@ const PoliciesPageContent: React.FC = () => {
                   {p.name}
                 </Link>
                 <div className="mt-2">{rowActions(p)}</div>
-              </div>
+              </Panel>
             )}
           />
         )}

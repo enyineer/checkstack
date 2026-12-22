@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, cn } from "@checkstack/ui";
+import { SegmentedControl } from "@checkstack/ui";
 
 /**
  * A compact pill group for a short list of states, styled like the facet
@@ -17,27 +17,13 @@ export function StateFilterGroup<TValue extends string>({
   onValueChange: (value: TValue) => void;
 }): React.ReactElement {
   return (
-    <div
-      className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-md border border-border bg-surface-inset p-0.5"
-      role="group"
-      aria-label={ariaLabel}
-    >
-      {options.map((option) => {
-        const active = option.value === value;
-        return (
-          <Button
-            key={option.value}
-            type="button"
-            size="sm"
-            variant={active ? "secondary" : "ghost"}
-            aria-pressed={active}
-            onClick={() => onValueChange(option.value)}
-            className={cn("h-7 border px-2 text-xs", !active && "border-transparent")}
-          >
-            {option.label}
-          </Button>
-        );
-      })}
-    </div>
+    <SegmentedControl
+      wrap
+      size="sm"
+      ariaLabel={ariaLabel}
+      options={options}
+      value={value}
+      onValueChange={onValueChange}
+    />
   );
 }

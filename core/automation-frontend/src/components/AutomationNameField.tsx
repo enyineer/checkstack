@@ -1,5 +1,8 @@
 import React from "react";
-import { Input } from "@checkstack/ui";
+import {
+  Input,
+  FormError,
+} from "@checkstack/ui";
 import { HelpLabel } from "../editor/HelpLabel";
 
 export interface AutomationNameFieldProps {
@@ -56,7 +59,7 @@ export const AutomationNameField: React.FC<AutomationNameFieldProps> = ({
         className={visibleError ? "border-destructive" : undefined}
       />
       {visibleError && (
-        <p className="text-xs text-destructive">{visibleError}</p>
+        <FormError className="text-xs">{visibleError}</FormError>
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 import React from "react";
 import type { FlowGraph, FlowIssue, FlowNode } from "@checkstack/voice-common";
-import { cn } from "@checkstack/ui";
+import { AlertTriangle } from "lucide-react";
+import { FormError, cn } from "@checkstack/ui";
 import { DestinationPicker } from "./DestinationPicker";
 import {
   nodeLabelOf,
@@ -51,10 +52,16 @@ export function OutputRows({
         >
           <span
             className={cn(
-              "text-sm",
-              row.issue ? "font-medium text-destructive" : "text-foreground",
+              "inline-flex items-center gap-1 text-sm text-foreground",
+              row.issue && "font-medium",
             )}
           >
+            {row.issue && (
+              <AlertTriangle
+                className="size-3.5 shrink-0 text-status-down-text"
+                aria-hidden
+              />
+            )}
             {row.label}
           </span>
           <DestinationPicker
@@ -66,9 +73,9 @@ export function OutputRows({
             onChoose={(choice) => onChoose({ port: row.port, choice })}
           />
           {row.issue && (
-            <p role="alert" className="col-span-2 text-xs text-destructive">
+            <FormError className="col-span-2 text-xs">
               {row.issue.message}
-            </p>
+            </FormError>
           )}
         </li>
       ))}

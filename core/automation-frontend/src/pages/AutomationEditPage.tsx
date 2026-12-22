@@ -5,7 +5,6 @@ import { findTemplatePlaceholders } from "../editor/template-placeholders";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   History as HistoryIcon,
-  ChevronDown,
   Package,
   Play,
   Redo2,
@@ -66,6 +65,8 @@ import {
   toastError,
   StepPanelLayout,
   StepPanelProvider,
+  SectionCard,
+  Subheading,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -970,28 +971,13 @@ const AutomationEditContent: React.FC = () => {
                 Then (UX critic M9): a first-time author starts with what the
                 automation does. Collapsed until opened, or until one of its
                 fields blocks the save. */}
-            <Card>
-              <CardHeader className={advancedShown ? "border-b" : undefined}>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between gap-2 text-left"
-                  aria-expanded={advancedShown}
-                  aria-controls="automation-advanced"
-                  onClick={() => setAdvancedOpen(!advancedShown)}
-                >
-                  <span className="space-y-0.5">
-                    <CardTitle className="text-base">Advanced</CardTitle>
-                    <span className="block text-sm text-muted-foreground">
-                      Service account, ownership, enabled, concurrency
-                    </span>
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${advancedShown ? "rotate-180" : ""}`}
-                  />
-                </button>
-              </CardHeader>
-              {advancedShown && (
-                <CardContent id="automation-advanced" className="divide-y divide-border p-0">
+            <SectionCard
+              title="Advanced"
+              meta="Service account, ownership, enabled, concurrency"
+              collapsible
+              collapsed={!advancedShown}
+              onCollapsedChange={(collapsed) => setAdvancedOpen(!collapsed)}
+            >
                 <MetadataRow title="Execution">
                     <RunAsServiceAccountPicker
                       value={runAsApplicationId}
@@ -1116,9 +1102,7 @@ const AutomationEditContent: React.FC = () => {
                       </div>
                     )}
                 </MetadataRow>
-                </CardContent>
-              )}
-            </Card>
+            </SectionCard>
           </div>
         </div>
         </StepPanelLayout>
@@ -1197,7 +1181,7 @@ const MetadataRow: React.FC<{ title?: string; children: React.ReactNode }> = ({
 }) => (
   <section aria-label={title} className="space-y-3 p-4">
     {title !== undefined && (
-      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+      <Subheading tone="label">{title}</Subheading>
     )}
     <div className="grid grid-cols-1 items-start gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
       {children}

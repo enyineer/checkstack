@@ -22,6 +22,13 @@ import {
   type TemplateCompletionProvider,
   type VariableNode,
   IdText,
+  Alert,
+  AlertContent,
+  AlertDescription,
+  InlineCode,
+  Spinner,
+  Textarea,
+  EmptyHint,
 } from "@checkstack/ui";
 import {
   AUTOMATION_DURATION_FIELDS,
@@ -148,13 +155,17 @@ export const ProviderActionBody: React.FC<{
     // latter can't be fixed in place (no switcher), so point the operator at
     // the add-a-new-step path.
     return loading ? (
-      <p className="text-xs italic text-muted-foreground">Loading action…</p>
+      <Spinner label="Loading action…" />
     ) : (
-      <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-        Unknown action{" "}
-        <code className="font-mono">{value.action || "(none)"}</code>. Delete
-        this step and add a new one.
-      </p>
+      <Alert variant="error">
+        <AlertContent>
+          <AlertDescription>
+            Unknown action{" "}
+            <InlineCode>{value.action || "(none)"}</InlineCode>. Delete this
+            step and add a new one.
+          </AlertDescription>
+        </AlertContent>
+      </Alert>
     );
   }
 
@@ -358,8 +369,8 @@ export const SetSubjectActionBody: React.FC<{
       ) : (
         <div className="space-y-1">
           <Label className="text-xs">System ids, one per line</Label>
-          <textarea
-            className="min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+          <Textarea
+            className="min-h-16 font-mono text-xs"
             value={(config.systems ?? []).join("\n")}
             onChange={(event) =>
               update({
@@ -655,7 +666,7 @@ const WaitTimeoutField: React.FC<{
         </Label>
       </div>
       {value === undefined ? (
-        <p className="text-xs text-muted-foreground">No timeout: the run waits until it resumes.</p>
+        <EmptyHint className="text-xs">No timeout: the run waits until it resumes.</EmptyHint>
       ) : (
         <DurationInput
           id={`${baseId}-value`}

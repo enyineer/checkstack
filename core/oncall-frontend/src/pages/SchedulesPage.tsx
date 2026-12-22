@@ -28,6 +28,7 @@ import {
   RowActions,
   useConfirm,
   type DataTableColumn,
+  Panel,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { NATIVE_PROVIDER, providerLabel } from "../external-source.logic";
@@ -175,7 +176,7 @@ const SchedulesPageContent: React.FC = () => {
               />
             }
             renderMobileCard={(s) => (
-              <div className="rounded-md border border-border bg-card p-3">
+              <Panel>
                 <Link
                   to={editHref(s.id)}
                   className="font-medium hover:underline"
@@ -190,7 +191,7 @@ const SchedulesPageContent: React.FC = () => {
                     : `Mirrors ${providerLabel({ providerId: s.providerId, providers })}`}
                 </div>
                 <div className="mt-2">{rowActions(s)}</div>
-              </div>
+              </Panel>
             )}
           />
         )}

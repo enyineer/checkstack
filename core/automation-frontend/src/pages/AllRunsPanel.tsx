@@ -21,9 +21,10 @@ import {
   LoadingSpinner,
   EmptyState,
   QueryBoundary,
+  DateTimeText,
+  Panel,
 } from "@checkstack/ui";
 import { countLabel, resolveRoute } from "@checkstack/common";
-import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
 import { runElapsed } from "./run-duration";
 import { useRunNames } from "./use-run-names";
@@ -120,9 +121,7 @@ export const AllRunsPanel: React.FC = () => {
       header: "Started",
       sortValue: (run) => new Date(run.startedAt).getTime(),
       cell: (run) => (
-        <span className="text-xs text-muted-foreground">
-          {formatDistanceToNow(new Date(run.startedAt), { addSuffix: true })}
-        </span>
+        <DateTimeText value={run.startedAt} className="text-xs text-muted-foreground" />
       ),
     },
     {
@@ -206,7 +205,7 @@ export const AllRunsPanel: React.FC = () => {
             // Inside the opaque Card, so no second surface.
             surface={false}
             renderMobileCard={(run) => (
-              <div className="rounded-md border border-border bg-surface p-4">
+              <Panel padding="lg">
                 <div className="flex items-start justify-between gap-2">
                   <RunStatusPill status={run.status} />
                   <RowActions>
@@ -224,15 +223,13 @@ export const AllRunsPanel: React.FC = () => {
                   <RunTriggerCell run={run} triggerName={names.triggerName} />
                   <div>
                     Started{" "}
-                    {formatDistanceToNow(new Date(run.startedAt), {
-                      addSuffix: true,
-                    })}
+                    <DateTimeText value={run.startedAt} />
                   </div>
                   <div>
                     Duration: {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
                   </div>
                 </div>
-              </div>
+              </Panel>
             )}
           />)}
         </QueryBoundary>

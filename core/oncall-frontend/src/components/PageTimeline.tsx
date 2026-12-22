@@ -1,23 +1,19 @@
 import React from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import type { PageTimelineEvent } from "@checkstack/oncall-common";
-import { formatRelativeTime } from "@checkstack/ui";
+import {
+  DateTimeText,
+  EmptyHint,
+} from "@checkstack/ui";
 import { groupTimeline } from "../pages.logic";
 
-const time = (at: Date): string =>
-  new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "medium",
-  }).format(at);
-
 const When: React.FC<{ at: Date }> = ({ at }) => (
-  <time
-    dateTime={at.toISOString()}
-    title={formatRelativeTime(at)}
-    className="shrink-0 text-xs tabular-nums text-muted-foreground"
-  >
-    {time(at)}
-  </time>
+  <DateTimeText
+    value={at}
+    mode="datetime-seconds"
+    liveMs={false}
+    className="shrink-0 text-xs text-muted-foreground"
+  />
 );
 
 /** The page timeline, oldest first, deliveries grouped under the level they belong to. */
@@ -27,7 +23,7 @@ export const PageTimeline: React.FC<{
   const entries = groupTimeline({ events });
   if (entries.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">Nothing has happened yet.</p>
+      <EmptyHint>Nothing has happened yet.</EmptyHint>
     );
   }
   return (

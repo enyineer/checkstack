@@ -10,6 +10,8 @@ import {
   FormGrid,
   FormRow,
   formatWeekdayDateTime,
+  Panel,
+  EmptyHint,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { OncallApi } from "../api";
@@ -85,16 +87,16 @@ export const OverridesSection: React.FC<{
 
   if (!add.allowed && !add.accessLoading && overrides.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">No upcoming overrides.</p>
+      <EmptyHint>No upcoming overrides.</EmptyHint>
     );
   }
 
   return (
     <div className="space-y-4">
       {overrides.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <EmptyHint>
           No upcoming overrides. The rotation applies as planned.
-        </p>
+        </EmptyHint>
       ) : (
         <ul className="divide-y divide-border rounded-md border border-border bg-card">
           {overrides.map((override) => (
@@ -138,7 +140,7 @@ export const OverridesSection: React.FC<{
       )}
 
       {add.allowed && (
-        <div className="space-y-3 rounded-md border border-border bg-card p-4">
+        <Panel padding="lg" className="space-y-3">
           <div className="grid gap-2">
             <Label htmlFor="oc-override-user" required>
               Who covers
@@ -200,7 +202,7 @@ export const OverridesSection: React.FC<{
           >
             Add override
           </Button>
-        </div>
+        </Panel>
       )}
     </div>
   );

@@ -35,9 +35,11 @@ import {
   SelectTrigger,
   SelectValue,
   Toggle,
-  cn,
   FormGrid,
   FormRow,
+  Panel,
+  SegmentedControl,
+  Subheading,
 } from "@checkstack/ui";
 import { AssistantPreview } from "../components/AssistantPreview";
 import { ListenAssistantControls } from "../components/ListenAssistantControls";
@@ -52,53 +54,31 @@ import { LocalizedTextField } from "../components/LocalizedTextField";
 
 /** The dial-pad keys as toggle buttons: pressed = the node offers (and has an output for) that key. */
 export function KeyPicker({
-  idPrefix,
   keys,
   onChange,
   min,
 }: {
-  idPrefix: string;
   keys: readonly string[];
   onChange: (next: string[]) => void;
   /** Fewest keys the node must offer. */
   min: number;
 }): React.ReactElement {
   return (
-    <div
-      role="group"
-      aria-label="Keys this step offers"
-      className="grid grid-cols-6 gap-1.5 sm:grid-cols-12 lg:grid-cols-6"
-    >
-      {DTMF_KEYS.map((key) => {
-        const on = keys.includes(key);
-        return (
-          <button
-            key={key}
-            type="button"
-            id={`${idPrefix}-key-${key}`}
-            aria-pressed={on}
-            aria-label={`Key ${key}`}
-            disabled={on && keys.length <= min}
-            onClick={() =>
-              onChange(
-                on
-                  ? keys.filter((candidate) => candidate !== key)
-                  : DTMF_KEYS.filter((k) => k === key || keys.includes(k)),
-              )
-            }
-            className={cn(
-              "h-9 rounded border font-mono text-sm",
-              on
-                ? "border-foreground bg-foreground text-background"
-                : "border-border-strong bg-card hover:bg-muted",
-              "disabled:cursor-not-allowed disabled:opacity-60",
-            )}
-          >
-            {key}
-          </button>
-        );
-      })}
-    </div>
+    <SegmentedControl
+      multiple
+      wrap
+      size="sm"
+      ariaLabel="Keys this step offers"
+      options={DTMF_KEYS.map((key) => ({
+        value: key,
+        label: `Key ${key}`,
+        disabled: keys.includes(key) && keys.length <= min,
+      }))}
+      value={keys}
+      onValueChange={(next) =>
+        onChange(DTMF_KEYS.filter((key) => next.includes(key)))
+      }
+    />
   );
 }
 
@@ -144,7 +124,7 @@ function IntentsEditor({
   return (
     <div className="space-y-3">
       <div>
-        <h3 className="text-sm font-medium">Spoken answers</h3>
+        <Subheading>Spoken answers</Subheading>
         <p className="mt-1 text-sm text-muted-foreground">
           Each answer is an output of this node. The phrases are matched first,
           and they also help the speech recognition hear them. Keys keep working
@@ -153,9 +133,11 @@ function IntentsEditor({
       </div>
       <ul className="space-y-3">
         {intents.map((intent, index) => (
-          <li
+          <Panel
+            as="li"
             key={intent.id}
-            className="grid gap-2 rounded-md border border-border bg-surface-inset p-3"
+            tone="inset"
+            className="grid gap-2"
           >
             <div className="grid gap-1">
               <Label htmlFor={`${idPrefix}-intent-${index}-label`}>
@@ -206,7 +188,7 @@ function IntentsEditor({
                 Remove
               </Button>
             </div>
-          </li>
+          </Panel>
         ))}
       </ul>
       <Button
@@ -480,9 +462,8 @@ function ListenForm({
         onChange={onChange}
       />
       <div className="space-y-2">
-        <h3 className="text-sm font-medium">Keys (fallback)</h3>
+        <Subheading>Keys (fallback)</Subheading>
         <KeyPicker
-          idPrefix={idPrefix}
           keys={node.keys}
           min={0}
           onChange={(keys) => onChange({ ...node, keys })}
@@ -598,9 +579,8 @@ function KeypressEditor({
         onChange={onChange}
       />
       <div className="space-y-2">
-        <h3 className="text-sm font-medium">Keys</h3>
+        <Subheading>Keys</Subheading>
         <KeyPicker
-          idPrefix={idPrefix}
           keys={node.keys}
           min={1}
           onChange={(keys) => onChange({ ...node, keys })}

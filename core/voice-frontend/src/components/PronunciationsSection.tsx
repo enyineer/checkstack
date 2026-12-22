@@ -24,6 +24,10 @@ import {
   useConfirm,
   FormGrid,
   FormRow,
+  Disclosure,
+  FormError,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import {
   SpeechPreviewButton,
@@ -205,9 +209,9 @@ export function PronunciationsView({
               : "Add a pronunciation"
           }
         >
-          <h4 className="text-sm font-medium">
+          <Subheading level={4}>
             {editing ? `Edit "${editing.word}"` : "Add a pronunciation"}
-          </h4>
+          </Subheading>
           <FormGrid columns={3} className="sm:grid-cols-[1fr_9rem_2fr] lg:grid-cols-[1fr_9rem_2fr]">
             <FormRow label="Word" htmlFor="vc-pron-word">
               <Input
@@ -254,13 +258,9 @@ export function PronunciationsView({
             {KIND_HELP[kind].help}
           </p>
           {error && (
-            <p
-              className="break-words text-sm text-destructive"
-              role="alert"
-              data-testid="pronunciation-error"
-            >
+            <FormError className="break-words" data-testid="pronunciation-error">
               {error}
-            </p>
+            </FormError>
           )}
           <div className="flex flex-wrap gap-2">
             <Button
@@ -279,10 +279,11 @@ export function PronunciationsView({
         </form>
       )}
 
-      <details className="rounded-md border border-border bg-surface-inset p-3">
-        <summary className="cursor-pointer text-sm font-medium">
-          Built-in pronunciations ({builtIn.length})
-        </summary>
+      <Panel tone="inset">
+        <Disclosure
+          label={`Built-in pronunciations (${builtIn.length})`}
+          keepMounted
+        >
         <ul
           className="mt-2 flex flex-wrap gap-1.5"
           data-testid="pronunciations-builtin"
@@ -293,7 +294,8 @@ export function PronunciationsView({
             </li>
           ))}
         </ul>
-      </details>
+        </Disclosure>
+      </Panel>
     </div>
   );
 }

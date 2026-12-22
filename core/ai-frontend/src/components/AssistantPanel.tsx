@@ -9,7 +9,7 @@ import {
 } from "@checkstack/frontend-api";
 import { aiAccess, aiRoutes } from "@checkstack/ai-common";
 import { resolveRoute } from "@checkstack/common";
-import { Button, cn, focusRing } from "@checkstack/ui";
+import { Button, IconButton } from "@checkstack/ui";
 import {
   clearAssistantRequest,
   getPendingAssistantRequest,
@@ -94,31 +94,24 @@ export function AssistantPanel({ onClose }: ShellRightPanelContext) {
       <span className="min-w-0 truncate">
         Asking about <span className="text-foreground">{label}</span>
       </span>
-      <button
-        type="button"
+      <IconButton
+        label="Stop sending this page to the assistant"
+        icon={<X aria-hidden />}
+        size="xs"
+        className="ml-auto"
         onClick={() => setIncludePage(false)}
-        aria-label="Stop sending this page to the assistant"
-        title="Stop sending this page to the assistant"
-        className={cn(
-          "ml-auto shrink-0 rounded p-0.5 hover:bg-surface-inset hover:text-foreground",
-          focusRing,
-        )}
-      >
-        <X className="h-3.5 w-3.5" aria-hidden />
-      </button>
+      />
     </div>
   ) : (
-    <button
-      type="button"
+    <Button
+      variant="link"
+      size="inline"
+      className="inline-flex items-center gap-1.5 text-xs"
       onClick={() => setIncludePage(true)}
-      className={cn(
-        "flex items-center gap-1.5 rounded text-xs text-link hover:underline",
-        focusRing,
-      )}
     >
       <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
       Include this page ({label})
-    </button>
+    </Button>
   );
 
   return (

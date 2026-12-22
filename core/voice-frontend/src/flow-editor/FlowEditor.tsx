@@ -20,6 +20,7 @@ import {
   SegmentedControl,
   cn,
   usePerformance,
+  Card,
 } from "@checkstack/ui";
 import { FlowCanvas } from "./FlowCanvas";
 import {
@@ -389,12 +390,10 @@ function DesktopEditor({
           className="overflow-hidden rounded-lg border border-border bg-surface-inset"
           style={{ height: canvasHeight }}
         />
-        <section
+        <Card
+          role="region"
           aria-label="Step settings"
-          className={cn(
-            "rounded-lg border border-border bg-card p-4",
-            wide && "max-h-[620px] overflow-y-auto",
-          )}
+          className={cn("p-4", wide && "max-h-[620px] overflow-y-auto")}
         >
           {selected ? (
             <InspectorFor
@@ -411,7 +410,7 @@ function DesktopEditor({
               output and then the node it should go to.
             </p>
           )}
-        </section>
+        </Card>
       </div>
       <IssueSummary
         issues={issues}

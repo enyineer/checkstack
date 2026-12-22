@@ -1,7 +1,11 @@
 import React from "react";
 import { MessageSquareText } from "lucide-react";
 import type { ScriptLine } from "@checkstack/voice-common";
-import { cn } from "@checkstack/ui";
+import {
+  cn,
+  Kbd,
+  Badge,
+} from "@checkstack/ui";
 
 /**
  * The whole call as a script: what is said, in flow order, and where each output goes.
@@ -41,18 +45,16 @@ export function ScriptPreview({
                 line.text
               )}
               {line.fallback && (
-                <span className="ml-2 rounded border border-border bg-card px-1.5 py-0.5 text-xs text-muted-foreground">
+                <Badge as="span" variant="outline" className="ml-2 font-normal text-muted-foreground">
                   fallback text; the assistant writes this one
-                </span>
+                </Badge>
               )}
             </p>
             {line.outputs && line.outputs.length > 0 && (
               <ul className="space-y-0.5 text-sm text-muted-foreground">
                 {line.outputs.map((output) => (
                   <li key={output.port}>
-                    <kbd className="rounded border border-border bg-card px-1 font-mono text-xs">
-                      {output.label}
-                    </kbd>{" "}
+                    <Kbd>{output.label}</Kbd>{" "}
                     {output.goesTo}
                   </li>
                 ))}

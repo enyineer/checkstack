@@ -32,6 +32,7 @@ import {
   IdText,
   FormGrid,
   FormRow,
+  Panel,
 } from "@checkstack/ui";
 import type { PagingSyncTarget } from "@checkstack/oncall-common";
 import { OncallApi } from "../api";
@@ -348,9 +349,9 @@ const PagingSyncPageContent: React.FC = () => {
                 />
               }
               renderMobileCard={(t) => (
-                <div className="rounded-md border border-border bg-card p-3">
+                <Panel>
                   <span className="font-medium">{t.name}</span>
-                </div>
+                </Panel>
               )}
             />
           )}

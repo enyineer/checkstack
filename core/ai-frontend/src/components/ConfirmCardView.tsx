@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, cn, StatusPill } from "@checkstack/ui";
+import { Button, FormError, cn, StatusPill } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AiApi } from "@checkstack/ai-common";
 import { extractErrorMessage } from "@checkstack/common";
@@ -97,7 +97,7 @@ export function ConfirmCardView({
           raw={card.payload}
         />
 
-        {error ? <p className="text-xs text-status-down-text">{error}</p> : null}
+        <FormError className="text-xs">{error}</FormError>
         {state === "pending" ? (
           <div className="flex gap-2">
             <Button

@@ -1,7 +1,7 @@
 import React from "react";
 import { Play, Square } from "lucide-react";
 import type { PreviewSpeechResult } from "@checkstack/voice-common";
-import { Button } from "@checkstack/ui";
+import { Button, FormError } from "@checkstack/ui";
 
 export type PreviewOutcome =
   { ok: true; result: PreviewSpeechResult } | { ok: false; message: string };
@@ -103,16 +103,12 @@ export function SpeechPreviewButton({
             ? "Stop"
             : label}
       </Button>
-      <span
-        aria-live="polite"
-        className={
-          note?.ok === false
-            ? "break-words text-xs text-destructive"
-            : "text-xs text-muted-foreground"
-        }
-      >
-        {note?.text}
+      <span aria-live="polite" className="text-xs text-muted-foreground">
+        {note?.ok === false ? null : note?.text}
       </span>
+      {note?.ok === false && (
+        <FormError className="break-words text-xs">{note.text}</FormError>
+      )}
     </span>
   );
 }

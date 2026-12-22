@@ -14,6 +14,9 @@ import {
   cn,
   focusRing,
   QueryBoundary,
+  Card,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { groupTemplatesByCategory, needsLabel } from "./templates.logic";
@@ -59,7 +62,10 @@ export const TemplatesPanel: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+      <Panel
+        padding="lg"
+        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+      >
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded border border-border bg-surface-inset">
             <FilePlus2 className="h-5 w-5 text-muted-foreground" />
@@ -75,7 +81,7 @@ export const TemplatesPanel: React.FC = () => {
           Start blank
           <ArrowRight className="ml-1 h-4 w-4" />
         </Button>
-      </div>
+      </Panel>
 
       <QueryBoundary
         query={query}
@@ -86,9 +92,9 @@ export const TemplatesPanel: React.FC = () => {
       >
         {() => (grouped.map(([category, items]) => (
           <section key={category} className="space-y-3">
-            <h2 className="text-sm font-semibold text-muted-foreground">
+            <Subheading level={2} className="text-muted-foreground">
               {category}
-            </h2>
+            </Subheading>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((template) => (
                 <TemplateCard
@@ -117,22 +123,20 @@ const TemplateCard: React.FC<{
   const needs = needsLabel({ template });
   const unmet = template.requirements.filter((r) => !r.satisfied);
   return (
-    <div className="flex h-full flex-col rounded-md border border-border bg-surface hover:border-border-strong">
-      <button
+    <Card className="flex h-full flex-col hover:border-border-strong">
+      <Button
         type="button"
-        className={cn(
-          "group flex flex-1 flex-col rounded-t-md p-4 text-left",
-          focusRing,
-        )}
+        variant="ghost"
+        className="group h-auto w-full flex-1 flex-col items-stretch justify-start whitespace-normal rounded-b-none p-4 text-left font-normal"
         onClick={onOpen}
       >
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-foreground">
             <DynamicIcon name={template.icon} className="h-5 w-5" />
           </div>
-          <h3 className="text-base font-semibold leading-snug text-foreground">
+          <Subheading className="text-base leading-snug">
             {template.name}
-          </h3>
+          </Subheading>
         </div>
         <p className="mt-3 flex-1 text-sm text-muted-foreground">
           {template.description}
@@ -154,7 +158,7 @@ const TemplateCard: React.FC<{
             <ArrowRight className="ml-1 h-4 w-4" />
           </span>
         </div>
-      </button>
+      </Button>
       {unmet.length > 0 && (
         <div className="space-y-1 border-t border-border px-4 py-3 text-xs text-muted-foreground">
           <p>
@@ -178,6 +182,6 @@ const TemplateCard: React.FC<{
           </ul>
         </div>
       )}
-    </div>
+    </Card>
   );
 };

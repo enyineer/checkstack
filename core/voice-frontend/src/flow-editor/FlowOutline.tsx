@@ -17,6 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
   cn,
+  Badge,
+  Panel,
 } from "@checkstack/ui";
 import { OutputRows } from "./OutputRows";
 import { nodeLabelOf, type DestinationChoice } from "./flow-editor.logic";
@@ -57,14 +59,12 @@ export function FlowOutline({
           if (!node) return null;
           const nodeIssues = issues.get(id) ?? [];
           return (
-            <li
+            <Panel
+              as="li"
               key={id}
               id={`vc-node-${id}`}
               data-testid={`outline-node-${id}`}
-              className={cn(
-                "rounded-lg border bg-card p-3",
-                nodeIssues.length > 0 ? "border-destructive" : "border-border",
-              )}
+              className={cn(nodeIssues.length > 0 && "border-destructive")}
             >
               <div className="flex items-start gap-2">
                 <span
@@ -83,16 +83,20 @@ export function FlowOutline({
                       {nodeTitle({ node, catalog: nodeTypes.catalog })}
                     </span>
                     {graph.entryNodeId === id && (
-                      <span className="inline-flex items-center gap-0.5 rounded border border-border bg-surface-inset px-1 text-xs">
+                      <Badge as="span" variant="secondary" className="gap-0.5 px-1">
                         <Flag className="h-3 w-3" aria-hidden />
                         Start
-                      </span>
+                      </Badge>
                     )}
                     {nodeIssues.length > 0 && (
-                      <span className="inline-flex items-center gap-0.5 rounded border border-destructive px-1 text-xs text-destructive">
+                      <Badge
+                        as="span"
+                        variant="destructive"
+                        className="gap-0.5 border-destructive px-1"
+                      >
                         <AlertTriangle className="h-3 w-3" aria-hidden />
                         {nodeIssues.length}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <p className="mt-0.5 line-clamp-3 text-sm text-muted-foreground">
@@ -123,7 +127,7 @@ export function FlowOutline({
                   />
                 </div>
               )}
-            </li>
+            </Panel>
           );
         })}
       </ol>

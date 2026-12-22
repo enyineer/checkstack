@@ -351,7 +351,6 @@ describe("KeyPicker", () => {
     const changes: string[][] = [];
     const view = renderWith(
       <KeyPicker
-        idPrefix="t"
         keys={["1", "9"]}
         min={1}
         onChange={(keys) => changes.push(keys)}
@@ -363,7 +362,7 @@ describe("KeyPicker", () => {
     expect(changes[1]).toEqual(["1"]);
     cleanup();
     const single = renderWith(
-      <KeyPicker idPrefix="t" keys={["1"]} min={1} onChange={() => {}} />,
+      <KeyPicker keys={["1"]} min={1} onChange={() => {}} />,
     );
     expect(
       (single.getByRole("button", { name: "Key 1" }) as HTMLButtonElement)

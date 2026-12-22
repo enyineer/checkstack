@@ -16,6 +16,8 @@ import {
   Toggle,
   FormGrid,
   FormRow,
+  Panel,
+  SegmentedControl,
 } from "@checkstack/ui";
 import {
   ROTATION_UNIT_LABELS,
@@ -89,9 +91,10 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
     });
 
   return (
-    <div
+    <Panel
       id={scheduleFieldAnchors.layer(layer.key)}
-      className="space-y-4 rounded-md border border-border bg-card p-4"
+      padding="lg"
+      className="space-y-4"
       data-testid="layer-editor"
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -316,39 +319,27 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
         ) : (
           <div className="space-y-2">
             {layer.restrictions.map((restriction, at) => (
-              <div
+              <Panel
                 key={at}
-                className="flex flex-wrap items-center gap-3 rounded-md border border-border p-2"
+                padding="sm"
+                className="flex flex-wrap items-center gap-3"
               >
-                <div
-                  role="group"
-                  aria-label={`Days of window ${at + 1}`}
-                  className="flex gap-1"
-                >
-                  {WEEKDAYS.map(({ day, label }) => {
-                    const on = restriction.days.includes(day);
-                    return (
-                      <Button
-                        key={day}
-                        type="button"
-                        size="sm"
-                        variant={on ? "secondary" : "ghost"}
-                        aria-pressed={on}
-                        onClick={() =>
-                          setRestriction(at, {
-                            days: on
-                              ? restriction.days.filter((d) => d !== day)
-                              : [...restriction.days, day].toSorted(
-                                  (a, b) => a - b,
-                                ),
-                          })
-                        }
-                      >
-                        {label}
-                      </Button>
-                    );
-                  })}
-                </div>
+                <SegmentedControl
+                  multiple
+                  wrap
+                  size="sm"
+                  ariaLabel={`Days of window ${at + 1}`}
+                  options={WEEKDAYS.map(({ day, label }) => ({
+                    value: String(day),
+                    label,
+                  }))}
+                  value={restriction.days.map(String)}
+                  onValueChange={(next) =>
+                    setRestriction(at, {
+                      days: next.map(Number).toSorted((x, y) => x - y),
+                    })
+                  }
+                />
                 <div className="flex items-center gap-2 text-sm">
                   <TimeOfDayInput
                     value={restriction.start}
@@ -383,7 +374,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
                 >
                   <X className="h-3.5 w-3.5" />
                 </Button>
-              </div>
+              </Panel>
             ))}
           </div>
         )}
@@ -393,6 +384,6 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
         {describeLayer({ layer })}
       </p>
       <FormError>{error}</FormError>
-    </div>
+    </Panel>
   );
 };

@@ -1,6 +1,5 @@
 import React from "react";
 import { Link } from "react-router";
-import { formatDistanceToNow } from "date-fns";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   StatusPill,
@@ -11,16 +10,15 @@ import {
   TableHeader,
   TableRow,
   cn,
-  focusRing,
-  formatDateTime,
+  DateTimeText,
+  IconButton,
+  Panel,
 } from "@checkstack/ui";
 import type { ArtifactKeyDisplay, ArtifactRow } from "../pages/artifacts.logic";
 import { ArtifactDataView } from "./ArtifactDataView";
 
 const RelativeTime: React.FC<{ date: Date }> = ({ date }) => (
-  <time dateTime={date.toISOString()} title={formatDateTime(date)}>
-    {formatDistanceToNow(date, { addSuffix: true })}
-  </time>
+  <DateTimeText value={date} mode="relative" />
 );
 
 const KeyCell: React.FC<{ display: ArtifactKeyDisplay }> = ({ display }) => {
@@ -58,19 +56,13 @@ const ExpandButton: React.FC<{
 }> = ({ row, expanded, onToggle, controls }) => {
   const Icon = expanded ? ChevronDown : ChevronRight;
   return (
-    <button
-      type="button"
+    <IconButton
       onClick={onToggle}
       aria-expanded={expanded}
       aria-controls={controls}
-      aria-label={`${expanded ? "Hide" : "Show"} data of ${row.typeLabel}`}
-      className={cn(
-        focusRing,
-        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground",
-      )}
-    >
-      <Icon className="h-4 w-4" aria-hidden="true" />
-    </button>
+      label={`${expanded ? "Hide" : "Show"} data of ${row.typeLabel}`}
+      icon={<Icon aria-hidden="true" />}
+    />
   );
 };
 
@@ -161,7 +153,7 @@ export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
           const isExpanded = expanded.has(row.id);
           const detailId = `artifact-data-mobile-${row.id}`;
           return (
-            <li key={row.id} className="rounded-md border border-border bg-surface p-3">
+            <Panel as="li" key={row.id}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 space-y-1">
                   <p className="text-sm font-medium">{row.typeLabel}</p>
@@ -190,7 +182,7 @@ export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
                   <ArtifactDataView data={row.data} schema={row.schema} />
                 </div>
               )}
-            </li>
+            </Panel>
           );
         })}
       </ul>

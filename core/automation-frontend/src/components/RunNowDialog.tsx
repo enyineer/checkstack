@@ -17,6 +17,7 @@ import {
   SelectValue,
   Textarea,
   DialogCancel,
+  FormError,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AutomationApi, type Trigger } from "@checkstack/automation-common";
@@ -140,7 +141,7 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
               className="min-h-64 font-mono text-xs"
               spellCheck={false}
             />
-            {!parsed.ok && <p className="text-xs text-destructive">{parsed.error}</p>}
+            {!parsed.ok && <FormError className="text-xs">{parsed.error}</FormError>}
           </div>
         </div>
         <DialogFooter>

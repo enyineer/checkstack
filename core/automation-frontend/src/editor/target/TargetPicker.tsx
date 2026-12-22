@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, Crosshair, Search, X } from "lucide-react";
+import { Crosshair } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   AutomationApi,
@@ -11,12 +11,18 @@ import {
 } from "@checkstack/automation-common";
 import {
   Button,
-  Input,
   SegmentedControl,
   cn,
   useDebouncedValue,
   moveHighlight,
   settleHighlight,
+  Badge,
+  Chip,
+  FormError,
+  ListboxOption,
+  Panel,
+  SearchInput,
+  Spinner,
 } from "@checkstack/ui";
 import {
   TARGET_DIMENSION_ORDER,
@@ -157,10 +163,10 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
   const meta = dimensionMetaOf(activeDimension);
 
   return (
-    <div
+    <Panel
       role="group"
       aria-labelledby={`${groupId}-label`}
-      className="space-y-3 rounded-md border border-border bg-card p-3"
+      className="space-y-3"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
@@ -189,7 +195,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
         onRemove={({ dimension, id }) => toggle({ dimension, id, inMode: "include" })}
       />
       {(excludeOpen || hasExclude) && (
-        <div className="space-y-1.5 rounded border border-border bg-surface-inset p-2">
+        <Panel tone="inset" padding="sm" className="space-y-1.5">
           <p className="text-xs font-medium">Exclude</p>
           <TargetChips
             value={value}
@@ -199,7 +205,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
             emptyText="Nothing excluded. Switch Add to Exclude and pick what to leave out."
             onRemove={({ dimension, id }) => toggle({ dimension, id, inMode: "exclude" })}
           />
-        </div>
+        </Panel>
       )}
 
       {subjectOn && preview?.result?.subject?.summary && (
@@ -265,24 +271,20 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
               they select every system linked to them.
             </p>
           )}
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(event) => {
-                onQueryChange(event.target.value);
-                setHighlight(undefined);
-              }}
-              onKeyDown={onSearchKeyDown}
-              placeholder={meta.searchPlaceholder}
-              aria-label={meta.searchPlaceholder}
-              aria-controls={listId}
-              aria-activedescendant={
-                activeId ? optionDomId({ listId, id: activeId }) : undefined
-              }
-              className="pl-9 text-xs"
-            />
-          </div>
+          <SearchInput
+            value={query}
+            onValueChange={(next) => {
+              onQueryChange(next);
+              setHighlight(undefined);
+            }}
+            onKeyDown={onSearchKeyDown}
+            placeholder={meta.searchPlaceholder}
+            ariaLabel={meta.searchPlaceholder}
+            aria-controls={listId}
+            aria-activedescendant={
+              activeId ? optionDomId({ listId, id: activeId }) : undefined
+            }
+          />
           <div
             id={listId}
             role="listbox"
@@ -291,7 +293,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
             className="max-h-48 space-y-0.5 overflow-y-auto"
           >
             {options.loading && options.options.length === 0 ? (
-              <p className="px-2 py-2 text-xs italic text-muted-foreground">Searching...</p>
+              <Spinner label="Searching..." className="mx-2 my-2" />
             ) : options.available === false ? (
               <p className="px-2 py-2 text-xs italic text-muted-foreground">
                 {options.message ?? `No plugin on this instance provides ${meta.plural}.`}
@@ -305,36 +307,31 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
                 const isActive = option.id === activeId;
                 const isSelected = selectedInMode.has(option.id);
                 return (
-                  <button
+                  <div
                     key={option.id}
-                    id={optionDomId({ listId, id: option.id })}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    tabIndex={-1}
                     onMouseMove={() => {
                       if (!isActive) setHighlight(option.id);
                     }}
-                    onClick={() =>
-                      toggle({ dimension: activeDimension, id: option.id, inMode: mode })
-                    }
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs transition-colors",
-                      isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
-                    )}
                   >
-                    <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-                      {isSelected && <Check className="h-3.5 w-3.5" />}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{option.name}</span>
-                  </button>
+                    <ListboxOption
+                      id={optionDomId({ listId, id: option.id })}
+                      selected={isSelected}
+                      active={isActive}
+                      onSelect={() =>
+                        toggle({ dimension: activeDimension, id: option.id, inMode: mode })
+                      }
+                      className="px-2 py-1 text-xs"
+                    >
+                      {option.name}
+                    </ListboxOption>
+                  </div>
                 );
               })
             )}
           </div>
         </div>
       )}
-    </div>
+    </Panel>
   );
 };
 
@@ -375,23 +372,14 @@ const TargetChips: React.FC<{
             {ids.map((id) => {
               const name = nameOf({ dimension, id }) ?? "Unknown target";
               return (
-                <li
-                  key={id}
-                  className="inline-flex max-w-full items-center gap-1 rounded border border-border bg-card px-2 py-0.5 text-xs"
-                >
-                  <span className="truncate" title={name}>
+                <li key={id} className="max-w-full">
+                  <Chip
+                    title={name}
+                    onRemove={editable ? () => onRemove({ dimension, id }) : undefined}
+                    removeLabel={`Remove ${name}`}
+                  >
                     {name}
-                  </span>
-                  {editable && (
-                    <button
-                      type="button"
-                      aria-label={`Remove ${name}`}
-                      onClick={() => onRemove({ dimension, id })}
-                      className="rounded text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
+                  </Chip>
                 </li>
               );
             })}
@@ -416,24 +404,15 @@ const SubjectChip: React.FC<{
   const blocked = !choice.available && !on;
   return (
     <div className="space-y-1">
-      <button
-        type="button"
-        aria-pressed={on}
+      <Chip
+        selected={on}
         disabled={!editable || blocked}
         title={blocked ? choice.reason : undefined}
         onClick={() => onToggle(!on)}
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs",
-          on
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-border bg-card text-foreground hover:bg-accent",
-          (blocked || !editable) && "cursor-not-allowed opacity-60",
-        )}
+        icon={<Crosshair />}
       >
-        <Crosshair className="h-3 w-3" />
         {SUBJECT_TARGET_LABEL}
-        {on && editable && <X className="h-3 w-3" aria-hidden />}
-      </button>
+      </Chip>
       {on && (
         <p className="text-xs text-muted-foreground">
           The systems each run is about. Environments still narrow it and
@@ -441,9 +420,11 @@ const SubjectChip: React.FC<{
         </p>
       )}
       {!choice.available && choice.reason && (
-        <p className={cn("text-xs", on ? "text-destructive" : "text-muted-foreground")}>
-          {choice.reason}
-        </p>
+        on ? (
+          <FormError className="text-xs">{choice.reason}</FormError>
+        ) : (
+          <p className="text-xs text-muted-foreground">{choice.reason}</p>
+        )
       )}
     </div>
   );
@@ -463,17 +444,19 @@ const TargetPreviewChip: React.FC<{
   } else text = "Checking...";
   const invalid = (preview.result?.issues.length ?? 0) > 0;
   return (
-    <span
+    <Badge
+      as="span"
+      variant={invalid ? "destructive" : "outline"}
       role="status"
       aria-live="polite"
       title={preview.error ?? preview.result?.message}
       className={cn(
-        "inline-flex shrink-0 items-center rounded border bg-surface-inset px-2 py-0.5 text-xs",
-        invalid ? "border-destructive text-destructive" : "border-border text-muted-foreground",
+        "shrink-0 bg-surface-inset font-normal",
+        invalid ? "border-destructive" : "text-muted-foreground",
       )}
     >
       {text}
-    </span>
+    </Badge>
   );
 };
 

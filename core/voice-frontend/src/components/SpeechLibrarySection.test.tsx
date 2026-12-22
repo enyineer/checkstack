@@ -379,7 +379,7 @@ const renderView = ({
 
 const radio = ({ container, id }: { container: HTMLElement; id: string }) =>
   container.querySelector(
-    `[id="vc-variant-whisper-cpp-${id}"]`,
+    `input[type="radio"][value="${id}"]`,
   ) as HTMLInputElement;
 
 describe("whisper card (one mechanism: the library)", () => {
@@ -909,7 +909,7 @@ describe("a model with language packs (Kokoro)", () => {
     });
   const radioOf = ({ container, id }: { container: HTMLElement; id: string }) =>
     container.querySelector(
-      `[id="vc-variant-kokoro-${id}"]`,
+      `input[type="radio"][value="${id}"]`,
     ) as HTMLInputElement;
 
   it("shows what each variant speaks, the GPL note and the program it also installs", () => {
@@ -1035,8 +1035,10 @@ describe("a readable card", () => {
     );
     expect(container.textContent).not.toContain(" - ");
     expect(container.querySelectorAll("li").length).toBeGreaterThanOrEqual(3);
-    const details = getByTestId("details-twilio") as HTMLDetailsElement;
-    expect(details.open).toBe(false);
+    const details = getByTestId("details-twilio");
+    expect(
+      details.querySelector("button[aria-expanded]")?.getAttribute("aria-expanded"),
+    ).toBe("false");
     expect(details.textContent).toContain("MIT (free to use)");
     expect(licenseKindText({ spdx: "GPL-3.0-or-later" })).toContain("copyleft");
   });

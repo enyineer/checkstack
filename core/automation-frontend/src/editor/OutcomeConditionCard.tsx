@@ -4,7 +4,13 @@ import type {
   ConditionMatch,
   OutcomeCondition,
 } from "@checkstack/automation-common";
-import { DynamicForm, Label, SegmentedControl, Toggle } from "@checkstack/ui";
+import {
+  DynamicForm,
+  Label,
+  SegmentedControl,
+  Toggle,
+  FormError,
+} from "@checkstack/ui";
 import { DwellInput } from "./DwellInput";
 import { isSubjectTarget } from "@checkstack/automation-common";
 import { useAutomationRegistry } from "./registry-context";
@@ -81,10 +87,10 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
     <div className="space-y-3">
       <p className="text-sm font-semibold">{label}</p>
       {!loading && !known && (
-        <p className="text-xs text-destructive">
+        <FormError className="text-xs">
           This outcome is not registered on this instance. Its plugin may have
           been removed.
-        </p>
+        </FormError>
       )}
       <TargetPicker
         label="Which systems"
@@ -206,10 +212,10 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
             />
           )}
           {heldFor.unsupported && (
-            <p className="text-xs text-destructive">
+            <FormError className="text-xs">
               This outcome does not know since when it holds, so a minimum
               time cannot be checked. Switch it off to save.
-            </p>
+            </FormError>
           )}
         </div>
       )}

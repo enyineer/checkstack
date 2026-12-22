@@ -5,7 +5,14 @@ import {
   type ProviderAction,
   type StepTestResult,
 } from "@checkstack/automation-common";
-import { Button, Label, ResultViewer, StepTestDrawer, Textarea } from "@checkstack/ui";
+import {
+  Button,
+  Label,
+  ResultViewer,
+  StepTestDrawer,
+  Textarea,
+  FormError,
+} from "@checkstack/ui";
 import { useAutomationRegistry, useExampleScope } from "./registry-context";
 import {
   initialStepTestContextText,
@@ -120,7 +127,7 @@ export const StepTestPanel: React.FC<{
             className="min-h-28 font-mono text-xs"
             spellCheck={false}
           />
-          {!parsed.ok && <p className="text-xs text-destructive">{parsed.error}</p>}
+          {!parsed.ok && <FormError className="text-xs">{parsed.error}</FormError>}
         </>
       }
       actions={actions}

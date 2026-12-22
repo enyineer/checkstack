@@ -14,6 +14,7 @@ import {
   Skeleton,
   type QueryBoundaryProps,
   formatWeekdayDateTime,
+  SectionCard,
 } from "@checkstack/ui";
 import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 import { OncallApi } from "../api";
@@ -185,19 +186,11 @@ export const TeamOnCallSection: React.FC<
   const query = client.whoIsOnCallForTeam.useGatedQuery({ teamId });
   if (query.state === "denied") return null;
   return (
-    <section
-      className="rounded-md border border-border bg-card p-4"
-      aria-labelledby="team-oncall-heading"
-    >
-      <h2
-        id="team-oncall-heading"
-        className="mb-2 flex items-center gap-2 text-base font-semibold"
-      >
-        <PhoneCall className="h-4 w-4" aria-hidden />
-        On call
-      </h2>
-      <OnCallBoundary query={query} targetKind="team" />
-    </section>
+    <SectionCard title="On call" icon={<PhoneCall />}>
+      <div className="p-4">
+        <OnCallBoundary query={query} targetKind="team" />
+      </div>
+    </SectionCard>
   );
 };
 

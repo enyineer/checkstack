@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ListOrdered, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, ListOrdered, Plus, Trash2, X } from "lucide-react";
 import {
   accessApiRef,
   readyData,
@@ -20,16 +20,23 @@ import {
 import { AuthApi } from "@checkstack/auth-common";
 import { VoiceApi } from "@checkstack/voice-common";
 import {
+  Alert,
+  AlertContent,
+  AlertDescription,
+  AlertIcon,
+  AlertTitle,
   Button,
   EditorBody,
   EditorSaveBar,
   EditorSection,
   EmptyState,
   FormError,
+  IconButton,
   Input,
   Label,
   NumberInput,
   PageLayout,
+  Panel,
   QueryErrorState,
   SegmentedControl,
   Select,
@@ -37,6 +44,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Subheading,
   useDebouncedValue,
   useEditorSections,
   useSaveShortcut,
@@ -425,28 +433,30 @@ function PolicyEditorForm({
             ))}
             <FormError>{show(errors.levels)}</FormError>
             {shownWarnings.length > 0 && (
-              <div
-                role="status"
-                className="space-y-1 rounded-md border border-warning/40 bg-card p-3 text-sm"
-              >
-                <p className="font-medium">
+              <Alert variant="warning" role="status">
+                <AlertIcon>
+                  <AlertTriangle />
+                </AlertIcon>
+                <AlertContent>
+                <AlertTitle>
                   {shownWarnings.length === 1
                     ? "One person cannot acknowledge beyond their own pages"
                     : `${shownWarnings.length} people cannot acknowledge beyond their own pages`}
-                </p>
-                <p className="text-muted-foreground">
+                </AlertTitle>
+                <AlertDescription>
                   They are paged and can acknowledge each page they are paged
                   on, but not from Home triage, and they cannot resolve pages.
                   Give them the page operate permission to change that.
-                </p>
-                <ul className="list-disc pl-5">
+                </AlertDescription>
+                <ul className="mt-1 list-disc pl-5 text-sm">
                   {shownWarnings.map((warning) => (
                     <li key={warning.userId}>
                       {warning.name ?? "Unknown person"}
                     </li>
                   ))}
                 </ul>
-              </div>
+                </AlertContent>
+              </Alert>
             )}
           </div>
         </EditorSection>
@@ -525,23 +535,24 @@ const LevelCard: React.FC<{
     onChange({ targets: [...level.targets, { kind, id }] });
   };
   return (
-    <div
+    <Panel
       id={policyFieldAnchors.level(level.key)}
-      className="space-y-3 rounded-md border border-border bg-card p-4"
+      padding="lg"
+      className="space-y-3"
     >
-      <div className="flex items-center gap-2">
-        <h3 className="text-sm font-semibold">Level {index + 1}</h3>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="ml-auto"
-          aria-label={`Remove level ${index + 1}`}
-          onClick={onRemove}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      </div>
+      <Subheading
+        actions={
+          <IconButton
+            type="button"
+            label={`Remove level ${index + 1}`}
+            icon={<Trash2 />}
+            size="md"
+            onClick={onRemove}
+          />
+        }
+      >
+        Level {index + 1}
+      </Subheading>
       <div className="grid gap-2 sm:max-w-xs">
         <Label htmlFor={`${prefix}-timeout`}>
           {isLast
@@ -683,7 +694,7 @@ const LevelCard: React.FC<{
         )}
       </div>
       <FormError>{error}</FormError>
-    </div>
+    </Panel>
   );
 };
 

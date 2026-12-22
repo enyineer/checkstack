@@ -12,6 +12,8 @@ import {
   Badge,
   Button,
   DynamicForm,
+  OptionCard,
+  OptionCardGroup,
   LoadingSpinner,
   QueryErrorState,
   type JsonSchema,
@@ -200,32 +202,30 @@ export function ProviderSection(): React.ReactElement {
         </p>
       ) : (
         <>
-          <ul className="flex flex-wrap gap-2" aria-label="Voice providers">
+          <OptionCardGroup
+            ariaLabel="Voice providers"
+            columns={3}
+            value={selected?.id}
+            onValueChange={setSelectedId}
+          >
             {list.map((provider) => (
-              <li key={provider.id}>
-                <Button
-                  variant={
-                    provider.id === selected?.id ? "primary" : "secondary"
-                  }
-                  size="sm"
-                  aria-pressed={provider.id === selected?.id}
-                  onClick={() => setSelectedId(provider.id)}
-                >
-                  {provider.displayName}
-                  {provider.active && (
-                    <Badge variant="outline" className="ml-2">
-                      Active
-                    </Badge>
-                  )}
-                  {!provider.configured && (
-                    <Badge variant="outline" className="ml-2">
-                      Not set up
-                    </Badge>
-                  )}
-                </Button>
-              </li>
+              <OptionCard
+                key={provider.id}
+                value={provider.id}
+                title={provider.displayName}
+                badge={
+                  provider.active || !provider.configured ? (
+                    <span className="flex flex-col items-end gap-1">
+                      {provider.active && <Badge variant="outline">Active</Badge>}
+                      {!provider.configured && (
+                        <Badge variant="outline">Not set up</Badge>
+                      )}
+                    </span>
+                  ) : undefined
+                }
+              />
             ))}
-          </ul>
+          </OptionCardGroup>
           {selected && (
             <ProviderForm
               key={selected.id}
