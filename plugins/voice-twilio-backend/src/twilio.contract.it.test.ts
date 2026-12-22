@@ -30,6 +30,7 @@ import {
   coreServices,
   type ContractRouter,
 } from "@checkstack/backend-api";
+import { createAdvisoryLockService } from "@checkstack/backend-api/host";
 import { storageSchema } from "@checkstack/storage-backend";
 import {
   createTestFolderStorage,
@@ -320,6 +321,10 @@ describe.skipIf(!isIntegrationEnabled())(
         database: voiceDb.db,
         services: [
           provideService(coreServices.cacheManager, cacheStub),
+          provideService(
+            coreServices.advisoryLock,
+            createAdvisoryLockService(voiceDb.pool),
+          ),
           provideService(storageServiceRef, realStorage.storage),
           provideService(directAcknowledgeServiceRef, {
             acknowledge: async (args) => {

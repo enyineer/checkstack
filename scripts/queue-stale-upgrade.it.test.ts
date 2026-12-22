@@ -74,7 +74,8 @@ describe.skipIf(!process.env.CHECKSTACK_IT).each(["v0.149.0", "v1.0.0-rc.18"])(
       const notified: string[] = [];
       const cleaned: string[] = [];
       const bus = new EventBus(queueManager, createMockLogger());
-      const hook = defineHook({ id: "upgrade", payload });
+      // The recorded queues are named after the id the hook had then.
+      const hook = defineHook({ id: "test.upgrade", legacyIds: ["upgrade"], payload });
       await bus.subscribe({
         pluginId: "p",
         hook,
