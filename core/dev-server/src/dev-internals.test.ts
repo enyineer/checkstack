@@ -1,10 +1,15 @@
 import { describe, it, expect } from "bun:test";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {
   parseDevArgs,
   validatePluginPackageJson,
   resolveBackendEntry,
-  shouldSpawnFrontend,
+  readOrCreateDevKey,
+  resolveDevTarget,
+  restartsBackend,
+  watchedDirs,
   buildBackendChildEnv,
   createDebouncedWatcher,
   type TimerHandle,
@@ -247,6 +252,7 @@ describe("resolveBackendEntry", () => {
     const pkgJsonPath = "/cwd/node_modules/@checkstack/backend/package.json";
     const entry = resolveBackendEntry({
       fromCwd: "/cwd",
+      fallbackDir: "/dev-server",
       resolveFrom: (_, req) =>
         req === "@checkstack/backend/package.json" ? pkgJsonPath : undefined,
       readFile: () =>
@@ -258,9 +264,21 @@ describe("resolveBackendEntry", () => {
     expect(entry).toBe("/cwd/node_modules/@checkstack/backend/src/index.ts");
   });
 
+  it("finds the dev server's own copy when the plugin does not depend on it", () => {
+    const entry = resolveBackendEntry({
+      fromCwd: "/cwd",
+      fallbackDir: "/dev-server",
+      resolveFrom: (from) =>
+        from.startsWith("/dev-server") ? "/store/backend/package.json" : undefined,
+      readFile: () => JSON.stringify({ name: "@checkstack/backend" }),
+    });
+    expect(entry).toBe("/store/backend/src/index.ts");
+  });
+
   it("falls back to src/index.ts when no main field", () => {
     const entry = resolveBackendEntry({
       fromCwd: "/cwd",
+      fallbackDir: "/dev-server",
       resolveFrom: () => "/x/package.json",
       readFile: () => JSON.stringify({ name: "@checkstack/backend" }),
     });
@@ -270,6 +288,7 @@ describe("resolveBackendEntry", () => {
   it("returns undefined when @checkstack/backend isn't installed", () => {
     const entry = resolveBackendEntry({
       fromCwd: "/cwd",
+      fallbackDir: "/dev-server",
       resolveFrom: () => undefined,
     });
     expect(entry).toBeUndefined();
@@ -278,6 +297,7 @@ describe("resolveBackendEntry", () => {
   it("returns undefined when package.json fails to parse", () => {
     const entry = resolveBackendEntry({
       fromCwd: "/cwd",
+      fallbackDir: "/dev-server",
       resolveFrom: () => "/x/package.json",
       readFile: () => "not-json",
     });
@@ -286,48 +306,123 @@ describe("resolveBackendEntry", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────
-// shouldSpawnFrontend
+// resolveDevTarget / watchedDirs
 // ─────────────────────────────────────────────────────────────────────
 
-describe("shouldSpawnFrontend", () => {
-  it("returns true for a frontend-type plugin", () => {
-    expect(
-      shouldSpawnFrontend({ checkstack: { type: "frontend" } } as never),
-    ).toBe(true);
+const TRIO: Record<string, unknown> = {
+  "/p/widget-common/package.json": {
+    name: "@a/widget-common",
+    checkstack: { type: "common" },
+  },
+  "/p/widget-frontend/package.json": {
+    name: "@a/widget-frontend",
+    checkstack: { type: "frontend" },
+  },
+  "/p/widget-backend/package.json": {
+    name: "@a/widget-backend",
+    checkstack: {
+      type: "backend",
+      bundle: ["@a/widget-common", "@a/widget-frontend"],
+    },
+  },
+};
+const trioDirs = ["/p/widget-common", "/p/widget-frontend", "/p/widget-backend"];
+const readTrio = (file: string): string => {
+  if (!(file in TRIO)) throw new Error(`ENOENT ${file}`);
+  return JSON.stringify(TRIO[file]);
+};
+
+describe("resolveDevTarget", () => {
+  const target = (cwd: string) =>
+    resolveDevTarget({ cwd, siblingDirs: trioDirs, readFile: readTrio });
+
+  it("runs the package that bundles the one it was started from", () => {
+    expect(target("/p/widget-frontend")).toBe("/p/widget-backend");
+    expect(target("/p/widget-common")).toBe("/p/widget-backend");
+    expect(target("/p/widget-backend")).toBe("/p/widget-backend");
   });
 
-  it("returns true for a backend bundle primary that lists a -frontend sibling", () => {
+  it("runs a frontend nobody bundles, and a directory it cannot read, as they are", () => {
     expect(
-      shouldSpawnFrontend({
-        checkstack: {
-          type: "backend",
-          bundle: ["@my-org/widget-common", "@my-org/widget-frontend"],
-        },
-      } as never),
-    ).toBe(true);
+      resolveDevTarget({
+        cwd: "/p/widget-frontend",
+        siblingDirs: [],
+        readFile: readTrio,
+      }),
+    ).toBe("/p/widget-frontend");
+    expect(target("/nowhere")).toBe("/nowhere");
+  });
+});
+
+describe("watchedDirs", () => {
+  it("covers the sources and migrations of the plugin and of its bundled common package", () => {
+    const present = new Set([
+      ...Object.keys(TRIO),
+      "/p/widget-backend/src",
+      "/p/widget-backend/drizzle",
+      "/p/widget-common/src",
+      "/p/widget-frontend/src",
+    ]);
+    expect(
+      watchedDirs({
+        pluginDir: "/p/widget-backend",
+        bundle: ["@a/widget-common", "@a/widget-frontend"],
+        siblingDirs: trioDirs,
+        readFile: readTrio,
+        exists: (file) => present.has(file),
+      }),
+    ).toEqual([
+      "/p/widget-backend/src",
+      "/p/widget-backend/drizzle",
+      "/p/widget-common/src",
+    ]);
+  });
+});
+
+describe("restartsBackend", () => {
+  it("is true for what the backend runs and false for the rest", () => {
+    for (const filename of ["backend/router.ts", "common/access.ts", "index.ts", "0001_x.sql"]) {
+      expect(restartsBackend({ filename })).toBe(true);
+    }
+    for (const filename of [
+      "frontend/components/Page.tsx",
+      "backend/router.test.ts",
+      "backend/.router.ts.swp",
+      "backend/router.ts~",
+    ]) {
+      expect(restartsBackend({ filename })).toBe(false);
+    }
+  });
+});
+
+describe("readOrCreateDevKey", () => {
+  const withDir = (run: (file: string) => void) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dev-key-"));
+    try {
+      run(path.join(dir, ".checkstack", "dev-key"));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("creates a 32-byte key once, private and out of version control", () => {
+    withDir((file) => {
+      const key = readOrCreateDevKey({ file });
+      expect(key).toMatch(/^[0-9a-f]{64}$/);
+      expect(readOrCreateDevKey({ file })).toBe(key);
+      expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+      expect(
+        fs.readFileSync(path.join(path.dirname(file), ".gitignore"), "utf8"),
+      ).toBe("*\n");
+    });
   });
 
-  it("returns true for a single-package plugin (it has a ./frontend part)", () => {
-    expect(
-      shouldSpawnFrontend({ checkstack: { type: "plugin" } } as never),
-    ).toBe(true);
-  });
-
-  it("returns false for a backend plugin with no bundle", () => {
-    expect(
-      shouldSpawnFrontend({ checkstack: { type: "backend" } } as never),
-    ).toBe(false);
-  });
-
-  it("returns false for a backend bundle primary with only -common siblings", () => {
-    expect(
-      shouldSpawnFrontend({
-        checkstack: {
-          type: "backend",
-          bundle: ["@my-org/widget-common"],
-        },
-      } as never),
-    ).toBe(false);
+  it("refuses a damaged key instead of silently replacing it", () => {
+    withDir((file) => {
+      readOrCreateDevKey({ file });
+      fs.writeFileSync(file, "short");
+      expect(() => readOrCreateDevKey({ file })).toThrow(/dev-key does not hold a valid/);
+    });
   });
 });
 
@@ -349,9 +444,11 @@ describe("buildBackendChildEnv", () => {
     errors: [],
   };
   const databaseUrl = "postgresql://x:y@localhost/z";
+  const devKey = () => "generated-key";
 
   it("sets the three dev-mode env vars and primary HTTP config", () => {
     const env = buildBackendChildEnv({
+      devKey,
       args,
       databaseUrl,
       parentEnv: {},
@@ -364,7 +461,7 @@ describe("buildBackendChildEnv", () => {
     );
     expect(env.PORT).toBe("4001");
     expect(env.DATABASE_URL).toBe("postgresql://x:y@localhost/z");
-    expect(env.BASE_URL).toBe("http://localhost:4001");
+    expect(env.BASE_URL).toBe("http://localhost:5174");
     expect(env.INTERNAL_URL).toBe("http://localhost:4001");
     expect(env.AUTH_SECRET).toBe("checkstack-dev-secret");
     expect(env.NODE_ENV).toBe("development");
@@ -372,6 +469,7 @@ describe("buildBackendChildEnv", () => {
 
   it("supplies a dev BETTER_AUTH_SECRET (the auth plugin needs one) unless the parent has one", () => {
     const fallback = buildBackendChildEnv({
+      devKey,
       args,
       databaseUrl,
       parentEnv: {},
@@ -381,6 +479,7 @@ describe("buildBackendChildEnv", () => {
       32,
     );
     const real = buildBackendChildEnv({
+      devKey,
       args,
       databaseUrl,
       parentEnv: { BETTER_AUTH_SECRET: "real-secret" },
@@ -389,8 +488,39 @@ describe("buildBackendChildEnv", () => {
     expect(real.BETTER_AUTH_SECRET).toBe("real-secret");
   });
 
+  it("supplies the generated encryption key only when none is configured", () => {
+    const base = { args, databaseUrl, extraPluginPaths: [] };
+    // An empty value is what an unset variable in a compose file becomes.
+    for (const parentEnv of [{}, { ENCRYPTION_MASTER_KEY: "" }]) {
+      expect(
+        buildBackendChildEnv({ ...base, devKey, parentEnv }).ENCRYPTION_MASTER_KEY,
+      ).toBe("generated-key");
+    }
+    expect(
+      buildBackendChildEnv({
+        ...base,
+        parentEnv: { ENCRYPTION_MASTER_KEY: "configured" },
+        devKey: () => {
+          throw new Error("must not generate a key");
+        },
+      }).ENCRYPTION_MASTER_KEY,
+    ).toBe("configured");
+  });
+
+  it("does not report usage from a development instance", () => {
+    const env = buildBackendChildEnv({
+      devKey,
+      args,
+      databaseUrl,
+      parentEnv: {},
+      extraPluginPaths: [],
+    });
+    expect(env.CHECKSTACK_USAGE_REPORTING).toBe("off");
+  });
+
   it("hands the chosen persona to the backend", () => {
     const env = buildBackendChildEnv({
+      devKey,
       args: { ...args, persona: "editor" },
       databaseUrl,
       parentEnv: {},
@@ -401,6 +531,7 @@ describe("buildBackendChildEnv", () => {
 
   it("inherits parent env (e.g. PATH) without dropping it", () => {
     const env = buildBackendChildEnv({
+      devKey,
       args,
       databaseUrl,
       parentEnv: { PATH: "/usr/bin:/bin", HOME: "/home/test" },
@@ -410,15 +541,15 @@ describe("buildBackendChildEnv", () => {
     expect(env.HOME).toBe("/home/test");
   });
 
-  it("points BASE_URL at the frontend origin when it serves a frontend", () => {
+  it("points BASE_URL at the page the author opens", () => {
     // CORS and the auth trusted origin derive from BASE_URL, so a custom
     // --frontend-port must be the app origin or the browser is refused.
     const env = buildBackendChildEnv({
+      devKey,
       args,
       databaseUrl,
       parentEnv: {},
       extraPluginPaths: [],
-      servesFrontend: true,
     });
     expect(env.BASE_URL).toBe("http://localhost:5174");
     expect(env.INTERNAL_URL).toBe("http://localhost:4001");
@@ -426,6 +557,7 @@ describe("buildBackendChildEnv", () => {
 
   it("respects parent BASE_URL / AUTH_SECRET / NODE_ENV when set", () => {
     const env = buildBackendChildEnv({
+      devKey,
       args,
       databaseUrl,
       parentEnv: {
@@ -442,6 +574,7 @@ describe("buildBackendChildEnv", () => {
 
   it("CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS is valid JSON for an empty list", () => {
     const env = buildBackendChildEnv({
+      devKey,
       args,
       databaseUrl,
       parentEnv: {},

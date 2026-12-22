@@ -1,6 +1,8 @@
 import { describe, expect, it, mock } from "bun:test";
 import net from "node:net";
 import {
+  describeEmbeddedFailure,
+  EMBEDDED_POSTGRES_FLAGS,
   postgresEndpoint,
   probeTcp,
   redactDatabaseUrl,
@@ -167,5 +169,24 @@ describe("probeTcp", () => {
 
   it("is false for a URL that does not parse", async () => {
     expect(await probeTcp({ url: "nope" })).toBe(false);
+  });
+});
+
+describe("the embedded Postgres", () => {
+  it("runs in UTC, so column defaults agree with the dates the platform writes", () => {
+    expect(EMBEDDED_POSTGRES_FLAGS.join(" ")).toContain("-c timezone=UTC");
+  });
+
+  it("says what to do when it does not start", () => {
+    const busy = describeEmbeddedFailure({
+      dataDir: "/p/.checkstack/dev-db",
+      reason: "exited",
+      log: 'FATAL:  lock file "postmaster.pid" already exists',
+    });
+    expect(busy).toContain("Another dev server already uses this directory");
+    expect(busy).toContain("postmaster.pid");
+    expect(
+      describeEmbeddedFailure({ dataDir: "/p/db", reason: "exited", log: "" }),
+    ).toContain("Delete /p/db to start with an empty database");
   });
 });

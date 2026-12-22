@@ -1215,6 +1215,7 @@
         "@checkstack/embed-backend": "workspace:*",
         "@checkstack/embed-frontend": "workspace:*",
         "@checkstack/frontend": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
         "@checkstack/gitops-backend": "workspace:*",
         "@checkstack/gitops-frontend": "workspace:*",
         "@checkstack/healthcheck-backend": "workspace:*",

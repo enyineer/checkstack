@@ -1,452 +1,272 @@
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import path from "node:path";
-import { resolveCorePluginDeps } from "./dev-deps-resolver";
+import { contractOwner, resolveDevBackendPlugins } from "./dev-deps-resolver";
 
 /**
- * In-memory fixture for a virtual node_modules tree. Maps a fully
- * qualified file path to its file contents (typically package.json
- * stringified JSON).
+ * A virtual isolated `node_modules` layout: `<dir>/package.json` files plus,
+ * per directory, the packages it can resolve (its own dependencies).
  */
-type Fs = Record<string, string>;
+const PLUGIN = "/repo/packages/widget-backend";
+const DEV_SERVER = "/store/dev-server";
 
-const ROOT = "/plugin-author/repo";
-const NM = `${ROOT}/node_modules`;
+type Pkg = Record<string, unknown> & { name: string };
 
-function makeFs(packages: Record<string, unknown>): Fs {
-  const out: Fs = {};
-  for (const [name, pkg] of Object.entries(packages)) {
-    out[`${NM}/${name}/package.json`] = JSON.stringify(pkg);
-  }
-  return out;
-}
-
-function makeResolver(fs: Fs) {
-  return (_from: string, request: string): string | undefined => {
-    // Only handle requests of the form `<pkg>/package.json` — that's all
-    // resolveCorePluginDeps issues. A real `createRequire` resolves any
-    // entry, but we don't need that fidelity here.
-    if (!request.endsWith("/package.json")) return undefined;
-    const pkgName = request.replace(/\/package\.json$/, "");
-    const candidate = `${NM}/${pkgName}/package.json`;
-    return fs[candidate] === undefined ? undefined : candidate;
+function world({
+  plugin,
+  packages,
+  reachable = {},
+}: {
+  plugin: Pkg;
+  /** Every installed package except the two roots. */
+  packages: Pkg[];
+  /** Extra names a directory can resolve besides its own dependencies. */
+  reachable?: Record<string, string[]>;
+}) {
+  const dirs = new Map<string, Pkg>([[PLUGIN, plugin]]);
+  for (const pkg of packages) dirs.set(`/store/${pkg.name.split("/").at(-1)}`, pkg);
+  const dirOf = (name: string) =>
+    [...dirs].find(([, pkg]) => pkg.name === name)?.[0];
+  return {
+    readFile: (file: string) => {
+      const pkg = dirs.get(path.dirname(file));
+      if (!pkg) throw new Error(`ENOENT: ${file}`);
+      return JSON.stringify(pkg);
+    },
+    resolveFrom: (from: string, request: string) => {
+      const dir = path.dirname(from);
+      const name = request.replace(/\/package\.json$/, "");
+      const pkg = dirs.get(dir);
+      const visible = [
+        ...Object.keys((pkg?.dependencies as object | undefined) ?? {}),
+        ...Object.keys((pkg?.peerDependencies as object | undefined) ?? {}),
+        ...(reachable[dir] ?? []),
+      ];
+      const target = visible.includes(name) ? dirOf(name) : undefined;
+      return target ? `${target}/package.json` : undefined;
+    },
   };
 }
 
-function readFileFromFs(fs: Fs) {
-  return (p: string): string => {
-    const text = fs[p];
-    if (text === undefined) throw new Error(`ENOENT: ${p}`);
-    return text;
-  };
-}
+const backend = (name: string, dependencies: Record<string, string> = {}): Pkg => ({
+  name,
+  main: "src/index.ts",
+  checkstack: { type: "backend" },
+  dependencies,
+});
+const contract = (name: string, type: "common" | "backend-api"): Pkg => ({
+  name,
+  checkstack: { type },
+});
+const devServer = (dependencies: Record<string, string>): Pkg => ({
+  name: "@checkstack/dev-server",
+  checkstack: { type: "tooling" },
+  dependencies,
+});
+const resolve = (w: ReturnType<typeof world>) =>
+  resolveDevBackendPlugins({ pluginDir: PLUGIN, devServerDir: DEV_SERVER, ...w });
 
-describe("resolveCorePluginDeps", () => {
-  it("returns only the auto-included providers for a plugin with no @checkstack/* backend deps", () => {
-    const fs: Fs = {
-      [`${ROOT}/package.json`]: JSON.stringify({
-        name: "@my-org/widget-backend",
-        dependencies: {
-          "@checkstack/backend-api": "^1.0.0",
-          lodash: "^4.0.0",
-        },
-        checkstack: { type: "backend", pluginId: "widget" },
+describe("resolveDevBackendPlugins: the platform", () => {
+  it("loads every backend this package depends on, though the plugin declares none of them", () => {
+    const { plugins, missingPlatform } = resolve(
+      world({
+        plugin: backend("@acme/widget-backend", { "@checkstack/backend-api": "*" }),
+        packages: [
+          devServer({
+            "@checkstack/backend": "*",
+            "@checkstack/healthcheck-backend": "*",
+            "@checkstack/healthcheck-frontend": "*",
+            "@checkstack/queue-memory-backend": "*",
+            vite: "*",
+          }),
+          { name: "@checkstack/backend-api", checkstack: { type: "tooling" } },
+          backend("@checkstack/backend"),
+          backend("@checkstack/healthcheck-backend"),
+          { name: "@checkstack/healthcheck-frontend", checkstack: { type: "frontend" } },
+          backend("@checkstack/queue-memory-backend"),
+        ],
       }),
-      ...makeFs({
-        "@checkstack/backend-api": {
-          name: "@checkstack/backend-api",
-          checkstack: { type: "common" },
-        },
-        "@checkstack/queue-memory-backend": {
-          name: "@checkstack/queue-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "queue-memory" },
-        },
-        "@checkstack/cache-memory-backend": {
-          name: "@checkstack/cache-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "cache-memory" },
-        },
-      }),
-    };
-
-    const resolved = resolveCorePluginDeps({
-      pluginDir: ROOT,
-      readFile: readFileFromFs(fs),
-      resolveFrom: makeResolver(fs),
-    });
-
-    const names = resolved.map((r) => r.name).toSorted();
-    expect(names).toEqual([
-      "@checkstack/cache-memory-backend",
-      "@checkstack/queue-memory-backend",
-    ]);
-  });
-
-  it("co-loads a single-package plugin dependency from its ./backend entry point", () => {
-    const fs: Fs = {
-      [`${ROOT}/package.json`]: JSON.stringify({
-        name: "@my-org/consumer",
-        dependencies: { "@checkstack/widget": "^1.0.0" },
-        checkstack: { type: "plugin" },
-      }),
-      ...makeFs({
-        "@checkstack/widget": {
-          name: "@checkstack/widget",
-          exports: {
-            "./common": "./src/common/index.ts",
-            "./backend": { import: "./src/backend/index.ts" },
-            "./frontend": "./src/frontend/index.tsx",
-          },
-          checkstack: { type: "plugin", pluginId: "widget" },
-        },
-        "@checkstack/queue-memory-backend": {
-          name: "@checkstack/queue-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "queue-memory" },
-        },
-        "@checkstack/cache-memory-backend": {
-          name: "@checkstack/cache-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "cache-memory" },
-        },
-      }),
-    };
-
-    const resolved = resolveCorePluginDeps({
-      pluginDir: ROOT,
-      readFile: readFileFromFs(fs),
-      resolveFrom: makeResolver(fs),
-    });
-
-    expect(
-      resolved.find((r) => r.name === "@checkstack/widget")?.modulePath,
-    ).toBe(path.resolve(`${NM}/@checkstack/widget/src/backend/index.ts`));
-  });
-
-  it("includes a single backend dep declared in dependencies", () => {
-    const fs: Fs = {
-      [`${ROOT}/package.json`]: JSON.stringify({
-        name: "@my-org/healthcheck-rcon-backend",
-        dependencies: {
-          "@checkstack/healthcheck-backend": "^1.0.0",
-        },
-        checkstack: { type: "backend", pluginId: "healthcheck-rcon" },
-      }),
-      ...makeFs({
-        "@checkstack/healthcheck-backend": {
-          name: "@checkstack/healthcheck-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "healthcheck" },
-          dependencies: {},
-        },
-        "@checkstack/queue-memory-backend": {
-          name: "@checkstack/queue-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "queue-memory" },
-        },
-        "@checkstack/cache-memory-backend": {
-          name: "@checkstack/cache-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "cache-memory" },
-        },
-      }),
-    };
-
-    const resolved = resolveCorePluginDeps({
-      pluginDir: ROOT,
-      readFile: readFileFromFs(fs),
-      resolveFrom: makeResolver(fs),
-    });
-
-    expect(resolved.map((r) => r.name).toSorted()).toEqual([
-      "@checkstack/cache-memory-backend",
+    );
+    // Neither the host app itself nor a frontend is a backend plugin.
+    expect(plugins.map((plugin) => plugin.name)).toEqual([
       "@checkstack/healthcheck-backend",
       "@checkstack/queue-memory-backend",
     ]);
-
-    const hc = resolved.find((r) => r.name === "@checkstack/healthcheck-backend");
-    expect(hc?.modulePath).toBe(
-      path.resolve(`${NM}/@checkstack/healthcheck-backend/src/index.ts`),
-    );
+    expect(plugins[0]?.modulePath).toBe("/store/healthcheck-backend/src/index.ts");
+    expect(missingPlatform).toEqual([]);
   });
 
-  it("walks transitive @checkstack/* backend deps", () => {
-    // Plugin → notification-discord-backend → notification-backend → catalog-backend
-    const fs: Fs = {
-      [`${ROOT}/package.json`]: JSON.stringify({
-        name: "@my-org/widget-backend",
-        dependencies: {
-          "@checkstack/notification-discord-backend": "^1.0.0",
-        },
-        checkstack: { type: "backend", pluginId: "widget" },
-      }),
-      ...makeFs({
-        "@checkstack/notification-discord-backend": {
-          name: "@checkstack/notification-discord-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "notification-discord" },
-          dependencies: {
-            "@checkstack/notification-backend": "^1.0.0",
-          },
-        },
-        "@checkstack/notification-backend": {
-          name: "@checkstack/notification-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "notification" },
-          dependencies: {
-            "@checkstack/catalog-backend": "^1.0.0",
-          },
-        },
-        "@checkstack/catalog-backend": {
-          name: "@checkstack/catalog-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "catalog" },
-        },
-        "@checkstack/queue-memory-backend": {
-          name: "@checkstack/queue-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "queue-memory" },
-        },
-        "@checkstack/cache-memory-backend": {
-          name: "@checkstack/cache-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "cache-memory" },
-        },
-      }),
-    };
-
-    const resolved = resolveCorePluginDeps({
-      pluginDir: ROOT,
-      readFile: readFileFromFs(fs),
-      resolveFrom: makeResolver(fs),
+  it("reports a platform package that is not installed instead of skipping it", () => {
+    const w = world({
+      plugin: backend("@acme/widget-backend"),
+      packages: [devServer({ "@checkstack/auth-backend": "*" })],
     });
+    expect(resolve(w).missingPlatform).toEqual(["@checkstack/auth-backend"]);
+  });
 
-    expect(resolved.map((r) => r.name).toSorted()).toEqual([
-      "@checkstack/cache-memory-backend",
-      "@checkstack/catalog-backend",
-      "@checkstack/notification-backend",
-      "@checkstack/notification-discord-backend",
-      "@checkstack/queue-memory-backend",
+  it("follows a platform plugin's own dependencies from its own directory", () => {
+    const { plugins } = resolve(
+      world({
+        plugin: backend("@acme/widget-backend"),
+        packages: [
+          devServer({ "@checkstack/auth-backend": "*" }),
+          backend("@checkstack/auth-backend", { "@checkstack/extra-backend": "*" }),
+          backend("@checkstack/extra-backend"),
+        ],
+      }),
+    );
+    expect(plugins.map((plugin) => plugin.name)).toEqual([
+      "@checkstack/auth-backend",
+      "@checkstack/extra-backend",
     ]);
   });
 
-  it("walks through common-type packages to find transitive backend deps", () => {
-    // Plugin → my-shared-common (type: common) → healthcheck-backend
-    // (Unusual but possible; common packages can list runtime deps.)
-    const fs: Fs = {
-      [`${ROOT}/package.json`]: JSON.stringify({
-        name: "@my-org/widget-backend",
-        dependencies: {
-          "@checkstack/widget-common": "^1.0.0",
-        },
-        checkstack: { type: "backend", pluginId: "widget" },
+  it("never loads the plugin under development twice (a platform plugin developed in the monorepo)", () => {
+    const { plugins, missingPlatform } = resolve(
+      world({
+        plugin: backend("@checkstack/healthcheck-backend"),
+        packages: [
+          devServer({
+            "@checkstack/healthcheck-backend": "*",
+            "@checkstack/catalog-backend": "*",
+          }),
+          backend("@checkstack/catalog-backend"),
+        ],
       }),
-      ...makeFs({
-        "@checkstack/widget-common": {
-          name: "@checkstack/widget-common",
-          checkstack: { type: "common" },
-          dependencies: {
-            "@checkstack/healthcheck-backend": "^1.0.0",
+    );
+    expect(plugins.map((plugin) => plugin.name)).toEqual(["@checkstack/catalog-backend"]);
+    expect(missingPlatform).toEqual([]);
+  });
+});
+
+describe("resolveDevBackendPlugins: what the plugin needs", () => {
+  it("loads the owner behind a contract package", () => {
+    const { plugins, missingHosts } = resolve(
+      world({
+        plugin: backend("@acme/widget-backend", {
+          "@checkstack/jira-common": "*",
+          "@other/paging-backend-api": "*",
+        }),
+        packages: [
+          devServer({}),
+          contract("@checkstack/jira-common", "common"),
+          contract("@other/paging-backend-api", "backend-api"),
+          backend("@checkstack/jira-backend"),
+          backend("@other/paging-backend"),
+        ],
+        reachable: { [PLUGIN]: ["@checkstack/jira-backend", "@other/paging-backend"] },
+      }),
+    );
+    expect(plugins.map((plugin) => plugin.name).toSorted()).toEqual([
+      "@checkstack/jira-backend",
+      "@other/paging-backend",
+    ]);
+    expect(missingHosts).toEqual([]);
+  });
+
+  it("reports a contribution contract whose owner is not installed, but not a common package", () => {
+    const { missingHosts } = resolve(
+      world({
+        plugin: backend("@acme/widget-backend", {
+          "@checkstack/signal-common": "*",
+          "@other/paging-backend-api": "*",
+        }),
+        packages: [
+          devServer({}),
+          contract("@checkstack/signal-common", "common"),
+          contract("@other/paging-backend-api", "backend-api"),
+        ],
+      }),
+    );
+    expect(missingHosts).toEqual([
+      { contract: "@other/paging-backend-api", owner: "@other/paging-backend" },
+    ]);
+  });
+
+  it("prefers the copy the plugin installs over the platform's", () => {
+    const { plugins } = resolve(
+      world({
+        plugin: backend("@acme/widget-backend", { "@checkstack/queue-memory-backend": "*" }),
+        packages: [
+          devServer({ "@checkstack/queue-memory-backend": "*" }),
+          backend("@checkstack/queue-memory-backend"),
+        ],
+      }),
+    );
+    expect(plugins).toHaveLength(1);
+  });
+
+  it("loads a single-package plugin dependency from its ./backend entry", () => {
+    const { plugins } = resolve(
+      world({
+        plugin: backend("@acme/widget-backend", { "@other/thing": "*" }),
+        packages: [
+          devServer({}),
+          {
+            name: "@other/thing",
+            checkstack: { type: "plugin" },
+            exports: { "./backend": { import: "./src/backend/index.ts" } },
           },
-        },
-        "@checkstack/healthcheck-backend": {
-          name: "@checkstack/healthcheck-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "healthcheck" },
-        },
-        "@checkstack/queue-memory-backend": {
-          name: "@checkstack/queue-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "queue-memory" },
-        },
-        "@checkstack/cache-memory-backend": {
-          name: "@checkstack/cache-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "cache-memory" },
-        },
+        ],
       }),
-    };
+    );
+    expect(plugins[0]?.modulePath).toBe("/store/thing/src/backend/index.ts");
+  });
 
-    const resolved = resolveCorePluginDeps({
-      pluginDir: ROOT,
-      readFile: readFileFromFs(fs),
-      resolveFrom: makeResolver(fs),
+  it("ignores packages that are not part of Checkstack and survives a cycle", () => {
+    const { plugins } = resolve(
+      world({
+        plugin: backend("@acme/widget-backend", { lodash: "*", "@other/a-backend": "*" }),
+        packages: [
+          devServer({}),
+          { name: "lodash" },
+          backend("@other/a-backend", { "@other/b-backend": "*" }),
+          backend("@other/b-backend", { "@other/a-backend": "*" }),
+        ],
+      }),
+    );
+    expect(plugins.map((plugin) => plugin.name)).toEqual([
+      "@other/a-backend",
+      "@other/b-backend",
+    ]);
+  });
+
+  it("walks what a bundled sibling needs", () => {
+    const { plugins } = resolve(
+      world({
+        plugin: {
+          ...backend("@acme/widget-backend"),
+          checkstack: { type: "backend", bundle: ["@acme/widget-common"] },
+        },
+        packages: [
+          devServer({}),
+          { ...contract("@acme/widget-common", "common"), dependencies: { "@other/a-common": "*" } },
+          contract("@other/a-common", "common"),
+          backend("@other/a-backend"),
+        ],
+        reachable: { [PLUGIN]: ["@acme/widget-common", "@other/a-backend"] },
+      }),
+    );
+    expect(plugins.map((plugin) => plugin.name)).toEqual(["@other/a-backend"]);
+  });
+});
+
+describe("contractOwner", () => {
+  it("maps contract packages to their owner, and nothing else", () => {
+    expect(contractOwner({ name: "@checkstack/healthcheck-backend-api" })).toEqual({
+      owner: "@checkstack/healthcheck-backend",
+      isBackendContract: true,
     });
-
-    expect(resolved.map((r) => r.name)).toContain(
+    expect(contractOwner({ name: "widget-common" })).toEqual({
+      owner: "widget-backend",
+      isBackendContract: false,
+    });
+    for (const name of [
+      "@checkstack/backend-api",
+      "@checkstack/common",
       "@checkstack/healthcheck-backend",
-    );
-    // The common pkg itself isn't loaded as a plugin
-    expect(resolved.map((r) => r.name)).not.toContain(
-      "@checkstack/widget-common",
-    );
-  });
-
-  it("excludes the plugin under dev itself even when listed transitively", () => {
-    const fs: Fs = {
-      [`${ROOT}/package.json`]: JSON.stringify({
-        name: "@my-org/widget-backend",
-        dependencies: {
-          "@checkstack/healthcheck-backend": "^1.0.0",
-        },
-        checkstack: { type: "backend", pluginId: "widget" },
-      }),
-      ...makeFs({
-        "@checkstack/healthcheck-backend": {
-          name: "@checkstack/healthcheck-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "healthcheck" },
-          // Pretend the platform plugin pulls back into the user's plugin
-          // (this would never happen in practice, but the resolver must
-          // never try to load the plugin under dev as a sibling).
-          dependencies: {
-            "@my-org/widget-backend": "^1.0.0",
-          },
-        },
-        "@checkstack/queue-memory-backend": {
-          name: "@checkstack/queue-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "queue-memory" },
-        },
-        "@checkstack/cache-memory-backend": {
-          name: "@checkstack/cache-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "cache-memory" },
-        },
-      }),
-    };
-
-    const resolved = resolveCorePluginDeps({
-      pluginDir: ROOT,
-      readFile: readFileFromFs(fs),
-      resolveFrom: makeResolver(fs),
-    });
-    expect(resolved.map((r) => r.name)).not.toContain("@my-org/widget-backend");
-  });
-
-  it("skips queue-memory auto-include when bullmq is already in the dep graph", () => {
-    const fs: Fs = {
-      [`${ROOT}/package.json`]: JSON.stringify({
-        name: "@my-org/widget-backend",
-        dependencies: {
-          "@checkstack/queue-bullmq-backend": "^1.0.0",
-        },
-        checkstack: { type: "backend", pluginId: "widget" },
-      }),
-      ...makeFs({
-        "@checkstack/queue-bullmq-backend": {
-          name: "@checkstack/queue-bullmq-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "queue-bullmq" },
-        },
-        "@checkstack/queue-memory-backend": {
-          name: "@checkstack/queue-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "queue-memory" },
-        },
-        "@checkstack/cache-memory-backend": {
-          name: "@checkstack/cache-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "cache-memory" },
-        },
-      }),
-    };
-
-    const resolved = resolveCorePluginDeps({
-      pluginDir: ROOT,
-      readFile: readFileFromFs(fs),
-      resolveFrom: makeResolver(fs),
-    });
-    const names = resolved.map((r) => r.name);
-    expect(names).toContain("@checkstack/queue-bullmq-backend");
-    expect(names).not.toContain("@checkstack/queue-memory-backend");
-  });
-
-  it("does not include @checkstack/* frontend or tooling packages", () => {
-    const fs: Fs = {
-      [`${ROOT}/package.json`]: JSON.stringify({
-        name: "@my-org/widget-backend",
-        dependencies: {
-          "@checkstack/healthcheck-backend": "^1.0.0",
-          "@checkstack/healthcheck-frontend": "^1.0.0",
-          "@checkstack/scripts": "^0.1.0",
-        },
-        checkstack: { type: "backend", pluginId: "widget" },
-      }),
-      ...makeFs({
-        "@checkstack/healthcheck-backend": {
-          name: "@checkstack/healthcheck-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "healthcheck" },
-        },
-        "@checkstack/healthcheck-frontend": {
-          name: "@checkstack/healthcheck-frontend",
-          main: "src/index.tsx",
-          checkstack: { type: "frontend", pluginId: "healthcheck" },
-        },
-        "@checkstack/scripts": {
-          name: "@checkstack/scripts",
-          checkstack: { type: "tooling" },
-        },
-        "@checkstack/queue-memory-backend": {
-          name: "@checkstack/queue-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "queue-memory" },
-        },
-        "@checkstack/cache-memory-backend": {
-          name: "@checkstack/cache-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "cache-memory" },
-        },
-      }),
-    };
-
-    const resolved = resolveCorePluginDeps({
-      pluginDir: ROOT,
-      readFile: readFileFromFs(fs),
-      resolveFrom: makeResolver(fs),
-    });
-    const names = resolved.map((r) => r.name);
-    expect(names).toContain("@checkstack/healthcheck-backend");
-    expect(names).not.toContain("@checkstack/healthcheck-frontend");
-    expect(names).not.toContain("@checkstack/scripts");
-  });
-
-  it("silently skips a declared dep that isn't actually installed", () => {
-    const fs: Fs = {
-      [`${ROOT}/package.json`]: JSON.stringify({
-        name: "@my-org/widget-backend",
-        dependencies: {
-          "@checkstack/missing-backend": "^1.0.0",
-        },
-        checkstack: { type: "backend", pluginId: "widget" },
-      }),
-      ...makeFs({
-        "@checkstack/queue-memory-backend": {
-          name: "@checkstack/queue-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "queue-memory" },
-        },
-        "@checkstack/cache-memory-backend": {
-          name: "@checkstack/cache-memory-backend",
-          main: "src/index.ts",
-          checkstack: { type: "backend", pluginId: "cache-memory" },
-        },
-      }),
-    };
-
-    const resolved = resolveCorePluginDeps({
-      pluginDir: ROOT,
-      readFile: readFileFromFs(fs),
-      resolveFrom: makeResolver(fs),
-    });
-    expect(resolved.map((r) => r.name)).not.toContain(
-      "@checkstack/missing-backend",
-    );
-    // Auto-included providers still present — boot needs them.
-    expect(resolved.map((r) => r.name).toSorted()).toEqual([
-      "@checkstack/cache-memory-backend",
-      "@checkstack/queue-memory-backend",
-    ]);
+      "@checkstack/ui",
+    ]) {
+      expect(contractOwner({ name })).toBeUndefined();
+    }
   });
 });

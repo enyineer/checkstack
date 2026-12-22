@@ -11,7 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import type { Plugin, ProxyOptions, ViteDevServer } from "vite";
+import type { Logger, Plugin, ProxyOptions, ViteDevServer } from "vite";
 import {
   hasFrontendPart,
   PLUGIN_PART_SOURCES,
@@ -24,6 +24,7 @@ import {
   createBackendGatePlugin,
   type BackendStatus,
 } from "./dev-backend-gate";
+import { HOST_FRONTENDS } from "./dev-host-frontends";
 import { createLocalPluginsPlugin } from "./dev-local-plugins";
 import { createPersonaShellPlugin } from "./dev-persona-shell";
 import {
@@ -104,7 +105,7 @@ export async function startFrontendDevServer({
   // Lazy-imported here to avoid Vite's eager module init when the dev
   // server isn't actually being launched (e.g. unit tests that only
   // exercise `pickFrontendEntry`).
-  const [{ createServer: createViteServer, build }, reactModule] =
+  const [{ createLogger, createServer: createViteServer, build }, reactModule] =
     await Promise.all([import("vite"), import("@vitejs/plugin-react")]);
   const react = reactModule.default;
 
@@ -193,6 +194,10 @@ export async function startFrontendDevServer({
   const server = await createViteServer({
     root: frontendDir,
     configFile: false, // we control the config inline
+    customLogger: quietWhileRestarting({
+      logger: createLogger(),
+      status: backendStatus,
+    }),
     server: {
       port,
       strictPort: true,
@@ -238,6 +243,29 @@ export async function startFrontendDevServer({
 
   await server.listen();
   return server;
+}
+
+/**
+ * Drops the proxy's connection errors while the backend is not up: the open
+ * page's live connection keeps retrying then, and a stack trace per try would
+ * push the error the author has to read off the screen.
+ */
+export function quietWhileRestarting({
+  logger,
+  status,
+}: {
+  logger: Logger;
+  status: Pick<BackendStatus, "get">;
+}): Logger {
+  return {
+    ...logger,
+    error: (message, options) => {
+      if (/proxy (?:socket )?error/.test(message) && status.get() !== "ready") {
+        return;
+      }
+      logger.error(message, options);
+    },
+  };
 }
 
 /**
@@ -478,17 +506,17 @@ async function loadDevPostcssPlugins({
     // tailwind config and only add `content`, so the loose shape suffices.
     const preset = (presetModule.default ?? presetModule) as TailwindPreset;
 
-    // Best-effort: include the shared UI library so its source classes (the
-    // dev shell renders `@checkstack/ui` components) compile too. Its
-    // resolved package dir is `<pkg>/src`.
-    const extraSourceDirs: string[] = [];
-    const uiPkgJson = resolveFromCandidates({
-      request: "@checkstack/ui/package.json",
-      candidateBasePaths: [frontendDir, pluginCwd, DEV_SERVER_MODULE_DIR],
-    });
-    if (uiPkgJson) {
-      extraSourceDirs.push(path.join(path.dirname(uiPkgJson), "src"));
-    }
+    // Everything else the page renders: the shared UI library and the
+    // platform's own frontends, as in the app's `tailwind.config.js`.
+    const extraSourceDirs = ["@checkstack/ui", ...Object.keys(HOST_FRONTENDS)]
+      .map((name) =>
+        resolveFromCandidates({
+          request: `${name}/package.json`,
+          candidateBasePaths: [frontendDir, DEV_SERVER_MODULE_DIR, pluginCwd],
+        }),
+      )
+      .filter((file) => file !== undefined)
+      .map((file) => path.join(path.dirname(file), "src"));
 
     const content = buildDevTailwindContent({
       frontendDir,

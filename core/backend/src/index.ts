@@ -339,7 +339,12 @@ app.use("*", async (c, next) => {
   const status = c.res.status;
   const line = `--> ${method} ${path} ${status} ${elapsedMs}ms`;
 
-  if (status >= 500) {
+  // A probe that says "not ready yet" is its normal answer during every boot,
+  // polled several times a second by orchestrators; what is not ready is logged
+  // where it fails.
+  const isProbe = path.startsWith("/.checkstack/");
+
+  if (status >= 500 && !isProbe) {
     let body: string | undefined;
     try {
       // Clone so the response stream remains consumable downstream.
@@ -348,7 +353,7 @@ app.use("*", async (c, next) => {
       // ignore — best-effort body capture only
     }
     rootLogger.error(body ? `${line} — ${body}` : line);
-  } else if (status >= 400) {
+  } else if (status >= 400 && !isProbe) {
     rootLogger.warn(line);
   } else {
     rootLogger.debug(line);

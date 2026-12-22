@@ -207,7 +207,7 @@ async function buildWorkersInto({
         target: "esnext",
         minify: true,
         lib: { entry, formats: ["es"], fileName: () => `${name}.worker.js` },
-        rollupOptions: { output: { inlineDynamicImports: true } },
+        rolldownOptions: { output: { codeSplitting: false } },
         write: true,
       },
     });

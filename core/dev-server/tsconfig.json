@@ -113,6 +113,9 @@
       "path": "../frontend"
     },
     {
+      "path": "../frontend-api"
+    },
+    {
       "path": "../gitops-backend"
     },
     {

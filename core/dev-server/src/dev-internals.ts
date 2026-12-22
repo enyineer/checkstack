@@ -370,6 +370,9 @@ export function buildBackendChildEnv({
     BETTER_AUTH_SECRET:
       parentEnv.BETTER_AUTH_SECRET ??
       "checkstack-dev-better-auth-secret-not-for-production",
+    // A development instance is nobody's installation: it reports nothing and
+    // does not ask on the first page.
+    CHECKSTACK_USAGE_REPORTING: parentEnv.CHECKSTACK_USAGE_REPORTING ?? "off",
     ENCRYPTION_MASTER_KEY: parentEnv.ENCRYPTION_MASTER_KEY || devKey(),
     NODE_ENV: parentEnv.NODE_ENV ?? "development",
   };
