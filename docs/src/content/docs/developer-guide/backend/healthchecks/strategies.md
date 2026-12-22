@@ -350,23 +350,23 @@ view from the legacy `connectionTimeMs`.
 
 ## Configuration Schema
 
-Define connection parameters by extending `baseStrategyConfigSchema`. This provides the required `timeout` field with a sensible default (30 seconds). Use `configNumber` for numeric fields and `configSecret({ id })` for credential fields (`configNumber` from `@checkstack/backend-api`; `baseStrategyConfigSchema` from `@checkstack/healthcheck-backend-api`):
+Define connection parameters by extending `baseStrategyConfigSchema`. This provides the required `timeout` field with a sensible default (30 seconds). Use `configNumber` for numeric fields and `secret({ id })` for credential fields (`configNumber` and `secret` from `@checkstack/backend-api`; `baseStrategyConfigSchema` from `@checkstack/healthcheck-backend-api`):
 
 ```typescript
-import { configNumber } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import { baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
 
 export const sshConfigSchema = baseStrategyConfigSchema.extend({
   host: z.string().describe("SSH server hostname"),
   port: z.number().int().min(1).max(65535).default(22).describe("SSH port"),
   username: z.string().describe("SSH username"),
-  // Credential fields use configSecret({ id }): the value is extracted into an
+  // Credential fields use secret({ id }): the value is extracted into an
   // internal secret keyed by the STABLE id, so renaming the field never orphans
   // it. The id must be non-empty and unique within the schema.
-  password: configSecret({ id: "password" })
+  password: secret({ id: "password" }).max(4096)
     .describe("Password for authentication")
     .optional(),
-  privateKey: configSecret({ id: "privateKey" })
+  privateKey: secret({ id: "privateKey" }).max(4096)
     .describe("Private key for authentication")
     .optional(),
   // timeout is inherited from baseStrategyConfigSchema (default: 30s)
@@ -380,9 +380,9 @@ Give a field a `title` (`.meta({ title: "Blocked IP ranges" })`, or `label` with
 
 ### Secret Fields
 
-Fields declared with `configSecret({ id })` flow through the platform's one
+Fields declared with `secret({ id })` flow through the platform's one
 config-secret extraction channel (see
-[Secrets platform](/checkstack/developer-guide/backend/secrets/#config-secret-extraction-channel-configsecret));
+[Secrets platform](/checkstack/developer-guide/backend/secrets/#config-secret-extraction-channel-secret-id-));
 the strategy code itself always receives the real value in `connect` and
 never has to care:
 
@@ -505,7 +505,7 @@ const sshAggregatedSchema = healthResultSchema({
 import { Client } from "ssh2";
 import {
   Versioned,
-  configSecret,
+  secret,
   defineTransportPlugin,
   type TransportClient,
 } from "@checkstack/backend-api";
@@ -537,8 +537,8 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
   host: z.string().describe("SSH server hostname"),
   port: z.number().int().min(1).max(65535).default(22),
   username: z.string().describe("SSH username"),
-  password: configSecret({ id: "password" }).optional(),
-  privateKey: configSecret({ id: "privateKey" }).optional(),
+  password: secret({ id: "password" }).max(4096).optional(),
+  privateKey: secret({ id: "privateKey" }).max(4096).optional(),
   // timeout inherited from baseStrategyConfigSchema (30s default)
 });
 

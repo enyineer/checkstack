@@ -10,11 +10,11 @@ export interface ReadinessCheckResult {
 }
 
 /**
- * Single readiness check. The platform calls these in parallel from `/ready`.
+ * Single readiness check. The platform calls these in parallel from `/.checkstack/ready`.
  *
  * Implementations should return quickly (target < 1s). Long-running probes
  * should cache their last result and refresh in the background — the
- * `/ready` endpoint is hit by orchestrators (k8s, docker-compose) on a tight
+ * `/.checkstack/ready` endpoint is hit by orchestrators (k8s, docker-compose) on a tight
  * loop and slow probes will produce false-negative restarts.
  */
 export interface ReadinessCheck {
@@ -28,7 +28,7 @@ export interface ReadinessCheck {
 }
 
 /**
- * The host's registry behind the `/ready` endpoint (`hostServices.readinessRegistry`).
+ * The host's registry behind the `/.checkstack/ready` endpoint (`hostServices.readinessRegistry`).
  *
  * The core platform always contributes a "core.init" probe that flips ready
  * once `init()` has resolved. A plugin adds its own through

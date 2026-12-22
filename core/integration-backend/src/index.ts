@@ -14,6 +14,7 @@ import {
   integrationSettingsPage,
 } from "@checkstack/integration-common";
 import { countLabel, resolveRoute } from "@checkstack/common";
+import { encryptCredentialBackups } from "./connection-credentials-migration";
 import type { IntegrationProvider } from "./provider-types";
 import { defineIntegrationProvider } from "./define-provider";
 
@@ -95,6 +96,7 @@ export default createBackendPlugin({
       schema,
       deps: {
         logger: coreServices.logger,
+        advisoryLock: coreServices.advisoryLock,
         rpc: coreServices.rpc,
         config: coreServices.config,
         secrets: coreServices.secrets,
@@ -174,7 +176,17 @@ export default createBackendPlugin({
       // Consolidate legacy inline connection credentials onto the secrets
       // platform once every provider (and its connectionSchema) is
       // registered. Idempotent + parity-verified + reversible (backup).
-      afterPluginsReady: async ({ logger, initResult }) => {
+      afterPluginsReady: async ({
+        logger,
+        config,
+        advisoryLock,
+        initResult,
+      }) => {
+        await encryptCredentialBackups({
+          configService: config,
+          advisoryLock,
+          logger,
+        });
         try {
           await initResult.runCredentialMigration();
         } catch (error) {

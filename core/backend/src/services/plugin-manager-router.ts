@@ -221,6 +221,23 @@ export function createPluginManagerRouter({
       ),
     ),
 
+    listDataConflicts: impl.listDataConflicts.handler(async () => {
+      const titles = pluginManager.getPluginTitles();
+      const conflicts = await pluginManager.listDataConflicts();
+      return {
+        conflicts: conflicts.map((conflict) => ({
+          ...conflict,
+          title: titles.get(conflict.pluginId) ?? conflict.pluginId,
+        })),
+      };
+    }),
+
+    resolveDataConflict: impl.resolveDataConflict.handler(
+      async ({ input }) => ({
+        resolved: await pluginManager.resolveDataConflict(input),
+      }),
+    ),
+
     uninstall: impl.uninstall.handler(async ({ input, context }) => {
       const userId = (context.user as { id?: string } | undefined)?.id;
       const result = await withTranslatedErrors(() =>

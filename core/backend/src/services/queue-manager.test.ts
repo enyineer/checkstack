@@ -1,6 +1,11 @@
 import { describe, test, expect, mock } from "bun:test";
 import { z } from "zod";
-import { Versioned, type ConnectionTestOutcome } from "@checkstack/common";
+import {
+  SECRET_CLEAR_SENTINEL,
+  Versioned,
+  secret,
+  type ConnectionTestOutcome,
+} from "@checkstack/common";
 import type {
   CreateQueueArgs,
   Queue,
@@ -16,7 +21,6 @@ import type {
   ListJobsResult,
 } from "@checkstack/queue-api";
 import {
-  secret,
   unregisterAllRegistriesByOwner,
   type ConfigService,
   type Logger,
@@ -551,6 +555,40 @@ describe("QueueManagerImpl — setActiveBackend (provider selection + lifecycle)
       activePluginId: "redis",
     });
   });
+
+  test("connects with the stored password when the form left it blank", async () => {
+    const used: unknown[] = [];
+    const redis = fakePlugin("redis", {
+      configSchema: z.object({
+        host: z.string().max(200).describe("Host"),
+        password: secret().max(200).optional().describe("Password"),
+      }),
+      queueFactory: () => new FakeQueue({}),
+    });
+    const createQueue = redis.createQueue.bind(redis);
+    redis.createQueue = (args) => {
+      used.push(args.config);
+      return createQueue(args);
+    };
+    const { manager, config } = makeManager([fakePlugin("memory"), redis]);
+    await manager.setActiveBackend({
+      pluginId: "redis",
+      config: { host: "a", password: "stored-pw" },
+    });
+    used.length = 0;
+
+    await manager.testBackend({ pluginId: "redis", config: { host: "b" } });
+    await manager.setActiveBackend({ pluginId: "redis", config: { host: "b", password: "" } });
+    for (const value of used) expect(value).toEqual({ host: "b", password: "stored-pw" });
+    expect(manager.getActiveConfig()).toEqual({ host: "b", password: "stored-pw" });
+
+    await manager.setActiveBackend({
+      pluginId: "redis",
+      config: { host: "b", password: SECRET_CLEAR_SENTINEL },
+    });
+    expect(used.at(-1)).toEqual({ host: "b" });
+    expect(config.store.get("redis")).toEqual({ host: "b" });
+  });
 });
 
 describe("QueueManagerImpl — getAggregatedStats (scope narrowing)", () => {
@@ -769,42 +807,6 @@ describe("QueueManagerImpl — options outside the contract", () => {
         options: { jobId: "j", intervalSeconds: 0 },
       }),
     ).rejects.toThrow(/Invalid scheduleRecurring options/);
-  });
-});
-
-describe("QueueManagerImpl — secrets the form never receives", () => {
-  test("a blank secret keeps the stored one, for the test and the saved configuration", async () => {
-    const seen: unknown[] = [];
-    const redis = fakePlugin("redis", {
-      configSchema: z.object({
-        host: z.string().max(100).describe("Host"),
-        password: secret().max(100).describe("Password").optional(),
-      }),
-    });
-    const { createQueue } = redis;
-    redis.createQueue = <T,>(args: CreateQueueArgs<unknown>) => {
-      seen.push(args.config);
-      return createQueue<T>(args);
-    };
-    const { manager } = makeManager([fakePlugin("memory"), redis]);
-    await manager.loadConfiguration();
-    manager.getQueue("q");
-    await manager.setActiveBackend({
-      pluginId: "redis",
-      config: { host: "a", password: "s3cret" },
-    });
-    seen.length = 0;
-    await manager.testBackend({ pluginId: "redis", config: { host: "b" } });
-    await manager.setActiveBackend({
-      pluginId: "redis",
-      config: { host: "b", password: "" },
-    });
-    expect(seen).toEqual([
-      { host: "b", password: "s3cret" },
-      { host: "b", password: "s3cret" },
-      { host: "b", password: "s3cret" },
-    ]);
-    expect(manager.getActiveConfig()).toEqual({ host: "b", password: "s3cret" });
   });
 });
 

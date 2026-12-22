@@ -43,6 +43,7 @@ export const createQueueRouter = ({
         return {
           pluginId: activePluginId,
           config: {},
+          storedSecretFields: [],
           status: "unavailable" as const,
           unavailableReason:
             state.status === "unavailable"
@@ -51,13 +52,13 @@ export const createQueueRouter = ({
         };
       }
 
-      const config = await context.queueManager.getRedactedConfig({
+      const shown = await context.queueManager.getConfigView({
         pluginId: activePluginId,
       });
 
       return {
         pluginId: activePluginId,
-        config,
+        ...shown,
         status: state.status,
         ...(state.status === "unavailable"
           ? { unavailableReason: state.reason }
@@ -75,6 +76,8 @@ export const createQueueRouter = ({
             config,
           }));
         } catch (error) {
+          // A refusal that names the field to fix reaches the form as it is.
+          if (error instanceof ORPCError) throw error;
           throw new ORPCError("INTERNAL_SERVER_ERROR", {
             message: extractErrorMessage(error),
           });
@@ -82,9 +85,13 @@ export const createQueueRouter = ({
         context.logger.info(
           `Queue configuration updated to plugin: ${pluginId}`
         );
+        const plugin = context.queueManager.getPlugin(pluginId);
+        // Never echo the submitted config: it carries the typed secrets.
         return {
           pluginId,
-          config,
+          ...(plugin
+            ? await context.queueManager.getConfigView({ pluginId })
+            : { config: {}, storedSecretFields: [] }),
           status: "active" as const,
           ...(warnings.length > 0 ? { warnings } : {}),
         };
@@ -101,6 +108,7 @@ export const createQueueRouter = ({
           config: input.config,
         });
       } catch (error) {
+        if (error instanceof ORPCError) throw error;
         // A config that fails the backend's schema cannot be tested at all.
         throw new ORPCError("BAD_REQUEST", {
           message: extractErrorMessage(error),

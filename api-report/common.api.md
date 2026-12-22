@@ -2956,6 +2956,11 @@ function isRuleGranted({ granted, rule, }: { granted: readonly string[]; rule: s
 function isSecretClearSentinel(value: unknown): boolean
 ```
 
+### isSecretFieldPath
+```ts
+function isSecretFieldPath({ schema, path, }: { schema: z.ZodTypeAny; path: string; }): boolean
+```
+
 ### isSecretSchema
 ```ts
 function isSecretSchema(schema: z.ZodTypeAny): boolean
@@ -3004,6 +3009,11 @@ function isValuelessOperator(op: RuleOperator): boolean
 ### joinRoutePath
 ```ts
 function joinRoutePath({ mount, path, }: { mount: string; path: string; }): string
+```
+
+### lazyInner
+```ts
+function lazyInner(schema: z.ZodLazy): z.ZodTypeAny
 ```
 
 ### legacyLucideIconNames
@@ -3094,6 +3104,11 @@ const onUnavailableSchema: z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>
 ### operatorsForKind
 ```ts
 function operatorsForKind(kind: AssertableKind): RuleOperator[]
+```
+
+### pairSecretItems
+```ts
+function pairSecretItems({ incoming, stored, }: { incoming: readonly unknown[]; stored: readonly unknown[]; }): Array<number | undefined>
 ```
 
 ### parseApiRouterKey
@@ -3276,6 +3291,11 @@ function readAssertionSet(stored: unknown): AssertionSet
 function readCapability<TValue extends boolean | number | string>({ definition, key, fallback, }: { definition: { capabilities?: RegistryCapabilities; }; key: string; fallback: TValue; }): TValue
 ```
 
+### readConfigMarkers
+```ts
+function readConfigMarkers(schema: z.ZodTypeAny): ConfigMeta | undefined
+```
+
 ### readPreviewPath
 ```ts
 function readPreviewPath({ root, path, }: { root: unknown; path: string; }): unknown
@@ -3308,7 +3328,7 @@ function readsGate({ reads, }: { reads: readonly ProcedureWithMeta[]; }): Gate |
 
 ### redactSchema
 ```ts
-function redactSchema<T extends z.ZodTypeAny>(schema: T): z.ZodTypeAny
+function redactSchema(schema: z.ZodTypeAny): z.ZodTypeAny
 ```
 
 ### registryConfig
@@ -3482,6 +3502,16 @@ const sandboxPolicySchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; on
 function sanitizeSvg({ svg }: { svg: string; }): string | undefined
 ```
 
+### schemaAlternatives
+```ts
+function schemaAlternatives(schema: z.ZodTypeAny): z.ZodTypeAny[]
+```
+
+### schemaHasSecret
+```ts
+function schemaHasSecret(schema: z.ZodTypeAny): boolean
+```
+
 ### schemaToExample
 ```ts
 function schemaToExample({ schema }: { schema: JsonSchema; }): JsonValue
@@ -3497,9 +3527,14 @@ function searchSettings({ index, query, limit, }: { index: readonly SettingsSear
 function secret(meta?: SecretMeta): z.ZodString
 ```
 
-### secretFieldNames
+### secretSchemaPaths
 ```ts
-function secretFieldNames(schema: z.ZodObject): string[]
+function secretSchemaPaths(schema: z.ZodTypeAny): string[][]
+```
+
+### secretsOptionalSchema
+```ts
+function secretsOptionalSchema(schema: z.ZodTypeAny): z.ZodTypeAny
 ```
 
 ### settingsFieldsFromSchema
@@ -3640,6 +3675,11 @@ function toRegistryMetaDto({ definition, id, }: { definition: MetaSource; id?: s
 ### toStoredText
 ```ts
 function toStoredText({ ref, params, }: { ref: MessageRef; params?: Record<string, string | number>; }): StoredText
+```
+
+### topLevelSecretFields
+```ts
+function topLevelSecretFields({ schema, label, }: { schema: z.ZodTypeAny; label: string; }): string[]
 ```
 
 ### transportStageSteps

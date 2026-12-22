@@ -25,6 +25,7 @@ import type { IntegrationProviderRegistry } from "./provider-registry";
 import {
   ConnectionNotFoundError,
   type ConnectionStore,
+  mergeConnectionUpdate,
 } from "./connection-store";
 import { buildConfigValidationErrorData } from "./connection-validation-error";
 import { withTimeout } from "./with-timeout";
@@ -235,10 +236,13 @@ export function createIntegrationRouter(deps: RouterDeps) {
         }
         const provider = providerRegistry.getProvider(existing.providerId);
         if (provider) {
-          const parseResult = provider.config.safeValidate({
-            ...existing.config,
-            ...updates.config,
-          });
+          const parseResult = provider.config.safeValidate(
+            mergeConnectionUpdate({
+              schema: provider.config.schema,
+              existing: existing.config,
+              patch: updates.config,
+            }),
+          );
           if (!parseResult.success) {
             throw new ORPCError("BAD_REQUEST", {
               message: `Invalid connection config: ${parseResult.error.message}`,

@@ -13,13 +13,15 @@ import type {
 } from "@checkstack/queue-api";
 import type { QueuePluginRegistryImpl } from "./queue-plugin-registry";
 import {
-  storedSecretFieldsOf,
+  readConfigView,
+  type ConfigView,
   type Logger,
   type ConfigService,
   type SettingsService,
 } from "@checkstack/backend-api";
 import { z } from "zod";
 import { QueueProxy, type ReplacedDelegate } from "./queue-proxy";
+import { withKeptSecrets } from "./kept-secrets";
 import {
   countLabel,
   defineSettings,
@@ -43,7 +45,6 @@ const activePluginPointerSettings = defineSettings({
 });
 type ActivePluginPointer = z.infer<typeof activePluginPointerSettings.schema>;
 
-const configRecordSchema = z.record(z.string(), z.unknown());
 
 /**
  * QueueManagerImpl handles queue creation, backend switching, and multi-instance coordination.
@@ -281,45 +282,14 @@ export class QueueManagerImpl implements QueueManager {
     return this.activeConfig;
   }
 
-  async getRedactedConfig({
-    pluginId,
-  }: {
-    pluginId: string;
-  }): Promise<Record<string, unknown>> {
+  async getConfigView({ pluginId }: { pluginId: string }): Promise<ConfigView> {
     const plugin = this.registry.getPlugin(pluginId);
-    if (!plugin) return {};
-    const stored = await this.configService.getRedacted({
+    if (!plugin) return { config: {}, storedSecretFields: [] };
+    return await readConfigView({
+      configService: this.configService,
       id: plugin.id,
       config: plugin.config,
     });
-    return configRecordSchema.parse(stored ?? {});
-  }
-
-  /**
-   * What a settings form sent, with the stored value for every secret it left
-   * blank: the form never receives secrets, so blank means "unchanged".
-   */
-  private async withStoredSecrets({
-    plugin,
-    config,
-  }: {
-    plugin: QueuePlugin<unknown>;
-    config: unknown;
-  }): Promise<unknown> {
-    const sent = configRecordSchema.safeParse(config);
-    if (!sent.success) return config;
-    const stored = configRecordSchema.safeParse(
-      await this.configService.get({ id: plugin.id, config: plugin.config }),
-    );
-    if (!stored.success) return config;
-    const merged = { ...sent.data };
-    for (const field of storedSecretFieldsOf({
-      schema: plugin.config.schema,
-      data: stored.data,
-    })) {
-      merged[field] ||= stored.data[field];
-    }
-    return merged;
   }
 
   async testBackend({
@@ -334,9 +304,24 @@ export class QueueManagerImpl implements QueueManager {
       throw new Error(`Plugin '${pluginId}' not found`);
     }
     const validated = plugin.config.validate(
-      await this.withStoredSecrets({ plugin, config }),
+      await withKeptSecrets({
+        configService: this.configService,
+        id: pluginId,
+        config: plugin.config,
+        submitted: config,
+      }),
     );
+    return this.probeBackend({ plugin, config: validated });
+  }
 
+  /** Test a backend with a complete config (its secrets filled in). */
+  private async probeBackend({
+    plugin,
+    config: validated,
+  }: {
+    plugin: QueuePlugin<unknown>;
+    config: unknown;
+  }): Promise<ConnectionTestResult> {
     return runConnectionTest({
       test: async () => {
         // A throwing createQueue is a failed outcome via runConnectionTest.
@@ -360,7 +345,7 @@ export class QueueManagerImpl implements QueueManager {
 
   async setActiveBackend({
     pluginId,
-    config: sentConfig,
+    config: submitted,
   }: {
     pluginId: string;
     config: unknown;
@@ -371,14 +356,22 @@ export class QueueManagerImpl implements QueueManager {
       throw new Error(`Plugin '${pluginId}' not found`);
     }
 
-    // 2. Validate config against schema
+    // 2. Keep the stored secrets the form left blank, then validate
     const config = newPlugin.config.validate(
-      await this.withStoredSecrets({ plugin: newPlugin, config: sentConfig }),
+      await withKeptSecrets({
+        configService: this.configService,
+        id: pluginId,
+        config: newPlugin.config,
+        submitted,
+      }),
     );
 
     // 3. Test connection
     this.logger.info("🔍 Testing queue connection...");
-    const outcome = await this.testBackend({ pluginId, config });
+    const outcome = await this.probeBackend({
+      plugin: newPlugin,
+      config: newPlugin.config.validate(config),
+    });
     if (!outcome.ok) {
       this.logger.error(`❌ Connection test failed: ${outcome.message}`);
       throw new Error(
@@ -396,6 +389,7 @@ export class QueueManagerImpl implements QueueManager {
       id: pluginId,
       config: newPlugin.config,
       data: config,
+      complete: true,
     });
     await this.settings.set({
       def: activePluginPointerSettings,

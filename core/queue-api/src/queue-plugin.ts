@@ -142,13 +142,15 @@ export interface QueueManager {
   getActiveConfig(): unknown;
 
   /**
-   * The stored configuration of a backend without its secrets, for the settings
-   * form. Empty when none was saved. Leaving a secret blank in
-   * {@link setActiveBackend} or {@link testBackend} keeps the stored one.
+   * The stored configuration of a backend for a settings form: without its
+   * secrets, plus the ones that hold a value (dotted paths). Empty when none was
+   * saved. A secret left blank in {@link setActiveBackend} or
+   * {@link testBackend} keeps the stored one.
    */
-  getRedactedConfig(args: {
-    pluginId: string;
-  }): Promise<Record<string, unknown>>;
+  getConfigView(args: { pluginId: string }): Promise<{
+    config: Record<string, unknown>;
+    storedSecretFields: string[];
+  }>;
 
   /**
    * Switch to a different queue backend, or save a new configuration of the

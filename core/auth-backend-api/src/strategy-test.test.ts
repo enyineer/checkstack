@@ -1,36 +1,11 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
 import { secret, Versioned } from "@checkstack/common";
-import { mergeStoredSecrets, runStrategyTest } from "./strategy-test";
+import { runStrategyTest } from "./strategy-test";
 
 const schema = z.object({
   url: z.string().min(1),
   password: secret().optional(),
-});
-
-describe("mergeStoredSecrets", () => {
-  it("keeps the stored secret when the draft leaves it blank or absent", () => {
-    const stored = { url: "old", password: "stored-pw" };
-    expect(mergeStoredSecrets({ schema, draft: { url: "new" }, stored })).toEqual({
-      url: "new",
-      password: "stored-pw",
-    });
-    expect(mergeStoredSecrets({ schema, draft: { url: "new", password: "" }, stored })).toEqual({
-      url: "new",
-      password: "stored-pw",
-    });
-  });
-
-  it("uses a typed secret over the stored one", () => {
-    expect(
-      mergeStoredSecrets({ schema, draft: { url: "u", password: "typed" }, stored: { password: "stored-pw" } }),
-    ).toEqual({ url: "u", password: "typed" });
-  });
-
-  it("returns the draft untouched when nothing is stored", () => {
-    const draft = { url: "u" };
-    expect(mergeStoredSecrets({ schema, draft, stored: undefined })).toBe(draft);
-  });
 });
 
 describe("runStrategyTest", () => {

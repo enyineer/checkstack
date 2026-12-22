@@ -16,12 +16,11 @@ export default createBackendPlugin({
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        config: coreServices.config,
       },
-      init: async ({ logger, rpc, config }) => {
+      init: async ({ logger, rpc }) => {
         logger.debug("📦 Initializing Cache Settings Backend...");
 
-        const cacheRouter = createCacheRouter(config);
+        const cacheRouter = createCacheRouter();
         rpc.registerRouter({ router: cacheRouter, contract: cacheContract });
         // Settings > Queue and cache > Cache (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).register({

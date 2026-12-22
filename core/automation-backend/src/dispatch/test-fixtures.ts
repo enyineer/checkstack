@@ -767,7 +767,7 @@ function createFakeQueueManager(opts?: {
     getQueue: queueFor,
     getActivePlugin: () => "memory",
     getActiveConfig: () => ({}),
-    getRedactedConfig: async () => ({}),
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async () => ({
       previousPlugin: "memory",
       newPlugin: "memory",

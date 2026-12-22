@@ -48,6 +48,8 @@ export interface UserDeliveryChannel {
   linkedAt?: Date;
   userConfigSchema?: Record<string, unknown>;
   userConfig?: Record<string, unknown>;
+  /** Secrets of the settings that are stored (dotted paths). */
+  storedUserSecretFields: string[];
   /** Markdown instructions for users (connection guides, etc.) */
   userInstructions?: string;
 }
@@ -358,6 +360,7 @@ export function UserChannelCard({
             value={userConfig}
             onChange={setUserConfig}
             onValidChange={setConfigValid}
+            keepExistingSecretFields={channel.storedUserSecretFields}
           />
           <div className="mt-4 flex justify-end">
             <Button

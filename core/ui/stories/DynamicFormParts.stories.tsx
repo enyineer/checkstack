@@ -47,6 +47,7 @@ const FormFieldDemo = () => {
     <div className="max-w-md">
       <FormField
         id="field-url"
+        path="url"
         fieldKey="url"
         label="URL"
         propSchema={propSchema}

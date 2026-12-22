@@ -1,22 +1,88 @@
 ---
-title: "Plugin Templates"
-description: "Starter snippets for plugin routers, contract bindings, and oRPC handlers."
+title: "Plugin templates"
+description: "Starter snippets for a plugin's contract, router, access rules, routes and frontend, and what the generator adds around them."
 ---
-## Minimal Contract-Based Router
 
-```typescript
-// plugins/my-feature-backend/src/router.ts
-import { implementContract } from "@checkstack/backend-api";
-import { myFeatureContract } from "@checkstack/my-feature-common";
+These snippets are the smallest working version of each part of a plugin. [`create-checkstack-plugin`](/checkstack/developer-guide/getting-started/plugin-development/#bootstrap-a-new-plugin-repo) writes all of them for you.
 
-const os = implementContract(myFeatureContract);
+## Contract
 
-export function createMyFeatureRouter({ database }) {
+```ts
+// widget-common/src/rpc-contract.ts
+import { createClientDefinition, proc } from "@checkstack/common";
+import { z } from "zod";
+import { widgetAccess } from "./access";
+import { pluginMetadata } from "./plugin-metadata";
+import { CreateItemSchema, ItemSchema } from "./schemas";
+
+export const widgetContract = {
+  listItems: proc({
+    userType: "user",
+    access: [widgetAccess.read],
+    instanceAccess: { by: "global" },
+    docs: { summary: "List widget items, newest first." },
+    ai: {
+      title: "List widget items",
+      effect: "read",
+      description: "List widget items, newest first. Use limit and offset to page through them.",
+    },
+  })
+    .input(
+      z.object({
+        limit: z.number().int().min(1).max(200).default(50).describe("Maximum number of items."),
+        offset: z.number().int().min(0).default(0).describe("Number of items to skip."),
+      }),
+    )
+    .output(z.array(ItemSchema)),
+
+  createItem: proc({
+    userType: "user",
+    access: [widgetAccess.manage],
+    instanceAccess: { by: "global" },
+    docs: { summary: "Create a widget item." },
+    ai: {
+      title: "Create widget item",
+      effect: "mutate",
+      description: "Create a widget item with a name.",
+    },
+  })
+    .input(CreateItemSchema)
+    .output(ItemSchema),
+};
+
+export const WidgetApi = createClientDefinition(widgetContract, pluginMetadata);
+```
+
+`instanceAccess: { by: "global" }` means that only the access rule decides. To let teams manage single items, see [Teams](/checkstack/developer-guide/backend/teams/).
+
+## Router
+
+`implementContract` checks the access rules of the contract before a handler runs:
+
+```ts
+// widget-backend/src/router.ts
+import { implementContract, type SafeDatabase } from "@checkstack/backend-api";
+import { widgetContract } from "@acme/widget-common";
+import { desc } from "drizzle-orm";
+import * as schema from "./schema";
+
+const os = implementContract(widgetContract);
+
+export function createWidgetRouter({
+  database,
+}: {
+  database: SafeDatabase<typeof schema>;
+}) {
   return os.router({
-    getItems: os.getItems.handler(async () => {
-      return await database.select().from(schema.items);
-    }),
-    
+    listItems: os.listItems.handler(async ({ input }) =>
+      database
+        .select()
+        .from(schema.items)
+        .orderBy(desc(schema.items.createdAt))
+        .limit(input.limit)
+        .offset(input.offset),
+    ),
+
     createItem: os.createItem.handler(async ({ input }) => {
       const [item] = await database.insert(schema.items).values(input).returning();
       return item;
@@ -25,37 +91,10 @@ export function createMyFeatureRouter({ database }) {
 }
 ```
 
----
+## Access rules
 
-## Minimal oRPC Contract
-
-```typescript
-// plugins/my-feature-common/src/rpc-contract.ts
-import { oc } from "@orpc/contract";
-import type { ProcedureMetadata } from "@checkstack/common";
-import { z } from "zod";
-import { myFeatureAccess } from "./access";
-
-const _base = oc.$meta<ProcedureMetadata>({});
-
-export const myFeatureContract = {
-  getItems: _base
-    .meta({ userType: "user", access: [myFeatureAccess.myfeatureRead] })
-    .output(z.array(ItemSchema)),
-
-  createItem: _base
-    .meta({ userType: "user", access: [myFeatureAccess.myfeatureManage] })
-    .input(CreateItemSchema)
-    .output(ItemSchema),
-};
-```
-
----
-
-## Minimal Access Rules
-
-```typescript
-// plugins/my-feature-common/src/access.ts
+```ts
+// widget-common/src/access.ts
 import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -63,70 +102,54 @@ import { pluginMetadata } from "./plugin-metadata";
  * The team-scopable resource, declared once. Rule ids, the resource type and
  * (in the backend) the resolver and default capabilities derive from it.
  */
-export const myFeatureResource = defineResource(pluginMetadata, "myfeature", {
-  label: "My feature",
+export const widgetResource = defineResource(pluginMetadata, "widget", {
+  label: "Widget",
   levels: {
     read: { description: "View items" },
     manage: { description: "Create, update, delete items" },
   },
 });
 
-export const myFeatureAccess = myFeatureResource.rules;
-export const myFeatureResourceTypes = { myfeature: myFeatureResource.type };
+export const widgetAccess = widgetResource.rules;
+export const widgetResourceTypes = { widget: widgetResource.type };
 
-// Backend: env.registerResource({ resource: myFeatureResource });
+// Backend: env.registerResource({ resource: widgetResource });
 ```
 
----
+## Routes
 
-## Minimal Routes
-
-```typescript
-// plugins/my-feature-common/src/routes.ts
+```ts
+// widget-common/src/routes.ts
 import { createRoutes, IaNodes } from "@checkstack/common";
 
-export const myFeatureRoutes = createRoutes("my-feature", {
+export const widgetRoutes = createRoutes("widget", {
   home: {
     path: "/",
-    ia: { parent: IaNodes.explore, label: "Items" },
+    ia: { parent: IaNodes.explore, label: "Widgets", icon: "Boxes" },
   },
 });
 ```
 
----
+## Frontend plugin
 
-## Minimal Frontend Plugin
-
-```typescript
-// plugins/my-feature-frontend/src/index.tsx
-import { createFrontendPlugin, rpcApiRef, type ApiRef } from "@checkstack/frontend-api";
-import { myFeatureApiRef, type MyFeatureApiClient } from "./api";
-import { myFeatureRoutes, MyFeatureApi, pluginMetadata, myFeatureAccess } from "@checkstack/my-feature-common";
+```tsx
+// widget-frontend/src/index.tsx
+import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { pluginMetadata, widgetAccess, widgetRoutes } from "@acme/widget-common";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-
   routes: [
     {
-      route: myFeatureRoutes.routes.home,
+      route: widgetRoutes.routes.home,
       load: () => import("./components/ItemsPage").then((m) => ({ default: m.ItemsPage })),
-      gate: { anyRule: [myFeatureAccess.myfeatureRead] },
-    },
-  ],
-
-  apis: [
-    {
-      ref: myFeatureApiRef,
-      factory: (deps: { get: <T>(ref: ApiRef<T>) => T }): MyFeatureApiClient => {
-        const rpcApi = deps.get(rpcApiRef);
-        return rpcApi.forPlugin(MyFeatureApi);
-      },
+      gate: { anyRule: [widgetAccess.read] },
     },
   ],
 });
 ```
 
----
+A page calls the backend with `usePluginClient(WidgetApi)`; there is no API to register.
 
 ## Generated lint config
 
@@ -155,7 +178,6 @@ shadows, blur, raw palette colors, `rounded-full` outside avatars, status
 stripes, unguarded infinite animations); each message names the token to use
 instead.
 
----
 
 ## Backend contract package
 
@@ -191,7 +213,7 @@ import { widgetContract } from "../common";
 import { widgetContract } from "@acme/widget-common";
 ```
 
-## See Also
+## Next steps
 
 - [Backend Plugin Guide](/checkstack/developer-guide/backend/plugins/)
 - [Frontend Plugin Guide](/checkstack/developer-guide/frontend/plugins/)

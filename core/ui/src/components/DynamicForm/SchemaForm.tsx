@@ -6,7 +6,7 @@ import {
 import React from "react";
 import type { z } from "zod";
 import type { FormDefinition } from "@checkstack/common";
-import { countLabel } from "@checkstack/common";
+import { countLabel, secretsOptionalSchema } from "@checkstack/common";
 
 import { Button } from "../Button";
 import { cn, focusRing } from "../../utils";
@@ -15,6 +15,7 @@ import { FormBody, fieldDomId, type SharedFieldProps } from "./FormBody";
 import { useFormOptionsResolvers } from "./FormHost";
 import { layoutForm } from "./formLayout.logic";
 import { extractDefaults } from "./utils";
+import { useStoredSecretPaths } from "./useStoredSecretPaths";
 import {
   omitKeepExistingSecrets,
   type FieldErrorMap,
@@ -136,17 +137,23 @@ export function SchemaForm<S extends z.ZodObject>({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the form changes; including value/onChange would loop
   }, [jsonSchema]);
 
-  const keep = keepExistingSecretFields ?? [];
-  // A kept secret may stay blank, so validate with those fields optional.
+  const keep = useStoredSecretPaths({
+    schema: jsonSchema,
+    value,
+    stored: keepExistingSecretFields,
+  });
+  // A kept secret may stay blank and a stored one may be cleared, so validate
+  // the top-level fields that hold one leniently. The server checks the rest.
   const validationSchema = React.useMemo(() => {
     const base: z.ZodObject = form.schema;
-    if (keep.length === 0) return base;
-    const relaxed: Record<string, z.ZodType> = {};
-    for (const key of keep) {
-      const field = base.shape[key];
-      if (field) relaxed[key] = field.optional();
-    }
-    return base.extend(relaxed);
+    const roots = new Set(keep.map((path) => path.split(".")[0]));
+    if (roots.size === 0) return base;
+    const lenient = (secretsOptionalSchema(base) as z.ZodObject).shape;
+    return base.extend(
+      Object.fromEntries(
+        Object.entries(lenient).filter(([key]) => roots.has(key)),
+      ),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the field list, not the array identity
   }, [form, keep.join(" ")]);
 

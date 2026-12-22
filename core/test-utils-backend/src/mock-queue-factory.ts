@@ -156,7 +156,7 @@ export function createMockQueueManager(): QueueManager {
     getPlugins: () => [],
     getPlugin: () => {},
     getActiveConfig: () => ({}),
-    getRedactedConfig: async () => ({}),
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async ({
       pluginId,
     }: {

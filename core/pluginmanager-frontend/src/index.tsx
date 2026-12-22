@@ -1,9 +1,17 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import {
+  AppBannerSlot,
+  createFrontendPlugin,
+  extensionScope,
+} from "@checkstack/frontend-api";
 import {
   PluginManagerApi,
+  pluginManagerContract,
   pluginMetadata,
   pluginManagerSettingsPage,
 } from "@checkstack/pluginmanager-common";
+import { DataConflictBanner } from "./components/DataConflictBanner";
+
+const ext = extensionScope(pluginMetadata);
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -19,6 +27,15 @@ export default createFrontendPlugin({
         return titles;
       },
     },
+  ],
+  extensions: [
+    // On every page: until an administrator chose, a renamed plugin may be
+    // running without the data people expect.
+    ext.slot(AppBannerSlot, {
+      id: "data-conflicts",
+      reads: [pluginManagerContract.listDataConflicts],
+      component: DataConflictBanner,
+    }),
   ],
   settings: {
     pages: [

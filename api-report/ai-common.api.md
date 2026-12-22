@@ -372,7 +372,7 @@ const GetScriptContextOutputSchema: z.ZodObject<{ context: z.ZodString; language
 
 ### JsonSchemaNode
 ```ts
-interface JsonSchemaNode { type?: string | string[]; title?: string; properties?: Record<string, JsonSchemaNode>; items?: JsonSchemaNode; anyOf?: JsonSchemaNode[]; oneOf?: JsonSchemaNode[]; "x-enum-labels"?: Record<string, { label?: unknown; } | string>; "x-secret"?: boolean; "x-resource"?: { type?: string; multiple?: boolean; }; [key: string]: unknown; }
+interface JsonSchemaNode { type?: string | string[]; title?: string; properties?: Record<string, JsonSchemaNode>; items?: JsonSchemaNode; anyOf?: JsonSchemaNode[]; oneOf?: JsonSchemaNode[]; allOf?: JsonSchemaNode[]; additionalProperties?: boolean | JsonSchemaNode; "x-enum-labels"?: Record<string, { label?: unknown; } | string>; "x-secret"?: boolean; "x-resource"?: { type?: string; multiple?: boolean; }; [key: string]: unknown; }
 ```
 
 ### ListCapabilitiesInputSchema

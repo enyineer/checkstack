@@ -7,6 +7,7 @@ import {
   applySchemaDefaults,
 } from "./utils";
 import { deriveClientFieldErrors } from "./validation.logic";
+import { useStoredSecretPaths } from "./useStoredSecretPaths";
 import { FormBody } from "./FormBody";
 import { errorForField } from "./formLayout.logic";
 import {
@@ -47,13 +48,19 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   templatePreviewContext,
   showInlineErrors = false,
   fieldErrors,
-  keepExistingSecretFields,
+  keepExistingSecretFields: loadedSecretFields,
   idPrefix,
   part,
 }) => {
   // Ajv (JSON-Schema validation) loads lazily; start it now so it is ready long
   // before the first submit.
   useAjvReady();
+
+  const keepExistingSecretFields = useStoredSecretPaths({
+    schema,
+    value,
+    stored: loadedSecretFields,
+  });
 
   // Track previous validity to avoid redundant callbacks
   const prevValidRef = React.useRef<boolean | undefined>(undefined);

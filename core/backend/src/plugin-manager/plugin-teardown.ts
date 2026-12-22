@@ -132,6 +132,7 @@ export interface PluginTeardownState {
   hookSubscriptions: Map<string, HookUnsubscribe[]>;
   pluginHttpHandlers: Map<string, unknown>;
   pluginMetadataRegistry: Map<string, unknown>;
+  pluginPaths?: Map<string, string>;
   /** Started jobs and workers of each plugin. */
   pluginJobs: Map<string, { deactivate: () => Promise<void> }>;
   /** Removes the plugin's versioned routers and contracts. */
@@ -196,6 +197,7 @@ export async function teardownPluginInProcess({
   state.removeRouters({ pluginId });
   state.pluginHttpHandlers.delete(pluginId);
   state.pluginMetadataRegistry.delete(pluginId);
+  state.pluginPaths?.delete(pluginId);
   state.removeExtensionPoints({ pluginId });
 
   state.removeAccessRules({ pluginId });

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   getRegistryConfigHint,
-  isSecretSchema,
+  secretsOptionalSchema,
   type RegistryConfigHint,
 } from "@checkstack/common";
 import type {
@@ -153,19 +153,15 @@ function effectiveSchema({
   if (hint.mode === "patch") {
     return z.object(
       Object.fromEntries(
-        Object.entries(shape).map(([key, child]) => [key, child.optional()]),
+        Object.entries(shape).map(([key, child]) => [
+          key,
+          secretsOptionalSchema(child).optional(),
+        ]),
       ),
     );
   }
   if (!hint.secretsKept) return schema;
-  return z.object(
-    Object.fromEntries(
-      Object.entries(shape).map(([key, child]) => [
-        key,
-        isSecretSchema(child) ? child.optional() : child,
-      ]),
-    ),
-  );
+  return secretsOptionalSchema(schema);
 }
 
 function listForFix(values: readonly string[]): string {

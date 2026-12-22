@@ -13,7 +13,6 @@ import type { StrategyService } from "./strategy-service";
 import {
   addressFingerprint,
   createTeamChannelService,
-  mergeKeptSecrets,
   scheduleColumns,
   scheduleOfRow,
   teamChannelAddressConfigId,
@@ -634,24 +633,6 @@ describe("team channel edit (re-verification like create)", () => {
     await service.update({ user: manager, input: { id: row.id, schedule } });
     const set = db.updated.at(-1)?.set ?? {};
     expect(scheduleOfRow({ ...row, ...set } as never)).toEqual(schedule);
-  });
-
-  it("mergeKeptSecrets keeps a blank secret and takes typed fields", () => {
-    const addressSchema = z.object({ url: secret(), channelId: z.string().optional() });
-    expect(
-      mergeKeptSecrets({
-        addressSchema,
-        current: { url: "https://stored", channelId: "C1" },
-        input: { url: "", channelId: "C2" },
-      }),
-    ).toEqual({ url: "https://stored", channelId: "C2" });
-    expect(
-      mergeKeptSecrets({
-        addressSchema,
-        current: { url: "https://stored" },
-        input: { url: "https://typed" },
-      }),
-    ).toEqual({ url: "https://typed" });
   });
 });
 

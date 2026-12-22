@@ -4,7 +4,6 @@ import { secret } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/backend-api";
 import {
   buildTestNotification,
-  mergeKeptSecrets,
   testStrategyDraft,
   type TestableStrategy,
 } from "./strategy-test";
@@ -42,39 +41,6 @@ const base = {
   settingsUrl: "/settings/notifications",
   logger,
 };
-
-describe("mergeKeptSecrets", () => {
-  it("keeps the stored secret when the draft leaves it blank", () => {
-    expect(
-      mergeKeptSecrets({
-        schema,
-        draft: { host: "new", password: "" },
-        stored: { host: "old", password: "stored-secret" },
-      }),
-    ).toEqual({ host: "new", password: "stored-secret" });
-  });
-
-  it("uses the draft secret when one is typed", () => {
-    expect(
-      mergeKeptSecrets({
-        schema,
-        draft: { host: "h", password: "typed" },
-        stored: { password: "stored-secret" },
-      }).password,
-    ).toBe("typed");
-  });
-
-  it("never takes non-secret fields from storage", () => {
-    expect(
-      mergeKeptSecrets({ schema, draft: {}, stored: { host: "old" } }),
-    ).toEqual({});
-  });
-
-  it("returns the draft when nothing is stored", () => {
-    const draft = { host: "h" };
-    expect(mergeKeptSecrets({ schema, draft, stored: undefined })).toBe(draft);
-  });
-});
 
 describe("buildTestNotification", () => {
   it("names the channel and links to settings", () => {

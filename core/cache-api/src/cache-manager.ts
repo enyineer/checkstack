@@ -44,6 +44,17 @@ export interface CacheManager {
   getActiveConfig(): unknown;
 
   /**
+   * The stored configuration of a backend for a settings form: without its
+   * secrets, plus the ones that hold a value (dotted paths). Empty when none was
+   * saved. A secret left blank in {@link setActiveBackend} or
+   * {@link testBackend} keeps the stored one.
+   */
+  getConfigView(args: { pluginId: string }): Promise<{
+    config: Record<string, unknown>;
+    storedSecretFields: string[];
+  }>;
+
+  /**
    * Switch to a different cache backend.
    * The old provider is shut down and replaced with a new one.
    *

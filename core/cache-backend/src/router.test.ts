@@ -53,17 +53,14 @@ function manager({ active }: { active: ReturnType<typeof plugin> }) {
       message: "Cannot reach Redis.",
     })),
     setActiveBackend: mock(async () => {}),
+    getConfigView: mock(async () => ({ config: {}, storedSecretFields: [] })),
     getStats,
     listEntries,
   };
 }
 
-const configService = {
-  getRedacted: mock(async () => ({})),
-} as never;
-
 describe("Cache router", () => {
-  const router = createCacheRouter(configService);
+  const router = createCacheRouter();
 
   it("getPlugins serves the registry metadata and the declared capabilities", async () => {
     const m = manager({

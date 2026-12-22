@@ -22,6 +22,8 @@ export {
   uninstallPreviewSchema,
   installedPluginSchema,
   installEventSchema,
+  pluginDataConflictSchema,
+  type PluginDataConflict,
   installSourceSchema,
   type InstallSource,
   installEventActionEnum,

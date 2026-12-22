@@ -324,8 +324,9 @@ export interface DynamicFormProps {
    */
   fieldErrors?: FieldErrorMap;
   /**
-   * Optional list of `x-secret` field keys whose value is already stored
-   * server-side (EDIT mode). A blank input on such a field means "keep the
+   * The secrets whose value is already stored server-side (EDIT mode), as the
+   * dotted paths a read returns (`password`, `auth.password`,
+   * `webhooks.1.token`), describing the value the form was loaded with. A blank input on such a field means "keep the
    * existing secret" and is therefore VALID, not missing-required - the
    * redacted preview never returns the value, so the input is expected to be
    * empty. CREATE mode omits this (or passes `[]`) so blank required secrets
@@ -419,19 +420,15 @@ export interface FormFieldProps {
    * field control's `aria-describedby` so assistive tech links field -> error.
    */
   errorId?: string;
+  /** Dotted path of this field from the form root (`auth.password`, `hooks.0.token`). */
+  path: string;
   /**
-   * EDIT mode: this `x-secret` field already has a value stored server-side
-   * (its redacted preview arrives blank). When true, the secret input shows a
-   * "keep existing" affordance so the empty field reads as intentional rather
-   * than lost. Defaults to false (create mode / non-secret fields).
+   * EDIT mode: the paths of the secrets that have a value stored server-side
+   * (their redacted preview arrives blank). A secret input at one of them says
+   * so, and offers "Clear" when it is optional, which emits
+   * {@link SECRET_CLEAR_SENTINEL} so the backend removes the stored value.
    */
-  storedSecret?: boolean;
-  /**
-   * When true (an OPTIONAL stored secret), the secret input offers a "Clear"
-   * affordance that emits {@link SECRET_CLEAR_SENTINEL} so the backend removes
-   * the stored value instead of keeping it. Defaults to false.
-   */
-  clearableSecret?: boolean;
+  storedSecretPaths?: ReadonlySet<string>;
   /** Called when the field's input loses focus (format checks run on blur). */
   onBlur?: () => void;
   /** Callback when value changes. Omit val to clear the field. */

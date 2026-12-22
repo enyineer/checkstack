@@ -130,11 +130,6 @@ function linkPendingLocation({ baseUrl, }: { baseUrl: string | undefined; }): st
 function linkPendingResponse({ linkFlowToken, baseUrl, }: { linkFlowToken: string; baseUrl?: string; }): Response
 ```
 
-### mergeStoredSecrets
-```ts
-function mergeStoredSecrets({ schema, draft, stored, }: { schema: z.ZodType; draft: Record<string, unknown>; stored: Record<string, unknown> | undefined; }): Record<string, unknown>
-```
-
 ### oauthCallbackUrl
 ```ts
 function oauthCallbackUrl({ baseUrl, strategyId, }: { baseUrl: string; strategyId: string; }): string

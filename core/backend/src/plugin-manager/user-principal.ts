@@ -53,18 +53,16 @@ export function createRpcClientAsUser({
 }: {
   apiBaseUrl: string;
   sign: (payload: Record<string, unknown>) => Promise<string>;
-  createClient: (args: { baseUrl: string; fetch: typeof fetch }) => RpcClient;
+  createClient: (args: {
+    baseUrl: string;
+    authHeaders: () => Promise<Record<string, string>>;
+  }) => RpcClient;
 }): (args: { userId: string }) => Promise<RpcClient> {
-  return async ({ userId }) => {
-    const authedFetch = (async (
-      input: RequestInfo | URL,
-      init?: RequestInit,
-    ): Promise<Response> => {
-      const token = await sign({ userPrincipal: userId });
-      const headers = new Headers(init?.headers);
-      headers.set("Authorization", `Bearer ${token}`);
-      return fetch(input, { ...init, headers });
-    }) as typeof fetch;
-    return createClient({ baseUrl: apiBaseUrl, fetch: authedFetch });
-  };
+  return async ({ userId }) =>
+    createClient({
+      baseUrl: apiBaseUrl,
+      authHeaders: async () => ({
+        Authorization: `Bearer ${await sign({ userPrincipal: userId })}`,
+      }),
+    });
 }

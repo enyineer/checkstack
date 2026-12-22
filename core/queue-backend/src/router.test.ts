@@ -40,7 +40,12 @@ describe("Queue Router", () => {
     setActiveBackend: mock(() =>
       Promise.resolve({ success: true, migratedRecurringJobs: 0, warnings: [] })
     ),
-    getRedactedConfig: mock(() => Promise.resolve({ concurrency: 10 })),
+    getConfigView: mock(() =>
+      Promise.resolve({
+        config: { concurrency: 10 },
+        storedSecretFields: ["password"],
+      }),
+    ),
     getAggregatedStats: mock(() =>
       Promise.resolve({
         pending: 50,
@@ -148,7 +153,7 @@ describe("Queue Router", () => {
     const result = await call(router.getConfiguration, undefined, { context });
     expect(result.pluginId).toBe("memory");
     expect(result.config).toEqual({ concurrency: 10 });
-    expect(mockManager.getRedactedConfig).toHaveBeenCalledWith({
+    expect(mockManager.getConfigView).toHaveBeenCalledWith({
       pluginId: "memory",
     });
   });

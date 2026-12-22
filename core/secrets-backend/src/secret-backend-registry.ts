@@ -1,4 +1,5 @@
 import { createOwnedRegistry } from "@checkstack/backend-api";
+import { topLevelSecretFields } from "@checkstack/common";
 import type { SecretBackend } from "@checkstack/secrets-backend-api";
 
 /**
@@ -60,6 +61,12 @@ export function createSecretBackendRegistry(): SecretBackendRegistry {
     idMode: "verify",
     validate: ({ definition, id, owner }) => {
       const problems = capabilityProblems({ backend: definition });
+      if (definition.connection) {
+        topLevelSecretFields({
+          schema: definition.connection.form.schema,
+          label: `Plugin '${owner.pluginId}': secret backend "${id}"`,
+        });
+      }
       if (problems.length > 0) {
         throw new Error(
           `Plugin '${owner.pluginId}': secret backend "${id}" ${problems.join("; ")}.`,

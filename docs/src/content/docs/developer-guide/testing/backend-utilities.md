@@ -240,24 +240,9 @@ import { rootLogger } from "./logger"; // This is mocked
 
 ### createMockFetch
 
-Creates a mock Fetch service for testing HTTP requests and inter-plugin communication.
+Creates a mock of `coreServices.fetch`: raw calls to the HTTP handlers of another plugin on this instance. For RPC calls use `createMockRpcClient`; an external API client takes its own `fetch`, so pass it a fake one.
 
 **Source**: [`core/test-utils-backend/src/mock-fetch.ts`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-fetch.ts)
-
-#### Basic Usage
-
-```typescript
-import { createMockFetch } from "@checkstack/test-utils-backend";
-
-test("should make HTTP request", async () => {
-  const mockFetch = createMockFetch();
-  const service = new ExternalApiService(mockFetch);
-
-  await service.fetchData();
-
-  expect(mockFetch.fetch).toHaveBeenCalled();
-});
-```
 
 #### Plugin-Scoped Requests
 
@@ -279,10 +264,6 @@ test("should call catalog plugin API", async () => {
 ```typescript
 const fetch = createMockFetch();
 
-// Generic fetch
-await fetch.fetch("https://example.com");
-
-// Plugin-scoped requests
 const catalogApi = fetch.forPlugin("catalog-backend");
 await catalogApi.get("/entities");
 await catalogApi.post("/entities", { body: data });

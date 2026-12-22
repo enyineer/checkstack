@@ -132,18 +132,30 @@ This per-plugin tracking ensures:
 - Each plugin's migration history is isolated
 - Baseline regeneration for one plugin doesn't impact others
 
-## Plugin Renames
+## Rename a plugin
 
-Plugins can specify `previousPluginIds` in their metadata to safely rename:
+The plugin id is part of the schema name, of stored settings, of access rule and capability ids in roles, and of the resource types in team grants. Avoid renaming a released plugin. If you must, list the ids it had before, oldest first:
 
-```typescript
+```ts
 export const pluginMetadata = definePluginMetadata({
-  pluginId: "new-feature-name",
-  previousPluginIds: ["old-feature-name"], // Old schema renamed automatically
+  pluginId: "new-name",
+  title: "Widgets",
+  previousPluginIds: ["first-name", "old-name"],
 });
 ```
 
-When the plugin loads, the database factory automatically renames the old schema (`plugin_old_feature_name`) to the new one (`plugin_new_feature_name`) before migrations run.
+The people who run your plugin do nothing. On the next start the host carries over, before your migrations run:
+
+- the schema `plugin_old-name` with all tables, rows and the migration history (Postgres renames it in place),
+- your rows in `ConfigService` and `coreServices.settings`,
+- what roles and teams were granted on your access rules, capabilities and resource types.
+
+If an earlier version of your plugin already ran under the new id and created a schema there, the host uses the old data when that schema is empty, and renames the empty one to `replaced_...`. When both hold data, it changes nothing: your plugin runs with the data it has now, and an administrator sees a banner with two buttons that decide which data to use. Nothing is ever dropped.
+
+You have to migrate the ids that OTHER plugins store about yours, because only they know where those are: strategy, action, source type or widget ids (`old-name.my-strategy`) in health checks, automations, notification settings, telemetry sources and dashboards. Keep such an id stable instead of renaming it. While pods of the old and the new version run side by side, the old ones cannot reach your plugin's tables any more.
+
+> [!CAUTION]
+> Never list the id of another plugin that may be installed. The host leaves its data alone and logs an error.
 
 ## Dependencies
 

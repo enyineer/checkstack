@@ -25,6 +25,8 @@ interface PluginConfigFormProps {
   config: Record<string, unknown>;
   onConfigChange: (config: Record<string, unknown>) => void;
   onValidChange?: (isValid: boolean) => void;
+  /** Secrets that hold a stored value (dotted paths), shown as "stored". */
+  storedSecretFields?: string[];
   disabled?: boolean;
 }
 
@@ -36,6 +38,7 @@ export const PluginConfigForm: React.FC<PluginConfigFormProps> = ({
   config,
   onConfigChange,
   onValidChange,
+  storedSecretFields,
   disabled,
 }) => {
   const selectedPlugin = plugins.find((p) => p.id === selectedPluginId);
@@ -83,6 +86,7 @@ export const PluginConfigForm: React.FC<PluginConfigFormProps> = ({
             value={config}
             onChange={onConfigChange}
             onValidChange={onValidChange}
+            keepExistingSecretFields={storedSecretFields}
           />
         </div>
       )}

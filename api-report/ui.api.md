@@ -3457,7 +3457,7 @@ const densitySchema: z.ZodEnum<{ compact: "compact"; comfortable: "comfortable";
 
 ### deriveClientFieldErrors
 ```ts
-function deriveClientFieldErrors({ schema, value, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; keepExistingSecretFields?: string[]; }): FieldErrorMap
+function deriveClientFieldErrors({ schema, value, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; keepExistingSecretFields?: readonly string[]; }): FieldErrorMap
 ```
 
 ### deriveFacetOptions
@@ -3972,7 +3972,7 @@ function normalizeTimeZonePreference({ value, }: { value: string | null | undefi
 
 ### omitKeepExistingSecrets
 ```ts
-function omitKeepExistingSecrets({ schema, value, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; keepExistingSecretFields: string[]; }): Record<string, unknown>
+function omitKeepExistingSecrets({ schema, value, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; keepExistingSecretFields: readonly string[]; }): Record<string, unknown>
 ```
 
 ### onVscodeServicesReady

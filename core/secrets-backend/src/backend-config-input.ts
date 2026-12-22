@@ -1,18 +1,22 @@
 import { z } from "zod";
 import {
-  getConfigMeta,
   isSecretClearSentinel,
+  topLevelSecretFields,
   type FormDefinition,
 } from "@checkstack/common";
 import type { ConfigRegistryValidator } from "@checkstack/backend-api";
 import { secretsBackendRegistry } from "@checkstack/secrets-common";
 import type { SecretBackendRegistry } from "./secret-backend-registry";
 
-/** The top-level secret fields of a backend's config form. */
+/**
+ * The secret fields of a backend's config form. The form API clears and keeps
+ * secrets by field name, so a nested one is refused (at registration too).
+ */
 export function secretFieldKeys({ form }: { form: FormDefinition }): string[] {
-  return Object.entries(form.schema.shape)
-    .filter(([, child]) => getConfigMeta(child)?.["x-secret"] === true)
-    .map(([key]) => key);
+  return topLevelSecretFields({
+    schema: form.schema,
+    label: "Secret backend config form",
+  });
 }
 
 /**

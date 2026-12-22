@@ -146,7 +146,7 @@ describe("createTelemetrySourceRegistry", () => {
         },
         otherMeta,
       ),
-    ).toThrow(/nested x-secret/i);
+    ).toThrow(/"auth.token" are nested/);
   });
 
   it("rejects an x-secret field whose schema rejects the marker string", () => {

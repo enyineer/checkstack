@@ -50,6 +50,11 @@ export const QueueConfigurationDtoSchema = z.object({
   unavailableReason: z.string().optional(),
   /** What saving could not hand over from the previous backend. */
   warnings: z.array(z.string()).optional(),
+  /**
+   * The secrets of `config` that hold a stored value, as dotted paths. `config`
+   * itself never contains them; saving with one left blank keeps it.
+   */
+  storedSecretFields: z.array(z.string()),
 });
 
 export type QueueConfigurationDto = z.infer<typeof QueueConfigurationDtoSchema>;
