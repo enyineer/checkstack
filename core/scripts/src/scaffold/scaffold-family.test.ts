@@ -57,6 +57,7 @@ function readPackage(file: string) {
 describe("buildFamilyPackageJson", () => {
   const data = (baseName: string, type: string) =>
     prepareTemplateData({
+      ownership: OWNERSHIP,
       baseName,
       pluginType: type,
       description: "Acme",
@@ -69,6 +70,7 @@ describe("buildFamilyPackageJson", () => {
     const family = getFamily({ id: "notification-channel" });
     const pkg = buildFamilyPackageJson({
       data: prepareTemplateData({
+        ownership: OWNERSHIP,
         baseName: "notification-acme",
         pluginType: "backend",
         description: "Acme",
@@ -121,6 +123,7 @@ describe("buildFamilyPackageJson", () => {
       for (const type of family.packageTypes) {
         const pkg = buildFamilyPackageJson({
           data: prepareTemplateData({
+            ownership: OWNERSHIP,
             baseName: `${family.namePrefix}acme`,
             pluginType: type,
             description: "Acme",
@@ -154,7 +157,8 @@ describe("scaffoldFamily", () => {
     const dir = path.join(rootDir, "plugins", "healthcheck-ping-backend");
     const pkg = readPackage(path.join(dir, "package.json"));
     expect(pkg.dependencies["@checkstack/backend-api"]).toBe("workspace:*");
-    expect(pkg.checkstack.engines).toBe("^1.0.0");
+    // It ships with the host, so it states no range.
+    expect(pkg.checkstack.engines).toBeUndefined();
     for (const file of ["README.md", "tsconfig.json", "src/plugin-metadata.ts", "src/index.ts", "src/strategy.ts", "src/strategy.test.ts"]) {
       expect(fs.existsSync(path.join(dir, file))).toBe(true);
     }

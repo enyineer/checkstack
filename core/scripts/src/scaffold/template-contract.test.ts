@@ -165,7 +165,7 @@ describe("checkstack.apiVersion of the package templates", () => {
   it("is written into every generated package.json of the three-package layout", async () => {
     const rootDir = makeMonorepo();
     const result = await scaffoldPluginSet({
-      mode: { kind: "monorepo", rootDir, location: "plugins" },
+      mode: { kind: "monorepo", rootDir, location: "plugins", ownership: { author: "Ada", license: "MIT" } },
       baseName: "widget",
       description: "Widget plugin",
       types: ["common", "backend-api", "backend", "frontend"],
@@ -184,7 +184,7 @@ describe("checkstack.apiVersion of the package templates", () => {
     expect(PLUGIN_LAYOUTS).toEqual(["single", "packages"]);
     const rootDir = makeMonorepo();
     const result = await scaffoldSinglePackage({
-      mode: { kind: "monorepo", rootDir, location: "plugins" },
+      mode: { kind: "monorepo", rootDir, location: "plugins", ownership: { author: "Ada", license: "MIT" } },
       baseName: "widget",
       description: "Widget plugin",
       io: { log: () => {}, warn: () => {} },
@@ -198,7 +198,7 @@ describe("checkstack.apiVersion of the package templates", () => {
   it("is written with a host-compatible zod into the common package", async () => {
     const rootDir = makeMonorepo();
     const result = await scaffoldPluginSet({
-      mode: { kind: "monorepo", rootDir, location: "plugins" },
+      mode: { kind: "monorepo", rootDir, location: "plugins", ownership: { author: "Ada", license: "MIT" } },
       baseName: "widget",
       description: "Widget plugin",
       types: ["common"],

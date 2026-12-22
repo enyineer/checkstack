@@ -289,10 +289,10 @@ describe("host engines in a scaffolded package.json", () => {
       checkstack: { engines?: string };
     }).checkstack.engines;
 
-  it("derives ^<major>.0.0 from the checkout's release in a monorepo", async () => {
+  it("derives ^<major>.0.0 from the checkout's release for another vendor's package in a monorepo", async () => {
     const root = makeMonorepo({ version: "2.7.1" });
     const { targetDir } = await scaffoldPlugin({
-      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      mode: { kind: "monorepo", rootDir: root, location: "plugins", ownership: OWNERSHIP },
       baseName: "widget",
       description: "Widget plugin",
       pluginType: "backend",

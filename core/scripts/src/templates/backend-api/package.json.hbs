@@ -12,9 +12,9 @@
   },
   "files": ["src", "!src/**/*.test.ts"],
   "checkstack": {
-    "type": "backend-api",
+    "type": "backend-api"{{#unless monorepo}},
     "engines": "{{hostEngines}}",
-    "apiVersion": {{apiVersion}}{{#if monorepo}},
+    "apiVersion": {{apiVersion}}{{/unless}}{{#if monorepo}},
     "publicApi": true{{/if}}
   },
   "scripts": {

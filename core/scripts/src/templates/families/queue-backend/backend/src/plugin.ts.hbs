@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { qualifyId, Versioned } from "@checkstack/common";
+import { field, qualifyId, Versioned } from "@checkstack/common";
 import type {
   CreateQueueArgs,
   Queue,
@@ -19,13 +19,15 @@ export const BACKEND_ID = qualifyId({
 });
 
 export const {{localNameCamel}}ConfigSchema = z.object({
-  retryDelayMs: z
-    .number()
-    .int()
-    .min(0)
-    .max(3_600_000)
-    .default(1000)
-    .describe("How long to wait before a failed job is retried, in milliseconds"),
+  retryDelayMs: field
+    .duration({
+      label: "Retry delay",
+      description: "How long to wait before a failed job is retried.",
+      storedAs: "ms",
+      presets: ["1s", "10s", "1m"],
+      max: "1h",
+    })
+    .default(1000),
   maxFailedKept: z
     .number()
     .int()

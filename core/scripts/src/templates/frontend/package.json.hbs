@@ -12,9 +12,9 @@
   },
   "files": ["src", "dist", "!src/**/*.test.ts", "!src/**/*.test.tsx"],
   "checkstack": {
-    "type": "frontend",
+    "type": "frontend"{{#unless monorepo}},
     "engines": "{{hostEngines}}",
-    "apiVersion": {{apiVersion}}
+    "apiVersion": {{apiVersion}}{{/unless}}
   },
   "scripts": {
     "dev": "checkstack-dev",
@@ -34,16 +34,34 @@
     "@checkstack/common": "workspace:*",
     "{{scoped pluginBaseName}}-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
+{{#unless monorepo}}
+    "@tanstack/react-query": "{{{range "@tanstack/react-query"}}}",
+{{/unless}}
+{{#unless monorepo}}
+    "react": "{{{range "react"}}}",
+{{/unless}}
+{{#unless monorepo}}
+    "react-dom": "{{{range "react-dom"}}}",
+{{/unless}}
+{{#unless monorepo}}
+    "react-router": "{{{range "react-router"}}}",
+{{/unless}}
+    "lucide-react": "{{{range "lucide-react"}}}"
+  },
+{{#if monorepo}}
+  "peerDependencies": {
     "@tanstack/react-query": "{{{range "@tanstack/react-query"}}}",
     "react": "{{{range "react"}}}",
     "react-dom": "{{{range "react-dom"}}}",
-    "react-router": "{{{range "react-router"}}}",
-    "lucide-react": "{{{range "lucide-react"}}}"
+    "react-router": "{{{range "react-router"}}}"
   },
+{{/if}}
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/dev-server": "workspace:*",
+{{#unless monorepo}}
     "@checkstack/frontend": "workspace:*",
+{{/unless}}
     "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "{{{range "@types/bun"}}}",
     "@checkstack/test-utils-frontend": "workspace:*",

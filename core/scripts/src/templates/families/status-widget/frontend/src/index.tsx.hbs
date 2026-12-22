@@ -1,25 +1,4 @@
-import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
-import { defineStatusWidgetRenderer } from "@checkstack/status-page-common";
-import {
-  pluginMetadata,
-  WIDGET_ID,
-  {{localNamePascal}}WidgetDtoSchema,
-} from "{{commonImport}}";
-import { {{localNamePascal}}Widget } from "./components/{{localNamePascal}}Widget";
-
-const ext = extensionScope(pluginMetadata);
-
-export default createFrontendPlugin({
-  metadata: pluginMetadata,
-  extensions: [
-    // The backend contributes the widget TYPE and its resolver; this draws the
-    // resolved public DTO. `id` is the LOCAL widget id: the qualified
-    // `{{pluginBaseName}}.{{localName}}` is computed for you.
-    defineStatusWidgetRenderer({
-      scope: ext,
-      id: WIDGET_ID,
-      dtoSchema: {{localNamePascal}}WidgetDtoSchema,
-      component: {{localNamePascal}}Widget,
-    }),
-  ],
-});
+// This plugin only draws a status-page block, so the app and the public pages
+// load the same thing. Give the plugin its own `createFrontendPlugin` here when
+// it gets pages in the app.
+export { default } from "./public-plugin";

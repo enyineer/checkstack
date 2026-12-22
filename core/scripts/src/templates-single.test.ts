@@ -2,8 +2,6 @@ import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import { registerHelpers } from "./utils/template";
 import { scaffoldSinglePackage } from "./scaffold/scaffold-plugin";
 import {
-  PLUGIN_API_VERSION,
-  hostEnginesRange,
   installPackageMetadataSchema,
 } from "@checkstack/common";
 import { execSync } from "node:child_process";
@@ -62,15 +60,9 @@ describe("CLI template scaffolding: single-package plugin", () => {
     expect(result.data.name).toBe(PACKAGE_NAME);
     expect(result.data.checkstack.type).toBe("plugin");
     expect(result.data.checkstack.pluginId).toBeUndefined();
-    // The plugin API generation it was built against, from the host contract.
-    expect(result.data.checkstack.apiVersion).toBe(PLUGIN_API_VERSION);
-    // The host range is derived from the checkout's release at scaffold time.
-    const release = JSON.parse(
-      readFileSync(path.join(rootDir, "core", "release", "package.json"), "utf8"),
-    ) as { version: string };
-    expect(result.data.checkstack.engines).toBe(
-      hostEnginesRange({ hostVersion: release.version }),
-    );
+    // It ships with the host it runs on, so it states no compatibility.
+    expect(result.data.checkstack.apiVersion).toBeUndefined();
+    expect(result.data.checkstack.engines).toBeUndefined();
   });
 
   it("reports zero doctor findings across the three parts", async () => {

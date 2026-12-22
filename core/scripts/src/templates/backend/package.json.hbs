@@ -12,9 +12,9 @@
   },
   "files": ["src", "drizzle", "!src/**/*.test.ts"],
   "checkstack": {
-    "type": "backend",
+    "type": "backend"{{#unless monorepo}},
     "engines": "{{hostEngines}}",
-    "apiVersion": {{apiVersion}}{{#if bundledPackages.length}},
+    "apiVersion": {{apiVersion}}{{/unless}}{{#if bundledPackages.length}},
     "bundle": {{{json bundledPackages}}}{{/if}}
   },
   "scripts": {
@@ -36,7 +36,9 @@
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/dev-server": "workspace:*",
+{{#unless monorepo}}
     "@checkstack/backend": "workspace:*",
+{{/unless}}
     "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "{{{range "@types/bun"}}}",
     "@checkstack/drizzle-helper": "workspace:*",

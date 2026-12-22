@@ -14,6 +14,7 @@ const GROUPS = {
     "migrate:generate",
     "generate:release-version",
     "generate:builtin-plugin-ids",
+    "generate:baselines",
     "generate:api-snapshots",
     "generate:export-snapshots",
     "generate:api-report",

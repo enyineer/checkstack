@@ -368,7 +368,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     dependencies: {
       common: { host: ["@checkstack/dashboards-common"] },
-      backend: { host: ["@checkstack/dashboards-backend-api", "@checkstack/dashboards-common"] },
+      backend: { host: ["@checkstack/dashboards-backend-api"] },
       frontend: { host: ["@checkstack/ui"] },
     },
   },

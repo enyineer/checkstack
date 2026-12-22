@@ -2,8 +2,6 @@ import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import { registerHelpers } from "./utils/template";
 import { scaffoldPluginSet } from "./scaffold/scaffold-plugin";
 import {
-  PLUGIN_API_VERSION,
-  hostEnginesRange,
   installPackageMetadataSchema,
 } from "@checkstack/common";
 import { execSync } from "node:child_process";
@@ -206,15 +204,9 @@ describe("CLI Template Scaffolding", () => {
         expect(result.data.checkstack.type).toBe(pluginType);
         // The id lives in code (plugin-metadata.ts); plugin-pack writes it.
         expect(result.data.checkstack.pluginId).toBeUndefined();
-        // The plugin API generation it was built against, from the host contract.
-        expect(result.data.checkstack.apiVersion).toBe(PLUGIN_API_VERSION);
-        // The host range is derived from the checkout's release at scaffold time.
-        const release = JSON.parse(
-          readFileSync(path.join(rootDir, "core", "release", "package.json"), "utf8"),
-        ) as { version: string };
-        expect(result.data.checkstack.engines).toBe(
-          hostEnginesRange({ hostVersion: release.version }),
-        );
+        // It ships with the host it runs on, so it states no compatibility.
+        expect(result.data.checkstack.apiVersion).toBeUndefined();
+        expect(result.data.checkstack.engines).toBeUndefined();
         expect(result.data.author).toBeDefined();
         expect(result.data.license).toBe("Elastic-2.0");
       });

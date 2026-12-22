@@ -22,6 +22,16 @@ import { runOrThrow } from "./test-registry";
 
 const ROOT = findMonorepoRoot({ from: path.dirname(fileURLToPath(import.meta.url)) });
 
+/**
+ * Guards that list by hand what the image ships. A new built-in plugin is added
+ * to them when it is ready to ship, which no scaffold decides.
+ */
+const SHIPPING_DECISIONS: Record<string, string> = {
+  "notification-channel-contract.test.ts": "the channels whose delivery is tested",
+  "speech-engine-plugins.test.ts": "the speech engines built into the image",
+  "public-renderer-remotes.test.ts": "the public remotes copied into the image",
+};
+
 /** What a contributor types after `bun run create`. */
 function createArgs({ entry }: { entry: ScaffoldEntry }): string[] {
   const args = entry.args.filter((arg) => arg !== "--with-backend-api");
@@ -107,7 +117,11 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MONOREPO)(
     }, 1_800_000);
 
     it("passes the repository's guard tests", () => {
-      run(["bun", "run", "test", "scripts/"]);
+      const guards = fs
+        .readdirSync(path.join(worktree, "scripts"))
+        .filter((name) => name.endsWith(".test.ts") && !(name in SHIPPING_DECISIONS))
+        .map((name) => `./scripts/${name}`);
+      run(["bun", "run", "test", ...guards]);
     }, 1_800_000);
 
     it("passes `bun run check` after `bun run generate`", () => {

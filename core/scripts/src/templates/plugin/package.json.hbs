@@ -13,9 +13,9 @@
   },
   "files": ["src", "dist", "drizzle", "!src/**/*.test.ts", "!src/**/*.test.tsx"],
   "checkstack": {
-    "type": "plugin",
+    "type": "plugin"{{#unless monorepo}},
     "engines": "{{hostEngines}}",
-    "apiVersion": {{apiVersion}}
+    "apiVersion": {{apiVersion}}{{/unless}}
   },
   "scripts": {
     "dev": "checkstack-dev",
@@ -36,19 +36,39 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/ui": "workspace:*",
+{{#unless monorepo}}
     "@tanstack/react-query": "{{{range "@tanstack/react-query"}}}",
+{{/unless}}
     "drizzle-orm": "{{{range "drizzle-orm"}}}",
     "lucide-react": "{{{range "lucide-react"}}}",
+{{#unless monorepo}}
     "react": "{{{range "react"}}}",
+{{/unless}}
+{{#unless monorepo}}
     "react-dom": "{{{range "react-dom"}}}",
+{{/unless}}
+{{#unless monorepo}}
     "react-router": "{{{range "react-router"}}}",
+{{/unless}}
     "zod": "{{{range "zod"}}}"
   },
+{{#if monorepo}}
+  "peerDependencies": {
+    "@tanstack/react-query": "{{{range "@tanstack/react-query"}}}",
+    "react": "{{{range "react"}}}",
+    "react-dom": "{{{range "react-dom"}}}",
+    "react-router": "{{{range "react-router"}}}"
+  },
+{{/if}}
   "devDependencies": {
+{{#unless monorepo}}
     "@checkstack/backend": "workspace:*",
+{{/unless}}
     "@checkstack/dev-server": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
+{{#unless monorepo}}
     "@checkstack/frontend": "workspace:*",
+{{/unless}}
     "@checkstack/scripts": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/test-utils-frontend": "workspace:*",

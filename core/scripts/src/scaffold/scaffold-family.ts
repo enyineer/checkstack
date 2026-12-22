@@ -101,12 +101,18 @@ export function buildFamilyPackageJson({
   const checkstack: Record<string, unknown> = {
     type,
     pluginId: data.pluginBaseName,
-    engines: data.hostEngines,
-    apiVersion: data.apiVersion,
+    // A package of this repository ships with the host it runs on.
+    ...(data.monorepo ? {} : { engines: data.hostEngines, apiVersion: data.apiVersion }),
   };
+  // Dev dependencies doctor reads the host release from outside this repository.
+  const hostPackage = (name: string) => (data.monorepo ? [] : [name]);
   // Every contract of this repository says whether plugin authors compile
   // against it; a third-party package has nobody to tell.
   if (type === "common" && data.monorepo) checkstack.publicApi = true;
+  // The host serves the marked remotes of its own plugins to public pages.
+  if (type === "frontend" && family.id === "status-widget" && data.monorepo) {
+    checkstack.publicRemote = true;
+  }
   if (type === "backend" && siblings.length > 0) {
     checkstack.bundle = siblings.map((sibling) =>
       packageName({ data, type: sibling }),
@@ -180,15 +186,15 @@ export function buildFamilyPackageJson({
       dependencies: sorted({
         ...workspaceMap([
           "@checkstack/backend-api",
-          ...common,
           ...(own?.host ?? []),
-          ...(hasCommon ? [commonSibling] : []),
+          // The shared half of the plugin already brings what both sides need.
+          ...(hasCommon ? [commonSibling] : common),
         ]),
         ...external,
       }),
       devDependencies: sorted({
         ...workspaceMap([
-          "@checkstack/backend",
+          ...hostPackage("@checkstack/backend"),
           "@checkstack/dev-server",
           "@checkstack/drizzle-helper",
           "@checkstack/scripts",
@@ -200,6 +206,10 @@ export function buildFamilyPackageJson({
     };
   }
 
+  // What the host shares with every frontend; the UI kit and the frontend API
+  // take their copy from the plugin. The app brings them to this repository's
+  // own plugins.
+  const shared = rangeMap(["react", "react-dom", "react-router", "@tanstack/react-query"]);
   return {
     ...base,
     files: ["src", "dist", "!src/**/*.test.ts", "!src/**/*.test.tsx"],
@@ -219,15 +229,14 @@ export function buildFamilyPackageJson({
         ...(own?.host ?? []),
         ...(hasCommon ? [commonSibling] : []),
       ]),
-      // What the host shares with every frontend; the UI kit and the frontend
-      // API take their copy from the plugin.
-      ...rangeMap(["react", "react-dom", "react-router", "@tanstack/react-query"]),
+      ...(data.monorepo ? {} : shared),
       ...external,
     }),
+    ...(data.monorepo ? { peerDependencies: sorted(shared) } : {}),
     devDependencies: sorted({
       ...workspaceMap([
         "@checkstack/dev-server",
-        "@checkstack/frontend",
+        ...hostPackage("@checkstack/frontend"),
         "@checkstack/scripts",
         "@checkstack/test-utils-frontend",
         "@checkstack/tsconfig",
