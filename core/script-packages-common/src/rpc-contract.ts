@@ -4,6 +4,7 @@ import {
   proc,
   sandboxPolicySchema,
   ResourceIdSchema,
+  partialUpdate,
 } from "@checkstack/common";
 import { scriptPackagesAccess, scriptSandboxAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -214,7 +215,7 @@ export const scriptPackagesContract = {
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
-    .input(SizeCapConfigSchema)
+    .input(partialUpdate(SizeCapConfigSchema))
     .output(SizeCapConfigSchema),
 
   // ─── Vulnerability audit (manage) ──────────────────────────────────────
@@ -336,12 +337,12 @@ export const scriptPackagesContract = {
       title: "Set sandbox policy",
       effect: "mutate",
       description:
-        "Change the global script sandbox policy. The input is merged over the safe default and the resolved policy is returned. Loosening it widens what scripts may do; read {{tool:script-packages.getSandboxPolicy}} first.",
+        "Change the global script sandbox policy. A layer or field you leave out keeps its value; the policy in force is returned. Loosening it widens what scripts may do; read {{tool:script-packages.getSandboxPolicy}} first.",
     },
     userType: "authenticated",
     access: [scriptSandboxAccess.manage],
   })
-    .input(sandboxPolicySchema)
+    .input(partialUpdate(sandboxPolicySchema))
     .output(sandboxPolicySchema),
 
   // ─── Authoring / runtime (read) ────────────────────────────────────────

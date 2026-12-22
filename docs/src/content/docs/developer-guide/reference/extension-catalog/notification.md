@@ -27,14 +27,16 @@ component: FollowDetailsComponent;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { FollowDetailsSlot } from "@checkstack/notification-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(FollowDetailsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(FollowDetailsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* FollowDetailsMetadata */ },
+  metadata: { /* FollowDetailsMetadata: fill in alertTypeId: ..., targetTypeId: ..., component: ... */ },
 });
 ```
 
@@ -57,13 +59,15 @@ kind: string;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SubjectKindSlot } from "@checkstack/notification-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SubjectKindSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SubjectKindSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* SubjectKindMetadata */ },
+  metadata: { /* SubjectKindMetadata: fill in kind: ... */ },
 });
 ```

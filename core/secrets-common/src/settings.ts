@@ -47,9 +47,13 @@ export const secretsSettingsPage = defineSettingsPage({
       keywords: ["used by", "owner", "overdue", "due"],
       // Change-level: `secrets.read` is a default rule every signed-in user
       // holds (secret pickers still read names), so it must NOT reveal the
-      // page. Global manage, or an owner/editor/creator team grant: both come
-      // from the contract procedure that creates a secret.
-      gate: { procedure: secretsContract.createSecret },
+      // page. Global manage, or a team that may create a secret or edit one.
+      gate: {
+        any: [
+          { procedure: secretsContract.createSecret },
+          { procedure: secretsContract.updateSecretPolicy },
+        ],
+      },
       fields: [
         { id: "rotate-every-days", label: "Rotate every (days)" },
         { id: "owner-team", label: "Owner team" },

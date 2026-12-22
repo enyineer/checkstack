@@ -157,7 +157,7 @@ interface DefineEntityInput<TState extends Record<string, unknown>> extends Enti
 
 ### DefineNumericStateTriggerInput
 ```ts
-interface DefineNumericStateTriggerInput<TPayload extends NumericStatePayloadFields> { id: string; label: Text; description?: Text; category: string; icon?: PluginIcon; hook: Hook<NoInfer<TPayload>>; payloadSchema: z.ZodType<TPayload>; readField(args: { payload: TPayload; field: string; }): number | null; contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"]; contextKeyLabel?: string; aliases?: readonly string[]; }
+interface DefineNumericStateTriggerInput<TPayload extends NumericStatePayloadFields> { id: string; label: Text; description?: Text; category: string; icon?: PluginIcon; hook: Hook<NoInfer<TPayload>>; payloadSchema: z.ZodType<TPayload>; readField(args: { payload: TPayload; field: string; }): number | null; describeInvalidField?(args: { field: string; }): string | undefined; contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"]; contextKeyLabel?: string; aliases?: readonly string[]; }
 ```
 
 ### DefinedAction
@@ -222,12 +222,12 @@ type EntityChangeOf<TState extends Record<string, unknown>> = Omit<EntityChanged
 
 ### EntityChangePayloadBuilder
 ```ts
-type EntityChangePayloadBuilder = (changed: EntityChanged) => EntityTriggerPayloadResult;
+type EntityChangePayloadBuilder = (changed: EntityChanged) => MaybePromise<EntityTriggerPayloadResult>;
 ```
 
 ### EntityChangePayloadMapper
 ```ts
-type EntityChangePayloadMapper<TState extends Record<string, unknown> = Record<string, unknown>> = (changed: EntityChangeOf<TState>) => Record<string, unknown>;
+type EntityChangePayloadMapper<TState extends Record<string, unknown> = Record<string, unknown>> = (changed: EntityChangeOf<TState>) => MaybePromise<Record<string, unknown>>;
 ```
 
 ### EntityChanged
@@ -282,7 +282,7 @@ type EntityTriggerPayloadResult = { ok: true; payload: Record<string, unknown>; 
 
 ### EntityTriggerSpec
 ```ts
-interface EntityTriggerSpec<TState extends Record<string, unknown>, TPayload> { entity: EntityType<TState>; id: string; label: string; description: string; category: string; icon?: TriggerDefinition["icon"]; payloadSchema: z.ZodType<TPayload>; toPayload(changed: EntityChangeOf<TState>): NoInfer<TPayload>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; when(changed: EntityChangeOf<TState>): boolean; }
+interface EntityTriggerSpec<TState extends Record<string, unknown>, TPayload> { entity: EntityType<TState>; id: string; label: string; description: string; category: string; icon?: TriggerDefinition["icon"]; payloadSchema: z.ZodType<TPayload>; toPayload(changed: EntityChangeOf<TState>): MaybePromise<NoInfer<TPayload>>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; when(changed: EntityChangeOf<TState>): boolean; }
 ```
 
 ### EntityType
@@ -447,7 +447,7 @@ interface TargetSystemsResolution { systemIds: ReadonlyArray<string>; unknownIds
 
 ### TriggerDefinition
 ```ts
-interface TriggerDefinition<TPayload = unknown, TConfig = void> extends Omit<RegistryDefinition<TConfig>, "config"> { id: string; category: string; pickerGroup?: TriggerPickerGroup; aliases?: readonly string[]; payloadSchema: z.ZodType<TPayload> | Versioned<TPayload>; config?: Versioned<TConfig>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; providesSubject?: "one" | "many"; connectionProviderId?: QualifiedProviderId; hook?: Hook<NoInfer<TPayload>>; setup?(params: Parameters<TriggerSetupFn<TPayload, TConfig>>[0]): Promise<TriggerTeardown>; evaluateConfig?(args: { payload: TPayload; config: TConfig; }): MaybePromise<boolean>; projectPayload?(args: { payload: TPayload; config: TConfig; }): MaybePromise<TPayload>; outcome?: TriggerOutcomeDescriptor; }
+interface TriggerDefinition<TPayload = unknown, TConfig = void> extends Omit<RegistryDefinition<TConfig>, "config"> { id: string; category: string; pickerGroup?: TriggerPickerGroup; aliases?: readonly string[]; payloadSchema: z.ZodType<TPayload> | Versioned<TPayload>; config?: Versioned<TConfig>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; providesSubject?: "one" | "many"; connectionProviderId?: QualifiedProviderId; hook?: Hook<NoInfer<TPayload>>; setup?(params: Parameters<TriggerSetupFn<TPayload, TConfig>>[0]): Promise<TriggerTeardown>; evaluateConfig?(args: { payload: TPayload; config: TConfig; }): MaybePromise<boolean>; validateConfig?(args: { config: TConfig; }): ReadonlyArray<{ path: ReadonlyArray<string | number>; message: string; }>; projectPayload?(args: { payload: TPayload; config: TConfig; }): MaybePromise<TPayload>; outcome?: TriggerOutcomeDescriptor; }
 ```
 
 ### TriggerOutcomeDescriptor
@@ -552,7 +552,7 @@ function defineEntityType<TShape extends z.ZodRawShape>({ kind, state, stateVers
 
 ### defineNumericStateTrigger
 ```ts
-function defineNumericStateTrigger<TPayload extends NumericStatePayloadFields>({ id, label, description, category, icon, hook, payloadSchema, readField, contextKey, contextKeyLabel, aliases, }: DefineNumericStateTriggerInput<TPayload>): DefinedTriggerOf<TPayload, NumericStateConfig>
+function defineNumericStateTrigger<TPayload extends NumericStatePayloadFields>({ id, label, description, category, icon, hook, payloadSchema, readField, describeInvalidField, contextKey, contextKeyLabel, aliases, }: DefineNumericStateTriggerInput<TPayload>): DefinedTriggerOf<TPayload, NumericStateConfig>
 ```
 
 ### defineOutcome
@@ -600,7 +600,7 @@ function entityRefArray(kind: EntityRefKind): z.ZodArray<z.ZodString>
 
 ### entityTriggerPayload
 ```ts
-function entityTriggerPayload<TState extends Record<string, unknown>>({ trigger, changed, }: { trigger: AnyEntityTriggerSpec<TState>; changed: EntityChanged; }): EntityTriggerPayloadResult
+function entityTriggerPayload<TState extends Record<string, unknown>>({ trigger, changed, }: { trigger: AnyEntityTriggerSpec<TState>; changed: EntityChanged; }): Promise<EntityTriggerPayloadResult>
 ```
 
 ### extractEntityRefs

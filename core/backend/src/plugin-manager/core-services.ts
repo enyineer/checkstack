@@ -3,6 +3,7 @@ import {
   createAdvisoryLockService,
   ResourceResolverRegistry,
   type HostEventBus,
+  correlationHeaders,
   createVersionedRpcClient,
   createSettingsService,
   hostServices,
@@ -396,22 +397,14 @@ export function registerCoreServices({
           },
         }),
 
+      // A failed lookup THROWS. This answer authorizes calls (the type-scoped
+      // gate, the command palette, who may acknowledge a page), so "the auth
+      // service did not answer" must never read as "a grant exists". The one
+      // caller that only refines an empty list into a 403 catches the error
+      // itself (`isCategoricallyDenied` in backend-api's rpc.ts).
       hasAnyTypeGrant: async (params) => {
-        try {
-          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
-          const authClient = rpcClient.forPlugin(AuthApi);
-          return await authClient.hasAnyTypeGrant(params);
-        } catch (error) {
-          // Fail OPEN here: this gates an ADDITIONAL 403 on already-filtered
-          // (empty) results. A transient auth failure should degrade to a
-          // 200-empty response, never escalate to a hard 403. Reporting
-          // hasGrant:true makes the caller look "scoped to empty", not
-          // "categorically unauthorized".
-          rootLogger.error(
-            `[auth] hasAnyTypeGrant: S2S call failed for type ${params.objectType}. Assuming a grant exists to avoid a spurious 403. Error: ${error}`,
-          );
-          return { hasGrant: true };
-        }
+        const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
+        return rpcClient.forPlugin(AuthApi).hasAnyTypeGrant(params);
       },
 
       hasCreateCapability: async (params) => {
@@ -474,7 +467,7 @@ export function registerCoreServices({
     ) => {
       const { headers: authHeaders } = await auth.getCredentials();
       const mergedHeaders = new Headers(init?.headers);
-      for (const [k, v] of Object.entries(authHeaders)) {
+      for (const [k, v] of Object.entries({ ...authHeaders, ...correlationHeaders() })) {
         mergedHeaders.set(k, v);
       }
       return fetch(input, { ...init, headers: mergedHeaders });

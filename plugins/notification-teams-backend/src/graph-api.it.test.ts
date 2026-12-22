@@ -148,14 +148,14 @@ describeItInProcess("notification-teams: Microsoft Graph contract (stub)", () =>
 
   it("fails with the Graph status when the chat cannot be created (403 missing Chat.ReadWrite)", async () => {
     graph({ chat: () => json({ error: { code: "Forbidden" } }, 403) });
-    expect(await send()).toEqual({ success: false, error: "Failed to create Teams chat: 403" });
+    expect(await send()).toEqual({ success: false, failure: "permanent", error: "Failed to create Teams chat: 403" });
     expect(stub.requests).toHaveLength(1);
   });
 
   it("fails with the Graph status when the message is rejected (429 throttled) and honors Retry-After", async () => {
     graph({ message: () => json({ error: { code: "TooManyRequests" } }, 429, { "Retry-After": "10" }) });
     const result = await send();
-    expect(result).toEqual({ success: false, error: "Failed to send Teams message: 429", retryAfterMs: 10_000 });
+    expect(result).toEqual({ success: false, failure: "retryable", error: "Failed to send Teams message: 429", retryAfterMs: 10_000 });
   });
 
   it("reports a transport failure when Graph is unreachable", async () => {

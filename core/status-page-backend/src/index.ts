@@ -19,7 +19,6 @@ import {
   statusPageContract,
   statusPageResource,
   statusPageCapabilities,
-  statusPageAccess,
   statusPageRoutes } from "@checkstack/status-page-common";
 import { foreignResourceType, resolveRoute } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
@@ -303,7 +302,7 @@ export default createBackendPlugin({
               subtitle: "View and manage public status pages",
               iconName: "MonitorCheck",
               route: resolveRoute(statusPageRoutes.routes.list),
-              requiredAccessRules: [statusPageAccess.page.read],
+              gate: { procedure: statusPageContract.listStatusPages },
             },
           ],
         });

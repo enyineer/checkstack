@@ -307,11 +307,12 @@ export const InstallSpeechEntryInputSchema = z.object({
 
 export const ConfigureSpeechServerInputSchema = z.object({
   entryId: z.string().min(1).max(64),
-  baseUrl: z.string().url().max(300),
-  model: z.string().max(120).default(""),
-  voice: z.string().max(120).default(""),
-  /** A platform secret id holding the API key (never the key itself). */
-  apiKeySecretId: z.string().max(120).nullable().default(null),
+  /** An omitted field keeps its stored value; the first save needs a base URL. */
+  baseUrl: z.string().url().max(300).optional(),
+  model: z.string().max(120).optional(),
+  voice: z.string().max(120).optional(),
+  /** A platform secret id holding the API key (never the key itself); null removes it. */
+  apiKeySecretId: z.string().max(120).nullable().optional(),
 });
 
 // -- pronunciations -------------------------------------------------------------

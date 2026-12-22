@@ -162,6 +162,7 @@ export class SloService {
         if (input.excludeMaintenanceWindows !== undefined)
           updateData.excludeMaintenanceWindows =
             input.excludeMaintenanceWindows;
+        // An omitted threshold is `undefined` here, which leaves its column alone.
         if (input.burnRateThresholds !== undefined) {
           updateData.burnRateWarningPercent =
             input.burnRateThresholds.warningPercent;

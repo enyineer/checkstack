@@ -160,7 +160,7 @@ export const incidentContract = {
     // access rule declares `idParam: "systemId"`, but grants are keyed by
     // incident id and this input carries `id` (no `systemId`), so without this
     // override the middleware would find no id and SKIP the check (G9 bug).
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     accessNote: {
       summary:
         "the base read is gated above; ADDITIONALLY the response is audience-" +
@@ -367,7 +367,7 @@ export const incidentContract = {
     access: [incidentAccess.incident.manage],
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     accessNote: {
       summary:
         "systems newly added via `systemIds` require MANAGE on each added catalog system (the create.parent rule), unless the caller holds the global manage rule; already-attached systems need no extra check.",
@@ -405,7 +405,7 @@ export const incidentContract = {
     // Object-scoped: gate on the incident's OWN grant. This input carries the
     // incident id as `incidentId` (not `id`). Overrides the rule's
     // `idParam: "systemId"` (G9 bug — no `systemId` here).
-    instanceAccess: { by: "id", param: "incidentId" },
+    instanceAccess: { by: "id", idParam: "incidentId" },
   })
     .input(AddIncidentUpdateInputSchema)
     .output(IncidentUpdateSchema),
@@ -441,7 +441,7 @@ export const incidentContract = {
     },
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
-    instanceAccess: { by: "id", param: "incidentId" },
+    instanceAccess: { by: "id", idParam: "incidentId" },
     accessNote: {
       summary:
         "ADDITIONALLY the handler lets a caller who can only RESPOND (operate " +
@@ -482,7 +482,7 @@ export const incidentContract = {
     },
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
-    instanceAccess: { by: "id", param: "incidentId" },
+    instanceAccess: { by: "id", idParam: "incidentId" },
   })
     .route({ method: "DELETE" })
     .input(DeleteIncidentUpdateInputSchema)
@@ -514,7 +514,7 @@ export const incidentContract = {
     access: [incidentAccess.incident.operate],
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema, message: z.string().max(10_000).optional() }))
     .output(IncidentWithSystemsSchema),
@@ -546,7 +546,7 @@ export const incidentContract = {
     access: [incidentAccess.incident.operate],
     // Object-scoped: gate on the incident's OWN grant via the `incidentId`
     // input. Overrides the rule's `idParam: "systemId"` (G9 bug).
-    instanceAccess: { by: "id", param: "incidentId" },
+    instanceAccess: { by: "id", idParam: "incidentId" },
   })
     .input(AddIncidentLinkInputSchema)
     .output(IncidentLinkSchema),
@@ -577,7 +577,7 @@ export const incidentContract = {
     },
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
-    instanceAccess: { by: "id", param: "incidentId" },
+    instanceAccess: { by: "id", idParam: "incidentId" },
   })
     .route({ method: "PATCH" })
     .input(UpdateIncidentLinkInputSchema)
@@ -610,7 +610,7 @@ export const incidentContract = {
     // without the global rule. The handler additionally scopes the delete by
     // `incidentId`, so a link id cannot be paired with a foreign incident the
     // caller happens to manage.
-    instanceAccess: { by: "id", param: "incidentId" },
+    instanceAccess: { by: "id", idParam: "incidentId" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema, incidentId: ResourceIdSchema }))
@@ -645,7 +645,7 @@ export const incidentContract = {
     },
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
-    instanceAccess: { by: "id", param: "incidentId" },
+    instanceAccess: { by: "id", idParam: "incidentId" },
     accessNote: {
       summary:
         "ADDITIONALLY the caller must be able to read every problem (each problem kind's own read gate); otherwise FORBIDDEN and nothing is linked.",
@@ -680,7 +680,7 @@ export const incidentContract = {
     },
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
-    instanceAccess: { by: "id", param: "incidentId" },
+    instanceAccess: { by: "id", idParam: "incidentId" },
     accessNote: {
       summary:
         "ADDITIONALLY the caller must be able to read the problem (its kind's own read gate); otherwise FORBIDDEN.",
@@ -724,7 +724,7 @@ export const incidentContract = {
     access: [incidentAccess.incident.manage],
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
   })
     .route({ method: "DELETE" })

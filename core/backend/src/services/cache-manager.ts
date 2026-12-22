@@ -376,28 +376,32 @@ export class CacheManagerImpl implements CacheManager {
       logger: this.logger,
     });
 
+    // Persist first: a failed save then leaves EVERY pod on the old backend,
+    // instead of this one alone on the new (and the caches out of step).
+    const version = this.configVersion + 1;
+    try {
+      await this.configService.set({
+        id: pluginId,
+        config: newPlugin.config,
+        data: validated,
+      });
+      await this.settings.set({
+        def: activeCachePointerSettings,
+        value: { activePluginId: pluginId, version },
+      });
+    } catch (error) {
+      await this.closeProvider({ provider: newProvider });
+      throw error;
+    }
+
     const oldProvider = this.activeProvider;
     const oldPluginId = this.resolveActiveId();
     this.pointerId = pluginId;
     this.activeConfig = validated;
-    this.configVersion++;
+    this.configVersion = version;
     this.activeProvider = newProvider;
     this.unavailableReason = undefined;
     await this.closeProvider({ provider: oldProvider });
-
-    await this.configService.set({
-      id: pluginId,
-      config: newPlugin.config,
-      data: validated,
-    });
-
-    await this.settings.set({
-      def: activeCachePointerSettings,
-      value: {
-        activePluginId: pluginId,
-        version: this.configVersion,
-      },
-    });
 
     this.logger.info(`✅ Cache backend switched: ${oldPluginId} → ${pluginId}`);
   }

@@ -32,7 +32,7 @@ const CONTRACT_GLOBS = [
 interface InstanceAccess {
   by: string;
   /** `id` */
-  param?: string;
+  idParam?: string;
   /** `record` */
   key?: string;
   /** `parent` / `parentRecord` */
@@ -177,7 +177,7 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
   });
 
   it("an id / record / bulk param named after another team-scoped type is not checked against the rule's type", () => {
-    // `{ by: "id", param: "systemId" }` under an incident rule would look the
+    // `{ by: "id", idParam: "systemId" }` under an incident rule would look the
     // SYSTEM id up as an incident grant: a mismatch that refuses every team
     // holder. Such ids belong to `parent` / `parentRecord` on that type.
     const definedTypes = new Set<string>();
@@ -211,7 +211,7 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
         const ia = meta?.instanceAccess;
         if (!ia) continue;
         const param =
-          ia.by === "id" ? ia.param : ia.by === "bulk" ? ia.idsParam : ia.by === "record" ? ia.key : undefined;
+          ia.by === "id" ? ia.idParam : ia.by === "bulk" ? ia.idsParam : ia.by === "record" ? ia.key : undefined;
         if (!param) continue;
         const noun = nounOf(param);
         const namedTypes = noun ? typesByNoun.get(noun) : undefined;
@@ -323,7 +323,7 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
       expect(meta?.deletes?.resourceType).toBe(expected.type);
       expect(meta?.deletes?.idParam).toBe(expected.id);
       // The id released is the id the caller was authorized against.
-      expect(meta?.instanceAccess).toMatchObject({ by: "id", param: expected.id });
+      expect(meta?.instanceAccess).toMatchObject({ by: "id", idParam: expected.id });
       expect(teamScopableTypes.has(expected.type)).toBe(true);
     });
   }
@@ -457,7 +457,7 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
         if (ruleType === "catalog.system") continue;
         const inputKeys = inputFieldNames(proc);
         const keyedBySystem =
-          (ia.by === "id" && SYSTEM_ID_FIELDS.has(ia.param ?? "")) ||
+          (ia.by === "id" && SYSTEM_ID_FIELDS.has(ia.idParam ?? "")) ||
           (ia.by === "bulk" && SYSTEM_ID_FIELDS.has(ia.idsParam ?? "")) ||
           (ia.by === "record" &&
             [...SYSTEM_ID_FIELDS].some((field) => inputKeys.has(field)));

@@ -39,7 +39,6 @@ export * from "./config-versioning";
 export {
   os,
   isServiceAllowedByScope,
-  CORRELATION_ID_HEADER,
   readScopeOf,
   resolveCallerReadScope,
   DEFAULT_MAX_REQUEST_BODY_BYTES,

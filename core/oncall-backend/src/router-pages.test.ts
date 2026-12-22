@@ -103,6 +103,7 @@ function build({
     listSchedulesByIds: async ({ ids }: { ids: string[] }) =>
       ids.map((id) => ({ id, providerId: "oncall.native" })),
     listLayers: async () => [],
+    externalServiceSecretOfTarget: async () => null,
     listAttachmentsForPolicy: async () => policyAttachments,
     setAttachment: async (args: unknown) => {
       calls.setAttachment.push(args);

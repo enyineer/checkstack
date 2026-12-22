@@ -35,6 +35,7 @@ export const findabilitySettings = defineSettings({
 - `id` is the stored config id. `version` and `migrations` are the usual [Versioned](/checkstack/developer-guide/backend/versioned-configs/) chain: bump the version and add a migration whenever the stored shape changes, so existing rows keep loading.
 - `access` is the manage rule. It guards the update procedure and the redacted read.
 - `ai` is required when `access` is set (it becomes `meta.ai` on both procedures, so agents can find and use them).
+- The update procedure changes only the fields it receives, at every depth; the rest of the stored value stays.
 - `names` sets the procedure names. The default is `get<Id>Settings` and `update<Id>Settings`.
 - `update` is `"merge"` (the default: the patch is merged into the stored value) or `"replace"` (the input is the whole new value, for a setting that is one atomic object).
 - `readScope` is `"global"` (the default) or `"type"`. Use `"type"` when the read rule is team-scopable and a team-scoped user must be able to read the value although only a global rule may write it (see [RLAC](/checkstack/developer-guide/backend/teams/)).

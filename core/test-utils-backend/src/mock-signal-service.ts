@@ -174,12 +174,13 @@ export function createMockSignalService(): MockSignalService {
       userIds,
       payload,
       accessRule,
+      resourceId,
     }: {
       signal: Signal<T>;
       userIds: string[];
       payload: T;
-      pluginMetadata: { pluginId: string };
       accessRule: { qualifiedId: string };
+      resourceId?: string;
     }): Promise<void> {
       // Construct fully-qualified access rule ID
       const qualifiedAccessRule = accessRule.qualifiedId;
@@ -195,6 +196,7 @@ export function createMockSignalService(): MockSignalService {
         targetType: "authorized",
         userIds: filteredUserIds,
         accessRule: qualifiedAccessRule,
+        ...(resourceId === undefined ? {} : { resourceId }),
         timestamp: new Date(),
       });
     },

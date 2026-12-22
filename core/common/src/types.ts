@@ -308,7 +308,7 @@ export interface ProcedureMetadataBase {
    * ```typescript
    * deleteIncident: proc({
    *   access: [incidentAccess.incident.manage],
-   *   instanceAccess: { by: "id", param: "id" },
+   *   instanceAccess: { by: "id", idParam: "id" },
    *   deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
    * })
    * ```

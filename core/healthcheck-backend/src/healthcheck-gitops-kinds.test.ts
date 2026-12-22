@@ -180,6 +180,7 @@ function createMockService() {
           });
         }
         await runInTransaction(options);
+        return { enabled: props.enabled ?? true };
       },
     ),
     getInheritedFields: mock(

@@ -124,21 +124,33 @@ export interface GateVerdict {
  * holds the fetch until authorization is known. Extracted as a pure function so
  * the guaranteed-403 guard is unit-testable without a DOM/query harness.
  *
- * `callerEnabled` is typed `unknown` because TanStack's `enabled` option may be
- * `boolean`, `undefined`, or the `(query) => boolean` functional form. Only an
- * explicit `true` (or an unset value defaulting to `true`) fires the query; any
- * other value - including the functional form - holds it, matching the prior
- * inline `(enabled ?? true) === true` semantics exactly.
+ * `callerEnabled` is a boolean ({@link GatedReadOptions} has no function form of
+ * `enabled`, which could not be combined with the verdict); unset means `true`.
  */
 export function gatedQueryEnabled({
   callerEnabled,
   gateAllowed,
 }: {
-  callerEnabled: unknown;
+  callerEnabled: boolean | undefined;
   gateAllowed: boolean;
 }): boolean {
-  return (callerEnabled ?? true) === true && gateAllowed;
+  return (callerEnabled ?? true) && gateAllowed;
 }
+
+/** The `refetch` of a read that must not run (stable, like TanStack's own). */
+const NO_REFETCH = (): Promise<unknown> => Promise.resolve();
+
+/** The options a gate-fused read takes besides its input. */
+export type GatedReadOptions<TOutput> = Omit<
+  UseQueryOptions<TOutput, Error>,
+  "queryKey" | "queryFn" | "enabled"
+> & {
+  /**
+   * `false` keeps the read off the wire. A boolean, never a function: the read
+   * fires only when this AND the access verdict allow it.
+   */
+  enabled?: boolean;
+};
 
 /**
  * Query procedure hook interface. There is deliberately NO plain `useQuery`:
@@ -157,7 +169,7 @@ export interface QueryProcedure<TInput, TOutput> {
    */
   useGatedQuery: (
     input?: TInput,
-    options?: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn">,
+    options?: GatedReadOptions<TOutput>,
   ) => GatedRead<TOutput>;
   /**
    * ONLY for the access machinery itself (the `core.access` implementation
@@ -168,7 +180,7 @@ export interface QueryProcedure<TInput, TOutput> {
    */
   useAccessFactQuery: (
     input: TInput,
-    options: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn"> & {
+    options: GatedReadOptions<TOutput> & {
       /** Signed-in-only facts pass `isAuthenticated` here (and any own gate). */
       enabled: boolean;
     },
@@ -727,23 +739,20 @@ function useGatedRead<TOutput>({
 }: {
   procedure: ProcedureWithMeta;
   input: unknown;
-  options: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn"> | undefined;
+  options: GatedReadOptions<TOutput> | undefined;
   queryOptions: { queryKey: readonly unknown[]; queryFn: () => Promise<TOutput> };
 }): GatedRead<TOutput> {
   const accessApi = useApi(accessApiRef);
   const gate = accessApi.useProcedureAccess(procedure, input);
-  const query = useQuery({
-    ...queryOptions,
-    ...options,
-    // Never fire a call the caller isn't authorized for (a guaranteed 403).
-    // `allowed` is false while the verdict resolves, so this also waits.
-    enabled: gatedQueryEnabled({
-      callerEnabled: options?.enabled,
-      gateAllowed: gate.allowed,
-    }),
+  // Never fire a call the caller isn't authorized for (a guaranteed 403).
+  // `allowed` is false while the verdict resolves, so this also waits.
+  const fire = gatedQueryEnabled({
+    callerEnabled: options?.enabled,
+    gateAllowed: gate.allowed,
   });
+  const query = useQuery({ ...queryOptions, ...options, enabled: fire });
   const state = resolveReadState({
-    callerEnabled: (options?.enabled ?? true) === true,
+    callerEnabled: options?.enabled ?? true,
     allowed: gate.allowed,
     accessLoading: gate.loading,
     scope: readScopeOfProcedure({ procedure, viaGlobalRule: gate.viaGlobalRule }),
@@ -751,7 +760,9 @@ function useGatedRead<TOutput>({
   });
   return {
     ...state,
-    refetch: query.refetch,
+    // TanStack's `refetch` ignores `enabled`: without this a retry button on a
+    // refused or disabled read would send the request the gate held back.
+    refetch: fire ? query.refetch : NO_REFETCH,
     isFetching: query.isFetching,
     allowed: gate.allowed,
     accessLoading: gate.loading,
@@ -821,13 +832,15 @@ export function useGatedQueries<TOutput>({
   const scope = readScopeOfProcedure({ procedure: reads, viaGlobalRule: gate.viaGlobalRule });
   return results.map((query) => ({
     ...resolveReadState({
-      callerEnabled: (enabled ?? true) === true,
+      callerEnabled: enabled ?? true,
       allowed: gate.allowed,
       accessLoading: gate.loading,
       scope,
       query,
     }),
-    refetch: query.refetch,
+    // TanStack's `refetch` ignores `enabled`: without this a retry button on a
+    // refused or disabled read would send the request the gate held back.
+    refetch: fire ? query.refetch : NO_REFETCH,
     isFetching: query.isFetching,
     allowed: gate.allowed,
     accessLoading: gate.loading,
@@ -865,6 +878,7 @@ export function useGatedInfiniteQuery<TPage, TPageParam>({
 }): GatedRead<InfiniteData<TPage, TPageParam>> & InfiniteReadControls {
   const accessApi = useApi(accessApiRef);
   const gate = accessApi.useProcedureAccess(reads, gateInput);
+  const fire = gatedQueryEnabled({ callerEnabled: enabled, gateAllowed: gate.allowed });
   const query = useInfiniteQuery<
     TPage,
     Error,
@@ -878,21 +892,23 @@ export function useGatedInfiniteQuery<TPage, TPageParam>({
     queryFn: ({ pageParam }) => queryFn({ pageParam: pageParam as TPageParam }),
     initialPageParam,
     getNextPageParam,
-    enabled: gatedQueryEnabled({ callerEnabled: enabled, gateAllowed: gate.allowed }),
+    enabled: fire,
   });
   return {
     ...resolveReadState({
-      callerEnabled: (enabled ?? true) === true,
+      callerEnabled: enabled ?? true,
       allowed: gate.allowed,
       accessLoading: gate.loading,
       scope: readScopeOfProcedure({ procedure: reads, viaGlobalRule: gate.viaGlobalRule }),
       query,
     }),
-    refetch: query.refetch,
+    // TanStack's `refetch` ignores `enabled`: without this a retry button on a
+    // refused or disabled read would send the request the gate held back.
+    refetch: fire ? query.refetch : NO_REFETCH,
     isFetching: query.isFetching,
     allowed: gate.allowed,
     accessLoading: gate.loading,
-    fetchNextPage: query.fetchNextPage,
+    fetchNextPage: fire ? query.fetchNextPage : NO_REFETCH,
     hasNextPage: query.hasNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
   };

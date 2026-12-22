@@ -230,7 +230,7 @@ export default createBackendPlugin({
               subtitle: "Manage Git providers and sync status",
               iconName: "GitBranch",
               route: resolveRoute(gitopsRoutes.routes.home),
-              requiredAccessRules: [gitopsAccess.provider.read],
+              gate: { anyRule: [gitopsAccess.provider.read] },
             },
             {
               id: "kinds",
@@ -238,7 +238,7 @@ export default createBackendPlugin({
               subtitle: "Browse entity kind definitions and schemas",
               iconName: "Blocks",
               route: resolveRoute(gitopsRoutes.routes.kinds),
-              requiredAccessRules: [gitopsAccess.kinds.read],
+              gate: { anyRule: [gitopsAccess.kinds.read] },
             },
           ],
         });

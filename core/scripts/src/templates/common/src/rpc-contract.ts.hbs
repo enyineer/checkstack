@@ -70,8 +70,8 @@ export const {{pluginNameCamel}}Contract = {
   // {{pluginNameCamel}}Contract.createItem }`), so the gate derives the team
   // capability from the mode and cannot drift:
   //   createItem: instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" }
-  //   updateItem/deleteItem: instanceAccess: { by: "id", param: "id" }
-  //   getItem: instanceAccess: { by: "id", param: "id" }
+  //   updateItem/deleteItem: instanceAccess: { by: "id", idParam: "id" }
+  //   getItem: instanceAccess: { by: "id", idParam: "id" }
   //   ("for a parent" instead: instanceAccess: { by: "parent",
   //     type: catalogResourceTypes.system, action: "manage", idParam: "systemId" })
   // Then filter the frontend pickers to manageable items. See

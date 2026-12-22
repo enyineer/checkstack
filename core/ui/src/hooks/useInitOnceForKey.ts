@@ -63,18 +63,28 @@ export function shouldInitForKey({
  * must therefore be pure aside from calling this component's state setters.
  *
  * @example
- *   useInitOnceForKey(existingConfig, existingConfig?.id, (config) => {
+ *   useInitOnceForKey({
+    value: existingConfig,
+    key: existingConfig?.id,
+    onInit: (config) => {
  *     setFormState({
  *       name: config.name,
  *       collectors: config.collectors ?? [],
  *     });
- *   });
+ *   },
+  });
  */
-export function useInitOnceForKey<T>(
-  value: T | undefined | null,
-  key: string | number | null | undefined,
-  onInit: (value: T) => void,
-): void {
+export function useInitOnceForKey<T>({
+  value,
+  key,
+  onInit,
+}: {
+  /** The loaded record; nothing happens while it is missing. */
+  value: T | undefined | null;
+  /** Identity of the record: `onInit` runs again only when it changes. */
+  key: string | number | null | undefined;
+  onInit: (value: T) => void;
+}): void {
   const [initialisedKey, setInitialisedKey] =
     useState<string | number | null | undefined>();
 

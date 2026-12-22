@@ -11,7 +11,11 @@ import {
   personaFromCookieHeader,
 } from "./dev-personas";
 import { defineAccessRule } from "./access-utils";
-import { evaluateGate } from "./gate";
+import {
+  evaluateGate,
+  NO_TEAM_GRANTS,
+  teamGrantTypes,
+} from "./gate";
 
 describe("devPersonaSchema", () => {
   it("accepts the four personas and nothing else", () => {
@@ -148,14 +152,16 @@ describe("devPersonaPrincipal", () => {
       "widgets.widget.read",
     ]);
     expect(viewer.isInAnyTeam).toBe(false);
-    expect(viewer.manageableTypes.size).toBe(0);
+    expect(viewer.teamGrants).toEqual(NO_TEAM_GRANTS);
   });
 
   it("the editor is a (non-managing) team member holding the creator grants", () => {
     const editor = principal("editor");
     expect(editor.isInAnyTeam).toBe(true);
     expect(editor.managesAnyTeam).toBe(false);
-    expect([...editor.manageableTypes]).toEqual(["widgets.widget"]);
+    expect(editor.teamGrants).toEqual(
+      teamGrantTypes({ create: ["widgets.widget"] }),
+    );
     expect(editor.accessRules).toEqual(principal("viewer").accessRules);
   });
 

@@ -1,3 +1,4 @@
+import { permissiveRegistries } from "./automation-writes.test-fakes";
 /**
  * Integration test for the automation run handlers' anti-spoof scoping against
  * a REAL Postgres. `getRun`, `cancelRun`, and `getRunScopeForReplay` are
@@ -140,7 +141,7 @@ describe.skipIf(!isIntegrationEnabled())(
         automationStore: unusedStore,
         writes: createAutomationWrites({
           automationStore: unusedStore,
-          actionRegistry,
+          registries: permissiveRegistries({ actionRegistry }),
           authClient,
           emitHook: async () => {},
         }),

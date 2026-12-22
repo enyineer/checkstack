@@ -1,3 +1,4 @@
+import { correlationHeaders } from "./correlation-context";
 /**
  * USER-SCOPED cross-plugin RPC: build an `RpcClient` that re-enters the live
  * router AS the calling user - forwarding ONLY their session cookie and/or
@@ -50,7 +51,7 @@ export function createVersionedRpcClient({
         const link = new RPCLink({
           url: `${baseUrl}${buildVersionedApiPath({ prefix: "/api", pluginId: def.pluginId, version })}`,
           ...(fetch ? { fetch } : {}),
-          ...(headers ? { headers } : {}),
+          headers: () => ({ ...headers, ...correlationHeaders() }),
         });
         cache.set(key, createORPCClient(link));
       }

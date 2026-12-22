@@ -24,6 +24,9 @@
     },
     {
       "path": "../pluginmanager-common"
+    },
+    {
+      "path": "../test-utils-backend"
     }
   ]
 }

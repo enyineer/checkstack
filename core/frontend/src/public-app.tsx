@@ -1,3 +1,4 @@
+import { NO_TEAM_GRANTS } from "@checkstack/common";
 import { useMemo } from "react";
 import { MemoryRouter, Routes, Route, useParams } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -112,7 +113,7 @@ function PublicRoot() {
               accessRules: [],
               isInAnyTeam: false,
               managesAnyTeam: false,
-              manageableTypes: new Set<string>(),
+              teamGrants: NO_TEAM_GRANTS,
             },
           }),
           useResourceAccess: () => ({

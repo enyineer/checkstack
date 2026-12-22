@@ -47,7 +47,7 @@ type CreateMetricStream = z.infer<typeof CreateMetricStreamSchema>;
 
 ### CreateMetricStreamSchema
 ```ts
-const CreateMetricStreamSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; softDatapointsPerMinute: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; maxDatapointsPerRequest: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; }, z.core.$strip>>; }, z.core.$strip>
+const CreateMetricStreamSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMinute: z.ZodDefault<z.ZodNumber>; maxDatapointsPerRequest: z.ZodDefault<z.ZodNumber>; }>>; }, z.core.$strip>
 ```
 
 ### DEFAULT_METRIC_STREAM_CONFIG
@@ -437,7 +437,7 @@ type MetricStreamConfig = z.infer<typeof MetricStreamConfigSchema>;
 
 ### MetricStreamConfigInputSchema
 ```ts
-const MetricStreamConfigInputSchema: z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; softDatapointsPerMinute: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; maxDatapointsPerRequest: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; }, z.core.$strip>
+const MetricStreamConfigInputSchema: PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMinute: z.ZodDefault<z.ZodNumber>; maxDatapointsPerRequest: z.ZodDefault<z.ZodNumber>; }>
 ```
 
 ### MetricStreamConfigSchema
@@ -507,7 +507,7 @@ const MetricWindowResultSchema: z.ZodObject<{ lastValue: z.ZodNumber; avgValue: 
 
 ### MetricstreamApi
 ```ts
-const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional ...[len=15740 sha1=9c44b6d2ea72]
+const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=15600 sha1=63a90f1e917b]
 ```
 
 ### MetricstreamForwardBatch
@@ -692,7 +692,7 @@ type UpdateMetricStream = z.infer<typeof UpdateMetricStreamSchema>;
 
 ### UpdateMetricStreamSchema
 ```ts
-const UpdateMetricStreamSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; softDatapointsPerMinute: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; maxDatapointsPerRequest: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; }, z.core.$strip>>; }, z.core.$strip>
+const UpdateMetricStreamSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMinute: z.ZodDefault<z.ZodNumber>; maxDatapointsPerRequest: z.ZodDefault<z.ZodNumber>; }>>; }, z.core.$strip>
 ```
 
 ### WireDatapoint
@@ -852,7 +852,7 @@ const metricstreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### metricstreamContract
 ```ts
-const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefaul ...[len=15727 sha1=dc815852d656]
+const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMin ...[len=15587 sha1=533cb5570fe4]
 ```
 
 ### metricstreamProblemCollapseKey

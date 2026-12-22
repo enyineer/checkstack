@@ -110,11 +110,6 @@ type BackendPluginRegistry = { registerInit: <D extends Deps, S extends Record<s
 type BroadcastSignalFn = <T>(args: { signal: Signal<T>; payload: T; }) => Promise<void>;
 ```
 
-### CORRELATION_ID_HEADER
-```ts
-const CORRELATION_ID_HEADER: "x-correlation-id"
-```
-
 ### CacheBackendExtensionPoint
 ```ts
 interface CacheBackendExtensionPoint { register(plugin: CachePlugin<unknown>): void; }
@@ -1777,6 +1772,11 @@ interface WsConnectionHandlers { onMessage: (message: string) => void | Promise<
 ### buildVerificationMessage
 ```ts
 function buildVerificationMessage({ requester, action, code, ttlMs, }: { requester: { name: string; email?: string; }; action: string; code: string; ttlMs: number; }): string
+```
+
+### correlationHeaders
+```ts
+function correlationHeaders(): Record<string, string>
 ```
 
 ### createAdvisoryLockService

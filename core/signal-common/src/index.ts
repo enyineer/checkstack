@@ -258,25 +258,24 @@ export interface SignalService {
   }): Promise<void>;
 
   /**
-   * Emit a signal only to users from the provided list who have the required access.
-   * Uses S2S RPC to filter users via AuthApi before sending.
+   * Emit a signal only to the users of a list who have the required access.
    *
-   * - `signal`: the signal to emit
-   * - `userIds`: list of user IDs to potentially send to
-   * - `payload`: signal payload
-   * - `pluginMetadata`: the plugin metadata (for constructing fully-qualified access rule ID)
-   * - `accessRule`: access rule object with native ID (will be prefixed with pluginId)
+   * - `accessRule`: the rule that guards what the payload says.
+   * - `resourceId`: the object the payload is about. ALWAYS pass it when there is
+   *   one: the check is then the one the API makes for that object, so a person
+   *   who reads it through a team gets the signal, and a private object is not
+   *   announced to people who only hold the rule globally. Without it only the
+   *   rule held through a role counts, because a team role says nothing about
+   *   data that belongs to no object.
    *
    * @example
    * ```typescript
-   * import { pluginMetadata, healthCheckAccess } from "@checkstack/healthcheck-common";
-   *
    * await signalService.sendToAuthorizedUsers({
-   *   signal: HEALTH_STATE_CHANGED,
-   *   userIds: subscriberUserIds,
-   *   payload: { systemId, newState: "degraded" },
-   *   pluginMetadata,
-   *   accessRule: healthCheckAccess.status,
+   *   signal: WIDGET_CHANGED,
+   *   userIds: watcherIds,
+   *   payload: { widgetId },
+   *   accessRule: widgetAccess.widget.read,
+   *   resourceId: widgetId,
    * });
    * ```
    */
@@ -284,8 +283,8 @@ export interface SignalService {
     signal: Signal<T>;
     userIds: string[];
     payload: T;
-    pluginMetadata: PluginMetadata;
     accessRule: AccessRule;
+    resourceId?: string;
   }): Promise<void>;
 }
 

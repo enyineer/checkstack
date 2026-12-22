@@ -739,10 +739,10 @@ export const StatusPageBuilderPage: React.FC = () => {
     title,
     slug,
     visibility,
+    // `mode` has no control here, so it is left out: the stored one stays.
     theme: {
-      mode: "auto" as const,
-      ...(brandColor ? { brandColorHsl: brandColor } : {}),
-      ...(logoUrl ? { logoUrl } : {}),
+      brandColorHsl: brandColor || null,
+      logoUrl: logoUrl || null,
     },
     draftLayout: blocks.map((block) => ({
       ...block,

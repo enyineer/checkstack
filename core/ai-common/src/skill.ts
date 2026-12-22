@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { Text } from "@checkstack/common";
-import { ResourceIdSchema } from "@checkstack/common";
+import {
+  ResourceIdSchema,
+  partialUpdate,
+} from "@checkstack/common";
 
 /**
  * AI "skills" - reusable prompt templates that help operators write good
@@ -138,7 +141,7 @@ export const CreateSkillInputSchema = AiSkillSchema.pick({
 export type CreateSkillInput = z.infer<typeof CreateSkillInputSchema>;
 
 /** RPC input to update an existing user skill. Only the author may apply it. */
-export const UpdateSkillInputSchema = CreateSkillInputSchema.partial().extend({
+export const UpdateSkillInputSchema = partialUpdate(CreateSkillInputSchema).extend({
   id: ResourceIdSchema.describe("Id of the skill to update."),
 });
 export type UpdateSkillInput = z.infer<typeof UpdateSkillInputSchema>;

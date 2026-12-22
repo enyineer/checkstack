@@ -64,14 +64,16 @@ useTabCount?: (args: SignalsTabCountArgs) => SignalsTabCount | undefined;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SignalsExplorerTabSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SignalsExplorerTabSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: SignalsExplorerTabContext
-  metadata: { /* SignalsExplorerTabMetadata */ },
+  metadata: { /* SignalsExplorerTabMetadata: fill in kind: ..., label: ..., order: ..., supportedFilters: ..., gate: ... */ },
 });
 ```
 
@@ -111,12 +113,14 @@ description: Text;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { StreamSystemLinksSlot } from "@checkstack/telemetry-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(StreamSystemLinksSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(StreamSystemLinksSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: StreamSystemLinksSlotContext
 });
 ```

@@ -32,7 +32,7 @@
  *  - `useSeedFormOnOpen(open, () => { ...setters... })` - a DIALOG that seeds
  *    its form fields from a prop object when it opens. Fires once per
  *    closed->open transition; ignores prop-reference churn while open.
- *  - `useInitOnceForKey(value, value?.id, (v) => ...)` - a PAGE/TAB that seeds
+ *  - `useInitOnceForKey({ value, key: value?.id, onInit: (v) => ... })` - a PAGE/TAB that seeds
  *    editable state from a keyed react-query result. Seeds once per key,
  *    ignores same-key background refetches, re-seeds when the key changes. Also
  *    set `gcTime: 0` on that loader query (project convention) so a warm cache
@@ -149,7 +149,7 @@ export const noStateSeedInEffect = {
     },
     messages: {
       seedInEffect:
-        'This effect re-seeds local state from "{{dep}}" on every change of that dependency - including background query refetches - which resets the form while the user is editing. Seed once instead: useSeedFormOnOpen(open, () => ...) for prop-seeded dialogs, useInitOnceForKey(value, value?.id, ...) for keyed query results, or a render-phase open-guard. See core/ui/src/hooks/useSeedFormOnOpen.ts.',
+        'This effect re-seeds local state from "{{dep}}" on every change of that dependency - including background query refetches - which resets the form while the user is editing. Seed once instead: useSeedFormOnOpen(open, () => ...) for prop-seeded dialogs, useInitOnceForKey({ value, key: value?.id, onInit }) for keyed query results, or a render-phase open-guard. See core/ui/src/hooks/useSeedFormOnOpen.ts.',
     },
     schema: [],
   },

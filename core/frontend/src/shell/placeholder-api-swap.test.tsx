@@ -5,7 +5,11 @@ import { act, cleanup, render } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMockRpcApi } from "@checkstack/test-utils-frontend";
-import { IaNodes, type GatePrincipal } from "@checkstack/common";
+import {
+  IaNodes,
+  type GatePrincipal,
+  NO_TEAM_GRANTS,
+} from "@checkstack/common";
 import {
   ApiProvider,
   ApiRegistryBuilder,
@@ -28,7 +32,7 @@ const principal: GatePrincipal = {
   accessRules: ["*"],
   isInAnyTeam: true,
   managesAnyTeam: true,
-  manageableTypes: new Set<string>(),
+  teamGrants: NO_TEAM_GRANTS,
 };
 
 /** The shell's hook-free placeholder (registered before the auth plugin). */

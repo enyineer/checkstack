@@ -64,6 +64,7 @@ export {
 
 // RPC client minting and the process-wide error sink.
 export { createVersionedRpcClient } from "./user-rpc-client";
+export { correlationHeaders } from "./correlation-context";
 export {
   onUnhandledError,
   notifyUnhandledError,

@@ -4,7 +4,7 @@ import { endpointAvailability, type CallerAccess, type EndpointGate } from "./av
 const empty = new Set<string>();
 const caller = (over: Partial<CallerAccess> = {}): CallerAccess => ({
   grantedRules: [],
-  manageableTypes: empty,
+  creatableTypes: empty,
   accessibleTypes: { read: empty, operate: empty, manage: empty },
   ...over,
 });
@@ -54,14 +54,20 @@ describe("endpointAvailability: per-object (idParam)", () => {
 
 describe("endpointAvailability: create", () => {
   it("creator grant (type-wide) is available", () => {
-    expect(verdict(create, caller({ manageableTypes: types("catalog.system") }))).toMatchObject({
+    expect(verdict(create, caller({ creatableTypes: types("catalog.system") }))).toMatchObject({
       available: true,
       via: "creator-grant",
     });
   });
+  it("a role on one object does not allow creating another", () => {
+    const editor = caller({
+      accessibleTypes: { read: types("catalog.system"), operate: types("catalog.system"), manage: types("catalog.system") },
+    });
+    expect(verdict(create, editor).available).toBe(false);
+  });
   it("a sibling creator grant counts", () => {
     const gate: EndpointGate = { ...create, objectType: "catalog.group", alsoAcceptCreatorOf: ["catalog.system"] };
-    expect(verdict(gate, caller({ manageableTypes: types("catalog.system") })).via).toBe("creator-grant");
+    expect(verdict(gate, caller({ creatableTypes: types("catalog.system") })).via).toBe("creator-grant");
   });
   it("a parent-gated create is unlocked by a team role on the parent", () => {
     const gate: EndpointGate = {
@@ -90,7 +96,7 @@ describe("endpointAvailability: other modes", () => {
   });
   it("typeScoped accepts any team grant or creator grant of the type", () => {
     const gate: EndpointGate = { kind: "typeScoped", ruleId: "healthcheck.healthcheck.manage", objectType: "healthcheck.healthcheck", action: "manage" };
-    expect(verdict(gate, caller({ manageableTypes: types("healthcheck.healthcheck") })).available).toBe(true);
+    expect(verdict(gate, caller({ creatableTypes: types("healthcheck.healthcheck") })).available).toBe(true);
     expect(verdict(gate, caller()).available).toBe(false);
   });
   it("parentScope needs the own role and the parent role", () => {

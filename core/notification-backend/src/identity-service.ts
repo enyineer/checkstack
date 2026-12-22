@@ -16,6 +16,7 @@ import type {
   ChannelIdentityAdmin,
   ConfirmIdentityCodeResult,
   IdentityDiscovery,
+  IdentityDiscoveryUpdate,
   MyChannelIdentity,
   StartIdentityCodeResult,
 } from "@checkstack/notification-common";
@@ -1045,10 +1046,21 @@ export function createIdentityService(deps: IdentityServiceDeps) {
     discovery,
   }: {
     strategyId: string;
-    discovery: IdentityDiscovery;
+    discovery: IdentityDiscoveryUpdate;
   }): Promise<void> => {
     const strategy = requirePersonal(strategyId);
-    const next = validateDiscovery({ strategy, discovery });
+    let next = validateDiscovery({
+      strategy,
+      discovery: { ...discovery, vouch: discovery.vouch ?? false },
+    });
+    if (discovery.vouch === undefined) {
+      const { discovery: stored } = await settings.get(strategyId);
+      const sameRule =
+        stored.mode === next.mode &&
+        stored.providerId === next.providerId &&
+        stored.directoryField === next.directoryField;
+      next = { ...next, vouch: sameRule && stored.vouch };
+    }
     await settings.update(strategyId, (s) => ({ ...s, discovery: next }));
     if (next.mode === "off") {
       const removed = await store.removeSuggestions({ strategyId });

@@ -190,7 +190,7 @@ const contracts = {
     docs: { summary: "Update a widget" },
     operationType: "mutation",
     access: [widgetResource.rules.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: z.string() }))
     .output(z.object({ ok: z.boolean() })),

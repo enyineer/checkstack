@@ -1,4 +1,9 @@
-import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
+import {
+  createClientDefinition,
+  proc,
+  ResourceIdSchema,
+  partialUpdate,
+} from "@checkstack/common";
 import { z } from "zod";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
@@ -328,7 +333,7 @@ export const anomalyContract = {
       title: "Update anomaly config",
       effect: "mutate",
       description:
-        "Replace the anomaly detection settings of a health check configuration. Read the current settings with {{tool:anomaly.getAnomalyConfig}} first and send the complete object back.",
+        "Change the anomaly detection settings of a health check configuration. An omitted field keeps its value; fieldOverrides replaces every override, so read the current ones with {{tool:anomaly.getAnomalyConfig}} first.",
     },
     userType: "authenticated",
     access: [anomalyAccess.feed.manage],
@@ -340,7 +345,7 @@ export const anomalyContract = {
     .route({ method: "PATCH" })
     .input(z.object({
       configurationId: ResourceIdSchema,
-      config: AnomalySettingsSchema,
+      config: partialUpdate(AnomalySettingsSchema),
     }))
     .output(VersionedAnomalySettingsSchema),
 

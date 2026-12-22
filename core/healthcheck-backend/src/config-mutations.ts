@@ -705,7 +705,7 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       };
       const before = onlyWhenChanged ? await readSnapshot() : undefined;
       let unchanged = false;
-      await service.associateSystem(assignment, {
+      const { enabled } = await service.associateSystem(assignment, {
         inTransaction: async ({ tx }) => {
           // The re-read runs on the write's own transaction, so it sees the
           // row this call just wrote.
@@ -735,7 +735,7 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       await afterAssignmentWrite({
         systemId,
         configurationId,
-        enabled: assignment.enabled ?? true,
+        enabled,
         action: "updated",
         queueManager,
       });

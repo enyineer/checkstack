@@ -452,8 +452,12 @@ export function AssistantConversation({
   // When the integration changes, default the model to its defaultModel. Keyed
   // on connectionId so a background refetch of `integrations` does not clobber
   // a model the user has since picked manually.
-  useInitOnceForKey(selectedIntegration, connectionId, (integration) => {
+  useInitOnceForKey({
+    value: selectedIntegration,
+    key: connectionId,
+    onInit: (integration) => {
     setModel(integration.defaultModel);
+  },
   });
 
   const { isLowPower } = usePerformance();
@@ -542,10 +546,10 @@ export function AssistantConversation({
   // conversation id: a naive `useEffect([data])` would re-seed on every
   // background refetch and wipe the just-streamed turn's confirm cards and
   // tool-step parts (those live only in client state).
-  useInitOnceForKey(
-    loadedConversation,
-    loadedConversation?.conversation.id,
-    (result) => {
+  useInitOnceForKey({
+    value: loadedConversation,
+    key: loadedConversation?.conversation.id,
+    onInit: (result) => {
       setConversationId(result.conversation.id);
       if (result.conversation.model) setModel(result.conversation.model);
       if (result.conversation.integrationId)
@@ -575,7 +579,7 @@ export function AssistantConversation({
           }),
       );
     },
-  );
+  });
 
   // The chat turn streams via a raw fetch (not an oRPC mutation), so it does
   // not auto-invalidate this plugin's queries. After a turn the backend may

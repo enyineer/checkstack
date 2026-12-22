@@ -142,7 +142,7 @@ Some channels reach you at your own address in another system, for example your 
 External delivery is per-attempt. Each `send()` call writes a row to a delivery attempt log with success/failure status, duration, and an error message if the send failed. Admins can audit failures from the UI to spot a misconfigured webhook or a dead channel.
 
 > [!TIP]
-> External strategies do not retry on failure today. A failure is a final, surfaced outcome. If a Slack channel disappears or an SMTP server is unreachable, the attempt logs the failure and moves on. Admins should periodically check the delivery log for repeat failures.
+> When a channel is briefly unavailable or asks to slow down, the message is sent again after 15 seconds, one minute and five minutes. Each try is a row in the log. A failure that another try cannot fix (a wrong token, a deleted channel) is not repeated, so check the log for channels that keep failing.
 
 ## Quiet hours, digests and chat buttons
 

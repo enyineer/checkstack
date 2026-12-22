@@ -308,6 +308,29 @@ describe("CacheManagerImpl: the default backend is declared, not named", () => {
     expect(restarted.getActiveState()).toEqual({ status: "active", pluginId: "redis" });
   });
 
+  it("stays on the old backend when the switch cannot be saved", async () => {
+    const registry = new CachePluginRegistryImpl();
+    const instances: ObservableProvider[] = [];
+    registry.register({
+      plugin: observablePlugin({ id: "memory", isDefault: true, instances }),
+      owner: { pluginId: "cache-memory" },
+    });
+    registry.register({
+      plugin: observablePlugin({ id: "redis", capabilities: distributedCapabilities, instances }),
+      owner: { pluginId: "cache-redis" },
+    });
+    const config = new StubConfigService();
+    const manager = new CacheManagerImpl(registry, config, createMockLogger() as unknown as Logger);
+    await manager.loadConfiguration();
+    config.set = () => Promise.reject(new Error("database is down"));
+    await expect(
+      manager.setActiveBackend({ pluginId: "redis", config: {} }),
+    ).rejects.toThrow("database is down");
+    expect(manager.getActivePlugin()).toBe("memory");
+    await manager.getProvider().set({ key: "k", value: 1 });
+    expect(instances[0]?.store.get("k")).toBe(1);
+  });
+
   it("a second isDefault backend throws naming both plugins", () => {
     const registry = new CachePluginRegistryImpl();
     registry.register({

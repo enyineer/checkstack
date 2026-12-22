@@ -1,3 +1,4 @@
+import { withCorrelationId } from "./correlation-context";
 import {
   implement,
   os as baseOs,
@@ -21,6 +22,8 @@ import {
   type TeamAccessAction,
   ProcedureMetadata,
   qualifyResourceType,
+  acceptCorrelationId,
+  CORRELATION_ID_HEADER,
 } from "@checkstack/common";
 import { SafeDatabase } from "./plugin-system";
 import {
@@ -503,7 +506,7 @@ export const autoAuthMiddleware = os.middleware(
     // Pre-check: Single resource access rules
     // For these, user MUST have either global access OR team grant
     for (const rule of singleResourceRules) {
-      const resourceId = getNestedValue(input, rule.cfg.param);
+      const resourceId = getNestedValue(input, rule.cfg.idParam);
 
       // Resolve the caller's global-rule verdict once (anonymous callers use
       // the anonymous role's rules; everyone else uses their own granted set).
@@ -528,7 +531,7 @@ export const autoAuthMiddleware = os.middleware(
       if (!resourceId) {
         if (hasGlobalAccess) continue;
         throw new ORPCError("FORBIDDEN", {
-          message: `Access denied: missing resource identifier '${rule.cfg.param}' for ${rule.resource}`,
+          message: `Access denied: missing resource identifier '${rule.cfg.idParam}' for ${rule.resource}`,
         });
       }
 
@@ -1216,12 +1219,6 @@ export const autoAuthMiddleware = os.middleware(
 // CORRELATION ID MIDDLEWARE
 // =============================================================================
 
-/**
- * Name of the inbound and outbound HTTP header that carries the correlation
- * ID. Exported so dev tools, integration tests, and front-end fetch wrappers
- * can refer to the canonical value rather than hard-coding the string.
- */
-export const CORRELATION_ID_HEADER = "x-correlation-id";
 
 /**
  * Per-request observability middleware.
@@ -1254,9 +1251,10 @@ export const CORRELATION_ID_HEADER = "x-correlation-id";
  */
 export const correlationMiddleware = os.middleware(
   async ({ next, context }) => {
-    const incoming = context.requestHeaders?.get(CORRELATION_ID_HEADER);
     const correlationId =
-      incoming && incoming.length > 0 ? incoming : crypto.randomUUID();
+      acceptCorrelationId({
+        value: context.requestHeaders?.get(CORRELATION_ID_HEADER),
+      }) ?? crypto.randomUUID();
 
     context.responseHeaders?.set(CORRELATION_ID_HEADER, correlationId);
 
@@ -1282,10 +1280,12 @@ export const correlationMiddleware = os.middleware(
     // would widen TypeScript's inferred chain type and surface
     // TS2883 "inferred type cannot be named" errors in downstream
     // packages whose routers compose this middleware.
-    return next({
-      context: {
-        logger: boundLogger,
-      },
+    //
+    // Calls the handler makes to other plugins carry the same id
+    // (`correlationHeaders` in the RPC client).
+    return withCorrelationId({
+      correlationId,
+      run: () => next({ context: { logger: boundLogger } }),
     });
   },
 );

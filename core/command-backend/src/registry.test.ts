@@ -2,7 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import type { SearchContext } from "@checkstack/command-backend-api";
 import { COMMAND_CATEGORY } from "@checkstack/command-common";
-import type { AccessRule, PluginMetadata } from "@checkstack/common";
+import type { AccessRule,
+  Gate, PluginMetadata } from "@checkstack/common";
 import { createCommandRegistry } from "./registry";
 
 function plugin(pluginId: string): PluginMetadata {
@@ -20,11 +21,11 @@ const context: SearchContext = {
 
 function entityProvider({
   resultId,
-  rules,
+  gate,
   aliasNamespaces,
 }: {
   resultId: string;
-  rules?: AccessRule[];
+  gate?: Gate;
   aliasNamespaces?: string[];
 }) {
   return {
@@ -38,7 +39,7 @@ function entityProvider({
         title: "T",
         category: "Things",
         route: "/t",
-        requiredAccessRules: rules,
+        gate,
       },
     ],
   };
@@ -137,7 +138,7 @@ describe("command registry", () => {
       contribution: { providers: [entityProvider({ resultId: "res-a.abc" })] },
     });
     const ok = await searchOne({ registry, id: "res-a.things" });
-    expect(ok[0]?.id).toBe("res-a.abc");
+    expect(ok[0]?.result.id).toBe("res-a.abc");
     await expect(searchOne({ registry, id: "res-b.things" })).rejects.toThrow(
       /namespace of plugin 'res-a'/,
     );
@@ -157,34 +158,41 @@ describe("command registry", () => {
       },
     });
     const results = await searchOne({ registry, id: "res-c.things" });
-    expect(results[0]?.id).toBe("legacy.abc");
+    expect(results[0]?.result.id).toBe("legacy.abc");
   });
 
-  it("serves another plugin's access rule unchanged (no prefix mangling)", async () => {
+  it("carries the gate next to the wire result, never inside it", async () => {
     const registry = createCommandRegistry();
+    const gate = { anyRule: [foreignRule] };
     registry.register({
       plugin: plugin("third"),
       contribution: {
-        providers: [entityProvider({ resultId: "1", rules: [foreignRule] })],
-        commands: [
-          {
-            id: "open",
-            title: "Open",
-            route: "/o",
-            requiredAccessRules: [foreignRule],
-          },
-        ],
+        providers: [entityProvider({ resultId: "1", gate })],
+        commands: [{ id: "open", title: "Open", route: "/o", gate }],
       },
     });
     const [entity] = await searchOne({ registry, id: "third.things" });
-    expect(entity?.requiredAccessRules).toEqual(["catalog.system.read"]);
+    expect(entity?.gate).toBe(gate);
     const [command] = await searchOne({ registry, id: "third.commands" });
-    expect(command?.requiredAccessRules).toEqual(["catalog.system.read"]);
-    expect(command?.category).toBe(
+    expect(command?.gate).toBe(gate);
+    expect(command?.result).not.toHaveProperty("gate");
+    expect(command?.result.category).toBe(
       typeof COMMAND_CATEGORY === "string"
         ? COMMAND_CATEGORY
         : COMMAND_CATEGORY.default,
     );
+  });
+
+  it("rejects an empty gate, which would hide the command from everybody", () => {
+    const registry = createCommandRegistry();
+    expect(() =>
+      registry.register({
+        plugin: plugin("empty"),
+        contribution: {
+          commands: [{ id: "open", title: "Open", route: "/o", gate: { any: [] } }],
+        },
+      }),
+    ).toThrow(/empty { any } gate/);
   });
 
   it("resolves Text titles to wire strings", async () => {
@@ -196,7 +204,7 @@ describe("command registry", () => {
       },
     });
     const [command] = await searchOne({ registry, id: "text.commands" });
-    expect(command?.title).toBe("X");
-    expect(command?.subtitle).toBe("sub");
+    expect(command?.result.title).toBe("X");
+    expect(command?.result.subtitle).toBe("sub");
   });
 });

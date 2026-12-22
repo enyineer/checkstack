@@ -352,7 +352,8 @@
                     ]
                   }
                 },
-                "type": "object"
+                "type": "object",
+                "x-replaced-whole": true
               },
               "collectors": {
                 "items": {
@@ -1526,7 +1527,8 @@
                 ]
               }
             },
-            "type": "object"
+            "type": "object",
+            "x-replaced-whole": true
           },
           "collectors": {
             "items": {
@@ -9804,7 +9806,8 @@
                     ]
                   }
                 },
-                "type": "object"
+                "type": "object",
+                "x-replaced-whole": true
               },
               "collectors": {
                 "items": {
@@ -10856,7 +10859,8 @@
                 ]
               }
             },
-            "type": "object"
+            "type": "object",
+            "x-replaced-whole": true
           },
           "collectors": {
             "items": {

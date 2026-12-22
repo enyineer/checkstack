@@ -285,6 +285,11 @@ type GatedQueryResult<TOutput> = GatedRead<TOutput>;
 type GatedRead<TData> = ReadControls & ReadState<TData>;
 ```
 
+### GatedReadOptions
+```ts
+type GatedReadOptions<TOutput> = Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn" | "enabled"> & { enabled?: boolean; };
+```
+
 ### GlobalScope
 ```ts
 interface GlobalScope { environmentId: string | undefined; defaultEnvironmentId: string | undefined; timeRange: TimeRange; resolved: { start: Date; end: Date; }; refreshSeconds: number; now: Date; paused: { at: Date; } | undefined; explicit: { environment: boolean; timeRange: boolean; refresh: boolean; }; setEnvironment: (params: { environmentId: string | undefined; }) => void; setTimeRange: (params: { range: TimeRange; }) => void; setRefresh: (params: { seconds: number; }) => void; pause: () => void; resume: () => void; refresh: () => void; }
@@ -667,7 +672,7 @@ const QueryClientProvider: ({ client, children }: QueryClientProviderProps) => R
 
 ### QueryProcedure
 ```ts
-interface QueryProcedure<TInput, TOutput> { useGatedQuery: (input?: TInput, options?: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn">) => GatedRead<TOutput>; useAccessFactQuery: (input: TInput, options: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn"> & { enabled: boolean; }) => UseQueryResult<TOutput, Error>; procedure: ProcedureWithMeta; call: (input: TInput) => Promise<TOutput>; }
+interface QueryProcedure<TInput, TOutput> { useGatedQuery: (input?: TInput, options?: GatedReadOptions<TOutput>) => GatedRead<TOutput>; useAccessFactQuery: (input: TInput, options: GatedReadOptions<TOutput> & { enabled: boolean; }) => UseQueryResult<TOutput, Error>; procedure: ProcedureWithMeta; call: (input: TInput) => Promise<TOutput>; }
 ```
 
 ### QueryProcedureInput
@@ -1172,7 +1177,7 @@ function formatFailureToast({ action, error, }: { action: string; error: unknown
 
 ### gatedQueryEnabled
 ```ts
-function gatedQueryEnabled({ callerEnabled, gateAllowed, }: { callerEnabled: unknown; gateAllowed: boolean; }): boolean
+function gatedQueryEnabled({ callerEnabled, gateAllowed, }: { callerEnabled: boolean | undefined; gateAllowed: boolean; }): boolean
 ```
 
 ### getCachedRuntimeConfig

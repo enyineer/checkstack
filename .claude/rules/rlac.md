@@ -93,7 +93,7 @@ explicit "not team-scoped" marker. Resource types are the branded `ResourceType`
 (`fooResource.type`, `catalogResourceTypes.system`); a platform package that
 cannot import the owning `*-common` uses `foreignResourceType({ qualified })`.
 
-- `{ by: "id", param: "id" }` - authorize against the caller's grant on THIS
+- `{ by: "id", idParam: "id" }` - authorize against the caller's grant on THIS
   resource id.
 - `{ by: "listFilter" }` - a list/search over the rule's own type. The middleware
   resolves the caller's `ReadScope`; the handler MUST read it with

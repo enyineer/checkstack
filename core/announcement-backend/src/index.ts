@@ -81,7 +81,7 @@ export default createBackendPlugin({
               route:
                 resolveRoute(announcementRoutes.routes.manage) +
                 "?action=create",
-              requiredAccessRules: [announcementAccess.manage],
+              gate: { anyRule: [announcementAccess.manage] },
             },
             {
               id: "manage",
@@ -91,7 +91,7 @@ export default createBackendPlugin({
               // No shortcut: Shift+Cmd+A belongs to automations (a palette
               // chord opens exactly one command, see command-shortcuts.test.ts).
               route: resolveRoute(announcementRoutes.routes.manage),
-              requiredAccessRules: [announcementAccess.manage],
+              gate: { anyRule: [announcementAccess.manage] },
             },
           ],
         });

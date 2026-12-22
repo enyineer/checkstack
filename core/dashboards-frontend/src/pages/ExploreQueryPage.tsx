@@ -74,7 +74,10 @@ export function ExploreQueryPage(): React.ReactElement {
   const [draft, setDraft] = useState<{ panel: Panel } | undefined>();
   const dataSourceId = seed?.dataSourceId ?? [...dataSources.keys()][0];
   const dataSource = dataSourceId ? dataSources.get(dataSourceId) : undefined;
-  useInitOnceForKey(dataSource, seedKey, (registered) => {
+  useInitOnceForKey({
+    value: dataSource,
+    key: seedKey,
+    onInit: (registered) => {
     setDraft({
       panel: seedPanel({
         seed: seed ?? {
@@ -85,6 +88,7 @@ export function ExploreQueryPage(): React.ReactElement {
         visualizations: [...visualizations.values()].map((v) => v.metadata),
       }),
     });
+  },
   });
 
   // A fresh explorer opens on the first system, not on an empty prompt. A

@@ -1,4 +1,4 @@
-import { DIGEST_MAX_ITEMS, buildDigestPlainPayload, type ErasedNotificationSendContext, type NotificationDeliveryResult, type NotificationDigest, type NotificationDigestReason, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
+import { DIGEST_MAX_ITEMS, buildDigestPlainPayload, type ErasedNotificationSendContext, type NotificationDeliveryResult, type NotificationDigest, type NotificationDigestReason, type NotificationFailureKind, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { extractErrorMessage, resolveRoute, resolveText } from "@checkstack/common";
 import { type Logger, type RpcClient, type SafeDatabase } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
@@ -29,6 +29,11 @@ import { prepareAckParams } from "./ack-params";
 import { resolveStrategyUserConfig } from "./resolve-user-config";
 import type { StrategyService } from "./strategy-service";
 import { HeldNotificationPayloadSchema } from "./held-payload";
+import {
+  planRetry,
+  type DeliveryRetry,
+  type EnqueueDeliveryRetry,
+} from "./delivery-retry";
 
 /** The RECIPIENT-INDEPENDENT config of one strategy, resolved once per fan-out. */
 export interface PreparedStrategyConfig {
@@ -82,6 +87,8 @@ export interface ExternalDeliveryDeps {
   getBaseUrl: () => string | undefined;
   /** Personal channel addresses; without it identity channels reach nobody. */
   identityContacts?: IdentityContactResolver;
+  /** Queues another send of a retryable failure; without it a failure is final. */
+  enqueueRetry?: EnqueueDeliveryRetry;
   now?: () => Date;
 }
 
@@ -117,7 +124,13 @@ function digestReason({ items }: { items: HeldItem[] }): NotificationDigestReaso
 export type DigestDeliveryOutcome =
   | { outcome: "delivered" }
   | { outcome: "dropped"; reason: string }
-  | { outcome: "failed"; error: string };
+  | {
+      outcome: "failed";
+      error: string;
+      /** How the channel classified it; see `NotificationFailureKind`. */
+      failure?: NotificationFailureKind;
+      retryAfterMs?: number;
+    };
 
 /**
  * The external-channel delivery orchestration of `notifyFollowers`:
@@ -140,6 +153,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     getDispatchHookSink,
     getBaseUrl,
     identityContacts,
+    enqueueRetry,
   } = deps;
 
   /**
@@ -451,20 +465,18 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
           logger,
         };
 
-        const result = await dispatchWithAttempt({
-          database,
-          logger,
+        await sendAndSettle({
           strategy,
           sendContext,
-          notificationId,
-          hookSink: getDispatchHookSink(),
-        });
-        await rememberThreadRoot({
-          threadKey: fanOut.thread?.key,
-          strategyQualifiedId: strategy.qualifiedId,
-          userId,
-          result,
-          hadRoot: root !== undefined,
+          retry: {
+            kind: "user",
+            userId,
+            strategyQualifiedId: strategy.qualifiedId,
+            notificationId,
+            payload,
+            sent: 1,
+            ...(fanOut.thread ? { threadKey: fanOut.thread.key } : {}),
+          },
         });
       } catch (error) {
         // Log and continue: external delivery shouldn't block in-app.
@@ -474,6 +486,80 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
         );
       }
     }
+  };
+
+  /**
+   * One send of a person's delivery: record the outcome, remember the thread
+   * root, and queue the next send of a retryable failure.
+   */
+  const sendAndSettle = async ({
+    strategy,
+    sendContext,
+    retry,
+  }: {
+    strategy: RegisteredNotificationStrategy;
+    sendContext: ErasedNotificationSendContext;
+    /** This send, as a retry would repeat it. */
+    retry: Extract<DeliveryRetry, { kind: "user" }>;
+  }): Promise<void> => {
+    const result = await dispatchWithAttempt({
+      database,
+      logger,
+      strategy,
+      sendContext,
+      notificationId: retry.notificationId,
+      hookSink: getDispatchHookSink(),
+      ...(enqueueRetry ? { sent: retry.sent } : {}),
+    });
+    await rememberThreadRoot({
+      threadKey: retry.threadKey,
+      strategyQualifiedId: strategy.qualifiedId,
+      userId: retry.userId,
+      result,
+      hadRoot: sendContext.notification.thread?.root !== undefined,
+    });
+    const plan = planRetry({ result, sent: retry.sent });
+    if (!plan || !enqueueRetry) return;
+    await enqueueRetry({
+      data: { ...retry, sent: retry.sent + 1 },
+      delaySeconds: plan.delaySeconds,
+    });
+  };
+
+  /**
+   * Send a failed delivery again. The channel is resolved from scratch
+   * (settings and addresses may have changed), and a message a newer one of the
+   * same thread has overtaken is dropped: "down" must not arrive after
+   * "recovered".
+   */
+  const retryDelivery = async ({
+    data,
+  }: {
+    data: Extract<DeliveryRetry, { kind: "user" }>;
+  }): Promise<void> => {
+    const { userId, strategyQualifiedId, notificationId, threadKey } = data;
+    const resolved = await resolveRecipient({ userId, strategyQualifiedId });
+    if ("dropped" in resolved) {
+      logger.debug(
+        `[external-delivery] Not retrying ${strategyQualifiedId} for ${userId}: ${resolved.dropped}`,
+      );
+      return;
+    }
+    if (
+      threadKey !== undefined &&
+      (await threads.hasNewerMessage({ threadKey, userId, notificationId }))
+    ) {
+      logger.debug(
+        `[external-delivery] Not retrying ${notificationId} on ${strategyQualifiedId}: a newer message of ${threadKey} replaced it`,
+      );
+      return;
+    }
+    const { strategy, sendContext } = resolved;
+    await sendAndSettle({
+      strategy,
+      sendContext: { ...sendContext, notificationId, notification: data.payload },
+      retry: data,
+    });
   };
 
   /** Persist the root a send established; keep a live thread from being pruned. */
@@ -510,6 +596,72 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
   };
 
   /**
+   * One person's channel as it is NOW: the configured strategy and everything a
+   * send needs but the message, or why nothing can be sent.
+   */
+  const resolveRecipient = async ({
+    userId,
+    strategyQualifiedId,
+  }: {
+    userId: string;
+    strategyQualifiedId: string;
+  }): Promise<
+    | { dropped: string }
+    | {
+        strategy: RegisteredNotificationStrategy;
+        sendContext: Omit<ErasedNotificationSendContext, "notification">;
+      }
+  > => {
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
+    if (!strategy) return { dropped: "channel removed" };
+
+    const meta = await strategyService.getStrategyMeta(strategyQualifiedId);
+    if (!meta.enabled) return { dropped: "channel disabled" };
+    const strategyConfig =
+      await strategyService.getStrategyConfig({ strategy });
+    if (!strategyConfig) return { dropped: "channel not configured" };
+    const layoutConfig =
+      await strategyService.getLayoutConfig({ strategy });
+
+    const pref = await strategyService.getUserPreference(
+      userId,
+      strategyQualifiedId,
+    );
+    if (pref && pref.enabled === false) {
+      return { dropped: "user disabled the channel" };
+    }
+    const user = await rpcApi.forPlugin(AuthApi).getUserById({ userId });
+    if (!user) return { dropped: "user not found" };
+    const contact = await contactFor({
+      strategy,
+      userId,
+      userEmail: user.email,
+      userPreference: pref,
+    });
+    if (!contact) return { dropped: "no contact" };
+    const userConfig = await resolveStrategyUserConfig({
+      userConfigSchema: strategy.userConfig,
+      storedUserConfig: pref?.userConfig,
+    });
+    return {
+      strategy,
+      // Erased context, parsed by the registered strategy's `send`/`sendDigest`.
+      sendContext: {
+        user: {
+          userId: user.id,
+          email: user.email,
+          displayName: user.name ?? undefined,
+        },
+        contact,
+        strategyConfig,
+        userConfig,
+        layoutConfig,
+        logger,
+      },
+    };
+  };
+
+  /**
    * Deliver ONE digest: every claimed item of a (user, channel), as one message.
    * Resolves the channel from scratch (settings may have changed while held).
    */
@@ -522,39 +674,13 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     strategyQualifiedId: string;
     items: HeldItem[];
   }): Promise<DigestDeliveryOutcome> => {
-    const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
-    if (!strategy) return { outcome: "dropped", reason: "channel removed" };
-
-    const meta = await strategyService.getStrategyMeta(strategyQualifiedId);
-    if (!meta.enabled) return { outcome: "dropped", reason: "channel disabled" };
-    const strategyConfig =
-      await strategyService.getStrategyConfig({ strategy });
-    if (!strategyConfig) {
-      return { outcome: "dropped", reason: "channel not configured" };
+    const resolved = await resolveRecipient({ userId, strategyQualifiedId });
+    if ("dropped" in resolved) {
+      return { outcome: "dropped", reason: resolved.dropped };
     }
-    const layoutConfig =
-      await strategyService.getLayoutConfig({ strategy });
-
-    const pref = await strategyService.getUserPreference(
-      userId,
-      strategyQualifiedId,
-    );
-    if (pref && pref.enabled === false) {
-      return { outcome: "dropped", reason: "user disabled the channel" };
-    }
-    const user = await rpcApi.forPlugin(AuthApi).getUserById({ userId });
-    if (!user) return { outcome: "dropped", reason: "user not found" };
-    const contact = await contactFor({
-      strategy,
-      userId,
-      userEmail: user.email,
-      userPreference: pref,
-    });
-    if (!contact) return { outcome: "dropped", reason: "no contact" };
-    const userConfig = await resolveStrategyUserConfig({
-      userConfigSchema: strategy.userConfig,
-      storedUserConfig: pref?.userConfig,
-    });
+    const { strategy } = resolved;
+    const { user, contact, strategyConfig, userConfig, layoutConfig } =
+      resolved.sendContext;
 
     const digest = buildDigest({ items, now: clock() });
     if (digest.items.length === 0) {
@@ -562,19 +688,9 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       // empty or malformed digest.
       return { outcome: "dropped", reason: "no readable held notification" };
     }
-    // Erased context, parsed by the registered strategy's `send`/`sendDigest`.
     const sendContext: ErasedNotificationSendContext = {
-      user: {
-        userId: user.id,
-        email: user.email,
-        displayName: user.name ?? undefined,
-      },
-      contact,
+      ...resolved.sendContext,
       notification: buildDigestPlainPayload({ digest, now: clock() }),
-      strategyConfig,
-      userConfig,
-      layoutConfig,
-      logger,
     };
 
     // The attempt row hangs off a notification that still exists (newest first).
@@ -590,7 +706,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       send: () =>
         strategy.sendDigest
           ? strategy.sendDigest({
-              user: sendContext.user,
+              user,
               contact,
               digest,
               strategyConfig,
@@ -602,7 +718,12 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     });
     return result.success
       ? { outcome: "delivered" }
-      : { outcome: "failed", error: result.error ?? "Delivery failed" };
+      : {
+          outcome: "failed",
+          error: result.error ?? "Delivery failed",
+          failure: result.failure,
+          retryAfterMs: result.retryAfterMs,
+        };
   };
 
   /**
@@ -664,7 +785,13 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     };
   }
 
-  return { prepareFanOut, sendToUserChannels, deliverDigest, buildDigest };
+  return {
+    prepareFanOut,
+    sendToUserChannels,
+    retryDelivery,
+    deliverDigest,
+    buildDigest,
+  };
 }
 
 export type ExternalDelivery = ReturnType<typeof createExternalDelivery>;

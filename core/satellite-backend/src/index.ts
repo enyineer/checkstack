@@ -255,7 +255,7 @@ export default createBackendPlugin({
               subtitle: "View and manage satellite agents",
               iconName: "Satellite",
               route: resolveRoute(satelliteRoutes.routes.list),
-              requiredAccessRules: [satelliteAccess.satellite.manage],
+              gate: { anyRule: [satelliteAccess.satellite.manage] },
             },
           ],
         });

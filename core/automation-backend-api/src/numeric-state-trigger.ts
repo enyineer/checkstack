@@ -79,6 +79,12 @@ export interface DefineNumericStateTriggerInput<
    * field is absent or not numeric (the trigger then does not fire).
    */
   readField(args: { payload: TPayload; field: string }): number | null;
+  /**
+   * Why `field` can never be read from this trigger's payload, or `undefined`
+   * when it can. Shown when an automation is saved, so a misspelled or
+   * unsupported field is refused instead of saving a trigger that never fires.
+   */
+  describeInvalidField?(args: { field: string }): string | undefined;
   /** The durable lookup key the event is about (see `TriggerDefinition.contextKey`). */
   contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"];
   contextKeyLabel?: string;
@@ -105,6 +111,7 @@ export function defineNumericStateTrigger<
   hook,
   payloadSchema,
   readField,
+  describeInvalidField,
   contextKey,
   contextKeyLabel,
   aliases,
@@ -124,6 +131,10 @@ export function defineNumericStateTrigger<
     contextKey,
     contextKeyLabel,
     aliases,
+    validateConfig: ({ config }) => {
+      const message = describeInvalidField?.({ field: config.field });
+      return message === undefined ? [] : [{ path: ["field"], message }];
+    },
     evaluateConfig: ({ payload, config }) =>
       matchesThreshold({
         value: readField({ payload, field: config.field }),

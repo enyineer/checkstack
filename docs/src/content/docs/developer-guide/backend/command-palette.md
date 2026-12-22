@@ -40,7 +40,7 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
       iconName: "Plus", // Lucide icon name
       shortcuts: ["meta+shift+n", "ctrl+shift+n"],
       route: resolveRoute(myRoutes.routes.overview) + "?action=create",
-      requiredAccessRules: [access.myAccess],
+      gate: { procedure: myContract.createItem },
     },
     {
       id: "manage",
@@ -48,7 +48,7 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
       subtitle: "View all items",
       iconName: "List",
       route: resolveRoute(myRoutes.routes.overview),
-      // No requiredAccessRules = visible to every signed-in user, never to guests
+      // No gate = visible to every signed-in user, never to guests
     },
   ],
 });
@@ -64,9 +64,15 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
 | `iconName` | `string` | ❌ | Lucide icon name (e.g., "AlertCircle", "Wrench") |
 | `shortcuts` | `string[]` | ❌ | Keyboard shortcuts (e.g., `["meta+shift+i", "ctrl+shift+i"]`) |
 | `route` | `string` | ✅ | Navigation route when command is executed |
-| `requiredAccessRules` | `AccessRule[]` | ❌ | AccessRule objects; any plugin's rule is allowed (the object carries its qualified id) |
+| `gate` | `Gate` | ❌ | Who may run it: the same `gate` its route declares |
 
-Declare the read rule of the page a command opens, so the palette only offers it to people who can open that page. Visitors who are not signed in only get commands that declare `requiredAccessRules` the Anonymous role holds; a command without rules is hidden from them (default deny), and so is every command while the Anonymous role holds no rules.
+Give a command the gate of the page it opens, so the palette offers it to exactly the people that page opens for:
+
+```ts
+gate: { procedure: myContract.createItem },
+```
+
+The host evaluates it like a route's gate (see [Access gating](/checkstack/developer-guide/frontend/access-gating/)): a person whose team may create or operate the item sees the command without holding the global rule. Use `{ anyRule: [...] }` only for a page no team can hold a grant on. A visitor who is not signed in gets only commands whose gate they pass; a command without a gate is hidden from them.
 
 ### Keyboard Shortcuts
 
@@ -128,14 +134,14 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
             iconName: "Box",
             score: 1,
             route: resolveRoute(myRoutes.routes.detail, { itemId: item.id }),
-            // Optional: AccessRule objects, any plugin's rules are allowed
-            requiredAccessRules: [myAccess.item.read],
           }));
       },
     },
   ],
 });
 ```
+
+Do not put a `gate` on an entity result. A gate answers for the TYPE; `filterAccessibleIds` already made the complete decision for each object (global rule, team role, private objects).
 
 Labels (`name`, `title`, `subtitle`, `category`) are `Text`. A dotted result id must start with the contributing plugin's id; a plugin that keeps ids from before it owned the namespace declares them on the provider with `aliasNamespaces`. Anything else throws, so a plugin cannot mint results that look like another plugin's.
 
@@ -152,7 +158,7 @@ Labels (`name`, `title`, `subtitle`, `category`) are `Text`. A dotted result id 
 | `iconName` | `string` | ❌ | Lucide icon name |
 | `route` | `string` | ❌ | Navigation route |
 | `shortcuts` | `string[]` | ❌ | Keyboard shortcuts (commands only) |
-| `requiredAccessRules` | `AccessRule[]` | ❌ | Rules required to see the result; the wire result carries their qualified ids |
+| `gate` | `Gate` | ❌ | Who may see a command result; evaluated by the host and never sent to the browser. Not for entity results |
 
 ### Entity visibility
 
@@ -187,9 +193,7 @@ service callers see everything. It fails closed on an auth-service error.
 
 ## Access Handling
 
-`requiredAccessRules` take `AccessRule` objects. The result carries the rule's qualified id as is, so a plugin can require another plugin's rule (for example a third-party command that opens a catalog page requires `catalogAccess.system.read`). Nothing is prefixed.
-
-Users with the `"*"` (wildcard) access see all commands regardless of requirements.
+A command's `gate` may name any plugin's procedure or rule, for example `{ procedure: catalogContract.listSystems }` for a third-party command that opens a catalog page. The host decides with the caller's rules and team grants, so nothing has to be repeated in the browser. When the team grants cannot be read, a command that needs one is left out.
 
 ## URL Action Parameters
 
@@ -225,7 +229,7 @@ Here's how the incident plugin registers its commands:
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
   pluginMetadata,
-  access,
+  incidentContract,
   incidentRoutes,
 } from "@checkstack/incident-common";
 import { resolveRoute } from "@checkstack/common";
@@ -245,11 +249,11 @@ export default createBackendPlugin({
               id: "create",
               title: "Create incident",
               subtitle: "Report a new incident affecting systems",
-              iconName: "AlertCircle",
-              shortcuts: ["meta+shift+i", "ctrl+shift+i"],
+              iconName: "CircleExclamationPoint",
               // The full-page "Report incident" editor.
               route: resolveRoute(incidentRoutes.routes.create),
-              requiredAccessRules: [access.incidentManage],
+              // The gate of that route: a Responder on a system sees it too.
+              gate: { procedure: incidentContract.createIncident },
             },
           ],
         });
@@ -270,7 +274,7 @@ export default createBackendPlugin({
    - Results are flattened and sorted by priority
    - Each provider narrows its entity results to what the caller may read
      (`filterAccessibleIds`)
-   - Results are filtered by user access rules
+   - Commands are filtered by their `gate`
    - Filtered results are returned to the frontend
 
 ### Frontend Flow
@@ -283,8 +287,4 @@ export default createBackendPlugin({
 
 ### Access Filtering
 
-Results are filtered twice:
-1. **Backend**: `filterByAccessRules()` removes results the user can't access
-2. **Frontend**: Global shortcuts also check access before triggering
-
-Users with the `"*"` wildcard access bypass all access checks.
+The backend filters, once: a provider narrows its entity results with `filterAccessibleIds`, and the host drops every command whose `gate` the caller does not pass. The browser only receives what the caller may use, so global shortcuts need no check of their own. The page behind a command still enforces its own access.

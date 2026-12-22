@@ -117,15 +117,15 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
 
     it("maps Slack's webhook error statuses (400 invalid_payload, 404 no_service) to a delivery failure", async () => {
       stub.setHandler(() => new Response("invalid_payload", { status: 400 }));
-      expect(await sendWebhook()).toEqual({ success: false, error: "Failed to send Slack message: 400" });
+      expect(await sendWebhook()).toEqual({ success: false, failure: "permanent", error: "Failed to send Slack message: 400" });
       stub.setHandler(() => new Response("no_service", { status: 404 }));
-      expect(await sendWebhook()).toEqual({ success: false, error: "Failed to send Slack message: 404" });
+      expect(await sendWebhook()).toEqual({ success: false, failure: "permanent", error: "Failed to send Slack message: 404" });
     });
 
     it("reports 429 as a failure with the Retry-After hint as retryAfterMs", async () => {
       stub.setHandler(() => new Response("rate_limited", { status: 429, headers: { "Retry-After": "30" } }));
       const result = await sendWebhook();
-      expect(result).toEqual({ success: false, error: "Failed to send Slack message: 429", retryAfterMs: 30_000 });
+      expect(result).toEqual({ success: false, failure: "retryable", error: "Failed to send Slack message: 429", retryAfterMs: 30_000 });
     });
 
     it("does not follow redirects", async () => {
@@ -207,7 +207,7 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
 
     it("surfaces Slack's error code from an ok:false body (HTTP 200)", async () => {
       stub.setHandler(() => json({ ok: false, error: "not_in_channel" }));
-      expect(await sendBot()).toEqual({ success: false, error: "Slack rejected the message: not_in_channel" });
+      expect(await sendBot()).toEqual({ success: false, failure: "permanent", error: "Slack rejected the message: not_in_channel" });
       stub.setHandler(() => json({ ok: false, error: "invalid_auth" }));
       expect((await sendBot()).error).toBe("Slack rejected the message: invalid_auth");
     });

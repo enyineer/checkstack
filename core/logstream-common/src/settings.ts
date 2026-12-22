@@ -15,7 +15,13 @@ export const logstreamSettingsSection = defineSettingsSection({
     label: "Log streams",
     description: "Log streams you can change, with their ingest tokens and sources.",
     keywords: ["logs", "ingest", "stream", "token"],
-    gate: { procedure: logstreamContract.createStream },
+    // The section lists the streams: open to whoever may create or change one.
+    gate: {
+      any: [
+        { procedure: logstreamContract.createStream },
+        { procedure: logstreamContract.updateStream },
+      ],
+    },
     route: {
       key: "home",
       legacy: ["/logstream", "/signals/logs/streams"],

@@ -673,7 +673,6 @@ export function createCloseProblemAction({ handle, loadAutomationName, now = () 
       const result = await handle.report({
         key,
         condition: "clear",
-        severity: active.severity,
         title: active.title,
         evidence: { automationName, runId, facts: config.facts ?? {} },
         story: buildAutomationProblemStory({

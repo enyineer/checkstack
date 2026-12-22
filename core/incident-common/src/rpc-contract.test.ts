@@ -49,7 +49,7 @@ describe("incident contract object-scoped procs gate on the incident's own id", 
     test(`${proc} carries instanceAccess idParam=${idParam} (not systemId)`, () => {
       const access = instanceAccessFor(proc);
       expect(access).toBeDefined();
-      expect(access).toEqual({ by: "id", param: idParam });
+      expect(access).toEqual({ by: "id", idParam: idParam });
     });
   }
 });
@@ -84,7 +84,7 @@ describe("incident contract system-scoped / unresolvable procs", () => {
   // incident without the global rule. The handler additionally scopes the delete
   // by `incidentId`, so a link id cannot be paired with a foreign incident.
   test("removeLink is object-scoped on the owning incident via 'incidentId'", () => {
-    expect(instanceAccessFor("removeLink")).toEqual({ by: "id", param: "incidentId" });
+    expect(instanceAccessFor("removeLink")).toEqual({ by: "id", idParam: "incidentId" });
   });
 });
 

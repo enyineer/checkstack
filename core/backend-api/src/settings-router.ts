@@ -99,27 +99,11 @@ export function createSettingsRouter<
           context,
         });
       }
-      const value =
-        definition.updateMode === "replace"
-          ? await replace({ settings, definition, value: patch })
-          : await settings.update({ def: definition, patch });
+      const value = await settings.update({ def: definition, patch });
       await onChange?.({ value });
       const redacted = await redact(settings);
       await afterChange?.({ redacted });
       return redacted;
     }),
   };
-}
-
-async function replace<T extends z.ZodObject>({
-  settings,
-  definition,
-  value,
-}: {
-  settings: SettingsService;
-  definition: SettingsDefinition<T>;
-  value: Partial<z.infer<T>>;
-}): Promise<z.infer<T>> {
-  await settings.set({ def: definition, value: value as z.infer<T> });
-  return settings.get(definition);
 }

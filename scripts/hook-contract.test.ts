@@ -146,6 +146,34 @@ describe("hook contract", () => {
     expect(problems).toEqual([]);
   }, 120_000);
 
+  it("the docs name hooks by their current id", async () => {
+    const renamed = new Map(
+      (await loadHooks()).flatMap((hook) => hook.legacyIds.map((id) => [id, hook.id] as const)),
+    );
+    // A frontend signal may share a hook's retired id; naming the signal is right.
+    const signals = fs.readFileSync(path.join(ROOT, "scripts/persisted-ids.signals.snapshot.json"), "utf8");
+    const docs = path.join(ROOT, "docs/src/content/docs");
+    const problems: string[] = [];
+    for (const file of fs.readdirSync(docs, { recursive: true, encoding: "utf8" })) {
+      // The upgrade guides list old ids next to the new ones on purpose.
+      if (!/\.mdx?$/.test(file) || path.basename(file).startsWith("upgrading-to-")) continue;
+      const text = fs
+        .readFileSync(path.join(docs, file), "utf8")
+        .split("\n")
+        // A line may state the retired id of a renamed hook, and an automation
+        // trigger keeps its own persisted id when its hook is renamed.
+        .filter((line) => !/legacy id|legacyIds|formerly|old id|trigger/i.test(line))
+        .join("\n");
+      for (const [old, current] of renamed) {
+        if (signals.includes(`"${old}"`)) continue;
+        if (text.includes(`\`${old}\``) || text.includes(`"${old}"`)) {
+          problems.push(`${file}: "${old}" is now "${current}"`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  }, 120_000);
+
   it("every renamed durable hook keeps its pre-rename queue name", async () => {
     const hooks = await loadHooks();
     const live = new Set(hooks.map((hook) => hook.id));

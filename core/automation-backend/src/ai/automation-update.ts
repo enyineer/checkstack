@@ -61,6 +61,7 @@ export function createAutomationUpdateTool(): RegisteredAiTool<
     if (input.definition) {
       const validation = await automationClient.validateDefinition({
         definition: input.definition,
+        baseline: existing.definition,
       });
       if (!validation.valid) {
         throw new Error(

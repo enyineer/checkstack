@@ -25,12 +25,14 @@ group: TriageGroup;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { TriageGroupActionsSlot } from "@checkstack/triage-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(TriageGroupActionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(TriageGroupActionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: TriageGroupContext
 });
 ```
@@ -53,12 +55,14 @@ group: TriageGroup;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { TriageGroupDetailSlot } from "@checkstack/triage-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(TriageGroupDetailSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(TriageGroupDetailSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: TriageGroupContext
 });
 ```
@@ -83,12 +87,14 @@ visibleSystemIds: readonly string[];
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { TriageOwnerAssignSlot } from "@checkstack/triage-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(TriageOwnerAssignSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(TriageOwnerAssignSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: TriageOwnerAssignContext
 });
 ```
@@ -113,12 +119,14 @@ environmentId: string | undefined;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { TriageSummarySlot } from "@checkstack/triage-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(TriageSummarySlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(TriageSummarySlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: TriageSummaryContext
 });
 ```
@@ -144,12 +152,14 @@ labelledBy?: string;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { WallLinkEnvironmentPickerSlot } from "@checkstack/triage-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(WallLinkEnvironmentPickerSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(WallLinkEnvironmentPickerSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: WallLinkEnvironmentPickerProps
 });
 ```
@@ -191,13 +201,15 @@ TargetPicker: React.ComponentType<WallLinkTargetPickerProps>;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { WallLinkViewSlot } from "@checkstack/triage-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(WallLinkViewSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(WallLinkViewSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: WallLinkViewProps
-  metadata: { /* WallLinkViewMetadata */ },
+  metadata: { /* WallLinkViewMetadata: fill in view: ..., label: ..., scopeOf: ..., targetIdOf: ..., TargetPicker: ... */ },
 });
 ```

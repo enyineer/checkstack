@@ -5,6 +5,7 @@ import {
   filterVisibleSettings,
   type GatePrincipal,
   type SettingsSearchEntry,
+  NO_TEAM_GRANTS,
 } from "@checkstack/common";
 import {
   deniedHint,
@@ -94,7 +95,7 @@ const member: GatePrincipal = {
   accessRules: [],
   isInAnyTeam: false,
   managesAnyTeam: false,
-  manageableTypes: new Set(),
+  teamGrants: NO_TEAM_GRANTS,
 };
 const admin: GatePrincipal = { ...member, accessRules: ["*"] };
 

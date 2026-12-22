@@ -7,6 +7,8 @@ import type { OutboxExecutor, SafeDatabase } from "@checkstack/backend-api";
 import { RPCHandler } from "@orpc/server/fetch";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { SmartCoercionPlugin } from "@orpc/json-schema";
+import { ORPCError } from "@orpc/server";
+import { z } from "zod";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import {
   coreServices,
@@ -261,7 +263,7 @@ function logHandlerError({
 }) {
   const target = (logger ?? rootLogger) as Logger;
   target.error(
-    `${protocolLabel} ${pathname} failed: ${extractErrorMessage(error)}`,
+    `${protocolLabel} ${pathname} failed: ${errorMessageWithCause(error)}`,
   );
   const stack =
     error !== null && typeof error === "object" && "stack" in error
@@ -270,6 +272,55 @@ function logHandlerError({
   if (stack) {
     target.error(`Stack trace: ${stack}`);
   }
+}
+
+/**
+ * An error's message with the message of what caused it. A query error says only
+ * which query failed; the reason ("column x does not exist") is in its cause.
+ */
+export function errorMessageWithCause(error: unknown): string {
+  const message = extractErrorMessage(error);
+  const cause =
+    typeof error === "object" && error !== null && "cause" in error
+      ? error.cause
+      : undefined;
+  if (cause === undefined || cause === null) return message;
+  const reason = extractErrorMessage(cause);
+  return message.includes(reason) ? message : `${message} (cause: ${reason})`;
+}
+
+/** The issue list oRPC attaches to a rejected input. */
+const InputIssuesSchema = z.object({
+  issues: z
+    .array(
+      z.object({
+        message: z.string(),
+        path: z.array(z.union([z.string(), z.number()])).optional(),
+      }),
+    )
+    .min(1),
+});
+
+/**
+ * "Input validation failed" with WHERE and WHY: a caller that only logs the
+ * message (a job, a plugin's outbox) otherwise never learns which field it got
+ * wrong. The full list stays in `data.issues`. `undefined` for any other error.
+ */
+export function describeInputError(error: unknown): ORPCError<string, unknown> | undefined {
+  if (!(error instanceof ORPCError) || error.message !== "Input validation failed") {
+    return undefined;
+  }
+  const parsed = InputIssuesSchema.safeParse(error.data);
+  if (!parsed.success) return undefined;
+  const [first, ...rest] = parsed.data.issues;
+  const where = first.path?.join(".") || "input";
+  const more = rest.length > 0 ? ` (and ${rest.length} more)` : "";
+  return new ORPCError(error.code, {
+    status: error.status,
+    message: `Input validation failed: ${where}: ${first.message}${more}`,
+    data: error.data,
+    cause: error.cause,
+  });
 }
 
 /**
@@ -306,10 +357,11 @@ function rethrowAsHttpError({
     throw mapped;
   }
   if (isClientRejection(error)) {
+    const rejection = describeInputError(error) ?? error;
     (logger ?? rootLogger).debug(
-      `${protocolLabel} ${pathname}: ${error.status} ${error.code} (${extractErrorMessage(error)})`,
+      `${protocolLabel} ${pathname}: ${rejection.status} ${rejection.code} (${extractErrorMessage(rejection)})`,
     );
-    throw error;
+    throw rejection;
   }
   logHandlerError({ error, pathname, logger, protocolLabel });
   // Opt-in usage reporting observes genuine 500s only (never client errors).

@@ -150,7 +150,7 @@ countItems: proc({
 The compiler forces every part of this block:
 
 - `access` names the rules a caller needs. They come from the `defineResource` call in `access.ts`, which derives the rule ids `widget.item.read` and `widget.item.manage` and the resource type team grants are keyed on.
-- `instanceAccess` says how the procedure is scoped. `{ by: "global" }` means the global rule alone decides. To let a team manage specific items instead, use `{ by: "id", param: "id" }` and friends; see [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/) and [Teams](/checkstack/developer-guide/backend/teams/).
+- `instanceAccess` says how the procedure is scoped. `{ by: "global" }` means the global rule alone decides. To let a team manage specific items instead, use `{ by: "id", idParam: "id" }` and friends; see [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/) and [Teams](/checkstack/developer-guide/backend/teams/).
 - `docs` feeds the API reference and `ai` makes the procedure discoverable to the built-in assistant and external MCP clients. `effect` is `read`, `mutate` or `destructive`. A `mutate` or `destructive` effect also generates the confirm card agents show to the user. Descriptions should use the words a person would search for.
 
 If the procedure needed a new column you would also edit `src/backend/schema.ts` and run `bun run generate` to add the next migration. Never edit an existing migration.

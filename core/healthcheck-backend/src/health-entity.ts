@@ -79,9 +79,8 @@ export const healthEntity = defineEntityType({
  * `payload.environmentId` is the env portion — present only for a per-environment
  * change, absent (undefined) for the system rollup. `previousStatus` is
  * `prev.status` and `newStatus` is `next.status`; `healthyChecks` / `totalChecks`
- * come from `next`; `timestamp` is the change's `occurredAt`. `systemName` is not
- * derivable from a health change (it lives in the catalog) and is OPTIONAL on the
- * schemas, so it is omitted.
+ * come from `next`; `timestamp` is the change's `occurredAt`. `systemName` lives in
+ * the catalog; the triggers add it (`namedHealthPayloads`).
  */
 export function healthChangeToPayload(
   changed: EntityChangeOf<HealthEntityState>,

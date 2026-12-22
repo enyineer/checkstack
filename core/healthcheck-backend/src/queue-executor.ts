@@ -178,6 +178,8 @@ async function emitCheckCompletedHook({
   latencyMs,
   result,
   environmentId,
+  systemName,
+  configurationName,
 }: {
   getEmitHook: () => EmitHookFn | undefined;
   systemId: string;
@@ -186,37 +188,30 @@ async function emitCheckCompletedHook({
   latencyMs: number | undefined;
   result: Record<string, unknown> | undefined;
   environmentId: string | null;
+  /** Falls back to the id when the catalog did not answer; an id is not a name. */
+  systemName: string;
+  configurationName: string | undefined;
 }): Promise<void> {
   const emitHook = getEmitHook();
   if (!emitHook) return;
-  const timestamp = new Date().toISOString();
-  await emitHook({
-    hook: healthCheckHooks.checkCompleted,
-    payload: {
-      systemId,
-      configurationId,
-      status,
-      latencyMs,
-      result,
-      timestamp,
-      environmentId,
-    },
-  });
+  const payload = {
+    systemId,
+    configurationId,
+    status,
+    latencyMs,
+    result,
+    timestamp: new Date().toISOString(),
+    environmentId,
+    ...(systemName === systemId ? {} : { systemName }),
+    ...(configurationName === undefined || configurationName === configurationId
+      ? {}
+      : { configurationName }),
+  };
+  await emitHook({ hook: healthCheckHooks.checkCompleted, payload });
   // Narrow follow-up — informational for automation triggers; the
   // auto-incident pipeline still runs on its own thresholds.
   if (status !== "healthy") {
-    await emitHook({
-      hook: healthCheckHooks.checkFailed,
-      payload: {
-        systemId,
-        configurationId,
-        status,
-        latencyMs,
-        result,
-        timestamp,
-        environmentId,
-      },
-    });
+    await emitHook({ hook: healthCheckHooks.checkFailed, payload });
   }
 }
 
@@ -664,6 +659,8 @@ export async function persistRunAndReact(params: {
       (result.metadata as { collectors?: Record<string, unknown> } | undefined)
         ?.collectors ?? undefined,
     environmentId,
+    systemName,
+    configurationName: configName,
   });
 
   // `newState.status` cannot be `unknown` here (a run just completed).
@@ -1657,6 +1654,8 @@ async function executeHealthCheckJob(props: {
       latencyMs: undefined,
       result: undefined,
       environmentId: null,
+      systemName,
+      configurationName: configName,
     });
 
     // `newState.status` cannot be `unknown` here (a run just completed).

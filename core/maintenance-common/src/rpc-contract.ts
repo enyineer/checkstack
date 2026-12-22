@@ -137,7 +137,7 @@ export const maintenanceContract = {
     // OBJECT-scoped: grants are keyed per-MAINTENANCE id, so pre-check the
     // maintenance's own id. Without this override the shared rule's
     // `idParam: "systemId"` finds nothing on `{ id }` and skips the check (G9).
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     accessNote: {
       summary:
         "the base read is gated above; ADDITIONALLY the response is audience-" +
@@ -373,7 +373,7 @@ export const maintenanceContract = {
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
     // OBJECT-scoped: pre-check the maintenance's own grant (G9 fix).
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     accessNote: {
       summary:
         "systems newly added via `systemIds` require MANAGE on each added catalog system (the create.parent rule), unless the caller holds the global manage rule; already-attached systems need no extra check.",
@@ -409,7 +409,7 @@ export const maintenanceContract = {
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
     // OBJECT-scoped: input carries the maintenance id as `maintenanceId`.
-    instanceAccess: { by: "id", param: "maintenanceId" },
+    instanceAccess: { by: "id", idParam: "maintenanceId" },
   })
     .input(AddMaintenanceUpdateInputSchema)
     .output(MaintenanceUpdateSchema),
@@ -443,7 +443,7 @@ export const maintenanceContract = {
     },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
-    instanceAccess: { by: "id", param: "maintenanceId" },
+    instanceAccess: { by: "id", idParam: "maintenanceId" },
     accessNote: {
       summary:
         "ADDITIONALLY the handler lets a caller who can only RESPOND (operate " +
@@ -483,7 +483,7 @@ export const maintenanceContract = {
     },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
-    instanceAccess: { by: "id", param: "maintenanceId" },
+    instanceAccess: { by: "id", idParam: "maintenanceId" },
   })
     .route({ method: "DELETE" })
     .input(DeleteMaintenanceUpdateInputSchema)
@@ -521,7 +521,7 @@ export const maintenanceContract = {
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
     // OBJECT-scoped: pre-check the maintenance's own grant (G9 fix).
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema, message: z.string().max(10_000).optional() }))
     .output(MaintenanceWithSystemsSchema),
@@ -546,7 +546,7 @@ export const maintenanceContract = {
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
     // OBJECT-scoped: input carries the maintenance id as `maintenanceId`.
-    instanceAccess: { by: "id", param: "maintenanceId" },
+    instanceAccess: { by: "id", idParam: "maintenanceId" },
   })
     .input(AddMaintenanceLinkInputSchema)
     .output(MaintenanceLinkSchema),
@@ -574,7 +574,7 @@ export const maintenanceContract = {
     },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
-    instanceAccess: { by: "id", param: "maintenanceId" },
+    instanceAccess: { by: "id", idParam: "maintenanceId" },
   })
     .route({ method: "PATCH" })
     .input(UpdateMaintenanceLinkInputSchema)
@@ -607,7 +607,7 @@ export const maintenanceContract = {
     // own maintenance without the global rule. The handler additionally scopes
     // the delete by `maintenanceId`, so a link id cannot be paired with a foreign
     // maintenance the caller happens to manage.
-    instanceAccess: { by: "id", param: "maintenanceId" },
+    instanceAccess: { by: "id", idParam: "maintenanceId" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema, maintenanceId: ResourceIdSchema }))
@@ -646,7 +646,7 @@ export const maintenanceContract = {
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
     // OBJECT-scoped: `id` is the maintenance's own id (G9 fix).
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: maintenanceResourceTypes.maintenance, idParam: "id" },
   })
     .route({ method: "DELETE" })

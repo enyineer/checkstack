@@ -503,14 +503,18 @@ export type System = z.infer<typeof SystemSchema>;
 **Best Practice**: **Always omit the `id` field** from creation schemas. The backend should generate unique identifiers.
 
 ```typescript
+import { partialUpdate } from "@checkstack/common";
+
 export const CreateSystemSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().optional(),
   status: z.enum(["healthy", "degraded", "unhealthy"]).optional(),
 });
 
-export const UpdateSystemSchema = CreateSystemSchema.partial();
+export const UpdateSystemSchema = partialUpdate(CreateSystemSchema);
 ```
+
+An update changes only the fields the caller sends. Build its schema with `partialUpdate` from `@checkstack/common`, not with zod's `.partial()`: a field with a `.default()` still gets its default there when it is left out, so `{ name: "New" }` would reset it. `partialUpdate` removes the defaults, also inside nested objects. Merge the input into the stored value with `mergePartialUpdate({ schema, current, update })`, which keeps every omitted field and checks the result. Mark a field that only makes sense as a whole with `wholeValue(schema)`: it is then replaced, not merged.
 
 Using `z.enum` ensures frontend gets exact type inference for allowed values, avoiding unsafe type casting.
 
@@ -631,7 +635,7 @@ A generated mutation tool needs no hand-written code. To make its confirm card n
 updateSystem: proc({
   userType: "user",
   access: [catalogAccess.system.manage],
-  instanceAccess: { by: "id", param: "id" },
+  instanceAccess: { by: "id", idParam: "id" },
   ai: {
     title: "Update system",
     effect: "mutate",

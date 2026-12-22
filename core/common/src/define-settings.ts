@@ -5,6 +5,7 @@ import type { Text } from "./text";
 import { Versioned } from "./config-versioning";
 import type { MigrationChain } from "./migration";
 import { isSecretSchema } from "./zod-config";
+import { partialUpdate } from "./partial-update";
 
 /**
  * `defineSettings`: ONE declaration per set of settings.
@@ -14,7 +15,8 @@ import { isSecretSchema } from "./zod-config";
  * - the stored shape: `id` (the config id inside the plugin's scope; PERSISTED,
  *   never rename it), `version` and the `migrations` that carry an old stored
  *   row forward, as a `Versioned`;
- * - the `get` and `update` contract procedures, with their `meta.ai` (so the
+ * - the `get` and `update` contract procedures (`update` changes only the
+ *   fields it is given, nested ones too: see {@link partialUpdate}), with their `meta.ai` (so the
  *   settings stay discoverable and proposable by agents), their access rule and
  *   a redacted output (secret fields never leave the backend);
  *
@@ -81,11 +83,6 @@ export interface DefineSettingsOptions<
   /** Procedure names. Persisted in API snapshots, AI skills and the SDK. */
   names?: { get: TGet; update: TUpdate };
   /**
-   * `merge` (default): `update` takes a partial and changes only the fields
-   * passed. `replace`: `update` takes the whole value.
-   */
-  update?: "merge" | "replace";
-  /**
    * The human title (REQUIRED, never derived from the procedure name) and the
    * description agents search by of the get and update tools; required whenever
    * `access` is set.
@@ -116,8 +113,6 @@ export interface SettingsDefinition<
   readonly config: Versioned<z.infer<T>>;
   readonly schema: T;
   readonly default: z.infer<T>;
-  /** How `update` applies its input. */
-  readonly updateMode: "merge" | "replace";
   /** `schema` with every secret field removed: what a read returns. */
   readonly redactedSchema: z.ZodType<RedactedOf<T>, RedactedOf<T>>;
   /** Procedure names, when procedures are emitted. */
@@ -274,7 +269,6 @@ export function defineSettings<
     schema,
     migrations,
     access,
-    update: updateMode = "merge",
     ai,
   } = options;
 
@@ -306,10 +300,7 @@ export function defineSettings<
     };
     const { read, write } =
       "read" in access ? access : { read: access, write: access };
-    const inputSchema =
-      updateMode === "merge"
-        ? secretsOptional(schema).partial()
-        : secretsOptional(schema);
+    const inputSchema = partialUpdate(secretsOptional(schema));
     procedures = {
       [names.get]: buildGetProcedure({
         access: read,
@@ -340,7 +331,6 @@ export function defineSettings<
     config,
     schema,
     default: options.default,
-    updateMode,
     redactedSchema,
     names,
     procedures: procedures as ProceduresOf<TSchema, TGet, TUpdate>,

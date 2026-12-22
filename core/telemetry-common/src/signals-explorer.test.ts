@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { evaluateGate } from "@checkstack/common";
+import {
+  evaluateGate,
+  NO_TEAM_GRANTS,
+} from "@checkstack/common";
 import {
   SIGNALS_EXPLORER_GATE,
   buildSignalsStreamScope,
@@ -239,7 +242,7 @@ describe("SIGNALS_EXPLORER_GATE", () => {
         accessRules,
         isInAnyTeam,
         managesAnyTeam: false,
-        manageableTypes: new Set(),
+        teamGrants: NO_TEAM_GRANTS,
       },
     });
   }

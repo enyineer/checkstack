@@ -47,7 +47,7 @@ type CreateLogStream = z.infer<typeof CreateLogStreamSchema>;
 
 ### CreateLogStreamSchema
 ```ts
-const CreateLogStreamSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; infoSampleRate: z.ZodOptional<z ...[len=1650 sha1=b313537cd4d4]
+const CreateLogStreamSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate: z.ZodDefault<z.ZodType<number, unknown, z.core.$ZodT ...[len=1493 sha1=6307e46637a4]
 ```
 
 ### CreatePattern
@@ -417,7 +417,7 @@ type LogStreamConfig = z.infer<typeof LogStreamConfigSchema>;
 
 ### LogStreamConfigInputSchema
 ```ts
-const LogStreamConfigInputSchema: z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; infoSampleRate: z.ZodOptional<z.ZodDefault<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>>; maxRawPerMinute: z.ZodOptional<z.ZodDefault<z.Zod ...[len=1496 sha1=6da52d6a87a8]
+const LogStreamConfigInputSchema: PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate: z.ZodDefault<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>; maxRawPerMinute: z.ZodDefault<z.ZodNumber>; maxLineBytes: z.ZodDefault<z.ZodNumber>; softRateLimitPer ...[len=1339 sha1=9eaf680ddf9e]
 ```
 
 ### LogStreamConfigSchema
@@ -467,7 +467,7 @@ interface LogsWallSummary { frames: TimeSeriesFrame[]; summary?: string; }
 
 ### LogstreamApi
 ```ts
-const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOpti ...[len=35732 sha1=f6f94ecbb6bb]
+const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; info ...[len=35458 sha1=ae4fafea0b18]
 ```
 
 ### LogstreamSignalEventType
@@ -992,7 +992,7 @@ type UpdateLogStream = z.infer<typeof UpdateLogStreamSchema>;
 
 ### UpdateLogStreamSchema
 ```ts
-const UpdateLogStreamSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z ...[len=1695 sha1=b4aac0b69424]
+const UpdateLogStreamSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate: z.ZodDe ...[len=1538 sha1=5738e32c518d]
 ```
 
 ### WALL_TOP_PATTERN_COUNT
@@ -1157,7 +1157,7 @@ const logstreamCapabilities: Record<"view" | "operate" | "edit", CapabilityDefin
 
 ### logstreamContract
 ```ts
-const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDe ...[len=35719 sha1=fa845201a9ff]
+const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate:  ...[len=35445 sha1=da053598ab8e]
 ```
 
 ### logstreamProblemCollapseKey

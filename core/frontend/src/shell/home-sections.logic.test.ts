@@ -1,3 +1,4 @@
+import { NO_TEAM_GRANTS, teamGrantTypes } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import type { GatePrincipal } from "@checkstack/common";
 import { triageAccess, triageContract } from "@checkstack/triage-common";
@@ -14,7 +15,7 @@ const principal = (overrides: Partial<GatePrincipal> = {}): GatePrincipal => ({
   accessRules: [],
   isInAnyTeam: false,
   managesAnyTeam: false,
-  manageableTypes: new Set<string>(),
+  teamGrants: NO_TEAM_GRANTS,
   ...overrides,
 });
 
@@ -55,7 +56,7 @@ describe("homeSections", () => {
       sections: [teamGated],
       principal: principal({
         isInAnyTeam: true,
-        manageableTypes: new Set(["catalog.system"]),
+        teamGrants: teamGrantTypes({ manage: ["catalog.system"], create: ["catalog.system"] }),
       }),
     });
     const hidden = homeSections({ sections: [teamGated], principal: principal() });

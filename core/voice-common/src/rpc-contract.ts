@@ -65,7 +65,7 @@ export const voiceContract = {
   getCallFlow: proc({
     userType: "authenticated",
     access: [voiceAccess.callFlow.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     docs: {
       summary: "Get one call flow with its graph.",
       errors: [FLOW_NOT_FOUND],
@@ -106,7 +106,7 @@ export const voiceContract = {
   updateCallFlow: proc({
     userType: "authenticated",
     access: [voiceAccess.callFlow.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     docs: {
       summary: "Change a call flow.",
       errors: [FLOW_NOT_FOUND],
@@ -125,7 +125,7 @@ export const voiceContract = {
   deleteCallFlow: proc({
     userType: "authenticated",
     access: [voiceAccess.callFlow.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: voiceResourceTypes.callFlow, idParam: "id" },
     docs: {
       summary: "Delete a call flow.",

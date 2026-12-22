@@ -11,7 +11,7 @@ This page is split to stay small. All parts: part 1, [part 2](/checkstack/develo
 
 ### `core.dashboard`
 
-Core layout slots - no context required
+A section of the dashboards plugin's widget picker and the stacked fallback of Home. `title` and `description` in the metadata name it.
 
 - Export: `DashboardSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`
@@ -30,20 +30,22 @@ defaultSize?: { w: number; h: number };
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { DashboardSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(DashboardSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(DashboardSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* DashboardSectionMetadata */ },
+  metadata: { /* DashboardSectionMetadata: fill in title: ... */ },
 });
 ```
 
 ### `core.forms.field-renderer`
 
-Plugins contribute renderers for field kinds the built-in set cannot express (and may override a built-in kind with a higher rank). Every form in the product (`SchemaForm`, `DynamicForm`) looks a field's kind up here first, so a contributed kind renders the same on every page. Contribute with `defineFieldRenderer`.
+Plugins contribute renderers for field kinds the built-in set cannot express (and may override a built-in kind with a higher `precedence`). Every form in the product (`SchemaForm`, `DynamicForm`) looks a field's kind up here first, so a contributed kind renders the same on every page. Contribute with `defineFieldRenderer`.
 
 - Export: `FieldRendererSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/form-slots.ts`
@@ -101,14 +103,16 @@ precedence?: number;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { FieldRendererSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(FieldRendererSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(FieldRendererSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: FieldRendererProps<unknown>
-  metadata: { /* FieldRendererMetadata */ },
+  metadata: { /* FieldRendererMetadata: fill in kind: ... */ },
 });
 ```
 
@@ -132,14 +136,16 @@ resolve: (args: OptionsResolverArgs) => Promise<OptionsPage>;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { OptionsResolverSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(OptionsResolverSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(OptionsResolverSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* OptionsResolverMetadata */ },
+  metadata: { /* OptionsResolverMetadata: fill in resolver: ..., resolve: ... */ },
 });
 ```
 
@@ -162,14 +168,16 @@ order?: number;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { HomeAttentionInsertSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HomeAttentionInsertSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(HomeAttentionInsertSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* SlotOrdering */ },
+  // metadata: { ... } is optional (SlotOrdering)
 });
 ```
 
@@ -213,14 +221,16 @@ fallback?: React.ComponentType;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { HomeSectionSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HomeSectionSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(HomeSectionSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: HomeSectionContext
-  metadata: { /* HomeSectionMetadata */ },
+  metadata: { /* HomeSectionMetadata: fill in id: ..., title: ... */ },
 });
 ```
 
@@ -243,14 +253,16 @@ order?: number;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { HomeTopSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HomeTopSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(HomeTopSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* SlotOrdering */ },
+  // metadata: { ... } is optional (SlotOrdering)
 });
 ```
 
@@ -273,14 +285,16 @@ order?: number;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { HomeVerdictWarningSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HomeVerdictWarningSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(HomeVerdictWarningSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* SlotOrdering */ },
+  // metadata: { ... } is optional (SlotOrdering)
 });
 ```
 
@@ -301,12 +315,14 @@ reportStatus: (sourceId: string, status?: StatusKind) => void;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { AppStatusSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(AppStatusSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(AppStatusSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: AppStatusSlotContext
 });
 ```
@@ -330,12 +346,14 @@ userId: string;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { UserMenuItemsSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(UserMenuItemsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(UserMenuItemsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: UserMenuItemsContext
   metadata: { /* UserMenuItemsMetadata */ },
 });
@@ -358,12 +376,14 @@ children: React.ReactNode;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SettingsShellSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SettingsShellSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SettingsShellSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: { children: React.ReactNode }
 });
 ```
@@ -387,14 +407,16 @@ order?: number;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { AppBannerSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(AppBannerSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(AppBannerSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* SlotOrdering */ },
+  // metadata: { ... } is optional (SlotOrdering)
 });
 ```
 
@@ -417,14 +439,16 @@ order?: number;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { BreadcrumbActionsSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(BreadcrumbActionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(BreadcrumbActionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* SlotOrdering */ },
+  // metadata: { ... } is optional (SlotOrdering)
 });
 ```
 
@@ -438,12 +462,14 @@ Headless components mounted ONCE by the app shell (synchronizers, guards, regist
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { ShellHeadlessSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(ShellHeadlessSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(ShellHeadlessSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
 });
 ```
@@ -474,14 +500,16 @@ node: IaNodeId;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { IaBadgeSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(IaBadgeSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(IaBadgeSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: IaBadgeContext
-  metadata: { /* IaBadgeMetadata */ },
+  metadata: { /* IaBadgeMetadata: fill in node: ... */ },
 });
 ```
 
@@ -511,14 +539,16 @@ routeIds: string[];
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { IaLandingStatSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(IaLandingStatSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(IaLandingStatSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: IaLandingStatContext
-  metadata: { /* IaLandingStatMetadata */ },
+  metadata: { /* IaLandingStatMetadata: fill in routeIds: ... */ },
 });
 ```
 
@@ -550,52 +580,15 @@ resourceType: string;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { NavItemDecoratorSlot } from "@checkstack/frontend-api";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(NavItemDecoratorSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(NavItemDecoratorSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: NavItemDecoratorContext
-  metadata: { /* NavItemDecoratorMetadata */ },
-});
-```
-
-### `core.shell.palette.results`
-
-Headless sources of command palette rows that live on the client (the navigation plugin's Recent items). Mounted only while the palette is open. Rows from a source come first while the query is empty and after the page results once the user types; sources are mounted in `order`.
-
-- Export: `PaletteResultsSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `PaletteResultsContext`
-- Metadata: `SlotOrdering`
-
-Context (`PaletteResultsContext`):
-
-```ts
-/** The text typed into the palette (empty right after opening). */
-query: string;
-/** Report the rows this source contributes for the current query (call it again whenever they change; an empty list clears them). `sourceId` keeps one source from overwriting another. */
-onResults: (props: { sourceId: string; results: PaletteSlotResult[]; }) => void;
-```
-
-Metadata (`SlotOrdering`):
-
-```ts
-/** Position among the slot's fillers (lower first, default `0`). */
-order?: number;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { PaletteResultsSlot } from "@checkstack/frontend-api";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(PaletteResultsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: PaletteResultsContext
-  metadata: { /* SlotOrdering */ },
+  metadata: { /* NavItemDecoratorMetadata: fill in resourceType: ... */ },
 });
 ```

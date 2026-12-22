@@ -245,17 +245,22 @@ export function createFakeAuth({
       userId,
       objectType,
       action,
+      includeCreator = false,
     }: {
       userId: string;
       objectType: string;
       action: "read" | "operate" | "manage";
+      includeCreator?: boolean;
     }) => {
       const mine = new Set(teams.get(userId));
       const types =
         objectType === childType
           ? [childType, INHERITANCE_PARENT_TYPE]
           : [objectType];
-      let hasGrant = creators.get(userId)?.has(objectType) ?? false;
+      // As in the auth backend: a `creator` grant covers no existing object, so
+      // it counts only when asked for (the `type` mode does).
+      let hasGrant =
+        includeCreator && (creators.get(userId)?.has(objectType) ?? false);
       for (const [key, list] of tuples) {
         if (!types.includes(key.split(":")[0]!)) continue;
         if (

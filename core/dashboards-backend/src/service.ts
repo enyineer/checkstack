@@ -1,3 +1,4 @@
+import { mergePartialUpdate } from "@checkstack/common";
 import { containsPattern } from "@checkstack/backend-api";
 import { asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -7,6 +8,7 @@ import {
   type Dashboard,
   type DashboardSummary,
   type UpdateDashboardInput,
+  type DashboardSettings,
 } from "@checkstack/dashboards-common";
 import * as schema from "./schema";
 import { dashboards, homeDashboardPins, homePinLists } from "./schema";
@@ -223,6 +225,16 @@ export class DashboardService {
     input: UpdateDashboardInput;
   }): Promise<Dashboard | undefined> {
     const { id, ...patch } = input;
+    let settings: DashboardSettings | undefined;
+    if (patch.settings !== undefined) {
+      const current = await this.get({ id });
+      if (!current) return undefined;
+      settings = mergePartialUpdate({
+        schema: DashboardSettingsSchema,
+        current: current.settings,
+        update: patch.settings,
+      });
+    }
     const [row] = await this.db
       .update(dashboards)
       .set({
@@ -232,7 +244,7 @@ export class DashboardService {
           : { description: patch.description }),
         ...(patch.tags === undefined ? {} : { tags: patch.tags }),
         ...(patch.panels === undefined ? {} : { panels: patch.panels }),
-        ...(patch.settings === undefined ? {} : { settings: patch.settings }),
+        ...(settings === undefined ? {} : { settings }),
         ...(patch.visibility === undefined ? {} : { visibility: patch.visibility }),
         ...(patch.visibleRoleIds === undefined
           ? {}

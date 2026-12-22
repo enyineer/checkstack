@@ -1,33 +1,37 @@
-import { filterGuestCommands } from "./guest-commands";
 import {
   type RpcContext,
   type Logger,
   implementContract,
 } from "@checkstack/backend-api";
-import { extractErrorMessage, gateNamesTeamManagers } from "@checkstack/common";
+import {
+  evaluateGate,
+  extractErrorMessage,
+  gateNamesTeamManagers,
+  gateTeamNeeds,
+  NO_TEAM_GRANTS,
+  teamGrantTypes,
+  type Gate,
+  type GatePrincipal,
+  type TeamGrantLevel,
+  type TeamGrantTypes,
+} from "@checkstack/common";
 import {
   commandContract,
-  filterByAccessRules,
   type SearchResult,
 } from "@checkstack/command-common";
-import type { CommandRegistry } from "./registry";
+import type { CommandRegistry, GatedSearchResult } from "./registry";
 import {
   createFilterAccessibleIds,
   type SearchContext,
   type SearchPrincipal,
 } from "@checkstack/command-backend-api";
 import {
-  collectGateResourceTypes,
   findVisibleSettings,
   getResolvedSettingsPages,
   getSettingsKeywordContributions,
   visibleSettingsKeywords,
   settingsSearchResults,
 } from "./settings-registry";
-import type {
-  ResolvedSettingsPage,
-  GatePrincipal,
-} from "@checkstack/common";
 
 /**
  * Creates the command router using contract-based implementation.
@@ -48,20 +52,27 @@ async function resolveCallerRules(context: RpcContext): Promise<string[]> {
   }
 }
 
-/** Guests also lose commands without rules (see `filterGuestCommands`). */
-function applyGuestCommandRule<
-  T extends { type: string; requiredAccessRules?: string[] },
->({
-  items,
-  context,
-  callerRules,
+/**
+ * PURE: the results the caller receives. A gate is evaluated exactly like a
+ * route's (global rules, or a team grant at the level the backend checks). A
+ * command WITHOUT a gate is for signed-in callers: it usually leads to a page
+ * that needs an account, so a guest never sees it. Entity results carry no
+ * gate, their provider filtered each object already.
+ */
+export function visibleResults({
+  results,
+  principal,
 }: {
-  items: T[];
-  context: RpcContext;
-  callerRules: string[];
-}): T[] {
-  if (context.user) return items;
-  return filterGuestCommands({ items, anonymousRules: callerRules });
+  results: readonly GatedSearchResult[];
+  principal: GatePrincipal;
+}): SearchResult[] {
+  return results
+    .filter(({ gate, result }) =>
+      gate
+        ? evaluateGate({ gate, principal })
+        : result.type !== "command" || principal.isAuthenticated,
+    )
+    .map(({ result }) => result);
 }
 
 const os = implementContract(commandContract);
@@ -82,128 +93,100 @@ function getUserAccessRules(context: RpcContext): string[] {
 }
 
 /**
- * Resolve which of the `manageCapability` types declared by the candidate items
- * the caller can actually create/manage through a TEAM grant.
- *
- * Without this the palette filters on global rules only, so a team-scoped user
- * (a create-capability grant, no global `*.manage`) loses the very commands they
- * are allowed to run. Only the DISTINCT declared types are probed - a handful per
- * request - and `includeCreator` matches the `type-scoped` middleware, so a team
- * member who may CREATE the type qualifies before owning an instance.
- * Fails CLOSED: an auth error yields no team types, leaving global-rule gating.
+ * The team grants (of the ones the gates ask about) the caller holds. Asks the
+ * auth service the same questions the RPC middleware asks when the command's
+ * procedure is called, one per distinct type and level. Fails CLOSED per
+ * question: an auth outage hides a command, it never reveals one.
  */
-async function resolveManageableTypes({
+async function resolveTeamGrants({
   context,
-  items,
+  gates,
   logger,
 }: {
   context: RpcContext;
-  items: SearchResult[];
+  gates: readonly Gate[];
   logger: Logger;
-}): Promise<Set<string>> {
-  const declared = new Set<string>();
-  for (const item of items) {
-    const capability = item.manageCapability;
-    if (!capability) continue;
-    declared.add(capability.objectType);
-    if (capability.parentType) declared.add(capability.parentType);
-  }
-  return probeTeamGrantTypes({ context, types: declared, logger });
-}
-
-/**
- * Which of `types` the caller can create or manage through a TEAM grant.
- * Probes only the given (distinct, few) types. Fails CLOSED per type.
- */
-async function probeTeamGrantTypes({
-  context,
-  types,
-  logger,
-}: {
-  context: RpcContext;
-  types: ReadonlySet<string>;
-  logger: Logger;
-}): Promise<Set<string>> {
+}): Promise<TeamGrantTypes> {
   const user = context.user;
   if (!user || (user.type !== "user" && user.type !== "application")) {
-    return new Set();
+    return NO_TEAM_GRANTS;
   }
-  if (types.size === 0) return new Set();
-
-  const granted = await Promise.all(
-    [...types].map(async (objectType) => {
+  const caller = { userId: user.id, userType: user.type };
+  const needs = gateTeamNeeds({ gate: { any: gates } });
+  const held = await Promise.all(
+    needs.map(async ({ type, level }) => {
       try {
+        if (level === "create") {
+          const { hasCapability } = await context.auth.hasCreateCapability({
+            ...caller,
+            objectType: type,
+          });
+          return hasCapability;
+        }
         const { hasGrant } = await context.auth.hasAnyTypeGrant({
-          userId: user.id,
-          userType: user.type as "user" | "application",
-          objectType,
-          action: "manage",
-          includeCreator: true,
+          ...caller,
+          objectType: type,
+          action: level,
         });
-        return hasGrant ? objectType : null;
+        return hasGrant;
       } catch (error) {
         logger.debug(
-          `command palette: type-grant probe failed for ${objectType}: ${extractErrorMessage(error)}`,
+          `command palette: team grant lookup failed for ${type} (${level}): ${extractErrorMessage(error)}`,
         );
-        return null;
+        return false;
       }
     }),
   );
-
-  return new Set(granted.filter((t): t is string => t !== null));
+  const typesAt = (level: TeamGrantLevel): string[] =>
+    needs.filter((need, index) => held[index] && need.level === level).map((need) => need.type);
+  return teamGrantTypes({
+    read: typesAt("read"),
+    operate: typesAt("operate"),
+    manage: typesAt("manage"),
+    create: typesAt("create"),
+  });
 }
 
-/**
- * The settings-gate principal for the caller: access rules, team membership
- * and the team-grant types the registered settings gates depend on.
- */
-async function resolveSettingsPrincipal({
+/** The facts `gates` are evaluated against, for a user, an application or a guest. */
+async function resolvePrincipal({
   context,
+  gates,
   logger,
   isTeamManager,
 }: {
   context: RpcContext;
+  gates: readonly Gate[];
   logger: Logger;
   isTeamManager: IsTeamManager;
 }): Promise<GatePrincipal> {
   const user = context.user;
-  const isHuman = user?.type === "user" || user?.type === "application";
   const teamCount =
     user && (user.type === "user" || user.type === "application")
       ? (user.teamIds?.length ?? 0)
       : 0;
-  const pages = getResolvedSettingsPages();
   const managesAnyTeam =
-    user?.type === "user" && gatesNeedTeamManager({ pages })
+    user?.type === "user" && gates.some((gate) => gateNamesTeamManagers({ gate }))
       ? await probeTeamManager({ userId: user.id, logger, isTeamManager })
       : false;
   return {
-    isAuthenticated: isHuman,
-    accessRules: getUserAccessRules(context),
+    isAuthenticated: user?.type === "user" || user?.type === "application",
+    accessRules: await resolveCallerRules(context),
     isInAnyTeam: teamCount > 0 || managesAnyTeam,
     managesAnyTeam,
-    manageableTypes: await probeTeamGrantTypes({
-      context,
-      types: collectGateResourceTypes({ pages }),
-      logger,
-    }),
+    teamGrants: await resolveTeamGrants({ context, gates, logger }),
   };
 }
 
+const gatesOf = (results: readonly GatedSearchResult[]): Gate[] =>
+  results.flatMap(({ gate }) => (gate ? [gate] : []));
+
+const settingsGates = (): Gate[] =>
+  getResolvedSettingsPages().flatMap((page) =>
+    page.sections.map((section) => section.gate),
+  );
+
 /** Looks up whether a user manages at least one team (auth S2S). */
 export type IsTeamManager = (params: { userId: string }) => Promise<boolean>;
-
-function gatesNeedTeamManager({
-  pages,
-}: {
-  pages: readonly ResolvedSettingsPage[];
-}): boolean {
-  return pages.some((page) =>
-    page.sections.some((section) =>
-      gateNamesTeamManagers({ gate: section.gate }),
-    ),
-  );
-}
 
 /** Fails closed: an auth outage hides the manager-only page, never reveals it. */
 async function probeTeamManager({
@@ -251,17 +234,17 @@ async function runProvider({
   base: Omit<SearchContext, "signal">;
   logger: Logger;
   onlyCommands?: boolean;
-}): Promise<SearchResult[]> {
+}): Promise<GatedSearchResult[]> {
   try {
     const results = await provider.search({
       query,
       context: { ...base, signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) },
     });
     const filtered = onlyCommands
-      ? results.filter((r) => r.type === "command")
+      ? results.filter(({ result }) => result.type === "command")
       : results;
     return filtered
-      .toSorted((a, b) => (b.score ?? 0) - (a.score ?? 0))
+      .toSorted((a, b) => (b.result.score ?? 0) - (a.result.score ?? 0))
       .slice(0, onlyCommands ? undefined : PROVIDER_RESULT_LIMIT);
   } catch (error) {
     logger.error(
@@ -309,41 +292,35 @@ export const createCommandRouter = ({
       ),
     );
 
-    // Settings pages/sections/fields the caller can open (gate-filtered here,
-    // so they carry no requiredAccessRules). Skipped for an empty query: the
-    // palette's empty state lists commands, not every settings page.
-    if (query.length > 0) {
-      try {
-        const principal = await resolveSettingsPrincipal({ context, logger, isTeamManager });
-        providerResults.push(
-          settingsSearchResults({
-            pages: getResolvedSettingsPages(),
-            principal,
-            query,
-          }),
-        );
-      } catch (error) {
-        logger.error(`Settings search failed: ${extractErrorMessage(error)}`);
-      }
-    }
-
-    // Flatten, then filter by the global rules OR a team grant on a declared
-    // manageCapability type (so team-scoped users keep their commands).
-    const allResults = providerResults.flat();
-    const manageableTypes = await resolveManageableTypes({
-      context,
-      items: allResults,
-      logger,
-    });
-    return applyGuestCommandRule({
-      items: filterByAccessRules({
-        items: allResults,
-        userAccessRules,
-        manageableTypes,
+    const gatedResults = providerResults.flat();
+    const results = visibleResults({
+      results: gatedResults,
+      principal: await resolvePrincipal({
+        context,
+        gates: gatesOf(gatedResults),
+        logger,
+        isTeamManager,
       }),
-      context,
-      callerRules: userAccessRules,
     });
+    // Settings pages/sections/fields the caller can open. Skipped for an empty
+    // query: the palette's empty state lists commands, not every settings page.
+    if (query.length === 0) return results;
+    try {
+      const settings = settingsSearchResults({
+        pages: getResolvedSettingsPages(),
+        principal: await resolvePrincipal({
+          context,
+          gates: settingsGates(),
+          logger,
+          isTeamManager,
+        }),
+        query,
+      });
+      return [...results, ...settings];
+    } catch (error) {
+      logger.error(`Settings search failed: ${extractErrorMessage(error)}`);
+      return results;
+    }
   });
 
   /**
@@ -371,20 +348,15 @@ export const createCommandRouter = ({
       ),
     );
 
-    const allCommands = providerResults.flat();
-    const manageableTypes = await resolveManageableTypes({
-      context,
-      items: allCommands,
-      logger,
-    });
-    return applyGuestCommandRule({
-      items: filterByAccessRules({
-        items: allCommands,
-        userAccessRules,
-        manageableTypes,
+    const commands = providerResults.flat();
+    return visibleResults({
+      results: commands,
+      principal: await resolvePrincipal({
+        context,
+        gates: gatesOf(commands),
+        logger,
+        isTeamManager,
       }),
-      context,
-      callerRules: userAccessRules,
     });
   });
 
@@ -393,7 +365,12 @@ export const createCommandRouter = ({
    * ranked by an optional query, with deep links and per-section AI tools.
    */
   const findSettings = os.findSettings.handler(async ({ input, context }) => {
-    const principal = await resolveSettingsPrincipal({ context, logger, isTeamManager });
+    const principal = await resolvePrincipal({
+      context,
+      gates: settingsGates(),
+      logger,
+      isTeamManager,
+    });
     return {
       pages: findVisibleSettings({
         pages: getResolvedSettingsPages(),
@@ -407,7 +384,12 @@ export const createCommandRouter = ({
 
   /** Runtime settings keywords for the pages the caller can open. */
   const getSettingsKeywords = os.getSettingsKeywords.handler(async ({ context }) => {
-    const principal = await resolveSettingsPrincipal({ context, logger, isTeamManager });
+    const principal = await resolvePrincipal({
+      context,
+      gates: settingsGates(),
+      logger,
+      isTeamManager,
+    });
     return {
       keywords: visibleSettingsKeywords({
         pages: getResolvedSettingsPages(),

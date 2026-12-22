@@ -1253,7 +1253,7 @@ export function validateContractInputBounds({
  * that a procedure using a team-scopable rule declares one. What a type cannot
  * check is checked here, against the live contract:
  *
- * - every INPUT-derived path (`id.param`, `object.typeParam/idParam`,
+ * - every INPUT-derived path (`id.idParam`, `object.typeParam/idParam`,
  *   `bulk.idsParam`, `create.teamIdParam` / `create.parent.idParam`,
  *   `parent.idParam`) exists in the procedure's input schema. The middleware
  *   fails CLOSED when a path does not resolve, so a typo would deny every call;
@@ -1296,7 +1296,7 @@ export function validateContractInstanceAccess({
 
     switch (ia.by) {
       case "id": {
-        flagMissingInputPath({ ...pathCtx, configKey: "param", path: ia.param });
+        flagMissingInputPath({ ...pathCtx, configKey: "idParam", path: ia.idParam });
         break;
       }
       case "object": {

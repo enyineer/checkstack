@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { describeIssue } from "./issue-text";
+import { describeIssue, describeIssueWithPlace } from "./issue-text";
 import { findTemplatePlaceholders } from "./template-placeholders";
 
 describe("describeIssue", () => {
@@ -53,5 +53,17 @@ describe("findTemplatePlaceholders", () => {
 
   it("finds nothing in a filled-in definition", () => {
     expect(findTemplatePlaceholders({ triggers: [{ event: "x", config: { connectionId: "c1" } }] })).toEqual([]);
+  });
+});
+
+describe("describeIssueWithPlace", () => {
+  it("names the step, trigger or condition the issue is about", () => {
+    expect(
+      describeIssueWithPlace({ path: ["actions", 1, "config", "title"], message: "reads as empty" }),
+    ).toBe("Step 2, Title: reads as empty");
+    expect(
+      describeIssueWithPlace({ path: ["triggers", 0, "filter"], message: "reads as empty" }),
+    ).toBe("Trigger 1, Filter: reads as empty");
+    expect(describeIssueWithPlace({ path: ["name"], message: "too long" })).toBe("Name: too long");
   });
 });

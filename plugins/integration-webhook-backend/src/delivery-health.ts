@@ -275,7 +275,6 @@ export function createDeliveryHealthTracker({
           await problems.report({
             key: { endpoint },
             condition: "clear",
-            severity: "error",
             title: `Webhook deliveries to ${endpoint} are failing`,
             evidence: {
               endpoint,

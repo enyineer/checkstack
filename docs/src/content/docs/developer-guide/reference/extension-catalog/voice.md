@@ -43,13 +43,15 @@ summary?: (args: { node: FlowNode; locale: string }) => string;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { FlowNodeEditorSlot } from "@checkstack/voice-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(FlowNodeEditorSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(FlowNodeEditorSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: FlowNodeEditorProps
-  metadata: { /* FlowNodeEditorMetadata */ },
+  metadata: { /* FlowNodeEditorMetadata: fill in nodeTypeId: ... */ },
 });
 ```

@@ -26,13 +26,15 @@ order?: number;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(AboutSectionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(AboutSectionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* SlotOrdering */ },
+  // metadata: { ... } is optional (SlotOrdering)
 });
 ```

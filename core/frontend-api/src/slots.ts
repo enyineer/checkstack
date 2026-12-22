@@ -186,9 +186,10 @@ export interface CreateSlotOptions<TContext> {
 }
 
 /**
- * Core layout slots - no context required
+ * A section of the dashboards plugin's widget picker and the stacked fallback
+ * of Home. `title` and `description` in the metadata name it.
  *
- * `DashboardSlot` extensions declare an `order` in their metadata; the slot
+ * Extensions declare an `order` in their metadata; the slot
  * renders them sorted ascending (lower = first). Unspecified order
  * defaults to 0. This lets plugins position their dashboard contributions
  * relative to the platform-owned sections without a fixed slot per position.

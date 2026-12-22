@@ -100,6 +100,7 @@
       "describeDeliveryError": "function",
       "directAcknowledgeServiceRef": "const",
       "escapeHtml": "function",
+      "failureOfStatus": "function",
       "filterReadableByResolver": "function",
       "formatMessageBody": "function",
       "formatMessageSubjects": "function",

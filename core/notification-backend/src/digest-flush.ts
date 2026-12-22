@@ -108,21 +108,27 @@ export async function flushDueDigests({
       await store.finish({ ids, claimToken, now });
     } else {
       result.digestsFailed += 1;
-      // Retry items that still have attempts left; give up on the rest.
-      const retry = items.filter((i) => i.attempts + 1 < maxAttempts);
-      const giveUp = items.filter((i) => i.attempts + 1 >= maxAttempts);
+      // Retry items that still have attempts left; give up on the rest, and on
+      // all of them when the channel said a retry cannot help.
+      const retryable = (outcome.failure ?? "retryable") === "retryable";
+      const retry = items.filter((i) => retryable && i.attempts + 1 < maxAttempts);
+      const giveUp = items.filter((i) => !retry.includes(i));
       const maxSoFar = Math.max(...items.map((i) => i.attempts));
       await store.releaseForRetry({
         ids: retry.map((i) => i.id),
         claimToken,
         retryAt: new Date(
-          now.getTime() + digestRetryDelayMs({ attempts: maxSoFar }),
+          now.getTime() +
+            Math.max(
+              digestRetryDelayMs({ attempts: maxSoFar }),
+              outcome.retryAfterMs ?? 0,
+            ),
         ),
       });
       if (giveUp.length > 0) {
         result.itemsGivenUp += giveUp.length;
         logger.warn(
-          `[digest] Giving up on ${giveUp.length} held item(s) of ${first.userId} on ${first.strategyQualifiedId} after ${maxAttempts} attempts: ${outcome.error}`,
+          `[digest] Giving up on ${giveUp.length} held item(s) of ${first.userId} on ${first.strategyQualifiedId} after ${retryable ? `${maxAttempts} attempts` : `a ${outcome.failure} failure`}: ${outcome.error}`,
         );
         await store.finish({
           ids: giveUp.map((i) => i.id),

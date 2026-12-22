@@ -357,7 +357,7 @@ const healthCheckCollectorExtensionPoint: ExtensionPoint<HealthCheckCollectorExt
 
 ### healthCheckHooks
 ```ts
-const healthCheckHooks: { readonly assignmentChanged: Hook<{ systemId: string; configurationId: string; }>; readonly checkCompleted: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; }>; readonly checkFailed: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; }>; }
+const healthCheckHooks: { readonly assignmentChanged: Hook<{ systemId: string; configurationId: string; }>; readonly checkCompleted: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; systemName?: string | undefined; configurationName?: string | undefined; }>; readonly checkFailed: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; systemName?: string | undefined; configurationName?: string | undefined; }>; }
 ```
 
 ### healthCheckStrategyExtensionPoint

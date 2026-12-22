@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { defineResource, defineSettingsPage, defineSettingsSection, type GatePrincipal } from "@checkstack/common";
+import {
+  defineResource,
+  defineSettingsPage,
+  defineSettingsSection,
+  type GatePrincipal,
+  NO_TEAM_GRANTS,
+  teamGrantTypes,
+} from "@checkstack/common";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import {
   clearSettingsRegistry,
-  collectGateResourceTypes,
   findVisibleSettings,
   getResolvedSettingsPages,
   registerSettings,
@@ -68,7 +74,7 @@ function principal(
     accessRules: [],
     isInAnyTeam: false,
     managesAnyTeam: false,
-    manageableTypes: new Set(),
+    teamGrants: NO_TEAM_GRANTS,
     ...overrides,
   };
 }
@@ -125,11 +131,6 @@ describe("settings registry", () => {
     ]);
   });
 
-  it("collects the team-scopable types the gates depend on", () => {
-    expect(collectGateResourceTypes({ pages: [{ ...secretsPage }] })).toEqual(
-      new Set([SECRET_TYPE]),
-    );
-  });
 });
 
 describe("findVisibleSettings", () => {
@@ -160,7 +161,7 @@ describe("findVisibleSettings", () => {
   it("team-scoped secret manager sees only the team-scopable section", () => {
     const found = findVisibleSettings({
       pages,
-      principal: principal({ manageableTypes: new Set([SECRET_TYPE]) }),
+      principal: principal({ teamGrants: teamGrantTypes({ manage: [SECRET_TYPE], create: [SECRET_TYPE] }) }),
       group: "organization",
     });
     expect(found.map((p) => p.id)).toEqual(["secrets"]);
@@ -304,7 +305,7 @@ describe("runtime settings keywords", () => {
     expect(
       visibleSettingsKeywords({
         pages,
-        principal: principal({ manageableTypes: new Set([SECRET_TYPE]) }),
+        principal: principal({ teamGrants: teamGrantTypes({ manage: [SECRET_TYPE], create: [SECRET_TYPE] }) }),
         contributions,
       }),
     ).toEqual([contributions[1], contributions[2]]);

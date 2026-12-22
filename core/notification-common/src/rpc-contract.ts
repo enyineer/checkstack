@@ -367,9 +367,8 @@ export const notificationContract = {
    * notification; otherwise the caller sees every recent attempt
    * across the platform.
    *
-   * Visibility-only — there is no retry mechanism in v1; a `failure`
-   * here is a final outcome that an admin actions manually (re-trigger
-   * the source event, fix the misconfigured channel, etc.).
+   * One row per send: a retryable failure is followed by up to three more
+   * sends (`delivery-retry.ts` in notification-backend), each with its own row.
    */
   getDeliveryAttempts: proc({
     ai: {

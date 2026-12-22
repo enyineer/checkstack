@@ -24,12 +24,14 @@ configurationId: string;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { HealthCheckConfigDetailsSlot } from "@checkstack/healthcheck-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HealthCheckConfigDetailsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(HealthCheckConfigDetailsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: { configurationId: string; }
 });
 ```
@@ -54,12 +56,14 @@ buckets: TypedAggregatedBucket<TAggregatedResult>[];
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { HealthCheckDiagramSlot } from "@checkstack/healthcheck-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HealthCheckDiagramSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(HealthCheckDiagramSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: HealthCheckDiagramSlotContext
 });
 ```
@@ -85,12 +89,14 @@ registerPart: RegisterEditorPart;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { AssignmentSettingsSectionSlot } from "@checkstack/healthcheck-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(AssignmentSettingsSectionSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(AssignmentSettingsSectionSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: AssignmentSettingsSectionContext
 });
 ```
@@ -117,12 +123,14 @@ registerPart: RegisterEditorPart;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { HealthCheckEditorSectionSlot } from "@checkstack/healthcheck-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HealthCheckEditorSectionSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(HealthCheckEditorSectionSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: HealthCheckEditorSectionContext
 });
 ```
@@ -165,14 +173,16 @@ precedence?: number;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { ResultViewerSlot } from "@checkstack/healthcheck-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(ResultViewerSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(ResultViewerSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: ResultViewerSlotContext
-  metadata: { /* ResultViewerSlotMetadata */ },
+  metadata: { /* ResultViewerSlotMetadata: fill in viewerKind: ... */ },
 });
 ```
 
@@ -194,12 +204,14 @@ run: HealthCheckRun;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { RunDetailExtrasSlot } from "@checkstack/healthcheck-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(RunDetailExtrasSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(RunDetailExtrasSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: the context type above
 });
 ```

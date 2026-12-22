@@ -26,8 +26,7 @@ Usage:
 ```ts
 import { triageAcknowledgeExtensionPoint } from "@checkstack/triage-backend-api";
 
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
+// in a handler, a job or afterPluginsReady: the owner answers once it has started
 env.getExtensionPoint(triageAcknowledgeExtensionPoint).acknowledgeAs(/* args: { userId: string; systemId: string; note?: string; } */);
 ```
 

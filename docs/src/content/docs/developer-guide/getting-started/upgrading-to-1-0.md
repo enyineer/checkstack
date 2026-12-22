@@ -140,7 +140,7 @@ export const widgetContract = {
   deleteWidget: proc({
     userType: "user",
     access: [widgetAccess.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     docs: { summary: "Delete a widget." },
     ai: {
       effect: "destructive",
@@ -158,7 +158,7 @@ export const WidgetApi = createClientDefinition(widgetContract, pluginMetadata);
 
 | Mode | Use it for |
 | --- | --- |
-| `{ by: "id", param }` | One resource, authorized against the caller's grant on that id |
+| `{ by: "id", idParam }` | One resource, authorized against the caller's grant on that id |
 | `{ by: "listFilter" }` | A list or search; the caller's readable scope filters the query before limit and offset |
 | `{ by: "create", teamIdParam, idField }` | A create; the owning team's grant is written for the new id |
 | `{ by: "parent", type, idParam }` | An object created or changed "for" a parent resource such as a system |
@@ -169,6 +169,8 @@ export const WidgetApi = createClientDefinition(widgetContract, pluginMetadata);
 Every string and array in a procedure input must be bounded (`.max()`), and an id is `ResourceIdSchema` (a non-empty string of at most 255 characters) from `@checkstack/common`. The platform audits both when your plugin boots in development and test, and `doctor` reports them.
 
 `record`, `parentRecord` and `object` cover keyed reads and generic relation endpoints. Pick the mode deliberately: `global` locks out team-scoped users. The full reference, with the access checks that guard it, is [Teams](/checkstack/developer-guide/backend/teams/).
+
+An update procedure takes `partialUpdate(CreateSchema)`, never `CreateSchema.partial()`: with `.partial()` a field that has a default is reset when the caller leaves it out. `mergePartialUpdate` applies the input to the stored value. See [Common plugins](/checkstack/developer-guide/common/plugins/).
 
 ### Settings
 
@@ -276,7 +278,7 @@ The plugin-facing contract is fixed for 1.0, so it is shaped to grow without bre
   | `orThrow(value, "Item", { id })` | `orThrow({ value, what: "Item", id })` |
   | `rpcClientAs(applicationId)`, `rpcClientAsUser(userId)` | `rpcClientAs({ applicationId })`, `rpcClientAsUser({ userId })` |
   | `signalService.broadcast(signal, payload)` | `signalService.broadcast({ signal, payload })` |
-  | `signalService.sendToUser(signal, userId, payload)` | `signalService.sendToUser({ signal, userId, payload })` (also `sendToUsers` with `userIds`, `sendToAuthorizedUsers` with `pluginMetadata` and `accessRule`) |
+  | `signalService.sendToUser(signal, userId, payload)` | `signalService.sendToUser({ signal, userId, payload })` (also `sendToUsers` with `userIds`, `sendToAuthorizedUsers` with `accessRule` and, for a payload about one object, `resourceId`) |
   | `worker.enqueue(data, { startDelay })`, `handler: async (data, job) => ...` | `worker.enqueue({ data, startDelay })`, `handler: async ({ data, job }) => ...` |
   | `findBlockingCidr(ip, denyCidrs)`, `new SsrfBlockedError(host, blockedIp, cidr)` | the same fields as one object |
   | `queue.enqueue(data, options)`, `queue.consume(consumer, options)`, `queue.scheduleRecurring(data, options)` | `queue.enqueue({ data, options })`, `queue.consume({ consumer, options })`, `queue.scheduleRecurring({ data, options })` |
@@ -293,6 +295,8 @@ The plugin-facing contract is fixed for 1.0, so it is shaped to grow without bre
 - **User-visible labels are `Text`.** `registerReadinessCheck` accepts a `label` next to its stable `name`; `PluginResourceKind.label`, `VerificationIssueResult.message` and an integration provider's `documentation.setupGuide` are `Text`, so resolve them with `resolveText` before showing them.
 - **An integration provider always declares `config`.** `IntegrationProvider` extends the shared `RegistryDefinition` with no `Omit` hack: a provider without connection settings no longer exists, and the provider list no longer carries `hasConnectionSchema`.
 - **`register` may be `async`.** The loader awaits it before it orders plugins, so a plugin can read a file or a lazily imported module while it declares itself.
+- **A command palette entry has a `gate`.** `requiredAccessRules` is gone: give the command the gate of the page it opens, and people with a team role see it too. See the [command palette](/checkstack/developer-guide/backend/command-palette/).
+- **A problem's `clear` report needs no `severity`.** The problem keeps the one of its last bad report.
 - **zod is not re-exported.** `import { z } from "zod"` and list `zod` in `dependencies`. Importing `z` from `@checkstack/backend-api` no longer compiles.
 - **A curated root.** `@checkstack/backend-api` holds what a plugin needs. Host wiring (and the privileged `hostServices`) is in `@checkstack/backend-api/host`, script execution in `@checkstack/backend-api/sandbox`. A domain plugin never imports `/host`; if you think you need to, the platform plugin that owns the capability is missing an extension point (see [Host services](/checkstack/developer-guide/backend/services/#host-services)).
 - **Duplicate ids throw.** A registry that is keyed by an id (pinned-artifact providers, public-host resolvers, strategies) rejects a second registration of the same id naming both plugins, and removes a plugin's entries when it is uninstalled.
@@ -396,6 +400,8 @@ export default createFrontendPlugin({
 - **Navigation comes from `ia`** in your `*-common` routes. A frontend route spec adds no label, icon or menu entry.
 - **Settings pages** register the descriptor and its page body under `settings: { pages: [{ descriptor, sectionLayout, load }] }`. There is no `routes` entry for them.
 - **Slots** are filled with `ext.slot(Slot, { id, component })` from an `extensionScope({ pluginId })`, which prefixes your ids. `defineMetadataExtension`, `defineHeadless` and `defineDashboardWidget` cover slots that need no component or a dashboard card. A slot mounted per list row declares a `contextKey` when it is created. See [Frontend extension points](/checkstack/developer-guide/frontend/extension-points/).
+- **`useInitOnceForKey` takes one object:** `useInitOnceForKey({ value, key, onInit })`.
+- **`<Tip>` and `<TipBanner>` require a `gate`.** Name the procedure of what the tip suggests, or `{ open: "<why everybody may see it>" }`.
 - **Other fields** are optional and plain: `redirects` for query-aware old URLs, `mentions`, and `apis` (omit it when you provide none).
 
 In components, `usePluginClient(WidgetApi)` gives a typed client. Queries and mutations invalidate your own plugin's queries on success, and a mutation can report its outcome with `useMutation({ toast: { ok, fail } })`. A confirmation dialog is `const confirm = useConfirm()` and `if (await confirm({ title, variant: "danger" })) ...`. See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/).

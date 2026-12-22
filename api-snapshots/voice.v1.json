@@ -103,8 +103,7 @@
           }
         },
         "required": [
-          "entryId",
-          "baseUrl"
+          "entryId"
         ],
         "type": "object"
       },

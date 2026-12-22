@@ -26,14 +26,16 @@ loadScopeOptions: (ctx: { rpcApi: RpcApi; }) => Promise<Partial<StatusPageScopeO
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { StatusPageScopeSourceSlot } from "@checkstack/status-page-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(StatusPageScopeSourceSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(StatusPageScopeSourceSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* StatusPageScopeSourceMetadata */ },
+  metadata: { /* StatusPageScopeSourceMetadata: fill in loadScopeOptions: ... */ },
 });
 ```
 
@@ -69,14 +71,16 @@ kind: string;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { PublicEventDetailSlot } from "@checkstack/status-page-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(PublicEventDetailSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(PublicEventDetailSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: PublicEventDetailContext
-  metadata: { /* PublicEventDetailMetadata */ },
+  metadata: { /* PublicEventDetailMetadata: fill in kind: ... */ },
 });
 ```
 
@@ -114,14 +118,16 @@ keys: readonly string[];
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { StatusWidgetEditorPartSlot } from "@checkstack/status-page-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(StatusWidgetEditorPartSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(StatusWidgetEditorPartSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: StatusWidgetEditorPartProps
-  metadata: { /* StatusWidgetEditorPartMetadata */ },
+  metadata: { /* StatusWidgetEditorPartMetadata: fill in partId: ..., keys: ... */ },
 });
 ```
 
@@ -157,13 +163,15 @@ manageLink?: StatusWidgetManageLink;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { StatusWidgetRendererSlot } from "@checkstack/status-page-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(StatusWidgetRendererSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(StatusWidgetRendererSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: StatusWidgetRendererProps
-  metadata: { /* StatusWidgetRendererMetadata */ },
+  metadata: { /* StatusWidgetRendererMetadata: fill in widgetTypeId: ... */ },
 });
 ```

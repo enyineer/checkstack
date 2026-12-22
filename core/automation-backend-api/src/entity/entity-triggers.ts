@@ -64,9 +64,11 @@ export interface EntityTriggerSpec<
    * Map a change to this trigger's `trigger.payload`. The return type is the
    * payload schema's type, so a mapper that drifts from the schema does not
    * compile; the result is still validated against the schema at run time
-   * (a change that maps to an invalid payload is logged and skipped).
+   * (a change that maps to an invalid payload is logged and skipped). May be
+   * async for a field that is looked up, like the name of the system; it runs
+   * once per firing, so keep it to one cheap read.
    */
-  toPayload(changed: EntityChangeOf<TState>): NoInfer<TPayload>;
+  toPayload(changed: EntityChangeOf<TState>): MaybePromise<NoInfer<TPayload>>;
   /** Durable lookup key of the entity a run is "about" (see `TriggerDefinition`). */
   contextKey?(args: { payload: TPayload }): MaybePromise<string | undefined>;
   /** Human label for the dimension `contextKey` extracts. */
@@ -156,18 +158,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * reported with a reason (the caller logs it and skips the firing) instead of
  * starting a run on a payload the trigger does not declare.
  */
-export function entityTriggerPayload<TState extends Record<string, unknown>>({
+export async function entityTriggerPayload<TState extends Record<string, unknown>>({
   trigger,
   changed,
 }: {
   trigger: AnyEntityTriggerSpec<TState>;
   changed: EntityChanged;
-}): EntityTriggerPayloadResult {
+}): Promise<EntityTriggerPayloadResult> {
   const parsedChange = parseEntityChange({ entity: trigger.entity, changed });
   if (!parsedChange.ok) return parsedChange;
   let mapped: unknown;
   try {
-    mapped = trigger.toPayload(parsedChange.change);
+    mapped = await trigger.toPayload(parsedChange.change);
   } catch (error) {
     return {
       ok: false,

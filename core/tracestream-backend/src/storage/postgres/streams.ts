@@ -1,4 +1,7 @@
 import {
+  mergePartialUpdate,
+} from "@checkstack/common";
+import {
   readScopeSql,
   type ScopedQueryRunner,
 } from "@checkstack/backend-api";
@@ -102,7 +105,13 @@ export function createStreamStore({ runner }: { runner: Runner }): StreamStore {
       // Merge the partial config over the stored policy, then re-parse so every
       // field stays defaulted and validated.
       const nextConfig = config
-        ? TraceStreamConfigSchema.parse({ ...existing.config, ...config })
+        ? TraceStreamConfigSchema.parse(
+            mergePartialUpdate({
+              schema: TraceStreamConfigSchema,
+              current: existing.config,
+              update: config,
+            }),
+          )
         : existing.config;
       const [row] = await runner
         .update(traceStreams)

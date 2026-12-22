@@ -1199,7 +1199,7 @@ export default createBackendPlugin({
               iconName: "Users",
               shortcuts: ["meta+shift+u", "ctrl+shift+u"],
               route: resolveRoute(authRoutes.routes.accessSection, { section: "users" }),
-              requiredAccessRules: [authAccess.users.read],
+              gate: { anyRule: [authAccess.users.read] },
             },
             {
               id: "createUser",
@@ -1209,7 +1209,7 @@ export default createBackendPlugin({
               route:
                 resolveRoute(authRoutes.routes.accessSection, { section: "users" }) +
                 "?action=create",
-              requiredAccessRules: [authAccess.users.manage],
+              gate: { anyRule: [authAccess.users.manage] },
             },
             {
               id: "roles",
@@ -1217,7 +1217,7 @@ export default createBackendPlugin({
               subtitle: "Manage roles and access rules",
               iconName: "Shield",
               route: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),
-              requiredAccessRules: [authAccess.roles.read],
+              gate: { anyRule: [authAccess.roles.read] },
             },
             {
               id: "mcpServer",
@@ -1225,7 +1225,7 @@ export default createBackendPlugin({
               subtitle: "Enable the MCP server and client registration",
               iconName: "Bot",
               route: resolveRoute(authRoutes.routes.signInSection, { section: "mcp" }),
-              requiredAccessRules: [authAccess.strategies],
+              gate: { anyRule: [authAccess.strategies] },
             },
             {
               id: "applications",
@@ -1236,7 +1236,7 @@ export default createBackendPlugin({
                 resolveRoute(authRoutes.routes.accessSection, {
                   section: "applications",
                 }),
-              requiredAccessRules: [authAccess.applications],
+              gate: { anyRule: [authAccess.applications] },
             },
           ],
         });

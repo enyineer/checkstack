@@ -4532,7 +4532,7 @@ function useFormOptionsResolvers(explicit?: Record<string, OptionsResolver>): Re
 
 ### useInitOnceForKey
 ```ts
-function useInitOnceForKey<T>(value: T | undefined | null, key: string | number | null | undefined, onInit: (value: T) => void): void
+function useInitOnceForKey<T>({ value, key, onInit, }: { value: T | undefined | null; key: string | number | null | undefined; onInit: (value: T) => void; }): void
 ```
 
 ### useIsMobile
