@@ -1,7 +1,10 @@
 import {
   UnrecoverableJobError,
+  type ConsumeOptions,
   type Queue,
+  type QueueJob,
   type QueueManager,
+  type QueueSubscription,
 } from "@checkstack/queue-api";
 import type {
   Hook,
@@ -125,8 +128,6 @@ interface LocalListenerRegistration {
  */
 export class EventBus implements HostEventBus {
   private queueChannels = new Map<string, Queue<unknown>>();
-  // hook id -> the retired ids whose queues are still drained for it.
-  private legacyQueueIds = new Map<string, readonly string[]>();
   private listeners = new Map<string, ListenerRegistration[]>();
   private localListeners = new Map<string, LocalListenerRegistration[]>();
   private workerGroups = new Map<string, Set<string>>(); // pluginId -> Set<workerGroup>
@@ -185,7 +186,11 @@ export class EventBus implements HostEventBus {
       payload: row.payload,
       meta: row.meta,
     };
-    await channel.enqueue({ data: envelope });
+    // A relay that dies between this and marking the row hands it over again.
+    await channel.enqueue({
+      data: envelope,
+      options: { jobId: `outbox:${row.id}` },
+    });
   }
 
   /**
@@ -195,18 +200,18 @@ export class EventBus implements HostEventBus {
     pluginId,
     hook,
     listener,
-    options = {},
+    options,
   }: {
     pluginId: string;
     hook: Hook<T>;
     listener: HookListener<T>;
-    options?: HookSubscribeOptions;
+    options: HookSubscribeOptions;
   }): Promise<HookUnsubscribe> {
     // Type narrowing for discriminated union
-    const mode = options.mode ?? "broadcast";
+    const { mode } = options;
     const workerGroup =
       "workerGroup" in options ? options.workerGroup : undefined;
-    const maxRetries = "maxRetries" in options ? options.maxRetries ?? 3 : 3;
+    const maxRetries = options.maxRetries ?? 3;
 
     // Handle instance-local mode separately (no queue involvement)
     if (mode === "instance-local") {
@@ -235,13 +240,13 @@ export class EventBus implements HostEventBus {
       this.workerGroups.set(pluginId, pluginWorkerGroups);
     }
 
-    // Determine consumer group with plugin namespacing
+    const listenerId = crypto.randomUUID();
+    // A broadcast listener is a group of its own: every listener of every
+    // instance gets each event. A worker group is shared by all instances.
     const consumerGroup =
       mode === "broadcast"
-        ? `${pluginId}.${hook.queueId}.broadcast.${this.instanceId}` // Unique per instance
-        : `${pluginId}.${workerGroup}`; // Shared across instances (namespaced)
-
-    const listenerId = crypto.randomUUID();
+        ? `${pluginId}.${hook.queueId}.broadcast.${this.instanceId}.${listenerId}`
+        : `${pluginId}.${workerGroup}`;
 
     const registration: ListenerRegistration = {
       id: listenerId,
@@ -267,107 +272,70 @@ export class EventBus implements HostEventBus {
     const channel = this.queueChannels.get(hook.id)!;
 
     // Register consumer with appropriate group
-    const handleJob = async (job: { data: unknown }) => {
+    const handleJob = async (job: QueueJob<unknown>) => {
       // Find listener by ID and invoke
       const currentListeners = this.listeners.get(hook.id) || [];
       const targetListener = currentListeners.find((l) => l.id === listenerId);
 
       if (targetListener) {
-        await this.invokeListener(targetListener, job.data as T);
+        await this.invokeListener({ registration: targetListener, job });
       }
     };
-    const consumeOptions = {
+    const consumeOptions: ConsumeOptions = {
       consumerGroup,
+      groupLifetime: mode === "work-queue" ? "shared" : "instance",
       maxRetries: mode === "work-queue" ? maxRetries : 0,
     };
-    await channel.consume({ consumer: handleJob, options: consumeOptions });
+    const subscriptions: QueueSubscription[] = [
+      await channel.consume({ consumer: handleJob, options: consumeOptions }),
+    ];
 
     // A renamed hook keeps draining its retired queue(s): deliveries enqueued
     // under the old id before an upgrade still reach the same consumer group.
     // The pinned queue (`queueId`) is already consumed above; drain the others.
     const legacyIds = (hook.legacyIds ?? []).filter((id) => id !== hook.queueId);
-    if (legacyIds.length > 0) {
-      this.legacyQueueIds.set(hook.id, legacyIds);
-      for (const legacyId of legacyIds) {
-        let legacyChannel = this.queueChannels.get(legacyId);
-        if (!legacyChannel) {
-          legacyChannel = this.queueManager.getQueue<T>(legacyId);
-          this.queueChannels.set(legacyId, legacyChannel);
-        }
-        await legacyChannel.consume({ consumer: handleJob, options: consumeOptions });
+    for (const legacyId of legacyIds) {
+      let legacyChannel = this.queueChannels.get(legacyId);
+      if (!legacyChannel) {
+        legacyChannel = this.queueManager.getQueue<T>(legacyId);
+        this.queueChannels.set(legacyId, legacyChannel);
       }
+      subscriptions.push(
+        await legacyChannel.consume({
+          consumer: handleJob,
+          options: consumeOptions,
+        }),
+      );
     }
 
     this.logger.debug(
       `Subscribed to hook ${hook.id} (plugin: ${pluginId}, mode: ${mode}, group: ${consumerGroup})`
     );
 
-    // Return unsubscribe function
-    return async () => {
-      await this.unsubscribe(pluginId, hook.id, listenerId, workerGroup);
+    return async ({ deleteGroup = false } = {}) => {
+      const remaining = (this.listeners.get(hook.id) ?? []).filter(
+        (entry) => entry.id !== listenerId,
+      );
+      if (remaining.length > 0) this.listeners.set(hook.id, remaining);
+      else this.listeners.delete(hook.id);
+      if (workerGroup) this.workerGroups.get(pluginId)?.delete(workerGroup);
+      for (const subscription of subscriptions) {
+        await subscription.close({ deleteGroup });
+      }
+      this.logger.debug(
+        `Unsubscribed listener ${listenerId} from hook ${hook.id}`,
+      );
     };
-  }
-
-  /**
-   * Unsubscribe from a hook
-   */
-  private async unsubscribe(
-    pluginId: string,
-    hookId: string,
-    listenerId: string,
-    workerGroup?: string
-  ): Promise<void> {
-    // Remove listener registration
-    const listeners = this.listeners.get(hookId) || [];
-    const updatedListeners = listeners.filter((l) => l.id !== listenerId);
-
-    if (updatedListeners.length === 0) {
-      this.listeners.delete(hookId);
-
-      // Stop queue if no more listeners
-      const channel = this.queueChannels.get(hookId);
-      if (channel) {
-        await channel.stop();
-        this.queueChannels.delete(hookId);
-      }
-      for (const legacyId of this.legacyQueueIds.get(hookId) ?? []) {
-        const legacyChannel = this.queueChannels.get(legacyId);
-        if (legacyChannel) {
-          await legacyChannel.stop();
-          this.queueChannels.delete(legacyId);
-        }
-      }
-      this.legacyQueueIds.delete(hookId);
-    } else {
-      this.listeners.set(hookId, updatedListeners);
-    }
-
-    // Remove from workerGroup tracking
-    if (workerGroup) {
-      const pluginWorkerGroups = this.workerGroups.get(pluginId);
-      if (pluginWorkerGroups) {
-        pluginWorkerGroups.delete(workerGroup);
-        if (pluginWorkerGroups.size === 0) {
-          this.workerGroups.delete(pluginId);
-        }
-      }
-    }
-
-    this.logger.debug(
-      `Unsubscribed listener ${listenerId} from hook ${hookId}`
-    );
   }
 
   /**
    * Emit a hook.
    *
    * Skips the underlying queue enqueue when no listener has been
-   * registered for the hook in this process. Without this guard, hooks
-   * with no subscribers (e.g. `core.plugin.initialized` when no plugin
-   * has registered a listener) would accumulate jobs in the in-memory
-   * queue forever — they'd be enqueued, no consumer group exists to
-   * process them, and `processNext` short-circuits before its cleanup
-   * pass when `consumerGroups.size === 0`.
+   * registered for the hook in this process. A queue holds the jobs of a
+   * queue without any consumer group for the first one that registers, so
+   * hooks nobody subscribes to (e.g. `core.plugin.initialized`) would
+   * accumulate there forever.
    *
    * Note: this checks listeners in the *local process*. In distributed
    * deployments with a Redis-backed queue, a subscriber on another
@@ -386,12 +354,14 @@ export class EventBus implements HostEventBus {
     meta?: HookEventMeta;
     tx?: OutboxExecutor;
   }): Promise<void> {
-    const hasDistributedListeners =
-      (this.listeners.get(hook.id)?.length ?? 0) > 0;
-    const hasLocalListeners =
-      (this.localListeners.get(hook.id)?.length ?? 0) > 0;
 
-    if (!hasDistributedListeners && !hasLocalListeners) {
+    const eventMeta: HookEventMeta = {
+      ...(meta ?? { actor: SYSTEM_ACTOR }),
+      eventId: crypto.randomUUID(),
+    };
+
+    // Instance-local listeners only hear `emitLocal`.
+    if ((this.listeners.get(hook.id)?.length ?? 0) === 0) {
       this.logger.debug(
         `Dropped hook ${hook.id}: no listeners registered`,
       );
@@ -407,7 +377,7 @@ export class EventBus implements HostEventBus {
         hookId: hook.id,
         queueId: hook.queueId,
         payload,
-        meta: meta ?? { actor: SYSTEM_ACTOR },
+        meta: eventMeta,
       });
       this.outbox.relay.kick();
       this.logger.debug(`Recorded outbox hook: ${hook.id}`);
@@ -429,7 +399,7 @@ export class EventBus implements HostEventBus {
       const envelope: HookEnvelope<T> = {
         [HOOK_ENVELOPE_MARKER]: 1,
         payload,
-        meta: meta ?? { actor: SYSTEM_ACTOR },
+        meta: eventMeta,
       };
       await channel.enqueue({ data: envelope });
     } catch (error) {
@@ -469,7 +439,10 @@ export class EventBus implements HostEventBus {
 
     // Local hooks bypass the queue, so deliver `meta` straight to listeners
     // (defaulting to the system actor when none was provided).
-    const resolvedMeta: HookEventMeta = meta ?? { actor: SYSTEM_ACTOR };
+    const resolvedMeta: HookEventMeta = {
+      ...(meta ?? { actor: SYSTEM_ACTOR }),
+      eventId: crypto.randomUUID(),
+    };
     const results = await Promise.allSettled(
       registrations.map(async (reg) => {
         try {
@@ -548,13 +521,18 @@ export class EventBus implements HostEventBus {
   /**
    * Invoke a listener with error handling
    */
-  private async invokeListener(
-    registration: ListenerRegistration,
-    data: unknown
-  ): Promise<void> {
-    const { payload, meta } = unwrapHookData(data);
+  private async invokeListener({
+    registration,
+    job,
+  }: {
+    registration: ListenerRegistration;
+    job: QueueJob<unknown>;
+  }): Promise<void> {
+    const { payload, meta } = unwrapHookData(job.data);
     try {
-      await registration.deliver(payload, meta);
+      // An event an older release queued has no id of its own: the job's is
+      // just as stable across retries.
+      await registration.deliver(payload, { eventId: job.id, ...meta });
       this.logger.debug(
         `Listener ${registration.id} (${registration.consumerGroup}) processed successfully`
       );

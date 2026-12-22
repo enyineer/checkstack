@@ -46,7 +46,7 @@ export interface EventBus {
   subscribe<T>(args: {
     hook: Hook<T>;
     listener: HookListener<T>;
-    options?: HookSubscribeOptions;
+    options: HookSubscribeOptions;
   }): Promise<HookUnsubscribe>;
 
   /**
@@ -93,7 +93,7 @@ export interface HostEventBus {
     pluginId: string;
     hook: Hook<T>;
     listener: HookListener<T>;
-    options?: HookSubscribeOptions;
+    options: HookSubscribeOptions;
   }): Promise<HookUnsubscribe>;
   emit: EventBus["emit"];
   emitLocal: EventBus["emitLocal"];

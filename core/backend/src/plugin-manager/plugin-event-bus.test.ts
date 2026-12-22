@@ -61,10 +61,12 @@ describe("createPluginEventBus", () => {
     const first = await pluginBus.subscribe({
       hook: pinged,
       listener: async () => {},
+      options: { mode: "broadcast" },
     });
     const second = await pluginBus.subscribe({
       hook: pinged,
       listener: async () => {},
+      options: { mode: "broadcast" },
     });
 
     expect(tracked).toEqual([first, second]);
@@ -86,7 +88,7 @@ describe("createPluginEventBus", () => {
     });
 
     await expect(
-      pluginBus.subscribe({ hook: pinged, listener: async () => {} }),
+      pluginBus.subscribe({ hook: pinged, listener: async () => {}, options: { mode: "broadcast" } }),
     ).rejects.toThrow("queue down");
     expect(tracked).toEqual([]);
   });

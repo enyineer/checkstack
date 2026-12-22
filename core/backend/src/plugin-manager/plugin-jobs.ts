@@ -11,7 +11,12 @@ import {
   eraseWorker,
   resolveJobNames,
 } from "@checkstack/backend-api";
-import type { Queue, QueueJob, QueueManager } from "@checkstack/queue-api";
+import type {
+  Queue,
+  QueueJob,
+  QueueManager,
+  QueueSubscription,
+} from "@checkstack/queue-api";
 import { extractErrorMessage } from "@checkstack/common";
 
 /**
@@ -33,17 +38,17 @@ export interface PluginJobs {
   registerWorker: <T>(worker: WorkerDefinition<T>) => WorkerHandle<T>;
   /**
    * Start the consumers and schedule the jobs registered so far. Idempotent:
-   * only registrations not yet activated are started. Failures are logged,
-   * never thrown, so one bad queue cannot stop the platform booting.
+   * only registrations not yet activated are started. A failure is logged,
+   * never thrown, and tried again in the background: the queue backend may
+   * start a moment later than the platform.
    */
   activate: () => Promise<void>;
   /** The persisted strings of every registration, for diagnostics and tests. */
   describe: () => RegisteredQueue[];
   /**
    * Stop this plugin's jobs and workers (the plugin is being uninstalled):
-   * cancel the recurring schedules of its jobs (cluster-wide, idempotent) and
-   * make its consumers drop whatever they are still handed. A later
-   * `createPluginJobs` for the same plugin (a reinstall) takes the queues over.
+   * cancel the recurring schedules of its jobs, end its consumers and discard
+   * what waits for them. Cluster-wide and idempotent: every pod does it.
    */
   deactivate: () => Promise<void>;
 }
@@ -68,28 +73,14 @@ interface Binding {
   retries: number | undefined;
   jobs: Map<string, JobEntry>;
   worker?: ErasedWorker;
-  consuming: boolean;
-  /** Set by `deactivate`; a stopped binding's consumer drops its jobs. */
+  /** Set while this binding consumes. */
+  subscription?: QueueSubscription;
   stopped: boolean;
 }
 
-/**
- * The newest binding per (plugin, queue, group). A consumer started by an older
- * `createPluginJobs` of the same plugin (before an uninstall) cannot be removed
- * from the queue, so it dispatches to whichever binding is live now: a
- * reinstall's jobs run, an uninstalled plugin's are dropped.
- */
-const liveBindings = new Map<string, Binding>();
-
-function liveKey({
-  pluginId,
-  binding,
-}: {
-  pluginId: string;
-  binding: Binding;
-}): string {
-  return `${pluginId}\u0000${binding.queue}\u0000${binding.group}`;
-}
+/** How long to wait before starting a failed queue again: doubles up to a minute. */
+const FIRST_RETRY_MS = 2000;
+const LAST_RETRY_MS = 60_000;
 
 async function runJobSafely({
   entry,
@@ -125,6 +116,8 @@ export function createPluginJobs({
   const claimedIds = new Set<string>();
   let activated = false;
   let activating: Promise<void> = Promise.resolve();
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryMs = FIRST_RETRY_MS;
 
   const requireQueueManager = (): QueueManager => {
     if (!queueManager) {
@@ -172,11 +165,9 @@ export function createPluginJobs({
       group,
       retries,
       jobs: new Map(),
-      consuming: false,
       stopped: false,
     };
     bindings.set(key, created);
-    liveBindings.set(liveKey({ pluginId, binding: created }), created);
     return created;
   };
 
@@ -238,26 +229,6 @@ export function createPluginJobs({
     };
   };
 
-  const consumerFor = ({
-    binding,
-    logger,
-  }: {
-    binding: Binding;
-    logger: Logger;
-  }): ((job: QueueJob<unknown>) => Promise<void>) => {
-    const key = liveKey({ pluginId, binding });
-    const dispatch = dispatchFor({ binding, logger });
-    return async (job) => {
-      const live = liveBindings.get(key);
-      if (!live || live.stopped) return;
-      if (live !== binding) {
-        await dispatchFor({ binding: live, logger })(job);
-        return;
-      }
-      await dispatch(job);
-    };
-  };
-
   const dispatchFor = ({
     binding,
     logger,
@@ -274,12 +245,17 @@ export function createPluginJobs({
       // a single job on the queue there is nothing to dispatch.
       const stored = JobPayloadSchema.safeParse(job.data);
       const key = stored.success ? stored.data.job : undefined;
+      const onQueue = [...bindings.values()]
+        .filter((other) => other.queue === binding.queue)
+        .flatMap((other) => [...other.jobs.values()]);
       const entry =
         key === undefined
-          ? binding.jobs.size === 1
-            ? [...binding.jobs.values()][0]
+          ? onQueue.length === 1
+            ? onQueue[0]
             : undefined
           : binding.jobs.get(key);
+      // Every group of a queue receives every tick: another group runs this one.
+      if (!entry && onQueue.some((other) => other.definition.id === key)) return;
       if (!entry) {
         logger.warn(
           `Queue '${binding.queue}' delivered a job no registered job claims (key: ${key ?? "none"}); skipped.`,
@@ -327,14 +303,16 @@ export function createPluginJobs({
     logger: Logger;
   }) => {
     const queue = requireQueueManager().getQueue<unknown>(binding.queue);
-    if (!binding.consuming) {
-      await queue.consume({ consumer: consumerFor({ binding, logger }), options: {
-        consumerGroup: binding.group,
-        ...(binding.retries === undefined
-          ? {}
-          : { maxRetries: binding.retries }),
-      } });
-      binding.consuming = true;
+    if (!binding.subscription) {
+      binding.subscription = await queue.consume({
+        consumer: dispatchFor({ binding, logger }),
+        options: {
+          consumerGroup: binding.group,
+          ...(binding.retries === undefined
+            ? {}
+            : { maxRetries: binding.retries }),
+        },
+      });
     }
     for (const entry of binding.jobs.values()) {
       if (entry.scheduled) continue;
@@ -357,22 +335,32 @@ export function createPluginJobs({
     // Serialize: a registration made while an activation runs is picked up by
     // the next pass instead of racing it.
     activating = activating.then(async () => {
+      let failed = false;
       let logger: Logger | undefined;
       for (const binding of bindings.values()) {
         if (binding.stopped) continue;
         const pending =
-          !binding.consuming ||
+          !binding.subscription ||
           [...binding.jobs.values()].some((entry) => !entry.scheduled);
         if (!pending) continue;
         try {
           logger ??= await getLogger();
           await activateBinding({ binding, logger });
         } catch (error) {
+          failed = true;
           (logger ?? console).error(
             `Plugin '${pluginId}': could not start queue '${binding.queue}' (group '${binding.group}'): ${extractErrorMessage(error)}`,
             error,
           );
         }
+      }
+      clearTimeout(retryTimer);
+      if (failed) {
+        retryTimer = setTimeout(() => void activate(), retryMs);
+        retryTimer.unref?.();
+        retryMs = Math.min(retryMs * 2, LAST_RETRY_MS);
+      } else {
+        retryMs = FIRST_RETRY_MS;
       }
     });
     return activating;
@@ -380,10 +368,9 @@ export function createPluginJobs({
 
   const deactivate = async (): Promise<void> => {
     await activating.catch(() => {});
+    clearTimeout(retryTimer);
     for (const binding of bindings.values()) {
       binding.stopped = true;
-      const key = liveKey({ pluginId, binding });
-      if (liveBindings.get(key) === binding) liveBindings.delete(key);
       if (!queueManager) continue;
       const queue = queueManager.getQueue<unknown>(binding.queue);
       for (const entry of binding.jobs.values()) {
@@ -391,6 +378,8 @@ export function createPluginJobs({
         await queue.cancelRecurring({ jobId: entry.jobId });
         entry.scheduled = false;
       }
+      await binding.subscription?.close({ deleteGroup: true });
+      binding.subscription = undefined;
     }
   };
 

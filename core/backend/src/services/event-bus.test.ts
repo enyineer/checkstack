@@ -3,9 +3,10 @@ import { describe, it, expect, beforeEach } from "bun:test";
 import { EventBus, bindHookListener } from "./event-bus";
 import {
   isUnrecoverableJobError,
+  type ConsumeOptions,
   type QueueManager,
 } from "@checkstack/queue-api";
-import type { Logger, Hook } from "@checkstack/backend-api";
+import type { Logger, Hook, HookSubscribeOptions } from "@checkstack/backend-api";
 import { defineHook } from "@checkstack/backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import {
@@ -34,9 +35,7 @@ async function failingBus({ bestEffort }: { bestEffort: boolean }) {
     pluginId: "test-plugin",
     hook,
     listener: async () => {},
-    options: {
-      mode: "instance-local",
-    },
+    options: { mode: "broadcast" },
   });
   return { bus, hook, logger };
 }
@@ -231,6 +230,7 @@ describe("EventBus", () => {
         listener: async () => {
           calls.push(1);
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.subscribe({
@@ -239,6 +239,7 @@ describe("EventBus", () => {
         listener: async () => {
           calls.push(2);
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.emit({ hook: testHook, payload: { test: "data" } });
@@ -264,6 +265,7 @@ describe("EventBus", () => {
         listener: async () => {
           calls.push(1);
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.emit({ hook: testHook, payload: { test: "data" } });
@@ -319,12 +321,14 @@ describe("EventBus", () => {
         pluginId: "test-plugin",
         hook: testHook,
         listener: async () => {},
+        options: { mode: "broadcast" },
       });
 
       const unsubscribe2 = await eventBus.subscribe({
         pluginId: "test-plugin",
         hook: testHook,
         listener: async () => {},
+        options: { mode: "broadcast" },
       });
 
       // Unsubscribe both
@@ -385,6 +389,7 @@ describe("EventBus", () => {
         listener: async (payload) => {
           received.push(payload.value);
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.subscribe({
@@ -393,6 +398,7 @@ describe("EventBus", () => {
         listener: async (payload) => {
           received.push(payload.value * 2);
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.emit({ hook: testHook, payload: { value: 10 } });
@@ -415,6 +421,7 @@ describe("EventBus", () => {
         listener: async (_payload, meta) => {
           receivedActor = meta?.actor;
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.emit({ hook: testHook, payload: { value: 1 } });
@@ -435,6 +442,7 @@ describe("EventBus", () => {
           received = payload;
           receivedActor = meta?.actor;
         },
+        options: { mode: "broadcast" },
       });
 
       const actor = { type: "user", id: "user-1", name: "Nico" } as const;
@@ -477,6 +485,91 @@ describe("EventBus", () => {
     });
   });
 
+  describe("Delivery", () => {
+    const hook = defineHook({
+      id: "test.delivery",
+      payload: z.object({ value: z.number() }),
+    });
+    const listen = async ({
+      options,
+      pluginId = "test-plugin",
+    }: {
+      options: HookSubscribeOptions;
+      pluginId?: string;
+    }) => {
+      const events: Array<string | undefined> = [];
+      const unsubscribe = await eventBus.subscribe({
+        pluginId,
+        hook,
+        listener: async (_payload, meta) => {
+          events.push(meta?.eventId);
+        },
+        options,
+      });
+      return { events, unsubscribe };
+    };
+
+    it("two broadcast listeners of one plugin both hear every event", async () => {
+      const a = await listen({ options: { mode: "broadcast" } });
+      const b = await listen({ options: { mode: "broadcast" } });
+      await eventBus.emit({ hook, payload: { value: 1 } });
+      expect([a.events.length, b.events.length]).toEqual([1, 1]);
+    });
+
+    it("gives every event an id that all listeners share", async () => {
+      const a = await listen({ options: { mode: "broadcast" } });
+      const b = await listen({
+        options: { mode: "work-queue", workerGroup: "work" },
+      });
+      await eventBus.emit({ hook, payload: { value: 1 } });
+      await eventBus.emit({ hook, payload: { value: 2 } });
+      expect(a.events).toEqual(b.events);
+      expect(new Set(a.events).size).toBe(2);
+      expect(a.events[0]).toBeString();
+    });
+
+    it("declares a broadcast group as this instance's, a worker group as shared", async () => {
+      const seen: ConsumeOptions[] = [];
+      const queue = mockQueueManager.getQueue<unknown>(hook.queueId);
+      const { consume } = queue;
+      queue.consume = async (args) => {
+        seen.push(args.options);
+        return await consume(args);
+      };
+      await listen({ options: { mode: "broadcast" } });
+      await listen({
+        options: { mode: "work-queue", workerGroup: "work", maxRetries: 5 },
+      });
+      expect(seen).toEqual([
+        expect.objectContaining({ groupLifetime: "instance", maxRetries: 0 }),
+        {
+          consumerGroup: "test-plugin.work",
+          groupLifetime: "shared",
+          maxRetries: 5,
+        },
+      ]);
+    });
+
+    it("a subscription made after the last one ended works (a reinstalled plugin)", async () => {
+      const options = { mode: "work-queue", workerGroup: "work" } as const;
+      const first = await listen({ options });
+      await first.unsubscribe({ deleteGroup: true });
+      await eventBus.emit({ hook, payload: { value: 1 } });
+      const second = await listen({ options });
+      await eventBus.emit({ hook, payload: { value: 2 } });
+      expect([first.events.length, second.events.length]).toEqual([0, 1]);
+    });
+
+    it("ending one subscription leaves the others", async () => {
+      const a = await listen({ options: { mode: "broadcast" } });
+      const b = await listen({ options: { mode: "broadcast" }, pluginId: "other" });
+      await a.unsubscribe();
+      await a.unsubscribe();
+      await eventBus.emit({ hook, payload: { value: 1 } });
+      expect([a.events.length, b.events.length]).toEqual([0, 1]);
+    });
+  });
+
   describe("Shutdown", () => {
     it("should stop all queue channels", async () => {
       const hook1 = defineHook({ id: "hook1", payload: z.custom<{ test: string }>() });
@@ -486,11 +579,13 @@ describe("EventBus", () => {
         pluginId: "test-plugin",
         hook: hook1,
         listener: async () => {},
+        options: { mode: "broadcast" },
       });
       await eventBus.subscribe({
         pluginId: "test-plugin",
         hook: hook2,
         listener: async () => {},
+        options: { mode: "broadcast" },
       });
 
       await eventBus.shutdown();
@@ -637,6 +732,7 @@ describe("EventBus", () => {
         listener: async (payload) => {
           distributedCalls.push(payload.value);
         },
+        options: { mode: "broadcast" },
       });
 
       // Distributed emit - should only trigger distributed listener
@@ -667,6 +763,7 @@ describe("EventBus", () => {
         listener: async (payload) => {
           distributedCalls.push(payload.value);
         },
+        options: { mode: "broadcast" },
       });
 
       // Local emit - should only trigger local listener
@@ -715,6 +812,7 @@ describe("EventBus", () => {
         listener: async (payload) => {
           received.push(payload.value);
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.emit({ hook: testHook, payload: { value: 7 } });
@@ -747,10 +845,10 @@ describe("EventBus", () => {
         },
       });
 
-      // emit (distributed) should still enqueue because a local listener
-      // exists — drops are based on absence of *any* listener.
+      // They hear `emitLocal` only: a queued event would wait for a consumer
+      // that never comes.
       await eventBus.emit({ hook: testHook, payload: { value: 1 } });
-      expect(mockLogger.debug).not.toHaveBeenCalledWith(
+      expect(mockLogger.debug).toHaveBeenCalledWith(
         `Dropped hook ${testHook.id}: no listeners registered`,
       );
     });

@@ -1267,6 +1267,11 @@ const init = async () => {
     Object.values(pluginmanagerCapabilities),
   );
 
+  // Which queue backend is active must be known BEFORE plugins load: they create
+  // their queues, consumers and schedules while they load.
+  rootLogger.info("📋 Loading queue configuration...");
+  await queueManager.loadConfiguration();
+
   await pluginManager.loadPlugins(app, manualPlugins, {
     skipDiscovery: !!devPluginPath,
     manualPluginPaths,
@@ -1307,10 +1312,6 @@ const init = async () => {
 
   // 5. Setup lifecycle listeners for multi-instance coordination
   await pluginManager.setupLifecycleListeners();
-
-  // 6. Load Queue Configuration AFTER plugins (queue plugins register first)
-  rootLogger.info("📋 Loading queue configuration...");
-  await queueManager.loadConfiguration();
 
   // 7. Start config polling for multi-instance coordination
   queueManager.startPolling(5000);

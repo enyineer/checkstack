@@ -16,17 +16,23 @@ import type { HostEventBus } from "@checkstack/backend-api/host";
  * or shutdown hook throw "unsub is not a function". This adapter returns a
  * real function that waits for the subscription before removing it. A
  * subscription that fails is reported through `onSubscribeError` (it used to
- * surface only as an unhandled rejection).
+ * surface only as an unhandled rejection), and `pending` lets the loader wait
+ * for the ones made while the plugin starts and refuse a plugin whose
+ * subscription failed: a cleanup that silently never runs is worse than a boot
+ * error.
  */
 export function createPluginOnHook({
   eventBus,
   pluginId,
   onSubscribeError,
   track,
+  pending: collected,
 }: {
   eventBus: Pick<HostEventBus, "subscribe">;
   pluginId: string;
   onSubscribeError: (error: unknown) => void;
+  /** Receives the outcome of every subscription, see {@link settleSubscriptions}. */
+  pending?: Promise<unknown>[];
   /**
    * Receives the unsubscribe of every subscription made, so the platform can
    * remove them when the plugin is uninstalled at runtime.
@@ -40,22 +46,35 @@ export function createPluginOnHook({
   }: {
     hook: Hook<T>;
     listener: (payload: T, meta?: HookEventMeta) => Promise<void>;
-    options?: HookSubscribeOptions;
+    options: HookSubscribeOptions;
   }): HookUnsubscribe => {
     const pending = eventBus.subscribe({ pluginId, hook, listener, options });
     pending.catch(onSubscribeError);
-    const unsubscribeWhenReady: HookUnsubscribe = async () => {
+    collected?.push(pending);
+    const unsubscribeWhenReady: HookUnsubscribe = async (args) => {
       let unsubscribe: HookUnsubscribe;
       try {
         unsubscribe = await pending;
       } catch {
         return; // never subscribed, nothing to remove
       }
-      await unsubscribe();
+      await unsubscribe(args);
     };
     track?.(unsubscribeWhenReady);
     return unsubscribeWhenReady;
   };
+}
+
+/**
+ * Wait for the subscriptions collected in `pending` and throw the first failure
+ * (a duplicate `workerGroup`, say). Empties the list.
+ */
+export async function settleSubscriptions({
+  pending,
+}: {
+  pending: Promise<unknown>[];
+}): Promise<void> {
+  await Promise.all(pending.splice(0));
 }
 
 /**
@@ -72,6 +91,7 @@ export function buildAfterPluginsReadyContext({
   pluginId,
   track,
   onSubscribeError,
+  pending,
 }: {
   resolvedDeps: Record<string, unknown>;
   initResult: unknown;
@@ -79,11 +99,12 @@ export function buildAfterPluginsReadyContext({
   pluginId: string;
   track?: (unsubscribe: HookUnsubscribe) => void;
   onSubscribeError: (error: unknown) => void;
+  pending?: Promise<unknown>[];
 }): Record<string, unknown> {
   return {
     ...resolvedDeps,
     initResult,
-    onHook: createPluginOnHook({ eventBus, pluginId, track, onSubscribeError }),
+    onHook: createPluginOnHook({ eventBus, pluginId, track, onSubscribeError, pending }),
     emitHook: async <T>({
       hook,
       payload,

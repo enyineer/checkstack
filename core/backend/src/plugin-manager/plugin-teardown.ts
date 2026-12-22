@@ -175,7 +175,8 @@ export async function teardownPluginInProcess({
   const subscriptions = state.hookSubscriptions.get(pluginId) ?? [];
   for (const unsubscribe of subscriptions) {
     try {
-      await unsubscribe();
+      // Uninstalled: nobody will consume its worker groups again.
+      await unsubscribe({ deleteGroup: true });
     } catch (error) {
       state.logger.error(`Failed to unsubscribe hook for ${pluginId}:`, error);
     }

@@ -68,12 +68,15 @@ export type PluginContext = {
 export type AfterPluginsReadyContext = {
   /**
    * Subscribe to a hook. Only available in afterPluginsReady phase.
+   * `options.mode` decides which instances run the listener, see
+   * {@link HookSubscribeOptions}. A subscription that fails (two with the same
+   * `workerGroup`) fails the boot.
    * @returns Unsubscribe function
    */
   onHook: <T>(args: {
     hook: Hook<T>;
     listener: (payload: T, meta?: HookEventMeta) => Promise<void>;
-    options?: HookSubscribeOptions;
+    options: HookSubscribeOptions;
   }) => HookUnsubscribe;
   /**
    * Emit a hook event. Only available in afterPluginsReady phase.

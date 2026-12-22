@@ -25,6 +25,7 @@ import {
   ResolvedDeps,
   coreHooks,
   RpcContext,
+  type Hook,
   type HookUnsubscribe,
 } from "@checkstack/backend-api";
 import {
@@ -74,7 +75,10 @@ import type {
 import { assertCapabilitiesOwnedBy } from "./capability-registration";
 import { createResourceRegistrar } from "./resource-registration";
 import { createScopedDb } from "../utils/scoped-db";
-import { buildAfterPluginsReadyContext } from "./plugin-on-hook";
+import {
+  buildAfterPluginsReadyContext,
+  settleSubscriptions,
+} from "./plugin-on-hook";
 import { createPluginJobs, type PluginJobs } from "./plugin-jobs";
 import { createUserDeletedSubscriber } from "./plugin-user-deleted";
 import { collectClientEdges, resolveClients } from "./plugin-clients";
@@ -949,44 +953,27 @@ export async function loadPlugins({
     }
   }
 
-  // Emit pluginInitialized hooks for all plugins after Phase 2 completes
-  // (EventBus is now available)
+  // Announce every plugin. `emit` only queues the event, for listeners a plugin
+  // subscribed through `coreServices.eventBus` in `init` (`onHook` comes later),
+  // so a listener's failure never reaches this loop: the queue retries or logs
+  // it. What can fail here is handing the event over (the queue backend is down
+  // at boot), and that must not keep the platform from starting.
   const eventBus = await deps.registry.get(hostServices.eventBus, corePluginMetadata);
-  /**
-   * Boot-time hook policy for `pluginInitialized`: HALT on subscriber
-   * failure.
-   *
-   * Rationale: `pluginInitialized` fires immediately after a plugin's
-   * Phase 2 `init()` resolves. A throwing subscriber here means a
-   * structural problem with that plugin's startup (a downstream
-   * consumer never got the chance to wire itself against the freshly
-   * initialized plugin). Continuing past such a failure would leave
-   * the platform running in a half-wired state — surfacing it during
-   * boot is safer than discovering the missing wiring at request time.
-   *
-   * Matches the `afterPluginsReady` failure handling below (log +
-   * rethrow with a clearer message naming the failing plugin).
-   *
-   * See `docs/src/content/docs/backend/plugin-hook-policy.md`.
-   */
-  for (const p of pendingInits) {
+  const announce = async <T>({ hook, payload }: { hook: Hook<T>; payload: T }) => {
     try {
-      await eventBus.emit({
-        hook: coreHooks.pluginInitialized,
-        payload: {
-          pluginId: p.metadata.pluginId,
-        },
-      });
+      await eventBus.emit({ hook, payload });
     } catch (error) {
       rootLogger.error(
-        `❌ pluginInitialized hook subscriber threw for ${p.metadata.pluginId}; halting boot to avoid an inconsistent platform state:`,
+        `Could not announce ${hook.id}; its subscribers catch up with the next event or restart:`,
         error,
       );
-      throw new Error(
-        `Failed pluginInitialized hook for plugin ${p.metadata.pluginId}`,
-        { cause: error },
-      );
     }
+  };
+  for (const p of pendingInits) {
+    await announce({
+      hook: coreHooks.pluginInitialized,
+      payload: { pluginId: p.metadata.pluginId },
+    });
   }
 
   // Phase 2.5: Validate that all access rules used in contracts are registered
@@ -1040,50 +1027,13 @@ export async function loadPlugins({
     }
     accessRulesByPlugin.get(pluginId)!.push(rule);
   }
-  /**
-   * Boot-time hook policy for `accessRulesRegistered`: CONTINUE on
-   * subscriber failure, escalate the log to `error`.
-   *
-   * Rationale: this hook drives downstream consumers that mirror
-   * access-rule registrations into their own stores (e.g. an
-   * access-rule sync worker that hydrates a DB cache). A single
-   * misbehaving subscriber here MUST NOT be allowed to block the
-   * entire platform from booting — that would let one buggy plugin
-   * DOS every other plugin on the same instance.
-   *
-   * We deliberately diverge from the `pluginInitialized` policy
-   * because the failure mode is operational (a downstream's cache is
-   * stale until it recovers), not structural (the platform itself is
-   * fully wired even if a subscriber threw). Boot continues, the
-   * loud `error` log surfaces the breakage to operators, and the
-   * subscriber's owning plugin can implement its own retry / repair.
-   *
-   * See `docs/src/content/docs/backend/plugin-hook-policy.md`.
-   */
-  let accessRulesHookFailures = 0;
   for (const [pluginId, accessRules] of accessRulesByPlugin) {
-    try {
-      await eventBus.emit({
-        hook: coreHooks.accessRulesRegistered,
-        payload: {
-          pluginId,
-          accessRules,
-        },
-      });
-    } catch (error) {
-      accessRulesHookFailures += 1;
-      rootLogger.error(
-        `❌ accessRulesRegistered hook subscriber threw for ${pluginId}; continuing boot (a single misbehaving plugin must not block the platform). Downstream consumers may have a stale view of this plugin's access rules until they recover:`,
-        error,
-      );
-    }
+    await announce({
+      hook: coreHooks.accessRulesRegistered,
+      payload: { pluginId, accessRules },
+    });
   }
   deps.onAccessRulesAnnounced?.();
-  if (accessRulesHookFailures > 0) {
-    rootLogger.error(
-      `❌ ${accessRulesHookFailures} accessRulesRegistered hook subscriber(s) failed during boot. Platform continued but downstream access-rule consumers may be stale.`,
-    );
-  }
   // Every plugin has initialized, so the queue backends and every consumer
   // group are known: start the jobs and workers plugins registered.
   for (const id of sortedIds) {
@@ -1098,8 +1048,10 @@ export async function loadPlugins({
   // call RPCs of the plugins it depends on, which must already be ready.
   for (const id of sortedIds) {
     const p = pendingInits.find((x) => x.metadata.pluginId === id)!;
+    const pending: Promise<unknown>[] = [];
     const subscribeUserDeleted = createUserDeletedSubscriber({
       pluginId: p.metadata.pluginId,
+      pending,
       handlers: p.userDeletedHandlers ?? [],
       eventBus,
       db: deps.db,
@@ -1110,6 +1062,14 @@ export async function loadPlugins({
         }),
     });
     subscribeUserDeleted();
+    try {
+      await settleSubscriptions({ pending });
+    } catch (error) {
+      throw new Error(
+        `Failed to subscribe the user cleanup of plugin ${p.metadata.pluginId}`,
+        { cause: error },
+      );
+    }
     if (p.afterPluginsReady) {
       try {
         const resolvedDeps: Record<string, unknown> = {};
@@ -1144,10 +1104,14 @@ export async function loadPlugins({
                 `Hook subscription failed for ${p.metadata.pluginId}:`,
                 error,
               ),
+            pending,
           }),
         );
         // A cleanup registered from afterPluginsReady subscribes now.
         subscribeUserDeleted();
+        // A subscription that failed (a duplicate worker group) stops the boot:
+        // its listener would silently never run.
+        await settleSubscriptions({ pending });
         // A job registered from afterPluginsReady starts now.
         await p.jobs?.activate();
         rootLogger.debug(
@@ -1169,15 +1133,11 @@ export async function loadPlugins({
   }
   rootLogger.debug("✅ All afterPluginsReady callbacks complete");
 
-  // Every plugin is settled: tell the subscribers that were waiting for that.
-  try {
-    await eventBus.emitLocal({ hook: coreHooks.pluginsReady, payload: {} });
-    // Every listener exists now: start relaying the transactional outbox.
-    eventBus.startOutboxRelay?.();
-  } catch (error) {
-    rootLogger.error("❌ pluginsReady hook subscriber threw:", error);
-    throw new Error("Failed pluginsReady hook", { cause: error });
-  }
+  // Every plugin is settled: tell the subscribers that were waiting for that. A
+  // failing local listener is logged by the bus and does not stop the others.
+  await eventBus.emitLocal({ hook: coreHooks.pluginsReady, payload: {} });
+  // Every listener exists now: start relaying the transactional outbox.
+  eventBus.startOutboxRelay?.();
 }
 
 /**

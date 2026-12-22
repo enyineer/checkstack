@@ -150,6 +150,7 @@ describe("EventBus Integration Tests", () => {
         listener: async ({ key }) => {
           plugin1Notifications.push(key);
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.subscribe({
@@ -158,6 +159,7 @@ describe("EventBus Integration Tests", () => {
         listener: async ({ key }) => {
           plugin2Notifications.push(key);
         },
+        options: { mode: "broadcast" },
       });
 
       // Emit config update
@@ -191,6 +193,7 @@ describe("EventBus Integration Tests", () => {
         listener: async ({ id }) => {
           broadcastNotifications.push(`logged-${id}`);
         },
+        options: { mode: "broadcast" },
       });
 
       // Work-queue subscribers (actual processing - only one should handle)
@@ -247,6 +250,7 @@ describe("EventBus Integration Tests", () => {
         listener: async () => {
           throw new Error("Simulated failure");
         },
+        options: { mode: "broadcast" },
       });
 
       // Second listener succeeds
@@ -256,6 +260,7 @@ describe("EventBus Integration Tests", () => {
         listener: async ({ value }) => {
           successful.push(value);
         },
+        options: { mode: "broadcast" },
       });
 
       // Third listener succeeds
@@ -265,6 +270,7 @@ describe("EventBus Integration Tests", () => {
         listener: async ({ value }) => {
           successful.push(value * 2);
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.emit({ hook: testHook, payload: { value: 10 } });
@@ -287,11 +293,13 @@ describe("EventBus Integration Tests", () => {
         pluginId: "test-plugin",
         hook: hook1,
         listener: async () => {},
+        options: { mode: "broadcast" },
       });
       await eventBus.subscribe({
         pluginId: "test-plugin",
         hook: hook2,
         listener: async () => {},
+        options: { mode: "broadcast" },
       });
 
       await eventBus.shutdown();

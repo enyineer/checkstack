@@ -44,7 +44,10 @@ import {
 } from "./shutdown/plugin-shutdown";
 import type { AnyContractRouter } from "@orpc/contract";
 import { newOwnedContractRules } from "./plugin-manager/contract-access-rules";
-import { buildAfterPluginsReadyContext } from "./plugin-manager/plugin-on-hook";
+import {
+  buildAfterPluginsReadyContext,
+  settleSubscriptions,
+} from "./plugin-manager/plugin-on-hook";
 import type {
   AccessRule,
   CapabilityDefinition,
@@ -1051,6 +1054,7 @@ export class PluginManager {
           throw error;
         }
       },
+      options: { mode: "broadcast" },
     });
 
     // Listen for installation broadcasts (from any instance) — every
@@ -1079,6 +1083,7 @@ export class PluginManager {
           throw error;
         }
       },
+      options: { mode: "broadcast" },
     });
 
     rootLogger.debug("🔗 Lifecycle listeners registered");
@@ -1443,6 +1448,7 @@ export class PluginManager {
       });
       this.pluginJobs.set(metaPluginId, jobs);
       const userDeletedHandlers: UserDeletedHandler[] = [];
+      const pendingSubscriptions: Promise<unknown>[] = [];
 
       let registering = true;
       await backendPlugin.register({
@@ -1521,6 +1527,7 @@ export class PluginManager {
                           `Hook subscription failed for ${metaPluginId}:`,
                           error,
                         ),
+                      pending: pendingSubscriptions,
                     }),
                   );
                 }
@@ -1639,6 +1646,7 @@ export class PluginManager {
       await jobs.activate();
       const subscribeUserDeleted = createUserDeletedSubscriber({
         pluginId: metaPluginId,
+        pending: pendingSubscriptions,
         handlers: userDeletedHandlers,
         eventBus,
         db,
@@ -1652,6 +1660,7 @@ export class PluginManager {
         await pending.afterPluginsReady?.();
       }
       subscribeUserDeleted();
+      await settleSubscriptions({ pending: pendingSubscriptions });
       await jobs.activate();
 
       // 4. Emit pluginInitialized

@@ -19,6 +19,13 @@ export { defineHook, type DefineHookInput, type Hook } from "@checkstack/common"
  */
 export interface HookEventMeta {
   actor: Actor;
+  /**
+   * Identifies this event. The bus sets it when the hook is emitted (an emitter
+   * leaves it out), and it stays the same for every subscriber and every
+   * redelivery: use it as an idempotency key when a listener does something
+   * that must not happen twice.
+   */
+  eventId?: string;
 }
 
 /**
@@ -336,25 +343,30 @@ export const coreHooks = {
 } as const;
 
 /**
- * Hook subscription options using discriminated union for type safety.
+ * Which instances run a hook listener. There is no default: with one instance
+ * both modes look the same, and the wrong one breaks with several.
  *
- * When mode is 'work-queue', workerGroup is REQUIRED at compile-time.
- * When mode is 'broadcast', workerGroup is not allowed.
+ * - `"broadcast"`: every instance, not retried. For state of this process: a
+ *   cache, an open socket.
+ * - `"work-queue"`: one instance per event, retried when the listener throws. For
+ *   everything that writes to the database or calls another system.
+ * - `"instance-local"`: this process only, for hooks emitted with `emitLocal`.
  */
 export type HookSubscribeOptions =
   | {
       /**
        * Broadcast mode: All instances receive and process the hook
        */
-      mode?: "broadcast";
+      mode: "broadcast";
       /**
        * Not allowed in broadcast mode
        */
       workerGroup?: never;
       /**
-       * Maximum retry attempts (not used in broadcast mode)
+       * Not allowed in broadcast mode: a failed broadcast listener is not run
+       * again.
        */
-      maxRetries?: number;
+      maxRetries?: never;
     }
   | {
       /**
@@ -367,6 +379,9 @@ export type HookSubscribeOptions =
        * Workers with the same group name compete (only one processes the message).
        * Workers with different group names both process the message.
        *
+       * Unique per subscription of a plugin, also across hooks; a duplicate fails
+       * the boot. The name is persisted: renaming it strands waiting events.
+       *
        * Automatically namespaced by plugin ID to prevent conflicts.
        *
        * Examples:
@@ -375,7 +390,9 @@ export type HookSubscribeOptions =
        */
       workerGroup: string;
       /**
-       * Maximum retry attempts for work-queue mode
+       * How often a failed event is delivered again (after 2, 4, 8, ...
+       * seconds). A listener that failed half way sees the event again, so it
+       * must be idempotent.
        * @default 3
        */
       maxRetries?: number;
@@ -398,8 +415,15 @@ export type HookSubscribeOptions =
     };
 
 /**
- * Handle for unsubscribing from a hook
+ * Ends one hook subscription. Resolves without waiting for a listener that is
+ * still running.
+ *
+ * A work-queue subscription keeps its place: events that arrive while no pod is
+ * subscribed wait for the worker group (up to a week). Pass
+ * `deleteGroup: true` when the group will never be used again, and its waiting
+ * events are discarded, cluster-wide. The platform does that for a plugin that
+ * is uninstalled.
  */
 export interface HookUnsubscribe {
-  (): Promise<void>;
+  (args?: { deleteGroup?: boolean }): Promise<void>;
 }

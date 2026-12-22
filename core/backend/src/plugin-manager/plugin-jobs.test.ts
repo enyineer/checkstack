@@ -26,6 +26,8 @@ function createRecordingQueue() {
     { consumerGroup?: string; maxRetries?: number }
   >();
   const recurring = new Map<string, Scheduled>();
+  /** Groups closed for good. */
+  const deleted: string[] = [];
   const enqueued: unknown[] = [];
   const queue = {
     consume: async ({
@@ -37,6 +39,14 @@ function createRecordingQueue() {
     }) => {
       consumers.set(options.consumerGroup, consumer);
       consumeOptions.set(options.consumerGroup, options);
+      return {
+        close: async ({ deleteGroup }: { deleteGroup?: boolean } = {}) => {
+          if (consumers.get(options.consumerGroup) === consumer) {
+            consumers.delete(options.consumerGroup);
+          }
+          if (deleteGroup) deleted.push(options.consumerGroup);
+        },
+      };
     },
     scheduleRecurring: async ({
       data,
@@ -77,7 +87,15 @@ function createRecordingQueue() {
     };
     await consumer(job);
   };
-  return { queue, consumers, consumeOptions, recurring, enqueued, deliver };
+  return {
+    queue,
+    consumers,
+    consumeOptions,
+    recurring,
+    deleted,
+    enqueued,
+    deliver,
+  };
 }
 
 function createHarness() {
@@ -513,28 +531,22 @@ describe("registerWorker payload parsing", () => {
 });
 
 describe("deactivate (plugin uninstalled at runtime)", () => {
-  it("cancels the recurring schedules and drops what its consumers are still handed", async () => {
+  it("cancels the recurring schedules and deletes its consumer groups", async () => {
     const { jobs, queueFor } = createHarness();
-    const run = mock(async (_context: { logger: Logger }) => {});
-    const handler = mock(async () => {});
-    jobs.registerJob({ id: "sweep", cron: "* * * * *", run });
-    jobs.registerWorker({ id: "sync", payload: z.object({}), handler });
+    jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
+    jobs.registerWorker({
+      id: "sync",
+      payload: z.object({}),
+      handler: async () => {},
+    });
     await jobs.activate();
     expect(queueFor("demo-sweep").recurring.size).toBe(1);
 
     await jobs.deactivate();
 
     expect(queueFor("demo-sweep").recurring.size).toBe(0);
-    await queueFor("demo-sweep").deliver({
-      group: "demo-sweep-worker",
-      data: { job: "sweep" },
-    });
-    await queueFor("demo-sync").deliver({
-      group: "demo-sync-worker",
-      data: {},
-    });
-    expect(run).not.toHaveBeenCalled();
-    expect(handler).not.toHaveBeenCalled();
+    expect(queueFor("demo-sweep").deleted).toEqual(["demo-sweep-worker"]);
+    expect(queueFor("demo-sync").deleted).toEqual(["demo-sync-worker"]);
   });
 
   it("does not restart a stopped plugin's schedules on a later activate", async () => {
@@ -546,7 +558,7 @@ describe("deactivate (plugin uninstalled at runtime)", () => {
     expect(queueFor("demo-sweep").recurring.size).toBe(0);
   });
 
-  it("hands the queue to a reinstall: the old consumer dispatches to the new jobs", async () => {
+  it("a reinstall consumes the queue with its own jobs", async () => {
     const harness = createHarness();
     const oldRun = mock(async (_context: { logger: Logger }) => {});
     harness.jobs.registerJob({ id: "sweep", cron: "* * * * *", run: oldRun });
@@ -571,4 +583,54 @@ describe("deactivate (plugin uninstalled at runtime)", () => {
     expect(oldRun).not.toHaveBeenCalled();
     expect(newRun).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("jobs of several groups on one queue", () => {
+  it("runs each tick in its own group and ignores it in the others", async () => {
+    const { jobs, queueFor, logger } = createHarness();
+    const a = mock(async () => {});
+    const b = mock(async () => {});
+    jobs.registerJob({
+      id: "a",
+      cron: "* * * * *",
+      run: a,
+      names: { queue: "shared", group: "group-a", jobId: "a" },
+    });
+    jobs.registerJob({
+      id: "b",
+      cron: "* * * * *",
+      run: b,
+      names: { queue: "shared", group: "group-b", jobId: "b" },
+    });
+    await jobs.activate();
+    // Every group of a queue receives every job.
+    for (const group of ["group-a", "group-b"]) {
+      await queueFor("shared").deliver({ group, data: { job: "a" } });
+    }
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(b).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("a queue backend that is not up yet", () => {
+  it("is tried again until the job is scheduled", async () => {
+    const { jobs, queueFor, errors } = createHarness();
+    const recording = queueFor("demo-sweep");
+    const schedule = recording.queue.scheduleRecurring;
+    let failures = 1;
+    recording.queue.scheduleRecurring = async (args) => {
+      if (failures-- > 0) throw new Error("no connection");
+      return await schedule(args);
+    };
+    jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
+    await jobs.activate();
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(recording.recurring.size).toBe(0);
+    const deadline = Date.now() + 5000;
+    while (recording.recurring.size === 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(recording.recurring.size).toBe(1);
+  }, 10_000);
 });
