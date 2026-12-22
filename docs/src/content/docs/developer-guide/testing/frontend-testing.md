@@ -79,7 +79,17 @@ Its specs use the real Porcelain UI: assert on page titles, roles and accessible
 
 ### Running E2E Tests
 
-**Prerequisites:** Both frontend and backend dev servers must be running.
+In your own plugin repository one command runs everything: the app on port 5173 and the API on 3000.
+
+```bash
+# Terminal 1
+bun run dev
+
+# Terminal 2, in packages/<your-plugin>
+bun run test:e2e
+```
+
+In the Checkstack repository, start the two servers and then the tests:
 
 ```bash
 # Terminal 1: Start backend

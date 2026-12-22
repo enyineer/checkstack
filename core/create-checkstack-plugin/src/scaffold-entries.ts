@@ -65,10 +65,7 @@ const click = (page: Page, name: string | RegExp) =>
  */
 const REVEAL: Partial<Record<FamilyId, (args: { page: Page }) => Promise<void>>> = {
   "healthcheck-strategy": ({ page }) => click(page, "More types"),
-  "automation-action": async ({ page }) => {
-    await click(page, "Add step");
-    await click(page, /^Actions/);
-  },
+  "automation-action": ({ page }) => click(page, "Add step"),
   "cache-backend": ({ page }) => openSelect(page, /Cache provider/),
   "queue-backend": ({ page }) => openSelect(page, /Queue provider/),
   "status-widget": async ({ page }) => {

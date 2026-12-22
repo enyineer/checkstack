@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Versioned } from "@checkstack/common";
+import { qualifyId, Versioned } from "@checkstack/common";
 import type {
   CacheCapabilities,
   CachePlugin,
@@ -7,6 +7,16 @@ import type {
   CreateProviderArgs,
 } from "@checkstack/cache-api";
 import { createMemoryCache } from "./memory-cache";
+import { pluginMetadata } from "./plugin-metadata";
+
+/**
+ * The id the instance stores as its active backend: never change it. This
+ * extension point takes the full id, `<plugin id>.<name>`.
+ */
+export const BACKEND_ID = qualifyId({
+  pluginId: pluginMetadata.pluginId,
+  localId: "{{localName}}",
+});
 
 export const {{localNameCamel}}ConfigSchema = z.object({
   maxEntries: z
@@ -26,8 +36,7 @@ export type {{localNamePascal}}Config = z.infer<typeof {{localNameCamel}}ConfigS
  * statistics panel: state them truthfully.
  */
 export class {{localNamePascal}}CachePlugin implements CachePlugin<{{localNamePascal}}Config> {
-  // The persisted active-backend id: never rename. Stored as `{{pluginBaseName}}.{{localName}}`.
-  id = "{{localName}}";
+  id = BACKEND_ID;
   label = "{{localTitle}}";
   description = "Keeps cache entries in the memory of this process";
   icon = "MemoryStick" as const;

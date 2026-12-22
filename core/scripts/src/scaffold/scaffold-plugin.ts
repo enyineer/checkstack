@@ -53,6 +53,8 @@ export type ScaffoldMode =
        * folder such as `plugins/_test-scaffolds`.
        */
       location: string;
+      /** Set for another vendor's package that only lives here (a guard's fixture). */
+      ownership?: PluginOwnership;
     }
   | {
       kind: "standalone";
@@ -72,7 +74,9 @@ export function packageIdentityOf({
 }): { ownership?: PluginOwnership; version?: string } {
   return mode.kind === "standalone"
     ? { ownership: mode.ownership, version: STANDALONE_VERSION }
-    : {};
+    : mode.ownership
+      ? { ownership: mode.ownership }
+      : {};
 }
 
 /** IO seam so tests can inject fakes for fs/spawn/logging. */

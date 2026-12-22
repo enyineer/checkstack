@@ -78,6 +78,7 @@ The root script runs `checkstack-dev` in the plugin package. It starts the whole
 
 - The app is on `http://localhost:5173`, the backend on `http://localhost:3000`.
 - With no `DATABASE_URL` or `--db-url`, the dev server starts an embedded Postgres 16 and keeps its data in `./.checkstack/dev-db`. Delete that folder to start fresh.
+- It creates a development encryption key in `./.checkstack/dev-key` on the first start. Set `ENCRYPTION_MASTER_KEY` to use your own.
 - You are the `admin` persona by default. Restart with `--as editor`, `--as viewer` or `--as guest` (from `packages/widget`, `bun run dev -- --as viewer`) to see the plugin as a user with fewer rights. A small **Dev** tab at the top edge of the app switches the persona without a restart.
 
 Open `http://localhost:5173`. The scaffold's page, **Widget**, is under **Explore** in the sidebar. Choose **New item** and create one: it goes through your contract, your router and your table.

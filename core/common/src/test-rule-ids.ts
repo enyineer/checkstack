@@ -7,7 +7,7 @@ import type { AccessRule } from "./access-utils";
 export type TestRule = AccessRule | string;
 
 /** `<pluginId>.<resource>.<level>`; the levels and resources hold no dot. */
-const QUALIFIED = /^[^.]+\.[^.]+\.[^.]+$/;
+const QUALIFIED = /^[^.]+(?:\.[^.]+){2,}$/;
 
 /**
  * The qualified rule ids a test principal or persona holds.

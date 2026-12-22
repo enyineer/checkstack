@@ -19,8 +19,3 @@ export * from "./plugin-metadata";
 
 // Export contract and client definition
 export { {{pluginNameCamel}}Contract, {{pluginNamePascal}}Api, type {{pluginNamePascal}}Contract } from "./rpc-contract";
-{{#if monorepo}}
-
-// Export the welcome-tour contribution
-export { {{pluginNameCamel}}TourContribution } from "./tour";
-{{/if}}

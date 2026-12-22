@@ -1,18 +1,30 @@
 import { createFrontendPlugin{{#if monorepo}}, extensionScope{{/if}} } from "@checkstack/frontend-api";
 {{#if monorepo}}
-import { defineTourChapters } from "@checkstack/tips-common";
+import { defineTourChapters, defineTourContribution } from "@checkstack/tips-common";
 {{/if}}
 import {
   {{pluginNameCamel}}Access,
   {{pluginNameCamel}}Routes,
-{{#if monorepo}}
-  {{pluginNameCamel}}TourContribution,
-{{/if}}
   pluginMetadata,
 } from "{{commonImport}}";
 {{#if monorepo}}
 
 const ext = extensionScope(pluginMetadata);
+
+/**
+ * Every listed page of this repository belongs to a chapter of the welcome tour
+ * or says here why it does not (`bun run check:tour`). Write a chapter once the
+ * page does something people should be shown:
+ * https://enyineer.github.io/checkstack/developer-guide/frontend/tour-chapters/
+ */
+const tourContribution = defineTourContribution({
+  exempt: [
+    {
+      route: {{pluginNameCamel}}Routes.routes.home,
+      reason: "Scaffolded example page with nothing to introduce yet.",
+    },
+  ],
+});
 {{/if}}
 
 export default createFrontendPlugin({
@@ -66,7 +78,7 @@ export default createFrontendPlugin({
 {{#if monorepo}}
 
   extensions: [
-    defineTourChapters({ scope: ext, contribution: {{pluginNameCamel}}TourContribution }),
+    defineTourChapters({ scope: ext, contribution: tourContribution }),
   ],
 {{/if}}
 });

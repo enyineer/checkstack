@@ -55,7 +55,7 @@ function orderedPoints(): string[] {
   const names: string[] = [];
   for (const { text } of texts) {
     for (const match of text.matchAll(
-      /export const (\w+)\s*=\s*createExtensionPoint<[^>]*>\(\{[^}]*\binitBeforeConsumersOf\b/gs,
+      /export const (\w+)\s*=\s*createExtensionPoint<[^>]*>\(\{(?:(?!\}\);)[\s\S])*?\binitBeforeConsumersOf\b/g,
     )) {
       names.push(match[1] ?? "");
     }

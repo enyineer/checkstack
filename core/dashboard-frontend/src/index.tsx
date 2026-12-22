@@ -8,7 +8,7 @@ import {
 import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { TriageApi } from "@checkstack/triage-common";
-import { pluginMetadata } from "./pluginMetadata";
+import { pluginMetadata } from "./plugin-metadata";
 
 const ext = extensionScope(pluginMetadata);
 

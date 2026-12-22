@@ -36,6 +36,8 @@ import { scaffoldPluginSet, scaffoldSinglePackage } from "./scaffold-plugin";
  * plugin author's editor.
  */
 
+/** The fixtures are a third party's, so doctor holds them to what it asks of one. */
+const OWNERSHIP = { author: "Acme", license: "MIT" };
 const SCOPE = "acme";
 /** Names of the two plain layouts in the workspace. */
 const SINGLE_NAME = "solo";
@@ -90,6 +92,7 @@ describe("scaffolded plugins: typecheck, tests, doctor and public imports", () =
       kind: "monorepo",
       rootDir: REPO_ROOT,
       location: workspace.location,
+      ownership: OWNERSHIP,
     } as const;
 
     const single = await scaffoldSinglePackage({
@@ -273,7 +276,12 @@ describe("doctor on a single-package plugin that imports another plugin's backen
     registerHelpers();
     workspace = createFixtureWorkspace({ id: "scaffold-guard-direction" });
     const single = await scaffoldSinglePackage({
-      mode: { kind: "monorepo", rootDir: REPO_ROOT, location: workspace.location },
+      mode: {
+        kind: "monorepo",
+        rootDir: REPO_ROOT,
+        location: workspace.location,
+        ownership: OWNERSHIP,
+      },
       baseName: "nosy",
       description: "Single-package fixture that reaches into a neighbour",
       packageScope: SCOPE,
