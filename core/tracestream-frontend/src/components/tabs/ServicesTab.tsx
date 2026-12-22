@@ -138,9 +138,12 @@ function ServiceOperations({
   }
   if (read.state === "error") {
     return (
-      <p className="py-2 text-sm text-destructive">
-        Operations could not be loaded.
-      </p>
+      <QueryErrorState
+        compact
+        error={read.error}
+        resource="operations"
+        onRetry={() => void read.refetch()}
+      />
     );
   }
   if (read.state !== "ready") return null;

@@ -4,6 +4,7 @@ import {
 } from "@checkstack/frontend-api";
 import {
   Label,
+  QueryErrorState,
   Select,
   SelectContent,
   SelectItem,
@@ -135,16 +136,12 @@ function SignalBindingRow({
         </SelectContent>
       </Select>
       {streams.state === "error" && (
-        <p className="text-xs text-destructive">
-          Streams could not be loaded.{" "}
-          <button
-            type="button"
-            className="underline"
-            onClick={() => void streams.refetch()}
-          >
-            Retry
-          </button>
-        </p>
+        <QueryErrorState
+          compact
+          error={streams.error}
+          resource="streams"
+          onRetry={() => void streams.refetch()}
+        />
       )}
       {empty && (
         <p className="text-xs text-muted-foreground">

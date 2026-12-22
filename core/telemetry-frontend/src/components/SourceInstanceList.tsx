@@ -4,6 +4,8 @@ import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api"
 import {
   Badge,
   Button,
+  FormError,
+  Panel,
   Toggle,
   StatusBadge,
   useConfirm,
@@ -106,10 +108,7 @@ export function SourceInstanceList({
         const push = descriptor ? isPushType(descriptor) : false;
         const liveness = push ? derivePushLiveness(source) : null;
         return (
-          <li
-            key={source.id}
-            className="space-y-3 rounded-lg border border-border bg-card p-3"
-          >
+          <Panel as="li" key={source.id} className="space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-inset text-foreground">
@@ -175,12 +174,12 @@ export function SourceInstanceList({
                     )}
                   </div>
                   {health.failing && health.lastError && (
-                    <p
-                      className="mt-0.5 truncate text-xs text-destructive"
+                    <FormError
+                      className="mt-0.5 truncate text-xs"
                       title={health.lastError}
                     >
                       {health.lastError}
-                    </p>
+                    </FormError>
                   )}
                 </div>
               </div>
@@ -258,7 +257,7 @@ export function SourceInstanceList({
                 sourceId={source.id}
               />
             )}
-          </li>
+          </Panel>
         );
       })}
 

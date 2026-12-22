@@ -1,12 +1,7 @@
 import { resolveRoute } from "@checkstack/common";
 import { useNavigate } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
-import {
-  Button,
-  useConfirm,
-  SettingsSection,
-} from "@checkstack/ui";
-import { Trash} from "lucide-react";
+import { StreamDangerZone } from "@checkstack/telemetry-frontend";
 import {
   TracestreamApi,
   type TraceStream,
@@ -21,15 +16,13 @@ export interface DangerZoneSectionProps {
  * Settings "Danger zone": permanently delete the stream. Gated on the
  * contract-derived `deleteStream` verdict via `useGatedMutation`, so a
  * read-only viewer never sees the section. Deletion is irreversible (it
- * cascades every trace, span, bucket, token, service/operation stat and
- * important event), so it is guarded by a typed-name confirmation. On success
- * we navigate back to the streams list - the just-deleted detail route would
- * otherwise 404.
+ * cascades every trace, span, bucket, token, service/operation stat and important event), so it is guarded by a typed-name confirmation. On
+ * success we navigate back to the streams list - the just-deleted detail route
+ * would otherwise 404.
  */
 export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
   const client = usePluginClient(TracestreamApi);
   const navigate = useNavigate();
-  const confirm = useConfirm();
 
   const deleteMutation = client.deleteStream.useGatedMutation({
     toast: { ok: "Stream deleted", fail: "Failed to delete stream" },
@@ -39,54 +32,16 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
     },
   });
 
-  const requestDelete = async () => {
-    const confirmed = await confirm({
-      title: `Delete ${stream.name}`,
-      description: (
-        <>
-          This permanently deletes <strong>{stream.name}</strong> and every
-          trace, span, aggregate, service stat and source token it owns. This
-          action cannot be undone.
-        </>
-      ),
-      confirmPhrase: stream.name,
-      confirmPhraseLabel: (
-        <>
-          Type <strong>{stream.name}</strong> to confirm:
-        </>
-      ),
-      confirmLabel: "Delete stream",
-      variant: "danger",
-    });
-    if (confirmed) deleteMutation.mutate({ id: stream.id });
-  };
-
   // Hide the whole section from anyone who cannot delete this stream.
   if (!deleteMutation.allowed) return null;
 
   return (
-    <SettingsSection
-      id="danger-zone"
-      title="Danger zone"
-      description={
-        <>
-          Deleting a stream permanently removes its traces, spans, aggregates,
-          service stats and source tokens. Shippers using its tokens stop being
-          authorized. This cannot be undone.
-        </>
-      }
-      className="border-destructive/40"
-    >
-      <div>
-        <Button
-          variant="destructive"
-          onClick={() => void requestDelete()}
-          disabled={deleteMutation.isPending}
-        >
-          <Trash className="size-4" />
-          Delete stream
-        </Button>
-      </div>
-    </SettingsSection>
+    <StreamDangerZone
+      streamName={stream.name}
+      owned="trace, span, aggregate, service stat and source token"
+      description="Deleting a stream permanently removes its traces, spans, aggregates, service stats and source tokens. Shippers using its tokens stop being authorized. This cannot be undone."
+      pending={deleteMutation.isPending}
+      onDelete={() => deleteMutation.mutate({ id: stream.id })}
+    />
   );
 }

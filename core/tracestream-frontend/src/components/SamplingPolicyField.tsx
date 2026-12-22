@@ -4,7 +4,7 @@ import {
   TraceSamplingConfigSchema,
   type TraceSamplingConfig,
 } from "@checkstack/tracestream-common";
-import { Checkbox, DurationInput, FormRow, NumberInput, Label } from "@checkstack/ui";
+import { Checkbox, DurationInput, FormRow, NumberInput, Label, Panel } from "@checkstack/ui";
 import { describeSamplingPolicy } from "../lib/sampling-copy";
 import { DEFAULT_SLOW_TRACE_THRESHOLD_MS, resolveSamplingPolicy } from "../lib/sampling-policy.logic";
 
@@ -26,7 +26,7 @@ export function SamplingPolicyField({
   const capOn = policy.maxRetainedTracesPerHour !== null;
 
   return (
-    <div id={id} className="space-y-4 rounded-md border border-border bg-card p-4">
+    <Panel id={id} padding="lg" className="space-y-4">
       <ul className="space-y-1 text-sm text-muted-foreground">
         {describeSamplingPolicy(policy).map((line) => (
           <li key={line}>{line}</li>
@@ -115,6 +115,6 @@ export function SamplingPolicyField({
           </FormRow>
         )}
       </div>
-    </div>
+    </Panel>
   );
 }

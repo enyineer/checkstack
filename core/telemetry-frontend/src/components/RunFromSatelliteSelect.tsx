@@ -5,6 +5,7 @@ import {
 import { SatelliteApi } from "@checkstack/satellite-common";
 import {
   Label,
+  QueryErrorState,
   Select,
   SelectTrigger,
   SelectValue,
@@ -88,16 +89,12 @@ export function RunFromSatelliteSelect({
         </SelectContent>
       </Select>
       {satellites.state === "error" && (
-        <p className="text-xs text-destructive">
-          Satellites could not be loaded.{" "}
-          <button
-            type="button"
-            className="underline"
-            onClick={() => void satellites.refetch()}
-          >
-            Retry
-          </button>
-        </p>
+        <QueryErrorState
+          compact
+          error={satellites.error}
+          resource="satellites"
+          onRetry={() => void satellites.refetch()}
+        />
       )}
       <p className="text-xs text-muted-foreground">
         Run the pull from a satellite inside the target&apos;s network zone to

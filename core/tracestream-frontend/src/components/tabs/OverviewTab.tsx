@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
+  ClickableCard,
   StatTile,
   StatusBadge,
   EmptyState,
@@ -205,10 +206,10 @@ function OverviewBody({
               <ul className="divide-y divide-border">
                 {slowest.map((trace) => (
                   <li key={trace.traceId}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenTrace(trace.traceId)}
-                      className="flex w-full items-center justify-between gap-3 py-2 text-left hover:bg-surface-inset"
+                    <ClickableCard
+                      onActivate={() => onOpenTrace(trace.traceId)}
+                      label={`Open trace ${trace.rootSpanName ?? "unknown"}`}
+                      className="flex w-full items-center justify-between gap-3 bg-card py-2 text-left hover:bg-surface-inset"
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium text-foreground">
@@ -227,7 +228,7 @@ function OverviewBody({
                           {formatSpanDuration(trace.durationMs)}
                         </span>
                       </span>
-                    </button>
+                    </ClickableCard>
                   </li>
                 ))}
               </ul>

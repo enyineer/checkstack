@@ -1,4 +1,4 @@
-import { StatusBadge, CopyableValue, Button, ResultValue, cn } from "@checkstack/ui";
+import { StatusBadge, CodeBlock, CopyableValue, Button, ResultValue, cn } from "@checkstack/ui";
 import { ChevronRight, Tag, Wand2 } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import {
@@ -46,6 +46,7 @@ export function LogEventRow({
   const time = logTimeParts({ ts: event.ts });
   return (
     <div className="border-b border-border/60 bg-card">
+      {/* ui-kit-allow: raw-button dense virtualized log-line row: Disclosure row's px-3 py-2 header and size-4 chevron would change the line density of a long list */}
       <button
         type="button"
         onClick={onToggle}
@@ -91,9 +92,7 @@ export function LogEventRow({
             <span className="text-xs font-medium text-muted-foreground">
               Body
             </span>
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-inset p-2 font-mono text-xs text-foreground">
-              {event.body}
-            </pre>
+            <CodeBlock code={event.body} ariaLabel="Log body" wrap />
           </div>
 
           {canCreatePattern && onCreatePattern && (
@@ -121,14 +120,14 @@ export function LogEventRow({
                 <span className="text-xs text-muted-foreground">Pattern no longer available</span>
               )}
               {onFilterPattern && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onFilterPattern(event.patternId!)}
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-xs text-link transition-colors hover:bg-hover"
                 >
                   <Tag className="size-3" aria-hidden />
                   Filter to pattern
-                </button>
+                </Button>
               )}
             </div>
           )}

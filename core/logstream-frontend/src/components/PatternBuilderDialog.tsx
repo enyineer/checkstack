@@ -11,8 +11,10 @@ import {
   Textarea,
   Label,
   FormError,
+  Chip,
+  Panel,
+  Spinner,
   ResultViewer,
-  cn,
   DialogCancel,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
@@ -320,14 +322,14 @@ function ChipEditor({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5 rounded-md border bg-surface-inset p-3">
+      <Panel tone="inset" className="flex flex-wrap gap-1.5">
         {chips.map((chip, index) => {
           const key = `${index}:${chip.text}`;
           if (chip.isVariable) {
             return (
-              <button
+              <Chip
                 key={key}
-                type="button"
+                selected
                 disabled={!chip.toggleable}
                 onClick={() => onToggle(index)}
                 title={
@@ -335,31 +337,25 @@ function ChipEditor({
                     ? "Wildcard - click to make this a fixed word"
                     : "Detected as a value - always a wildcard"
                 }
-                className={cn(
-                  "inline-flex items-center gap-1 rounded border border-border-strong bg-surface-inset px-2 py-1 font-mono text-xs text-primary transition-colors",
-                  chip.toggleable
-                    ? "cursor-pointer hover:bg-primary/25"
-                    : "cursor-default",
-                )}
+                icon={<Sparkles aria-hidden />}
+                className="font-mono"
               >
-                <Sparkles className="size-3" aria-hidden />
                 {chip.toggleable ? chip.text : "any value"}
-              </button>
+              </Chip>
             );
           }
           return (
-            <button
+            <Chip
               key={key}
-              type="button"
               onClick={() => onToggle(index)}
               title="Click to make this a wildcard"
-              className="inline-flex items-center rounded border bg-card px-2 py-1 font-mono text-xs text-foreground transition-colors hover:border-primary/40 hover:bg-surface-inset"
+              className="font-mono"
             >
               {chip.text}
-            </button>
+            </Chip>
           );
         })}
-      </div>
+      </Panel>
       <p className="text-xs text-muted-foreground">
         Highlighted parts are wildcards. Click any word to switch it between
         fixed and wildcard.
@@ -392,14 +388,14 @@ function LivePreview({
 
   if (!active) {
     return (
-      <div className="rounded-md border bg-surface-inset p-3 text-xs text-muted-foreground">
+      <Panel tone="inset" className="text-xs text-muted-foreground">
         Mark at least one fixed word to preview matches.
-      </div>
+      </Panel>
     );
   }
 
   return (
-    <div className="space-y-2 rounded-md border bg-surface-inset p-3">
+    <Panel tone="inset" className="space-y-2">
       {isError ? (
         <p className="text-xs text-muted-foreground">
           Preview is unavailable right now. You can still save the pattern.
@@ -407,7 +403,7 @@ function LivePreview({
       ) : (
         <>
           {preview.state === "loading" && (
-            <p className="text-xs font-medium text-foreground">Checking recent lines...</p>
+            <Spinner label="Checking recent lines..." />
           )}
           {data && (
             <ResultViewer
@@ -421,6 +417,6 @@ function LivePreview({
           )}
         </>
       )}
-    </div>
+    </Panel>
   );
 }

@@ -13,6 +13,7 @@ import {
   Button,
   Skeleton,
   formatRelativeTime,
+  statusKindStyles,
   cn,
   type DataTableColumn,
   QueryBoundary,
@@ -142,7 +143,7 @@ export function LogStreamListPage() {
             className={cn(
               "text-sm tabular-nums",
               summary.last24hErrorCount > 0
-                ? "font-medium text-destructive"
+                ? cn("font-medium", statusKindStyles.down.text)
                 : "text-muted-foreground",
             )}
           >
@@ -160,7 +161,7 @@ export function LogStreamListPage() {
             className={cn(
               "text-sm tabular-nums",
               summary.last24hWarnCount > 0
-                ? "font-medium text-warning"
+                ? cn("font-medium", statusKindStyles.degraded.text)
                 : "text-muted-foreground",
             )}
           >

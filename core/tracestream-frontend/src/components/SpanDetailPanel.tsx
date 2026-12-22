@@ -1,6 +1,12 @@
+import type { ReactNode } from "react";
 import {
+  Alert,
+  FactList,
+  IdText,
+  Panel,
   StatusBadge,
-  formatDateTime,
+  Subheading,
+  DateTimeText,
   formatSpanDuration,
 } from "@checkstack/ui";
 import { spanStatusToKind } from "@checkstack/telemetry-common";
@@ -20,9 +26,9 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
     <div className="space-y-4">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="min-w-0 truncate font-semibold text-foreground">
+          <Subheading level={3} className="min-w-0 truncate">
             {span.name}
-          </h3>
+          </Subheading>
           <StatusBadge
             status={spanStatusToKind({ status: span.statusCode })}
             label={span.statusCode}
@@ -33,19 +39,24 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
         )}
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        <Field label="Duration" value={formatSpanDuration(span.durationMs)} />
-        <Field label="Kind" value={span.kind} />
-        <Field label="Start" value={formatDateTime(span.startTs)} />
-        <Field label="End" value={formatDateTime(span.endTs)} />
-        <Field label="Span ID" value={span.spanId} mono />
-        <Field label="Parent" value={span.parentSpanId ?? "-"} mono />
-      </dl>
+      <FactList
+        layout="stacked"
+        columns={2}
+        className="grid-cols-2"
+        facts={[
+          { label: "Duration", value: <FieldValue>{formatSpanDuration(span.durationMs)}</FieldValue> },
+          { label: "Kind", value: <FieldValue>{span.kind}</FieldValue> },
+          { label: "Start", value: <FieldValue><DateTimeText value={span.startTs} mode="datetime" /></FieldValue> },
+          { label: "End", value: <FieldValue><DateTimeText value={span.endTs} mode="datetime" /></FieldValue> },
+          { label: "Span ID", value: <FieldValue><IdText value={span.spanId} /></FieldValue> },
+          { label: "Parent", value: <FieldValue>{span.parentSpanId ? <IdText value={span.parentSpanId} /> : "-"}</FieldValue> },
+        ]}
+      />
 
       {span.statusMessage && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+        <Alert variant="error" className="text-sm">
           {span.statusMessage}
-        </div>
+        </Alert>
       )}
 
       <AttributeTable title="Attributes" attributes={span.attributes} />
@@ -56,27 +67,31 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
 
       {span.events && span.events.length > 0 && (
         <section className="space-y-2">
-          <h4 className="text-xs font-semibold text-muted-foreground">
+          <Subheading level={4} tone="label">
             Events
-          </h4>
+          </Subheading>
           <ul className="space-y-2">
             {span.events.map((event, i) => (
-              <li
+              <Panel
+                as="li"
+                padding="sm"
                 key={`${event.name}-${i}`}
-                className="rounded-lg border bg-card p-2 text-sm"
+                className="text-sm"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-foreground">
                     {event.name}
                   </span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {formatDateTime(event.ts)}
-                  </span>
+                  <DateTimeText
+                    value={event.ts}
+                    mode="datetime"
+                    className="text-xs text-muted-foreground"
+                  />
                 </div>
                 {event.attributes && (
                   <AttributeTable attributes={event.attributes} dense />
                 )}
-              </li>
+              </Panel>
             ))}
           </ul>
         </section>
@@ -85,29 +100,8 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
   );
 }
 
-function Field({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd
-        className={
-          mono
-            ? "truncate font-mono text-xs text-foreground"
-            : "truncate text-foreground"
-        }
-      >
-        {value}
-      </dd>
-    </div>
-  );
+function FieldValue({ children }: { children: ReactNode }) {
+  return <span className="block truncate text-foreground">{children}</span>;
 }
 
 function AttributeTable({
@@ -124,9 +118,9 @@ function AttributeTable({
     if (!title) return null;
     return (
       <section className="space-y-1">
-        <h4 className="text-xs font-semibold text-muted-foreground">
+        <Subheading level={4} tone="label">
           {title}
-        </h4>
+        </Subheading>
         <p className="text-sm text-muted-foreground">None</p>
       </section>
     );
@@ -134,23 +128,21 @@ function AttributeTable({
   return (
     <section className="space-y-1">
       {title && (
-        <h4 className="text-xs font-semibold text-muted-foreground">
+        <Subheading level={4} tone="label">
           {title}
-        </h4>
+        </Subheading>
       )}
-      <dl className={dense ? "mt-1 space-y-0.5" : "space-y-0.5"}>
-        {entries.map(([key, value]) => (
-          <div
-            key={key}
-            className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 text-xs"
-          >
-            <dt className="truncate font-mono text-muted-foreground">{key}</dt>
-            <dd className="min-w-0 break-words font-mono text-foreground">
-              {renderValue(value)}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <FactList
+        size="sm"
+        mono
+        labelWidth="33%"
+        className={dense ? "mt-1" : undefined}
+        facts={entries.map(([key, value]) => ({
+          key,
+          label: <span className="block truncate">{key}</span>,
+          value: <span className="text-foreground">{renderValue(value)}</span>,
+        }))}
+      />
     </section>
   );
 }

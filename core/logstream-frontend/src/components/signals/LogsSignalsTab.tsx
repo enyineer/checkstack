@@ -3,6 +3,7 @@ import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   ChartCard,
+  Panel,
   DataTable,
   EmptyState,
   QueryErrorState,
@@ -259,13 +260,14 @@ export function LogsSignalsTab({
       id: "pattern",
       header: "Pattern",
       cell: (row) => (
-        <button
-          type="button"
-          className="min-w-0 text-left hover:underline"
+        <Button
+          variant="link"
+          size="inline"
+          className="min-w-0 text-left text-foreground"
           onClick={() => setFilters({ pattern: row.pattern.id })}
         >
           <PatternTemplate template={row.pattern.template} />
-        </button>
+        </Button>
       ),
     },
     {
@@ -393,14 +395,15 @@ export function LogsSignalsTab({
             columns={patternColumns}
             getRowId={(row) => row.pattern.id}
             renderMobileCard={(row) => (
-              <div className="rounded-md border border-border bg-card p-3">
-                <button
-                  type="button"
-                  className="block w-full text-left"
+              <Panel>
+                <Button
+                  variant="link"
+                  size="inline"
+                  className="block w-full text-left text-foreground"
                   onClick={() => setFilters({ pattern: row.pattern.id })}
                 >
                   <PatternTemplate template={row.pattern.template} />
-                </button>
+                </Button>
                 <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   <StatusBadge
                     status={logSeverityToKind({ band: row.pattern.band })}
@@ -423,7 +426,7 @@ export function LogsSignalsTab({
                     </Button>
                   )}
                 </div>
-              </div>
+              </Panel>
             )}
           />
         </section>

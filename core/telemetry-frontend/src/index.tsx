@@ -152,3 +152,18 @@ export {
 // management lists. The stream plugin supplies the environments (from the
 // catalog), so telemetry stays free of the catalog.
 export { useStreamEnvironmentColumn } from "./components/useStreamEnvironmentColumn";
+
+// Shared pieces of the log, metric and trace stream settings/overview tabs.
+export { StreamDangerZone } from "./components/StreamDangerZone";
+export type { StreamDangerZoneProps } from "./components/StreamDangerZone";
+export { StreamLinkedSystems } from "./components/StreamLinkedSystems";
+export type {
+  StreamLinkedSystemsProps,
+  StreamLinksQuery,
+} from "./components/StreamLinkedSystems";
+export { StreamImportantEventsTimeline } from "./components/StreamImportantEventsTimeline";
+export type {
+  StreamImportantEventsTimelineProps,
+  StreamEventVisual,
+  StreamTimelineEvent,
+} from "./components/StreamImportantEventsTimeline";

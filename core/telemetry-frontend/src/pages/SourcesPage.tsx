@@ -17,6 +17,7 @@ import {
   StatusBadge,
   useConfirm,
   DynamicIcon,
+  Panel,
   Skeleton,
   formatRelativeTime,
   type DataTableColumn,
@@ -329,7 +330,7 @@ export function SourcesPage() {
           renderMobileCard={(s) => {
             const descriptor = typeIndex.get(s.sourceTypeId);
             return (
-              <div className="rounded-md border border-border bg-card p-3">
+              <Panel>
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate font-medium text-foreground">
                     {s.name}
@@ -378,7 +379,7 @@ export function SourcesPage() {
                     </Button>
                   </div>
                 )}
-              </div>
+              </Panel>
             );
           }}
         />

@@ -18,6 +18,7 @@ import {
   Skeleton,
   EmptyState,
   cn,
+  Panel,
   type DateRange,
   QueryBoundary,
 } from "@checkstack/ui";
@@ -236,7 +237,7 @@ export function ExploreTab({
       {/* Toolbar: two structured rows so the search field never gets squeezed
           out by the (many) fixed-width controls. Row 1: search + time range.
           Row 2: severity pills + pattern filter + clear. */}
-      <div className="flex flex-col gap-3 rounded-lg border bg-card p-3">
+      <Panel className="flex flex-col gap-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -324,7 +325,7 @@ export function ExploreTab({
             </Button>
           )}
         </div>
-      </div>
+      </Panel>
 
       {/* Occurrences-over-time for the focused pattern (single lightweight
           query; DateRangeFilter-driven via the same range as the results). */}

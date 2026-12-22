@@ -19,6 +19,7 @@ import {
   Button,
   Skeleton,
   StatusBadge,
+  Subheading,
   formatNumber,
 } from "@checkstack/ui";
 import {
@@ -39,7 +40,7 @@ function PanelSection({
 }) {
   return (
     <section className="space-y-1.5 border-t border-border px-4 py-3">
-      <h3 className="text-xs font-bold text-muted-foreground">{title}</h3>
+      <Subheading tone="label">{title}</Subheading>
       {children}
     </section>
   );

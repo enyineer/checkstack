@@ -25,6 +25,7 @@ import {
   Input,
   PageLayout,
   QueryErrorState,
+  FormError,
   Textarea,
   isDeepEqual,
   useEditorSections,
@@ -580,7 +581,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
                 disabled={saving}
               />
               {fieldErrors.bindings && (
-                <p className="text-xs text-destructive">{fieldErrors.bindings}</p>
+                <FormError className="text-xs">{fieldErrors.bindings}</FormError>
               )}
             </div>
           </EditorSection>

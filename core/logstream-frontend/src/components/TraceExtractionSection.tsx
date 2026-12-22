@@ -4,6 +4,7 @@ import {
   Input,
   Label,
   Button,
+  Panel,
   useEditorForm,
   SettingsSection,
 } from "@checkstack/ui";
@@ -68,7 +69,7 @@ function FieldRuleEditor({
     onChange({ ...form, attributePaths });
 
   return (
-    <div className="space-y-3 rounded-md border bg-surface-inset p-3">
+    <Panel tone="inset" className="space-y-3">
       <Label>{meta.label}</Label>
       <div className="space-y-2">
         <p className="text-xs text-muted-foreground">
@@ -141,7 +142,7 @@ function FieldRuleEditor({
           onChange={(e) => onChange({ ...form, bodyRegex: e.target.value })}
         />
       </div>
-    </div>
+    </Panel>
   );
 }
 

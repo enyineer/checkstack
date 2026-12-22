@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
+  ClickableCard,
   DataTable,
   EmptyState,
   QueryErrorState,
@@ -211,11 +212,12 @@ export function TracesSignalsTab({
       header: "Trace",
       truncate: true,
       cell: (row) => (
-        <button
-          type="button"
+        <Button
+          variant="link"
+          size="inline"
           // `block w-full`: `truncate` only clips a block box, so an inline
           // button's text would spill over the Status and Duration cells.
-          className="block w-full min-w-0 truncate text-left hover:underline"
+          className="block w-full min-w-0 truncate text-left text-foreground"
           onClick={() => setFilters({ trace: row.traceId })}
         >
           <span className="font-medium text-foreground">
@@ -224,7 +226,7 @@ export function TracesSignalsTab({
           <span className="text-muted-foreground">
             {row.rootSpanName ?? "unnamed span"}
           </span>
-        </button>
+        </Button>
       ),
     },
     {
@@ -325,9 +327,9 @@ export function TracesSignalsTab({
             columns={columns}
             getRowId={(row) => `${row.streamId}:${row.traceId}`}
             renderMobileCard={(row) => (
-              <button
-                type="button"
-                onClick={() => setFilters({ trace: row.traceId })}
+              <ClickableCard
+                onActivate={() => setFilters({ trace: row.traceId })}
+                label={`Open trace ${row.rootServiceName ?? "unknown service"} ${row.rootSpanName ?? "unnamed span"}`}
                 className="block w-full rounded-md border border-border bg-card p-3 text-left"
               >
                 <span className="block truncate font-medium text-foreground">
@@ -351,7 +353,7 @@ export function TracesSignalsTab({
                   </span>
                   <DateTimeText value={row.startTs} />
                 </span>
-              </button>
+              </ClickableCard>
             )}
           />
           <div className="flex justify-center">
