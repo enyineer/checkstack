@@ -90,7 +90,7 @@ import { backfillMigratedOwners } from "./ownership-backfill";
 import { PageStore } from "./page-store";
 import { PageViews } from "./page-views";
 import { chainOfResult, PagingService } from "./paging-service";
-import { onProblemOpened } from "./problem-paging";
+import { loadProblemFacts, onProblemOpened } from "./problem-paging";
 import { createOncallRouter } from "./router";
 import { ACCESS_CHECK_BATCH, chunked } from "./policy-warnings";
 import * as schema from "./schema";
@@ -709,13 +709,9 @@ export default createBackendPlugin({
         onHook({
           hook: problemHooks.opened,
           listener: async (payload) => {
-            const facts = await problems
-              .getProblem({ id: payload.problemId })
-              .then((p) => ({
-                muted: p.mutedBy !== null,
-                closed: p.closedAt !== null,
-              }))
-              .catch(() => null);
+            const facts = await loadProblemFacts({
+              getProblem: () => problems.getProblem({ id: payload.problemId }),
+            });
             await onProblemOpened({
               payload,
               facts,

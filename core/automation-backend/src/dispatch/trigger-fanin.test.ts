@@ -76,7 +76,10 @@ describe("trigger fan-in — single-consumer (work-queue) contract", () => {
       options: HookSubscribeOptions | undefined;
     }> = [];
     const onHook: OnHookFn = ({ hook, listener: _listener, options }) => {
-      captured.push({ hookId: hook.id, options });
+      // The setup-backed triggers follow changes of automations on these.
+      if (!hook.id.startsWith("core.resource.")) {
+        captured.push({ hookId: hook.id, options });
+      }
       return async () => {};
     };
 

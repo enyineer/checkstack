@@ -28,12 +28,17 @@ import {
 } from "@checkstack/ui";
 import { CountTile } from "./CountTile";
 import { JobStatePill } from "./JobStatePill";
-import { hasRetried, humanizeQueueName } from "./jobDisplay.logic";
+import {
+  hasRetried,
+  humanizeConsumerGroup,
+  humanizeQueueName,
+} from "./jobDisplay.logic";
 import {
   Activity,
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Hourglass,
   Loader2,
 } from "lucide-react";
 
@@ -135,6 +140,16 @@ const JobsTableBody = ({
       header: "Queue",
       sortValue: (job) => humanizeQueueName({ name: job.name }),
       cell: (job) => humanizeQueueName({ name: job.name }),
+    },
+    {
+      id: "consumer",
+      header: "Consumer",
+      sortValue: (job) => humanizeConsumerGroup({ group: job.consumerGroup }),
+      cell: (job) => (
+        <span title={job.consumerGroup}>
+          {humanizeConsumerGroup({ group: job.consumerGroup })}
+        </span>
+      ),
     },
     ...(showState
       ? [
@@ -248,7 +263,7 @@ const JobsTableBody = ({
       <DataTable
         data={data.items}
         columns={columns}
-        getRowId={(job) => job.id}
+        getRowId={(job) => `${job.name}/${job.consumerGroup ?? ""}/${job.id}`}
         surface={false}
         renderMobileCard={(job) => (
           <div
@@ -283,6 +298,9 @@ const JobsTableBody = ({
                 </div>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                <span title={job.consumerGroup}>
+                  {humanizeConsumerGroup({ group: job.consumerGroup })}
+                </span>
                 <span title={job.enqueuedAt.toString()}>
                   Enqueued {formatRelative(job.enqueuedAt)}
                 </span>
@@ -382,12 +400,18 @@ export const QueueRuntimePanel = () => {
               resource="queue stats"
             />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <CountTile
                 label="Pending"
                 value={isLoading ? undefined : stats?.pending}
                 icon={Clock}
                 status={jobStateToKind({ state: "pending" })}
+              />
+              <CountTile
+                label="Delayed"
+                value={isLoading ? undefined : stats?.delayed}
+                icon={Hourglass}
+                status={jobStateToKind({ state: "delayed" })}
               />
               <CountTile
                 label="Processing"

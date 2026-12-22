@@ -40,9 +40,11 @@ describe("Queue Router", () => {
     setActiveBackend: mock(() =>
       Promise.resolve({ success: true, migratedRecurringJobs: 0, warnings: [] })
     ),
+    getRedactedConfig: mock(() => Promise.resolve({ concurrency: 10 })),
     getAggregatedStats: mock(() =>
       Promise.resolve({
         pending: 50,
+        delayed: 4,
         processing: 5,
         completed: 100,
         failed: 2,
@@ -55,12 +57,6 @@ describe("Queue Router", () => {
     ),
   };
 
-  const mockConfigService: any = {
-    getRedacted: mock(() => Promise.resolve({ concurrency: 10 })),
-    get: mock(() => Promise.resolve(undefined)),
-    set: mock(() => Promise.resolve()),
-  };
-
   const mockSettings: any = {
     get: mock(() =>
       Promise.resolve({ warningThreshold: 100, criticalThreshold: 500 })
@@ -69,7 +65,6 @@ describe("Queue Router", () => {
   };
 
   const router = createQueueRouter({
-    configService: mockConfigService,
     settings: mockSettings,
   });
 
@@ -153,9 +148,8 @@ describe("Queue Router", () => {
     const result = await call(router.getConfiguration, undefined, { context });
     expect(result.pluginId).toBe("memory");
     expect(result.config).toEqual({ concurrency: 10 });
-    expect(mockConfigService.getRedacted).toHaveBeenCalledWith({
-      id: "memory",
-      config: mockPlugins[0].config,
+    expect(mockManager.getRedactedConfig).toHaveBeenCalledWith({
+      pluginId: "memory",
     });
   });
 
@@ -252,8 +246,7 @@ describe("Queue Router", () => {
         ),
       };
       const customRouter = createQueueRouter({
-        configService: mockConfigService,
-        settings: customSettings,
+            settings: customSettings,
       });
       const pendingManager = {
         ...mockManager,

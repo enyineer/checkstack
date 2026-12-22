@@ -6,11 +6,11 @@
  * The append log is the source of truth. `recordAndCount` does the proven
  * "insert one row, then COUNT(*) within the trailing window" shape (relocated
  * from the former healthcheck flapping detector) so the gate is durable and
- * pod-independent: the INSERT runs once on the pod that claimed the emission
- * from the work queue, and the COUNT is pure SQL so every pod computes the
- * same total.
+ * pod-independent: a unique key keeps one row per emission however often the
+ * queue delivers it, and the COUNT is pure SQL so every pod computes the same
+ * total.
  */
-import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 
@@ -42,7 +42,7 @@ export function createWindowStore(db: SafeDatabase<Schema>): WindowStore {
         triggerId,
         eventId,
         contextKey,
-        occurredAt,
+        dispatchKey,
         windowMinutes,
         threshold,
         refire,
@@ -52,31 +52,59 @@ export function createWindowStore(db: SafeDatabase<Schema>): WindowStore {
       // transaction) instead of two standalone scoped queries — the append
       // log stays the source of truth and the COUNT stays pure SQL, so the
       // cross-pod semantics are unchanged.
-      const windowStart = new Date(
-        occurredAt.getTime() - windowMinutes * 60_000,
-      );
       const newCount = await withScopedTransaction({
         db,
         run: async (tx) => {
-          // (1) Append the qualifying occurrence. One INSERT per claimed
-          // emission, so the count below can't double-count across pods.
-          await tx.insert(automationWindowEvents).values({
-            automationId,
-            triggerId,
-            eventId,
-            contextKey,
-            occurredAt,
-          });
+          // (1) Append the qualifying occurrence. The queue delivers an event
+          // again when its listener failed half way: the unique key keeps one
+          // row, and the count below then answers for the time of that row.
+          const inserted = await tx
+            .insert(automationWindowEvents)
+            .values({
+              automationId,
+              triggerId,
+              eventId,
+              contextKey,
+              dispatchKey,
+              occurredAt: input.occurredAt,
+            })
+            .onConflictDoNothing({
+              target: [
+                automationWindowEvents.automationId,
+                automationWindowEvents.dispatchKey,
+              ],
+            })
+            .returning({ id: automationWindowEvents.id });
+          let recordedAt: Date | undefined;
+          if (inserted.length === 0 && dispatchKey !== undefined) {
+            const [existing] = await tx
+              .select({ occurredAt: automationWindowEvents.occurredAt })
+              .from(automationWindowEvents)
+              .where(
+                and(
+                  eq(automationWindowEvents.automationId, automationId),
+                  eq(automationWindowEvents.dispatchKey, dispatchKey),
+                ),
+              );
+            recordedAt = existing?.occurredAt;
+          }
+          const at = recordedAt ?? input.occurredAt;
 
-          // (2) Count rows in the trailing window (inclusive of the row just
-          // inserted) — a pure DB read, identical on every pod.
+          // (2) Count rows in the trailing window (inclusive of this
+          // occurrence) — a pure DB read, identical on every pod.
           const result = await tx
             .select({ count: sql<number>`COUNT(*)::int` })
             .from(automationWindowEvents)
             .where(
               and(
                 keyWhere(automationId, triggerId, contextKey),
-                gte(automationWindowEvents.occurredAt, windowStart),
+                gte(
+                  automationWindowEvents.occurredAt,
+                  new Date(at.getTime() - windowMinutes * 60_000),
+                ),
+                recordedAt === undefined
+                  ? undefined
+                  : lte(automationWindowEvents.occurredAt, recordedAt),
               ),
             );
           return result[0]?.count ?? 0;
@@ -87,12 +115,6 @@ export function createWindowStore(db: SafeDatabase<Schema>): WindowStore {
       //  - `every`: fire on every occurrence at/over the threshold.
       //  - `once`: fire only on the crossing edge (newCount === threshold);
       //    re-arms naturally as old rows age out and the count re-crosses.
-      //
-      // At-least-once caveat: if the work queue redelivers an emission, the
-      // same logical occurrence inserts twice and the count can skip the exact
-      // `=== threshold` edge, so `once` may miss a fire. This is best-effort,
-      // fail-open (matching the dwell re-confirm posture) — `every` is
-      // redelivery-tolerant; pick `once` knowing the trade-off.
       if (refire === "once") return newCount === threshold;
       return newCount >= threshold;
     },

@@ -159,6 +159,8 @@ export type StartRunFromDwell = (args: {
   contextKey: string | null;
   triggerPayload: Record<string, unknown>;
   actor: Actor;
+  /** Set for an immediate run; a dwell is claimed by deleting its row. */
+  dispatchKey?: string;
 }) => Promise<void>;
 
 export interface FireDwellArgs {

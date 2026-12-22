@@ -640,6 +640,7 @@ export default createBackendPlugin({
               );
             }
           },
+          options: { mode: "broadcast" },
         });
 
         // Populate the late-bound dispatch hook sink. After this

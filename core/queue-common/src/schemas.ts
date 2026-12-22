@@ -48,6 +48,8 @@ export const QueueConfigurationDtoSchema = z.object({
   config: z.record(z.string(), z.unknown()),
   status: QueueBackendStatusSchema,
   unavailableReason: z.string().optional(),
+  /** What saving could not hand over from the previous backend. */
+  warnings: z.array(z.string()).optional(),
 });
 
 export type QueueConfigurationDto = z.infer<typeof QueueConfigurationDtoSchema>;
@@ -97,7 +99,16 @@ export const StatsScopeSchema = z.enum(["instance", "cluster"]);
  * when in-memory backends are running with horizontal scaling.
  */
 export const QueueStatsDtoSchema = z.object({
-  pending: z.number().int().nonnegative(),
+  pending: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe("Jobs that could run now but have not started, per consumer group."),
+  delayed: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe("Jobs that are not due yet: start delays, retries, the next run of schedules."),
   processing: z.number().int().nonnegative(),
   completed: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
@@ -117,6 +128,10 @@ export type JobStateDto = z.infer<typeof JobStateSchema>;
 export const JobSummaryDtoSchema = z.object({
   id: z.string(),
   name: z.string().optional(),
+  consumerGroup: z
+    .string()
+    .optional()
+    .describe("The consumer group this entry is about: a job has one per group."),
   state: JobStateSchema,
   enqueuedAt: z.coerce.date(),
   startedAt: z.coerce.date().optional(),

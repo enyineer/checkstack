@@ -52,6 +52,7 @@ import {
   dispatchRunWorker,
   dwellFireWorker,
   runRetentionJob,
+  timeTriggerSchedulesJob,
   waitTimeoutWorker,
 } from "../core/automation-backend/src/jobs";
 import { pullReconcileJob, pullWorker } from "../core/telemetry-backend/src/jobs";
@@ -343,6 +344,15 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     group: "automation-run-retention-worker",
     jobId: "automation-run-retention",
     schedule: "cron:23 4 * * *",
+    retries: 0,
+  },
+  {
+    pluginId: "automation",
+    spec: timeTriggerSchedulesJob,
+    queue: "automation-time-trigger-schedules",
+    group: "automation-time-trigger-schedules-worker",
+    jobId: "automation-time-trigger-schedules",
+    schedule: "every:60",
     retries: 0,
   },
   {

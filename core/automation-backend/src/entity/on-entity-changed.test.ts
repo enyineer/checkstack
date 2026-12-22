@@ -75,7 +75,7 @@ describe("onEntityChanged", () => {
   it("delivers matching-kind changes to the handler after wiring", async () => {
     const svc = createEntityChangedSubscriptions();
     const got: EntityChanged[] = [];
-    svc.onEntityChanged({ kind: "health", handler: (c) => void got.push(c) });
+    svc.onEntityChanged({ kind: "health", handler: (c) => void got.push(c), delivery: { mode: "broadcast" } });
 
     const fake = fakeOnHook();
     svc.wire({ onHook: fake.onHook, logger: noopLogger });
@@ -89,7 +89,7 @@ describe("onEntityChanged", () => {
   it("filters out changes of a different kind", async () => {
     const svc = createEntityChangedSubscriptions();
     const got: EntityChanged[] = [];
-    svc.onEntityChanged({ kind: "incident", handler: (c) => void got.push(c) });
+    svc.onEntityChanged({ kind: "incident", handler: (c) => void got.push(c), delivery: { mode: "broadcast" } });
     const fake = fakeOnHook();
     svc.wire({ onHook: fake.onHook, logger: noopLogger });
 
@@ -97,9 +97,13 @@ describe("onEntityChanged", () => {
     expect(got).toHaveLength(0);
   });
 
-  it("defaults to broadcast delivery", () => {
+  it("broadcasts when asked to", () => {
     const svc = createEntityChangedSubscriptions();
-    svc.onEntityChanged({ kind: "health", handler: () => {} });
+    svc.onEntityChanged({
+      kind: "health",
+      handler: () => {},
+      delivery: { mode: "broadcast" },
+    });
     const fake = fakeOnHook();
     svc.wire({ onHook: fake.onHook, logger: noopLogger });
     expect(fake.subs[0]?.options).toEqual({ mode: "broadcast" });
@@ -141,6 +145,20 @@ describe("onEntityChanged", () => {
     expect(new Set(groups).size).toBe(groups.length);
   });
 
+  it("hands a work-queue failure to the queue, so it is retried", async () => {
+    const svc = createEntityChangedSubscriptions();
+    svc.onEntityChanged({
+      kind: "health",
+      handler: () => {
+        throw new Error("boom");
+      },
+      delivery: { mode: "work-queue", workerGroup: "g" },
+    });
+    const fake = fakeOnHook();
+    svc.wire({ onHook: fake.onHook, logger: noopLogger });
+    await expect(fake.emit(change())).rejects.toThrow("boom");
+  });
+
   it("rejects work-queue delivery without a worker group", () => {
     const svc = createEntityChangedSubscriptions();
     expect(() =>
@@ -156,7 +174,7 @@ describe("onEntityChanged", () => {
   it("rejects an empty kind", () => {
     const svc = createEntityChangedSubscriptions();
     expect(() =>
-      svc.onEntityChanged({ kind: "  ", handler: () => {} }),
+      svc.onEntityChanged({ kind: "  ", handler: () => {}, delivery: { mode: "broadcast" } }),
     ).toThrow(/kind/);
   });
 
@@ -164,7 +182,7 @@ describe("onEntityChanged", () => {
     const svc = createEntityChangedSubscriptions();
     const got: EntityChanged[] = [];
     // Register BEFORE wire().
-    svc.onEntityChanged({ kind: "health", handler: (c) => void got.push(c) });
+    svc.onEntityChanged({ kind: "health", handler: (c) => void got.push(c), delivery: { mode: "broadcast" } });
     const fake = fakeOnHook();
     // No subscription wired yet.
     expect(fake.subs).toHaveLength(0);
@@ -180,6 +198,7 @@ describe("onEntityChanged", () => {
     const unsub = svc.onEntityChanged({
       kind: "health",
       handler: (c) => void got.push(c),
+      delivery: { mode: "broadcast" },
     });
     const fake = fakeOnHook();
     svc.wire({ onHook: fake.onHook, logger: noopLogger });
@@ -197,12 +216,14 @@ describe("onEntityChanged", () => {
       handler: () => {
         throw new Error("boom");
       },
+      delivery: { mode: "broadcast" },
     });
     svc.onEntityChanged({
       kind: "health",
       handler: () => {
         secondRan = true;
       },
+      delivery: { mode: "broadcast" },
     });
     const fake = fakeOnHook();
     svc.wire({ onHook: fake.onHook, logger: noopLogger });
@@ -221,10 +242,12 @@ describe("onEntityChanged ownership", () => {
       .onEntityChanged({
         kind: "health",
         handler: (c) => void goneGot.push(c),
+        delivery: { mode: "broadcast" },
       });
     svc.forPlugin({ owner: { pluginId: "subscriber-kept" } }).onEntityChanged({
       kind: "health",
       handler: (c) => void keptGot.push(c),
+      delivery: { mode: "broadcast" },
     });
     const fake = fakeOnHook();
     svc.wire({ onHook: fake.onHook, logger: noopLogger });

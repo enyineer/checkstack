@@ -50,6 +50,8 @@ function redisParts() {
 
 /** 1 minute of policy time = 100 ms of test time. */
 const MS_PER_MINUTE = 100;
+/** A level's time that does not run out during a test (100 minutes). */
+const NEVER = 60_000;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until(check: () => Promise<boolean>, timeoutMs = 8000) {
   const end = Date.now() + timeoutMs;
@@ -132,7 +134,12 @@ describe.skipIf(!isIntegrationEnabled())(
               { pageId, kind, level, cycle },
               {
                 jobId: pageStepJobId({ pageId, kind, level, cycle }),
-                delay: Math.round((delaySeconds / 60) * MS_PER_MINUTE),
+                // Only the policy's minutes are sped up. A notify step waits for
+                // a live request, which takes real time.
+                delay:
+                  kind === "notify"
+                    ? delaySeconds * 1000
+                    : Math.round((delaySeconds / 60) * MS_PER_MINUTE),
                 removeOnComplete: true,
               },
             );
@@ -165,10 +172,15 @@ describe.skipIf(!isIntegrationEnabled())(
       await testDb?.dispose();
     });
     beforeEach(async () => {
+      // No timer of an earlier test, and none that runs out during this one,
+      // however slow the machine: a test about timers sets its own.
+      await queue.drain(true);
+      // ... nor a step of it that still writes.
+      await until(async () => (await queue.getActiveCount()) === 0);
       sent.length = 0;
       state.levels = [
-        { timeoutMinutes: 1, userIds: ["alice"], callFlowId: null },
-        { timeoutMinutes: 1, userIds: ["bob"], callFlowId: null },
+        { timeoutMinutes: NEVER, userIds: ["alice"], callFlowId: null },
+        { timeoutMinutes: NEVER, userIds: ["bob"], callFlowId: null },
       ];
       state.repeatCount = 0;
       await testDb.pool.query(
@@ -185,13 +197,22 @@ describe.skipIf(!isIntegrationEnabled())(
       });
 
     it("page -> escalate across a delayed job -> acknowledge stops everything", async () => {
+      // Bob has all the time he needs: only the first level runs out here.
+      state.levels = [
+        { timeoutMinutes: 1, userIds: ["alice"], callFlowId: null },
+        { timeoutMinutes: NEVER, userIds: ["bob"], callFlowId: null },
+      ];
       const result = await open();
       if (result.kind !== "opened") throw new Error("expected opened");
-      expect(sent.map((s) => s.userIds)).toEqual([["alice"]]);
+      expect(sent[0]!.userIds).toEqual(["alice"]);
 
-      // The delayed timeout job fires and escalates to level 2.
-      await until(async () => sent.length === 2);
-      expect(sent[1]!.userIds).toEqual(["bob"]);
+      // The delayed timeout job fires and escalates to level 2. The page moves
+      // after the notification went out, so wait for the page.
+      await until(
+        async () =>
+          (await store.getPage({ id: result.pageId }))?.currentLevel === 1,
+      );
+      expect(sent.map((s) => s.userIds)).toEqual([["alice"], ["bob"]]);
       const mid = await store.getPage({ id: result.pageId });
       expect(mid).toMatchObject({ status: "open", currentLevel: 1, cycle: 0 });
 
@@ -203,7 +224,13 @@ describe.skipIf(!isIntegrationEnabled())(
           via: "notification",
         }),
       ).toBe("done");
-      await wait(MS_PER_MINUTE * 3);
+      expect(
+        await service.runTimeoutStep({
+          pageId: result.pageId,
+          level: 1,
+          cycle: 0,
+        }),
+      ).toBe("noop");
       expect(sent).toHaveLength(2);
       const done = await store.getPage({ id: result.pageId });
       expect(done).toMatchObject({
@@ -226,6 +253,10 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     it("nobody answers: every level and pass runs, then the page expires", async () => {
+      state.levels = [
+        { timeoutMinutes: 1, userIds: ["alice"], callFlowId: null },
+        { timeoutMinutes: 1, userIds: ["bob"], callFlowId: null },
+      ];
       state.repeatCount = 1;
       const result = await open();
       if (result.kind !== "opened") throw new Error("expected opened");
@@ -463,13 +494,18 @@ describe.skipIf(!isIntegrationEnabled())(
       ];
       const result = await open();
       if (result.kind !== "opened") throw new Error("expected opened");
+      // The clocks of two pods are never the same.
       const now = new Date();
+      const behind = new Date(now.getTime() - 5000);
       const claims = await Promise.all([
         store.claimEarlyEscalation({ id: result.pageId, level: 0, cycle: 0, now }),
-        store.claimEarlyEscalation({ id: result.pageId, level: 0, cycle: 0, now }),
+        store.claimEarlyEscalation({ id: result.pageId, level: 0, cycle: 0, now: behind }),
         store.claimEarlyEscalation({ id: result.pageId, level: 1, cycle: 0, now }),
       ]);
       expect(claims.filter(Boolean)).toHaveLength(1);
+      expect(
+        await store.claimEarlyEscalation({ id: result.pageId, level: 0, cycle: 0, now: behind }),
+      ).toBeUndefined();
     });
   },
 );

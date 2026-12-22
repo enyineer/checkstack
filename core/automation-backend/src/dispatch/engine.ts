@@ -333,6 +333,8 @@ export interface DispatchTriggerArgs {
    */
   actor?: Actor;
   contextKey: string | null;
+  /** The delivery this run is for, see `automation_runs.dispatch_key`. */
+  dispatchKey?: string;
 }
 
 /**
@@ -366,6 +368,7 @@ export async function dispatchTrigger(
       deps.registries.triggers.getTrigger(args.triggerEventId)?.payloadVersion ??
       1,
     contextKey: args.contextKey,
+    dispatchKey: args.dispatchKey,
     subject,
   });
 

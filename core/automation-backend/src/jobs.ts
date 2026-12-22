@@ -43,8 +43,9 @@ export const dispatchRunWorker = {
 
 /**
  * Fires the built-in `time.cron` / `time.interval` / `time.template` triggers.
- * The per-automation recurring schedules are dynamic and created by each
- * trigger's `setup()` on this queue; this worker is the one consumer. The
+ * The per-automation recurring schedules are dynamic (see
+ * `createTimeTriggerScheduler`) and live on this queue; this worker is the one
+ * consumer. The
  * default naming already yields the historic queue `automation-builtin-triggers`
  * and group `automation-builtin-triggers-worker`. No retries: a missed fire is
  * preferable to a duplicate one.
@@ -53,6 +54,17 @@ export const builtinTriggerWorker = {
   id: "builtin-triggers",
   retries: 0,
 } satisfies WorkerSpec;
+
+/**
+ * Brings the schedules of the time triggers in line with the enabled
+ * automations. A change of an automation does it at once; this is the backstop,
+ * also for an instance of an older release that canceled them while it shut
+ * down.
+ */
+export const timeTriggerSchedulesJob = {
+  id: "time-trigger-schedules",
+  intervalSeconds: 60,
+} satisfies JobSpec;
 
 /**
  * Run retention: once a day ONE pod deletes finished runs older than the

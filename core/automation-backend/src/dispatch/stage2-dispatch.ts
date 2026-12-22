@@ -141,6 +141,8 @@ export async function handleDispatchJob(args: {
   automationStore: AutomationStore;
   changeDerivers: ChangeDeriverRegistry;
   job: DispatchJob;
+  /** The queue job's id: the same when the job is delivered again. */
+  deliveryId?: string;
 }): Promise<void> {
   const { deps, automationStore, changeDerivers, job } = args;
 
@@ -178,6 +180,7 @@ export async function handleDispatchJob(args: {
       contextKey: job.changed.id,
       // Outcome triggers gate on the change itself (prev / next).
       outcomeSource: { kind: "change", changed: job.changed },
+      deliveryId: args.deliveryId,
     });
     return;
   }
@@ -254,12 +257,13 @@ export function createDispatchQueueWorker(
     // The framework parses every job with this before the handler runs; a
     // malformed job is logged and moved to failed without retry.
     payload: DispatchJobSchema,
-    handler: async ({ data: job }) => {
+    handler: async ({ data: job, job: { id: deliveryId } }) => {
       await handleDispatchJob({
         deps: args.deps,
         automationStore: args.automationStore,
         changeDerivers: args.changeDerivers,
         job,
+        deliveryId,
       });
     },
   };

@@ -948,6 +948,7 @@ export default createBackendPlugin({
           listener: async () => {
             await satelliteCheckBridge.notifyAssignmentsChanged();
           },
+          options: { mode: "broadcast" },
         });
 
         // Subscribe to satellite deletion to scrub satellite IDs from associations

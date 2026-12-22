@@ -174,6 +174,8 @@ export type CallFinishedResult =
 export type PageAnswer = "done" | "already" | "closed" | "not-found";
 
 const SYSTEM_SUBJECT_KIND = "catalog.system";
+/** Longer than a live request needs to notify the first level. */
+const FIRST_STEP_GRACE_SECONDS = 15;
 
 /**
  * The paging engine: opens pages, walks the escalation chain, and ends a page
@@ -235,7 +237,21 @@ export class PagingService {
       scheduleId: resolved.scheduleId,
       openedByUserId,
     });
-    if (!created) return { kind: "existing", pageId: page.id };
+    if (!created) {
+      // Opened before, but nobody was told: either the request that opened it is
+      // notifying right now, or its pod died before the first step ran. Look
+      // again once a live request is surely done; the step then does nothing.
+      if (page.status === "open" && page.nextEscalationAt === null) {
+        await this.deps.schedule.step({
+          pageId: page.id,
+          kind: "notify",
+          level: page.currentLevel,
+          cycle: page.cycle,
+          delaySeconds: FIRST_STEP_GRACE_SECONDS,
+        });
+      }
+      return { kind: "existing", pageId: page.id };
+    }
 
     await this.deps.store.addEvents({
       pageId: page.id,
@@ -328,12 +344,20 @@ export class PagingService {
       return "expired";
     }
     const isEscalation = plan.level > 0 || plan.cycle > 0;
+    // This position was notified before: the step came twice, or failed after it
+    // moved the page. Finish what follows, and leave its deadline where it is.
+    const notifiedUntil =
+      page.currentLevel === plan.level && page.cycle === plan.cycle
+        ? page.nextEscalationAt
+        : null;
     const names = await this.deps.userNames({ ids: plan.userIds });
     const systemName = await this.deps.systemName({ systemId: page.systemId });
     const url = resolveRoute(oncallRoutes.routes.pageDetail, {
       pageId: page.id,
     });
-    const notified = await this.deps.notifyUsers({
+    const notified = notifiedUntil
+      ? []
+      : await this.deps.notifyUsers({
       userIds: plan.userIds,
       title: isEscalation ? `Escalated: ${page.title}` : page.title,
       body: pageBody({ page, systemName }),
@@ -364,11 +388,14 @@ export class PagingService {
     // and key, so a retry after a failure here re-sends nothing, while a failed
     // send leaves the page where it was for the queue to retry.
     const now = this.now();
+    const deadline =
+      notifiedUntil ??
+      new Date(now.getTime() + plan.timeoutMinutes * 60_000);
     const entered = await store.enterPosition({
       id: page.id,
       level: plan.level,
       cycle: plan.cycle,
-      nextEscalationAt: new Date(now.getTime() + plan.timeoutMinutes * 60_000),
+      nextEscalationAt: deadline,
     });
     if (!entered) return "noop";
 
@@ -441,7 +468,7 @@ export class PagingService {
       kind: "timeout",
       level: plan.level,
       cycle: plan.cycle,
-      delaySeconds: plan.timeoutMinutes * 60,
+      delaySeconds: Math.max(0, (deadline.getTime() - now.getTime()) / 1000),
     });
     return "sent";
   }

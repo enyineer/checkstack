@@ -13,9 +13,10 @@ import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
  *
  * ## Delivery semantics
  *
- * Two modes, picked by the subscriber:
+ * Two modes, picked by the subscriber (there is no default: either one, chosen by
+ * accident, is a bug that only shows with several pods):
  *
- *   - `"broadcast"` (DEFAULT): every instance's handler runs for every
+ *   - `"broadcast"`: every instance's handler runs for every
  *     change. Correct for reactors that maintain PER-INSTANCE state — an
  *     in-memory cache to invalidate, a local fan-out, a websocket push. A
  *     cleanup reactor that must touch each instance wants this.
@@ -23,11 +24,6 @@ import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
  *     per change (load-balanced, retried). Correct for "do this side-effect
  *     once per change" work (write a derived row, enqueue a notification).
  *     Requires a `workerGroup` so distinct subscribers don't share a claim.
- *
- * The default is broadcast because the safe failure mode of "every instance
- * reacts" is redundant work, whereas a wrong work-queue grouping silently
- * DROPS a reactor's delivery on all but one instance — a far worse default
- * for a cross-plugin API whose callers can't see the engine's internals.
  *
  * Subscriptions are registered eagerly (during another plugin's
  * `register`/`init`) and the actual `onHook` wiring is deferred until
@@ -41,6 +37,7 @@ import {
 import {
   createOwnedList,
   type HookEventMeta,
+  type HookUnsubscribe,
   type Logger,
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
@@ -59,7 +56,7 @@ interface PendingSubscription {
   /** The subscribing plugin; its id namespaces a work-queue `workerGroup`. */
   ownerPluginId: string;
   /** Set once wired; calling it unsubscribes the live hook. */
-  liveUnsub?: () => Promise<void>;
+  liveUnsub?: HookUnsubscribe;
   /** True once the caller unsubscribed before wiring completed. */
   cancelled: boolean;
 }
@@ -111,7 +108,7 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
       const unsub = sub.liveUnsub;
       sub.liveUnsub = undefined;
       // Best effort: the plugin is going away, a failed unhook must not block it.
-      void unsub?.().catch(() => {});
+      void unsub?.({ deleteGroup: true }).catch(() => {});
     },
   });
   const PLATFORM_OWNER = { pluginId: "automation" } as const;
@@ -141,6 +138,9 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
         logger.warn(
           `onEntityChanged(${sub.input.kind}) handler threw: ${extractErrorMessage(error)}`,
         );
+        // Work-queue delivery is retried by the queue, which needs the failure.
+        // A broadcast handler is not run again.
+        if (sub.input.delivery.mode === "work-queue") throw error;
       }
     };
   }
@@ -155,7 +155,7 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
     const delivery = sub.input.delivery;
     const listener = makeListener(sub, logger);
     const unsub =
-      delivery && delivery.mode === "work-queue"
+      delivery.mode === "work-queue"
         ? onHook({
             hook: ENTITY_CHANGED_HOOK,
             listener,
@@ -183,7 +183,6 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
       throw new Error("onEntityChanged: `kind` must be a non-empty string");
     }
     if (
-      input.delivery &&
       input.delivery.mode === "work-queue" &&
       (!input.delivery.workerGroup ||
         input.delivery.workerGroup.trim().length === 0)

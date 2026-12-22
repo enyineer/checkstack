@@ -98,6 +98,36 @@ describe("Stage-2 handleDispatchJob — reason: trigger", () => {
     expect([...runs.runs.values()].map((r) => r.status)).toEqual(["success"]);
   });
 
+  it("a job delivered twice starts one run, also in restart mode", async () => {
+    for (const mode of ["single", "restart", "parallel"] as const) {
+      const actions = createActionRegistry();
+      const rec = makeRecordingAction();
+      actions.register(rec.definition, testPlugin);
+      const { deps, runs } = makeDispatchDeps({ actions });
+      const auto = automationFor("fake.opened");
+      auto.definition.mode = mode;
+      const deliver = ({ deliveryId }: { deliveryId: string }) =>
+        handleDispatchJob({
+          deps,
+          automationStore: storeFor(auto),
+          changeDerivers: emptyDerivers(),
+          job: {
+            reason: "trigger",
+            automationId: "auto-1",
+            triggerId: "fake.opened",
+            ref: "fake:ent-1",
+            changed: change(),
+          },
+          deliveryId,
+        });
+      await deliver({ deliveryId: "job-1" });
+      await deliver({ deliveryId: "job-1" });
+      expect([...runs.runs.values()].map((run) => run.status)).toEqual(["success"]);
+      await deliver({ deliveryId: "job-2" });
+      expect(runs.runs.size).toBe(2);
+    }
+  });
+
   it("drops the job when the automation is gone", async () => {
     const { deps, runs } = makeDispatchDeps();
     const job: DispatchJob = {

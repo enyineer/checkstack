@@ -20,7 +20,6 @@ export async function captureBuiltins(): Promise<
 
   const triggers: DefinedTrigger[] = [];
   registerBuiltinTriggers({
-    queueManager: {} as never,
     pluginMetadata: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })),
     registerTrigger: (trigger) => {
       triggers.push(trigger);

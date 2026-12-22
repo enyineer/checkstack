@@ -26,11 +26,7 @@ export const PageStepPayloadSchema = z.object({
 });
 export type PageStepPayload = z.infer<typeof PageStepPayloadSchema>;
 
-/**
- * Deterministic job id: N pods scheduling the same step keep one job. No
- * colons: BullMQ rejects a custom id containing `:` (unless it has exactly
- * three parts), which an integration test with real Redis caught.
- */
+/** Deterministic job id: N pods scheduling the same step keep one job. */
 export function pageStepJobId({
   pageId,
   kind,
@@ -71,7 +67,7 @@ export const PageSyncPayloadSchema = z.object({
 });
 export type PageSyncPayload = z.infer<typeof PageSyncPayloadSchema>;
 
-/** No colons (BullMQ rejects a custom id containing `:`). */
+/** Deterministic job id: one job per outbox row. */
 export function pageSyncJobId({
   pageId,
   targetId,

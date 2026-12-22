@@ -1,7 +1,6 @@
 import {
   notFound,
   toJsonSchema,
-  ConfigService,
   SettingsService,
   implementContract,
 } from "@checkstack/backend-api";
@@ -17,10 +16,8 @@ import { calculateLagSeverity } from "./problems";
 const os = implementContract(queueContract);
 
 export const createQueueRouter = ({
-  configService,
   settings,
 }: {
-  configService: ConfigService;
   settings: SettingsService;
 }) => {
   return os.router({
@@ -54,15 +51,13 @@ export const createQueueRouter = ({
         };
       }
 
-      // Get redacted config from ConfigService using plugin's schema
-      const config = await configService.getRedacted({
-        id: activePluginId,
-        config: plugin.config,
+      const config = await context.queueManager.getRedactedConfig({
+        pluginId: activePluginId,
       });
 
       return {
         pluginId: activePluginId,
-        config: config || {},
+        config,
         status: state.status,
         ...(state.status === "unavailable"
           ? { unavailableReason: state.reason }
@@ -73,8 +68,12 @@ export const createQueueRouter = ({
     updateConfiguration: os.updateConfiguration.handler(
       async ({ input, context }) => {
         const { pluginId, config } = input;
+        let warnings: string[];
         try {
-          await context.queueManager.setActiveBackend({ pluginId, config });
+          ({ warnings } = await context.queueManager.setActiveBackend({
+            pluginId,
+            config,
+          }));
         } catch (error) {
           throw new ORPCError("INTERNAL_SERVER_ERROR", {
             message: extractErrorMessage(error),
@@ -87,6 +86,7 @@ export const createQueueRouter = ({
           pluginId,
           config,
           status: "active" as const,
+          ...(warnings.length > 0 ? { warnings } : {}),
         };
       }
     ),
@@ -135,6 +135,7 @@ export const createQueueRouter = ({
         items: result.items.map((s) => ({
           id: s.id,
           name: s.name,
+          consumerGroup: s.consumerGroup,
           state: s.state,
           enqueuedAt: s.enqueuedAt,
           startedAt: s.startedAt,

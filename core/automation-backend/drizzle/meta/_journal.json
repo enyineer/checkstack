@@ -162,6 +162,13 @@
       "when": 1797619021006,
       "tag": "0022_rename_problem_closed_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797939199371,
+      "tag": "0023_short_scorpion",
+      "breakpoints": true
     }
   ]
 }

@@ -330,6 +330,14 @@ export const plugin = createBackendPlugin({
               entityWriter,
             });
           },
+          // Once per cluster: every result moves the confirmation counters. Not
+          // retried, because a second pass over the fields before the failure
+          // would count them twice; the next run is the retry.
+          options: {
+            mode: "work-queue",
+            workerGroup: "anomaly-check-completed",
+            maxRetries: 0,
+          },
         });
       },
     });

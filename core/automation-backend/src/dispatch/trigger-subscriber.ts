@@ -14,7 +14,8 @@ import type {
   AutomationMode,
   Trigger,
 } from "@checkstack/automation-common";
-import type { Logger } from "@checkstack/backend-api";
+import { coreHooks, type Logger } from "@checkstack/backend-api";
+import { automationResourceTypes } from "@checkstack/automation-common";
 import {
   SYSTEM_ACTOR,
   extractErrorMessage,
@@ -22,7 +23,10 @@ import {
 } from "@checkstack/common";
 
 import type { AutomationStore } from "../automation-store";
-import type { RegisteredTrigger } from "@checkstack/automation-backend-api";
+import type {
+  RegisteredTrigger,
+  TriggerTeardown,
+} from "@checkstack/automation-backend-api";
 import { evaluate, parseCondition } from "@checkstack/template-engine";
 
 import { dispatchTrigger, resumeRun } from "./engine";
@@ -47,7 +51,7 @@ import type {
 /**
  * Subscription handle returned by `setupTriggerSubscriptions`. Calling
  * `dispose()` unsubscribes every hook and tears down every setup-backed
- * trigger. Used at shutdown.
+ * trigger of this process. Used at shutdown.
  */
 export interface TriggerSubscriptions {
   dispose: () => Promise<void>;
@@ -127,6 +131,7 @@ export async function setupTriggerSubscriptions(
             triggerPayload: payload,
             actor: meta?.actor ?? SYSTEM_ACTOR,
             contextKey: (await trigger.contextKey?.({ payload })) ?? null,
+            deliveryId: meta?.eventId,
           });
         },
         options: {
@@ -137,66 +142,29 @@ export async function setupTriggerSubscriptions(
       teardowns.push(teardown);
       continue;
     }
-
-    // Setup-backed triggers (cron, interval, template) — instantiate one
-    // setup per (automation, triggerConfig) pair across enabled
-    // automations referencing this trigger.
-    if (trigger.setup) {
-      const automations = await args.automationStore.listEnabled();
-      const referencing = automations.filter((a) =>
-        a.definition.triggers.some((t) => t.event === trigger.qualifiedId),
-      );
-      for (const automation of referencing) {
-        for (const t of automation.definition.triggers.filter(
-          (t) => t.event === trigger.qualifiedId,
-        )) {
-          const triggerId = t.id ?? deriveTriggerId(t);
-          // The stored config is raw JSON from the automation definition:
-          // migrate + validate it with the trigger's own versioned schema
-          // before `setup` sees it. An invalid config skips this automation's
-          // setup (logged) instead of scheduling on a malformed value.
-          const parsedConfig = await parseTriggerSetupConfig({
-            trigger,
-            rawConfig: t.config,
-          });
-          if (!parsedConfig.ok) {
-            args.logger.warn(
-              `Trigger ${trigger.qualifiedId} not set up for automation ${automation.id}: ${parsedConfig.reason}`,
-            );
-            continue;
-          }
-          const teardown = await trigger.setup({
-            config: parsedConfig.config,
-            identity: {
-              automationId: automation.id,
-              triggerId,
-            },
-            fire: async (payload) => {
-              if (!isPayloadRecord(payload)) {
-                args.logger.warn(
-                  `Trigger ${trigger.qualifiedId} fired a non-object payload; skipping firing.`,
-                );
-                return;
-              }
-              await handleTriggerFiring({
-                deps: args.deps,
-                automationStore: args.automationStore,
-                qualifiedEventId: trigger.qualifiedId,
-                triggerPayload: payload,
-                // Setup-backed triggers (cron / interval / template) fire on a
-                // schedule with no acting caller — the system is the actor.
-                actor: SYSTEM_ACTOR,
-                contextKey:
-                  (await trigger.contextKey?.({ payload })) ?? null,
-              });
-            },
-            logger: args.logger,
-          });
-          teardowns.push(teardown);
-        }
-      }
-    }
   }
+
+  // Setup-backed triggers: one setup per (automation, trigger) of the enabled
+  // automations, on every instance, following changes to them.
+  const setups = createTriggerSetups(args);
+  for (const hook of [
+    coreHooks.resourceCreated,
+    coreHooks.resourceUpdated,
+    coreHooks.resourceDeleted,
+  ]) {
+    teardowns.push(
+      args.onHook({
+        hook,
+        listener: async ({ resourceType, ids }) => {
+          if (resourceType !== automationResourceTypes.automation) return;
+          for (const automationId of ids) await setups.sync({ automationId });
+        },
+        options: { mode: "broadcast" },
+      }),
+    );
+  }
+  teardowns.push(() => setups.dispose());
+  await setups.syncAll();
 
   return {
     dispose: async () => {
@@ -211,6 +179,204 @@ export async function setupTriggerSubscriptions(
       }
     },
   };
+}
+
+/**
+ * The setup-backed triggers this process runs, per automation. `sync` brings one
+ * automation to its stored state: it tears down what is gone or changed and sets
+ * up what is new.
+ */
+function createTriggerSetups({
+  deps,
+  automationStore,
+  logger,
+}: Pick<
+  SetupTriggerSubscriptionsArgs,
+  "deps" | "automationStore" | "logger"
+>): {
+  syncAll: () => Promise<void>;
+  sync: (args: { automationId: string }) => Promise<void>;
+  dispose: () => Promise<void>;
+} {
+  const live = new Map<
+    string,
+    Map<string, { config: string; teardown: TriggerTeardown }>
+  >();
+  let queue: Promise<void> = Promise.resolve();
+  let disposed = false;
+
+  const tearDown = async ({
+    teardown,
+    reason,
+  }: {
+    teardown: TriggerTeardown;
+    reason: "removed" | "shutdown";
+  }) => {
+    try {
+      await teardown({ reason });
+    } catch (error) {
+      logger.warn(
+        `Failed to tear down trigger: ${extractErrorMessage(error)}`,
+      );
+    }
+  };
+
+  const apply = async ({
+    automationId,
+    automation,
+  }: {
+    automationId: string;
+    automation: Pick<LoadedAutomation, "definition"> | undefined;
+  }) => {
+    if (disposed) return;
+    const setups = live.get(automationId) ?? new Map();
+    const wanted = new Map<
+      string,
+      { trigger: RegisteredTrigger; triggerId: string; rawConfig: unknown }
+    >();
+    for (const declared of automation?.definition.triggers ?? []) {
+      const trigger = deps.registries.triggers.getTrigger(declared.event);
+      if (!trigger?.setup) continue;
+      const triggerId = declared.id ?? deriveTriggerId(declared);
+      wanted.set(`${declared.event}\u0000${triggerId}`, {
+        trigger,
+        triggerId,
+        rawConfig: declared.config,
+      });
+    }
+
+    for (const [key, setup] of setups) {
+      const next = wanted.get(key);
+      if (next && JSON.stringify(next.rawConfig ?? null) === setup.config) {
+        wanted.delete(key);
+        continue;
+      }
+      setups.delete(key);
+      await tearDown({ teardown: setup.teardown, reason: "removed" });
+    }
+    for (const [key, { trigger, triggerId, rawConfig }] of wanted) {
+      // The stored config is raw JSON from the automation definition: migrate
+      // and validate it with the trigger's own versioned schema before `setup`
+      // sees it. A trigger that cannot be set up (an invalid config, a cron
+      // pattern that does not parse) is logged and skipped: it must not keep
+      // the others, or the platform, from starting.
+      try {
+        const parsed = await parseTriggerSetupConfig({ trigger, rawConfig });
+        if (!parsed.ok) throw new Error(parsed.reason);
+        const teardown = await trigger.setup?.({
+          config: parsed.config,
+          identity: { automationId, triggerId },
+          fire: async (payload) => {
+            if (!isPayloadRecord(payload)) {
+              logger.warn(
+                `Trigger ${trigger.qualifiedId} fired a non-object payload; skipping firing.`,
+              );
+              return;
+            }
+            await fireForAutomation({
+              deps,
+              automationStore,
+              automationId,
+              triggerId,
+              qualifiedEventId: trigger.qualifiedId,
+              triggerPayload: payload,
+            });
+          },
+          logger,
+        });
+        if (teardown) {
+          setups.set(key, { config: JSON.stringify(rawConfig ?? null), teardown });
+        }
+      } catch (error) {
+        logger.warn(
+          `Trigger ${trigger.qualifiedId} not set up for automation ${automationId}: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
+    if (setups.size > 0) live.set(automationId, setups);
+    else live.delete(automationId);
+  };
+
+  /** One at a time: two changes of one automation must not interleave. */
+  const inOrder = (run: () => Promise<void>): Promise<void> => {
+    const next = queue.then(run);
+    queue = next.catch(() => {});
+    return next;
+  };
+
+  return {
+    syncAll: () =>
+      inOrder(async () => {
+        for (const automation of await automationStore.listEnabled()) {
+          await apply({ automationId: automation.id, automation });
+        }
+      }),
+    sync: ({ automationId }) =>
+      inOrder(async () => {
+        const automation = await automationStore.getById(automationId);
+        await apply({
+          automationId,
+          automation: automation?.status === "enabled" ? automation : undefined,
+        });
+      }),
+    dispose: () =>
+      inOrder(async () => {
+        disposed = true;
+        for (const setups of live.values()) {
+          for (const { teardown } of setups.values()) {
+            await tearDown({ teardown, reason: "shutdown" });
+          }
+        }
+        live.clear();
+      }),
+  };
+}
+
+/**
+ * Fire a trigger that belongs to ONE automation (a schedule, a setup-backed
+ * trigger): waits on the event resume as usual, but only this automation starts
+ * a run. Reads the automation from the store, so a fire that comes after it was
+ * disabled or changed does nothing; `false` says so.
+ */
+export async function fireForAutomation({
+  automationId,
+  triggerId,
+  ...args
+}: Omit<HandleTriggerFiringArgs, "actor" | "contextKey"> & {
+  automationId: string;
+  triggerId: string;
+}): Promise<boolean> {
+  const automation = await args.automationStore.getById(automationId);
+  const trigger = automation?.definition.triggers.find(
+    (declared) =>
+      declared.event === args.qualifiedEventId &&
+      (declared.id ?? deriveTriggerId(declared)) === triggerId,
+  );
+  if (!automation || automation.status !== "enabled" || !trigger) return false;
+  const registered = args.deps.registries.triggers.getTrigger(
+    args.qualifiedEventId,
+  );
+  const contextKey =
+    (await registered?.contextKey?.({ payload: args.triggerPayload })) ?? null;
+  // Fires on a schedule with no acting caller: the system is the actor.
+  await wakeWaitingRuns({ ...args, actor: SYSTEM_ACTOR, contextKey });
+  await maybeStartRun({
+    deps: args.deps,
+    automation: {
+      id: automation.id,
+      name: automation.name,
+      status: automation.status,
+      definition: automation.definition,
+      runAs: automation.runAs ?? null,
+    },
+    trigger,
+    triggerPayload: args.triggerPayload,
+    actor: SYSTEM_ACTOR,
+    contextKey,
+    eventId: args.qualifiedEventId,
+    deliveryId: args.deliveryId,
+  });
+  return true;
 }
 
 /**
@@ -247,6 +413,12 @@ export interface HandleTriggerFiringArgs {
   triggerPayload: Record<string, unknown>;
   actor: Actor;
   contextKey: string | null;
+  /**
+   * Identifies the event across redeliveries. The queue delivers an event again
+   * when a listener failed half way; the runs it already started are not
+   * started twice.
+   */
+  deliveryId?: string;
 }
 
 export async function handleTriggerFiring(
@@ -278,6 +450,7 @@ export async function handleTriggerFiring(
         actor: args.actor,
         contextKey: args.contextKey,
         eventId: args.qualifiedEventId,
+        deliveryId: args.deliveryId,
       });
     }
   }
@@ -443,6 +616,8 @@ export async function startRunsForAutomationEvent(args: {
    * membership change. Outcome triggers without a source never fire.
    */
   outcomeSource?: OutcomeSource;
+  /** See {@link HandleTriggerFiringArgs.deliveryId}. */
+  deliveryId?: string;
 }): Promise<void> {
   for (const trigger of args.automation.definition.triggers.filter(
     (t) => t.event === args.eventId,
@@ -456,6 +631,7 @@ export async function startRunsForAutomationEvent(args: {
       contextKey: args.contextKey,
       eventId: args.eventId,
       outcomeSource: args.outcomeSource,
+      deliveryId: args.deliveryId,
     });
   }
 }
@@ -469,6 +645,18 @@ interface MaybeStartRunArgs {
   contextKey: string | null;
   eventId: string;
   outcomeSource?: OutcomeSource;
+  deliveryId?: string;
+}
+
+/** One delivery can match several triggers of an automation: one run for each. */
+function dispatchKeyOf({
+  deliveryId,
+  triggerId,
+}: {
+  deliveryId: string | undefined;
+  triggerId: string;
+}): string | undefined {
+  return deliveryId === undefined ? undefined : `${deliveryId}:${triggerId}`;
 }
 
 /**
@@ -551,6 +739,10 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
   // projected payload.
   const args = await projectTriggerPayload({ input, registered });
   if (!args) return;
+  const dispatchKey = dispatchKeyOf({
+    deliveryId: args.deliveryId,
+    triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
+  });
 
   // Trigger-level filter gates BOTH the immediate run and arming a dwell.
   // (Conditions, by contrast, gate the run itself and are evaluated at
@@ -594,8 +786,8 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
   // occurrence in the durable append log and counts rows in the trailing
   // window; fires per the re-fire policy.
   //
-  // Cross-pod: the work-queue claim gives exactly one INSERT per emission, and
-  // the COUNT is a pure DB read, so every pod agrees on whether the threshold
+  // Cross-pod: an emission is recorded once (`dispatchKey`), and the COUNT is a
+  // pure DB read, so every pod agrees on whether the threshold
   // was crossed (state-and-scale rule). No process-local state.
   if (args.trigger.window) {
     // Partition key the count buckets by. Defaults to the trigger's built-in
@@ -611,6 +803,7 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
         triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
         eventId: args.eventId,
         contextKey: partitionKey,
+        dispatchKey,
         occurredAt: new Date(),
         windowMinutes: args.trigger.window.minutes,
         threshold: args.trigger.window.count,
@@ -652,6 +845,7 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
     contextKey: args.contextKey,
     triggerPayload: args.triggerPayload,
     actor: args.actor,
+    dispatchKey,
   });
 }
 
@@ -726,6 +920,7 @@ export const startRunRespectingMode: StartRunFromDwell = async (args) => {
     triggerPayload: args.triggerPayload,
     actor: args.actor,
     contextKey: args.contextKey,
+    dispatchKey: args.dispatchKey,
     automation: args.automation,
   });
 };
@@ -741,6 +936,7 @@ interface RespectConcurrencyArgs {
   triggerPayload: Record<string, unknown>;
   actor: Actor;
   contextKey: string | null;
+  dispatchKey: string | undefined;
 }
 
 async function respectConcurrencyMode(
@@ -776,6 +972,19 @@ async function respectConcurrencyModeInner(
   args: RespectConcurrencyArgs,
   scopeKey: string | null | undefined,
 ): Promise<void> {
+  // Before the mode: `restart` would cancel the very run this delivery started.
+  if (
+    args.dispatchKey !== undefined &&
+    (await args.deps.runStore.hasRunFor({
+      automationId: args.automationId,
+      dispatchKey: args.dispatchKey,
+    }))
+  ) {
+    args.deps.logger.debug(
+      `Skipping trigger for ${args.automationId}: this delivery already started its run`,
+    );
+    return;
+  }
   switch (args.mode) {
     case "single": {
       const active = await args.deps.runStore.hasActiveRun(
@@ -837,6 +1046,7 @@ async function respectConcurrencyModeInner(
     payload: args.triggerPayload,
     actor: args.actor,
     contextKey: args.contextKey,
+    dispatchKey: args.dispatchKey,
   });
 }
 
@@ -905,6 +1115,6 @@ async function resolvePartitionKey(
  * within a single automation are the operator's responsibility (the
  * editor surfaces the `id` field as soon as a duplicate appears).
  */
-export function deriveTriggerId(trigger: Trigger): string {
+export function deriveTriggerId(trigger: Pick<Trigger, "event">): string {
   return trigger.event.replaceAll(/[^a-z0-9]+/gi, "_").toLowerCase();
 }

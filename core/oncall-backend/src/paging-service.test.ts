@@ -225,6 +225,39 @@ describe("opening a page", () => {
     expect((await open(h, { problemId: "p2" })).kind).toBe("opened");
   });
 
+  test("a page nobody was told about is notified when its event is delivered again", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
+    const a = await open(h, { problemId: "p1" });
+    // The pod died after it stored the page and before the first step ran.
+    const page = [...h.store.pages.values()][0]!;
+    page.nextEscalationAt = null;
+    h.notifications.length = 0;
+    const b = await open(h, { problemId: "p1" });
+    expect(b.kind).toBe("existing");
+    await h.advance({ minutes: 1 });
+    expect(h.notifications).toHaveLength(1);
+    expect(page.nextEscalationAt).not.toBeNull();
+    // Once is enough.
+    await open(h, { problemId: "p1" });
+    expect([...h.queue.values()].filter((step) => step.kind === "notify")).toEqual([]);
+    expect(a.kind).toBe("opened");
+  });
+
+  test("a second request while the first still notifies sends nothing and moves no deadline", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
+    await open(h, { problemId: "p1" });
+    const page = [...h.store.pages.values()][0]!;
+    const deadline = page.nextEscalationAt!;
+    // What the second request read: the page before its first step finished.
+    page.nextEscalationAt = null;
+    await open(h, { problemId: "p1" });
+    page.nextEscalationAt = deadline;
+    expect(h.notifications).toHaveLength(1);
+    await h.advance({ minutes: 1 });
+    expect(h.notifications).toHaveLength(1);
+    expect(page.nextEscalationAt).toEqual(deadline);
+  });
+
   test("a closed page does not block a new one for the same problem", async () => {
     const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
     const a = await open(h, { problemId: "p1" });
