@@ -76,6 +76,19 @@ export type InstallSource = z.infer<typeof installSourceSchema>;
 // Installed-plugin row returned from `list`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * A renamed plugin whose old and new id both hold data. The platform keeps both
+ * and asks: nothing in the data says which one people want.
+ */
+export const pluginDataConflictSchema = z.object({
+  pluginId: z.string(),
+  /** The plugin's product name. */
+  title: z.string(),
+  previousPluginId: z.string(),
+  detectedAt: z.coerce.date(),
+});
+export type PluginDataConflict = z.infer<typeof pluginDataConflictSchema>;
+
 export const installedPluginSchema = z.object({
   name: z.string(),
   version: z.string(),

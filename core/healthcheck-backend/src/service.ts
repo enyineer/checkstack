@@ -54,7 +54,10 @@ import {
 } from "./run-capture-store";
 import { notifyLinksChanged } from "./links-changed";
 import { summarizeRuns, type StatRun } from "./run-stats.logic";
-import type { SettingsService } from "@checkstack/backend-api";
+import {
+  storedSecretFieldsOf,
+  type SettingsService,
+} from "@checkstack/backend-api";
 import type { InferClient, ReadScope } from "@checkstack/common";
 import type { CatalogApi, Environment } from "@checkstack/catalog-common";
 import {
@@ -115,7 +118,6 @@ import {
   deleteConfigurationSecrets,
   pruneOrphanedConfigurationSecrets,
   redactSecretFields,
-  listPopulatedSecretKeys,
   healthcheckConfigLockKey,
   type GetCollectorSchema,
   type HealthCheckSecretsDeps,
@@ -577,9 +579,9 @@ export class HealthCheckService {
     // show a misleading "a secret is stored" hint / Clear affordance.
     const configuredSecrets = {
       strategy: strategySchema
-        ? listPopulatedSecretKeys({
+        ? storedSecretFieldsOf({
             schema: strategySchema,
-            config: configuration.config,
+            data: configuration.config,
           })
         : [],
       collectors: Object.fromEntries(
@@ -588,7 +590,7 @@ export class HealthCheckService {
           return [
             entry.id,
             schema
-              ? listPopulatedSecretKeys({ schema, config: entry.config })
+              ? storedSecretFieldsOf({ schema, data: entry.config })
               : [],
           ];
         }),

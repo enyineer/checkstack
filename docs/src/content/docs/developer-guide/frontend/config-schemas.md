@@ -40,24 +40,23 @@ When exposing plugin/strategy metadata to the frontend:
 
 ```typescript
 import { implementContract, toJsonSchema } from "@checkstack/backend-api";
+import { toRegistryMetaDto } from "@checkstack/common";
 import { myPluginContract } from "@checkstack/myplugin-common";
 
 // Contract-based implementation; correlation and auth are already applied
 const os = implementContract(myPluginContract);
 
-export const createMyPluginRouter = () => {
+export const createMyPluginRouter = ({ registry }: { registry: ProviderRegistry }) => {
   return os.router({
     // Auth and access rules auto-enforced from contract meta
-    getPlugins: os.getPlugins.handler(async ({ context }) => {
-      const plugins = context.myPluginRegistry.getPlugins().map((p) => ({
-        id: p.id,
-        displayName: p.displayName,
-        description: p.description,
-        configVersion: p.configVersion,
-        configSchema: toJsonSchema(p.configSchema),  // ✅ Use custom function
-      }));
-      return plugins;
-    }),
+    getProviders: os.getProviders.handler(async () =>
+      registry.entries().map(({ id, definition }) => ({
+        // id, label, description, icon
+        ...toRegistryMetaDto({ definition, id }),
+        configVersion: definition.config.version,
+        configSchema: toJsonSchema(definition.config.schema),
+      })),
+    ),
   });
 };
 ```
@@ -67,15 +66,15 @@ export const createMyPluginRouter = () => {
 Use factory functions for fields that need specialized handling:
 
 ```typescript
-import { configString, configNumber, configBoolean } from "@checkstack/backend-api";
+import { configString, configNumber, secret } from "@checkstack/backend-api";
 import { z } from "zod";
 
 const configSchema = z.object({
   host: configString({}).default("localhost").describe("API host"),
   port: configNumber({}).default(443).describe("API port"),
-  apiKey: configString({ "x-secret": true }).describe("API authentication key"),  // Marked as secret
+  apiKey: secret().max(4096).describe("API authentication key"),  // Marked as secret
   username: configString({}).optional().describe("Username"),
-  password: configString({ "x-secret": true }).optional().describe("Password"),   // Marked as secret
+  password: secret().max(4096).optional().describe("Password"),   // Marked as secret
 });
 ```
 
@@ -141,23 +140,25 @@ if (isColor) {
 
 The platform provides factory functions for creating Zod schemas with specialized metadata:
 
-### `configString({ "x-secret": true })` - Sensitive Data
+### `secret()` - Sensitive data
 
 Use for passwords, API keys, tokens, and other sensitive data:
 
 ```typescript
-import { configString } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 
 const schema = z.object({
-  apiKey: configString({ "x-secret": true }).describe("API authentication key"),
-  password: configString({ "x-secret": true }).optional().describe("Optional password"),
+  apiKey: secret().max(4096).describe("API authentication key"),
+  password: secret().max(4096).optional().describe("Optional password"),
 });
 ```
 
 **Features:**
 - Renders as password input with show/hide toggle
-- Values are encrypted at rest via `ConfigService`
-- Redacted when returning config to frontend
+- Encrypted at rest and removed from every read, wherever it sits in the schema: a nested object, an array item, a record value or a union branch
+- On edit the form says "A value is stored. Leave empty to keep it.", and offers "Clear" when the field is optional
+
+A plain `z.string()` gives you none of this: the credential is stored and returned as it is.
 
 ### `configString({ "x-templatable": true })` - Templatable Fields
 
@@ -214,14 +215,16 @@ Every field kind renders the button: text, textarea, secret, multi-type editor, 
 import { configBoolean, requestTimeoutMs, withConfigMeta } from "@checkstack/backend-api";
 
 const schema = z.object({
-  method: withConfigMeta(z.enum(["POST", "PUT"]), {
-    "x-help": { summary: "The HTTP method the receiver expects." },
+  method: withConfigMeta({
+    schema: z.enum(["POST", "PUT"]),
+    meta: { "x-help": { summary: "The HTTP method the receiver expects." } },
   }).default("POST"),
   dryRun: configBoolean({
     "x-help": { summary: "Validate without sending anything." },
   }).optional(),
-  timeout: withConfigMeta(requestTimeoutMs(), {
-    "x-help": { summary: "How long to wait for a response, in milliseconds." },
+  timeout: withConfigMeta({
+    schema: requestTimeoutMs(),
+    meta: { "x-help": { summary: "How long to wait for a response, in milliseconds." } },
   }),
 });
 ```
@@ -604,7 +607,7 @@ the names match the `$CHECKSTACK_*` vars the backend injects at run time.
 
 ### 1. Marking Fields as Secrets
 
-Use `configString({ "x-secret": true })` for any sensitive data:
+Use `secret()` for any sensitive data:
 - Passwords
 - API keys
 - Authentication tokens
@@ -612,28 +615,28 @@ Use `configString({ "x-secret": true })` for any sensitive data:
 - Database connection strings with credentials
 
 ```typescript
-import { configString, configNumber } from "@checkstack/backend-api";
+import { configNumber, secret } from "@checkstack/backend-api";
 
 const schema = z.object({
   // Regular field
   timeout: configNumber({}).default(5000),
   
   // Secret field
-  accessToken: configString({ "x-secret": true }).describe("OAuth access token"),
+  accessToken: secret().max(4096).describe("OAuth access token"),
 });
 ```
 
 ### 2. Optional vs Required Secrets
 
-Secrets can be optional or required (via defaults):
+A secret is required unless you make it optional. Never give it a default:
 
 ```typescript
 const schema = z.object({
   // Optional secret (can be empty)
-  password: configString({ "x-secret": true }).optional().describe("Password (optional)"),
+  password: secret().max(4096).optional().describe("Password (optional)"),
   
-  // Required secret (has default, but user should change it)
-  apiKey: configString({ "x-secret": true }).default("").describe("API Key"),
+  // Required secret: the form asks for it once and keeps it afterwards
+  apiKey: secret().max(4096).describe("API Key"),
 });
 ```
 
@@ -641,24 +644,22 @@ const schema = z.object({
 
 When returning current configuration to the frontend for editing:
 
-```typescript
-// ✅ CORRECT: Use getRedacted() to remove secrets
-getConfiguration: os.getConfiguration.handler(async ({ context }) => {
-  const config = await context.configService.getRedacted(
-    pluginId,
-    plugin.configSchema,
-    plugin.configVersion
-  );
-  
-  return { pluginId, config };  // Secrets are empty/undefined
-}),
+```ts
+import { readConfigView } from "@checkstack/backend-api";
 
-// ❌ WRONG: Exposes unredacted secrets to frontend
-getConfiguration: os.getConfiguration.handler(async ({ context }) => {
-  const config = await context.configService.get(...);
-  return { pluginId, config };  // Security vulnerability!
+getConfiguration: os.getConfiguration.handler(async ({ input }) => {
+  const provider = registry.get(input.providerId);
+  if (!provider) throw notFound({ what: "Provider", id: input.providerId });
+  // { config, storedSecretFields }: no secret, plus the paths of those stored
+  return readConfigView({
+    configService,
+    id: input.providerId,
+    config: provider.config,
+  });
 }),
 ```
+
+Never return `configService.get(...)`: it holds the decrypted secrets.
 
 ## Testing
 
@@ -684,7 +685,7 @@ describe("Plugin Config Schema", () => {
 ```typescript
 // WRONG: No x-secret metadata
 import { z } from "zod";
-configSchema: z.toJSONSchema(p.configSchema)
+configSchema: z.toJSONSchema(p.config.schema)
 ```
 
 ### ❌ Forgetting to Import
@@ -695,7 +696,7 @@ import { z } from "@checkstack/backend-api";
 // RIGHT: import zod itself, and the converter from backend-api
 import { z } from "zod";
 import { toJsonSchema } from "@checkstack/backend-api";
-configSchema: toJsonSchema(p.configSchema)
+configSchema: toJsonSchema(p.config.schema)
 ```
 
 ### ❌ Not Using secret() Helper
@@ -706,13 +707,13 @@ password: z.string().describe("Password")
 
 ### ✅ Correct Pattern
 ```typescript
-import { toJsonSchema, configString } from "@checkstack/backend-api";
+import { toJsonSchema, secret } from "@checkstack/backend-api";
 
 // In schema
-password: configString({ "x-secret": true }).describe("Password")
+password: secret().max(4096).describe("Password")
 
 // In router
-configSchema: toJsonSchema(p.configSchema)
+configSchema: toJsonSchema(p.config.schema)
 ```
 
 ## Reference Implementations
@@ -732,7 +733,7 @@ pass the new props are visually and behaviorally unchanged.
 | --- | --- | --- |
 | `showInlineErrors` | `boolean` | When `true`, renders a per-field error under each touched field for empty required fields. Defaults to `false`. |
 | `fieldErrors` | `Record<string, string>` | Externally-supplied messages keyed by field path (dot-joined for nested object fields, e.g. `spendCap.tokenBudget`). Use it to display SERVER validation errors inline. |
-| `keepExistingSecretFields` | `string[]` | EDIT mode only. `x-secret` field keys whose value is already stored server-side. A blank input on such a field means "keep existing" and counts as valid. |
+| `keepExistingSecretFields` | `string[]` | EDIT mode only. The secrets whose value is already stored server-side, as the dotted paths a read returns (`password`, `auth.password`, `hooks.0.token`). A blank input there means "keep existing" and counts as valid. The form follows list items that move. |
 
 The validity boolean reported through `onValidChange` derives from the same
 per-field error map that drives the inline messages, so the state that
@@ -771,7 +772,6 @@ import {
   parseServerValidationData,
   deriveServerFieldErrors,
   omitKeepExistingSecrets,
-  listSecretFieldKeys,
 } from "@checkstack/ui";
 
 const parsed = parseServerValidationData(error.data);
@@ -784,14 +784,15 @@ if (parsed) {
 }
 ```
 
-On edit, strip blank keep-existing secrets before submit so an empty input
-does not clear the stored secret:
+On edit, leave blank stored secrets out before submit. Pass the list your read
+returned (`storedSecretFields`), never every secret of the schema: an optional
+secret that was never set must not look stored.
 
 ```typescript
 const config = omitKeepExistingSecrets({
   schema,
   value: formConfig,
-  keepExistingSecretFields: listSecretFieldKeys(schema),
+  keepExistingSecretFields: view.storedSecretFields,
 });
 ```
 
@@ -800,7 +801,7 @@ const config = omitKeepExistingSecrets({
 **Always follow these rules when exposing config schemas to the frontend:**
 
 1. ✅ Use `toJsonSchema()` from `@checkstack/backend-api`, not Zod's native method
-2. ✅ Mark sensitive fields with `configString({ "x-secret": true })` in your schemas  
+2. ✅ Mark sensitive fields with `secret()` in your schemas
 3. ✅ Use `ConfigService.getRedacted()` when returning current config to frontend
 4. ✅ Test that secret fields have `x-secret: true` metadata
 

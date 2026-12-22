@@ -47,7 +47,7 @@ type CreateLogStream = z.infer<typeof CreateLogStreamSchema>;
 
 ### CreateLogStreamSchema
 ```ts
-const CreateLogStreamSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; infoSampleRate: z.ZodOptional<z ...[len=1650 sha1=b313537cd4d4]
+const CreateLogStreamSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; infoSampleRate: z.ZodOptional<z ...[len=1650 sha1=2f790abd4c47]
 ```
 
 ### CreatePattern
@@ -67,7 +67,7 @@ const DEFAULT_ATTRIBUTES_CAP_BYTES: 8192
 
 ### DEFAULT_LOG_STREAM_CONFIG
 ```ts
-const DEFAULT_LOG_STREAM_CONFIG: { rawRetentionDays: number; minuteRetentionHours: number; hourlyRetentionDays: number; infoSampleRate: number; maxRawPerMinute: number; maxLineBytes: number; softRateLimitPerMinute: number; patternMiningScope: "firstLine" | "fullBody"; severityRules?: { valueMap?: Record<string, "error" | "info" | "warn" | "trace" | "debug" | "fatal"> | undefined; patternOverrides?: { patternId: string; band: "error" | "info" | "warn" | "trace" | "debug" | "fatal"; }[] | undefined; } | undefined; traceExtraction?: { traceId?: { attributePaths?: string[] | undefined; bodyRegex?: string | undefined; } | undefined; spanId?: { attributePaths?: string[] | undefined; bodyRegex?: string | undefined; } | undefined; } | undefined; }
+const DEFAULT_LOG_STREAM_CONFIG: { rawRetentionDays: number; minuteRetentionHours: number; hourlyRetentionDays: number; infoSampleRate: number; maxRawPerMinute: number; maxLineBytes: number; softRateLimitPerMinute: number; patternMiningScope: "firstLine" | "fullBody"; severityRules?: { valueMap?: Record<string, "error" | "info" | "warn" | "debug" | "trace" | "fatal"> | undefined; patternOverrides?: { patternId: string; band: "error" | "info" | "warn" | "debug" | "trace" | "fatal"; }[] | undefined; } | undefined; traceExtraction?: { traceId?: { attributePaths?: string[] | undefined; bodyRegex?: string | undefined; } | undefined; spanId?: { attributePaths?: string[] | undefined; bodyRegex?: string | undefined; } | undefined; } | undefined; }
 ```
 
 ### DeletePattern
@@ -112,7 +112,7 @@ type FindEventsByTraceIdMatch = z.infer<typeof FindEventsByTraceIdMatchSchema>;
 
 ### FindEventsByTraceIdMatchSchema
 ```ts
-const FindEventsByTraceIdMatchSchema: z.ZodObject<{ id: z.ZodString; streamName: z.ZodString; events: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodNullable<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; patternId: z.ZodNullable<z.ZodString>; traceId: z.ZodNullable<z.ZodString>; spanId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const FindEventsByTraceIdMatchSchema: z.ZodObject<{ id: z.ZodString; streamName: z.ZodString; events: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodNullable<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; patternId: z.ZodNullable<z.ZodString>; traceId: z.ZodNullable<z.ZodString>; spanId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### FindEventsByTraceIdResult
@@ -122,7 +122,7 @@ type FindEventsByTraceIdResult = z.infer<typeof FindEventsByTraceIdResultSchema>
 
 ### FindEventsByTraceIdResultSchema
 ```ts
-const FindEventsByTraceIdResultSchema: z.ZodObject<{ matches: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamName: z.ZodString; events: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodNullable<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; patternId: z.ZodNullable<z.ZodString>; traceId: z.ZodNullable<z.ZodString>; spanId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
+const FindEventsByTraceIdResultSchema: z.ZodObject<{ matches: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamName: z.ZodString; events: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodNullable<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; patternId: z.ZodNullable<z.ZodString>; traceId: z.ZodNullable<z.ZodString>; spanId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### FindEventsByTraceIdSchema
@@ -197,7 +197,7 @@ type IngestedLine = z.infer<typeof IngestedLineSchema>;
 
 ### IngestedLineSchema
 ```ts
-const IngestedLineSchema: z.ZodObject<{ ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodOptional<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; traceId: z.ZodOptional<z.ZodString>; spanId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const IngestedLineSchema: z.ZodObject<{ ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodOptional<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; traceId: z.ZodOptional<z.ZodString>; spanId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### LOGSTREAM_ACTIVITY
@@ -332,17 +332,17 @@ type ListPatterns = z.infer<typeof ListPatternsSchema>;
 
 ### ListPatternsAcrossStreamsResultSchema
 ```ts
-const ListPatternsAcrossStreamsResultSchema: z.ZodObject<{ streams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; deniedStreamIds: z.ZodArray<z.ZodString>; truncated: z.ZodBoolean; patterns: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; template: z.ZodString; tokenCount: z.ZodNumber; firstSeenAt: z.ZodDate; lastSeenAt: z.ZodDate; sampleBody: z.ZodString; totalCount: z.ZodNumber; severityMax: z.ZodNumber; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; origin: z.ZodEnum<{ user: "user"; mined: "mined"; }>; hidden: z.ZodBoolean; mute: z.ZodNullable<z.ZodObject<{ mutedAt: z.ZodDate; mutedBy: z.ZodObject<{ type: z.ZodEnum<{ user: "user"; application: "application"; system: "system"; service: "service"; }>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; }, z.core.$strip>; reason: z.ZodNullable<z.ZodString>; until: z.ZodNullable<z.ZodDate>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
+const ListPatternsAcrossStreamsResultSchema: z.ZodObject<{ streams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; deniedStreamIds: z.ZodArray<z.ZodString>; truncated: z.ZodBoolean; patterns: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; template: z.ZodString; tokenCount: z.ZodNumber; firstSeenAt: z.ZodDate; lastSeenAt: z.ZodDate; sampleBody: z.ZodString; totalCount: z.ZodNumber; severityMax: z.ZodNumber; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; origin: z.ZodEnum<{ user: "user"; mined: "mined"; }>; hidden: z.ZodBoolean; mute: z.ZodNullable<z.ZodObject<{ mutedAt: z.ZodDate; mutedBy: z.ZodObject<{ type: z.ZodEnum<{ user: "user"; application: "application"; system: "system"; service: "service"; }>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; }, z.core.$strip>; reason: z.ZodNullable<z.ZodString>; until: z.ZodNullable<z.ZodDate>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### ListPatternsAcrossStreamsSchema
 ```ts
-const ListPatternsAcrossStreamsSchema: z.ZodObject<{ streamIds: z.ZodOptional<z.ZodArray<z.ZodString>>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodString>; limit: z.ZodDefault<z.ZodNumber>; bands: z.ZodOptional<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>>>; }, z.core.$strip>
+const ListPatternsAcrossStreamsSchema: z.ZodObject<{ streamIds: z.ZodOptional<z.ZodArray<z.ZodString>>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodString>; limit: z.ZodDefault<z.ZodNumber>; bands: z.ZodOptional<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>>>; }, z.core.$strip>
 ```
 
 ### ListPatternsSchema
 ```ts
-const ListPatternsSchema: z.ZodObject<{ streamId: z.ZodString; limit: z.ZodDefault<z.ZodNumber>; includeHidden: z.ZodDefault<z.ZodBoolean>; bands: z.ZodOptional<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>>>; orderBy: z.ZodDefault<z.ZodEnum<{ lastSeenAt: "lastSeenAt"; totalCount: "totalCount"; }>>; }, z.core.$strip>
+const ListPatternsSchema: z.ZodObject<{ streamId: z.ZodString; limit: z.ZodDefault<z.ZodNumber>; includeHidden: z.ZodDefault<z.ZodBoolean>; bands: z.ZodOptional<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>>>; orderBy: z.ZodDefault<z.ZodEnum<{ lastSeenAt: "lastSeenAt"; totalCount: "totalCount"; }>>; }, z.core.$strip>
 ```
 
 ### ListServiceNamesResult
@@ -387,7 +387,7 @@ const LogEventDetailSlot: SlotDefinition<{ event: LogEvent; }, SlotOrdering>
 
 ### LogEventSchema
 ```ts
-const LogEventSchema: z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodNullable<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; patternId: z.ZodNullable<z.ZodString>; traceId: z.ZodNullable<z.ZodString>; spanId: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const LogEventSchema: z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodNullable<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; patternId: z.ZodNullable<z.ZodString>; traceId: z.ZodNullable<z.ZodString>; spanId: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### LogPattern
@@ -402,7 +402,7 @@ const LogPatternIdSchema: ZodString
 
 ### LogPatternSchema
 ```ts
-const LogPatternSchema: z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; template: z.ZodString; tokenCount: z.ZodNumber; firstSeenAt: z.ZodDate; lastSeenAt: z.ZodDate; sampleBody: z.ZodString; totalCount: z.ZodNumber; severityMax: z.ZodNumber; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; origin: z.ZodEnum<{ user: "user"; mined: "mined"; }>; hidden: z.ZodBoolean; mute: z.ZodNullable<z.ZodObject<{ mutedAt: z.ZodDate; mutedBy: z.ZodObject<{ type: z.ZodEnum<{ user: "user"; application: "application"; system: "system"; service: "service"; }>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; }, z.core.$strip>; reason: z.ZodNullable<z.ZodString>; until: z.ZodNullable<z.ZodDate>; }, z.core.$strip>>; }, z.core.$strip>
+const LogPatternSchema: z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; template: z.ZodString; tokenCount: z.ZodNumber; firstSeenAt: z.ZodDate; lastSeenAt: z.ZodDate; sampleBody: z.ZodString; totalCount: z.ZodNumber; severityMax: z.ZodNumber; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; origin: z.ZodEnum<{ user: "user"; mined: "mined"; }>; hidden: z.ZodBoolean; mute: z.ZodNullable<z.ZodObject<{ mutedAt: z.ZodDate; mutedBy: z.ZodObject<{ type: z.ZodEnum<{ user: "user"; application: "application"; system: "system"; service: "service"; }>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; }, z.core.$strip>; reason: z.ZodNullable<z.ZodString>; until: z.ZodNullable<z.ZodDate>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### LogStream
@@ -417,12 +417,12 @@ type LogStreamConfig = z.infer<typeof LogStreamConfigSchema>;
 
 ### LogStreamConfigInputSchema
 ```ts
-const LogStreamConfigInputSchema: z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; infoSampleRate: z.ZodOptional<z.ZodDefault<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>>; maxRawPerMinute: z.ZodOptional<z.ZodDefault<z.Zod ...[len=1496 sha1=6da52d6a87a8]
+const LogStreamConfigInputSchema: z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; infoSampleRate: z.ZodOptional<z.ZodDefault<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>>; maxRawPerMinute: z.ZodOptional<z.ZodDefault<z.Zod ...[len=1496 sha1=6f044d4f575a]
 ```
 
 ### LogStreamConfigSchema
 ```ts
-const LogStreamConfigSchema: z.ZodObject<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate: z.ZodDefault<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>; maxRawPerMinute: z.ZodDefault<z.ZodNumber>; maxLineBytes: z.ZodDefault<z.ZodNumber>; softRateLimitPerMinute: z.Zod ...[len=1341 sha1=a45acbc849c1]
+const LogStreamConfigSchema: z.ZodObject<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate: z.ZodDefault<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>; maxRawPerMinute: z.ZodDefault<z.ZodNumber>; maxLineBytes: z.ZodDefault<z.ZodNumber>; softRateLimitPerMinute: z.Zod ...[len=1341 sha1=359f70580d7d]
 ```
 
 ### LogStreamIdSchema
@@ -432,7 +432,7 @@ const LogStreamIdSchema: ZodString
 
 ### LogStreamSchema
 ```ts
-const LogStreamSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; config: z.ZodObject<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate: z.ZodDefault<z.ZodType<number, unknown, z.core.$ZodTypeInternal ...[len=1540 sha1=81d1c73625c1]
+const LogStreamSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; config: z.ZodObject<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate: z.ZodDefault<z.ZodType<number, unknown, z.core.$ZodTypeInternal ...[len=1540 sha1=19a773716c96]
 ```
 
 ### LogStreamSummary
@@ -457,7 +457,7 @@ type LogsQueryMode = (typeof LOGS_QUERY_MODES)[number];
 
 ### LogsQuerySchema
 ```ts
-const LogsQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; mode: z.ZodDefault<z.ZodEnum<{ patterns: "patterns"; events: "events"; volume: "volume"; }>>; text: z.ZodDefault<z.ZodString>; severityBands: z.ZodDefault<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>>>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const LogsQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; mode: z.ZodDefault<z.ZodEnum<{ patterns: "patterns"; events: "events"; volume: "volume"; }>>; text: z.ZodDefault<z.ZodString>; severityBands: z.ZodDefault<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>>>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### LogsWallSummary
@@ -467,7 +467,7 @@ interface LogsWallSummary { frames: TimeSeriesFrame[]; summary?: string; }
 
 ### LogstreamApi
 ```ts
-const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOpti ...[len=35732 sha1=f6f94ecbb6bb]
+const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOpti ...[len=35732 sha1=36ef65f20ab7]
 ```
 
 ### LogstreamSignalEventType
@@ -727,12 +727,12 @@ const SEVERITY_BANDS: readonly ["trace", "debug", "info", "warn", "error", "fata
 
 ### SEVERITY_BAND_RANK
 ```ts
-const SEVERITY_BAND_RANK: Record<"error" | "info" | "warn" | "trace" | "debug" | "fatal", number>
+const SEVERITY_BAND_RANK: Record<"error" | "info" | "warn" | "debug" | "trace" | "fatal", number>
 ```
 
 ### SEVERITY_NUMBER_FOR_BAND
 ```ts
-const SEVERITY_NUMBER_FOR_BAND: Record<"error" | "info" | "warn" | "trace" | "debug" | "fatal", number>
+const SEVERITY_NUMBER_FOR_BAND: Record<"error" | "info" | "warn" | "debug" | "trace" | "fatal", number>
 ```
 
 ### SYSLOG_SEVERITY_NAMES
@@ -747,12 +747,12 @@ type SatelliteLogBatchItem = z.infer<typeof SatelliteLogBatchItemSchema>;
 
 ### SatelliteLogBatchItemSchema
 ```ts
-const SatelliteLogBatchItemSchema: z.ZodObject<{ streamToken: z.ZodString; lines: z.ZodArray<z.ZodObject<{ ts: z.ZodString; observedAt: z.ZodString; severityNumber: z.ZodNumber; severityText: z.ZodOptional<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; traceId: z.ZodOptional<z.ZodString>; spanId: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const SatelliteLogBatchItemSchema: z.ZodObject<{ streamToken: z.ZodString; lines: z.ZodArray<z.ZodObject<{ ts: z.ZodString; observedAt: z.ZodString; severityNumber: z.ZodNumber; severityText: z.ZodOptional<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; traceId: z.ZodOptional<z.ZodString>; spanId: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### SatelliteLogBatchSchema
 ```ts
-const SatelliteLogBatchSchema: z.ZodArray<z.ZodObject<{ streamToken: z.ZodString; lines: z.ZodArray<z.ZodObject<{ ts: z.ZodString; observedAt: z.ZodString; severityNumber: z.ZodNumber; severityText: z.ZodOptional<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; traceId: z.ZodOptional<z.ZodString>; spanId: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>
+const SatelliteLogBatchSchema: z.ZodArray<z.ZodObject<{ streamToken: z.ZodString; lines: z.ZodArray<z.ZodObject<{ ts: z.ZodString; observedAt: z.ZodString; severityNumber: z.ZodNumber; severityText: z.ZodOptional<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; traceId: z.ZodOptional<z.ZodString>; spanId: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>
 ```
 
 ### SatelliteLogLine
@@ -762,7 +762,7 @@ type SatelliteLogLine = z.infer<typeof SatelliteLogLineSchema>;
 
 ### SatelliteLogLineSchema
 ```ts
-const SatelliteLogLineSchema: z.ZodObject<{ ts: z.ZodString; observedAt: z.ZodString; severityNumber: z.ZodNumber; severityText: z.ZodOptional<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; traceId: z.ZodOptional<z.ZodString>; spanId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const SatelliteLogLineSchema: z.ZodObject<{ ts: z.ZodString; observedAt: z.ZodString; severityNumber: z.ZodNumber; severityText: z.ZodOptional<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; traceId: z.ZodOptional<z.ZodString>; spanId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### SearchEvents
@@ -777,12 +777,12 @@ type SearchEventsAcrossStreams = z.infer<typeof SearchEventsAcrossStreamsSchema>
 
 ### SearchEventsAcrossStreamsResultSchema
 ```ts
-const SearchEventsAcrossStreamsResultSchema: z.ZodObject<{ streams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; deniedStreamIds: z.ZodArray<z.ZodString>; truncated: z.ZodBoolean; events: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodNullable<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; patternId: z.ZodNullable<z.ZodString>; traceId: z.ZodNullable<z.ZodString>; spanId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; nextCursor: z.ZodNullable<z.ZodObject<{ ts: z.ZodCoercedDate<unknown>; id: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const SearchEventsAcrossStreamsResultSchema: z.ZodObject<{ streams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; deniedStreamIds: z.ZodArray<z.ZodString>; truncated: z.ZodBoolean; events: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodNullable<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; patternId: z.ZodNullable<z.ZodString>; traceId: z.ZodNullable<z.ZodString>; spanId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; nextCursor: z.ZodNullable<z.ZodObject<{ ts: z.ZodCoercedDate<unknown>; id: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### SearchEventsAcrossStreamsSchema
 ```ts
-const SearchEventsAcrossStreamsSchema: z.ZodObject<{ streamIds: z.ZodOptional<z.ZodArray<z.ZodString>>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; severityBands: z.ZodOptional<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>>>; patternId: z.ZodOptional<z.ZodString>; traceId: z.ZodOptional<z.ZodString>; from: z.ZodCoercedDate<unknown>; to: z.ZodCoercedDate<unknown>; cursor: z.ZodOptional<z.ZodObject<{ ts: z.ZodCoercedDate<unknown>; id: z.ZodString; }, z.core.$strip>>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const SearchEventsAcrossStreamsSchema: z.ZodObject<{ streamIds: z.ZodOptional<z.ZodArray<z.ZodString>>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; severityBands: z.ZodOptional<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>>>; patternId: z.ZodOptional<z.ZodString>; traceId: z.ZodOptional<z.ZodString>; from: z.ZodCoercedDate<unknown>; to: z.ZodCoercedDate<unknown>; cursor: z.ZodOptional<z.ZodObject<{ ts: z.ZodCoercedDate<unknown>; id: z.ZodString; }, z.core.$strip>>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### SearchEventsResult
@@ -792,12 +792,12 @@ type SearchEventsResult = z.infer<typeof SearchEventsResultSchema>;
 
 ### SearchEventsResultSchema
 ```ts
-const SearchEventsResultSchema: z.ZodObject<{ events: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodNullable<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; patternId: z.ZodNullable<z.ZodString>; traceId: z.ZodNullable<z.ZodString>; spanId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; nextCursor: z.ZodNullable<z.ZodObject<{ ts: z.ZodCoercedDate<unknown>; id: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const SearchEventsResultSchema: z.ZodObject<{ events: z.ZodArray<z.ZodObject<{ id: z.ZodString; streamId: z.ZodString; ts: z.ZodDate; observedAt: z.ZodDate; severityNumber: z.ZodNumber; severityText: z.ZodNullable<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; patternId: z.ZodNullable<z.ZodString>; traceId: z.ZodNullable<z.ZodString>; spanId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; nextCursor: z.ZodNullable<z.ZodObject<{ ts: z.ZodCoercedDate<unknown>; id: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### SearchEventsSchema
 ```ts
-const SearchEventsSchema: z.ZodObject<{ streamId: z.ZodString; text: z.ZodOptional<z.ZodString>; severityBands: z.ZodOptional<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>>>; patternId: z.ZodOptional<z.ZodString>; traceId: z.ZodOptional<z.ZodString>; from: z.ZodOptional<z.ZodCoercedDate<unknown>>; to: z.ZodOptional<z.ZodCoercedDate<unknown>>; cursor: z.ZodOptional<z.ZodObject<{ ts: z.ZodCoercedDate<unknown>; id: z.ZodString; }, z.core.$strip>>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const SearchEventsSchema: z.ZodObject<{ streamId: z.ZodString; text: z.ZodOptional<z.ZodString>; severityBands: z.ZodOptional<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>>>; patternId: z.ZodOptional<z.ZodString>; traceId: z.ZodOptional<z.ZodString>; from: z.ZodOptional<z.ZodCoercedDate<unknown>>; to: z.ZodOptional<z.ZodCoercedDate<unknown>>; cursor: z.ZodOptional<z.ZodObject<{ ts: z.ZodCoercedDate<unknown>; id: z.ZodString; }, z.core.$strip>>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### SetPatternHidden
@@ -837,7 +837,7 @@ type SeverityBand = (typeof SEVERITY_BANDS)[number];
 
 ### SeverityBandSchema
 ```ts
-const SeverityBandSchema: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>
+const SeverityBandSchema: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>
 ```
 
 ### SeverityBucketPoint
@@ -847,12 +847,12 @@ type SeverityBucketPoint = z.infer<typeof SeverityBucketPointSchema>;
 
 ### SeverityBucketPointSchema
 ```ts
-const SeverityBucketPointSchema: z.ZodObject<{ bucketStart: z.ZodDate; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; count: z.ZodNumber; }, z.core.$strip>
+const SeverityBucketPointSchema: z.ZodObject<{ bucketStart: z.ZodDate; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; count: z.ZodNumber; }, z.core.$strip>
 ```
 
 ### SeverityBucketsAcrossStreamsResultSchema
 ```ts
-const SeverityBucketsAcrossStreamsResultSchema: z.ZodObject<{ streams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; deniedStreamIds: z.ZodArray<z.ZodString>; truncated: z.ZodBoolean; grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; count: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>
+const SeverityBucketsAcrossStreamsResultSchema: z.ZodObject<{ streams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; deniedStreamIds: z.ZodArray<z.ZodString>; truncated: z.ZodBoolean; grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; count: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### SeverityBucketsAcrossStreamsSchema
@@ -867,12 +867,12 @@ type SeverityBucketsResult = z.infer<typeof SeverityBucketsResultSchema>;
 
 ### SeverityBucketsResultSchema
 ```ts
-const SeverityBucketsResultSchema: z.ZodObject<{ grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; count: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>
+const SeverityBucketsResultSchema: z.ZodObject<{ grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; count: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### SeverityPatternOverrideSchema
 ```ts
-const SeverityPatternOverrideSchema: z.ZodObject<{ patternId: z.ZodString; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; }, z.core.$strip>
+const SeverityPatternOverrideSchema: z.ZodObject<{ patternId: z.ZodString; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; }, z.core.$strip>
 ```
 
 ### SeverityRules
@@ -882,7 +882,7 @@ type SeverityRules = z.infer<typeof SeverityRulesSchema>;
 
 ### SeverityRulesSchema
 ```ts
-const SeverityRulesSchema: z.ZodObject<{ valueMap: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>>>; patternOverrides: z.ZodOptional<z.ZodArray<z.ZodObject<{ patternId: z.ZodString; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; }, z.core.$strip>>>; }, z.core.$strip>
+const SeverityRulesSchema: z.ZodObject<{ valueMap: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>>>; patternOverrides: z.ZodOptional<z.ZodArray<z.ZodObject<{ patternId: z.ZodString; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### StreamActivity
@@ -912,7 +912,7 @@ type StreamOverview = z.infer<typeof StreamOverviewSchema>;
 
 ### StreamOverviewSchema
 ```ts
-const StreamOverviewSchema: z.ZodObject<{ stream: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; config: z.ZodObject<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate: z.ZodDefault<z.ZodType<number, unkno ...[len=2992 sha1=ba1549f7ab7b]
+const StreamOverviewSchema: z.ZodObject<{ stream: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; config: z.ZodObject<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate: z.ZodDefault<z.ZodType<number, unkno ...[len=2992 sha1=ba3c6a454572]
 ```
 
 ### StreamSeverityTotals
@@ -992,7 +992,7 @@ type UpdateLogStream = z.infer<typeof UpdateLogStreamSchema>;
 
 ### UpdateLogStreamSchema
 ```ts
-const UpdateLogStreamSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z ...[len=1695 sha1=b4aac0b69424]
+const UpdateLogStreamSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z ...[len=1695 sha1=18b5f24e2599]
 ```
 
 ### WALL_TOP_PATTERN_COUNT
@@ -1132,7 +1132,7 @@ const logStreamSettingsForm: FormDefinition<z.ZodObject<{ rawRetentionDays: z.Zo
 
 ### logsDataSourceSpec
 ```ts
-const logsDataSourceSpec: DashboardDataSourceSpec<{ streamId: string; mode: "patterns" | "events" | "volume"; text: string; severityBands: ("error" | "info" | "warn" | "trace" | "debug" | "fatal")[]; limit: number; }>
+const logsDataSourceSpec: DashboardDataSourceSpec<{ streamId: string; mode: "patterns" | "events" | "volume"; text: string; severityBands: ("error" | "info" | "warn" | "debug" | "trace" | "fatal")[]; limit: number; }>
 ```
 
 ### logstreamAccess
@@ -1157,7 +1157,7 @@ const logstreamCapabilities: Record<"view" | "operate" | "edit", CapabilityDefin
 
 ### logstreamContract
 ```ts
-const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDe ...[len=35719 sha1=fa845201a9ff]
+const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ rawRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDe ...[len=35719 sha1=ffe425b0eb39]
 ```
 
 ### logstreamProblemCollapseKey

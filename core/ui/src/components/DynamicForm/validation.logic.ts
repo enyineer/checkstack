@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
+import { secretAtPath } from "./storedSecrets.logic";
 import { fieldLabel, isValueEmpty, isFieldHiddenByCondition } from "./utils";
 
 /**
@@ -119,7 +120,7 @@ export function deriveClientFieldErrors({
 }: {
   schema: JsonSchema;
   value: Record<string, unknown>;
-  keepExistingSecretFields?: string[];
+  keepExistingSecretFields?: readonly string[];
 }): FieldErrorMap {
   const errors: FieldErrorMap = {};
   const properties = schema.properties;
@@ -154,11 +155,10 @@ export function deriveClientFieldErrors({
 }
 
 /**
- * Strip blank `x-secret` fields that are flagged keep-existing from a config
- * object before submit, so an empty input does not overwrite (clear) the
- * stored secret. The update path treats an absent secret key as "leave the
- * stored value untouched"; sending `""` would clear it. CREATE mode passes an
- * empty `keepExistingSecretFields`, so nothing is stripped there.
+ * Leave blank stored secrets out of a config before submit. The update path
+ * treats an absent secret as "keep the stored value", at any depth. CREATE mode
+ * passes an empty `keepExistingSecretFields`, so nothing is stripped there. A
+ * list item or record entry stays (blank), because its place matters.
  */
 export function omitKeepExistingSecrets({
   schema,
@@ -167,25 +167,35 @@ export function omitKeepExistingSecrets({
 }: {
   schema: JsonSchema;
   value: Record<string, unknown>;
-  keepExistingSecretFields: string[];
+  keepExistingSecretFields: readonly string[];
 }): Record<string, unknown> {
-  const properties = schema.properties;
-  if (!properties || keepExistingSecretFields.length === 0) return value;
-
-  const keepExisting = new Set(keepExistingSecretFields);
-  const result: Record<string, unknown> = {};
-
-  for (const [key, fieldValue] of Object.entries(value)) {
-    const propSchema = properties[key];
-    const isBlankKeepExistingSecret =
-      propSchema?.["x-secret"] === true &&
-      keepExisting.has(key) &&
-      isValueEmpty(fieldValue, propSchema);
-    if (isBlankKeepExistingSecret) continue;
-    result[key] = fieldValue;
+  const omit = (node: unknown, segments: string[]): unknown => {
+    const [segment, ...rest] = segments;
+    if (segment === undefined) return node;
+    if (Array.isArray(node)) {
+      return rest.length === 0
+        ? node
+        : node.map((item, index) =>
+            String(index) === segment ? omit(item, rest) : item,
+          );
+    }
+    if (typeof node !== "object" || node === null) return node;
+    const record = node as Record<string, unknown>;
+    if (!(segment in record)) return node;
+    if (rest.length > 0) {
+      return { ...record, [segment]: omit(record[segment], rest) };
+    }
+    const current = record[segment];
+    if (current !== undefined && current !== null && current !== "") return node;
+    const { [segment]: _blank, ...others } = record;
+    return others;
+  };
+  let result: unknown = value;
+  for (const path of keepExistingSecretFields) {
+    if (secretAtPath({ schema, value, path }) !== "field") continue;
+    result = omit(result, path.split("."));
   }
-
-  return result;
+  return result as Record<string, unknown>;
 }
 
 /**

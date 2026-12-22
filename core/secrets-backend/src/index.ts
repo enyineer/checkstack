@@ -335,8 +335,6 @@ export {
   inflateScopeSecrets,
   collectScopeSecretValues,
   redactSecretFields,
-  mergeSecretFields,
-  listPopulatedSecretKeys,
   deleteScopeSecrets,
   pruneScopeSecrets,
   MissingSecretIdError,

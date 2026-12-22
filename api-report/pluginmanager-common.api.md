@@ -55,6 +55,11 @@ type InstalledPlugin = z.infer<typeof installedPluginSchema>;
 type NpmPluginSource = z.infer<typeof npmPluginSourceSchema>;
 ```
 
+### PluginDataConflict
+```ts
+type PluginDataConflict = z.infer<typeof pluginDataConflictSchema>;
+```
+
 ### PluginFeature
 ```ts
 interface PluginFeature<TPackage extends { name: string; version: string; }> { pluginId: string; title: string; packages: TPackage[]; version: string; }
@@ -62,7 +67,7 @@ interface PluginFeature<TPackage extends { name: string; version: string; }> { p
 
 ### PluginManagerApi
 ```ts
-const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.Z ...[len=9109 sha1=3408d4f7067c]
+const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.Z ...[len=9934 sha1=b0c81ee65c77]
 ```
 
 ### PluginSource
@@ -135,6 +140,11 @@ const installedPluginSchema: z.ZodObject<{ name: z.ZodString; version: z.ZodStri
 function packageKindLabel({ type, }: { type: InstalledPlugin["type"]; }): string
 ```
 
+### pluginDataConflictSchema
+```ts
+const pluginDataConflictSchema: z.ZodObject<{ pluginId: z.ZodString; title: z.ZodString; previousPluginId: z.ZodString; detectedAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>
+```
+
 ### pluginIdFromPackageName
 ```ts
 function pluginIdFromPackageName({ name }: { name: string; }): string
@@ -147,7 +157,7 @@ const pluginManagerAccess: { view: AccessRule; manage: AccessRule; }
 
 ### pluginManagerContract
 ```ts
-const pluginManagerContract: { listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.ZodString>; } ...[len=9096 sha1=582c0edeed94]
+const pluginManagerContract: { listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.ZodString>; } ...[len=9921 sha1=62c35b9c168e]
 ```
 
 ### pluginManagerRoutes

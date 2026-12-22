@@ -106,7 +106,7 @@ At boot the host does this, in order:
 | `registerExtensionPoint({ ref, create })` | `register` or `init` | Offer an extension point other plugins contribute to. |
 | `getExtensionPoint(ref)` | `init` and later | The handle for contributing to an extension point, bound to your plugin. |
 | `registerCleanup({ name, run })` | `register` | Run on plugin deregistration (`reason: "uninstall"`) and at shutdown (`reason: "shutdown"`). `run` receives `{ reason }`; a failure is logged under `name`. |
-| `registerReadinessCheck({ name, label?, critical?, check })` | `register` | A probe on the instance's `/ready` endpoint, named `<pluginId>.<name>`. `name` is the stable id; `label` (a `Text`) says in words what the probe checks. `check` receives an abort `signal` and returns `{ ok, message? }`; the probe leaves with the plugin. |
+| `registerReadinessCheck({ name, label?, critical?, check })` | `register` | A probe on the instance's `/.checkstack/ready` endpoint, named `<pluginId>.<name>`. `name` is the stable id; `label` (a `Text`) says in words what the probe checks. `check` receives an abort `signal` and returns `{ ok, message? }`; the probe leaves with the plugin. |
 | `registerShutdownHook(hook)` | `register` | Flush state when the process shuts down. |
 
 Every method takes ONE typed object (single-reference lookups such as `getService(ref)` and `getExtensionPoint(ref)` take the ref itself), so adding an option later never changes a signature. `rpc.registerRouter({ router, contract, version? })`, `rpc.registerHttpHandler({ handler, path?, maxBodyBytes? })` and `rpc.registerWellKnownHandler({ handler, path })` come from `coreServices.rpc`, not from `env`.
@@ -617,7 +617,7 @@ The handler runs once per cluster from the deletion work queue, in a transaction
 
 ### Readiness probes
 
-A plugin that depends on external connectivity contributes a probe to the `/ready` endpoint. `/ready` does not return 200 while a critical probe fails, which keeps orchestrators from sending traffic to a pod that is not usable.
+A plugin that depends on external connectivity contributes a probe to the `/.checkstack/ready` endpoint. `/.checkstack/ready` does not return 200 while a critical probe fails, which keeps orchestrators from sending traffic to a pod that is not usable.
 
 ```ts
 // in register(env); reported as "myfeature.upstream"
@@ -629,7 +629,7 @@ env.registerReadinessCheck({
 });
 ```
 
-The probe's name is qualified with your plugin id and it leaves `/ready` when the plugin is uninstalled. `signal` aborts when the probe exceeds its budget (five seconds). Keep a probe under a second; cache the last result for slow checks. See [Health and readiness probes](/checkstack/user-guide/reference/health-probes/).
+The probe's name is qualified with your plugin id and it leaves `/.checkstack/ready` when the plugin is uninstalled. `signal` aborts when the probe exceeds its budget (five seconds). Keep a probe under a second; cache the last result for slow checks. See [Health and readiness probes](/checkstack/user-guide/reference/health-probes/).
 
 ### Cleanup on deregistration
 

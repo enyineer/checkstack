@@ -283,6 +283,8 @@ export function createTelemetryService({
   lookupFn?: GuardedLookupFn;
 }): TelemetryService {
   const secretStore = internalSecretsStore;
+  const toDto = (row: TelemetrySourceRow): TelemetrySource =>
+    mapRow({ row, type: sourceRegistry.get(row.sourceTypeId) });
 
   /**
    * One {@link SourceTokenKit} per push token prefix, built lazily and memoized
@@ -665,7 +667,7 @@ export function createTelemetryService({
       }
       notifySatellites([satelliteId]);
       const [enriched] = await enrichBindingStreamNames({
-        sources: [mapRow(row)],
+        sources: [toDto(row)],
         sinkRegistry,
         logger,
       });
@@ -795,7 +797,7 @@ export function createTelemetryService({
       // Re-push to BOTH the old and new satellite on a move (either may be null).
       notifySatellites([existing.satelliteId, satelliteId]);
       const [enriched] = await enrichBindingStreamNames({
-        sources: [mapRow(row)],
+        sources: [toDto(row)],
         sinkRegistry,
         logger,
       });
@@ -834,7 +836,7 @@ export function createTelemetryService({
 
     async getSource({ id }) {
       const [enriched] = await enrichBindingStreamNames({
-        sources: [mapRow(await loadRowOrThrow(id))],
+        sources: [toDto(await loadRowOrThrow(id))],
         sinkRegistry,
         logger,
       });
@@ -858,7 +860,7 @@ export function createTelemetryService({
         .orderBy(desc(telemetrySources.createdAt));
 
       const filtered = rows
-        .map((row) => mapRow(row))
+        .map((row) => toDto(row))
         .filter((source) => matchesBindingFilter({ source, input }));
       // ONE describeStreams call per signal across the WHOLE filtered set.
       const sources = await enrichBindingStreamNames({
@@ -880,7 +882,7 @@ export function createTelemetryService({
           ),
         )
         .orderBy(desc(telemetrySources.createdAt));
-      return { sources: rows.map((row) => mapRow(row)) };
+      return { sources: rows.map((row) => toDto(row)) };
     },
 
     async listBindableStreams({ signal, user }) {
@@ -1323,11 +1325,18 @@ export async function listSatelliteBoundSourceRows({
     .orderBy(desc(telemetrySources.createdAt));
 }
 
-/** Map a row to the read DTO, stripping secret markers. */
-export function mapRow(row: TelemetrySourceRow): TelemetrySource {
+/** Map a row to the read DTO, stripping its secrets (`type`: its registered source type). */
+export function mapRow({
+  row,
+  type,
+}: {
+  row: TelemetrySourceRow;
+  type: Pick<RegisteredTelemetrySourceType, "config"> | undefined;
+}): TelemetrySource {
   const { config, storedSecretFields } = stripSecretsForRead({
     storedConfig: row.config,
     sourceId: row.id,
+    secretFields: type ? listSecretFields(type.config.schema) : undefined,
   });
   return {
     id: row.id,

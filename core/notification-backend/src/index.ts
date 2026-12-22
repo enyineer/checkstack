@@ -196,6 +196,7 @@ export default createBackendPlugin({
       schema,
       deps: {
         logger: coreServices.logger,
+        advisoryLock: coreServices.advisoryLock,
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
         config: coreServices.config,
@@ -260,6 +261,7 @@ export default createBackendPlugin({
         const strategyService = createStrategyService({
           db,
           configService: config,
+          strategyRegistry,
         });
 
         const cache = createNotificationCache({ cacheManager, logger });
@@ -588,6 +590,7 @@ export default createBackendPlugin({
       },
       afterPluginsReady: async ({
         database,
+        advisoryLock,
         logger,
         onHook,
         emitHook,
@@ -601,6 +604,16 @@ export default createBackendPlugin({
         },
       }) => {
         const db = database;
+
+        // Every channel is registered now. In the background: reading every
+        // person's settings must not hold up the start.
+        void strategyService
+          .healStoredConfigs({ advisoryLock, logger })
+          .catch((error: unknown) =>
+          logger.warn(
+            `Reading the stored channel settings failed: ${extractErrorMessage(error)}`,
+          ),
+        );
 
         // A deleted team takes its channels and follows with it. One pod
         // claims each change (work-queue); auth stays ignorant of the listener.

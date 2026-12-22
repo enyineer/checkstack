@@ -48,18 +48,10 @@ import { jwtService } from "./jwt";
  */
 export function createDevAuthService({
   getAllAccessRules,
-  pluginId,
   productionAuth,
   persona = DEFAULT_DEV_PERSONA,
 }: {
   getAllAccessRules: () => Array<{ id: string }>;
-  /**
-   * The plugin this auth instance is scoped to (from the service-factory
-   * metadata). Used to mint S2S credentials as `{ service: pluginId }`, so
-   * service-only endpoints that check the caller's plugin (e.g. subscription
-   * spec ownership) accept the call - exactly like the production auth factory.
-   */
-  pluginId: string;
   /** The production auth service for the same plugin (the real path). */
   productionAuth: AuthService;
   /** The persona requests run as unless the switcher cookie says otherwise. */
@@ -123,16 +115,6 @@ export function createDevAuthService({
           headers: { Authorization: `Bearer ${principalToken}` },
         }),
       );
-    },
-    async getCredentials() {
-      // Mint a real service token (as THIS plugin) so backend-to-backend calls
-      // authenticate as a SERVICE and pass service-only endpoints - including
-      // those that check the caller's plugin id (e.g. subscription-spec
-      // ownership) - matching production. Without this, S2S calls would carry
-      // no auth, be treated as the synthetic user, and 403 on service-only
-      // procedures (breaking boot).
-      const token = await jwtService.sign({ service: pluginId }, "5m");
-      return { headers: { Authorization: `Bearer ${token}` } };
     },
     getAnonymousAccessRules: () => productionAuth.getAnonymousAccessRules(),
     async check(params) {

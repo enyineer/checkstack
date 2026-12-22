@@ -994,4 +994,12 @@ export default createBackendPlugin({
   },
 });
 
-export { ldapConfigV5, ldapConfigV6, ldapStrategy };
+// The older versions are what stored rows may still hold; `scripts/stored-secret-schemas.test.ts`
+// checks their secrets like the current one.
+export {
+  _ldapConfigV1 as ldapConfigV1,
+  _ldapConfigV2 as ldapConfigV2,
+  ldapConfigV5,
+  ldapConfigV6,
+  ldapStrategy,
+};

@@ -1,34 +1,13 @@
 ---
-title: "Versioned Data System"
-description: "Backward-compatible schema evolution for plugin configurations using version-stamped migrations."
+title: "Versioned configs"
+description: "Change the shape of a stored config without breaking existing installs: versions, migration chains and how old values are read."
 ---
 
-## Overview
+A stored config outlives the code that wrote it. `Versioned` names the shape of a config, its version and the steps that carry an older value to the current shape, so an upgrade reads everything an earlier release stored and nobody has to enter it again.
 
-The versioned data system enables **backward-compatible schema evolution** for plugin configurations and data. As your plugin evolves, you can change schemas without breaking existing deployments.
+## Core concepts
 
-## Why Versioned Data?
-
-### The Problem
-
-Without versioning:
-- Changing a schema breaks existing stored data
-- Users must manually update all configs when upgrading
-- No way to track what version data was created with
-- Difficult to maintain backward compatibility
-
-### The Solution
-
-The `Versioned<T>` class provides:
-- **Automatic migrations** from old to new schema versions
-- **Backward compatibility** across plugin updates
-- **Audit trail** of when data was migrated
-- **Type safety** throughout the migration process
-- **Unified API** for parsing, validating, and creating versioned data
-
-## Core Concepts
-
-### Versioned<T> Class
+### `Versioned<T>`
 
 The unified API for handling versioned data:
 
@@ -49,7 +28,7 @@ const config = await configType.parse(storedRecord);
 const record = configType.create({ url: "...", method: "GET" });
 ```
 
-### VersionedRecord<T>
+### `VersionedRecord<T>`
 
 A simple interface for versioned data stored in the database:
 
@@ -66,7 +45,7 @@ interface VersionedRecord<T> {
 }
 ```
 
-### VersionedPluginRecord<T>
+### `VersionedPluginRecord<T>`
 
 Extends `VersionedRecord` with plugin context:
 
@@ -97,23 +76,23 @@ interface Migration<TFrom, TTo> {
 }
 ```
 
-## Basic Usage
+## Basic usage
 
-### 1. Define Your Schema
+### 1. Define your schema
 
 ```typescript
 import { z } from "zod";
 
 export const httpCheckConfigSchema = z.object({
-  url: z.string().url(),
-  timeout: z.number().default(5000),
-  method: z.enum(["GET", "POST", "HEAD"]).default("GET"),
+  url: z.url().max(2048).describe("URL to check"),
+  timeout: z.number().int().min(100).max(600_000).default(5000).describe("Timeout in ms"),
+  method: z.enum(["GET", "POST", "HEAD"]).default("GET").describe("HTTP method"),
 });
 
 export type HttpCheckConfig = z.infer<typeof httpCheckConfigSchema>;
 ```
 
-### 2. Create a Versioned Type
+### 2. Create a versioned type
 
 ```typescript
 import { Versioned } from "@checkstack/backend-api";
@@ -125,7 +104,7 @@ export const httpCheckConfig = new Versioned({
 });
 ```
 
-### 3. Use in Health Check Strategy
+### 3. Use it in a health check strategy
 
 ```typescript
 import {
@@ -149,11 +128,11 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
   protected async connect({ config, signal }: HealthCheckConnectParams<HttpCheckConfig>) {
     // `config` is already validated and typed
   }
-  // ...
+  // ... the other members: category, transport, result, aggregatedResult, mergeResult
 }
 ```
 
-### 4. Create and Parse Data
+### 4. Create and parse data
 
 ```typescript
 // Create new versioned data
@@ -166,29 +145,31 @@ const record = httpCheckConfig.create({
 // Store in database
 await db.insert(configs).values({ data: record });
 
-// Later: load and parse (auto-migrates if needed)
-const storedRecord = await db.select().from(configs).where(...);
-const config = await httpCheckConfig.parse(storedRecord.data);
+// Later: load and parse (migrates an older version)
+const [row] = await db.select().from(configs).where(eq(configs.id, id));
+const config = await httpCheckConfig.parse(row.data);
 ```
 
-## Schema Evolution
+## Change a stored shape
 
-### Adding a New Field
+You need a new version when an old value no longer parses or changes its meaning: a renamed or removed field, a new required field, another unit. A new `.optional()` field or one with `.default(...)` needs neither a version nor a migration.
+
+### Add a required field
 
 **Version 1:**
 ```typescript
 const configV1 = z.object({
-  url: z.string().url(),
-  timeout: z.number(),
+  url: z.url().max(2048).describe("URL to check"),
+  timeout: z.number().int().min(100).max(600_000).describe("Timeout in ms"),
 });
 ```
 
 **Version 2:** Add `method` field
 ```typescript
 const configV2 = z.object({
-  url: z.string().url(),
-  timeout: z.number(),
-  method: z.enum(["GET", "POST", "HEAD"]),
+  url: z.url().max(2048).describe("URL to check"),
+  timeout: z.number().int().min(100).max(600_000).describe("Timeout in ms"),
+  method: z.enum(["GET", "POST", "HEAD"]).describe("HTTP method"),
 });
 ```
 
@@ -226,7 +207,7 @@ export const httpCheckConfig = new Versioned({
   version: 4,
   schema: configV4,
   migrations: migrationChain<ConfigV1>({
-    // Real version-1 values; CI migrates and validates each one.
+    // Real version-1 values, for your tests.
     examples: [{ url: "https://example.com", timeout: 5 }],
   })
     .step({
@@ -262,11 +243,10 @@ aggregated result's `migrations`.
 ### Declared examples
 
 Pass `examples` to `migrationChain` with real version-1 values (typed as
-`V1`). The repo test `scripts/versioned-migration-examples.test.ts` loads
-every backend plugin, finds every registered `Versioned` (and every auth
-strategy config), checks its v1 -> current chain is complete, and runs each
-declared example through `parseAssumingV1`. A step that mangles real old data
-fails CI instead of a user's first read after the upgrade.
+`V1`), and parse each one in a test with `parseAssumingV1`. A step that mangles
+real old data then fails your test instead of a user's first read after the
+upgrade. In this repository `scripts/versioned-migration-examples.test.ts` does
+that for every registered `Versioned`.
 
 ### Idempotent reshapers on unversioned blobs
 
@@ -297,9 +277,9 @@ const config = new Versioned({
 });
 ```
 
-## Versioned<T> API Reference
+## API reference
 
-### Parsing (Load from Storage)
+### Parse stored data
 
 ```typescript
 // Parse and migrate - returns just the data
@@ -377,7 +357,7 @@ blob could fabricate junk (e.g. shell-quoting a missing `command` into
 >    fast at boot instead of failing lazily on the first stale read. This
 >    single guard covers every `Versioned` instance repo-wide, including
 >    future plugin types.
-> 2. **Contract tests (CI).** The structural check
+> 2. **Contract tests (in this repository).** The structural check
 >    `versioned.validateMigrationChainFromV1()` returns the first gap (or
 >    `undefined` when the chain is complete); registry-driven contract tests
 >    enumerate every registered automation config, every health-check
@@ -396,7 +376,7 @@ blob could fabricate junk (e.g. shell-quoting a missing `command` into
 > (`core/auth-backend/src/migration-chain-contract.test.ts`) pins the guard's
 > contract: it accepts a complete chain and bites on a deliberately-broken one.
 
-### Creating (Wrap New Data)
+### Wrap new data
 
 ```typescript
 // Create a VersionedRecord
@@ -457,8 +437,8 @@ const config = await strategy.config.parseStrictAssumingV1(authoredConfig);
 > Calling a parse method directly on a `Versioned`'s `.schema` member -
 > `versioned.schema.parse(...)` / `.safeParse(...)` / `.parseAsync(...)` /
 > `.strict()...` - **bypasses the migration chain** (for stored data) or the
-> intention-revealing fresh-input path. An ESLint `no-restricted-syntax`
-> rule bans this pattern repo-wide and points you at the right method:
+> intention-revealing fresh-input path. In this repository an ESLint
+> `no-restricted-syntax` rule bans it. Use the right method instead:
 > `.parse()` / `.parseAssumingV1()` / `.parseStrictAssumingV1()` for STORED
 > data, `.validate()` / `.safeValidate()` for FRESH current-version input.
 > Only the `Versioned` implementation itself (`config-versioning.ts`) is
@@ -467,9 +447,9 @@ const config = await strategy.config.parseStrictAssumingV1(authoredConfig);
 > (e.g. `resolveSecretsBySchema({ schema })` for `secret()` field discovery)
 > is fine: the ban only triggers on a parse/validate CALL made on `.schema`.
 
-## Best Practices
+## Best practices
 
-### 1. Never Skip Versions
+### 1. Never skip versions
 
 Always increment version by 1:
 
@@ -481,7 +461,7 @@ version: 1 -> 2 -> 3 -> 4
 version: 1 -> 3 -> 5
 ```
 
-### 2. Provide Sensible Defaults
+### 2. Provide sensible defaults
 
 When adding required fields:
 
@@ -492,7 +472,7 @@ migrate: (data) => ({
 })
 ```
 
-### 3. Document Breaking Changes
+### 3. Say what a step changes
 
 ```typescript
 // V2 -> V3: BREAKING: Changed timeout from seconds to milliseconds
@@ -506,7 +486,7 @@ migrationChain<ConfigV1>()
   });
 ```
 
-### 4. Test Migrations
+### 4. Test migrations
 
 ```typescript
 import { describe, expect, test } from "bun:test";
@@ -537,7 +517,7 @@ describe("Config Migrations", () => {
 });
 ```
 
-### 5. Keep Old Schemas
+### 5. Keep old schemas
 
 Don't delete old schema definitions - you need them for type safety in migrations:
 
@@ -554,39 +534,29 @@ export type ConfigV3 = z.infer<typeof configV3>;
 export type ConfigV4 = z.infer<typeof configV4>;
 ```
 
-## Async Migrations
+## A step is a pure function
 
-Migrations can be async for complex transformations:
+A step may be `async`, but it must depend on its input only: no network, no database, no clock. It runs whenever an old value is read, on any pod and possibly many times, for an unversioned value on EVERY read. A step that can fail makes the config unreadable.
 
-```typescript
-migrationChain<ConfigV2>().step({
-  fromVersion: 2,
-  toVersion: 3,
-  description: "Enrich with external metadata",
-  migrate: async (data) => {
-    const metadata = await fetchMetadata(data.url);
-    return { ...data, metadata };
-  },
-});
-```
+If a new field needs data from outside, add it as `.optional()` and fill it from a [job](/checkstack/developer-guide/backend/queue-system/) after the upgrade.
 
 ## Troubleshooting
 
-### Migration Not Running
+### A migration does not run
 
 Check that:
 1. Migration `fromVersion` and `toVersion` are correct
 2. Every step is chained onto `migrationChain<V1>()` passed as `migrations`
 3. `version` matches the latest target version
 
-### Type Errors
+### Type errors
 
 Ensure:
 1. The chain starts from the real version-1 shape (`migrationChain<V1>()`)
 2. Each step returns what the next step reads
 3. The last step returns `z.input` of the current schema
 
-### Data Loss
+### Data loss
 
 Always:
 1. Test migrations with production data samples

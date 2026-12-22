@@ -83,6 +83,31 @@ export const pluginConfigs = pgTable(
   }),
 );
 
+// --- Renamed plugins whose old and new data both exist ---
+/**
+ * A plugin renamed through `previousPluginIds` keeps its data automatically.
+ * One case cannot be decided by the platform: BOTH the old id and the new one
+ * hold data (the plugin ran under its new id before it could adopt the old
+ * data). Both stay untouched, the plugin runs on its current data, and an admin
+ * picks one in the app. A row with `choice` null waits for that decision.
+ */
+export const pluginDataConflicts = pgTable(
+  "plugin_data_conflicts",
+  {
+    pluginId: text("plugin_id").notNull(),
+    previousPluginId: text("previous_plugin_id").notNull(),
+    detectedAt: timestamp("detected_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** `current` or `previous`; null while nobody decided. */
+    choice: text("choice"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.pluginId, table.previousPluginId] }),
+  }),
+);
+
 // --- Plugin Artifact Store ---
 // Tarball bytes for runtime-installed plugins. Shared across all instances
 // so a freshly spun replica can recover plugins without re-fetching from

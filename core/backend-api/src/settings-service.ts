@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { SettingsStoreDefinition } from "@checkstack/common";
+import { mergeConfigSecrets } from "./config-secrets";
 import type { ConfigService, SettingsService } from "./config-service";
 
 /**
@@ -9,8 +10,8 @@ import type { ConfigService, SettingsService } from "./config-service";
  * - A row that was never saved reads as the definition's `default`.
  * - A stored row older than the definition's `version` is migrated on read
  *   (and re-saved), exactly like any other stored config.
- * - A write validates the WHOLE value (bounds included) before storing, and a
- *   blank or absent secret keeps the stored one.
+ * - A write keeps the stored value of a blank or absent secret, then validates
+ *   the WHOLE value (bounds included) before storing.
  */
 export function createSettingsService({
   config,
@@ -26,20 +27,42 @@ export function createSettingsService({
     return { ...def.default, ...stored } as z.infer<T>;
   };
 
-  const set = async <T extends z.ZodObject>({
+  const save = async <T extends z.ZodObject>({
     def,
     value,
   }: {
     def: SettingsStoreDefinition<T>;
     value: z.infer<T>;
-  }): Promise<void> => {
-    const validated = def.config.validate(value);
-    await config.set({ id: def.id, config: def.config, data: validated });
+  }): Promise<z.infer<T>> => {
+    // Complete the value BEFORE validating it: a kept secret arrives blank, and
+    // a required one would be refused. A row that cannot be read is no reason to
+    // refuse the save that repairs it; `config.set` keeps its raw secrets.
+    let stored: Record<string, unknown> | undefined;
+    try {
+      stored = await config.get({ id: def.id, config: def.config });
+    } catch {
+      stored = undefined;
+    }
+    const complete = mergeConfigSecrets({
+      schema: def.schema,
+      incoming: value,
+      stored,
+    });
+    const validated = def.config.validate(complete);
+    await config.set({
+      id: def.id,
+      config: def.config,
+      data: validated,
+      complete: stored !== undefined,
+    });
+    return validated;
   };
 
   return {
     get,
-    set,
+    async set(args) {
+      await save(args);
+    },
     find: (def) => config.get({ id: def.id, config: def.config }),
     findRedacted: (def) =>
       config.getRedacted({ id: def.id, config: def.config }),
@@ -60,8 +83,7 @@ export function createSettingsService({
       const next = { ...current, ...patch } as z.infer<
         typeof def.schema
       >;
-      await set({ def, value: next });
-      return next;
+      return save({ def, value: next });
     },
     async reset(def) {
       await config.delete({ id: def.id });

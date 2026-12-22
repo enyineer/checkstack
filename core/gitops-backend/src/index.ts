@@ -1,6 +1,7 @@
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import { configRegistryValidatorExtensionPoint, createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
+import { encryptClearProviderConfigs } from "./clear-secret-backfill";
 import { createGitopsNotificationAccessResolver } from "./notification-access";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -288,6 +289,8 @@ export default createBackendPlugin({
         );
 
         const db = database as SafeDatabase<typeof schema>;
+
+        await encryptClearProviderConfigs({ db, providerTypes, advisoryLock, logger });
 
         // Resolve ${{ secrets.NAME }} via the central Secrets platform
         // (secretResolverRef) instead of reading the gitops secrets table

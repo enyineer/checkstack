@@ -147,6 +147,11 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             }
             config={config}
             onConfigChange={(next) => editor.patch({ config: next })}
+            storedSecretFields={
+              selectedPluginId === editor.data?.pluginId
+                ? editor.data?.storedSecretFields
+                : undefined
+            }
             disabled={!canUpdate}
           />
 

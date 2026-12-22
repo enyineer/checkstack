@@ -1,4 +1,4 @@
-import { decrypt, encrypt } from "@checkstack/backend-api/host";
+import { decrypt, encrypt, isEncrypted } from "@checkstack/backend-api/host";
 import type { GitOpsProviderType } from "@checkstack/gitops-backend-api";
 import { secretFieldsOf } from "./provider-types";
 
@@ -82,6 +82,28 @@ export function serializeProviderConfig({
   return config;
 }
 
+/**
+ * The config with every secret that is stored in the clear encrypted, or
+ * `undefined` when there is none.
+ */
+export function encryptClearProviderSecrets({
+  type,
+  config,
+}: {
+  type: Pick<GitOpsProviderType, "configForm">;
+  config: unknown;
+}): Record<string, unknown> | undefined {
+  if (!isRecord(config)) return undefined;
+  const encrypted: Record<string, string> = {};
+  for (const key of secretFieldsOf({ type })) {
+    const value = config[key];
+    if (typeof value === "string" && value !== "" && !isEncrypted(value)) {
+      encrypted[key] = encrypt(value);
+    }
+  }
+  return Object.keys(encrypted).length === 0 ? undefined : { ...config, ...encrypted };
+}
+
 /** The config as a caller may see it: secret fields are dropped, never returned. */
 export function publicProviderConfig({
   type,
@@ -113,7 +135,10 @@ export function resolveProviderConfig({
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(config)) {
     if (secretSet.has(key)) {
-      if (typeof value === "string") {
+      if (typeof value === "string" && !isEncrypted(value)) {
+        // Still in the clear (see `clear-secret-backfill.ts`): use it as it is.
+        out[key] = value;
+      } else if (typeof value === "string") {
         try {
           out[key] = decrypt(value);
         } catch {

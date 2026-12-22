@@ -56,6 +56,7 @@ import { DEFAULT_ROLE_ID } from "./role-ids";
 import { runRoleModelConversion } from "./role-conversion-runner";
 import { RoleMembershipStore } from "./role-membership-store";
 import { seedSystemRoles, syncAccessRulesToDb } from "./access-rule-sync";
+import { carryOverRenamedPluginAccess } from "./renamed-plugins";
 import { selectAccessRulesToRemove } from "./plugin-access-rule-cleanup";
 import { createAuthCache, type AuthCache } from "./auth-cache";
 import { createSocialLinkingHooks } from "./social-account-linking";
@@ -1323,6 +1324,13 @@ export default createBackendPlugin({
         // database, one pod, idempotent): it needs the registry and must run
         // BEFORE the orphan-rule cleanup below, which would otherwise drop
         // grants the conversion still has to read.
+        // Even before that: a renamed plugin keeps what roles and teams were
+        // granted on its previous id.
+        await carryOverRenamedPluginAccess({
+          database: database as SafeDatabase<typeof schema>,
+          renamed: pluginIntrospection().getRenamedPlugins(),
+          logger,
+        });
         const allAccessRules = accessRuleRegistry.getAccessRules();
         await runRoleModelConversion({
           store: new RoleMembershipStore(
@@ -1365,6 +1373,11 @@ export default createBackendPlugin({
         onHook({
           hook: coreHooks.accessRulesRegistered,
           listener: async ({ accessRules }) => {
+            await carryOverRenamedPluginAccess({
+              database: database as SafeDatabase<typeof schema>,
+              renamed: pluginIntrospection().getRenamedPlugins(),
+              logger,
+            });
             await syncAccessRulesToDb({
               database: database as SafeDatabase<typeof schema>,
               logger,

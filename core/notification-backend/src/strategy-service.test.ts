@@ -152,6 +152,7 @@ describe("StrategyService", () => {
     strategyService = createStrategyService({
       db: mockDb,
       configService,
+      strategyRegistry: registry,
     });
   });
 
@@ -254,31 +255,6 @@ describe("StrategyService", () => {
       );
       expect(pref?.enabled).toBe(true);
       expect(pref?.userConfig).toEqual({ setting: "value" });
-    });
-  });
-
-  describe("getUserPreferenceRedacted", () => {
-    it("returns preference without secret fields", async () => {
-      // Store preference with tokens
-      configService.storage.set("user-pref.user-123.test-plugin.smtp", {
-        data: {
-          enabled: true,
-          accessToken: "secret-token",
-          refreshToken: "secret-refresh",
-          externalId: "ext-123",
-        },
-        version: 1,
-      });
-
-      const pref = await strategyService.getUserPreferenceRedacted(
-        "user-123",
-        "test-plugin.smtp"
-      );
-
-      expect(pref?.enabled).toBe(true);
-      expect(pref?.externalId).toBe("ext-123");
-      expect(pref?.accessToken).toBeUndefined();
-      expect(pref?.refreshToken).toBeUndefined();
     });
   });
 

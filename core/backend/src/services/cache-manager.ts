@@ -15,6 +15,7 @@ import {
   type SettingsService,
 } from "@checkstack/backend-api";
 import { z } from "zod";
+import { withKeptSecrets } from "./kept-secrets";
 import {
   defineSettings,
   extractErrorMessage,
@@ -55,6 +56,40 @@ const nullProvider: CacheProvider = {
 };
 
 /**
+ * The provider of the boot phase: no backend serves until every cache plugin
+ * has registered (`loadConfiguration`, after all `init`s and before every
+ * `afterPluginsReady`). It behaves like {@link nullProvider}, except that a
+ * DELETE is remembered and carried out on the backend once it serves. Dropping
+ * it would be wrong, not just slow: a shared cache keeps its values across a
+ * restart, so an invalidation made while starting (a new version changed what a
+ * cached value means) has to reach it.
+ *
+ * Values are not remembered: another pod may have changed the data by the time
+ * they would be written.
+ */
+class BootCacheProvider implements CacheProvider {
+  private readonly keys = new Set<string>();
+  private readonly prefixes = new Set<string>();
+  get = nullProvider.get;
+  set = nullProvider.set;
+  has = nullProvider.has;
+  delete = async ({ key }: { key: string }): Promise<void> => {
+    this.keys.add(key);
+  };
+  deleteByPrefix = async ({ prefix }: { prefix: string }): Promise<number> => {
+    this.prefixes.add(prefix);
+    return 0;
+  };
+  /** Carry the remembered deletes out on the backend that serves now. */
+  async replay({ provider }: { provider: CacheProvider }): Promise<void> {
+    for (const prefix of this.prefixes) await provider.deleteByPrefix({ prefix });
+    for (const key of this.keys) await provider.delete({ key });
+    this.prefixes.clear();
+    this.keys.clear();
+  }
+}
+
+/**
  * CacheManagerImpl handles cache provider lifecycle and backend switching.
  *
  * `getProvider()` returns a single stable proxy whose methods delegate to
@@ -84,7 +119,8 @@ export class CacheManagerImpl implements CacheManager {
   /** The config of the active backend; `undefined` until resolved. */
   private activeConfig: unknown;
   private configVersion: number = 0;
-  private activeProvider: CacheProvider = nullProvider;
+  private readonly bootProvider = new BootCacheProvider();
+  private activeProvider: CacheProvider = this.bootProvider;
   /** Why the active backend is not serving (`undefined` while it is). */
   private unavailableReason: string | undefined;
   private readonly providerProxy: CacheProvider;
@@ -171,9 +207,13 @@ export class CacheManagerImpl implements CacheManager {
       }
 
       this.initializeProvider();
+      await this.bootProvider.replay({ provider: this.activeProvider });
     } catch (error) {
       this.logger.error("Failed to load cache configuration", error);
-      // Continue without a backend - nullProvider is already set behind the proxy.
+      // Continue without a backend, or with one that could not be cleaned.
+      if (this.activeProvider === this.bootProvider) {
+        this.activeProvider = nullProvider;
+      }
     }
   }
 
@@ -219,6 +259,9 @@ export class CacheManagerImpl implements CacheManager {
   }
 
   private markUnavailable({ reason }: { reason: string }): void {
+    if (this.activeProvider === this.bootProvider) {
+      this.activeProvider = nullProvider;
+    }
     this.unavailableReason = reason;
     this.logger.error(`Cache unavailable, serving an empty cache: ${reason}`);
   }
@@ -323,8 +366,25 @@ export class CacheManagerImpl implements CacheManager {
     if (!plugin) {
       throw new Error(`Cache plugin '${pluginId}' not found`);
     }
-    const validated = plugin.config.validate(config);
+    const validated = plugin.config.validate(
+      await withKeptSecrets({
+        configService: this.configService,
+        id: pluginId,
+        config: plugin.config,
+        submitted: config,
+      }),
+    );
+    return this.probeBackend({ plugin, config: validated });
+  }
 
+  /** Test a backend with a complete config (its secrets filled in). */
+  private async probeBackend({
+    plugin,
+    config: validated,
+  }: {
+    plugin: CachePlugin<unknown>;
+    config: unknown;
+  }): Promise<ConnectionTestResult> {
     return runConnectionTest({
       test: async () => {
         // A throwing createProvider is a failed outcome via runConnectionTest.
@@ -359,10 +419,20 @@ export class CacheManagerImpl implements CacheManager {
       throw new Error(`Cache plugin '${pluginId}' not found`);
     }
 
-    const validated = newPlugin.config.validate(config);
+    const validated = newPlugin.config.validate(
+      await withKeptSecrets({
+        configService: this.configService,
+        id: pluginId,
+        config: newPlugin.config,
+        submitted: config,
+      }),
+    );
 
     this.logger.info("🔍 Testing new cache provider...");
-    const result = await this.testBackend({ pluginId, config: validated });
+    const result = await this.probeBackend({
+      plugin: newPlugin,
+      config: validated,
+    });
     if (!result.ok) {
       this.logger.error(`❌ Cache provider test failed: ${result.message}`);
       throw new Error(
@@ -389,6 +459,7 @@ export class CacheManagerImpl implements CacheManager {
       id: pluginId,
       config: newPlugin.config,
       data: validated,
+      complete: true,
     });
 
     await this.settings.set({

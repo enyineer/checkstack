@@ -526,7 +526,11 @@
     ]
   },
   "outbound-proxy": {},
-  "pluginmanager": {},
+  "pluginmanager": {
+    "core.shell.banner": [
+      "pluginmanager.data-conflicts"
+    ]
+  },
   "problems": {
     "core.home.section": [
       "problems.home-changed"

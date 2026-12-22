@@ -2699,7 +2699,7 @@ export interface CheckstackClient {
      */
     updateOutboundProxySettings: InferClient<typeof OutboundProxyApi>["updateOutboundProxySettings"];
   };
-  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "getPluginTitles" | "install" | "list" | "listEvents" | "listExtensionPoints" | "listInstallSources" | "previewInstall" | "previewUninstall" | "uninstall"> & {
+  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "getPluginTitles" | "install" | "list" | "listDataConflicts" | "listEvents" | "listExtensionPoints" | "listInstallSources" | "previewInstall" | "previewUninstall" | "resolveDataConflict" | "uninstall"> & {
     /**
      * Look up the display names of plugins by plugin id (for example `integration-jira` is shown as "Jira integration").
      */
@@ -2713,6 +2713,10 @@ export interface CheckstackClient {
      * List all installed plugins, both built in and runtime-installed, with their versions and state.
      */
     list: InferClient<typeof PluginManagerApi>["list"];
+    /**
+     * List the plugins that were renamed and hold data under both their old and their new id, so an administrator has to choose which data the plugin uses.
+     */
+    listDataConflicts: InferClient<typeof PluginManagerApi>["listDataConflicts"];
     /**
      * List the plugin install and uninstall audit events, including partial failures, optionally for one plugin name.
      */
@@ -2733,6 +2737,11 @@ export interface CheckstackClient {
      * Show what uninstalling a plugin would affect: bundle siblings, dependents and data that would be deleted.
      */
     previewUninstall: InferClient<typeof PluginManagerApi>["previewUninstall"];
+    /**
+     * Choose which data a renamed plugin uses when both its old and its new id hold some.
+     * Side effects: Writes data.
+     */
+    resolveDataConflict: InferClient<typeof PluginManagerApi>["resolveDataConflict"];
     /**
      * Uninstall a plugin and its bundle siblings, optionally deleting its database schema and configuration, and optionally cascading to dependents.
      * Side effects: Removes or irreversibly changes stored data.

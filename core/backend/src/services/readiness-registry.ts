@@ -29,14 +29,14 @@ export interface ReadinessSnapshot {
 
 /**
  * Core implementation backing both `hostServices.readinessRegistry`
- * and the `/ready` endpoint (server-facing). Plugins call `register`; the server
+ * and the `/.checkstack/ready` endpoint (server-facing). Plugins call `register`; the server
  * calls `evaluate()`.
  */
 export class CoreReadinessRegistry {
   /**
    * Probes are owner-tracked: a duplicate probe name throws naming both
    * plugins (it used to overwrite with a warning), and an uninstalled plugin's
-   * probes leave `/ready`.
+   * probes leave `/.checkstack/ready`.
    */
   // Probe names are operator-facing and unqualified ("core.init", "database"),
   // so ids are taken as given.

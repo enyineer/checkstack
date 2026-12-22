@@ -57,7 +57,7 @@ const QUEUE_PLATFORM_SCOPE: "platform"
 
 ### QueueApi
 ```ts
-const QueueApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; description: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodOption ...[len=5138 sha1=99747149caa8]
+const QueueApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; description: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodOption ...[len=5228 sha1=dccb64f7699e]
 ```
 
 ### QueueBackendStatusSchema
@@ -82,7 +82,7 @@ type QueueConfigurationDto = z.infer<typeof QueueConfigurationDtoSchema>;
 
 ### QueueConfigurationDtoSchema
 ```ts
-const QueueConfigurationDtoSchema: z.ZodObject<{ pluginId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; status: z.ZodEnum<{ active: "active"; unavailable: "unavailable"; }>; unavailableReason: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const QueueConfigurationDtoSchema: z.ZodObject<{ pluginId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; status: z.ZodEnum<{ active: "active"; unavailable: "unavailable"; }>; unavailableReason: z.ZodOptional<z.ZodString>; storedSecretFields: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
 ### QueueFollowResource
@@ -177,7 +177,7 @@ const queueCapabilities: Record<"view" | "manage", CapabilityDefinition>
 
 ### queueContract
 ```ts
-const queueContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; description: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodOptional<z.ZodStri ...[len=5125 sha1=cc57a1e74080]
+const queueContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; description: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodOptional<z.ZodStri ...[len=5215 sha1=ecc14ac61058]
 ```
 
 ### queueLagAlertType
