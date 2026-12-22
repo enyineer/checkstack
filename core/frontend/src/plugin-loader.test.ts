@@ -89,7 +89,7 @@ afterAll(() => {
   (global as unknown as { fetch: typeof fetch }).fetch = originalFetch;
 });
 
-describe("frontend loadPlugins", () => {
+describe("frontend plugin loader", () => {
   beforeEach(() => {
     mockFetch.mockClear();
     registerRemotes.mockClear();
@@ -99,7 +99,7 @@ describe("frontend loadPlugins", () => {
   it("registers bundled plugins and loads enabled runtime plugins as MF remotes", async () => {
     const { pluginRegistry } = await import("@checkstack/frontend-api");
     // Dynamic import so the `mock.module` above is in effect for the loader.
-    const { loadPlugins } = await import("./plugin-loader");
+    const { registerLocalPlugins, loadRemotePlugins } = await import("./plugin-loader");
 
     pluginRegistry.reset();
 
@@ -111,7 +111,8 @@ describe("frontend loadPlugins", () => {
       },
     };
 
-    await loadPlugins(bundledModules);
+    registerLocalPlugins(bundledModules);
+    await loadRemotePlugins();
 
     const ids = pluginRegistry
       .getPlugins()

@@ -1,55 +1,59 @@
 #!/usr/bin/env bun
 /**
- * `bunx @checkstack/scripts dev` — local Checkstack dev server for plugin
- * authors.
+ * `checkstack-dev`: the local Checkstack dev server for plugin authors.
  *
- * Spawns the platform's production backend entry (`@checkstack/backend`)
- * as a child process, with three env vars wiring it into "dev mode":
+ * Runs the platform a real instance has, with the plugin in the current
+ * directory loaded into it:
  *
- *   - CHECKSTACK_DEV_PLUGIN_PATH=<cwd>: tells the backend to skip
- *     filesystem discovery and load the plugin in this directory as a
- *     manual plugin.
- *   - CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS=<JSON array>: paths to
- *     `@checkstack/*-backend` packages co-loaded as additional manual
- *     plugins (resolved by walking the plugin's package.json#deps).
- *   - CHECKSTACK_DEV_AUTH=true: bypasses login. Which identity a request
- *     runs as is a PERSONA (`--as admin|editor|viewer|guest`, default admin):
- *     admin is granted every access rule, the others are real seeded users
- *     (or the anonymous caller) authorized by the production auth path.
- *   - CHECKSTACK_DEV_PERSONA: the default persona.
+ *   - the production backend entry (`@checkstack/backend`) as a child process.
+ *     CHECKSTACK_DEV_PLUGIN_PATH names the plugin, and
+ *     CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS (a JSON array) the platform plugins
+ *     loaded next to it instead of filesystem discovery (see
+ *     `dev-deps-resolver.ts`);
+ *   - the production app under Vite (see `dev-frontend.ts`).
  *
- * The database is, in order: the one you configured (`--db-url` /
- * `DATABASE_URL`, an error if unreachable) or, when none is configured, an
- * embedded Postgres in `.checkstack/dev-db` (see `dev-database.ts`).
+ * CHECKSTACK_DEV_AUTH=true bypasses login. Which identity a request runs as is
+ * a PERSONA (`--as admin|editor|viewer|guest`, default admin): admin is granted
+ * every access rule, the others are real seeded users (or the anonymous caller)
+ * authorized by the production auth path.
  *
- * On every save under the plugin's `src/` (any file), we kill the child
- * and respawn. Bun cold-starts in <1s for a single plugin, so the loop
- * is fast enough for everyday work.
+ * The database is the one you configured (`--db-url` / `DATABASE_URL`, an error
+ * if unreachable) or, when none is configured, an embedded Postgres in
+ * `.checkstack/dev-db` (see `dev-database.ts`).
  *
- * The child process is the *real* `core/backend/src/index.ts` — same
- * boot code as production. No alternative dev-only stack to drift from.
+ * On every save of a file the backend runs, the child is replaced. A backend
+ * that stops with an error (a syntax error on save) does not end the dev
+ * server: it waits for the next save.
  *
- * Pure logic lives in `dev-internals.ts`, lifecycle in `dev-lifecycle.ts`,
- * and Vite spawn in `dev-frontend.ts`. This file only wires real adapters
- * to those building blocks.
+ * Pure logic lives in `dev-internals.ts`, lifecycle in `dev-lifecycle.ts`. This
+ * file only wires real adapters to those building blocks.
  */
 import path from "node:path";
 import fs from "node:fs";
 import { spawn } from "node:child_process";
 import { extractErrorMessage } from "@checkstack/common";
-import { resolveCorePluginDeps } from "./dev-deps-resolver";
+import { createBackendStatus } from "./dev-backend-gate";
+import {
+  DEV_SERVER_PACKAGE_DIR,
+  resolveDevBackendPlugins,
+} from "./dev-deps-resolver";
 import { startFrontendDevServer } from "./dev-frontend";
 import {
-  parseDevArgs,
-  validatePluginPackageJson,
-  resolveBackendEntry,
-  shouldSpawnFrontend,
   buildBackendChildEnv,
   createDebouncedWatcher,
+  DEV_KEY_RELATIVE_PATH,
+  parseDevArgs,
+  readOrCreateDevKey,
+  resolveBackendEntry,
+  resolveDevTarget,
+  validatePluginPackageJson,
+  watchedDirs,
 } from "./dev-internals";
 import { createBackendLifecycle, nodeSpawner } from "./dev-lifecycle";
 import {
   EMBEDDED_DB_RELATIVE_DIR,
+  exitDevProcess,
+  probePort,
   probeTcp,
   resolveDevDatabase,
   selectDevDatabase,
@@ -72,7 +76,13 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
     return 1;
   }
 
-  // 1. Validate package.json
+  // 1. Validate package.json. From `widget-frontend` or `widget-common`, run
+  // the package that bundles them.
+  const target = resolveDevTarget({ cwd: args.cwd });
+  if (target !== args.cwd) {
+    console.log(`↪ Running ${path.basename(target)}, which bundles this package`);
+    args.cwd = target;
+  }
   const validation = validatePluginPackageJson({ cwd: args.cwd });
   if (!validation.ok) {
     if ("missingPackageJson" in validation) {
@@ -95,22 +105,39 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
   );
 
   // 2. Resolve @checkstack/backend entry
-  const backendEntry = resolveBackendEntry({ fromCwd: args.cwd });
+  const backendEntry = resolveBackendEntry({
+    fromCwd: args.cwd,
+    fallbackDir: DEV_SERVER_PACKAGE_DIR,
+  });
   if (!backendEntry) {
     console.error(
-      "❌ Could not locate @checkstack/backend. Add it to your plugin's devDependencies, or install @checkstack/scripts which depends on it transitively.",
+      "❌ Could not find @checkstack/backend, which @checkstack/dev-server depends on. Run `bun install`.",
     );
     return 1;
   }
 
-  // 3. Walk @checkstack/*-backend deps so we co-load the platform
-  // plugins the user's plugin needs at runtime.
-  const corePluginDeps = resolveCorePluginDeps({ pluginDir: args.cwd });
-  if (corePluginDeps.length > 0) {
-    console.log(
-      `📦 Co-loading ${corePluginDeps.length} core plugin dep${
-        corePluginDeps.length === 1 ? "" : "s"
-      }: ${corePluginDeps.map((d) => d.name).join(", ")}`,
+  // Another instance on the backend port would answer in our backend's place.
+  if (await probePort({ port: args.port })) {
+    console.error(
+      `❌ Port ${args.port} is already in use. Stop what uses it, or pass another one: --port ${args.port + 1}`,
+    );
+    return 1;
+  }
+
+  // 3. The platform plugins loaded next to the plugin.
+  const { plugins, missingHosts, missingPlatform } = resolveDevBackendPlugins({
+    pluginDir: args.cwd,
+  });
+  if (missingPlatform.length > 0) {
+    console.error(
+      `❌ These platform packages, which @checkstack/dev-server depends on, are not installed: ${missingPlatform.join(", ")}. Run \`bun install\`.`,
+    );
+    return 1;
+  }
+  console.log(`📦 Loading the platform (${plugins.length} plugins) next to it`);
+  for (const { contract, owner } of missingHosts) {
+    console.warn(
+      `⚠ ${pkg.name} depends on ${contract}, but the plugin that owns it is not installed: what you contribute to it goes nowhere. Install it for development: bun add -d ${owner}`,
     );
   }
 
@@ -128,10 +155,7 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
       selection,
       dataDir: args.dbDir ?? path.join(args.cwd, EMBEDDED_DB_RELATIVE_DIR),
       startEmbedded: ({ dataDir }) =>
-        startEmbeddedPostgres({
-          dataDir,
-          onLog: (message) => console.log(`   [postgres] ${message.trimEnd()}`),
-        }),
+        startEmbeddedPostgres({ dataDir }),
     });
   } catch (error) {
     console.error(`❌ ${extractErrorMessage(error)}`);
@@ -143,8 +167,9 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
     args,
     databaseUrl: database.url,
     parentEnv: process.env,
-    extraPluginPaths: corePluginDeps.map((d) => d.modulePath),
-    servesFrontend: shouldSpawnFrontend(pkg),
+    extraPluginPaths: plugins.map((plugin) => plugin.modulePath),
+    devKey: () =>
+      readOrCreateDevKey({ file: path.join(args.cwd, DEV_KEY_RELATIVE_PATH) }),
   });
 
   // 5. Wire the backend lifecycle (spawn → restart → shutdown)
@@ -153,6 +178,12 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
   const shutdownPromise = new Promise<number>((resolve) => {
     shutdownResolve = resolve;
   });
+  const backendUrl = `http://localhost:${args.port}`;
+  const appUrl = `http://localhost:${args.frontendPort}`;
+  const status = createBackendStatus();
+  // Counts starts and restarts, so a readiness poll of a replaced process
+  // never reports for its successor.
+  let generation = 0;
   const lifecycle = createBackendLifecycle({
     spawnArgs: {
       command: "bun",
@@ -161,7 +192,26 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
     },
     spawner: nodeSpawner({ spawnFn: spawn }),
     hooks: {
+      onSpawn: () => {
+        status.set("starting");
+        const own = ++generation;
+        void waitForReady({
+          backendUrl,
+          isCurrent: () => own === generation && status.get() === "starting",
+        }).then((ready) => {
+          if (!ready) return;
+          status.set("ready");
+          console.log(`✅ Ready: ${appUrl}`);
+        });
+      },
       onNaturalExit: (code) => {
+        status.set("down");
+        if (args.watch && code !== 0) {
+          console.error(
+            "❌ The backend stopped because of the error above. Fix it and save: it starts again by itself. (Ctrl+C ends the dev server.)",
+          );
+          return;
+        }
         exitCode = code;
         shutdownResolve(code ?? 0);
       },
@@ -169,35 +219,44 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
   });
 
   // 6. Watcher (debounced) → restart
-  const srcDir = path.join(args.cwd, "src");
-  if (args.watch && fs.existsSync(srcDir)) {
-    const watcher = createDebouncedWatcher({ onTrigger: lifecycle.restart });
-    fs.watch(srcDir, { recursive: true }, (_event, filename) => {
-      watcher.feed(filename ?? undefined);
+  if (args.watch) {
+    const watcher = createDebouncedWatcher({
+      onTrigger: () => {
+        // Requests wait from here on, not only once the new process is up.
+        generation += 1;
+        status.set("starting");
+        lifecycle.restart();
+      },
     });
-    console.log(`👀 Watching ${srcDir} for changes`);
+    const dirs = watchedDirs({ pluginDir: args.cwd, bundle: pkg.checkstack.bundle });
+    for (const dir of dirs) {
+      fs.watch(dir, { recursive: true }, (_event, filename) => {
+        watcher.feed(filename ?? undefined);
+      });
+    }
+    console.log(
+      `👀 Watching ${dirs.map((dir) => path.relative(process.cwd(), dir) || ".").join(", ")}`,
+    );
   }
 
-  // 7. Frontend dev server (Vite) when applicable
-  let viteServer:
-    | Awaited<ReturnType<typeof startFrontendDevServer>>
-    | undefined;
-  if (shouldSpawnFrontend(pkg)) {
-    try {
-      viteServer = await startFrontendDevServer({
-        pluginCwd: args.cwd,
-        port: args.frontendPort,
-        backendUrl: `http://localhost:${args.port}`,
-        persona: args.persona,
-      });
-    } catch (error) {
-      console.error(
-        `⚠ Frontend dev server failed to start: ${extractErrorMessage(error)}`,
-      );
-      console.error(
-        "  The backend will still run — your -frontend plugin just won't have HMR.",
-      );
-    }
+  // 7. Boot the backend, and the app (Vite) next to it.
+  lifecycle.start();
+  let viteServer: Awaited<ReturnType<typeof startFrontendDevServer>> | undefined;
+  try {
+    viteServer = await startFrontendDevServer({
+      pluginCwd: args.cwd,
+      port: args.frontendPort,
+      backendUrl,
+      persona: args.persona,
+      backendStatus: status,
+    });
+  } catch (error) {
+    console.error(
+      `❌ The app could not start on ${appUrl}: ${extractErrorMessage(error)}`,
+    );
+    lifecycle.shutdown("SIGTERM");
+    await database.embedded?.stop().catch(() => {});
+    return 1;
   }
 
   // 8. Signal forwarding
@@ -210,13 +269,11 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
     void Promise.race([
       Promise.all([stopped, new Promise((resolve) => setTimeout(resolve, 200))]),
       new Promise((resolve) => setTimeout(resolve, 5000)),
-    ]).then(() => process.exit(exitCode ?? 0));
+    ]).then(() => exitDevProcess({ code: exitCode ?? 0 }));
   };
   process.on("SIGINT", () => onSignal("SIGINT"));
   process.on("SIGTERM", () => onSignal("SIGTERM"));
 
-  // 9. Boot
-  lifecycle.start();
   try {
     return await shutdownPromise;
   } finally {
@@ -227,16 +284,42 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
   }
 }
 
+/**
+ * Poll the backend's readiness probe until it answers 200. Resolves `false`
+ * when the backend stopped or was replaced meanwhile.
+ */
+async function waitForReady({
+  backendUrl,
+  isCurrent,
+}: {
+  backendUrl: string;
+  /** Whether the process this poll was started for is still the starting one. */
+  isCurrent: () => boolean;
+}): Promise<boolean> {
+  while (isCurrent()) {
+    try {
+      const response = await fetch(`${backendUrl}/.checkstack/ready`);
+      await response.body?.cancel();
+      if (response.ok) return isCurrent();
+    } catch {
+      // Not listening yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  return false;
+}
+
 function printHelp(): void {
   console.log(String.raw`Usage: checkstack-dev [options]
 
 Spins up a local Checkstack dev server with the current directory's
-plugin loaded. Same boot code as production — the only differences are:
-  * filesystem discovery is skipped (only your plugin loads)
+plugin loaded into it. Same boot code as production — the only differences are:
+  * filesystem discovery is skipped: the platform's own plugins load from this
+    package's dependencies, yours from its sources
   * a dev auth replaces login: the default persona (admin) is granted
     every access rule; --as editor|viewer|guest runs as a real seeded user
     or anonymously, authorized by the production auth path
-  * the backend restarts on changes under ./src
+  * the backend restarts when you save a file it runs, and the page hot-reloads
 
 This binary ships in the @checkstack/dev-server package. Add it as a
 devDependency and wire "dev": "checkstack-dev" in your package.json, or
@@ -245,7 +328,7 @@ run it directly via: bunx @checkstack/dev-server
 Options:
   --cwd <dir>             Plugin directory (default: process.cwd())
   --port <num>            Backend HTTP port (default: 3000 or $PORT)
-  --frontend-port <num>   Frontend Vite dev port (default: 5173 or $FRONTEND_PORT)
+  --frontend-port <num>   Port of the page you open (default: 5173 or $FRONTEND_PORT)
   --as <persona>          Who to run as: ${DEV_PERSONAS.join(" | ")} (default: admin,
                           or $CHECKSTACK_DEV_PERSONA). Switch live with the
                           badge in the bottom-left corner of the page.
@@ -264,7 +347,8 @@ Options:
 
 Database: with no --db-url / DATABASE_URL the dev server starts an
 embedded Postgres 16 with its data in ./.checkstack/dev-db (git-ignored).
-Nothing to install. To use a local container instead, start it and pass
+Nothing to install. Secrets stored in it are encrypted with a key generated in
+./.checkstack/dev-key; set ENCRYPTION_MASTER_KEY to use your own. To use a local container instead, start it and pass
 --db-url postgresql://checkstack:checkstack@localhost:5432/checkstack:
 
   docker run --name checkstack-dev-pg -d -p 5432:5432 \
@@ -275,5 +359,5 @@ Nothing to install. To use a local container instead, start it and pass
 
 if (import.meta.main) {
   const code = await runDevServer(process.argv.slice(2));
-  process.exit(code);
+  await exitDevProcess({ code });
 }

@@ -82,6 +82,7 @@ import {
   deregisterVersionedRouters,
   registerVersionedRouter,
 } from "./versioned-router";
+import { readPackageName } from "../utils/dev-plugin-paths";
 import { needsRuntimeInstall } from "../services/plugin-installers/runtime-package-dir";
 
 export interface PluginLoaderDeps {
@@ -681,12 +682,17 @@ export async function loadPlugins({
 
   // Phase 1.5: Register manual plugins
   for (const backendPlugin of manualPlugins) {
+    const manualPath = manualPluginPaths?.get(backendPlugin.metadata.pluginId);
     await registerPlugin({
       backendPlugin,
+      // Decides first-party-ness, exactly as for a discovered plugin: without
+      // it the platform plugins the dev server co-loads count as third-party.
+      pluginName: manualPath
+        ? readPackageName({ packageDir: manualPath })
+        : undefined,
       // Use the supplied dir (dev server passes the plugin's path so its
       // migrations run); fall back to "" for manual plugins without one.
-      pluginPath:
-        manualPluginPaths?.get(backendPlugin.metadata.pluginId) ?? "",
+      pluginPath: manualPath ?? "",
       pendingInits,
       providedBy,
       deps,

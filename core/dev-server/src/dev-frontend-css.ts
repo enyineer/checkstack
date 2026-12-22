@@ -29,7 +29,7 @@ export interface DevTailwindContentInput {
    * classes are picked up even when the entry lives in a `-frontend`
    * sibling rather than `pluginCwd` itself.
    */
-  pluginEntry: string;
+  pluginEntry: string | undefined;
   /**
    * Resolved `src` directories of additional frontend packages whose
    * components the dev shell renders (e.g. `@checkstack/ui`). Best-effort:
@@ -63,7 +63,7 @@ export function buildDevTailwindContent({
     // tree) and the dev `cwd`'s own `src` (they differ for a bundle
     // primary, and we want the author's classes whichever one holds the
     // components).
-    path.join(path.dirname(pluginEntry), SOURCE_GLOB),
+    ...(pluginEntry ? [path.join(path.dirname(pluginEntry), SOURCE_GLOB)] : []),
     path.join(pluginCwd, "src", SOURCE_GLOB),
   ];
 

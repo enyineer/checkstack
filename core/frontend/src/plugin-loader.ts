@@ -9,6 +9,7 @@ import {
   registerRemotes,
   registerShared,
 } from "@module-federation/runtime";
+import { localPlugins } from "./local-plugins";
 import { pickPluginExport } from "./plugin-export";
 import { createDevEditorShare } from "./dev-editor-share";
 import { warnOnSharedVersionMismatch } from "./shared-version-check";
@@ -84,21 +85,9 @@ function registerFromModule({
 }
 
 /**
- * Register the eager-bundled LOCAL plugins (`core/*-frontend` and
- * `plugins/*-frontend`).
- *
- * This is SYNCHRONOUS and does NO network: the modules are already in the host
- * bundle via `import.meta.glob({ eager: true })`, so registering them is just
- * iterating an in-memory map. `main.tsx` runs this BEFORE the first render so
- * the shell, nav, and local routes paint immediately — the remote plugins load
- * afterwards (see {@link loadRemotePlugins}).
- *
- * @param overrideModules - Stand-in module map for tests / the dev server
- *   (which mounts a single plugin under a synthetic path).
- */
-/**
- * Register already-resolved local plugin modules synchronously. Used by the dev
- * server (a single mounted plugin) and tests, which pass a resolved module map.
+ * Register already-resolved local plugin modules synchronously, without any
+ * network. Tests pass a resolved module map; the app loads its own through
+ * {@link loadLocalPlugins}.
  */
 export function registerLocalPlugins(
   modules: Record<string, unknown>,
@@ -117,34 +106,25 @@ export function registerLocalPlugins(
 }
 
 /**
- * Lazily import and register the bundled local plugins AFTER first paint.
- *
- * The glob is NON-eager: each plugin's `index.tsx` is its own dynamic chunk, so
- * rendering the app shell does NOT wait on downloading every plugin (and their
- * eager slot components). They register reactively against the plugin registry
- * (a `useSyncExternalStore` source in `App.tsx`), so nav entries and routes
- * appear as each plugin's chunk arrives - the shell paints first.
+ * Lazily import and register the bundled local plugins (see
+ * `local-plugins.ts`) AFTER first paint. They register reactively against the
+ * plugin registry (a `useSyncExternalStore` source in `App.tsx`), so nav
+ * entries and routes appear as each plugin's chunk arrives - the shell paints
+ * first.
  */
 export async function loadLocalPlugins(): Promise<void> {
-  const loaders = {
-    ...import.meta.glob("../../*-frontend/src/index.tsx"),
-    ...import.meta.glob("../../../plugins/*-frontend/src/index.tsx"),
-    // Single-package plugins (`checkstack.type: "plugin"`) keep their frontend
-    // part under `src/frontend`.
-    ...import.meta.glob("../../../plugins/*/src/frontend/index.tsx"),
-  } as Record<string, () => Promise<unknown>>;
-
+  const plugins = localPlugins();
   console.log(
-    `Loading ${Object.keys(loaders).length} local frontend plugins...`,
+    `Loading ${Object.keys(plugins).length} local frontend plugins...`,
   );
 
   await Promise.all(
-    Object.entries(loaders).map(async ([path, load]) => {
+    Object.entries(plugins).map(async ([path, { load, firstParty }]) => {
       try {
         registerFromModule({
           mod: await load(),
           label: `local plugin ${path}`,
-          firstParty: true,
+          firstParty,
         });
       } catch (error) {
         console.error(`Failed to load local plugin from ${path}`, error);
@@ -159,7 +139,7 @@ export async function loadLocalPlugins(): Promise<void> {
  *
  * The enabled list comes from the server-inlined bootstrap when available
  * (`main.tsx` passes `boot.enabledPlugins`), avoiding a `/api/plugins` round
- * trip; when omitted (the dev server / no inlined blob) it is fetched. Runs
+ * trip; when omitted (a Vite dev server, no inlined blob) it is fetched. Runs
  * AFTER the first render — remotes register reactively against the plugin
  * registry (a `useSyncExternalStore` source in `App.tsx`), so their routes and
  * nav entries appear without blocking first paint.
@@ -229,25 +209,6 @@ export async function loadRemotePlugins({
       console.error(`Rejected remote plugin ${plugin.name}:`, error);
     }
   }
-}
-
-/**
- * Backwards-compatible combined loader: register locals, then load remotes.
- *
- * Used by the dev server (`dev-main.tsx`) and tests. Production `main.tsx`
- * calls {@link registerLocalPlugins} and {@link loadRemotePlugins} separately
- * so it can render the shell BETWEEN the two phases.
- */
-export async function loadPlugins(
-  overrideModules?: Record<string, unknown>,
-): Promise<void> {
-  console.log("discovering plugins...");
-  if (overrideModules) {
-    registerLocalPlugins(overrideModules);
-  } else {
-    await loadLocalPlugins();
-  }
-  await loadRemotePlugins();
 }
 
 /**

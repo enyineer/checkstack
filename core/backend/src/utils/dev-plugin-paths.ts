@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { backendEntryFile } from "@checkstack/common";
+import { backendEntryFile, hasBackendPart } from "@checkstack/common";
 
 /**
  * The package root (the directory holding `package.json`, and so the plugin's
@@ -51,4 +51,45 @@ export function resolveDevPluginModule({
   }
   const entry = backendEntryFile({ pkg });
   return entry ? path.join(pluginDir, entry) : pluginDir;
+}
+
+/** The npm package name of the plugin at `packageDir`, or `undefined` without one. */
+export function readPackageName({
+  packageDir,
+  readFile = (file) => fs.readFileSync(file, "utf8"),
+}: {
+  packageDir: string;
+  readFile?: (file: string) => string;
+}): string | undefined {
+  try {
+    const pkg = JSON.parse(readFile(path.join(packageDir, "package.json"))) as {
+      name?: unknown;
+    };
+    return typeof pkg.name === "string" ? pkg.name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether the package under development has a backend module to load. A
+ * directory without a readable `package.json` counts as one: the import then
+ * reports what is wrong with it.
+ */
+export function hasDevBackendPart({
+  pluginDir,
+  readFile = (file) => fs.readFileSync(file, "utf8"),
+}: {
+  pluginDir: string;
+  readFile?: (file: string) => string;
+}): boolean {
+  try {
+    const pkg = JSON.parse(readFile(path.join(pluginDir, "package.json"))) as {
+      checkstack?: { type?: string };
+    };
+    const type = pkg.checkstack?.type;
+    return type === undefined || hasBackendPart({ type });
+  } catch {
+    return true;
+  }
 }

@@ -41,9 +41,6 @@
       "path": "../dashboards-backend-api"
     },
     {
-      "path": "../dev-server"
-    },
-    {
       "path": "../drizzle-helper"
     },
     {

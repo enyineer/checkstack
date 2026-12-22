@@ -23,7 +23,9 @@
 import net from "node:net";
 import path from "node:path";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import { extractErrorMessage } from "@checkstack/common";
+import { ignoreGeneratedDir } from "./dev-internals";
 
 /** Where the embedded Postgres keeps its data, relative to the plugin. */
 export const EMBEDDED_DB_RELATIVE_DIR = path.join(".checkstack", "dev-db");
@@ -105,18 +107,18 @@ export async function selectDevDatabase({
   return { kind: "embedded", reason: "not-configured" };
 }
 
-/** TCP probe: does anything accept connections at the URL's host and port? */
-export function probeTcp({
-  url,
+/** Whether anything accepts TCP connections on `host:port`. */
+export function probePort({
+  host = "localhost",
+  port,
   timeoutMs = 1500,
 }: {
-  url: string;
+  host?: string;
+  port: number;
   timeoutMs?: number;
 }): Promise<boolean> {
-  const endpoint = postgresEndpoint({ url });
-  if (!endpoint) return Promise.resolve(false);
   return new Promise((resolve) => {
-    const socket = net.connect({ host: endpoint.host, port: endpoint.port });
+    const socket = net.connect({ host, port });
     const finish = (reachable: boolean) => {
       socket.destroy();
       resolve(reachable);
@@ -126,6 +128,19 @@ export function probeTcp({
     socket.once("timeout", () => finish(false));
     socket.once("error", () => finish(false));
   });
+}
+
+/** TCP probe: does anything accept connections at the URL's host and port? */
+export function probeTcp({
+  url,
+  timeoutMs,
+}: {
+  url: string;
+  timeoutMs?: number;
+}): Promise<boolean> {
+  const endpoint = postgresEndpoint({ url });
+  if (!endpoint) return Promise.resolve(false);
+  return probePort({ ...endpoint, timeoutMs });
 }
 
 export interface EmbeddedPostgresHandle {
@@ -196,9 +211,36 @@ function freePort(): Promise<number> {
   });
 }
 
+/**
+ * UTC, as in production containers: a `timestamp` column's `defaultNow()` is
+ * the server's local time, so on a laptop it would be hours apart from the
+ * dates the platform writes.
+ */
+export const EMBEDDED_POSTGRES_FLAGS: string[] = [
+  "-c",
+  "listen_addresses=127.0.0.1",
+  "-c",
+  "timezone=UTC",
+  "-c",
+  "log_timezone=UTC",
+];
+
 const EMBEDDED_USER = "checkstack";
 const EMBEDDED_PASSWORD = "checkstack";
 const EMBEDDED_DATABASE = "checkstack";
+
+/** The last lines Postgres wrote, kept to explain a failed start. */
+function createLogTail({ limit = 8 }: { limit?: number } = {}) {
+  let lines: string[] = [];
+  return {
+    push: (message: string) => {
+      lines = [...lines, ...message.split("\n")]
+        .filter((line) => line.trim() !== "")
+        .slice(-limit);
+    },
+    text: () => lines.map((line) => `  ${line}`).join("\n"),
+  };
+}
 
 /**
  * Start (and on the first run initialise) a real Postgres 16 in `dataDir`,
@@ -206,40 +248,46 @@ const EMBEDDED_DATABASE = "checkstack";
  * server binaries, so the platform's multi-connection pool, schemas, advisory
  * locks and migrations behave exactly as on the production database.
  *
+ * What Postgres prints is shown only when it fails to start.
+ *
  * Lazy-imported so a run that uses its own database never loads it.
  */
 export async function startEmbeddedPostgres({
   dataDir,
-  onLog = () => {},
 }: {
   dataDir: string;
-  onLog?: (message: string) => void;
 }): Promise<EmbeddedPostgresHandle> {
   const { default: EmbeddedPostgres } = await import("embedded-postgres");
-  fs.mkdirSync(dataDir, { recursive: true });
-  // The directory holds only generated data: keep it out of version control
-  // without asking the author to edit their .gitignore.
-  const gitignore = path.join(path.dirname(dataDir), ".gitignore");
-  if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, "*\n");
+  fs.mkdirSync(path.dirname(dataDir), { recursive: true });
+  ignoreGeneratedDir({ dir: path.dirname(dataDir) });
 
   const port = await freePort();
-  const server = new EmbeddedPostgres({
-    databaseDir: dataDir,
-    user: EMBEDDED_USER,
-    password: EMBEDDED_PASSWORD,
-    port,
-    persistent: true,
-    // The platform package's postinstall (which links shared libraries) is
-    // blocked by default under Bun for a dependency's dependency.
-    autoRehydrateSymlinks: true,
-    postgresFlags: ["-c", "listen_addresses=127.0.0.1"],
-    onLog: (message) => onLog(String(message)),
-    onError: (message) => onLog(String(message)),
-  });
+  const log = createLogTail();
+  const create = ({ databaseDir }: { databaseDir: string }) =>
+    new EmbeddedPostgres({
+      databaseDir,
+      user: EMBEDDED_USER,
+      password: EMBEDDED_PASSWORD,
+      port,
+      persistent: true,
+      // The platform package's postinstall (which links shared libraries) is
+      // blocked by default under Bun for a dependency's dependency.
+      autoRehydrateSymlinks: true,
+      postgresFlags: EMBEDDED_POSTGRES_FLAGS,
+      onLog: (message) => log.push(String(message)),
+      onError: (message) => log.push(String(message)),
+    });
+  const server = create({ databaseDir: dataDir });
 
   try {
     if (!fs.existsSync(path.join(dataDir, "PG_VERSION"))) {
-      await server.initialise();
+      // Initialise next to the final place and move it there when complete: a
+      // first run stopped half-way must not leave a directory that looks ready.
+      const staging = `${dataDir}.init`;
+      fs.rmSync(staging, { recursive: true, force: true });
+      await create({ databaseDir: staging }).initialise();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+      fs.renameSync(staging, dataDir);
     }
     await server.start();
     try {
@@ -250,7 +298,11 @@ export async function startEmbeddedPostgres({
     }
   } catch (error) {
     throw new Error(
-      `Could not start the embedded Postgres in ${dataDir}: ${extractErrorMessage(error)}`,
+      describeEmbeddedFailure({
+        dataDir,
+        reason: extractErrorMessage(error, "Postgres stopped during startup"),
+        log: log.text(),
+      }),
     );
   }
 
@@ -263,4 +315,44 @@ export async function startEmbeddedPostgres({
     // process exit while Postgres is still shutting down).
     stop: () => (stopping ??= server.stop()),
   };
+}
+
+/** Why the embedded Postgres did not start, with what to do about it. */
+export function describeEmbeddedFailure({
+  dataDir,
+  reason,
+  log,
+}: {
+  dataDir: string;
+  reason: string;
+  log: string;
+}): string {
+  const inUse = /lock file .* already exists|is another postmaster/i.test(log);
+  const hint = inUse
+    ? `Another dev server already uses this directory. Stop it, or start this one with --db-dir <another directory>.`
+    : `Delete ${dataDir} to start with an empty database, or pass --db-url to use your own Postgres.`;
+  return [
+    `Could not start the embedded Postgres in ${dataDir}: ${reason}`,
+    ...(log ? [log] : []),
+    hint,
+  ].join("\n");
+}
+
+/**
+ * End the process. `embedded-postgres` installs an exit hook that prints a
+ * "SYNCHRONOUS TERMINATION NOTICE" on a plain `process.exit()`; its own
+ * `gracefulExit` ends the process the way the hook expects.
+ */
+export async function exitDevProcess({ code }: { code: number }): Promise<void> {
+  try {
+    const require = createRequire(import.meta.resolve("embedded-postgres"));
+    const { gracefulExit } = (await import(require.resolve("exit-hook"))) as {
+      gracefulExit: (signal?: number) => void;
+    };
+    // `gracefulExit(n)` means "signal n"; the exit code is read from here.
+    process.exitCode = code;
+    gracefulExit();
+  } catch {
+    process.exit(code);
+  }
 }

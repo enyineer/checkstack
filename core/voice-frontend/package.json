@@ -18,7 +18,6 @@
     "type": "frontend"
   },
   "scripts": {
-    "dev": "checkstack-dev",
     "build": "vite build --configLoader runner",
     "pack": "checkstack-scripts plugin-pack",
     "typecheck": "tsgo -b",
@@ -45,7 +44,6 @@
     "react-router": "^8.5.1"
   },
   "devDependencies": {
-    "@checkstack/dev-server": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/test-utils-frontend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
