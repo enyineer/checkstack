@@ -100,11 +100,14 @@ bun run create myplugin --kind full --location plugins --yes
 bun run create myplugin --single --location plugins --yes
 
 bun install
+bun run generate   # adds the plugin to the SDK, the docs and the recorded ids
 ```
+
+`bun run generate` also writes the new access rules, routes and extension ids into the records that keep persisted ids stable (`generate:baselines`). It only ever adds; an entry that changed or disappeared is left for you to decide about, and the test names it.
 
 To start from a working example of a kind of plugin (a health-check strategy, a notification channel, a storage adapter, a widget), pass `--family <id>`; see [Start from a plugin family](/checkstack/developer-guide/getting-started/plugin-families/).
 
-Omit the flags to be prompted. Pass `--kind backend|frontend|common|backend-api|node|react` for a single package of one kind (`backend-api` is the contract package other plugins' backends depend on; `--with-backend-api` adds it to a full plugin or a backend), and `--location core` for a platform package. The scaffold passes `lint`, `typecheck`, `test` and `doctor` as generated.
+Omit the flags to be prompted. Pass `--kind backend|frontend|common|backend-api|node|react` for a single package of one kind (`backend-api` is the contract package other plugins' backends depend on; `--with-backend-api` adds it to a full plugin or a backend), and `--location core` for a platform package. The scaffold passes `lint`, `typecheck`, `test`, `doctor` and, after `bun run generate`, `bun run check` as it is; CI proves it for every kind of plugin. A plugin the image ships in a fixed list (notification channels, speech engines, public status-page renderers) is added to that list and its guard test when it is ready to ship.
 
 ### Implement
 

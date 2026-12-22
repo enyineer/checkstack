@@ -73,7 +73,7 @@ notification-acme-backend/
     strategy.test.ts    # bun:test with @checkstack/test-utils-backend
 ```
 
-`status-widget` and `dashboard-widget` write the usual trio, because the widget has a part the browser draws: `-common` (the plugin metadata and the schemas or spec both sides share), `-backend` (the registration) and `-frontend` (the renderer). The backend lists the two siblings in `checkstack.bundle`.
+`status-widget` and `dashboard-widget` write the usual trio, because the widget has a part the browser draws: `-common` (the plugin metadata and the schemas or spec both sides share), `-backend` (the registration) and `-frontend` (the renderer). The status-page frontend also exposes `public-plugin.tsx`, the part a public page on a custom domain loads. The backend lists the two siblings in `checkstack.bundle`.
 
 Every example follows the same rules, which are the rules of the platform's own plugins:
 
