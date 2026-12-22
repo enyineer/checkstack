@@ -311,7 +311,7 @@ export const DeliveryAttemptsSection = () => {
             getRowProps={(attempt) => ({
               className: cn(
                 "transition-colors hover:bg-surface-inset",
-                attempt.status !== "success" && "bg-status-down/5",
+                attempt.status !== "success" && "bg-surface-inset",
               ),
             })}
             renderMobileCard={(attempt) => {

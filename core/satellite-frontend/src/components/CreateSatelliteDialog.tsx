@@ -14,8 +14,10 @@ import {
   Input,
   Label,
   SegmentedControl,
-  useToast,
   DialogCancel,
+  Alert,
+  CodeBlock,
+  CopyableValue,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -27,7 +29,6 @@ import {
   SATELLITE_IMAGE_CHOICES,
   type SatelliteImageVariant,
 } from "../lib/deploy-command";
-import { Copy, AlertTriangle } from "lucide-react";
 
 interface Props {
   open: boolean;
@@ -46,7 +47,6 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
   onCreated,
 }) => {
   const satelliteClient = usePluginClient(SatelliteApi);
-  const toast = useToast();
 
   const [name, setName] = useState("");
   const [region, setRegion] = useState("");
@@ -98,15 +98,6 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     onOpenChange(false);
   };
 
-  const copyToClipboard = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(`${label} copied to clipboard`);
-    } catch {
-      toast.error("Failed to copy to clipboard");
-    }
-  };
-
   // After creation, show credentials + a ready-to-run deploy command.
   if (credentials) {
     const deployCommand = buildSatelliteDeployCommand({
@@ -129,56 +120,19 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
           </DialogHeader>
 
           <div className="grid gap-4">
-            <div className="rounded-md border border-warning/50 bg-warning/10 p-3 flex items-start gap-2">
-              <AlertTriangle className="h-4 w-4 text-warning mt-0.5 shrink-0" />
-              <p className="text-sm text-warning">
-                Copy and save both values now. The token cannot be retrieved
-                after closing this dialog.
-              </p>
+            <Alert variant="warning">
+              Copy and save both values now. The token cannot be retrieved
+              after closing this dialog.
+            </Alert>
+
+            <div className="grid gap-2">
+              <Label>Client ID</Label>
+              <CopyableValue value={credentials.clientId} label="client ID" />
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="client-id">Client ID</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="client-id"
-                  value={credentials.clientId}
-                  readOnly
-                  className="font-mono text-sm"
-                />
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  aria-label="Copy client ID"
-                  onClick={() =>
-                    void copyToClipboard(credentials.clientId, "Client ID")
-                  }
-                >
-                  <Copy className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="token">Token</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="token"
-                  value={credentials.token}
-                  readOnly
-                  className="font-mono text-sm"
-                />
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  aria-label="Copy token"
-                  onClick={() =>
-                    void copyToClipboard(credentials.token, "Token")
-                  }
-                >
-                  <Copy className="h-4 w-4" />
-                </Button>
-              </div>
+              <Label>Token</Label>
+              <CopyableValue value={credentials.token} label="token" />
             </div>
 
             <div className="grid min-w-0 gap-2 mt-2">
@@ -210,29 +164,14 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                   </a>
                 </p>
               </div>
-              <div className="flex items-center justify-between">
-                <Label id="sat-deploy-command-label">Deploy command</Label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Copy deploy command"
-                  onClick={() =>
-                    void copyToClipboard(deployCommand, "Deploy command")
-                  }
-                >
-                  <Copy className="mr-2 h-4 w-4" />
-                  Copy
-                </Button>
-              </div>
-              <pre
-                aria-labelledby="sat-deploy-command-label"
-                className="min-w-0 max-w-full rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto whitespace-pre"
-              >
-                {deployCommand}
-              </pre>
-              <div className="rounded-md border border-warning/50 bg-warning/10 p-3 flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 text-warning mt-0.5 shrink-0" />
-                <p className="text-sm text-warning">
+              <Label id="sat-deploy-command-label">Deploy command</Label>
+              <CodeBlock
+                code={deployCommand}
+                ariaLabel="Deploy command"
+                copyLabel="deploy command"
+                maxHeight="none"
+              />
+              <Alert variant="warning">
                   The two <code>--security-opt</code> flags are required: a
                   satellite runs script-based health checks in a fail-closed
                   sandbox and will refuse to execute them without these
@@ -247,8 +186,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                     Learn more
                   </a>
                   .
-                </p>
-              </div>
+              </Alert>
             </div>
           </div>
 

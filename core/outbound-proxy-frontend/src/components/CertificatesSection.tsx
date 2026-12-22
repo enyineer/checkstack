@@ -338,7 +338,7 @@ export function CertificatesSection({
               </Button>
             </div>
           )}
-        </div>
+        </Panel>
 
         <p className="text-sm text-muted-foreground">
           Applies to connections made through the platform and takes effect on

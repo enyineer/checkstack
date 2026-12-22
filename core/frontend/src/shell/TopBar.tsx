@@ -12,7 +12,13 @@ import {
   useText,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
-import { AppMark, cn, focusRing } from "@checkstack/ui";
+import {
+  AppMark,
+  cn,
+  focusRing,
+  Button,
+  IconButton,
+} from "@checkstack/ui";
 import { FreshnessMarker } from "./FreshnessMarker";
 import { TimeRangeControl } from "./TimeRangeControl";
 import {
@@ -50,8 +56,9 @@ function PanelToggle({
     panel.metadata?.label === undefined ? undefined : t(panel.metadata.label);
   if (id === undefined || !allowed || panel.metadata?.hideToggle) return null;
   return (
-    <button
-      type="button"
+    <Button
+      variant="secondary"
+      size="sm"
       aria-pressed={open}
       onClick={() => toggle(id)}
       title={
@@ -60,15 +67,11 @@ function PanelToggle({
           : label
       }
       aria-label={label}
-      className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-sm text-foreground hover:bg-muted",
-        open && "border-link text-link",
-        focusRing,
-      )}
+      className={cn(open && "border-link text-link")}
     >
       <Sparkles className="h-3.5 w-3.5" aria-hidden />
       <span className="hidden lg:inline">{label}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -123,17 +126,12 @@ export function TopBar({
       data-shell-topbar=""
       className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-3 max-lg:sticky max-lg:top-[env(safe-area-inset-top)] md:px-4"
     >
-      <button
-        type="button"
+      <IconButton
         onClick={onOpenMobileNav}
-        aria-label="Open navigation"
-        className={cn(
-          "inline-flex items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden",
-          focusRing,
-        )}
-      >
-        <Menu className="h-5 w-5" />
-      </button>
+        label="Open navigation"
+        className="md:hidden"
+        icon={<Menu />}
+      />
       {/* The home mark yields on the narrowest phones (the drawer links home):
           the bar must fit 320px with every picker present. */}
       <Link

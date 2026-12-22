@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, Tag } from "lucide-react";
+import { Tag } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import {
@@ -7,9 +7,9 @@ import {
   Popover,
   PopoverAnchor,
   PopoverContent,
-  cn,
   comboboxAnchorProps,
   isAnchorInteraction,
+  ListboxOption,
 } from "@checkstack/ui";
 
 export interface PackageVersionComboboxProps {
@@ -122,40 +122,32 @@ export const PackageVersionCombobox: React.FC<PackageVersionComboboxProps> = ({
             if (isAnchorInteraction(e.target)) e.preventDefault();
           }}
         >
-          <div className="max-h-80 overflow-y-auto py-1">
+          <div role="listbox" aria-label="Versions" className="max-h-80 overflow-y-auto py-1">
             {versions.map((version) => {
               const tags = tagsFor(version);
               const selected = version === value;
               return (
-                <button
+                <ListboxOption
                   key={version}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handlePick(version)}
-                  className={cn(
-                    "flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-accent hover:text-accent-foreground",
-                    selected && "bg-accent/50",
-                  )}
+                  selected={selected}
+                  onSelect={() => handlePick(version)}
+                  className="rounded-none px-3"
                 >
-                  <Check
-                    className={cn(
-                      "h-3 w-3 shrink-0",
-                      selected ? "opacity-100" : "opacity-0",
-                    )}
-                  />
-                  <code className="flex-1 truncate font-mono text-xs">
-                    {version}
-                  </code>
-                  {tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="flex shrink-0 items-center gap-0.5 rounded bg-surface-inset px-1 text-[10px] text-muted-foreground"
-                    >
-                      <Tag className="h-2.5 w-2.5" />
-                      {tag}
-                    </span>
-                  ))}
-                </button>
+                  <span className="flex items-center gap-2">
+                    <code className="flex-1 truncate font-mono text-xs">
+                      {version}
+                    </code>
+                    {tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="flex shrink-0 items-center gap-0.5 rounded bg-surface-inset px-1 text-[10px] text-muted-foreground"
+                      >
+                        <Tag className="h-2.5 w-2.5" />
+                        {tag}
+                      </span>
+                    ))}
+                  </span>
+                </ListboxOption>
               );
             })}
           </div>

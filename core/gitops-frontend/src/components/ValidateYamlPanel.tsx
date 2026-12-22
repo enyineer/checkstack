@@ -9,6 +9,8 @@ import {
   Badge,
   Button,
   Textarea,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import type { ManifestIssue, ManifestValidationResult } from "@checkstack/gitops-common";
 
@@ -74,17 +76,17 @@ export function ValidationResultView({ result }: ValidationResultViewProps) {
       </Alert>
 
       {result.issues.length > 0 && (
-        <ul className="divide-y divide-border rounded-md border border-border bg-card px-3">
+        <Panel as="ul" padding="none" className="divide-y divide-border px-3">
           {result.issues.map((issue, index) => (
             <IssueRow key={`${issue.code}-${index}`} issue={issue} />
           ))}
-        </ul>
+        </Panel>
       )}
 
       {result.documents.map((document) => (
-        <section
+        <Panel
+          as="section"
           key={document.index}
-          className="rounded-md border border-border bg-card p-3"
           aria-label={`Document ${document.index + 1}`}
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -138,12 +140,12 @@ export function ValidationResultView({ result }: ValidationResultViewProps) {
               ))}
             </ul>
           )}
-        </section>
+        </Panel>
       ))}
 
       {result.applyOrder.length > 0 && (
         <div className="text-sm">
-          <h4 className="mb-1 font-medium text-foreground">Apply order</h4>
+          <Subheading level={4} className="mb-1">Apply order</Subheading>
           <ol className="list-decimal space-y-0.5 pl-5 text-muted-foreground">
             {result.applyOrder.map((entry) => (
               <li key={`${entry.kind}/${entry.name}`}>

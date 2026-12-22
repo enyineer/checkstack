@@ -22,6 +22,7 @@ import {
   type PluginIcon,
   formatDate,
   useDisclosure,
+  Panel,
 } from "@checkstack/ui";
 import type { MyChannelIdentity } from "@checkstack/notification-common";
 import { simpleTestEnvelope } from "@checkstack/common";
@@ -345,11 +346,11 @@ export function UserChannelCard({
         <div id={disclosure.panelProps.id} className="border-t p-4 bg-surface-inset space-y-4">
           {/* User instructions block */}
           {channel.userInstructions && (
-            <div className="p-4 bg-surface rounded-lg border border-border/50">
+            <Panel padding="lg">
               <MarkdownBlock size="sm">
                 {channel.userInstructions}
               </MarkdownBlock>
-            </div>
+            </Panel>
           )}
 
           <DynamicForm

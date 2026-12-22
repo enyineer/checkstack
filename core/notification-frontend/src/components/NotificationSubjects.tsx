@@ -115,7 +115,7 @@ function SubjectChip({
     "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md",
     "border border-border bg-card text-foreground",
     "text-xs font-medium max-w-[14rem] truncate",
-    isLowPower ? "" : "transition-colors hover:bg-accent",
+    isLowPower ? "" : "transition-colors hover:bg-hover",
     fullWidth ? "w-full" : "",
   ]
     .filter(Boolean)

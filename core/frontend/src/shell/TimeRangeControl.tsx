@@ -10,8 +10,9 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  cn,
-  focusRing,
+  Button,
+  ListboxOption,
+  SegmentedControl,
 } from "@checkstack/ui";
 
 /**
@@ -32,13 +33,11 @@ export function TimeRangeControl(): React.ReactElement {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           aria-label={`Time range: ${describeTimeRange({ range: scope.timeRange })}`}
-          className={cn(
-            "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-sm text-foreground hover:bg-muted",
-            focusRing,
-          )}
+          className="min-w-0"
         >
           <Clock
             className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
@@ -51,61 +50,40 @@ export function TimeRangeControl(): React.ReactElement {
             className="hidden h-3.5 w-3.5 text-muted-foreground sm:block"
             aria-hidden
           />
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-2">
         <div className="px-2 pb-1 pt-1 text-xs font-medium text-muted-foreground">
           Time range
         </div>
-        <ul className="space-y-0.5" role="listbox" aria-label="Time range">
-          {TIME_RANGE_PRESETS.map((candidate) => {
-            const selected = candidate === preset;
-            return (
-              <li key={candidate.short}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  onClick={() => {
-                    scope.setTimeRange({ range: candidate.range });
-                    setOpen(false);
-                  }}
-                  className={cn(
-                    "w-full rounded px-2 py-1.5 text-left text-sm hover:bg-muted",
-                    selected && "bg-inset font-bold text-link",
-                    focusRing,
-                  )}
-                >
-                  {candidate.label}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-0.5" role="listbox" aria-label="Time range">
+          {TIME_RANGE_PRESETS.map((candidate) => (
+            <ListboxOption
+              key={candidate.short}
+              selected={candidate === preset}
+              onSelect={() => {
+                scope.setTimeRange({ range: candidate.range });
+                setOpen(false);
+              }}
+            >
+              {candidate.label}
+            </ListboxOption>
+          ))}
+        </div>
         <div className="mt-2 border-t border-border px-2 pt-2">
           <div className="pb-1 text-xs font-medium text-muted-foreground">
             Auto-refresh
           </div>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Auto-refresh">
-            {REFRESH_INTERVALS.map((interval) => {
-              const selected = interval.seconds === scope.refreshSeconds;
-              return (
-                <button
-                  key={interval.seconds}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => scope.setRefresh({ seconds: interval.seconds })}
-                  className={cn(
-                    "rounded border border-border bg-surface px-2 py-0.5 text-xs numeric hover:bg-muted",
-                    selected && "border-link text-link font-bold",
-                    focusRing,
-                  )}
-                >
-                  {interval.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel="Auto-refresh"
+            size="sm"
+            value={String(scope.refreshSeconds)}
+            onValueChange={(value) => scope.setRefresh({ seconds: Number(value) })}
+            options={REFRESH_INTERVALS.map((interval) => ({
+              value: String(interval.seconds),
+              label: interval.label,
+            }))}
+          />
         </div>
       </PopoverContent>
     </Popover>

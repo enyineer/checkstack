@@ -18,10 +18,9 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  cn,
-  focusRing,
   useIsMobile,
   useMediaQuery,
+  IconButton,
 } from "@checkstack/ui";
 import {
   PANEL_PARAM,
@@ -247,35 +246,15 @@ function BottomDock({
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
         <h2 className="truncate text-sm font-bold text-foreground">{label}</h2>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
+          <IconButton
             onClick={() => onCollapsedChange(!collapsed)}
             aria-expanded={!collapsed}
             aria-controls={bodyId}
-            aria-label={`${collapsed ? "Expand" : "Collapse"} ${name}`}
+            label={`${collapsed ? "Expand" : "Collapse"} ${name}`}
             data-testid="right-panel-dock-toggle"
-            className={cn(
-              "flex size-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground",
-              focusRing,
-            )}
-          >
-            {collapsed ? (
-              <ChevronUp className="size-4" aria-hidden />
-            ) : (
-              <ChevronDown className="size-4" aria-hidden />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={close}
-            aria-label={`Close ${name}`}
-            className={cn(
-              "flex size-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground",
-              focusRing,
-            )}
-          >
-            <X className="size-4" aria-hidden />
-          </button>
+            icon={collapsed ? <ChevronUp /> : <ChevronDown />}
+          />
+          <IconButton onClick={close} label={`Close ${name}`} icon={<X />} />
         </div>
       </div>
       <div id={bodyId} className="min-h-0 flex-1 overflow-y-auto">
@@ -362,17 +341,12 @@ function OpenPanel({
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
         <h2 className="text-sm font-bold text-foreground">{label}</h2>
-        <button
-          type="button"
+        <IconButton
+          size="sm"
           onClick={close}
-          aria-label={`Close ${label ?? "panel"}`}
-          className={cn(
-            "rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground",
-            focusRing,
-          )}
-        >
-          <X className="h-4 w-4" aria-hidden />
-        </button>
+          label={`Close ${label ?? "panel"}`}
+          icon={<X />}
+        />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
     </aside>

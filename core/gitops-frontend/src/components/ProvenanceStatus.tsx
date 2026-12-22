@@ -26,6 +26,9 @@ import {
   StatusBadge,
   useConfirm,
   usePerformance,
+  FormError,
+  Panel,
+  Spinner,
 } from "@checkstack/ui";
 import { useEffect, useState } from "react";
 import {
@@ -239,9 +242,10 @@ export const ProvenanceStatus = () => {
     <div className="space-y-2">
       {list.map((entry) => {
         return (
-        <div
+        <Panel
           key={entry.id}
-          className="flex items-center justify-between gap-3 p-3 rounded-lg border border-border bg-surface-inset hover:bg-hover transition-colors"
+          tone="inset"
+          className="flex items-center justify-between gap-3 hover:bg-hover transition-colors"
         >
           <div className="flex items-center gap-3 min-w-0">
             {statusIcon(entry.status)}
@@ -256,9 +260,9 @@ export const ProvenanceStatus = () => {
                 {entry.repository}/{entry.filePath}
               </div>
               {entry.errorMessage && (
-                <div className="text-xs text-status-down-text mt-0.5 truncate">
+                <FormError className="mt-0.5 truncate text-xs">
                   {entry.errorMessage}
-                </div>
+                </FormError>
               )}
               {entry.warnings.length > 0 && (
                 <div className="mt-1 space-y-0.5">
@@ -304,7 +308,7 @@ export const ProvenanceStatus = () => {
               </>
             )}
           </div>
-        </div>
+        </Panel>
         );
       })}
     </div>
@@ -439,7 +443,7 @@ export const ProvenanceStatus = () => {
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <div className="text-center py-8 text-muted-foreground">Loading...</div>
+              <div className="flex justify-center py-8"><Spinner label="Loading..." /></div>
             ) : synced.length === 0 ? (
               <EmptyState
                 title="Nothing synced from Git yet"

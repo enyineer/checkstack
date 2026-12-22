@@ -260,10 +260,10 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
                           </span>{" "}
                           {capability.description}
                         </span>
-                      </Panel>
+                      </li>
                     ))}
                   </ul>
-                </li>
+                </Panel>
               ))}
             </ul>
           )}

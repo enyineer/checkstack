@@ -3,7 +3,6 @@ import { Link } from "react-router";
 import { Bell, Check, Trash, ChevronDown, ChevronUp } from "lucide-react";
 import {
   PageLayout,
-  Badge,
   Button,
   Card,
   cn,
@@ -22,6 +21,7 @@ import {
   QueryBoundary,
   RowActionMenu,
   useIsMobile,
+  Subheading,
 } from "@checkstack/ui";
 import { readyData, usePluginClient, useQueryClient } from "@checkstack/frontend-api";
 import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
@@ -340,37 +340,32 @@ export const NotificationsPage = () => {
                             {formatRelativeTime(notification.createdAt)}
                           </span>
                           {collapsed && (
-                            <button
-                              type="button"
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="h-5 gap-0.5 px-1.5 text-[10px]"
                               onClick={() => toggleExpanded(group.key)}
                               aria-expanded={isExpanded}
                               aria-controls={`thread-history-${group.key}`}
                               aria-label="Update history"
                             >
-                              <Badge
-                                variant="secondary"
-                                className="text-[10px] cursor-pointer hover:bg-accent"
-                              >
-                                +{countLabel({ count: group.count - 1, singular: "update" })}
-                                {isExpanded ? (
-                                  <ChevronUp className="ml-0.5 h-3 w-3" />
-                                ) : (
-                                  <ChevronDown className="ml-0.5 h-3 w-3" />
-                                )}
-                              </Badge>
-                            </button>
+                              +{countLabel({ count: group.count - 1, singular: "update" })}
+                              {isExpanded ? (
+                                <ChevronUp className="h-3 w-3" />
+                              ) : (
+                                <ChevronDown className="h-3 w-3" />
+                              )}
+                            </Button>
                           )}
                         </div>
-                        <h3
+                        <Subheading
                           className={cn(
-                            "text-sm font-semibold leading-snug",
-                            group.unreadCount === 0
-                              ? "text-muted-foreground"
-                              : "text-foreground",
+                            "leading-snug",
+                            group.unreadCount === 0 && "text-muted-foreground",
                           )}
                         >
                           {notification.title}
-                        </h3>
+                        </Subheading>
                         <Markdown
                           size="sm"
                           className="text-muted-foreground mt-1"

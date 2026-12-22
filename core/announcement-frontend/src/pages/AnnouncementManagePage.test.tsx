@@ -84,4 +84,30 @@ describe("Settings > Announcements", () => {
     errors.mockRestore();
     expect(hookOrder).toEqual([]);
   });
+
+  it("shows the created time through the shared formatter (a <time> element carrying the ISO instant)", async () => {
+    // Regression: the page formatted createdAt with date-fns in the browser's
+    // zone, ignoring the user's configured time zone. DateTimeText renders a
+    // <time datetime> whose tooltip comes from the shared formatters.
+    const view = await renderPlugin({
+      ui: <AnnouncementManagePage />,
+      overrides: [
+        provideApi(authApiRef, {
+          ...defaultAuthApi,
+          useSession: () => ({ isPending: false }),
+        }),
+      ],
+      apis: [
+        mockApi(AnnouncementApi, {
+          listAllAnnouncements: async () => ({ announcements: [announcement] }),
+          reorderAnnouncements: async () => ({ success: true }),
+        }),
+      ],
+    });
+    await view.findAllByText("Planned upgrade");
+    const stamps = [...view.container.querySelectorAll("time")];
+    expect(stamps.length).toBeGreaterThan(0);
+    expect(stamps[0]?.getAttribute("datetime")).toBe("2026-06-01T00:00:00.000Z");
+    expect(stamps[0]?.getAttribute("title")).toBeTruthy();
+  });
 });

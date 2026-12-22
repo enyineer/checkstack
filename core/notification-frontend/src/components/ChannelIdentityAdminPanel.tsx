@@ -19,6 +19,9 @@ import {
   useInitOnceForKey,
   useToast,
   toastSuccess,
+  FormError,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -122,7 +125,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
   return (
     <Card className="space-y-5 bg-card p-4">
       <div>
-        <h4 className="font-semibold">How people connect to {channel}</h4>
+        <Subheading level={4}>How people connect to {channel}</Subheading>
         <p className="text-sm text-muted-foreground">
           Nothing is sent to anyone's {channel} inbox until they connected.
         </p>
@@ -240,7 +243,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
               {channel} inbox.
             </p>
           )}
-          {draftError && <p className="text-sm text-destructive">{draftError}</p>}
+          <FormError>{draftError}</FormError>
           <Button type="submit" size="sm" disabled={save.isPending}>
             Save matching
           </Button>
@@ -251,14 +254,19 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
         <div className="space-y-2">
           <Label>Coverage</Label>
           <p className="text-sm">{coverageText({ coverage: admin.coverage })}</p>
-          {lastSync && (
-            <p className={`text-xs ${lastSync.ok ? "text-muted-foreground" : "text-destructive"}`}>
-              Last sync {formatDate(lastSync.at)}
-              {lastSync.ok ? "" : ` failed: ${lastSync.error ?? "unknown error"}`}
-            </p>
-          )}
+          {lastSync &&
+            (lastSync.ok ? (
+              <p className="text-xs text-muted-foreground">
+                Last sync {formatDate(lastSync.at)}
+              </p>
+            ) : (
+              <FormError className="text-xs">
+                Last sync {formatDate(lastSync.at)} failed:{" "}
+                {lastSync.error ?? "unknown error"}
+              </FormError>
+            ))}
           {admin.coverage.conflicts.length > 0 && (
-            <div className="space-y-1 rounded-lg border bg-surface-inset p-3 text-sm">
+            <Panel tone="inset" className="space-y-1 text-sm">
               <p className="font-medium">No suggestion because several people match one address:</p>
               <ul className="list-disc pl-5">
                 {admin.coverage.conflicts.map((conflict) => (
@@ -268,7 +276,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
                   </li>
                 ))}
               </ul>
-            </div>
+            </Panel>
           )}
           <div className="flex flex-wrap gap-2">
             <Button

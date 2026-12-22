@@ -43,6 +43,7 @@ import {
   focusRing,
   usePerformance,
   useDisclosure,
+  Button,
 } from "@checkstack/ui";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { IaNodeIcon } from "../shell/IaNodeIcon";
@@ -232,13 +233,12 @@ function NavGroup({
           <NodeBadge node={root.id} mode="docked" />
         </NavLink>
         {hasChildren && (
-          <button
+          <Button
             {...triggerProps}
+            variant="ghost"
+            size="inline"
             aria-label={`${open ? "Collapse" : "Expand"} ${root.label}`}
-            className={cn(
-              "ml-0.5 flex h-[34px] w-7 items-center justify-center rounded text-muted-foreground hover:bg-hover",
-              focusRing,
-            )}
+            className="ml-0.5 flex h-[34px] w-7 items-center justify-center rounded text-muted-foreground hover:bg-hover"
           >
             <ChevronDown
               className={cn(
@@ -248,7 +248,7 @@ function NavGroup({
               )}
               aria-hidden="true"
             />
-          </button>
+          </Button>
         )}
       </div>
       {hasChildren && (
@@ -347,8 +347,9 @@ export function DockedNavList({
       onClickCapture={markSidebarClick}
     >
       {mobile && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="inline"
           onClick={() => {
             onNavigate?.();
             openSearchPalette();
@@ -357,7 +358,7 @@ export function DockedNavList({
         >
           <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Search...</span>
-        </button>
+        </Button>
       )}
 
       <ExtensionSlot
@@ -567,8 +568,9 @@ export function Sidebar({
             <div className="min-h-5 flex-1" />
             <div className={cn("flex flex-col gap-0.5", rail && "items-center")}>
               <SettingsEntry compact={rail} />
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="inline"
                 onClick={() => onModeChange(rail ? "docked" : "rail")}
                 title={`${toggleLabel} ([)`}
                 aria-label={toggleLabel}
@@ -585,7 +587,7 @@ export function Sidebar({
                 <span className={rail ? "text-[11px] leading-[14px]" : undefined}>
                   {rail ? "Expand" : "Collapse"}
                 </span>
-              </button>
+              </Button>
             </div>
           </>
         )}

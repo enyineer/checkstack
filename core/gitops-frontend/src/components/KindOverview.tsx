@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { MarkdownBlock } from "@checkstack/ui";
+import { MarkdownBlock, Subheading } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import {
   GITOPS_OVERVIEW_SECTIONS,
@@ -20,7 +20,7 @@ export function KindOverview() {
       </nav>
       {GITOPS_OVERVIEW_SECTIONS.map((section) => (
         <section key={section.id} id={`gitops-${section.id}`} className="space-y-3">
-          <h3 className="text-base font-semibold text-foreground">{section.title}</h3>
+          <Subheading>{section.title}</Subheading>
           <MarkdownBlock>{section.body}</MarkdownBlock>
           {section.sample && (
             <YamlBlock value={section.sample.code} label={`${section.title} sample`} />

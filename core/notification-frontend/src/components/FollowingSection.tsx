@@ -1,6 +1,12 @@
 import { useMemo } from "react";
 import { Link } from "react-router";
-import { Badge, LoadingSpinner, QueryBoundary, SettingsSection } from "@checkstack/ui";
+import {
+  Badge,
+  LoadingSpinner,
+  QueryBoundary,
+  SettingsSection,
+  Subheading,
+} from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   FOLLOW_EVERYTHING,
@@ -83,7 +89,7 @@ export const FollowingSection = () => {
               {groups.map(({ heading, follows: list }) => (
                 <div key={heading}>
                   {groups.length > 1 && (
-                    <h3 className="mb-2 text-xs font-medium text-muted-foreground">{heading}</h3>
+                    <Subheading tone="label" className="mb-2">{heading}</Subheading>
                   )}
                   <ul className="divide-y divide-border rounded-md border border-border bg-card">
                     {list.map((follow) => (

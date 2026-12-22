@@ -1,7 +1,6 @@
 import React, { useEffect } from "react";
 import {
   Label,
-  LoadingSpinner,
   Select,
   SelectContent,
   SelectItem,

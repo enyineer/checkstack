@@ -22,6 +22,7 @@ import {
   Toggle,
   useSeedFormOnOpen,
   DialogCancel,
+  Panel,
 } from "@checkstack/ui";
 import {
   extractErrorMessage,
@@ -168,7 +169,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
                 satellite reported offline stops being sent health checks, and
                 notifies everyone who follows it.
               </p>
-              <div className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3">
+              <Panel className="flex items-center justify-between gap-3">
                 <span className="text-sm">
                   Use the platform default ({formatDuration({ ms: OFFLINE_THRESHOLD_MS })})
                 </span>
@@ -182,7 +183,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
                   }}
                   aria-label="Use the platform default"
                 />
-              </div>
+              </Panel>
               {!useDefaultThreshold && (
                 <DurationInput
                   id="edit-sat-threshold"
@@ -212,19 +213,19 @@ export const EditSatelliteDialog: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="grid gap-2 rounded-lg border bg-card p-3">
+            <Panel className="grid gap-2">
               <p className="text-sm font-medium">Capabilities</p>
               <p className="text-xs text-muted-foreground">
                 Advertised by the satellite agent on connect. Read-only: enable
                 them in the agent&apos;s environment configuration.
               </p>
               <CapabilityExplainer capabilities={satellite.capabilities} />
-            </div>
+            </Panel>
 
             {unreadyStrategies({
               strategyReadiness: satellite.strategyReadiness,
             }).length > 0 && (
-              <div className="grid gap-2 rounded-lg border bg-card p-3">
+              <Panel className="grid gap-2">
                 <p className="text-sm font-medium">Check types this satellite cannot run</p>
                 <p className="text-xs text-muted-foreground">
                   Reported by the satellite agent. Checks of these types cannot
@@ -233,7 +234,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
                 <StrategyReadinessList
                   strategyReadiness={satellite.strategyReadiness}
                 />
-              </div>
+              </Panel>
             )}
 
             <FormError>{saveError}</FormError>

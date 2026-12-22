@@ -14,7 +14,6 @@ import {
   PageLayout,
   QueryErrorState,
   applySchemaDefaults,
-  cn,
   mergeSectionValue,
   resolveSchemaAnchor,
   schemaSectionSummary,
@@ -22,6 +21,8 @@ import {
   useEditorSections,
   useSaveShortcut,
   useUnsavedChangesGuard,
+  OptionCard,
+  OptionCardGroup,
 } from "@checkstack/ui";
 import { ProviderTypeIcon } from "../components/ProviderTypeIcon";
 import {
@@ -256,39 +257,24 @@ const ProviderEditorForm: React.FC<{
           }
           summary={activeType?.label ?? "Not chosen yet"}
         >
-          <div
-            id={PROVIDER_TYPE_ANCHOR}
-            role="radiogroup"
-            aria-label="Provider type"
-            className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
-          >
-            {types.map((type) => {
-              const selected = type.id === typeId;
-              const locked = mode === "edit" && !selected;
-              return (
-                <button
+          <div id={PROVIDER_TYPE_ANCHOR}>
+            <OptionCardGroup
+              ariaLabel="Provider type"
+              columns={3}
+              value={typeId}
+              onValueChange={pickType}
+            >
+              {types.map((type) => (
+                <OptionCard
                   key={type.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  disabled={locked}
-                  onClick={() => pickType(type.id)}
-                  className={cn(
-                    "flex items-start gap-3 rounded-md border bg-card p-3 text-left text-sm",
-                    selected ? "border-primary" : "border-border hover:bg-hover",
-                    locked && "cursor-not-allowed opacity-50 hover:bg-card",
-                  )}
-                >
-                  <ProviderTypeIcon icon={type.icon} className="mt-0.5" />
-                  <span className="min-w-0">
-                    <span className="block font-medium">{type.label}</span>
-                    {type.description && (
-                      <span className="mt-0.5 block text-xs text-muted-foreground">{type.description}</span>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
+                  value={type.id}
+                  title={type.label}
+                  description={type.description || undefined}
+                  icon={<ProviderTypeIcon icon={type.icon} className="mt-0.5" />}
+                  disabled={mode === "edit" && type.id !== typeId}
+                />
+              ))}
+            </OptionCardGroup>
           </div>
           {types.length === 0 && (
             <p className="text-sm text-muted-foreground">No provider types are installed on this instance.</p>

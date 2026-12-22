@@ -4,6 +4,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  IconButton,
 } from "@checkstack/ui";
 import type { Provenance } from "@checkstack/gitops-common";
 
@@ -26,16 +27,12 @@ export const GitOpsSourceBadge: React.FC<GitOpsSourceBadgeProps> = ({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label="View GitOps source"
-          title="View GitOps source"
-          className="shrink-0 inline-flex items-center justify-center rounded hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 p-0.5"
-        >
-          <GitBranch
-            className={iconClassName ?? "w-4 h-4 text-primary"}
-          />
-        </button>
+        <IconButton
+          size="xs"
+          label="View GitOps source"
+          className="shrink-0"
+          icon={<GitBranch className={iconClassName ?? "w-4 h-4 text-primary"} />}
+        />
       </PopoverTrigger>
       <PopoverContent className="w-80 p-3 space-y-2 text-sm">
         <div className="flex items-center gap-2 font-medium text-foreground">

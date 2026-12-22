@@ -14,6 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
   SettingsPageLayout,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import {
   readyData,
@@ -167,9 +169,9 @@ export function KindRegistryPage() {
             )}
             {groups.map((group) => (
               <div key={group.title}>
-                <h3 className="px-2 pb-1 text-xs font-medium text-muted-foreground">
+                <Subheading tone="label" className="px-2 pb-1">
                   {group.title}
-                </h3>
+                </Subheading>
                 <ul className="space-y-0.5">
                   {group.kinds.map((kind) => {
                     const active = selection.view === "kind" && selection.kind === kind.kind;
@@ -190,7 +192,7 @@ export function KindRegistryPage() {
             ))}
           </nav>
 
-          <div className="min-w-0 rounded-md border border-border bg-card p-5">
+          <Panel padding="lg" className="min-w-0">
             {selection.view === "overview" && <KindOverview />}
             {selection.view === "validate" && (
               <ValidateYamlPanel
@@ -212,7 +214,7 @@ export function KindRegistryPage() {
                 hrefForKind={(name) => hrefFor({ view: "kind", kind: name, tab: "about" })}
               />
             )}
-          </div>
+          </Panel>
         </div>
         </div>
       )}

@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { DynamicForm, Input, Label, MarkdownBlock } from "@checkstack/ui";
+import {
+  DynamicForm,
+  Input,
+  Label,
+  MarkdownBlock,
+  ListboxOption,
+  Panel,
+} from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi, type TeamChannelStrategy } from "@checkstack/notification-common";
 import { mergePickedAddress } from "./teamChannels.logic";
@@ -44,9 +51,9 @@ export function TeamDestinationFields({
   return (
     <div className="space-y-5">
       {strategy.instructions && (
-        <div className="rounded-md border border-border bg-surface p-3">
+        <Panel>
           <MarkdownBlock size="sm">{strategy.instructions}</MarkdownBlock>
-        </div>
+        </Panel>
       )}
 
       <div className="max-w-md space-y-2">
@@ -74,25 +81,25 @@ export function TeamDestinationFields({
             placeholder="Search destinations"
             aria-label="Search destinations"
           />
-          <ul className="max-h-40 overflow-y-auto rounded-md border border-border bg-card">
+          <div
+            role="listbox"
+            aria-label="Matching destinations"
+            className="max-h-40 overflow-y-auto rounded-md border border-border bg-card"
+          >
             {(searchOptions ?? []).map((option) => (
-              <li key={option.label}>
-                <button
-                  type="button"
-                  className="w-full px-3 py-1.5 text-left text-sm hover:bg-hover"
-                  onClick={() => {
-                    onAddressChange(mergePickedAddress({ current: address, picked: option.address }));
-                    if (mode === "create" && name.trim() === "") onNameChange(option.label);
-                  }}
-                >
-                  {option.label}
-                  {option.description && (
-                    <span className="ml-2 text-xs text-muted-foreground">{option.description}</span>
-                  )}
-                </button>
-              </li>
+              <ListboxOption
+                key={option.label}
+                description={option.description}
+                className="rounded-none px-3"
+                onSelect={() => {
+                  onAddressChange(mergePickedAddress({ current: address, picked: option.address }));
+                  if (mode === "create" && name.trim() === "") onNameChange(option.label);
+                }}
+              >
+                {option.label}
+              </ListboxOption>
             ))}
-          </ul>
+          </div>
         </div>
       )}
 

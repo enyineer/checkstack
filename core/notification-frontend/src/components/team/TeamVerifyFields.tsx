@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { Send } from "lucide-react";
-import { Button, Input, Label } from "@checkstack/ui";
+import {
+  Button,
+  Input,
+  Label,
+  FormError,
+} from "@checkstack/ui";
 import {
   resendLabel,
   resendRemainingSeconds,
@@ -77,11 +82,12 @@ export function TeamVerifyFields({
           delivery. Until then it receives nothing.
         </p>
       )}
-      {challenge?.note && (
-        <p className={challenge.ok ? "text-sm text-muted-foreground" : "text-sm text-status-down-text"}>
-          {challenge.note}
-        </p>
-      )}
+      {challenge?.note &&
+        (challenge.ok ? (
+          <p className="text-sm text-muted-foreground">{challenge.note}</p>
+        ) : (
+          <FormError>{challenge.note}</FormError>
+        ))}
       {challenge?.challengeId && (
         <form
           className="space-y-2"
@@ -107,7 +113,7 @@ export function TeamVerifyFields({
           </div>
         </form>
       )}
-      {codeError && <p className="text-xs text-status-down-text">{codeError}</p>}
+      <FormError className="text-xs">{codeError}</FormError>
       <Button
         type="button"
         size="sm"

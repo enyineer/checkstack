@@ -12,6 +12,7 @@ import {
   PopoverContent,
   comboboxAnchorProps,
   isAnchorInteraction,
+  ListboxOption,
 } from "@checkstack/ui";
 import { useDebouncedValue } from "@checkstack/ui";
 
@@ -134,24 +135,23 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
           if (isAnchorInteraction(e.target)) e.preventDefault();
         }}
       >
-        <div className="max-h-80 overflow-y-auto py-1">
+        <div role="listbox" aria-label="Matching packages" className="max-h-80 overflow-y-auto py-1">
           {notice ? (
             <p className="px-3 py-4 text-center text-xs text-muted-foreground italic">
               {notice}
             </p>
           ) : (
             items.map((item) => (
-              <button
+              <ListboxOption
                 key={item.name}
-                type="button"
-                // Use mousedown so the pick lands before the input's blur/focus
-                // shuffle, and prevent default so the input keeps focus.
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => handlePick(item)}
-                className="flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left hover:bg-accent hover:text-accent-foreground"
+                // Selecting on mouse down lands the pick before the input's
+                // blur/focus shuffle, and keeps focus in the input.
+                onSelect={() => handlePick(item)}
+                icon={<Search />}
+                description={item.description}
+                className="rounded-none px-3"
               >
                 <span className="flex w-full items-center gap-2">
-                  <Search className="h-3 w-3 shrink-0 text-muted-foreground" />
                   <code className="flex-1 truncate font-mono text-xs">
                     {item.name}
                   </code>
@@ -161,12 +161,7 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
                     </span>
                   )}
                 </span>
-                {item.description && (
-                  <span className="line-clamp-1 pl-5 text-[10px] text-muted-foreground">
-                    {item.description}
-                  </span>
-                )}
-              </button>
+              </ListboxOption>
             ))
           )}
         </div>

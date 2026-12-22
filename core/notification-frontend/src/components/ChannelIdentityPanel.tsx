@@ -13,6 +13,8 @@ import {
   formatDate,
   useToast,
   toastSuccess,
+  FormError,
+  Panel,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -134,7 +136,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
       )}
 
       {view === "suggested" && identity.suggestion && !pending && (
-        <div className="space-y-2 rounded-lg border bg-surface p-3">
+        <Panel className="space-y-2">
           <p className="text-sm">
             We found you in {channel} as{" "}
             <span className="font-mono">{identity.suggestion.address}</span>
@@ -168,7 +170,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
               Later
             </Button>
           </div>
-        </div>
+        </Panel>
       )}
 
       {pending && (
@@ -254,11 +256,12 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
         </div>
       )}
 
-      {message && (
-        <p className={message.tone === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
-          {message.text}
-        </p>
-      )}
+      {message &&
+        (message.tone === "error" ? (
+          <FormError>{message.text}</FormError>
+        ) : (
+          <p className="text-sm text-muted-foreground">{message.text}</p>
+        ))}
     </div>
   );
 }

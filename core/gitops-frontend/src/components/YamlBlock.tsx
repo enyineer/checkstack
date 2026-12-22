@@ -1,5 +1,5 @@
-import { Copy, Download } from "lucide-react";
-import { Button, useToast } from "@checkstack/ui";
+import { Download } from "lucide-react";
+import { Button, CodeBlock } from "@checkstack/ui";
 
 export interface YamlBlockProps {
   /** The YAML (or JSON) text to show. */
@@ -12,17 +12,6 @@ export interface YamlBlockProps {
 
 /** Read-only, copyable (and optionally downloadable) code block. */
 export function YamlBlock({ value, label, fileName }: YamlBlockProps) {
-  const toast = useToast();
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success(`${label} copied`);
-    } catch {
-      toast.error("Could not copy to the clipboard");
-    }
-  };
-
   const download = () => {
     const url = URL.createObjectURL(new Blob([value], { type: "text/yaml" }));
     const link = document.createElement("a");
@@ -33,13 +22,9 @@ export function YamlBlock({ value, label, fileName }: YamlBlockProps) {
   };
 
   return (
-    <div className="rounded-md border border-border bg-surface-inset">
-      <div className="flex items-center justify-end gap-1 border-b border-border p-1">
-        <Button variant="ghost" size="sm" onClick={copy} aria-label={`Copy ${label}`}>
-          <Copy className="size-3.5" aria-hidden />
-          Copy
-        </Button>
-        {fileName !== undefined && (
+    <div className="space-y-1">
+      {fileName !== undefined && (
+        <div className="flex justify-end">
           <Button
             variant="ghost"
             size="sm"
@@ -49,15 +34,9 @@ export function YamlBlock({ value, label, fileName }: YamlBlockProps) {
             <Download className="size-3.5" aria-hidden />
             Download
           </Button>
-        )}
-      </div>
-      <pre
-        tabIndex={0}
-        aria-label={label}
-        className="max-h-[28rem] overflow-auto p-3 font-mono text-sm text-foreground"
-      >
-        {value}
-      </pre>
+        </div>
+      )}
+      <CodeBlock code={value} ariaLabel={label} copyLabel={label} maxHeight="lg" />
     </div>
   );
 }

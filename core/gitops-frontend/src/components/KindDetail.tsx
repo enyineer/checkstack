@@ -12,6 +12,9 @@ import {
   SelectValue,
   SchemaViewer,
   SegmentedControl,
+  FactList,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import {
   DEFAULT_APPLY_DOCS,
@@ -39,7 +42,7 @@ const TAB_LABEL: Record<KindTab, string> = {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+      <Subheading level={4}>{title}</Subheading>
       {children}
     </section>
   );
@@ -64,14 +67,14 @@ function About({
   return (
     <div className="space-y-6">
       {docs.deprecated && (
-        <div className="flex gap-2 rounded-md border border-border bg-card p-3 text-sm" role="note">
+        <Panel className="flex gap-2 text-sm" role="note">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-degraded-text" aria-hidden />
           <p className="text-foreground">
             Deprecated since {docs.deprecated.since}.
             {docs.deprecated.use ? ` Use ${docs.deprecated.use} instead.` : ""}
             {docs.deprecated.message ? ` ${docs.deprecated.message}` : ""}
           </p>
-        </div>
+        </Panel>
       )}
       <MarkdownBlock>{docs.description}</MarkdownBlock>
       {docs.whenToUse && (
@@ -117,16 +120,15 @@ function About({
         </Section>
       )}
       <Section title="What a sync does">
-        <dl className="space-y-2 text-sm">
-          {(["create", "update", "delete"] as const).map((step) => (
-            <div key={step}>
-              <dt className="font-medium capitalize text-foreground">{step}</dt>
-              <dd className="text-muted-foreground">
-                <MarkdownBlock>{apply[step]}</MarkdownBlock>
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <FactList
+          layout="stacked"
+          columns={1}
+          facts={(["create", "update", "delete"] as const).map((step) => ({
+            key: step,
+            label: <span className="capitalize">{step}</span>,
+            value: <MarkdownBlock>{apply[step]}</MarkdownBlock>,
+          }))}
+        />
       </Section>
       {(docs.notes?.length ?? 0) > 0 && (
         <Section title="Good to know">
@@ -199,9 +201,11 @@ function Extensions({ kind }: { kind: KindDescription }) {
         Other plugins add these namespaces under <code className="font-mono">spec</code>.
       </p>
       {kind.extensions.map((extension) => (
-        <section
+        <Panel
+          as="section"
           key={extension.namespace}
-          className="space-y-3 rounded-md border border-border bg-card p-4"
+          padding="lg"
+          className="space-y-3"
           aria-label={`Extension ${extension.namespace}`}
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -232,7 +236,7 @@ function Extensions({ kind }: { kind: KindDescription }) {
             schema={extension.specSchema}
             showExample={false}
           />
-        </section>
+        </Panel>
       ))}
     </div>
   );
@@ -265,7 +269,7 @@ function Variants({ kind }: { kind: KindDescription }) {
         const sorted = variants.toSorted((a, b) => a.label.localeCompare(b.label));
         const chosen = sorted.find((variant) => variantKey(variant) === selection[fieldPath]);
         return (
-          <section key={fieldPath} className="space-y-3 rounded-md border border-border bg-card p-4">
+          <Panel as="section" key={fieldPath} padding="lg" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <code className="font-mono text-sm font-medium">{fieldPath}</code>
               <div className="w-64">
@@ -294,7 +298,7 @@ function Variants({ kind }: { kind: KindDescription }) {
             ) : (
               <p className="text-sm text-muted-foreground">Choose a variant to see its fields.</p>
             )}
-          </section>
+          </Panel>
         );
       })}
     </div>
@@ -337,7 +341,7 @@ export function KindDetail({ kind, tab, onTabChange, hrefForKind }: KindDetailPr
     <div className="space-y-4">
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-lg font-semibold text-foreground">{kind.kind}</h3>
+          <Subheading>{kind.kind}</Subheading>
           <Badge variant="secondary" className="font-mono text-xs">
             {kind.apiVersion}
           </Badge>

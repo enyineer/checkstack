@@ -33,6 +33,7 @@ import {
   RowActions,
   StatusBadge,
   useConfirm,
+  Spinner,
 } from "@checkstack/ui";
 import { GitBranch, Plus, RefreshCw, Trash, Pencil } from "lucide-react";
 import { ProviderTypeIcon } from "./ProviderTypeIcon";
@@ -266,8 +267,8 @@ export const ProviderList = () => {
               onRetry={() => void providersRead.refetch()}
             />
           ) : providersRead.state === "denied" ? null : providers === undefined ? (
-            <div className="text-center py-8 text-muted-foreground">
-              Loading...
+            <div className="flex justify-center py-8">
+              <Spinner label="Loading..." />
             </div>
           ) : providers.length === 0 ? (
             <EmptyState

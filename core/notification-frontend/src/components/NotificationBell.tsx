@@ -20,6 +20,7 @@ import {
   cn,
   StatusGlyph,
   QueryErrorState,
+  Spinner,
 } from "@checkstack/ui";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
 import { countLabel, resolveRoute } from "@checkstack/common";
@@ -168,7 +169,7 @@ export const NotificationBell = () => {
       <div
         key={group.key}
         className={cn(
-          "flex flex-col items-start gap-1 px-3 py-2 hover:bg-accent",
+          "flex flex-col items-start gap-1 px-3 py-2 hover:bg-hover",
           !isLowPower && "transition-colors",
         )}
       >
@@ -205,9 +206,10 @@ export const NotificationBell = () => {
               </Link>
             )}
         {collapsed && (
-            <button
-              type="button"
-              className="inline-flex items-center gap-0.5 shrink-0"
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-5 shrink-0 gap-0.5 px-1.5 text-[10px]"
               onClick={(e: React.MouseEvent) => {
                 e.stopPropagation();
                 toggleExpanded(group.key);
@@ -216,18 +218,13 @@ export const NotificationBell = () => {
               aria-controls={`bell-thread-history-${group.key}`}
               aria-label="Update history"
             >
-              <Badge
-                variant="secondary"
-                className="text-[10px] h-5 cursor-pointer hover:bg-accent"
-              >
-                +{countLabel({ count: group.count - 1, singular: "update" })}
-                {isExpanded ? (
-                  <ChevronUp className="ml-0.5 h-3 w-3" />
-                ) : (
-                  <ChevronDown className="ml-0.5 h-3 w-3" />
-                )}
-              </Badge>
-            </button>
+              +{countLabel({ count: group.count - 1, singular: "update" })}
+              {isExpanded ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </Button>
           )}
           </div>
         )}
@@ -253,11 +250,8 @@ export const NotificationBell = () => {
       </div>
     ) : threadsRead.state === "denied" ? null : threadsRead.state === "loading" ||
       threadsRead.state === "idle" ? (
-      <div
-        className="px-3 py-6 text-center text-sm text-muted-foreground"
-        role="status"
-      >
-        Loading notifications...
+      <div className="flex justify-center px-3 py-6">
+        <Spinner label="Loading notifications..." />
       </div>
     ) : threadsRead.data.items.length === 0 ? (
       <div className="px-3 py-6 text-center text-sm text-muted-foreground">
@@ -277,7 +271,7 @@ export const NotificationBell = () => {
   const footer = (
     <Link
       to={resolveRoute(notificationRoutes.routes.home)}
-      className="block w-full text-center text-sm text-primary hover:bg-accent transition-colors px-3 py-2"
+      className="block w-full text-center text-sm text-primary hover:bg-hover transition-colors px-3 py-2"
       onClick={handleClose}
     >
       View all notifications

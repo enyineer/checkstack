@@ -160,8 +160,10 @@ describe("HttpStepsField: secrets", () => {
       within(panel).getByRole("button", { name: "Insert secret into URL" }).click(),
     );
     await flush();
-    const pick = within(document.body).getByRole("button", { name: "service_token" });
-    await act(async () => pick.click());
+    const pick = within(document.body).getByRole("option", { name: "service_token" });
+    await act(async () => {
+      fireEvent.mouseDown(pick);
+    });
     const last = seen.at(-1);
     // No caret was recorded (the field never had focus), so the secret goes at the end.
     expect((last?.steps?.[1] as { url: string }).url).toBe("https://api.example.com/api/me${{ env.SERVICE_TOKEN }}");
@@ -353,7 +355,9 @@ describe("HttpStepsField: Insert secret at the caret", () => {
     });
     await act(async () => within(panel).getByRole("button", { name: "Insert secret into URL" }).click());
     await flush();
-    await act(async () => within(document.body).getByRole("button", { name: "service_token" }).click());
+    await act(async () => {
+      fireEvent.mouseDown(within(document.body).getByRole("option", { name: "service_token" }));
+    });
     expect((seen.at(-1)?.steps?.[1] as { url: string }).url).toBe("https://x.test/${{ env.SERVICE_TOKEN }}a/b");
   });
 
@@ -370,7 +374,9 @@ describe("HttpStepsField: Insert secret at the caret", () => {
     });
     await act(async () => within(panel).getByRole("button", { name: "Insert secret into URL" }).click());
     await flush();
-    await act(async () => within(document.body).getByRole("button", { name: "service_token" }).click());
+    await act(async () => {
+      fireEvent.mouseDown(within(document.body).getByRole("option", { name: "service_token" }));
+    });
     expect((seen.at(-1)?.steps?.[1] as { url: string }).url).toBe("https://x.test/${{ env.SERVICE_TOKEN }}/b");
   });
 });

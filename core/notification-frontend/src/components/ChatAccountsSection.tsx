@@ -20,6 +20,7 @@ import {
   toastSuccess,
   useToast,
   DialogCancel,
+  Panel,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -185,10 +186,10 @@ function ChatLinkConfirmDialog() {
               with your permissions.
             </DialogDescription>
           </DialogHeader>
-          <div className="rounded-md border border-border bg-surface-inset p-3 text-sm">
+          <Panel tone="inset" className="text-sm">
             <p className="font-medium">{pending.channelName}</p>
             <p className="text-lg font-semibold">{chatAccount}</p>
-          </div>
+          </Panel>
           {claimedChannel ? (
             <Alert variant="info">
               Now click the button in {claimedChannel} again. Its reply names
@@ -258,12 +259,12 @@ function ChatLinkConfirmDialog() {
               submit();
             }}
           >
-            <div className="rounded-md border border-border bg-surface-inset p-3 text-sm">
+            <Panel tone="inset" className="text-sm">
               <p className="font-medium">{pending.channelName}</p>
               <p className="text-muted-foreground">
                 {pending.displayName ?? "an unnamed chat account"}
               </p>
-            </div>
+            </Panel>
             <div className="space-y-1.5">
               <Label htmlFor="chat-link-code">Code</Label>
               <Input

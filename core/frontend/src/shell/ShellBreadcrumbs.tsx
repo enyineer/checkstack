@@ -1,6 +1,6 @@
 import React, { useContext } from "react";
 import { Link, useLocation } from "react-router";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   BreadcrumbActionsSlot,
   ExtensionSlot,
@@ -13,6 +13,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  BackLink,
 } from "@checkstack/ui";
 import { BreadcrumbsContext } from "./page-context/PageContextProvider";
 import { shouldShowBreadcrumbTrail } from "./page-context/breadcrumbs.logic";
@@ -35,16 +36,9 @@ export function ShellBreadcrumbs(): React.ReactElement | null {
   return (
     <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 pb-3 text-sm">
       {origin && (
-        <Link
-          to={origin.href}
-          className={cn(
-            "inline-flex items-center gap-1 text-link hover:underline",
-            focusRing,
-          )}
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-          Back to {origin.label}
-        </Link>
+        <BackLink asChild>
+          <Link to={origin.href}>Back to {origin.label}</Link>
+        </BackLink>
       )}
       {showTrail && (
       <nav

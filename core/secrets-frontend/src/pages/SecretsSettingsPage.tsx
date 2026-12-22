@@ -26,7 +26,6 @@ import {
   QueryErrorState,
   SettingsPageLayout,
   SettingsSection,
-  cn,
   SegmentedControl,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";

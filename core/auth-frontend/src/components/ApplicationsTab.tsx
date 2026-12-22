@@ -24,7 +24,6 @@ import {
   DialogFooter,
   FormError,
   FormRow,
-  useToast,
   formatDate,
   QueryErrorState,
   Label,
@@ -59,7 +58,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   canManageApplications,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
 
   const confirm = useConfirm();
   const [newSecretDialog, setNewSecretDialog] = useState<{

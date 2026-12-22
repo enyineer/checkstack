@@ -1,6 +1,7 @@
 import React from "react";
 import { GitBranch, ExternalLink } from "lucide-react";
 import type { Provenance } from "@checkstack/gitops-common";
+import { Panel } from "@checkstack/ui";
 
 interface GitOpsLockBannerProps {
   provenance: Provenance;
@@ -21,7 +22,7 @@ export const GitOpsLockBanner: React.FC<GitOpsLockBannerProps> = ({
     ? undefined
     : `${provenance.repository}/${provenance.filePath}`;
   return (
-    <div className="flex items-center gap-3 p-3 rounded-lg border border-border-strong bg-surface text-sm">
+    <Panel className="flex items-center gap-3 text-sm">
       <GitBranch className="w-5 h-5 text-primary shrink-0" />
       <div className="min-w-0 flex-1">
         <span className="font-medium text-foreground">
@@ -50,6 +51,6 @@ export const GitOpsLockBanner: React.FC<GitOpsLockBannerProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </Panel>
   );
 };

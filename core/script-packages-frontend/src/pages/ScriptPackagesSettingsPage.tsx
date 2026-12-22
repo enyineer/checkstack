@@ -49,15 +49,15 @@ import {
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
-  usePerformance,
   useEditorForm,
-  cn,
   formatBytes,
   formatDateTime,
   IdText,
   FormGrid,
   FormRow,
   FormGridAction,
+  FormError,
+  Spinner,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -124,7 +124,6 @@ const SettingsContent: React.FC = () => {
   const setSizeCapMutation = client.setSizeCapConfig.useGatedMutation();
   const auditMutation = client.auditNow.useGatedMutation();
 
-  const { isLowPower } = usePerformance();
   const [name, setName] = React.useState("");
   const [version, setVersion] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -373,9 +372,7 @@ const SettingsContent: React.FC = () => {
         {(installState?.errorMessage || (overWarn && sizeCap)) && (
           <div className="space-y-1">
             {installState?.errorMessage && (
-              <p className="text-xs text-status-down-text">
-                {installState.errorMessage}
-              </p>
+              <FormError className="text-xs">{installState.errorMessage}</FormError>
             )}
             {overWarn && sizeCap && (
               <p className="text-xs text-muted-foreground">
@@ -411,12 +408,11 @@ const SettingsContent: React.FC = () => {
               onClick={handleAudit}
               disabled={auditMutation.isPending}
             >
-              <RefreshCw
-                className={cn(
-                  "h-4 w-4",
-                  auditMutation.isPending && !isLowPower && "animate-spin",
-                )}
-              />
+              {auditMutation.isPending ? (
+                <Spinner icon={RefreshCw} />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
               {auditMutation.isPending ? "Auditing…" : "Audit now"}
             </Button>
           ) : undefined
@@ -467,9 +463,9 @@ const SettingsContent: React.FC = () => {
             below cover every severity.
           </p>
           {auditState?.errorMessage && (
-            <p className="text-xs text-status-down-text">
+            <FormError className="text-xs">
               The last check failed: {auditState.errorMessage}
-            </p>
+            </FormError>
           )}
           <QueryBoundary
             query={auditQuery}
@@ -587,7 +583,7 @@ const SettingsContent: React.FC = () => {
           </div>
           )}
           {addMutation.allowed && versionError && (
-            <p className="text-xs text-destructive">{versionError}</p>
+            <FormError className="text-xs">{versionError}</FormError>
           )}
 
           <QueryBoundary
