@@ -1,3 +1,4 @@
+import type { StaleAfter } from "./staleness";
 import { z } from "zod";
 import {
   defineHook,
@@ -26,6 +27,11 @@ export interface HookEventMeta {
    * that must not happen twice.
    */
   eventId?: string;
+  /**
+   * When it happened, as an ISO timestamp. The bus sets it when the hook is
+   * emitted; an event that waited in the queue or the outbox keeps it.
+   */
+  occurredAt?: string;
 }
 
 /**
@@ -396,6 +402,14 @@ export type HookSubscribeOptions =
        * @default 3
        */
       maxRetries?: number;
+      /**
+       * How old an event may be and still be handled, see {@link StaleAfter}.
+       * Required, because only the listener knows: use
+       * {@link OUTWARD_STALE_AFTER_SECONDS} when it tells somebody or starts
+       * something, `"never"` when it cleans up or brings data in line. An older
+       * event is skipped and counted on the queue page.
+       */
+      staleAfterSeconds: StaleAfter;
     }
   | {
       /**

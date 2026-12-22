@@ -111,7 +111,30 @@ export type RecurringJobInfo = {
  * - Polls config for changes to support multi-instance coordination
  * - Hands schedules and waiting jobs over when switching backends
  */
+/** Jobs that were not run because they had become too old, per consumer. */
+export interface SkippedJobs {
+  queue: string;
+  consumerGroup: string;
+  count: number;
+  /** When the oldest of them was due. */
+  oldestDueAt: Date;
+  lastSkippedAt: Date;
+}
+
 export interface QueueManager {
+  /**
+   * Count a job its consumer did not run because it was too old. Logged and
+   * stored in batches, for the whole cluster.
+   */
+  recordSkippedJob(args: {
+    queue: string;
+    consumerGroup: string;
+    dueAt: Date;
+  }): void;
+
+  /** What was skipped in the last seven days, on every instance. */
+  listSkippedJobs(): Promise<SkippedJobs[]>;
+
   /**
    * Get or create a queue proxy.
    * Returns a stable reference that survives backend switches.

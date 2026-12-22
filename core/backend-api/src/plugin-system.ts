@@ -1,6 +1,6 @@
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ServiceRef } from "./service-ref";
-import type { OutboxExecutor } from "./event-bus-types";
+import type { HookListener, OutboxExecutor } from "./event-bus-types";
 import type { ExtensionPoint, ExtensionPointFactory } from "./extension-point";
 import type { z } from "zod";
 import type { RegisterSettingsOptions } from "./settings-router";
@@ -20,7 +20,6 @@ import type { ResourceResolver } from "./resource-resolver";
 import type { ResourceInheritanceEdge } from "./resource-inheritance";
 import type {
   Hook,
-  HookEventMeta,
   HookSubscribeOptions,
   HookUnsubscribe,
 } from "./hooks";
@@ -75,7 +74,7 @@ export type AfterPluginsReadyContext = {
    */
   onHook: <T>(args: {
     hook: Hook<T>;
-    listener: (payload: T, meta?: HookEventMeta) => Promise<void>;
+    listener: HookListener<T>;
     options: HookSubscribeOptions;
   }) => HookUnsubscribe;
   /**
@@ -85,6 +84,7 @@ export type AfterPluginsReadyContext = {
     hook: Hook<T>;
     payload: T;
     tx?: OutboxExecutor;
+    occurredAt?: Date;
   }) => Promise<void>;
 };
 

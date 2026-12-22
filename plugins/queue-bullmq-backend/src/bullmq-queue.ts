@@ -87,6 +87,8 @@ const deliverySchema = z.object({
   data: z.unknown(),
   /** The caller chose the id. */
   deduplicate: z.boolean().optional(),
+  /** When the job was due (milliseconds), see `QueueJob.dueAt`. */
+  dueAt: z.number(),
   /** Attempts made on another backend before the job was moved here. */
   attemptsBefore: z.number().int().optional(),
 });
@@ -519,6 +521,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
           jobName: job.name,
         }),
         timestamp: new Date(job.timestamp),
+        dueAt: new Date(delivery.dueAt),
         attempts: job.attemptsMade + (delivery.attemptsBefore ?? 0),
       });
     } catch (error) {
@@ -694,6 +697,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
       delivery: {
         id: callerId ?? inboxJobId,
         data: job.data,
+        dueAt: job.timestamp + (job.opts.delay ?? 0),
         ...(callerId === undefined ? {} : { deduplicate: true }),
       },
       options: {
@@ -1075,6 +1079,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
       data: delivery.data as T,
       priority: options.priority,
       timestamp: new Date(options.timestamp),
+      dueAt: new Date(delivery.dueAt),
       attempts:
         consumerGroup === undefined
           ? 0
@@ -1089,8 +1094,8 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     const now = Date.now();
     const dueInMs = Math.max(0, (job.availableAt?.getTime() ?? 0) - now);
     if (job.consumerGroup === undefined) {
-      // BullMQ counts the delay from the job's timestamp.
-      const timestamp = dueInMs > 0 ? now : job.timestamp.getTime();
+      // BullMQ counts the delay from the job's timestamp, and so does `dueAt`.
+      const timestamp = dueInMs > 0 ? now : job.dueAt.getTime();
       await this.inbox.add(INBOX_JOB_NAME, job.data, {
         ...INBOX_JOB_OPTIONS,
         jobId: job.deduplicate
@@ -1120,6 +1125,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
       delivery: {
         id: job.id,
         data: job.data,
+        dueAt: job.dueAt.getTime(),
         ...(job.deduplicate ? { deduplicate: true } : {}),
         ...(job.attempts > 0 ? { attemptsBefore: job.attempts } : {}),
       },

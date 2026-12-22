@@ -9,6 +9,7 @@ import type {
 import {
   JobPayloadSchema,
   eraseWorker,
+  isStale,
   resolveJobNames,
 } from "@checkstack/backend-api";
 import type {
@@ -236,9 +237,17 @@ export function createPluginJobs({
     binding: Binding;
     logger: Logger;
   }): ((job: QueueJob<unknown>) => Promise<void>) => {
+    const skip = ({ job }: { job: QueueJob<unknown> }) =>
+      requireQueueManager().recordSkippedJob({
+        queue: binding.queue,
+        consumerGroup: binding.group,
+        dueAt: job.dueAt,
+      });
     if (binding.worker) {
       const worker = binding.worker;
-      return (job) => worker.run({ job, logger });
+      return async (job) => {
+        if ((await worker.run({ job, logger })) === "stale") skip({ job });
+      };
     }
     return async (job) => {
       // A schedule written before the dispatch key existed carries `{}`. With
@@ -260,6 +269,11 @@ export function createPluginJobs({
         logger.warn(
           `Queue '${binding.queue}' delivered a job no registered job claims (key: ${key ?? "none"}); skipped.`,
         );
+        return;
+      }
+      const { staleAfterSeconds = "never" } = entry.definition;
+      if (isStale({ since: job.dueAt, staleAfterSeconds })) {
+        skip({ job });
         return;
       }
       await runJobSafely({ entry, logger });

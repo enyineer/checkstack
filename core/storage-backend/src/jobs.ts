@@ -9,7 +9,7 @@ import { StorageSizeClassSchema } from "@checkstack/storage-common";
  * (`storage-move`). Retries are 0: the move store records the failure and a
  * resume re-derives the remaining work from the object index.
  */
-export const moveWorker = { id: "move", retries: 0 } satisfies WorkerSpec;
+export const moveWorker = { id: "move", staleAfterSeconds: "never", retries: 0 } satisfies WorkerSpec;
 
 export const MovePayloadSchema = z.object({
   sizeClass: StorageSizeClassSchema,

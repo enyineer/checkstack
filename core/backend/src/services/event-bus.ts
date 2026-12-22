@@ -15,6 +15,7 @@ import type {
   Logger,
   OutboxExecutor,
 } from "@checkstack/backend-api";
+import { isStale, type StaleAfter, type WorkOutcome } from "@checkstack/backend-api";
 import type { HostEventBus } from "@checkstack/backend-api/host";
 import {
   createHookOutboxRelay,
@@ -67,7 +68,7 @@ function unwrapHookData(data: unknown): {
  * the hook's `payload` schema and only then calls the listener, so erasing `T`
  * here loses no check.
  */
-type DeliverHook = (data: unknown, meta: HookEventMeta) => Promise<void>;
+type DeliverHook = (data: unknown, meta: HookEventMeta) => Promise<WorkOutcome>;
 
 /** Thrown by {@link bindHookListener} when a payload does not match its hook. */
 class HookPayloadMismatchError extends UnrecoverableJobError {}
@@ -100,7 +101,7 @@ export function bindHookListener<T>({
         cause: parsed.error,
       });
     }
-    await listener(parsed.data, meta);
+    return await listener(parsed.data, meta);
   };
 }
 
@@ -109,6 +110,9 @@ interface ListenerRegistration {
   pluginId: string;
   hookId: string;
   consumerGroup: string;
+  /** The queue skipped events are counted under. */
+  queueId: string;
+  staleAfterSeconds: StaleAfter;
   deliver: DeliverHook;
   mode: "broadcast" | "work-queue";
 }
@@ -184,6 +188,8 @@ export class EventBus implements HostEventBus {
     const envelope: HookEnvelope<unknown> = {
       [HOOK_ENVELOPE_MARKER]: 1,
       payload: row.payload,
+      // With its `occurredAt`: a row that waited here while no pod ran does not
+      // get younger by that.
       meta: row.meta,
     };
     // A relay that dies between this and marking the row hands it over again.
@@ -253,6 +259,9 @@ export class EventBus implements HostEventBus {
       pluginId,
       hookId: hook.id,
       consumerGroup,
+      queueId: hook.queueId,
+      staleAfterSeconds:
+        options.mode === "work-queue" ? options.staleAfterSeconds : "never",
       deliver: bindHookListener({ hook, listener }),
       mode,
     };
@@ -348,16 +357,19 @@ export class EventBus implements HostEventBus {
     payload,
     meta,
     tx,
+    occurredAt = new Date(),
   }: {
     hook: Hook<T>;
     payload: T;
     meta?: HookEventMeta;
     tx?: OutboxExecutor;
+    occurredAt?: Date;
   }): Promise<void> {
 
     const eventMeta: HookEventMeta = {
       ...(meta ?? { actor: SYSTEM_ACTOR }),
       eventId: crypto.randomUUID(),
+      occurredAt: occurredAt.toISOString(),
     };
 
     // Instance-local listeners only hear `emitLocal`.
@@ -442,6 +454,7 @@ export class EventBus implements HostEventBus {
     const resolvedMeta: HookEventMeta = {
       ...(meta ?? { actor: SYSTEM_ACTOR }),
       eventId: crypto.randomUUID(),
+      occurredAt: new Date().toISOString(),
     };
     const results = await Promise.allSettled(
       registrations.map(async (reg) => {
@@ -530,9 +543,26 @@ export class EventBus implements HostEventBus {
   }): Promise<void> {
     const { payload, meta } = unwrapHookData(job.data);
     try {
-      // An event an older release queued has no id of its own: the job's is
-      // just as stable across retries.
-      await registration.deliver(payload, { eventId: job.id, ...meta });
+      // An event an older release queued has no id and time of its own: the
+      // job's are just as stable across retries.
+      const known = {
+        eventId: job.id,
+        occurredAt: job.dueAt.toISOString(),
+        ...meta,
+      };
+      const stale =
+        isStale({
+          since: new Date(known.occurredAt),
+          staleAfterSeconds: registration.staleAfterSeconds,
+        }) || (await registration.deliver(payload, known)) === "stale";
+      if (stale) {
+        this.queueManager.recordSkippedJob({
+          queue: registration.queueId,
+          consumerGroup: registration.consumerGroup,
+          dueAt: new Date(known.occurredAt),
+        });
+        return;
+      }
       this.logger.debug(
         `Listener ${registration.id} (${registration.consumerGroup}) processed successfully`
       );

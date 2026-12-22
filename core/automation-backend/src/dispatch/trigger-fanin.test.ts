@@ -94,7 +94,7 @@ describe("trigger fan-in — single-consumer (work-queue) contract", () => {
     for (const { hookId, options } of captured) {
       expect(options).toEqual({
         mode: "work-queue",
-        workerGroup: `automation-trigger-${qualifiedIdForHook(hookId)}`,
+        workerGroup: `automation-trigger-${qualifiedIdForHook(hookId)}`, staleAfterSeconds: "never",
       });
     }
 

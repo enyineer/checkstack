@@ -18,7 +18,7 @@
  * Mirrors the delay / dwell consumer wiring. `consumerGroup:
  * "automation-dispatch-run"`, `maxRetries: 3`.
  */
-import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import type { Logger, WorkOutcome, WorkerDefinition } from "@checkstack/backend-api";
 import { dispatchRunWorker } from "../jobs";
 import {
   DispatchJobSchema,
@@ -34,6 +34,7 @@ import {
   resumeTriggerWait,
   startRunsForAutomationEvent,
 } from "./trigger-subscriber";
+import { isTooLate } from "./staleness";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 
 /** Durable Stage-2 queue name (reactive automation engine §13.1). */
@@ -143,10 +144,12 @@ export async function handleDispatchJob(args: {
   job: DispatchJob;
   /** The queue job's id: the same when the job is delivered again. */
   deliveryId?: string;
-}): Promise<void> {
+}): Promise<WorkOutcome> {
   const { deps, automationStore, changeDerivers, job } = args;
+  const changedAt = new Date(job.changed.occurredAt);
 
   if (job.reason === "trigger") {
+    if (isTooLate({ since: changedAt })) return "stale";
     const automation = await loadAutomation(automationStore, job.automationId);
     if (!automation) {
       deps.logger.debug(
@@ -212,6 +215,7 @@ export async function handleDispatchJob(args: {
       triggerPayload: built.payload,
       actor: job.changed.actor,
       contextKey: lock.contextKey,
+      occurredAt: changedAt,
     });
     return;
   }
@@ -246,6 +250,7 @@ export async function handleDispatchJob(args: {
     waitLockId: job.waitLockId,
     automation,
     changedRef: job.ref,
+    changedAt,
   });
 }
 
@@ -258,7 +263,7 @@ export function createDispatchQueueWorker(
     // malformed job is logged and moved to failed without retry.
     payload: DispatchJobSchema,
     handler: async ({ data: job, job: { id: deliveryId } }) => {
-      await handleDispatchJob({
+      return await handleDispatchJob({
         deps: args.deps,
         automationStore: args.automationStore,
         changeDerivers: args.changeDerivers,

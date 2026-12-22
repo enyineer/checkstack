@@ -282,7 +282,7 @@ entity.onEntityChanged({
     if (change.next !== null) return; // tombstones only
     await service.removeSystemDependencies(change.id);
   },
-  delivery: { mode: "work-queue", workerGroup: "dependency-system-cleanup" },
+  delivery: { mode: "work-queue", workerGroup: "dependency-system-cleanup", staleAfterSeconds: "never" },
 });
 ```
 

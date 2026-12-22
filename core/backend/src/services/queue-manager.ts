@@ -4,6 +4,7 @@ import type {
   QueueActiveState,
   QueueManager,
   QueuePlugin,
+  SkippedJobs,
   SwitchResult,
   RecurringJobInfo,
   QueueStats,
@@ -22,6 +23,7 @@ import {
 import { z } from "zod";
 import { QueueProxy, type ReplacedDelegate } from "./queue-proxy";
 import { withKeptSecrets } from "./kept-secrets";
+import type { SkippedJobsRecorder } from "./skipped-jobs";
 import {
   countLabel,
   defineSettings,
@@ -96,6 +98,7 @@ export class QueueManagerImpl implements QueueManager {
     private registry: QueuePluginRegistryImpl,
     private configService: ConfigService,
     private logger: Logger,
+    private readonly skippedJobs: SkippedJobsRecorder,
   ) {
     this.settings = createSettingsService({ config: configService });
     this.unsubscribeRegistry = registry.subscribe({
@@ -246,6 +249,18 @@ export class QueueManagerImpl implements QueueManager {
         this.logger.error(`Failed to stop queue ${name}`, error);
       });
     }
+  }
+
+  recordSkippedJob(args: {
+    queue: string;
+    consumerGroup: string;
+    dueAt: Date;
+  }): void {
+    this.skippedJobs.record(args);
+  }
+
+  listSkippedJobs(): Promise<SkippedJobs[]> {
+    return this.skippedJobs.list();
   }
 
   getActiveState(): QueueActiveState {
@@ -651,6 +666,8 @@ export class QueueManagerImpl implements QueueManager {
         this.logger.error(`Failed to stop queue ${name}`, error);
       }
     }
+
+    await this.skippedJobs.flush();
 
     this.logger.info("✅ All queues shut down");
   }

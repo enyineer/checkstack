@@ -45,6 +45,7 @@ interface StoredJob {
   json: string | undefined;
   priority: number;
   timestamp: Date;
+  dueAt: Date;
   availableAt: Date;
   /** The schedule this is a run of. */
   recurringId?: string;
@@ -182,6 +183,7 @@ export class InMemoryQueue<T> implements Queue<T> {
         json: JSON.stringify(data),
         priority,
         timestamp: new Date(now),
+        dueAt: new Date(now + this.toMs(startDelay)),
         availableAt: new Date(now + this.toMs(startDelay)),
       },
     });
@@ -398,6 +400,7 @@ export class InMemoryQueue<T> implements Queue<T> {
         data: decode<T>(job.json),
         priority: job.priority,
         timestamp: job.timestamp,
+        dueAt: job.dueAt,
         attempts: delivery.attempts,
       });
       this.finish({ group, job, active, state: "completed" });
@@ -560,6 +563,7 @@ export class InMemoryQueue<T> implements Queue<T> {
         json: job.json,
         priority: job.priority,
         timestamp: dueAt,
+        dueAt,
         availableAt: dueAt,
         recurringId: job.jobId,
       },
@@ -628,6 +632,7 @@ export class InMemoryQueue<T> implements Queue<T> {
         data: decode<T>(job.json),
         priority: job.priority,
         timestamp: job.timestamp,
+        dueAt: job.dueAt,
         attempts,
         ...(availableAt.getTime() > Date.now() ? { availableAt } : {}),
         ...(consumerGroup === undefined ? {} : { consumerGroup }),
@@ -658,6 +663,7 @@ export class InMemoryQueue<T> implements Queue<T> {
       json: JSON.stringify(job.data),
       priority: job.priority,
       timestamp: job.timestamp,
+      dueAt: job.dueAt,
       availableAt,
     };
     if (job.consumerGroup === undefined) {

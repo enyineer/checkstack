@@ -37,7 +37,7 @@ export function createMockQueueManager(): QueueManager {
     const consumers = new Map<
       string,
       {
-        handler: (job: QueueJob<T>) => Promise<void>;
+        handler: (job: QueueJob<T>) => Promise<unknown>;
         maxRetries: number;
       }
     >();
@@ -57,6 +57,7 @@ export function createMockQueueManager(): QueueManager {
               id: `job-${Date.now()}`,
               data,
               timestamp: new Date(),
+              dueAt: new Date(),
               attempts: 0,
             });
           } catch (error) {
@@ -156,6 +157,8 @@ export function createMockQueueManager(): QueueManager {
     getPlugins: () => [],
     getPlugin: () => {},
     getActiveConfig: () => ({}),
+    recordSkippedJob: () => {},
+    listSkippedJobs: async () => [],
     getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async ({
       pluginId,
@@ -223,7 +226,9 @@ export function createWorkerRegistrar({
     const erased = eraseWorker({ definition: worker, queue: queueName });
     void queueManager
       .getQueue<unknown>(queueName)
-      .consume({ consumer: (job) => erased.run({ job, logger }), options: {
+      .consume({ consumer: async (job) => {
+        await erased.run({ job, logger });
+      }, options: {
         consumerGroup: group,
         ...(worker.retries === undefined
           ? {}

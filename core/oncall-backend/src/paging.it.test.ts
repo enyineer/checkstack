@@ -124,6 +124,7 @@ describe.skipIf(!isIntegrationEnabled())(
             ],
           }));
         },
+        problemIsOpen: async () => true,
         setResponder: async () => {},
         acknowledgeOnHome: async () => {},
         emit: async () => {},

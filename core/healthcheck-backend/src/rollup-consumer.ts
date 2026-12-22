@@ -130,7 +130,7 @@ export async function setupRollupConsumer(
   // its system. Bare-rollup changes are ignored (feedback-loop guard).
   const unsubscribe = onEntityChanged({
     kind: HEALTH_ENTITY_KIND,
-    delivery: { mode: "work-queue", workerGroup: "health-rollup-debounce" },
+    delivery: { mode: "work-queue", workerGroup: "health-rollup-debounce", staleAfterSeconds: "never" },
     handler: async (change: EntityChanged) => {
       const { systemId, environmentId } = parseHealthEntityId(change.id);
       // Only PER-ENV changes drive a rollup recompute. A bare-`<systemId>`

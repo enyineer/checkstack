@@ -243,7 +243,7 @@ onHook({
     if (resourceType !== catalogResourceTypes.system) return;
     for (const systemId of ids) await removeRowsOf({ systemId });
   },
-  options: { mode: "work-queue", workerGroup: "my-plugin-system-deleted" },
+  options: { mode: "work-queue", workerGroup: "my-plugin-system-deleted", staleAfterSeconds: "never" },
 });
 ```
 

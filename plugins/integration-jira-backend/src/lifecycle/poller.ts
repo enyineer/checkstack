@@ -76,7 +76,11 @@ export interface PollWatchArgs {
   store: IssueLifecycleStore;
   /** Jira base URL, for building browse links. */
   baseUrl: string;
-  emit: (payload: IssueChangedPayload) => Promise<void>;
+  /** `occurredAt`: when Jira says it changed; an old change starts nothing. */
+  emit: (
+    payload: IssueChangedPayload,
+    options?: { occurredAt?: Date },
+  ) => Promise<void>;
   now: Date;
   logger: Logger;
 }
@@ -246,6 +250,7 @@ async function incremental(
             previous,
             current,
           }),
+          { occurredAt: new Date(current.updatedAt) },
         );
         emitted++;
       }
@@ -395,7 +400,7 @@ export interface PollTickDeps {
   store: IssueLifecycleStore;
   /** Try to take the per-watch lock; null when another tick holds it. */
   tryLock(key: string): Promise<{ release(): Promise<void> } | null>;
-  emit: (payload: IssueChangedPayload) => Promise<void>;
+  emit: PollWatchArgs["emit"];
   logger: Logger;
   now?: () => Date;
 }

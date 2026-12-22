@@ -114,13 +114,13 @@ describe("onEntityChanged", () => {
     svc.onEntityChanged({
       kind: "incident",
       handler: () => {},
-      delivery: { mode: "work-queue", workerGroup: "slo-react", maxRetries: 2 },
+      delivery: { mode: "work-queue", workerGroup: "slo-react", staleAfterSeconds: "never", maxRetries: 2 },
     });
     const fake = fakeOnHook();
     svc.wire({ onHook: fake.onHook, logger: noopLogger });
     expect(fake.subs[0]?.options).toEqual({
       mode: "work-queue",
-      workerGroup: "automation.slo-react",
+      workerGroup: "automation.slo-react", staleAfterSeconds: "never",
       maxRetries: 2,
     });
   });
@@ -135,7 +135,7 @@ describe("onEntityChanged", () => {
       svc.forPlugin({ owner: { pluginId } }).onEntityChanged({
         kind: "catalog.system",
         handler: () => {},
-        delivery: { mode: "work-queue", workerGroup: "system-cleanup" },
+        delivery: { mode: "work-queue", workerGroup: "system-cleanup", staleAfterSeconds: "never" },
       });
     }
     const fake = fakeOnHook();
@@ -152,7 +152,7 @@ describe("onEntityChanged", () => {
       handler: () => {
         throw new Error("boom");
       },
-      delivery: { mode: "work-queue", workerGroup: "g" },
+      delivery: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" },
     });
     const fake = fakeOnHook();
     svc.wire({ onHook: fake.onHook, logger: noopLogger });

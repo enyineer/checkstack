@@ -15,6 +15,8 @@
  * cancels the pending fire even if no explicit inverse event arrived —
  * this is the HA semantic and why Phase 13 is a hard prerequisite.
  */
+import { isTooLate } from "./staleness";
+import type { WorkOutcome } from "@checkstack/backend-api";
 import { migrateTriggerPayload } from "./trigger-payload-version";
 import {
   extractErrorMessage,
@@ -176,7 +178,7 @@ export interface FireDwellArgs {
  * first so a concurrent sweeper / consumer can't double-fire (the row is
  * the lock).
  */
-export async function fireDwell(args: FireDwellArgs): Promise<void> {
+export async function fireDwell(args: FireDwellArgs): Promise<WorkOutcome> {
   const { deps, automationStore, dwell, startRun } = args;
 
   // Delete-first makes firing idempotent AND mutually exclusive: the
@@ -221,6 +223,7 @@ export async function fireDwell(args: FireDwellArgs): Promise<void> {
 
   // Outcome triggers re-confirm through the outcome (re-read the instance /
   // re-evaluate the aggregate) instead of the health status.
+  const late = isTooLate({ since: dwell.fireAt });
   if (dwell.armedStatus === OUTCOME_ARMED_STATUS) {
     const confirmed = await reconfirmOutcome({ deps, dwell, automation: loaded, trigger });
     if (!confirmed) return;
@@ -229,6 +232,13 @@ export async function fireDwell(args: FireDwellArgs): Promise<void> {
       `Dwell ${dwell.id} re-confirm failed (system left status "${dwell.armedStatus}"); not firing`,
     );
     return;
+  }
+
+  if (late && !(await isConfirmedNow({ deps, dwell }))) {
+    deps.logger.info(
+      `Dwell ${dwell.id} of automation ${dwell.automationId} was due at ${dwell.fireAt.toISOString()} and what it waited on cannot be checked any more; not firing`,
+    );
+    return "stale";
   }
 
   await startRun({
@@ -253,6 +263,33 @@ export async function fireDwell(args: FireDwellArgs): Promise<void> {
       context: `Dwell ${dwell.id}`,
     }),
   });
+}
+
+/**
+ * A dwell that fires days late (no instance ran) is still right when what it
+ * waited on is true NOW: "down for 5 minutes" of a system that is down is
+ * current news. Both re-checks above pass when they cannot tell, which is meant
+ * for a short outage of the source, not for an old dwell.
+ */
+async function isConfirmedNow({
+  deps,
+  dwell,
+}: {
+  deps: DispatchDeps;
+  dwell: LoadedDwell;
+}): Promise<boolean> {
+  // The outcome was evaluated against the present a moment ago.
+  if (dwell.armedStatus === OUTCOME_ARMED_STATUS) return true;
+  if (dwell.armedStatus === null) return false;
+  if (!deps.healthStateProvider || !dwell.contextKey) return false;
+  try {
+    const state = await deps.healthStateProvider.getHealthState({
+      systemId: dwell.contextKey,
+    });
+    return state.status === dwell.armedStatus;
+  } catch {
+    return false;
+  }
 }
 
 async function reconfirmOutcome(args: {
@@ -282,7 +319,8 @@ async function reconfirmOutcome(args: {
     deps.logger.warn(
       `Dwell ${dwell.id} outcome re-confirm errored; proceeding (fail-open): ${extractErrorMessage(error)}`,
     );
-    return true;
+    // ... but not for one that is days late, see `isConfirmedNow`.
+    return !isTooLate({ since: dwell.fireAt });
   }
 }
 

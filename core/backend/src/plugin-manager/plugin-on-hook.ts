@@ -109,12 +109,14 @@ export function buildAfterPluginsReadyContext({
       hook,
       payload,
       tx,
+      occurredAt,
     }: {
       hook: Hook<T>;
       payload: T;
       tx?: OutboxExecutor;
+      occurredAt?: Date;
     }) => {
-      await eventBus.emit({ hook, payload, ...(tx ? { tx } : {}) });
+      await eventBus.emit({ hook, payload, ...(tx ? { tx } : {}), occurredAt });
     },
   };
 }

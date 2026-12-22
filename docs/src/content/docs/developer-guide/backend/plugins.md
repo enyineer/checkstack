@@ -169,7 +169,7 @@ env.registerInit({
     onHook({
       hook: someHook,
       listener: async (payload) => service.handle(payload),
-      options: { mode: "work-queue", workerGroup: "handle-something" },
+      options: { mode: "work-queue", workerGroup: "handle-something", staleAfterSeconds: "never" },
     });
   },
 });
@@ -469,10 +469,19 @@ Your own router omits the procedures `defineSettings` emitted. See [Plugin setti
 
 ```ts
 // jobs.ts: export the persisted half so a test can pin it
-import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
+import {
+  OUTWARD_STALE_AFTER_SECONDS,
+  type JobSpec,
+  type WorkerSpec,
+} from "@checkstack/backend-api";
 
 export const sweepJob = { id: "sweep", cron: "17 * * * *" } satisfies JobSpec;
-export const exportWorker = { id: "export", retries: 3 } satisfies WorkerSpec;
+export const exportWorker = {
+  id: "export",
+  retries: 3,
+  // Somebody waits for it: not worth much tomorrow.
+  staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+} satisfies WorkerSpec;
 ```
 
 ```ts
@@ -547,7 +556,12 @@ afterPluginsReady: async ({ onHook }) => {
   onHook({
     hook: itemCreatedHook,
     listener: async ({ itemId }) => syncToDatabase({ itemId }),
-    options: { mode: "work-queue", workerGroup: "item-sync", maxRetries: 5 },
+    options: {
+      mode: "work-queue",
+      workerGroup: "item-sync",
+      maxRetries: 5,
+      staleAfterSeconds: "never", // a late sync is still right
+    },
   });
 
   // instance-local: in memory, not distributed
@@ -565,7 +579,7 @@ afterPluginsReady: async ({ onHook }) => {
 | `broadcast` | Every running instance, not retried | State of the process: a local cache, open sockets |
 | `instance-local` | In memory on this instance | Cleanup, shutdown |
 
-The mode is required. A work-queue listener can see an event twice, so make it idempotent. See [Subscribe and choose a mode](/checkstack/developer-guide/backend/hooks/#subscribe-and-choose-a-mode) for the guarantees.
+The mode is required, and with `work-queue` also `staleAfterSeconds`: how old an event may be after a downtime and still be handled. A work-queue listener can see an event twice, so make it idempotent. See [Subscribe and choose a mode](/checkstack/developer-guide/backend/hooks/#subscribe-and-choose-a-mode) for the guarantees.
 
 > [!WARNING]
 > Use a different `workerGroup` for every subscription of your plugin, also across hooks. A duplicate stops the boot. The name is persisted: renaming it strands queued deliveries.
@@ -671,7 +685,7 @@ onHook({
     if (!metadataPluginId) return; // a package without a backend part
     await removeOwnedBy({ pluginId: metadataPluginId });
   },
-  options: { mode: "work-queue", workerGroup: "my-orphan-cleanup" },
+  options: { mode: "work-queue", workerGroup: "my-orphan-cleanup", staleAfterSeconds: "never" },
 });
 ```
 

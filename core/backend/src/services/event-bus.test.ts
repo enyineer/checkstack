@@ -51,6 +51,54 @@ describe("EventBus", () => {
     eventBus = new EventBus(mockQueueManager, mockLogger);
   });
 
+  describe("Events that waited", () => {
+    const hook = defineHook({ id: "test.thing.happened", payload: z.object({ n: z.number() }) });
+    const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000);
+
+    async function listen() {
+      const skipped: string[] = [];
+      mockQueueManager.recordSkippedJob = ({ consumerGroup }) => void skipped.push(consumerGroup);
+      const told: Array<string | undefined> = [];
+      const cleaned: number[] = [];
+      await eventBus.subscribe({
+        pluginId: "p",
+        hook,
+        listener: async (_payload, meta) => void told.push(meta?.occurredAt),
+        options: { mode: "work-queue", workerGroup: "tell", staleAfterSeconds: 3600 },
+      });
+      await eventBus.subscribe({
+        pluginId: "p",
+        hook,
+        listener: async ({ n }) => void cleaned.push(n),
+        options: { mode: "work-queue", workerGroup: "clean", staleAfterSeconds: "never" },
+      });
+      return { skipped, told, cleaned };
+    }
+
+    it("skips an old event for the listener that acts on fresh ones only, and counts it", async () => {
+      const { skipped, told, cleaned } = await listen();
+      await eventBus.emit({ hook, payload: { n: 1 }, occurredAt: twoHoursAgo });
+      expect(told).toEqual([]);
+      expect(cleaned).toEqual([1]);
+      expect(skipped).toEqual(["p.tell"]);
+      await eventBus.emit({ hook, payload: { n: 2 } });
+      expect(told).toHaveLength(1);
+      expect(Date.now() - new Date(told[0]!).getTime()).toBeLessThan(60_000);
+    });
+
+    it("counts an event a listener itself found too old", async () => {
+      const { skipped } = await listen();
+      await eventBus.subscribe({
+        pluginId: "p",
+        hook,
+        listener: async () => "stale" as const,
+        options: { mode: "work-queue", workerGroup: "self", staleAfterSeconds: "never" },
+      });
+      await eventBus.emit({ hook, payload: { n: 1 } });
+      expect(skipped).toEqual(["p.self"]);
+    });
+  });
+
   describe("Renamed hooks (legacyIds)", () => {
     it("keeps draining deliveries queued under a retired hook id", async () => {
       const hook = defineHook({
@@ -65,7 +113,7 @@ describe("EventBus", () => {
         listener: async ({ id }) => {
           seen.push(id);
         },
-        options: { mode: "work-queue", workerGroup: "thing-cleanup" },
+        options: { mode: "work-queue", workerGroup: "thing-cleanup", staleAfterSeconds: "never" },
       });
 
       // A delivery enqueued under the OLD id before the upgrade.
@@ -99,7 +147,7 @@ describe("EventBus", () => {
         pluginId: "test-plugin",
         hook,
         listener: async () => {},
-        options: { mode: "work-queue", workerGroup: "thing-cleanup" },
+        options: { mode: "work-queue", workerGroup: "thing-cleanup", staleAfterSeconds: "never" },
       });
       await eventBus.emit({ hook, payload: { id: "x" } });
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -133,7 +181,7 @@ describe("EventBus", () => {
         listener: async () => {},
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -145,7 +193,7 @@ describe("EventBus", () => {
           listener: async () => {},
           options: {
             mode: "work-queue",
-            workerGroup: "sync",
+            workerGroup: "sync", staleAfterSeconds: "never",
           },
         }),
       ).rejects.toThrow("Duplicate workerGroup 'sync' detected");
@@ -161,7 +209,7 @@ describe("EventBus", () => {
         listener: async () => {},
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -171,7 +219,7 @@ describe("EventBus", () => {
         listener: async () => {},
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -193,7 +241,7 @@ describe("EventBus", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -205,7 +253,7 @@ describe("EventBus", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -292,7 +340,7 @@ describe("EventBus", () => {
         listener: async () => {},
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -306,7 +354,7 @@ describe("EventBus", () => {
         listener: async () => {},
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -352,7 +400,7 @@ describe("EventBus", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "fail-group",
+          workerGroup: "fail-group", staleAfterSeconds: "never",
           maxRetries: 0,
         },
       });
@@ -519,7 +567,7 @@ describe("EventBus", () => {
     it("gives every event an id that all listeners share", async () => {
       const a = await listen({ options: { mode: "broadcast" } });
       const b = await listen({
-        options: { mode: "work-queue", workerGroup: "work" },
+        options: { mode: "work-queue", workerGroup: "work", staleAfterSeconds: "never" },
       });
       await eventBus.emit({ hook, payload: { value: 1 } });
       await eventBus.emit({ hook, payload: { value: 2 } });
@@ -538,7 +586,7 @@ describe("EventBus", () => {
       };
       await listen({ options: { mode: "broadcast" } });
       await listen({
-        options: { mode: "work-queue", workerGroup: "work", maxRetries: 5 },
+        options: { mode: "work-queue", workerGroup: "work", staleAfterSeconds: "never", maxRetries: 5 },
       });
       expect(seen).toEqual([
         expect.objectContaining({ groupLifetime: "instance", maxRetries: 0 }),
@@ -551,7 +599,7 @@ describe("EventBus", () => {
     });
 
     it("a subscription made after the last one ended works (a reinstalled plugin)", async () => {
-      const options = { mode: "work-queue", workerGroup: "work" } as const;
+      const options = { mode: "work-queue", workerGroup: "work", staleAfterSeconds: "never" } as const;
       const first = await listen({ options });
       await first.unsubscribe({ deleteGroup: true });
       await eventBus.emit({ hook, payload: { value: 1 } });

@@ -27,6 +27,7 @@ import {
   type Versioned,
   type WorkerDefinition,
   type WorkerHandle,
+  type WorkOutcome,
 } from "@checkstack/backend-api";
 import { testPluginMetadata } from "@checkstack/common";
 import type {
@@ -263,7 +264,10 @@ export interface TestPlugin {
   /** Run a registered job's `run` once. */
   runJob(args: { id: string }): Promise<void>;
   /** Hand a payload to a registered worker's handler. */
-  runWorker(args: { id: string; data: unknown }): Promise<void>;
+  runWorker(args: { id: string; data: unknown;
+    /** When the job was due; an old one shows what `staleAfterSeconds` does. */
+    dueAt?: Date;
+  }): Promise<WorkOutcome>;
   /** Run the `onUserDeleted` handler the plugin registered. */
   deleteUser(args: { userId: string; tx?: UserDeletedContext["tx"] }): Promise<void>;
   /** Run every registered cleanup, last registered first. */
@@ -723,18 +727,19 @@ export function createTestPlugin({
       if (!job) throw new Error(`${metadata.pluginId} registered no job ${id}.`);
       await job.run({ logger: resolveService(coreServices.logger) });
     },
-    runWorker: async ({ id, data }) => {
+    runWorker: async ({ id, data, dueAt = new Date() }) => {
       const worker = workers.find((candidate) => candidate.definition.id === id);
       if (!worker) {
         throw new Error(`${metadata.pluginId} registered no worker ${id}.`);
       }
       // The same parse-then-handle the host runs: data the worker's payload
       // schema rejects throws an UnrecoverableJobError here too.
-      await worker.worker.run({
+      return await worker.worker.run({
         job: {
           id: `job-${worker.enqueued.length}`,
           data,
-          timestamp: new Date(),
+          timestamp: dueAt,
+          dueAt,
           attempts: 0,
         },
         logger: resolveService(coreServices.logger),

@@ -37,7 +37,7 @@ describe("createPluginEventBus", () => {
     await pluginBus.subscribe({
       hook: pinged,
       listener,
-      options: { mode: "work-queue", workerGroup: "g" },
+      options: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" },
     });
 
     expect(subscribed).toHaveLength(1);
@@ -45,7 +45,7 @@ describe("createPluginEventBus", () => {
       pluginId: "demo",
       hook: pinged,
       listener,
-      options: { mode: "work-queue", workerGroup: "g" },
+      options: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" },
     });
   });
 

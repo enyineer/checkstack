@@ -1,4 +1,4 @@
-import { formatDuration } from "@checkstack/common";
+import { countLabel, formatDuration } from "@checkstack/common";
 import { useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -8,6 +8,9 @@ import {
   type JobSummaryDto,
 } from "@checkstack/queue-common";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
   cn,
   Card,
   CardContent,
@@ -350,6 +353,46 @@ const JobsTableBody = ({
   );
 };
 
+/**
+ * Jobs that were due while the platform was not running, and had become too old
+ * to be useful. Nothing to do for the operator, but it answers "why did nobody
+ * get a message about that?".
+ */
+const SkippedJobsAlert = ({
+  skipped,
+}: {
+  skipped: Awaited<
+    ReturnType<ReturnType<typeof usePluginClient<typeof QueueApi>>["getStats"]["call"]>
+  >["skipped"];
+}) => {
+  const total = skipped.reduce((sum, entry) => sum + entry.count, 0);
+  return (
+    <Alert variant="info">
+      <AlertTitle>
+        {countLabel({ count: total, singular: "old job" })} not run in the last
+        week
+      </AlertTitle>
+      <AlertDescription>
+        They waited too long, usually because the platform was not running.
+        Messages, pages and automations about the past are left out; cleanups
+        always run.
+        <ul className="mt-2 space-y-0.5">
+          {skipped.map((entry) => (
+            <li key={`${entry.queue}/${entry.consumerGroup}`}>
+              {humanizeConsumerGroup({ group: entry.consumerGroup })}:{" "}
+              {entry.count} (the oldest from{" "}
+              <span title={entry.oldestDueAt.toString()}>
+                {formatRelative(entry.oldestDueAt)}
+              </span>
+              )
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  );
+};
+
 const SUB_TABS = [
   { id: "pending", label: "Pending" },
   { id: "active", label: "Active" },
@@ -378,6 +421,10 @@ export const QueueRuntimePanel = () => {
         subject="Queue"
         recommendation="Switch to a Redis-backed queue (e.g. BullMQ) for cluster-wide visibility."
       />
+
+      {stats && stats.skipped.length > 0 && (
+        <SkippedJobsAlert skipped={stats.skipped} />
+      )}
 
       <Card>
         <CardHeader>

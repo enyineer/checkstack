@@ -283,3 +283,21 @@ export const hookOutbox = pgTable(
       .where(sql`dispatched_at IS NULL`),
   }),
 );
+
+/**
+ * Jobs and events the platform did not run because they had waited too long
+ * (`staleAfterSeconds`), counted per consumer for the queue page. Shared by all
+ * pods; an entry is shown for a week.
+ */
+export const queueSkippedJobs = pgTable(
+  "queue_skipped_jobs",
+  {
+    queue: text("queue").notNull(),
+    consumerGroup: text("consumer_group").notNull(),
+    count: integer("count").notNull(),
+    /** When the oldest skipped job was due. */
+    oldestDueAt: timestamp("oldest_due_at", { withTimezone: true }).notNull(),
+    lastSkippedAt: timestamp("last_skipped_at", { withTimezone: true }).notNull(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.queue, t.consumerGroup] }) }),
+);

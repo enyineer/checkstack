@@ -25,6 +25,7 @@ import path, { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { coreHooks, coreServices, emitResourceLifecycle } from "@checkstack/backend-api";
 import type { ConfigService } from "@checkstack/backend-api";
+import { createAdvisoryLockService } from "@checkstack/backend-api/host";
 import { storageSchema } from "@checkstack/storage-backend";
 import {
   createTestFolderStorage,
@@ -165,6 +166,10 @@ describe.skipIf(!isIntegrationEnabled())(
         plugin: voiceBackend,
         database: testDb.db,
         services: [
+          provideService(
+            coreServices.advisoryLock,
+            createAdvisoryLockService(testDb.pool),
+          ),
           provideService(coreServices.cacheManager, cacheStub),
           provideService(storageServiceRef, realStorage.storage),
           provideService(directAcknowledgeServiceRef, {
@@ -501,6 +506,24 @@ describe.skipIf(!isIntegrationEnabled())(
         await plugin.runWorker({ id: "place-call", data });
       return queued.length;
     }
+
+    describe("a call that waited while no instance ran", () => {
+      it("is not placed any more, and the record says why", async () => {
+        await useFakeProvider({ script: "1" });
+        await strategy!.send(sendContext({ notificationId: "n-late", ackActionId: "handle-late" }));
+        const worker = plugin.workers.find((entry) => entry.definition.id === "place-call")!;
+        const [data] = worker.enqueued.splice(0);
+        const dueAt = new Date(Date.now() - 20 * 60_000);
+        expect(await plugin.runWorker({ id: "place-call", data, dueAt })).toBe("stale");
+        const { rows } = await testDb.pool.query("SELECT status, timeline::text AS timeline FROM call_records");
+        expect(rows).toHaveLength(1);
+        expect(rows[0].status).toBe("failed");
+        expect(rows[0].timeline).toContain("Not placed");
+        expect(acknowledged).toEqual([]);
+        // A second delivery changes nothing.
+        expect(await plugin.runWorker({ id: "place-call", data, dueAt })).toBe("stale");
+      });
+    });
 
     describe("notification acknowledged by a key press", () => {
       it("pressing 1 acknowledges the notification through the direct-acknowledge path, exactly once", async () => {

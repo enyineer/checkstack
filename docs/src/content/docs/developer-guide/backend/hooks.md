@@ -41,7 +41,11 @@ afterPluginsReady: async ({ onHook }) => {
     listener: async ({ incidentId }, meta) => {
       await closeTicket({ incidentId, idempotencyKey: meta?.eventId });
     },
-    options: { mode: "work-queue", workerGroup: "ticket-close" },
+    options: {
+      mode: "work-queue",
+      workerGroup: "ticket-close",
+      staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+    },
   });
 
   // On every instance, not retried: state of this process.
@@ -62,6 +66,7 @@ afterPluginsReady: async ({ onHook }) => {
 | `instance-local` | This process, for hooks emitted with `emitLocal` | Logged |
 
 - **A work-queue listener must be idempotent.** It can see an event twice: it failed half way, or its instance died. `meta.eventId` is the same for every delivery of one event and for every subscriber.
+- **`staleAfterSeconds` is required with `work-queue`.** While no instance runs, events wait, and all of them arrive at the next start. Use `OUTWARD_STALE_AFTER_SECONDS` (one hour) when the listener tells somebody or starts something, and `"never"` when it cleans up or brings data in line. `meta.occurredAt` says when the event happened. See [Old jobs](/checkstack/developer-guide/backend/queue-system/#old-jobs).
 - **An event waits for its worker group** while no instance runs, up to a week. A broadcast reaches the instances that run now.
 - **A payload that does not match the hook's schema** is logged and dropped without retries.
 - **Events can arrive out of order**, and a retried one arrives late. Re-read the current state instead of trusting the event to be the newest.
@@ -129,7 +134,7 @@ onHook({
     if (resourceType !== incidentResourceTypes.incident) return;
     await removeRowsFor({ ids });
   },
-  options: { mode: "work-queue", workerGroup: "my-cleanup" },
+  options: { mode: "work-queue", workerGroup: "my-cleanup", staleAfterSeconds: "never" },
 });
 ```
 

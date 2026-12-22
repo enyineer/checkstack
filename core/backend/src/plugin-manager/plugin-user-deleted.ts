@@ -68,7 +68,8 @@ export function createUserDeletedSubscriber({
           await handler({ userId, tx });
         });
       },
-      options: { mode: "work-queue", workerGroup },
+      // Personal data goes, however late the event arrives.
+      options: { mode: "work-queue", workerGroup, staleAfterSeconds: "never" },
     });
   }
   }

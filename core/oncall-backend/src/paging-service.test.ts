@@ -40,7 +40,7 @@ function harness({
     onlyIfUnset: boolean;
   }> = [];
   const homeAcks: Array<{ userId: string; systemId: string }> = [];
-  const state = { chain, failNotify: false, removedUsers: new Set<string>() };
+  const state = { chain, failNotify: false, problemOpen: true, removedUsers: new Set<string>() };
 
   const resolveOnCall = async (): Promise<ResolvedOnCall> => ({
     attached: true,
@@ -95,6 +95,7 @@ function harness({
         ],
       }));
     },
+    problemIsOpen: async () => state.problemOpen,
     setResponder: async (args) => {
       responders.push(args);
     },
@@ -171,6 +172,43 @@ const open = (
     requirePolicy: false,
     ...extra,
   });
+
+describe("a page whose timer ran out while no instance ran", () => {
+  const twoLevels = { levels: [lvl(["alice"]), lvl(["bob"])], repeatCount: 0 };
+
+  test("starts the level's timer again while the problem is open, then escalates", async () => {
+    const h = harness({ chain: twoLevels });
+    await open(h, { problemId: "p1" });
+    await h.advance({ minutes: 3 * 24 * 60 });
+    // Nobody is told anything right after the start ...
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"]]);
+    const page = [...h.store.pages.values()][0]!;
+    expect(page.status).toBe("open");
+    // ... but an outage that goes on is not forgotten.
+    await h.advance({ minutes: 10 });
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"], ["bob"]]);
+  });
+
+  test("ends quietly when the problem is over, or nobody can say", async () => {
+    for (const problemId of ["p1", null]) {
+      const h = harness({ chain: twoLevels });
+      await open(h, problemId ? { problemId } : {});
+      h.state.problemOpen = false;
+      const emitted = h.emitted.length;
+      await h.advance({ minutes: 14 * 24 * 60 });
+      expect(h.notifications).toHaveLength(1);
+      expect([...h.store.pages.values()][0]!.status).toBe("expired");
+      expect(h.emitted).toHaveLength(emitted);
+    }
+  });
+
+  test("a short downtime changes nothing", async () => {
+    const h = harness({ chain: twoLevels });
+    await open(h, { problemId: "p1" });
+    await h.advance({ minutes: 45 });
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"], ["bob"]]);
+  });
+});
 
 describe("opening a page", () => {
   test("pages level 1 as a critical page with acknowledge, the call flow and an idempotency key", async () => {

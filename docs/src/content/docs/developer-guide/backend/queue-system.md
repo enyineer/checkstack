@@ -10,6 +10,7 @@ The queue runs work outside a request: a nightly cleanup, an export, a call to a
 ```ts
 import { z } from "zod";
 import {
+  OUTWARD_STALE_AFTER_SECONDS,
   coreServices,
   createBackendPlugin,
   type JobSpec,
@@ -18,7 +19,12 @@ import {
 
 // jobs.ts: the persisted half, so a test can pin the names
 export const sweepJob = { id: "sweep", cron: "17 * * * *" } satisfies JobSpec;
-export const exportWorker = { id: "export", retries: 3 } satisfies WorkerSpec;
+export const exportWorker = {
+  id: "export",
+  retries: 3,
+  // Somebody waits for it: not worth much tomorrow.
+  staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+} satisfies WorkerSpec;
 
 // One schema is the job's shape, for the compiler and at run time.
 export const ExportRequestSchema = z.object({ reportId: z.string() });
@@ -125,6 +131,37 @@ handler: async ({ data, job }) => {
 },
 ```
 
+### Old jobs
+
+When no instance ran for days, everything that waited is delivered in the first minute after the start. Cleaning up late is right. Telling somebody about last Tuesday is not. So every worker says how old a job may be, in `staleAfterSeconds`, counted from when the job was due:
+
+| The work ... | `staleAfterSeconds` |
+| --- | --- |
+| tells somebody or starts something: a message, a page, a webhook, an automation | `OUTWARD_STALE_AFTER_SECONDS` (one hour) |
+| cleans up or brings data in line | `"never"` |
+| reads the present, many times over: a poll, a check | a day or so, to skip the pile |
+
+An older job is not run. It is counted on the queue page, so an administrator can see why a message never came.
+
+Sometimes only the handler can tell. Use `"never"`, compare `job.dueAt`, bring your own state in order and return `"stale"`, so it is counted too:
+
+```ts
+import { isStale } from "@checkstack/backend-api";
+
+handler: async ({ data, job }) => {
+  if (isStale({ since: job.dueAt, staleAfterSeconds: 15 * 60 })) {
+    await calls.markNotPlaced({ callId: data.callId });
+    return "stale";
+  }
+  await calls.place({ callId: data.callId });
+},
+```
+
+> [!IMPORTANT]
+> The age of a job says nothing about whether it is still true. Before you skip something that reports a problem, check whether the problem is still there: nobody may miss an outage that is going on because the platform was down when it began.
+
+A scheduled job runs late by default, because most look at the present. Set `staleAfterSeconds` on one that speaks about its time, like a weekly report. A sweep that finds overdue rows in your own table needs the same care: the rows do not know that the platform was down.
+
 ### Persisted names
 
 Queue names, consumer groups and schedule keys live in the queue backend, so they are derived once and never change on their own:
@@ -176,6 +213,8 @@ What differs:
 | Restart | Waiting jobs are lost, schedules are created again | Everything is kept |
 | Size | `enqueue` fails at `maxQueueSize` (10,000 by default) | Bounded by Redis |
 | Finished jobs shown | The last 200 per state | Completed for 1 hour (1,000 per group), failed for 7 days (5,000 per group) |
+
+BullMQ needs **three Redis connections per instance**, however many plugins and queues it has.
 
 Use the in-memory queue for development and small single-instance installs.
 
@@ -287,6 +326,8 @@ register(env) {
 - **Report a failed connection, do not throw it.** `testConnection` resolves to `{ ok: false, message, details }` when the server cannot be used, and leaves nothing behind there.
 - **`movePending` and `importPending`** carry the waiting jobs when an administrator changes the backend. Several instances call `movePending` at once.
 - **Schedules are not optional.** The scheduled jobs of every plugin use them. `nextCronRun` gives the next time of a cron pattern when your broker has no schedules.
+- **Keep `dueAt`.** A retry, a restart and a move to another backend do not make a job younger.
+- **Share connections.** The platform opens over a hundred queues with a few hundred consumers. A connection for each exhausts a small managed server. The BullMQ backend waits for all of them on one, see `marker-reader.ts`.
 - **Your server can be down.** `consume` must succeed and start later. `enqueue` must fail within seconds, and work again when the server is back.
 
 The platform checks the options of every call (`assertEnqueueOptions` and its siblings), so a backend can rely on their ranges.

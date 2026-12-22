@@ -17,7 +17,7 @@ interface AdvisoryLockService { tryAcquire(key: string): Promise<AdvisoryLockHan
 
 ### AfterPluginsReadyContext
 ```ts
-type AfterPluginsReadyContext = { onHook: <T>(args: { hook: Hook<T>; listener: (payload: T, meta?: HookEventMeta) => Promise<void>; options: HookSubscribeOptions; }) => HookUnsubscribe; emitHook: <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; }) => Promise<void>; };
+type AfterPluginsReadyContext = { onHook: <T>(args: { hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }) => HookUnsubscribe; emitHook: <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; occurredAt?: Date; }) => Promise<void>; };
 ```
 
 ### ApplicationUser
@@ -232,17 +232,17 @@ type Deps = Record<string, ServiceRef<unknown>>;
 
 ### EmitHookFn
 ```ts
-type EmitHookFn = <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; }) => Promise<void>;
+type EmitHookFn = <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; occurredAt?: Date; }) => Promise<void>;
 ```
 
 ### ErasedWorker
 ```ts
-interface ErasedWorker { id: string; run: (args: { job: QueueJob<unknown>; logger: Logger; }) => Promise<void>; }
+interface ErasedWorker { id: string; run: (args: { job: QueueJob<unknown>; logger: Logger; }) => Promise<WorkOutcome>; }
 ```
 
 ### EventBus
 ```ts
-interface EventBus { subscribe<T>(args: { hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; tx?: OutboxExecutor; }): Promise<void>; emitLocal<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; }): Promise<void>; }
+interface EventBus { subscribe<T>(args: { hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; occurredAt?: Date; tx?: OutboxExecutor; }): Promise<void>; emitLocal<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; }): Promise<void>; }
 ```
 
 ### ExtensionPoint
@@ -312,17 +312,17 @@ interface Hook<T = unknown> { readonly id: string; readonly payload: z.ZodType<T
 
 ### HookEventMeta
 ```ts
-interface HookEventMeta { actor: Actor; eventId?: string; }
+interface HookEventMeta { actor: Actor; eventId?: string; occurredAt?: string; }
 ```
 
 ### HookListener
 ```ts
-type HookListener<T> = (payload: T, meta?: HookEventMeta) => Promise<void>;
+type HookListener<T> = (payload: T, meta?: HookEventMeta) => Promise<WorkOutcome>;
 ```
 
 ### HookSubscribeOptions
 ```ts
-type HookSubscribeOptions = { mode: "broadcast"; workerGroup?: never; maxRetries?: never; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; } | { mode: "instance-local"; workerGroup?: never; maxRetries?: never; };
+type HookSubscribeOptions = { mode: "broadcast"; workerGroup?: never; maxRetries?: never; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; staleAfterSeconds: StaleAfter; } | { mode: "instance-local"; workerGroup?: never; maxRetries?: never; };
 ```
 
 ### HookUnsubscribe
@@ -377,7 +377,7 @@ type JobSchedule = { cron: string; intervalSeconds?: never; } | { intervalSecond
 
 ### JobSpec
 ```ts
-type JobSpec = JobSchedule & { id: string; retries?: number; names?: JobNames; };
+type JobSpec = JobSchedule & { id: string; retries?: number; staleAfterSeconds?: StaleAfter; names?: JobNames; };
 ```
 
 ### LateBoundHook
@@ -508,6 +508,11 @@ const OPERATOR_LABELS: Record<"matches" | "includes" | "endsWith" | "startsWith"
 ### OPERATOR_PHRASES
 ```ts
 const OPERATOR_PHRASES: Record<"matches" | "includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
+```
+
+### OUTWARD_STALE_AFTER_SECONDS
+```ts
+const OUTWARD_STALE_AFTER_SECONDS: number
 ```
 
 ### OptionalClient
@@ -817,7 +822,7 @@ type SecretPathSegment = string | number;
 
 ### SecretReentryError
 ```ts
-class SecretReentryError { cause?: unknown; constructor(__0: { paths: SecretPathSegment[][]; }); message: string; name: string; readonly code: "BAD_REQUEST"; readonly data: { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }; readonly defined: boolean; readonly status: number; stack?: string | undefined; static __@hasInstance@32376(instance: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number; toJSON(): ORPCErrorJSON<"BAD_REQUEST", { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }> }
+class SecretReentryError { cause?: unknown; constructor(__0: { paths: SecretPathSegment[][]; }); message: string; name: string; readonly code: "BAD_REQUEST"; readonly data: { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }; readonly defined: boolean; readonly status: number; stack?: string | undefined; static __@hasInstance@32390(instance: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number; toJSON(): ORPCErrorJSON<"BAD_REQUEST", { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }> }
 ```
 
 ### SecretResolutionResult
@@ -868,6 +873,11 @@ type ShutdownHook = { name: string; run: (context: ShutdownContext) => Promise<v
 ### SsrfBlockedError
 ```ts
 class SsrfBlockedError { cause?: unknown; constructor(__0: { host: string; blockedIp: string; cidr: string; }); message: string; name: string; readonly blockedIp: string; readonly cidr: string; readonly host: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+```
+
+### StaleAfter
+```ts
+type StaleAfter = number | "never";
 ```
 
 ### TDigestState
@@ -960,9 +970,14 @@ interface VersionedPluginRecord<T = unknown> extends VersionedRecord<T> { plugin
 interface VersionedRecord<T = unknown> { version: number; data: T; migratedAt?: Date; originalVersion?: number; }
 ```
 
+### WorkOutcome
+```ts
+type WorkOutcome = void | "stale";
+```
+
 ### WorkerDefinition
 ```ts
-interface WorkerDefinition<T> extends WorkerSpec { payload: z.ZodType<T>; handler: (args: { data: T; job: QueueJob<T>; }) => Promise<void>; }
+interface WorkerDefinition<T> extends WorkerSpec { payload: z.ZodType<T>; handler: (args: { data: T; job: QueueJob<T>; }) => Promise<WorkOutcome>; }
 ```
 
 ### WorkerHandle
@@ -977,7 +992,7 @@ type WorkerRegistrar = <T>(worker: WorkerDefinition<T>) => WorkerHandle<T>;
 
 ### WorkerSpec
 ```ts
-interface WorkerSpec { id: string; retries?: number; names?: Pick<JobNames, "queue" | "group">; }
+interface WorkerSpec { id: string; retries?: number; staleAfterSeconds: StaleAfter; names?: Pick<JobNames, "queue" | "group">; }
 ```
 
 ### WriteCaller
@@ -1258,6 +1273,11 @@ function isSecretSchema(schema: z.ZodTypeAny): boolean
 ### isServiceAllowedByScope
 ```ts
 function isServiceAllowedByScope({ pluginId, serviceScope, }: { pluginId: string; serviceScope: readonly string[] | undefined; }): boolean
+```
+
+### isStale
+```ts
+function isStale({ since, staleAfterSeconds, now, }: { since: Date; staleAfterSeconds: StaleAfter; now?: Date; }): boolean
 ```
 
 ### isTimeoutError

@@ -14,7 +14,7 @@ import type {
   AutomationMode,
   Trigger,
 } from "@checkstack/automation-common";
-import { coreHooks, type Logger } from "@checkstack/backend-api";
+import { coreHooks, type Logger, type WorkOutcome } from "@checkstack/backend-api";
 import { automationResourceTypes } from "@checkstack/automation-common";
 import {
   SYSTEM_ACTOR,
@@ -36,6 +36,7 @@ import { renderString } from "./render";
 import { buildInitialScope, seedContextArtifacts } from "./scope";
 import { enrichRunScopeWithOutcomes, enrichScopeWithState } from "./state-scope";
 import { outcomeConditionsIn } from "../outcomes/outcome-conditions";
+import { isTooLate } from "./staleness";
 import { armDwell, type StartRunFromDwell } from "./dwell";
 import {
   evaluateOutcomeGate,
@@ -124,7 +125,7 @@ export async function setupTriggerSubscriptions(
             );
             return;
           }
-          await handleTriggerFiring({
+          return await handleTriggerFiring({
             deps: args.deps,
             automationStore: args.automationStore,
             qualifiedEventId: trigger.qualifiedId,
@@ -132,11 +133,14 @@ export async function setupTriggerSubscriptions(
             actor: meta?.actor ?? SYSTEM_ACTOR,
             contextKey: (await trigger.contextKey?.({ payload })) ?? null,
             deliveryId: meta?.eventId,
+            occurredAt: meta?.occurredAt ? new Date(meta.occurredAt) : undefined,
           });
         },
         options: {
           mode: "work-queue",
           workerGroup: `automation-trigger-${trigger.qualifiedId}`,
+          // A late event starts nothing, but ends the runs that waited for it.
+          staleAfterSeconds: "never",
         },
       });
       teardowns.push(teardown);
@@ -419,13 +423,16 @@ export interface HandleTriggerFiringArgs {
    * started twice.
    */
   deliveryId?: string;
+  /** When the event happened, if that can be a while ago. */
+  occurredAt?: Date;
 }
 
 export async function handleTriggerFiring(
   args: HandleTriggerFiringArgs,
-): Promise<void> {
+): Promise<WorkOutcome> {
   // ── Step 1: resume any waiting runs ──
   await wakeWaitingRuns(args);
+  if (args.occurredAt && isTooLate({ since: args.occurredAt })) return "stale";
 
   // ── Step 2: route to fresh runs for automations referencing this event ──
   // Resolve the enabled automations referencing this event ONCE and reuse the
@@ -545,6 +552,7 @@ export async function resumeTriggerWait(args: {
   triggerPayload: Record<string, unknown>;
   actor: Actor;
   contextKey: string | null;
+  occurredAt?: Date;
 }): Promise<void> {
   const { lock } = args;
   // Evaluate filter template if present.
@@ -590,6 +598,7 @@ export async function resumeTriggerWait(args: {
       runAs: automation.runAs ?? null,
     },
     waitedAtPath: lock.actionPath,
+    dueAt: args.occurredAt,
     payload: args.triggerPayload,
   });
 }

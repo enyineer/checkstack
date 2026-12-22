@@ -6,6 +6,7 @@ import {
   type QueueJob,
 } from "@checkstack/queue-api";
 import type { Logger } from "./types";
+import { isStale, type StaleAfter, type WorkOutcome } from "./staleness";
 
 /**
  * Persisted names of a job or worker.
@@ -54,6 +55,14 @@ export type JobSpec = JobSchedule & {
    * rethrown so the queue retries it.
    */
   retries?: number;
+  /**
+   * How late a run may start, see {@link StaleAfter}. A late run is what is left
+   * of the ticks while no instance was up. Most jobs look at the present and
+   * should run late too; set it for one that says something about its time, like
+   * a report.
+   * @default "never"
+   */
+  staleAfterSeconds?: StaleAfter;
   /** Pin the persisted names of a job that predates the naming convention. */
   names?: JobNames;
 };
@@ -77,6 +86,14 @@ export interface WorkerSpec {
    * failing handler is logged and rethrown so the queue can retry it.
    */
   retries?: number;
+  /**
+   * How old a job may be and still run, see {@link StaleAfter}. Required,
+   * because only the plugin knows: use {@link OUTWARD_STALE_AFTER_SECONDS} when
+   * the work tells somebody or starts something, `"never"` when it cleans up or
+   * brings data in line. A job that is older is skipped and counted on the queue
+   * page.
+   */
+  staleAfterSeconds: StaleAfter;
   /** Pin the persisted names of a worker that predates the naming convention. */
   names?: Pick<JobNames, "queue" | "group">;
 }
@@ -98,8 +115,12 @@ export interface WorkerSpec {
 export interface WorkerDefinition<T> extends WorkerSpec {
   /** Zod schema of the job data; the handler's `data` type is inferred from it. */
   payload: z.ZodType<T>;
-  /** Process one job, with data already parsed by `payload`. */
-  handler: (args: { data: T; job: QueueJob<T> }) => Promise<void>;
+  /**
+   * Process one job, with data already parsed by `payload`. Return `"stale"` when
+   * the handler itself found the work too old and left it: it is counted like
+   * one `staleAfterSeconds` stopped.
+   */
+  handler: (args: { data: T; job: QueueJob<T> }) => Promise<WorkOutcome>;
 }
 
 /** What `env.registerWorker` returns. */
@@ -171,7 +192,8 @@ export type WorkerRegistrar = <T>(
  */
 export interface ErasedWorker {
   id: string;
-  run: (args: { job: QueueJob<unknown>; logger: Logger }) => Promise<void>;
+  /** Resolves to `"stale"` for a job that was too old and not run. */
+  run: (args: { job: QueueJob<unknown>; logger: Logger }) => Promise<WorkOutcome>;
 }
 
 /**
@@ -194,6 +216,8 @@ export function eraseWorker<T>({
   return {
     id: definition.id,
     run: async ({ job, logger }) => {
+      const { staleAfterSeconds } = definition;
+      if (isStale({ since: job.dueAt, staleAfterSeconds })) return "stale";
       const parsed = definition.payload.safeParse(job.data);
       if (!parsed.success) {
         const issues = parsed.error.issues
@@ -207,7 +231,7 @@ export function eraseWorker<T>({
         throw new UnrecoverableJobError({ message, cause: parsed.error });
       }
       try {
-        await definition.handler({
+        return await definition.handler({
           data: parsed.data,
           job: { ...job, data: parsed.data },
         });

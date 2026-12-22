@@ -250,7 +250,7 @@ onHook({
     if (resourceType !== oncallResourceTypes.schedule) return;
     await forgetSchedules({ ids });
   },
-  options: { mode: "work-queue", workerGroup: "my-schedule-cleanup" },
+  options: { mode: "work-queue", workerGroup: "my-schedule-cleanup", staleAfterSeconds: "never" },
 });
 ```
 

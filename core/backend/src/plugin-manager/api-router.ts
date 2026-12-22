@@ -162,10 +162,12 @@ async function resolveRequestContext({
     hook,
     payload,
     tx,
+    occurredAt,
   }: {
     hook: Hook<T>;
     payload: T;
     tx?: OutboxExecutor;
+    occurredAt?: Date;
   }) => {
     // Capture the authenticated caller as the event actor so automations can
     // filter on who/what caused the event (falls back to the system actor for
@@ -174,6 +176,7 @@ async function resolveRequestContext({
       hook,
       payload,
       ...(tx ? { tx } : {}),
+      occurredAt,
       meta: {
         actor: resolveActor(user),
       },

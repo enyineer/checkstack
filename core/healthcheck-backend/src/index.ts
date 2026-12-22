@@ -939,7 +939,7 @@ export default createBackendPlugin({
             await service.removeAllSystemAssociations(systemId);
             await cache.invalidateSystem(systemId);
           },
-          delivery: { mode: "work-queue", workerGroup: "system-cleanup" },
+          delivery: { mode: "work-queue", workerGroup: "system-cleanup", staleAfterSeconds: "never" },
         });
 
         // Push fresh assignments to connected satellites whenever they change.
@@ -967,7 +967,7 @@ export default createBackendPlugin({
             // checks; invalidate everything since we don't know which.
             await cache.invalidateAllSystems();
           },
-          options: { mode: "work-queue", workerGroup: "satellite-cleanup" },
+          options: { mode: "work-queue", workerGroup: "satellite-cleanup", staleAfterSeconds: "never" },
         });
 
         logger.debug("✅ Health Check Backend afterPluginsReady complete.");

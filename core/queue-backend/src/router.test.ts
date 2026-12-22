@@ -57,6 +57,17 @@ describe("Queue Router", () => {
         scope: "instance" as const,
       })
     ),
+    listSkippedJobs: mock(() =>
+      Promise.resolve([
+        {
+          queue: "problems",
+          consumerGroup: "oncall.oncall-problem-opened",
+          count: 3,
+          oldestDueAt: new Date(0),
+          lastSkippedAt: new Date(1),
+        },
+      ])
+    ),
     listJobs: mock(() =>
       Promise.resolve({ items: [], total: 0, hasMore: false })
     ),
@@ -188,6 +199,9 @@ describe("Queue Router", () => {
       expect(result.processing).toBe(5);
       expect(result.completed).toBe(100);
       expect(result.failed).toBe(2);
+      expect(result.skipped).toMatchObject([
+        { consumerGroup: "oncall.oncall-problem-opened", count: 3 },
+      ]);
       expect(mockManager.getAggregatedStats).toHaveBeenCalled();
     });
   });

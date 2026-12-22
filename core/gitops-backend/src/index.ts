@@ -272,7 +272,7 @@ export default createBackendPlugin({
               secretName: name,
             });
           },
-          options: { mode: "work-queue", workerGroup: "gitops-secret-resync" },
+          options: { mode: "work-queue", workerGroup: "gitops-secret-resync", staleAfterSeconds: "never" },
         });
 
         // Tell subscribers (the system hub) when a sync-history event lands.

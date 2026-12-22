@@ -144,3 +144,4 @@ export {
   type PluginInstaller,
   type PluginInstallerExtensionPoint,
 } from "./plugin-source";
+export * from "./staleness";

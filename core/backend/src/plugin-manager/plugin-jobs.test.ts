@@ -74,9 +74,11 @@ function createRecordingQueue() {
   const deliver = async ({
     group,
     data,
+    dueAt = new Date(),
   }: {
     group: string;
     data: unknown;
+    dueAt?: Date;
   }) => {
     const consumer = consumers.get(group);
     if (!consumer) throw new Error(`no consumer in group ${group}`);
@@ -84,6 +86,7 @@ function createRecordingQueue() {
       id: "j",
       data,
       timestamp: new Date(),
+      dueAt,
     };
     await consumer(job);
   };
@@ -108,8 +111,11 @@ function createHarness() {
     }
     return existing;
   };
+  const skipped: string[] = [];
   const queueManager = {
     getQueue: (name: string) => queueFor(name).queue,
+    recordSkippedJob: ({ consumerGroup }: { consumerGroup: string }) =>
+      void skipped.push(consumerGroup),
   } as unknown as QueueManager;
   const errors = mock((_message: string, ..._args: unknown[]) => {});
   const logger = {
@@ -124,8 +130,31 @@ function createHarness() {
     queueManager,
     getLogger: async () => logger,
   });
-  return { jobs, queueFor, logger, errors, queues };
+  return { jobs, queueFor, logger, errors, queues, skipped };
 }
+
+describe("jobs that waited too long", () => {
+  const dueAt = new Date(Date.now() - 2 * 3_600_000);
+  it("a worker skips and counts them, and so does a scheduled job that says so", async () => {
+    const { jobs, queueFor, skipped } = createHarness();
+    const ran: string[] = [];
+    const payload = z.object({});
+    const handler = (id: string) => async () => void ran.push(id);
+    jobs.registerWorker({ id: "tell", staleAfterSeconds: 3600, payload, handler: handler("tell") });
+    jobs.registerWorker({ id: "clean", staleAfterSeconds: "never", payload, handler: handler("clean") });
+    jobs.registerJob({ id: "report", cron: "0 9 * * 1", staleAfterSeconds: 3600, run: handler("report") });
+    jobs.registerJob({ id: "sweep", cron: "0 9 * * 1", run: handler("sweep") });
+    await jobs.activate();
+    for (const id of ["tell", "clean", "report", "sweep"]) {
+      const { queue, group } = resolveJobNames({ pluginId: "demo", id });
+      await queueFor(queue).deliver({ group, data: { job: id }, dueAt });
+    }
+    expect(ran).toEqual(["clean", "sweep"]);
+    expect(skipped).toEqual(["demo-tell-worker", "demo-report-worker"]);
+    await queueFor("demo-tell").deliver({ group: "demo-tell-worker", data: {} });
+    expect(ran.at(-1)).toBe("tell");
+  });
+});
 
 describe("resolveJobNames", () => {
   it("derives queue, group and job id from the plugin id and the job id", () => {
@@ -366,7 +395,7 @@ describe("registerJob", () => {
         run: async () => {},
       }),
     ).toThrow("same recurring-job key");
-    jobs.registerWorker({ id: "w", payload: z.object({}), handler: async () => {} });
+    jobs.registerWorker({ id: "w", staleAfterSeconds: "never", payload: z.object({}), handler: async () => {} });
     expect(() =>
       jobs.registerJob({
         id: "d",
@@ -392,6 +421,7 @@ describe("registerWorker", () => {
     const { jobs, queueFor } = createHarness();
     const worker = jobs.registerWorker({
       id: "sync",
+      staleAfterSeconds: "never",
       payload: SyncPayload,
       handler: async () => {},
     });
@@ -402,7 +432,7 @@ describe("registerWorker", () => {
   it("consumes in the derived group with the queue's default retries", async () => {
     const { jobs, queueFor } = createHarness();
     const handler = mock(async (_args: { data: { id: string } }) => {});
-    jobs.registerWorker({ id: "sync", payload: SyncPayload, handler });
+    jobs.registerWorker({ id: "sync", staleAfterSeconds: "never", payload: SyncPayload, handler });
     await jobs.activate();
     const queue = queueFor("demo-sync");
     expect(queue.consumeOptions.get("demo-sync-worker")).toEqual({
@@ -417,6 +447,7 @@ describe("registerWorker", () => {
     jobs.registerWorker({
       id: "sync",
       retries: 5,
+      staleAfterSeconds: "never",
       payload: z.object({}),
       handler: async () => {
         throw new Error("remote 500");
@@ -433,6 +464,7 @@ describe("registerWorker", () => {
     const { jobs, queueFor } = createHarness();
     const worker = jobs.registerWorker({
       id: "sync",
+      staleAfterSeconds: "never",
       payload: SyncPayload,
       handler: async () => {},
     });
@@ -444,6 +476,7 @@ describe("registerWorker", () => {
     jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
     jobs.registerWorker({
       id: "sync",
+      staleAfterSeconds: "never",
       payload: SyncPayload,
       handler: async () => {},
     });
@@ -472,6 +505,7 @@ describe("registerWorker payload parsing", () => {
     );
     jobs.registerWorker({
       id: "sync",
+      staleAfterSeconds: "never",
       payload: z.object({ id: z.string(), attempt: z.number().default(1) }),
       handler,
     });
@@ -487,7 +521,7 @@ describe("registerWorker payload parsing", () => {
   it("logs a malformed job with worker, queue and job id and fails it without retry", async () => {
     const { jobs, queueFor, errors } = createHarness();
     const handler = mock(async (_args: { data: { id: string } }) => {});
-    jobs.registerWorker({ id: "sync", payload: SyncPayload, handler });
+    jobs.registerWorker({ id: "sync", staleAfterSeconds: "never", payload: SyncPayload, handler });
     await jobs.activate();
 
     let thrown: unknown;
@@ -514,14 +548,18 @@ describe("registerWorker payload parsing", () => {
     const { jobs } = createHarness();
     jobs.registerWorker({
       id: "typed",
+      staleAfterSeconds: "never",
       // @ts-expect-error -- the handler expects `count`, the schema yields `id`.
       payload: SyncPayload,
       handler: async (_args: { data: { count: number } }) => {},
     });
     // @ts-expect-error -- `payload` is required on every worker.
-    jobs.registerWorker({ id: "untyped", handler: async () => {} });
+    jobs.registerWorker({ id: "untyped", staleAfterSeconds: "never", handler: async () => {} });
+    // @ts-expect-error -- a worker says how old its jobs may be.
+    jobs.registerWorker({ id: "ageless", payload: SyncPayload, handler: async () => {} });
     const handle = jobs.registerWorker({
       id: "enqueue-typed",
+      staleAfterSeconds: "never",
       payload: SyncPayload,
       handler: async () => {},
     });
@@ -536,6 +574,7 @@ describe("deactivate (plugin uninstalled at runtime)", () => {
     jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
     jobs.registerWorker({
       id: "sync",
+      staleAfterSeconds: "never",
       payload: z.object({}),
       handler: async () => {},
     });

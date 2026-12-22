@@ -626,6 +626,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "notification-team-channel-cleanup",
+            staleAfterSeconds: "never",
           },
         });
 

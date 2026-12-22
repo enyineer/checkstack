@@ -9,93 +9,14 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { Queue, QueueJob } from "@checkstack/queue-api";
 import { createMockLogger, waitFor } from "@checkstack/test-utils-backend";
 import { Worker } from "bullmq";
-import path from "node:path";
-import { z } from "zod";
 import { BullMQPlugin } from "./plugin";
 import {
   deleteRedisKeys,
   itRedis,
   redisKeys,
-  withRedis,
 } from "./redis-test-support";
 import type { BullMQTimings } from "./timings";
-
-const fixtureSchema = z.object({
-  capturedAt: z.number(),
-  entries: z.array(
-    z.discriminatedUnion("type", [
-      z.object({ key: z.string(), type: z.literal("string"), value: z.string() }),
-      z.object({
-        key: z.string(),
-        type: z.literal("hash"),
-        value: z.record(z.string(), z.string()),
-      }),
-      z.object({
-        key: z.string(),
-        type: z.enum(["list", "set", "zset"]),
-        value: z.array(z.string()),
-      }),
-    ]),
-  ),
-});
-
-/** BullMQ stores a delayed job's due time in the upper bits of its score. */
-const SCORE_UNIT = 0x1000;
-
-/** Write the fixture as if the old platform had stopped a moment ago. */
-async function restoreFixture({
-  version,
-  keyPrefix,
-}: {
-  version: string;
-  keyPrefix: string;
-}): Promise<void> {
-  const file = path.join(
-    import.meta.dir,
-    `../../../test-fixtures/queue-bullmq/redis-${version}.json`,
-  );
-  const { capturedAt, entries } = fixtureSchema.parse(await Bun.file(file).json());
-  const shift = Date.now() - capturedAt;
-  // A delayed job's due time is stored twice: as its score, and as its timestamp
-  // plus its delay. Both move, or an old fixture reads as overdue.
-  const moved = new Set(
-    entries.flatMap(({ key, type, value }) =>
-      type === "zset" && key.endsWith(":delayed")
-        ? value
-            .filter((entry, index) => index % 2 === 0 && !entry.startsWith("repeat:"))
-            .map((id) => `${key.slice(0, -"delayed".length)}${id}`)
-        : [],
-    ),
-  );
-  await withRedis(async (redis) => {
-    for (const { key: relative, type, value } of entries) {
-      const key = `${keyPrefix}${relative}`;
-      if (type === "string") await redis.set(key, value);
-      else if (type === "hash") {
-        await redis.hset(
-          key,
-          moved.has(relative)
-            ? { ...value, timestamp: String(Number(value.timestamp) + shift) }
-            : value,
-        );
-      }
-      else if (type === "list") await redis.rpush(key, ...value);
-      else if (type === "set") await redis.sadd(key, ...value);
-      else {
-        for (let index = 0; index < value.length; index += 2) {
-          const member = value[index]!;
-          let score = Number(value[index + 1]);
-          // The ids of recurring runs contain their time, so those stay: the
-          // platform was off when they were due.
-          if (relative.endsWith(":delayed") && !member.startsWith("repeat:")) {
-            score += shift * SCORE_UNIT;
-          }
-          await redis.zadd(key, score, member);
-        }
-      }
-    }
-  });
-}
+import { restoreFixture } from "./upgrade-fixture";
 
 type Data = { n: string };
 const NAMES = [

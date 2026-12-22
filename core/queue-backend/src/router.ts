@@ -117,8 +117,11 @@ export const createQueueRouter = ({
     }),
 
     getStats: os.getStats.handler(async ({ context }) => {
-      const stats = await context.queueManager.getAggregatedStats();
-      return stats;
+      const [stats, skipped] = await Promise.all([
+        context.queueManager.getAggregatedStats(),
+        context.queueManager.listSkippedJobs(),
+      ]);
+      return { ...stats, skipped };
     }),
 
     getLagStatus: os.getLagStatus.handler(async ({ context }) => {

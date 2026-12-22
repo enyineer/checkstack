@@ -775,7 +775,7 @@ export default createBackendPlugin({
               getUpstreamHealthStatus,
             });
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-system-down" },
+          delivery: { mode: "work-queue", workerGroup: "slo-system-down", staleAfterSeconds: "never" },
         });
 
         // =====================================================================
@@ -808,7 +808,7 @@ export default createBackendPlugin({
               emitHook,
             });
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-system-up" },
+          delivery: { mode: "work-queue", workerGroup: "slo-system-up", staleAfterSeconds: "never" },
         });
 
         // =====================================================================
@@ -829,7 +829,7 @@ export default createBackendPlugin({
               });
             }
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-upstream-down" },
+          delivery: { mode: "work-queue", workerGroup: "slo-upstream-down", staleAfterSeconds: "never" },
         });
 
         // =====================================================================
@@ -847,7 +847,7 @@ export default createBackendPlugin({
             await deleteObjectivesOfSystem({ service, emitHook, systemId });
             await service.deleteAchievementsForSystem({ systemId });
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-system-cleanup" },
+          delivery: { mode: "work-queue", workerGroup: "slo-system-cleanup", staleAfterSeconds: "never" },
         });
 
         // =====================================================================
@@ -875,6 +875,7 @@ export default createBackendPlugin({
             options: {
               mode: "work-queue",
               workerGroup: `slo-incident-downtime-${event}`,
+              staleAfterSeconds: "never",
             },
           });
         }

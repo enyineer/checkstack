@@ -118,6 +118,19 @@ export const QueueStatsDtoSchema = z.object({
   completed: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
   scope: StatsScopeSchema,
+  skipped: z
+    .array(
+      z.object({
+        queue: z.string(),
+        consumerGroup: z.string(),
+        count: z.number().int().positive(),
+        oldestDueAt: z.coerce.date(),
+        lastSkippedAt: z.coerce.date(),
+      }),
+    )
+    .describe(
+      "Jobs that were not run in the last seven days because they had waited too long to be useful, per consumer.",
+    ),
 });
 
 export const JobStateSchema = z.enum([

@@ -45,7 +45,7 @@ for (const [event, hook] of Object.entries(incidentHooks)) {
     listener: async ({ incidentId }) => {
       await initResult.incidentMute.ended({ muteId: incidentId });
     },
-    options: { mode: "work-queue", workerGroup: `incident-problem-mutes-${event}` },
+    options: { mode: "work-queue", workerGroup: `incident-problem-mutes-${event}`, staleAfterSeconds: "never" },
   });
 }
 ```

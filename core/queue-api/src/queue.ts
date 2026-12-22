@@ -12,6 +12,12 @@ export interface QueueJob<T = unknown> {
   /** When the job was enqueued; for a recurring run, when it was due. */
   timestamp: Date;
   /**
+   * When the job could first run: when it was enqueued, or later by its start
+   * delay. Retries do not change it. A job that waited long (nothing consumed
+   * the queue) is recognized by it.
+   */
+  dueAt: Date;
+  /**
    * How many earlier attempts of this consumer group failed: 0 on the first
    * run, 1 on the first retry.
    */
@@ -47,6 +53,8 @@ export interface PendingJob<T = unknown> {
   data: T;
   priority: number;
   timestamp: Date;
+  /** {@link QueueJob.dueAt}, unchanged by the move. */
+  dueAt: Date;
   /** When the job is due; absent when it can run now. */
   availableAt?: Date;
   /** Failed attempts so far. */

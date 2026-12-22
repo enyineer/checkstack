@@ -3,7 +3,8 @@ import { Glob } from "bun";
 import path from "node:path";
 
 /**
- * Guard: every subscription in the docs says which instances run it.
+ * Guard: every subscription in the docs says which instances run it, and one
+ * that is delivered late says how late.
  *
  * `mode` is required by the types, but docs do not compile. An example without
  * one teaches the bug the requirement exists for: a listener that writes to the
@@ -33,7 +34,10 @@ export function subscriptionsWithoutMode({ text }: { text: string }): number[] {
     });
     // `onHook({ hook, listener, options })` in prose names the fields only.
     if (!literal.includes(":")) continue;
-    if (!/\bmode:/.test(literal)) {
+    if (
+      !/\bmode:/.test(literal) ||
+      (literal.includes('"work-queue"') && !literal.includes("staleAfterSeconds"))
+    ) {
       lines.push(text.slice(0, match.index).split("\n").length);
     }
   }
@@ -52,6 +56,11 @@ describe("hook examples in the docs", () => {
         text: 'onHook({ hook: a, options: { mode: "broadcast" } });',
       }),
     ).toEqual([]);
+    expect(
+      subscriptionsWithoutMode({
+        text: 'onHook({ hook: a, options: { mode: "work-queue", workerGroup: "g" } });',
+      }),
+    ).toEqual([1]);
   });
 
   it("every example names its mode", async () => {

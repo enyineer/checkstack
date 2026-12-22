@@ -1,3 +1,4 @@
+import type { StaleAfter, WorkOutcome } from "@checkstack/backend-api";
 import type { EntityChanged } from "@checkstack/automation-common";
 
 /** Payload delivered to an `onEntityChanged` handler (the validated change). */
@@ -6,7 +7,7 @@ export type EntityChangedDelivery = EntityChanged;
 /** Handler invoked for each matching entity change. */
 export type EntityChangedHandler = (
   change: EntityChangedDelivery,
-) => Promise<void> | void;
+) => Promise<WorkOutcome> | WorkOutcome;
 
 export interface OnEntityChangedInput {
   /** Entity kind to subscribe to (e.g. `"health"`, `"incident"`). */
@@ -26,7 +27,17 @@ export interface OnEntityChangedInput {
    */
   delivery:
     | { mode: "broadcast" }
-    | { mode: "work-queue"; workerGroup: string; maxRetries?: number };
+    | {
+        mode: "work-queue";
+        workerGroup: string;
+        maxRetries?: number;
+        /**
+         * How old a change may be and still be handled. Required, because only
+         * the handler knows: `OUTWARD_STALE_AFTER_SECONDS` when it tells somebody
+         * or starts something, `"never"` when it cleans up or brings data in line.
+         */
+        staleAfterSeconds: StaleAfter;
+      };
 }
 
 /** Unsubscribe handle. Idempotent. */

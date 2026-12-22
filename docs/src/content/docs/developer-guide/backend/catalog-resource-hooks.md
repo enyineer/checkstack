@@ -52,7 +52,7 @@ onHook({
   listener: async ({ sourceSystemId, affectedSystems }) => {
     // affectedSystems: { systemId, previousState, newState }[]
   },
-  options: { mode: "work-queue", workerGroup: "my-impact" },
+  options: { mode: "work-queue", workerGroup: "my-impact", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
 });
 ```
 

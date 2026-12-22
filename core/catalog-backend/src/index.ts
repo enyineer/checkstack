@@ -526,6 +526,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "catalog-team-grant-targets",
+            staleAfterSeconds: "never",
           },
         });
 

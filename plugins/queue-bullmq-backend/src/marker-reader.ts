@@ -10,6 +10,8 @@ import { SECOND } from "./timings";
 const BLOCK_SECONDS = 10;
 /** A read that takes this much longer is stuck: the connection is dead. */
 const STUCK_GRACE_MS = 2 * SECOND;
+const noop = () => {};
+
 /** Wait before reading again when Redis cannot be reached. */
 const RETRY_MS = SECOND;
 
@@ -71,7 +73,7 @@ export class MarkerReader {
     marker: Promise<QueueMarker | null>;
     cancel: () => void;
   } {
-    let cancel = () => {};
+    let cancel = noop;
     const marker = new Promise<QueueMarker | null>((resolve, reject) => {
       if (this.closed) {
         reject(new Error("Connection is closed."));
@@ -225,7 +227,7 @@ export function sharedReaderBackend({
 }): BackendFactory<RedisQueueBackend> {
   return (name, options) => {
     const backend = createRedisBackend(name, options);
-    let cancel = () => {};
+    let cancel = noop;
     return Object.assign(backend, {
       waitForJob: async (seconds: number) => {
         const wait = reader.wait({ key: backend.keys.marker!, seconds });

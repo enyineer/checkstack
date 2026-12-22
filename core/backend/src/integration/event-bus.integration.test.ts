@@ -40,7 +40,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "access-rule-db-sync",
+          workerGroup: "access-rule-db-sync", staleAfterSeconds: "never",
           maxRetries: 3,
         },
       });
@@ -103,7 +103,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -115,7 +115,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -205,7 +205,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "processor",
+          workerGroup: "processor", staleAfterSeconds: "never",
         },
       });
 
@@ -218,7 +218,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "archiver",
+          workerGroup: "archiver", staleAfterSeconds: "never",
         },
       });
 
@@ -321,7 +321,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "processor",
+          workerGroup: "processor", staleAfterSeconds: "never",
         },
       });
 
@@ -342,7 +342,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "processor", // Same name OK after unsubscribe
+          workerGroup: "processor", staleAfterSeconds: "never", // Same name OK after unsubscribe
         },
       });
 

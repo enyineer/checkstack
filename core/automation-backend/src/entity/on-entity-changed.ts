@@ -1,3 +1,4 @@
+import { isStale, type WorkOutcome } from "@checkstack/backend-api";
 import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
 /**
  * Public cross-plugin entity-change subscription service (reactive
@@ -120,7 +121,7 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
   function makeListener(
     sub: PendingSubscription,
     logger: Logger,
-  ): (payload: EntityChanged, meta?: HookEventMeta) => Promise<void> {
+  ): (payload: EntityChanged, meta?: HookEventMeta) => Promise<WorkOutcome> {
     return async (payload) => {
       // Validate the wire payload (defensive — the hook is internal, but the
       // public API contract is the validated shape).
@@ -132,8 +133,18 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
         return;
       }
       if (parsed.data.kind !== sub.input.kind) return;
+      const { delivery } = sub.input;
+      if (
+        delivery.mode === "work-queue" &&
+        isStale({
+          since: new Date(parsed.data.occurredAt),
+          staleAfterSeconds: delivery.staleAfterSeconds,
+        })
+      ) {
+        return "stale";
+      }
       try {
-        await sub.input.handler(parsed.data);
+        return await sub.input.handler(parsed.data);
       } catch (error) {
         logger.warn(
           `onEntityChanged(${sub.input.kind}) handler threw: ${extractErrorMessage(error)}`,
@@ -166,6 +177,8 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
                 workerGroup: delivery.workerGroup,
               }),
               maxRetries: delivery.maxRetries,
+              // Decided above, for changes of this kind only.
+              staleAfterSeconds: "never",
             },
           })
         : onHook({

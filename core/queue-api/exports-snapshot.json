@@ -27,6 +27,7 @@
       "RecurringJobSpec": "interface",
       "RecurringSchedule": "type",
       "ScheduleRecurringOptions": "type",
+      "SkippedJobs": "interface",
       "SwitchResult": "interface",
       "UnrecoverableJobError": "class",
       "assertConsumeOptions": "function",

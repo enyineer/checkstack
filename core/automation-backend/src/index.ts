@@ -6,7 +6,7 @@ import {
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend-api";
 import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
-import { createBackendPlugin, coreHooks, coreServices, runOnce, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
+import { OUTWARD_STALE_AFTER_SECONDS, createBackendPlugin, coreHooks, coreServices, runOnce, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
   automationAccess,
@@ -1148,6 +1148,7 @@ export default createBackendPlugin({
             options: {
               mode: "work-queue",
               workerGroup: `automation-time-schedules-${event}`,
+              staleAfterSeconds: "never",
             },
           });
         }
@@ -1230,6 +1231,8 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: TARGET_MEMBERSHIP_WORKER_GROUP,
+            // Can fire an "all of these systems" trigger.
+            staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
           },
         });
         await membershipChanges.wire((change) =>

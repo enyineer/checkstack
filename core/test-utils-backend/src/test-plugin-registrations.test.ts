@@ -96,7 +96,7 @@ const gadgetsPlugin = createBackendPlugin({
         });
         const worker = env.registerWorker({
           id: "assemble",
-          payload: z.object({ gadgetId: z.string() }),
+          staleAfterSeconds: "never", payload: z.object({ gadgetId: z.string() }),
           handler: async ({ data: { gadgetId } }) => {
             const theme = await settings.get(themeSettings);
             void gadgetId;

@@ -36,6 +36,7 @@ import {
   cacheBackendExtensionPoint,
   pluginInstallerExtensionPoint,
   type PublicHostMatch,
+  OUTWARD_STALE_AFTER_SECONDS,
 } from "@checkstack/backend-api";
 import {
   DEFAULT_DEV_PERSONA,
@@ -66,6 +67,10 @@ import { eq, and, inArray } from "drizzle-orm";
 import { frontendSignalForHook } from "./services/frontend-lifecycle-signals";
 import { QueuePluginRegistryImpl } from "./services/queue-plugin-registry";
 import { QueueManagerImpl } from "./services/queue-manager";
+import {
+  SkippedJobsRecorder,
+  createPostgresSkippedJobsStore,
+} from "./services/skipped-jobs";
 import { CachePluginRegistryImpl } from "./services/cache-plugin-registry";
 import { createScopedCache } from "@checkstack/cache-api";
 import { CacheManagerImpl } from "./services/cache-manager";
@@ -858,7 +863,11 @@ const init = async () => {
   const queueManager = new QueueManagerImpl(
     queueRegistry,
     configService,
-    rootLogger
+    rootLogger,
+    new SkippedJobsRecorder({
+      store: createPostgresSkippedJobsStore({ db }),
+      logger: rootLogger,
+    }),
   );
   pluginManager.registerExtensionPoint({
     ref: queueBackendExtensionPoint,
@@ -1375,7 +1384,7 @@ const init = async () => {
         },
       });
     },
-    options: { mode: "work-queue", workerGroup: "frontend-signal-installed" },
+    options: { mode: "work-queue", workerGroup: "frontend-signal-installed", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
   });
   await eventBus.subscribe({
     pluginId: "core",
@@ -1409,6 +1418,7 @@ const init = async () => {
     options: {
       mode: "work-queue",
       workerGroup: "frontend-signal-deregistered",
+      staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
     },
   });
 

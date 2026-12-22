@@ -95,7 +95,7 @@ onHook({
     await resyncReferences({ name });
   },
   // Writes to the database: one pod does it, and it is retried.
-  options: { mode: "work-queue", workerGroup: "my-secret-resync" },
+  options: { mode: "work-queue", workerGroup: "my-secret-resync", staleAfterSeconds: "never" },
 });
 ```
 
@@ -111,7 +111,7 @@ onHook({
     if (!changedFields?.includes("value")) return;
     await recheckReferences({ names: ids });
   },
-  options: { mode: "work-queue", workerGroup: "my-secret-recheck" },
+  options: { mode: "work-queue", workerGroup: "my-secret-recheck", staleAfterSeconds: "never" },
 });
 ```
 

@@ -29,6 +29,8 @@ export const retentionJob = {
  */
 export const healthCheckExecutorWorker = {
   id: "executor",
+  // A check looks at the present, so a late one is fine; a pile of old ones is not.
+  staleAfterSeconds: 24 * 60 * 60,
   retries: 0,
   names: { queue: "health-checks", group: "health-check-executor" },
 } satisfies WorkerSpec;
@@ -40,5 +42,6 @@ export const healthCheckExecutorWorker = {
  */
 export const healthRollupWorker = {
   id: "rollup",
+  staleAfterSeconds: "never",
   names: { queue: "health-rollup", group: "health-rollup" },
 } satisfies WorkerSpec;

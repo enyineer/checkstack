@@ -1390,6 +1390,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "access-rule-db-sync",
+            staleAfterSeconds: "never",
             maxRetries: 5,
           },
         });
@@ -1457,6 +1458,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "access-rule-cleanup",
+            staleAfterSeconds: "never",
             maxRetries: 3,
           },
         });

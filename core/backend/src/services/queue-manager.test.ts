@@ -11,6 +11,7 @@ import type {
   Queue,
   QueueCapabilities,
   QueueActiveState,
+  SkippedJobs,
   QueuePlugin,
   QueueStats,
   JobSummary,
@@ -25,6 +26,7 @@ import {
   type ConfigService,
   type Logger,
 } from "@checkstack/backend-api";
+import { SkippedJobsRecorder } from "./skipped-jobs";
 import { QueueManagerImpl } from "./queue-manager";
 import { QueuePluginRegistryImpl } from "./queue-plugin-registry";
 
@@ -204,11 +206,23 @@ function memoryConfigService(): ConfigService & {
   };
 }
 
+/** A recorder over an in-memory store. */
+function skippedJobs() {
+  const entries: SkippedJobs[] = [];
+  return new SkippedJobsRecorder({
+    store: {
+      add: async ({ skipped }) => void entries.push(skipped),
+      list: async () => entries,
+    },
+    logger: noopLogger,
+  });
+}
+
 function makeManager(plugins: QueuePlugin<unknown>[]) {
   const registry = new QueuePluginRegistryImpl();
   for (const p of plugins) registry.register({ plugin: p, owner: { pluginId: "queue-test" } });
   const config = memoryConfigService();
-  const manager = new QueueManagerImpl(registry, config, noopLogger);
+  const manager = new QueueManagerImpl(registry, config, noopLogger, skippedJobs());
   return { manager, registry, config };
 }
 
@@ -286,11 +300,11 @@ describe("QueueManagerImpl — defaults", () => {
     registry.register({ plugin: fakePlugin("memory"), owner: { pluginId: "queue-memory" } });
     registry.register({ plugin: fakePlugin("bullmq"), owner: { pluginId: "queue-bullmq" } });
     const config = memoryConfigService();
-    const first = new QueueManagerImpl(registry, config, noopLogger);
+    const first = new QueueManagerImpl(registry, config, noopLogger, skippedJobs());
     await first.loadConfiguration();
     await first.setActiveBackend({ pluginId: "bullmq", config: {} });
 
-    const restarted = new QueueManagerImpl(registry, config, noopLogger);
+    const restarted = new QueueManagerImpl(registry, config, noopLogger, skippedJobs());
     await restarted.loadConfiguration();
     expect(restarted.getActivePlugin()).toBe("bullmq");
   });
@@ -329,12 +343,12 @@ describe("QueueManagerImpl — booting on a stored backend", () => {
   async function restart() {
     const config = memoryConfigService();
     const before = makeManager([fakePlugin("memory"), fakePlugin("bullmq")]);
-    const first = new QueueManagerImpl(before.registry, config, noopLogger);
+    const first = new QueueManagerImpl(before.registry, config, noopLogger, skippedJobs());
     await first.loadConfiguration();
     await first.setActiveBackend({ pluginId: "bullmq", config: { host: "redis" } });
 
     const registry = new QueuePluginRegistryImpl();
-    const manager = new QueueManagerImpl(registry, config, noopLogger);
+    const manager = new QueueManagerImpl(registry, config, noopLogger, skippedJobs());
     // What the host does before it loads any plugin.
     await manager.loadConfiguration();
     return { manager, registry };
@@ -378,6 +392,7 @@ describe("QueueManagerImpl — booting on a stored backend", () => {
         },
       },
       noopLogger,
+      skippedJobs(),
     );
     await expect(manager.loadConfiguration()).rejects.toThrow(/database is down/);
   });
@@ -389,6 +404,7 @@ describe("QueueManagerImpl — handing over to another backend", () => {
     deduplicate: true,
     data: { report: 1 },
     priority: 5,
+    dueAt: new Date(0),
     timestamp: new Date(0),
     attempts: 1,
     consumerGroup: "exports",
@@ -480,7 +496,7 @@ describe("QueueManagerImpl — handing over to another backend", () => {
     const registry = new QueuePluginRegistryImpl();
     registry.register({ plugin: memoryB, owner: { pluginId: "queue-memory" } });
     registry.register({ plugin: bullmqB, owner: { pluginId: "queue-bullmq" } });
-    const podB = new QueueManagerImpl(registry, config, noopLogger);
+    const podB = new QueueManagerImpl(registry, config, noopLogger, skippedJobs());
     await podB.loadConfiguration();
     podB.getQueue("exports");
     memoryB.created[0]!.waiting = [waitingJob];
@@ -732,7 +748,7 @@ describe("QueueManagerImpl — uninstalling the active backend's plugin", () => 
     registry.register({ plugin: fakePlugin("memory"), owner: { pluginId: "queue-memory" } });
     registry.register({ plugin: bullmq, owner: { pluginId: "queue-bullmq" } });
     const { logger, errors } = capturingLogger();
-    const manager = new QueueManagerImpl(registry, memoryConfigService(), logger);
+    const manager = new QueueManagerImpl(registry, memoryConfigService(), logger, skippedJobs());
     return { manager, registry, bullmq, created, errors };
   }
 

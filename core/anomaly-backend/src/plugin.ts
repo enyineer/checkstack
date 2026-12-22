@@ -1,5 +1,5 @@
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
-import {
+import { OUTWARD_STALE_AFTER_SECONDS,
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
@@ -305,7 +305,7 @@ export const plugin = createBackendPlugin({
               systemId: change.id,
             });
           },
-          delivery: { mode: "work-queue", workerGroup: "anomaly-system-cleanup" },
+          delivery: { mode: "work-queue", workerGroup: "anomaly-system-cleanup", staleAfterSeconds: "never" },
         });
 
         // `anomaly.anomaly.detected|cleared` are recorded by the entity writer
@@ -336,6 +336,8 @@ export const plugin = createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "anomaly-check-completed",
+            // An old result says nothing about now, and an anomaly notifies.
+            staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
             maxRetries: 0,
           },
         });

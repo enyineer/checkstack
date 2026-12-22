@@ -352,7 +352,8 @@ export function describeQueueContract<Config>({
         expect(job.id).toBe(id);
         expect(job.priority).toBe(7);
         expect(job.attempts).toBe(0);
-        expect(Math.abs(job.timestamp.getTime() - before)).toBeLessThan(5000);
+        expect(job.timestamp.getTime()).toBeGreaterThanOrEqual(before - 1000);
+        expect(job.dueAt).toEqual(job.timestamp);
         expect(job.data).toEqual({
           at: "1970-01-01T00:00:00.000Z",
           nested: [1, { a: null }],
@@ -384,6 +385,10 @@ export function describeQueueContract<Config>({
         expect([stats.pending, stats.delayed]).toEqual([0, 1]);
         await until(() => jobs.length === 1);
         expect(Date.now() - start).toBeGreaterThanOrEqual(seconds(2) * 0.9);
+        // Due after the delay, and not later because it was picked up late.
+        expect(jobs[0]!.dueAt.getTime() - jobs[0]!.timestamp.getTime()).toBe(
+          seconds(2),
+        );
       });
 
       contract("higher priority runs first, equal ones in order", async () => {
@@ -858,6 +863,7 @@ export function describeQueueContract<Config>({
 
         const to = open<string>({ in: newStorage() });
         block.release();
+        const moving = Date.now();
         const moved = await from.movePending({
           receive: (job) => to.importPending({ job }),
         });
@@ -883,6 +889,10 @@ export function describeQueueContract<Config>({
         expect(taken.data().toSorted()).toEqual(["retried", "waiting"]);
         expect(attempts.get("retried")).toBe(1);
         expect(attempts.get("waiting")).toBe(0);
+        // The move and the retry do not make a job look younger.
+        for (const job of taken.jobs) {
+          expect(job.dueAt.getTime()).toBeLessThan(moving);
+        }
         expect(taken.jobs.find((job) => job.data === "retried")!.priority).toBe(9);
         expect(taken.jobs.find((job) => job.data === "waiting")!.id).toBe("a:b:c:d");
         const { items } = await to.listJobs({

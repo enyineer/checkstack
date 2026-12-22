@@ -30,6 +30,8 @@ interface StoredJob {
   json: string | undefined;
   priority: number;
   timestamp: Date;
+  /** When it could first run. Retries do not change it. */
+  dueAt: Date;
   scheduleId?: string;
 }
 
@@ -97,14 +99,16 @@ export class MemoryQueue<T> implements Queue<T> {
   }): Promise<string> {
     this.assertRunning();
     const { jobId, priority = 0, startDelay = 0 } = options;
+    const availableAt = Date.now() + this.ms(startDelay);
     const job: StoredJob = {
       id: jobId ?? crypto.randomUUID(),
       deduplicate: jobId !== undefined,
       json: JSON.stringify(data),
       priority,
       timestamp: new Date(),
+      dueAt: new Date(availableAt),
     };
-    this.add({ job, attempts: 0, availableAt: Date.now() + this.ms(startDelay) });
+    this.add({ job, attempts: 0, availableAt });
     this.advance();
     return job.id;
   }
@@ -231,6 +235,7 @@ export class MemoryQueue<T> implements Queue<T> {
         data: this.decode(job.json),
         priority: job.priority,
         timestamp: job.timestamp,
+        dueAt: job.dueAt,
         attempts: entry.attempts,
       });
       entry.attempts++;
@@ -331,6 +336,7 @@ export class MemoryQueue<T> implements Queue<T> {
           json: schedule.json,
           priority: schedule.priority,
           timestamp: new Date(dueAt),
+          dueAt: new Date(dueAt),
           scheduleId,
         },
         attempts: 0,
@@ -389,6 +395,7 @@ export class MemoryQueue<T> implements Queue<T> {
         data: this.decode(job.json),
         priority: job.priority,
         timestamp: job.timestamp,
+        dueAt: job.dueAt,
         attempts,
         ...(availableAt > Date.now() ? { availableAt: new Date(availableAt) } : {}),
         ...(group === undefined ? {} : { consumerGroup: group }),

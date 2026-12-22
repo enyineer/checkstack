@@ -4,7 +4,7 @@ import {
   type DirectAcknowledgeService,
 } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
-import {
+import { isStale,
   createBackendPlugin,
   coreServices,
   DEFAULT_MAX_REQUEST_BODY_BYTES,
@@ -72,6 +72,7 @@ import { createFakeVoiceProvider } from "./fake-provider";
 import { FlowService } from "./flow-service";
 import {
   PlaceCallPayloadSchema,
+  CALL_STALE_AFTER_SECONDS,
   placeCallWorker,
   PrerenderPayloadSchema,
   prerenderWorker,
@@ -577,7 +578,11 @@ export default createBackendPlugin({
         const placeCall = env.registerWorker({
           ...placeCallWorker,
           payload: PlaceCallPayloadSchema,
-          handler: async ({ data: { callId, attempt } }) => {
+          handler: async ({ data: { callId, attempt }, job: { dueAt } }) => {
+            if (isStale({ since: dueAt, staleAfterSeconds: CALL_STALE_AFTER_SECONDS })) {
+              await calls.dropLateCall({ callId, dueAt });
+              return "stale";
+            }
             // Only a pod whose speech engines are ready places a call: a pod
             // still installing one defers the job so a ready pod can take it.
             const gate = await callGate({ callId, attempt: attempt ?? 0 });
