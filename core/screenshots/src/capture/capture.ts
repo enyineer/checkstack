@@ -150,8 +150,13 @@ async function serveOriginLocally({
     (url) => url.host === publicHost,
     async (route) => {
       const url = route.request().url().replace(PUBLIC_ORIGIN, BASE_URL);
-      const response = await route.fetch({ url, maxRedirects: 0 });
-      await route.fulfill({ response });
+      try {
+        const response = await route.fetch({ url, maxRedirects: 0, timeout: 90_000 });
+        await route.fulfill({ response });
+      } catch {
+        // a request that outlives the timeout fails the page request, not the run
+        await route.abort().catch(() => {});
+      }
     },
   );
   // Playwright cannot point a routed WebSocket at another URL, so the live

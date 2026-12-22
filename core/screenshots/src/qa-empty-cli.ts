@@ -3,6 +3,9 @@ import path from "node:path";
 import pg from "pg";
 import { bootBackend } from "./boot.ts";
 import { REPO_ROOT } from "./config.ts";
+import type { Page } from "@playwright/test";
+import { AREAS, areaOf } from "./capture/qa-areas.ts";
+import { loadInventory } from "./capture/qa-report.ts";
 import { createRunner, type QaEntry } from "./capture/qa-shoot.ts";
 import { onboardSession } from "./seed/client.ts";
 
@@ -19,28 +22,31 @@ await admin.query("create database checkstack_empty");
 const emptyUrl = hold.databaseUrl.replace(/\/[^/]+$/, "/checkstack_empty");
 const backend = await bootBackend({ databaseUrl: emptyUrl });
 try {
-  const early = await createRunner({});
-  await early.shoot([{ area: "09-empty-states", name: "auth-onboarding", route: "/auth/onboarding", state: "First-run onboarding on a fresh instance (before the admin exists)", who: "anon", variants: ["desktop", "phone"] }]);
+  const early = await createRunner({ label: "onboarding" });
+  const onboarding = (name: string, route: string, state: string, pre?: (p: Page) => Promise<void>): QaEntry => ({ area: AREAS.I, name, route, state, who: "anon", variants: ["desktop", "phone", "dark"], kind: "public", pre });
+  await early.shoot([
+    onboarding("onboarding-first-run", "/auth/onboarding", "First-run onboarding on a fresh instance (before the admin exists)"),
+    onboarding("onboarding-empty-submit", "/auth/onboarding", "First-run onboarding with touched empty fields (the submit button stays disabled)", async (p) => { await p.locator("input:visible").first().click(); await p.keyboard.press("Tab"); await p.keyboard.press("Tab"); await p.keyboard.press("Tab"); await p.waitForTimeout(900); }),
+    onboarding("onboarding-weak-password", "/auth/onboarding", "First-run onboarding with a weak password", async (p) => {
+      const boxes = p.locator("input:visible");
+      await boxes.nth(0).fill("Alex Rivera");
+      await boxes.nth(1).fill("alex@acme.dev");
+      await boxes.nth(2).fill("weak");
+      await boxes.nth(2).blur();
+      await p.waitForTimeout(900);
+    }),
+  ]);
   await early.close();
   await onboardSession();
-  const area = "09-empty-states";
-  const pages: [string, string][] = [
-    ["home", "/"], ["systems", "/systems"], ["groups", "/systems/groups"], ["environments", "/systems/environments"],
-    ["dependency-map", "/systems/map"], ["monitors", "/monitors"], ["health-checks", "/health-checks"], ["problems", "/problems"],
-    ["incidents", "/incidents"], ["maintenance", "/maintenance"], ["slos", "/slos"], ["anomalies", "/anomalies"],
-    ["signals", "/signals"], ["explore", "/explore"], ["dashboards", "/dashboards"], ["status-pages", "/status-pages"],
-    ["automations", "/automations"], ["automation-runs", "/automations/runs"], ["assistant", "/assistant"],
-    ["oncall-schedules", "/oncall"], ["oncall-policies", "/oncall/policies"], ["oncall-pages", "/oncall/pages"],
-    ["notifications", "/notifications"], ["settings-integrations", "/settings/integrations"],
-    ["settings-notifications", "/settings/notifications"], ["settings-satellites", "/settings/satellites"],
-    ["settings-secrets", "/settings/secrets"], ["settings-script-packages", "/settings/script-packages"],
-    ["settings-telemetry", "/settings/telemetry"], ["settings-gitops", "/settings/gitops"],
-    ["settings-voice", "/settings/voice"], ["settings-access-teams", "/settings/access/teams"],
-    ["settings-access-applications", "/settings/access/applications"], ["settings-announcements", "/settings/announcements"],
-    ["settings-wall-links", "/settings/wall-links"], ["settings-embeds", "/settings/embeds"], ["settings-api-tokens", "/settings/api-tokens"],
-  ];
-  const entries: QaEntry[] = pages.map(([name, route]) => ({ area, name: `empty-${name}`, route, state: `Fresh instance: ${route}`, variants: ["desktop", "phone"] as const }));
-  const runner = await createRunner({});
+  // Every parameter-free route of the app, derived from the plugin registry,
+  // on an instance with no data: the empty state of every list and dashboard.
+  const inventory = await loadInventory();
+  const routes = [...new Set(["/", ...inventory.routes.filter((r) => r.chrome === "app" && !r.path.includes(":")).map((r) => r.path)])];
+  const entries: QaEntry[] = routes.map((route) => {
+    const name = `empty-${route.replaceAll(/[^a-z0-9]+/gi, "-").replaceAll(/^-|-$/g, "") || "home"}`;
+    return { area: AREAS[areaOf({ route, name })], name, route, state: `Fresh instance (no data): ${route}`, variants: ["desktop", "phone", "dark"] as const, kind: "state" };
+  });
+  const runner = await createRunner({ label: "empty" });
   try { await runner.shoot(entries); } finally { await runner.close(); }
 } finally {
   await backend.stop();

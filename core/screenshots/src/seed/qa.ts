@@ -305,6 +305,72 @@ async function seedMisc({ client, adminUserId }: { client: CheckstackClient; adm
   } });
 }
 
+/** Long names, many chips, long lists: the layout stress data of the QA set. */
+export const LONG_SYSTEM_NAME =
+  "Customer-facing global edge delivery and API gateway network for the EMEA-and-APAC regions (primary, blue/green, canary)";
+
+async function seedExtremes({ client }: { client: CheckstackClient }): Promise<void> {
+  const loose = client as unknown as {
+    catalog: {
+      createSystem(i: object): Promise<{ id: string }>;
+      createGroup(i: object): Promise<{ id: string }>;
+      createEnvironment(i: object): Promise<{ id: string }>;
+      addSystemToGroup(i: object): Promise<unknown>;
+      setSystemEnvironments?(i: object): Promise<unknown>;
+    };
+  };
+  const longDescription =
+    "This description is deliberately far too long for a single line: it describes the ownership model, the escalation path, the runbooks, the deploy cadence and every dependency of the system in one unbroken paragraph so that wrapping, clamping and tooltips can be judged. ".repeat(3);
+  let long: { id: string } | undefined;
+  await step({ name: "long system", run: async () => { long = await loose.catalog.createSystem({ name: LONG_SYSTEM_NAME, description: longDescription }); } });
+  await step({ name: "bulk systems", run: async () => {
+    for (let i = 1; i <= 36; i++) await loose.catalog.createSystem({ name: `Bulk service ${String(i).padStart(2, "0")}`, description: `Generated service number ${i} for long-list layouts` });
+  } });
+  await step({ name: "many groups on one system", run: async () => {
+    const names = ["Customer-facing platform services and every shared edge component in all regions", ...Array.from({ length: 13 }, (_, i) => `Team group ${i + 1}`)];
+    for (const name of names) {
+      const g = await loose.catalog.createGroup({ name });
+      if (long) await loose.catalog.addSystemToGroup({ groupId: g.id, systemId: long.id });
+    }
+  } });
+  await step({ name: "many environments on one system", run: async () => {
+    const ids: string[] = [];
+    for (const name of ["Production EU", "Production US", "Production APAC", "Staging", "Canary", "Load test", "Disaster recovery", "Customer sandbox"]) {
+      const env = await loose.catalog.createEnvironment({ name });
+      ids.push(env.id);
+    }
+    if (long && loose.catalog.setSystemEnvironments) await loose.catalog.setSystemEnvironments({ systemId: long.id, environmentIds: ids });
+  } });
+  await step({ name: "long incident", run: async () => {
+    if (!long) return;
+    await client.incident.createIncident({
+      title: "Elevated error rates and intermittent timeouts across the global edge delivery network affecting checkout, search and account pages in several regions at once",
+      description: longDescription,
+      severity: "major",
+      systemIds: [long.id],
+      initialMessage: longDescription,
+    });
+  } });
+}
+
+/** One team notification channel, so its editor route has a record to open. */
+export async function seedTeamChannel({ client }: { client: CheckstackClient }): Promise<void> {
+  const loose = client as unknown as {
+    auth: { getTeams(i: object): Promise<{ id: string }[] | { teams: { id: string }[] }> };
+    notification: { createTeamChannel(i: object): Promise<unknown>; listTeamChannels(i: object): Promise<unknown[] | { channels: unknown[] }> };
+  };
+  await step({ name: "team channel", run: async () => {
+    const res = await loose.auth.getTeams({});
+    const teams = Array.isArray(res) ? res : res.teams;
+    const team = teams[0];
+    if (!team) return;
+    const existing = await loose.notification.listTeamChannels({ teamId: team.id });
+    if ((Array.isArray(existing) ? existing : existing.channels).length > 0) return;
+    // A shared mailbox needs no DNS lookup, unlike a webhook URL (blocked in the sandbox).
+    await loose.notification.createTeamChannel({ teamId: team.id, strategyQualifiedId: "notification-smtp.smtp", name: "payments-oncall@acme.dev", address: { email: "payments-oncall@acme.dev" } });
+  } });
+}
+
 export async function seedQa({ databaseUrl }: { databaseUrl: string }): Promise<void> {
   const { client } = await signInSession();
   const profile = await client.auth.getCurrentUserProfile();
@@ -313,6 +379,8 @@ export async function seedQa({ databaseUrl }: { databaseUrl: string }): Promise<
   await seedMisc({ client, adminUserId: profile.id });
   await seedConnections({ client });
   await seedPeople({ client });
+  await seedExtremes({ client });
+  await seedTeamChannel({ client });
   await seedAutomations({ client });
   await mkdir(path.join(REPO_ROOT, ".screenshots"), { recursive: true });
   await writeFile(path.join(REPO_ROOT, ".screenshots", "qa-seeded.json"), JSON.stringify({ at: new Date().toISOString() }));

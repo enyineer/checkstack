@@ -1,13 +1,15 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   chromium,
   type Browser,
   type BrowserContext,
   type Page,
+  type Route,
 } from "@playwright/test";
+import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
-import { ADMIN, BASE_URL, PUBLIC_ORIGIN } from "../config.ts";
+import { ADMIN, BASE_URL, PUBLIC_ORIGIN, REPO_ROOT } from "../config.ts";
 import { openAuthenticatedPage } from "./capture.ts";
 
 /**
@@ -16,13 +18,33 @@ import { openAuthenticatedPage } from "./capture.ts";
  * requests seen while it loaded. The page list lives in `qa-capture.ts`.
  */
 
-export const QA_OUT_DIR =
-  process.env.SHOTS_QA_OUT ?? "/private/tmp/claude-501/s/377673246869/scratchpad/qa";
+export const QA_OUT_DIR = process.env.SHOTS_QA_OUT ?? path.join(REPO_ROOT, ".screenshots", "qa");
 
 export const DESKTOP = { width: 1440, height: 900 } as const;
-export const PHONE = { width: 375, height: 812 } as const;
+export const PHONE = { width: 390, height: 844 } as const;
 
-export type Variant = "desktop" | "phone" | "dark";
+/**
+ * desktop 1440, phone 390, dark (desktop), and the extra widths of the most used
+ * pages: 320 (smallest phone), 768 (tablet portrait), 1024 (small laptop).
+ */
+export type Variant = "desktop" | "phone" | "dark" | "w320" | "w768" | "w1024";
+
+export const VIEWPORTS: Record<Variant, { width: number; height: number; mobile: boolean; theme: "light" | "dark" }> = {
+  desktop: { ...DESKTOP, mobile: false, theme: "light" },
+  dark: { ...DESKTOP, mobile: false, theme: "dark" },
+  phone: { ...PHONE, mobile: true, theme: "light" },
+  w320: { width: 320, height: 700, mobile: true, theme: "light" },
+  w768: { width: 768, height: 1024, mobile: false, theme: "light" },
+  w1024: { width: 1024, height: 768, mobile: false, theme: "light" },
+};
+
+/** How a page's own data requests are handled, to shoot loading and failed states. */
+export interface Intercept {
+  /** Plugin ids whose `/api/<plugin>/` requests are affected. */
+  plugins: readonly string[];
+  /** hang = never answered (skeletons stay), error = HTTP 500, abort = connection refused. */
+  mode: "hang" | "error" | "abort";
+}
 export type Who = "admin" | "limited" | "anon";
 
 export interface QaEntry {
@@ -38,6 +60,14 @@ export interface QaEntry {
   pre?: (page: Page) => Promise<void>;
   /** Click each `[role=tab]` in turn and shoot every one. */
   clickTabs?: boolean;
+  /** Dialog/overlay component files (repo-relative) this shot shows (coverage). */
+  covers?: readonly string[];
+  /** Loading / failed-query states: affect the page's own data requests. */
+  intercept?: Intercept;
+  /** Open the page with this query string appended (kiosk, filters). */
+  /** Interaction-driven shots (crawler): short settle, no window growth. */
+  fast?: boolean;
+  kind?: "route" | "dialog" | "state" | "result" | "public";
 }
 
 export interface ShotRecord {
@@ -47,9 +77,20 @@ export interface ShotRecord {
   variant: Variant;
   state: string;
   who: Who;
+  name: string;
   consoleErrors: string[];
   failedRequests: string[];
   flags: string[];
+  /** Horizontal overflow of the document or of <main> (px over), if any. */
+  overflowX?: string;
+  /** Text clipped by overflow:hidden without an ellipsis. */
+  clipped: string[];
+  /** Visible elements outside the viewport horizontally. */
+  offscreen: string[];
+  kind: string;
+  covers: string[];
+  width: number;
+  overlayText: string[];
 }
 
 export interface FailedEntry {
@@ -80,6 +121,107 @@ async function settle(page: Page): Promise<string[]> {
   }
   await page.waitForTimeout(700);
   return flags;
+}
+
+/**
+ * Failed-query shots: queries retry with a back-off before they give up, so
+ * wait until the page actually shows its error state (or 45 s).
+ */
+async function errorSettle(page: Page): Promise<string[]> {
+  await page.evaluate(() => document.fonts.ready).catch(() => {});
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline) {
+    const text = await page.evaluate(() => document.body.textContent ?? "").catch(() => "");
+    const spinning = await page.locator("svg.animate-spin:visible").count().catch(() => 0);
+    if (spinning === 0 && /couldn.t load|failed to|something went wrong|unable to|try again|retry|error/i.test(text)) break;
+    await page.waitForTimeout(1000);
+  }
+  await page.waitForTimeout(700);
+  return Date.now() >= deadline ? ["error-state-never-appeared(45s)"] : [];
+}
+
+/** Crawler shots: the overlay is already open, only let it paint. */
+async function fastSettle(page: Page): Promise<string[]> {
+  await page.waitForTimeout(450);
+  return [];
+}
+
+/** Loading shots: the data requests hang on purpose, so only wait for paint. */
+async function holdSettle(page: Page): Promise<string[]> {
+  await page.evaluate(() => document.fonts.ready).catch(() => {});
+  await page.waitForTimeout(1500);
+  return [];
+}
+
+const analysisSchema = z.object({
+  overflowX: z.string().optional(),
+  clipped: z.array(z.string()),
+  offscreen: z.array(z.string()),
+  overlayText: z.array(z.string()),
+});
+
+type Analysis = z.infer<typeof analysisSchema>;
+
+/** Runs in the page: layout problems of the frame (overflow, clipped text, off-screen elements). */
+const ANALYZE_SCRIPT = String.raw`(() => {
+  const iw = window.innerWidth;
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== "hidden" && cs.display !== "none" && cs.opacity !== "0";
+  };
+  const label = (el) => {
+    const t = (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 50);
+    return el.tagName.toLowerCase() + (t ? " \"" + t + "\"" : "");
+  };
+  let overflowX;
+  const doc = document.documentElement;
+  if (doc.scrollWidth > iw + 1) overflowX = "document " + doc.scrollWidth + "px > viewport " + iw + "px";
+  const main = document.querySelector("main");
+  if (!overflowX && main && main.scrollWidth > main.clientWidth + 1) overflowX = "main " + main.scrollWidth + "px > " + main.clientWidth + "px";
+  const clipped = [];
+  const offscreen = [];
+  const scrollsX = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (getComputedStyle(p).overflowX !== "visible") {
+        const r = p.getBoundingClientRect();
+        if (r.right <= iw + 2 && r.left >= -2) return true;
+      }
+    }
+    return false;
+  };
+  for (const el of document.querySelectorAll("body *")) {
+    if (clipped.length >= 8 && offscreen.length >= 8) break;
+    const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent || "").trim() !== "");
+    const interactive = /^(BUTTON|A|INPUT|SELECT|TEXTAREA|IMG)$/.test(el.tagName);
+    if (!hasText && !interactive) continue;
+    if (!visible(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (offscreen.length < 8 && (r.right > iw + 2 || r.left < -2) && !scrollsX(el) && !el.closest("[aria-hidden='true'], .sr-only")) {
+      offscreen.push(label(el) + " x=" + Math.round(r.left) + ".." + Math.round(r.right));
+    }
+    const cs = getComputedStyle(el);
+    if (clipped.length < 8 && hasText && (cs.overflowX === "hidden" || cs.overflowX === "clip") && cs.textOverflow !== "ellipsis" && !/^[1-9]/.test(cs.getPropertyValue("-webkit-line-clamp")) && el.scrollWidth > el.clientWidth + 1 && !el.closest(".sr-only")) {
+      clipped.push(label(el) + " " + el.scrollWidth + ">" + el.clientWidth);
+    }
+  }
+  const overlayText = [...document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [data-radix-popper-content-wrapper], [data-state=open][role=listbox]")]
+    .filter((el) => visible(el))
+    .map((el) => (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 1500));
+  return { overflowX, clipped, offscreen, overlayText };
+})()`;
+
+/** Layout problems of the frame: overflow, clipped text, elements off-screen. */
+async function analyze(page: Page): Promise<Analysis> {
+  const empty: Analysis = { clipped: [], offscreen: [], overlayText: [] };
+  try {
+    const result: unknown = await page.evaluate(ANALYZE_SCRIPT);
+    const parsed = analysisSchema.safeParse(result);
+    return parsed.success ? parsed.data : empty;
+  } catch {
+    return empty;
+  }
 }
 
 async function hideChrome(page: Page): Promise<void> {
@@ -172,6 +314,10 @@ function watch(page: Page): Session["drain"] {
 
 export interface QaRunner {
   shoot(entries: readonly QaEntry[]): Promise<void>;
+  /** The long-lived page of one identity and viewport (log in once, reuse). */
+  page(input: { who: Who; variant: Variant }): Promise<Page>;
+  /** Shoot the CURRENT page state after `action` ran (dynamic, interaction-driven shots). */
+  capture(input: { entry: QaEntry; variant: Variant; action: (page: Page) => Promise<void> }): Promise<void>;
   close(): Promise<void>;
   records: ShotRecord[];
   failed: FailedEntry[];
@@ -183,10 +329,13 @@ interface LimitedUser {
 }
 
 export async function createRunner({
+  label = "run",
   limited,
   baseUrlOverride,
   admin = ADMIN,
 }: {
+  /** Names the records file of this phase (`records-<label>.json`). */
+  label?: string;
   limited?: LimitedUser;
   baseUrlOverride?: string;
   admin?: { email: string; password: string };
@@ -196,6 +345,23 @@ export async function createRunner({
   const sessions = new Map<string, Session>();
   const records: ShotRecord[] = [];
   const failed: FailedEntry[] = [];
+  const target = path.join(QA_OUT_DIR, `records-${label}.json`);
+  /** Written after every few shots, so an interrupted run keeps its records. */
+  let sinceFlush = 0;
+  const flush = async (): Promise<void> => {
+    sinceFlush = 0;
+    let merged = { records, failed };
+    if (only) {
+      try {
+        const prev = JSON.parse(await readFile(target, "utf8")) as typeof merged;
+        const fresh = new Set(records.map((r) => r.file));
+        merged = { records: [...prev.records.filter((r) => !fresh.has(r.file)), ...records], failed: [...new Map([...prev.failed, ...failed].map((f) => [`${f.name}|${f.route}`, f])).values()] };
+      } catch {
+        // no previous file
+      }
+    }
+    await writeFile(target, JSON.stringify(merged));
+  };
   const only = process.env.SHOTS_QA_ONLY ? new RegExp(process.env.SHOTS_QA_ONLY) : undefined;
 
   async function session({
@@ -208,12 +374,13 @@ export async function createRunner({
     const key = `${who}/${variant}`;
     const existing = sessions.get(key);
     if (existing) return existing;
-    const theme = variant === "dark" ? "dark" : "light";
-    const viewport = variant === "phone" ? PHONE : DESKTOP;
-    const page: Page = await (who === "anon" ? anonPage({ browser, viewport, theme, mobile: variant === "phone" }) : openAuthenticatedPage(browser, {
+    const vp = VIEWPORTS[variant];
+    const theme = vp.theme;
+    const viewport = { width: vp.width, height: vp.height };
+    const page: Page = await (who === "anon" ? anonPage({ browser, viewport, theme, mobile: vp.mobile }) : openAuthenticatedPage(browser, {
         viewport,
         theme,
-        mobile: variant === "phone",
+        mobile: vp.mobile,
         deviceScaleFactor: 1,
         credentials: who === "limited" && limited ? limited : admin,
       }));
@@ -236,50 +403,93 @@ export async function createRunner({
     const who = entry.who ?? "admin";
     const s = await session({ who, variant });
     const { page } = s;
-    const base = variant === "phone" ? PHONE : DESKTOP;
+    const vp = VIEWPORTS[variant];
+    const base = { width: vp.width, height: vp.height };
     await page.setViewportSize(base);
     s.drain();
     const flags: string[] = [];
-    if (action) {
-      await action(page);
-      flags.push(...(await settle(page)));
-    } else {
-      await page.goto(entry.route, { waitUntil: "domcontentloaded" });
-      flags.push(...(await settle(page)));
-      if (entry.pre) {
-        await entry.pre(page);
-        flags.push(...(await settle(page)));
+    const held = entry.intercept;
+    const handler = held
+      ? async (route: Route) => {
+          if (held.mode === "error") {
+            await route.fulfill({
+              status: 500,
+              contentType: "application/json",
+              body: JSON.stringify({ code: "INTERNAL_SERVER_ERROR", message: "Simulated failure for the QA capture" }),
+            });
+          }
+          if (held.mode === "abort") await route.abort("connectionrefused");
+          // hang: the request is never answered, so skeletons stay on screen
+        }
+      : undefined;
+    const patterns = held ? held.plugins.map((id) => (id === "*" ? "**/api/**" : `**/api/${id}/**`)) : [];
+    const settleNow = entry.fast ? fastSettle : held?.mode === "hang" || held?.mode === "abort" ? holdSettle : held?.mode === "error" ? errorSettle : settle;
+    try {
+      if (handler) for (const pattern of patterns) await page.route(pattern, handler);
+      if (action) {
+        await action(page);
+        flags.push(...(await settleNow(page)));
+      } else {
+        await page.goto(entry.route, { waitUntil: "domcontentloaded" });
+        flags.push(...(await settleNow(page)));
+        if (entry.pre) {
+          await entry.pre(page);
+          flags.push(...(await settleNow(page)));
+        }
       }
+      await hideChrome(page);
+      if (!entry.fast) flags.push(...(await fitFullPage({ page, base })));
+      await hideChrome(page);
+      const text = await page.evaluate(() => document.body.textContent ?? "").catch(() => "");
+      if (!held) for (const [flag, re] of FLAG_PATTERNS) if (re.test(text)) flags.push(`text-matches:${flag}`);
+      const analysis = await analyze(page);
+      const area = path.join(QA_OUT_DIR, entry.area);
+      await mkdir(area, { recursive: true });
+      const stem = `${entry.name}${suffix ? `-${suffix}` : ""}-${variant}`;
+      const file = path.join(area, `${stem}.png`);
+      await page.screenshot({ path: file, fullPage: false });
+      const { consoleErrors, failedRequests } = s.drain();
+      records.push({
+        area: entry.area,
+        file: path.relative(QA_OUT_DIR, file),
+        name: entry.name,
+        route: page.url().replace(PUBLIC_ORIGIN, "").replace(BASE_URL, ""),
+        variant,
+        state: entry.state + (suffix ? ` (${suffix})` : ""),
+        who,
+        consoleErrors: [...new Set(consoleErrors)],
+        failedRequests: [...new Set(failedRequests)],
+        flags,
+        overflowX: analysis.overflowX,
+        clipped: analysis.clipped,
+        offscreen: analysis.offscreen,
+        kind: entry.kind ?? "route",
+        covers: [...(entry.covers ?? [])],
+        width: vp.width,
+        overlayText: analysis.overlayText,
+      });
+      if (++sinceFlush >= 8) await flush();
+      console.log(`  shot ${entry.area}/${stem}${flags.length > 0 ? "  [" + flags.join("; ") + "]" : ""}`);
+    } finally {
+      if (handler) for (const pattern of patterns) await page.unroute(pattern, handler).catch(() => {});
     }
-    await hideChrome(page);
-    flags.push(...(await fitFullPage({ page, base })));
-    await hideChrome(page);
-    const text = await page.evaluate(() => document.body.textContent ?? "").catch(() => "");
-    for (const [flag, re] of FLAG_PATTERNS) if (re.test(text)) flags.push(`text-matches:${flag}`);
-    const area = path.join(QA_OUT_DIR, "shots", entry.area);
-    await mkdir(area, { recursive: true });
-    const stem = `${entry.name}${suffix ? `-${suffix}` : ""}-${variant === "phone" ? "phone" : "desktop"}${variant === "dark" ? "-dark" : ""}`;
-    const file = path.join(area, `${stem}.png`);
-    await page.screenshot({ path: file, fullPage: false });
-    const { consoleErrors, failedRequests } = s.drain();
-    records.push({
-      area: entry.area,
-      file: path.relative(path.join(QA_OUT_DIR, "shots"), file),
-      route: page.url().replace(PUBLIC_ORIGIN, "").replace(BASE_URL, ""),
-      variant,
-      state: entry.state + (suffix ? ` (${suffix})` : ""),
-      who,
-      consoleErrors: [...new Set(consoleErrors)],
-      failedRequests: [...new Set(failedRequests)],
-      flags,
-    });
-     
-    console.log(`  shot ${entry.area}/${stem}${flags.length > 0 ? "  [" + flags.join("; ") + "]" : ""}`);
   }
 
   return {
     records,
     failed,
+    async page(input) {
+      const s = await session(input);
+      return s.page;
+    },
+    async capture({ entry, variant, action }) {
+      try {
+        await shootOne({ entry, variant, action });
+      } catch (error) {
+        failed.push({ area: entry.area, name: `${entry.name} (${variant})`, route: entry.route, reason: extractErrorMessage(error).slice(0, 300) });
+        console.warn(`  FAILED ${entry.area}/${entry.name} ${variant}: ${extractErrorMessage(error).slice(0, 160)}`);
+      }
+    },
     async shoot(entries) {
       for (const entry of entries) {
         if (only && !only.test(`${entry.area}/${entry.name}`)) continue;
@@ -288,7 +498,7 @@ export async function createRunner({
           try {
             if (entry.clickTabs) {
               const s = await session({ who: entry.who ?? "admin", variant });
-              await s.page.setViewportSize(variant === "phone" ? PHONE : DESKTOP);
+              await s.page.setViewportSize(VIEWPORTS[variant]);
               await s.page.goto(entry.route, { waitUntil: "domcontentloaded" });
               await settle(s.page);
               const tabs = await s.page.locator('[role="tab"]:visible').allInnerTexts();
@@ -330,10 +540,7 @@ export async function createRunner({
       }
     },
     async close() {
-      await writeFile(
-        path.join(QA_OUT_DIR, `records-${slug(path.basename(QA_OUT_DIR))}-${Date.now()}.json`),
-        JSON.stringify({ records, failed }, null, 1),
-      );
+      await flush();
       await browser.close();
     },
   };
@@ -367,11 +574,17 @@ async function anonPage({
   await context.route(
     (url) => url.host === publicHost,
     async (route) => {
-      const response = await route.fetch({
-        url: route.request().url().replace(PUBLIC_ORIGIN, BASE_URL),
-        maxRedirects: 0,
-      });
-      await route.fulfill({ response });
+      try {
+        const response = await route.fetch({
+          url: route.request().url().replace(PUBLIC_ORIGIN, BASE_URL),
+          maxRedirects: 0,
+          timeout: 90_000,
+        });
+        await route.fulfill({ response });
+      } catch {
+        // a request that outlives the timeout fails the page request, not the run
+        await route.abort().catch(() => {});
+      }
     },
   );
   await context.routeWebSocket(
