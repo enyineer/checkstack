@@ -209,7 +209,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     example: "An action that writes a message to the run log and supports a dry run.",
     seeIt: {
       path: "/automations/new/blank",
-      where: 'choose Add step, then Actions; it is in the list as "{{name}}: write message"',
+      where: 'choose Add step; it is in the list as "{{name}}: write message"',
     },
     dependencies: {
       backend: { host: ["@checkstack/automation-backend-api"] },
@@ -251,7 +251,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     example: "A backend that keeps entries in a Map with a per-entry TTL.",
     seeIt: {
       path: "/settings/queue-and-cache/cache",
-      where: "open the Cache provider list",
+      where: "open the Cache plugin list",
     },
     dependencies: {
       backend: { host: ["@checkstack/cache-api"] },
@@ -273,7 +273,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
       "A first-in first-out queue with consumer groups and retries, without recurring jobs.",
     seeIt: {
       path: "/settings/queue-and-cache",
-      where: "open the Queue provider list",
+      where: "open the Queue plugin list",
     },
     dependencies: {
       backend: { host: ["@checkstack/queue-api"] },

@@ -61,6 +61,8 @@ describe("contracts live in *-backend-api", () => {
         const rel = path.relative(ROOT, file);
         if (/^core\/(command|usage-reporting|tips)-backend\//.test(rel))
           continue;
+        // It runs the platform's plugins next to an author's; it imports none.
+        if (rel === "core/dev-server/package.json") continue;
         const json = JSON.parse(fs.readFileSync(file, "utf8")) as {
           dependencies?: Record<string, string>;
           devDependencies?: Record<string, string>;

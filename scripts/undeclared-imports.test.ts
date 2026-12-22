@@ -137,6 +137,14 @@ describe("findUnusedWorkspaceDependencies", () => {
   });
 });
 
+/**
+ * The dev server RUNS the platform next to a plugin: its `dependencies` are the
+ * list of plugins it loads (`dev-deps-resolver.ts` reads them from its own
+ * package.json), and the app shell is served by path. No import names them.
+ */
+const RUNS_ITS_DEPENDENCIES = new Set(["@checkstack/dev-server"]);
+const RUNNABLE = /-backend(?:-[a-z]+)?$|\/(?:backend|frontend)$|^@checkstack\/storage-local$/;
+
 describe("every declared workspace dependency is used", () => {
   it("has no unused @checkstack/* dependency", async () => {
     const lines: string[] = [];
@@ -171,6 +179,7 @@ describe("every declared workspace dependency is used", () => {
         referenceText: referenceParts.join("\n"),
         cliProviders,
       })) {
+        if (RUNS_ITS_DEPENDENCIES.has(manifest.name) && RUNNABLE.test(entry.packageName)) continue;
         lines.push(`  - ${packageDir}: ${entry.packageName} (${entry.section})`);
       }
     }

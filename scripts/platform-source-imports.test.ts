@@ -85,18 +85,18 @@ export function specifiersOf({ code, file }: { code: string; file: string }): st
 /** A specifier that may leave its package or name a plugin, and why that is not a layering violation. */
 const ALLOWED: ReadonlyArray<{ file: string; specifier: string; reason: string }> = [
   {
-    file: "core/frontend/src/plugin-loader.ts",
+    file: "core/frontend/src/local-plugins.ts",
     specifier: "../../*-frontend/src/index.tsx",
     reason:
       "Composition root: the shell discovers the bundled first-party frontends with `import.meta.glob`; it names no plugin, it loads whatever the monorepo contains.",
   },
   {
-    file: "core/frontend/src/plugin-loader.ts",
+    file: "core/frontend/src/local-plugins.ts",
     specifier: "../../../plugins/*-frontend/src/index.tsx",
     reason: "Composition root glob over the bundled `plugins/` frontends (three-package form).",
   },
   {
-    file: "core/frontend/src/plugin-loader.ts",
+    file: "core/frontend/src/local-plugins.ts",
     specifier: "../../../plugins/*/src/frontend/index.tsx",
     reason: "Composition root glob over the bundled `plugins/` frontends (single-package form).",
   },

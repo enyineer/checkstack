@@ -66,8 +66,8 @@ const click = (page: Page, name: string | RegExp) =>
 const REVEAL: Partial<Record<FamilyId, (args: { page: Page }) => Promise<void>>> = {
   "healthcheck-strategy": ({ page }) => click(page, "More types"),
   "automation-action": ({ page }) => click(page, "Add step"),
-  "cache-backend": ({ page }) => openSelect(page, /Cache provider/),
-  "queue-backend": ({ page }) => openSelect(page, /Queue provider/),
+  "cache-backend": ({ page }) => page.getByText("In-memory cache", { exact: true }).first().click(),
+  "queue-backend": ({ page }) => page.getByText("In-memory queue", { exact: true }).first().click(),
   "status-widget": async ({ page }) => {
     await page.getByLabel("Title").first().fill("Matrix");
     await click(page, "Create status page");
