@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/usage-reporting-common",
   "version": "0.0.0",
+  "description": "Contract of usage reporting: consent levels and the report an instance would send.",
   "license": "Elastic-2.0",
   "type": "module",
   "exports": {
@@ -29,6 +30,7 @@
     "test": "bun test"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

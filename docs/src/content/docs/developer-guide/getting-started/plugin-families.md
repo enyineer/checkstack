@@ -17,14 +17,19 @@ Outside the monorepo, pass the family to `create-checkstack-plugin`. It writes t
 bunx create-checkstack-plugin@latest acme --family notification-channel --scope acme --yes
 cd acme
 bun install
-bun run test
+bun run dev
 ```
+
+The scaffolder prints where to look for the example in the app: for a channel, it is
+in the list of delivery channels. The dev server runs the plugin your
+example contributes to, so nothing else has to be installed.
 
 Inside the monorepo, use `bun run create`. Without `--family` the prompt offers **family** as a kind and then lists every family:
 
 ```bash
 bun run create acme --family notification-channel --location plugins --yes
 bun install
+bun run generate   # adds the plugin to the repository's snapshots
 ```
 
 The directory is the name you typed (`acme`). The plugin id gets the family's prefix, so `acme` becomes `notification-acme` and the package `@acme/notification-acme-backend`. A name that already starts with the prefix is kept as it is. `--family` decides the packages itself, so it cannot be combined with `--kind`, `--single`, `--packages` or `--with-backend-api`.
@@ -75,20 +80,23 @@ Every example follows the same rules, which are the rules of the platform's own 
 - **Public packages only.** The package depends on `@checkstack/backend-api`, `@checkstack/common` and the family's contract package, never on another plugin's `-backend`. `bun run doctor` enforces this.
 - **Config is a `Versioned` zod schema.** Every field is described and bounded, secrets use `secret()`, and the example test runs `auditConfigBounds` over the schema.
 - **Labels are `Text`.** Every user-visible string is a plain string or a localized `Text`.
-- **Ids are local.** You contribute `acme`; the host stores `notification-acme.acme`. The persisted id never changes after release.
+- **Ids belong to the plugin.** Most extension points take a local id: you contribute `acme`, the host stores `notification-acme.acme`. Some (storage, secrets, sign-in) take the full id, which the example builds with `qualifyId`. The stored id never changes after release.
 - **The manifest states what it was built against.** `checkstack.apiVersion` is the plugin API generation (`PLUGIN_API_VERSION` of `@checkstack/common`), `checkstack.engines` the Checkstack releases it supports, and `checkstack.pluginId` matches the code. The family itself is not written into the manifest.
 - **`zod` matches the host.** The scaffold declares the range the host shares (`HOST_SHARED_DEPENDENCIES.zod`), because a schema of another zod major is a different type and runtime.
 
-## Check what you scaffolded
+## Every family works the first time
 
-Every family and both plain layouts are rendered in CI into a throwaway workspace that looks like your repository (your own scope, the platform's published packages in `node_modules`), and then:
+CI scaffolds every family and both plain layouts the way you do: with the published
+command line tool, from packages as they are on npm, in an environment that holds
+nothing but Bun and git. For each it runs `bun install`, `doctor`, `compat`,
+`typecheck`, `lint`, `test`, `generate` and `pack`, starts `bun run dev`, signs in
+and looks for the example on the page of the plugin it contributes to, and saves a
+syntax error and its fix. The test is
+`core/create-checkstack-plugin/src/scaffold-matrix.it.test.ts`.
 
-- `tsgo` typechecks every package;
-- `bun test` runs the tests the scaffold ships;
-- `checkstack-scripts doctor` reports zero findings;
-- the package imports only the public surface: every `@checkstack/*` import is a declared dependency of a published package, and every imported name exists in that package's export snapshot.
-
-The guard is `core/scripts/src/scaffold/scaffold-families.typecheck.test.ts`. When you change a contract that a family uses, this test fails until the template is updated, so a scaffold never lags behind the platform.
+A faster guard, `core/scripts/src/scaffold/scaffold-families.typecheck.test.ts`,
+renders the same scaffolds against the repository's own packages on every test run.
+When you change a contract that a family uses, it fails until the template follows.
 
 ## Add a family
 
@@ -109,6 +117,7 @@ A family is one entry in the registry plus a template directory. There is no oth
   },
   modeledOn: "plugins/cache-memory-backend",
   example: "A backend that keeps entries in a Map with a per-entry TTL.",
+  seeIt: { path: "/settings/queue-and-cache/cache", where: "open the Cache provider list" },
   dependencies: { backend: { host: ["@checkstack/cache-api"] } },
 }
 ```

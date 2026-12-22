@@ -23,7 +23,7 @@ const base = {
   access: [widget.rules.manage],
   instanceAccess: { by: "id" as const, param: "id" },
   docs: { summary: "Test" },
-  ai: { exposed: false as const, reason: "test" },
+  ai: { exclude: "test" },
 };
 
 function contract(procedures: Record<string, unknown>): LoadedModule {

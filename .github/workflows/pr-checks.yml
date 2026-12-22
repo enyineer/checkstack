@@ -216,6 +216,12 @@ jobs:
         if: success() || failure()
         run: bun run generate:api-report:check 2>&1 | tee -a "$OUT"
 
+      # The npm README of every package plugin authors use, written from its
+      # package.json. Run `bun run generate:package-readmes`.
+      - name: Package READMEs are up to date
+        if: success() || failure()
+        run: bun run generate:package-readmes:check 2>&1 | tee -a "$OUT"
+
       # Base compare of the same report against the target branch: a removed or
       # changed plugin-facing export is printed. ADVISORY until 1.0 is tagged;
       # to enforce, add `-- --enforce` to the command below (or set

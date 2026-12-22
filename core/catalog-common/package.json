@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/catalog-common",
   "version": "2.10.2",
+  "description": "Contract of the catalog: systems, groups, environments, contacts and links, with their access rules.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -38,6 +39,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

@@ -1,9 +1,11 @@
 {
   "name": "@checkstack/queue-api",
   "version": "0.4.3",
+  "description": "Interfaces of a Checkstack queue backend: QueuePlugin, Queue and recurring jobs.",
   "license": "Elastic-2.0",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   },
   "type": "module",
   "main": "src/index.ts",

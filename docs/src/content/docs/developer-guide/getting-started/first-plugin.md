@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-This tutorial takes you from an empty folder to a published plugin. You scaffold a plugin in your own repository, run it against a real Checkstack backend, add a procedure and show its result in a page, pin who may see it, test it, and pack it for an instance. You need [Bun](https://bun.sh) and nothing else: no monorepo checkout, no Postgres, no Docker.
+This tutorial takes you from an empty folder to a published plugin. You scaffold a plugin in your own repository, run it inside a real Checkstack, add a procedure and show its result in a page, pin who may see it, test it, and pack it for an instance. You need [Bun](https://bun.sh) and nothing else: no monorepo checkout, no Postgres, no Docker.
 
 The tutorial is the narrative path. For every option and layout in detail, see [Developing plugins in isolation](/checkstack/developer-guide/getting-started/plugin-development/). To add a specific kind of contribution (a health check strategy, a notification channel, an automation action, a dashboard widget), see [How to contribute X](/checkstack/developer-guide/reference/how-to-contribute/).
 
@@ -14,10 +14,12 @@ The tutorial is the narrative path. For every option and layout in detail, see [
 Run the scaffolder with a name and an npm scope. The examples use `widget` and `acme`, so the package is `@acme/widget`.
 
 ```bash
-bunx create-checkstack-plugin@latest widget --scope acme --yes
+bunx create-checkstack-plugin@latest widget --scope acme --author "Ada Lovelace" --license MIT --yes
 cd widget
 bun install
 ```
+
+The author and the license are yours: the install dialog shows them to the operator. Without the flags the author is your name in `git config` and the license is `UNLICENSED`, and both can change until you publish.
 
 Pass `--no-scope` for an unscoped name, `--no-git` to skip `git init`, and `--packages` to get three packages (`widget-common`, `widget-backend`, `widget-frontend`) instead of one. Third-party plugins should stay with the default single package: one version, one tarball, one `package.json`. The scaffolder resolves the published `@checkstack/*` versions from the registry and writes them as caret ranges.
 
@@ -30,10 +32,10 @@ The scaffold is a small Bun workspace with ONE plugin package in `packages/widge
 
 ```text
 widget/
-  package.json              # workspace root: dev, pack, doctor, compat, typecheck, lint, test
+  package.json              # workspace root: dev, generate, pack, doctor, compat, typecheck, lint, test
   tsconfig.json
   eslint.config.mjs
-  .changeset/               # changesets config and the first changeset
+  .changeset/               # changesets config
   .github/workflows/ci.yml  # doctor, compat, typecheck, lint, test
   packages/widget/
     package.json            # checkstack.type "plugin", engines, exports, scripts
@@ -51,7 +53,8 @@ widget/
 | --- | --- |
 | `src/common/plugin-metadata.ts` | `definePluginMetadata({ pluginId, title })`. The plugin id lives here, once. |
 | `src/common/access.ts` | `defineResource(...)`: the access rules and the resource type team grants are keyed on. |
-| `src/common/schemas.ts` | Zod schemas for the item and its create and update inputs. |
+| `src/common/capabilities.ts` | What a role can be given: "View" and "Manage", each covering access rules. |
+| `src/common/schemas.ts` | Zod schemas for the item and its create and update inputs, and the form built from them. |
 | `src/common/rpc-contract.ts` | The oRPC contract. Each procedure declares who may call it (`access`, `instanceAccess`) and how people and AI agents find it (`docs`, `ai`). |
 | `src/common/routes.ts` | `createRoutes(...)`: every page and where it sits in the app (`ia`). |
 | `src/backend/index.ts` | `createBackendPlugin`: registers the resource and the router. |
@@ -59,6 +62,8 @@ widget/
 | `src/backend/service.ts`, `schema.ts` | Business logic and the Drizzle table. |
 | `src/frontend/index.tsx` | `createFrontendPlugin`: routes, each with a lazy page and a `gate`. |
 | `src/frontend/components/WidgetListPage.tsx` | The list page, using the typed client. |
+| `src/frontend/components/CreateWidgetItemDialog.tsx` | The "New item" dialog, drawn from the schema. |
+| `src/frontend/bunfig.toml` | Gives the frontend tests a DOM. |
 | `src/frontend/route-audiences.ts` | Who may open each page, by persona. One object shared by the unit test and the e2e test. |
 
 The three parts are layered. `common` imports neither of the others, and `frontend` and `backend` never import each other; `bun run doctor` checks this. Everything they share goes through `common`.
@@ -69,13 +74,15 @@ The three parts are layered. `common` imports neither of the others, and `fronte
 bun run dev
 ```
 
-The root script runs `checkstack-dev` in the plugin package. It boots the real Checkstack backend with only your plugin loaded (plus the platform plugins it depends on), a Vite dev server for the frontend, and hot reload for both.
+The root script runs `checkstack-dev` in the plugin package. It starts the whole platform with your plugin next to it, and prints `Ready` with the address when you can open it.
 
-- The backend is on `http://localhost:3000` and the app on `http://localhost:5173`.
+- The app is on `http://localhost:5173`, the backend on `http://localhost:3000`.
 - With no `DATABASE_URL` or `--db-url`, the dev server starts an embedded Postgres 16 and keeps its data in `./.checkstack/dev-db`. Delete that folder to start fresh.
-- You are the `admin` persona by default. Restart with `--as editor`, `--as viewer` or `--as guest` (from `packages/widget`, `bun run dev -- --as viewer`) to see the plugin as a user with fewer rights. A **Dev persona** badge in the bottom-left corner of the app switches the persona without a restart.
+- You are the `admin` persona by default. Restart with `--as editor`, `--as viewer` or `--as guest` (from `packages/widget`, `bun run dev -- --as viewer`) to see the plugin as a user with fewer rights. A small **Dev** tab at the top edge of the app switches the persona without a restart.
 
-Open `http://localhost:5173`. The scaffold's page is under **Explore** in the sidebar. Edits to files under `src/` reload the page or restart the backend as you save.
+Open `http://localhost:5173`. The scaffold's page, **Widget**, is under **Explore** in the sidebar. Choose **New item** and create one: it goes through your contract, your router and your table.
+
+Edits to files under `src/` update the page or restart the backend as you save. If a file does not compile, the terminal and the page show the file and the line, and the next save that compiles brings everything back.
 
 The personas are real seeded users, authorized by the same code as in production, so a procedure that works for the `editor` persona works for a team-scoped user on a real instance. See [Developing plugins in isolation](/checkstack/developer-guide/getting-started/plugin-development/#test-as-another-user-personas) for what each persona holds.
 
@@ -153,7 +160,7 @@ The compiler forces every part of this block:
 - `instanceAccess` says how the procedure is scoped. `{ by: "global" }` means the global rule alone decides. To let a team manage specific items instead, use `{ by: "id", param: "id" }` and friends; see [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/) and [Teams](/checkstack/developer-guide/backend/teams/).
 - `docs` feeds the API reference and `ai` makes the procedure discoverable to the built-in assistant and external MCP clients. `effect` is `read`, `mutate` or `destructive`. A `mutate` or `destructive` effect also generates the confirm card agents show to the user. Descriptions should use the words a person would search for.
 
-If the procedure needed a new column you would also edit `src/backend/schema.ts` and run `bun run generate` to add the next migration. Never edit an existing migration.
+If the procedure needed a new column you would also edit `src/backend/schema.ts` and run `bun run generate` to add the next migration. Never edit an existing migration; see [Change a schema after its first migration](/checkstack/developer-guide/backend/drizzle-schema/#change-a-schema-after-its-first-migration).
 
 ### 3. Implement it in the backend
 
@@ -196,19 +203,19 @@ export const WidgetListPage = () => {
   const count = client.countItems.useGatedQuery({});
   // ...
   return (
-    <PageLayout title={t(widgetMessages.widgets)}>
+    <PageLayout title={t(widgetMessages.widgets)} createAction={createButton}>
       {count.state === "ready" && (
         <p className="text-sm text-muted-foreground">
           {t(widgetMessages.total)}: {count.data.total}
         </p>
       )}
-      {/* the item cards */}
+      {/* the table of items and the dialog, as before */}
     </PageLayout>
   );
 };
 ```
 
-Mutations created with `client.deleteItem.useMutation({ toast: { ok, fail } })` already invalidate this plugin's queries and report the outcome, so the count refreshes after a delete without a manual refetch.
+The page's mutations (`client.deleteItem.useGatedMutation({ toast: { ok, fail } })`) already invalidate this plugin's queries and report the outcome, so the count refreshes after a delete without a manual refetch.
 
 ### 5. Decide who sees the page
 
@@ -227,7 +234,7 @@ The route in `src/frontend/index.tsx` carries one `gate`. The same gate guards t
 
 `{ anyRule: [...] }` is right while the resource is not team-scoped. Once you switch the contract to team-scoped `instanceAccess` modes, name the procedure the page calls instead, `gate: { procedure: WidgetApi.contract.listItems }`, so a user with a team grant and no global rule gets in too. The gate options are `{ procedure }`, `{ anyRule }`, `{ signedIn }`, `{ managesAnyTeam }`, `{ inAnyTeam }`, `{ public }`, `{ all }` and `{ any }`.
 
-The page title is now "Widgets", so update the heading the persona e2e test looks for in `e2e/personas.e2e.ts`:
+The page title is now "Widgets", so update the heading the persona e2e test looks for in `e2e/personas.e2e.ts`. The scaffold's page tests mock `listItems` only: add `countItems: async () => ({ total: 0 })` to their `mockApi(WidgetApi, { ... })` blocks, because a procedure you do not mock fails the test and names itself.
 
 ```ts
 const heading = (page: Page) =>
@@ -318,7 +325,7 @@ bun run typecheck
 bun run lint
 ```
 
-- `bun run doctor` audits the plugin against the rules the Checkstack monorepo enforces: the manifest and `checkstack.engines`, layering between the three parts, `meta.ai` and `docs` on every procedure, bounded inputs, IA placement, gates and config schemas. A fresh scaffold passes with no findings. See [Plugin doctor](/checkstack/developer-guide/tooling/plugin-doctor/).
+- `bun run doctor` audits the plugin: the manifest, who the plugin belongs to and `checkstack.engines`, layering between the three parts, `meta.ai` and `docs` on every procedure, bounded inputs, IA placement, gates and config schemas. A fresh scaffold passes with no findings. See [Plugin doctor](/checkstack/developer-guide/tooling/plugin-doctor/).
 - `bun run compat` checks every `@checkstack/*` name you import against the exports snapshot each installed host package ships. Run it after upgrading `@checkstack/*` and in CI. See [Plugin distribution](/checkstack/developer-guide/architecture/plugin-distribution/#compatibility-check-in-ci-compat).
 - `typecheck` and `lint` are the usual `tsgo -b` and ESLint, including the Checkstack style rules for the frontend.
 
@@ -330,21 +337,21 @@ The scaffolded `.github/workflows/ci.yml` runs doctor, compat, typecheck, lint a
 bun run pack
 ```
 
-`pack` runs `doctor`, then `typecheck` and `lint`, builds the frontend as a Module Federation remote, and writes ONE tarball to `packages/widget/.checkstack/pack/` (for this plugin, `acme-widget-0.0.1.tgz`). Any doctor finding stops the pack. It also writes the plugin id from your `definePluginMetadata` into the packed `package.json`, so the id exists once, in code.
+`pack` runs `doctor`, then `typecheck` and `lint`, builds the frontend as a Module Federation remote, and writes ONE tarball to `packages/widget/.checkstack/pack/` (for this plugin, `acme-widget-0.1.0.tgz`). Any doctor finding stops the pack. It also writes the plugin id from your `definePluginMetadata` into the packed `package.json`, so the id exists once, in code.
 
 The `checkstack.engines` field in the plugin's `package.json` is the range of Checkstack releases the plugin supports, for example `"^1.0.0"`. The scaffold derives it from the host release at scaffold time. The platform refuses an incompatible plugin at install and again at boot, and `doctor` flags a range with no upper bound. See [Host compatibility](/checkstack/developer-guide/architecture/plugin-distribution/#host-compatibility-checkstackengines).
 
-Record each release with a changeset and version it:
+The scaffold starts at version 0.1.0, which is your first release. For each later one, record what changed and let the changeset raise the version:
 
 ```bash
 bun run changeset
 bun run changeset version
 ```
 
-Then publish the packed tarball to npm, or attach it to a release:
+Publish the packed tarball to npm, or attach it to a release:
 
 ```bash
-npm publish ./packages/widget/.checkstack/pack/acme-widget-0.0.1.tgz --access public
+npm publish ./packages/widget/.checkstack/pack/acme-widget-0.1.0.tgz --access public
 ```
 
 To install it into an instance, open **Settings > Platform > Plugins** in Checkstack and add the package from npm, or upload the `.tgz` directly. The platform validates the manifest, checks `checkstack.engines`, runs your migrations and loads the backend and the frontend remote. See [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/) for the operator view and [Plugin distribution](/checkstack/developer-guide/architecture/plugin-distribution/) for channels, integrity checks and the release workflow.

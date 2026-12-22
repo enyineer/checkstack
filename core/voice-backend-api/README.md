@@ -27,10 +27,13 @@ without touching the others.
 ## Usage
 
 ```ts
-import { voiceExtensionPoint } from "@checkstack/voice-backend-api";
+import { ttsEngineExtensionPoint } from "@checkstack/voice-backend-api";
 
-env.getExtensionPoint(voiceExtensionPoint).register({
-  sourceId: "my-plugin",
-  describe: async ({ itemId }) => `Item ${itemId}`,
-});
+// in registerInit({ init: async () => { ... } })
+env.getExtensionPoint(ttsEngineExtensionPoint).register(myEngine);
 ```
+
+`myEngine` is a `TtsEngine`. [Speech providers](https://enyineer.github.io/checkstack/developer-guide/backend/speech-providers/)
+walks through one, and
+[every extension point of this package](https://enyineer.github.io/checkstack/developer-guide/reference/extension-catalog/voice-backend-api/)
+is in the catalog.

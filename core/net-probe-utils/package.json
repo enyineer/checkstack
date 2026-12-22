@@ -1,9 +1,11 @@
 {
   "name": "@checkstack/net-probe-utils",
   "version": "0.0.1",
+  "description": "Helpers for network probes: DNS, TCP and TLS stages with timings and clear failures.",
   "license": "Elastic-2.0",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   },
   "type": "module",
   "main": "src/index.ts",

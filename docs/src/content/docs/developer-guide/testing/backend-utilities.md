@@ -771,6 +771,33 @@ describe("widgets backend", () => {
 });
 ```
 
+### What createTestPlugin refuses
+
+A plugin that passes its tests should start on a real instance, so the harness refuses what the host refuses:
+
+- a contribution without an id, with an id in another plugin's namespace or used twice, a config schema with a field that has no description or no bound, and a call of a method the extension point does not have;
+- two jobs or workers with one id, two jobs with one schedule, a cron pattern that does not parse;
+- a hook payload its schema refuses, in `emitHook` and in `fireHook`.
+
+```ts
+it("registers a strategy the host accepts", async () => {
+  const t = createTestPlugin({ plugin: widgetsBackend });
+  await t.init(); // throws with the reason when the host would refuse something
+
+  expect(t.contributionsTo(healthCheckStrategyExtensionPoint)).toHaveLength(1);
+});
+```
+
+If your plugin OFFERS an extension point, give contributors the same help: declare what each method of the handle takes.
+
+```ts
+export const pagingExtensionPoint = createExtensionPoint<PagingExtensionPoint>({
+  id: "paging.provider",
+  // ids are written without the plugin id; the config is checked for bounds
+  contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
+});
+```
+
 ### What createTestPlugin returns
 
 `register()` runs when you call `createTestPlugin`; `init()`, `afterPluginsReady()` and `boot()` (both) run when you call them on the result. A plugin with an `async` `register()` is registered once `await test.registered` settles (the lifecycle methods wait for it themselves); a synchronous `register()` is already done.

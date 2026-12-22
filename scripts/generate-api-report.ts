@@ -2,8 +2,8 @@
 /**
  * Declaration-level API report of the plugin-facing packages (H1 of the 1.0
  * extensibility audit): `api-report/<package>.api.md`, one normalized
- * declaration per exported name of `@checkstack/frontend-api`, `backend-api`,
- * `common`, `ui` and every `*-common` / `*-backend-api`. The export snapshots
+ * declaration per exported name of every package a plugin author compiles
+ * against (`"checkstack": { "publicApi": true }`). The export snapshots
  * only record names; this records the SHAPE, so a changed slot context, a new
  * required option or a narrowed parameter shows up in review and can be
  * compared against the base branch.

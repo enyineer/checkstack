@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/frontend-api",
   "version": "0.20.0",
+  "description": "What a Checkstack frontend plugin is built with: createFrontendPlugin, slots, typed clients, gated queries and the Module Federation build.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -51,7 +52,8 @@
     "typescript": "^5.0.0"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   },
   "peerDependenciesMeta": {
     "@module-federation/vite": {

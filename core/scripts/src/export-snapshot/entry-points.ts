@@ -8,6 +8,7 @@ export const surfacePackageJsonSchema = z.object({
   main: z.string().optional(),
   types: z.string().optional(),
   exports: z.unknown().optional(),
+  checkstack: z.object({ publicApi: z.boolean().optional() }).optional(),
 });
 
 export type SurfacePackageJson = z.infer<typeof surfacePackageJsonSchema>;

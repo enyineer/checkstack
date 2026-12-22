@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "common",
-    "pluginId": "k8s-events"
+    "pluginId": "k8s-events",
+    "publicApi": true
   },
   "exports": {
     ".": "./src/index.ts",

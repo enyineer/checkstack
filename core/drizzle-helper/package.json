@@ -25,7 +25,8 @@
     "typescript": "^5.0.0"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": false
   },
   "bin": {
     "checkstack-migrate-generate": "./src/migrate-generate.ts"

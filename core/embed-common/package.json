@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/embed-common",
   "version": "0.0.1",
+  "description": "Contract of embeds: widgets and entity links shown in other applications.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -29,6 +30,7 @@
     "test": "bun test"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

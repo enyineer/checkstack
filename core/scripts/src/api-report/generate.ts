@@ -3,27 +3,19 @@ import path from "node:path";
 import {
   resolveEntryPoints,
   surfacePackageJsonSchema,
+  type SurfacePackageJson,
 } from "../export-snapshot/entry-points";
 import { extractApiReports } from "./extract";
 import { serializeApiReport } from "./format";
 
-/** The foundation packages every plugin compiles against, beyond the suffix rule. */
-const FOUNDATION_REPORTED = new Set([
-  "@checkstack/frontend-api",
-  "@checkstack/backend-api",
-  "@checkstack/common",
-  "@checkstack/ui",
-]);
-
 /**
- * Plugin-facing packages: the foundation packages plus every `*-common` (its
- * contracts, schemas, slots) and every `*-backend-api` (extension points).
+ * Whether plugin authors compile against the package:
+ * `"checkstack": { "publicApi": true }` in its `package.json`. The package says
+ * it itself, so a new one is not missed because its name fits no pattern
+ * (`scripts/published-packages.test.ts` requires the field).
  */
-export function isPluginFacingPackage({ name }: { name: string }): boolean {
-  return (
-    FOUNDATION_REPORTED.has(name) ||
-    /^@checkstack\/.+-(common|backend-api)$/.test(name)
-  );
+export function isPublicApiPackage({ pkg }: { pkg: SurfacePackageJson }): boolean {
+  return pkg.checkstack?.publicApi === true;
 }
 
 /** `@checkstack/catalog-common` -> `catalog-common.api.md`. */
@@ -51,7 +43,7 @@ export function generateApiReports({
       JSON.parse(readFileSync(path.join(packageDir, "package.json"), "utf8")),
     );
     if (!parsed.success || parsed.data.private) continue;
-    if (!isPluginFacingPackage({ name: parsed.data.name })) continue;
+    if (!isPublicApiPackage({ pkg: parsed.data })) continue;
     const resolved = resolveEntryPoints({
       packageJson: parsed.data,
       packageDir,

@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/backend-api",
   "version": "0.38.0",
+  "description": "What a Checkstack backend plugin is built with: createBackendPlugin, services, extension points, jobs, versioned configs and the test-friendly host interfaces.",
   "license": "Elastic-2.0",
   "type": "module",
   "main": "./src/index.ts",
@@ -63,6 +64,7 @@
     "drizzle-orm": "^0.45.0"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   }
 }

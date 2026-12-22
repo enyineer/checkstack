@@ -122,6 +122,23 @@ The rewrite only touches the temporary copy, never the committed files. Drizzle 
 
 The whole pass for a plugin runs under a session advisory lock (one key per plugin schema), so when several pods start at once only one builds and the others find nothing pending. Waiters poll `pg_try_advisory_lock` rather than block: a blocked lock request holds a snapshot, and `CREATE INDEX CONCURRENTLY` waits for all older snapshots, which would deadlock with the builder.
 
+## Change a schema after its first migration
+
+> [!CAUTION]
+> Never edit, rename, reorder or delete an existing migration, not even one you added a minute ago. A database that already ran it skips your change or fails with `relation ... already exists`. Typecheck and tests do not catch this.
+
+1. Change `schema.ts` to the state you want.
+2. Run `bun run generate`. It writes the next `.sql` file, the snapshot and the journal entry. Never write those by hand.
+3. If rows must change first (remove duplicates before a unique index, fill a column before `NOT NULL`), add the SQL to the NEW file, before the constraint, separated by `--> statement-breakpoint`:
+
+   ```sql
+   UPDATE "items" SET "priority" = 'normal' WHERE "priority" IS NULL;
+   --> statement-breakpoint
+   ALTER TABLE "items" ALTER COLUMN "priority" SET NOT NULL;
+   ```
+
+4. Try it against a database at the previous version, not only an empty one. `bun run dev` keeps its database between runs, so it is one.
+
 ## Migration Tracking
 
 > [!IMPORTANT]
@@ -164,14 +181,21 @@ Backend plugins with database schemas need:
 ```json
 {
   "dependencies": {
-    "@checkstack/common": "workspace:*",
-    "drizzle-orm": "^0.45.1"
+    "@checkstack/backend-api": "^0.38.0",
+    "@checkstack/common": "^0.25.0",
+    "drizzle-orm": "^0.45.0"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.31.8"
+    "@checkstack/drizzle-helper": "^0.0.6",
+    "drizzle-kit": "^0.31.10"
+  },
+  "scripts": {
+    "generate": "checkstack-migrate-generate"
   }
 }
 ```
+
+A scaffolded plugin has them. `checkstack-migrate-generate` comes from `@checkstack/drizzle-helper` and brings the drizzle configuration.
 
 ## Schema Naming Convention
 

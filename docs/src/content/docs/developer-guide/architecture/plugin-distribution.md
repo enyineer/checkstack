@@ -27,6 +27,7 @@ a `checkstack` block. The platform's install pipeline validates this block
 | `license`                 | standard              | Any SPDX identifier (or `SEE LICENSE IN ...`).                                              |
 | `checkstack.type`         | Checkstack            | One of `"backend"`, `"frontend"`, `"common"` or `"plugin"` (one package with all three parts, see [Single-package plugins](#single-package-plugins)). `tooling` marks monorepo-internal libraries and is never installable. |
 | `checkstack.engines`      | Checkstack            | The Checkstack host versions the plugin supports, a semver range of the platform release: `"^1.0.0"`. Required of every plugin that is not a first-party `@checkstack/*` package. See [Host compatibility](#host-compatibility-checkstackengines). |
+| `checkstack.apiVersion`   | Checkstack            | The plugin API generation you built against: `1`. The host refuses a plugin built for a newer one, and `doctor` asks for it. |
 | `checkstack.pluginId`     | Checkstack            | Optional in your source. The code (`pluginId` in `plugin-metadata.ts`) is the source of truth: `plugin-pack` writes it into the packed `package.json`. If you do set it, `doctor` fails when it differs from the code. |
 
 ### Optional fields
@@ -48,9 +49,14 @@ A minimal valid package.json:
   "description": "Widget tracker for Checkstack",
   "author": "ACME Corp",
   "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": { ".": { "import": "./src/index.ts" } },
+  "files": ["src", "drizzle", "!src/**/*.test.ts"],
   "checkstack": {
     "type": "backend",
-    "engines": "^1.0.0"
+    "engines": "^1.0.0",
+    "apiVersion": 1
   },
   "devDependencies": {
     "@checkstack/scripts": "^0.7.9"
@@ -98,8 +104,8 @@ widget/
     "./backend": { "import": "./src/backend/index.ts" },
     "./frontend": { "import": "./src/frontend/index.tsx" }
   },
-  "files": ["src", "dist", "drizzle"],
-  "checkstack": { "type": "plugin" },
+  "files": ["src", "dist", "drizzle", "!src/**/*.test.ts", "!src/**/*.test.tsx"],
+  "checkstack": { "type": "plugin", "engines": "^1.0.0", "apiVersion": 1 },
   "scripts": {
     "build": "vite build --configLoader runner",
     "pack": "checkstack-scripts plugin-pack"

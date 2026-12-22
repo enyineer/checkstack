@@ -1,9 +1,11 @@
 {
   "name": "@checkstack/test-utils-frontend",
   "version": "0.1.5",
+  "description": "Test a frontend plugin as the person who opens it: renderPlugin, personas, typed API mocks and the Bun test setup.",
   "license": "Elastic-2.0",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   },
   "type": "module",
   "sideEffects": [

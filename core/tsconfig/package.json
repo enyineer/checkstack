@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/tsconfig",
   "version": "0.0.7",
+  "description": "TypeScript configurations for the parts of a Checkstack plugin: common, backend and frontend.",
   "license": "Elastic-2.0",
   "files": [
     "base.json",
@@ -18,6 +19,7 @@
     "@checkstack/scripts": "workspace:*"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": false
   }
 }

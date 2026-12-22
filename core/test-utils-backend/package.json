@@ -1,9 +1,11 @@
 {
   "name": "@checkstack/test-utils-backend",
   "version": "0.1.70",
+  "description": "Test a backend plugin without a server: createTestPlugin, callRouter, principals, typed API mocks and a real test database.",
   "license": "Elastic-2.0",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   },
   "type": "module",
   "main": "src/index.ts",

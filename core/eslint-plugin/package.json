@@ -43,6 +43,7 @@
     "test": "bun test"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": false
   }
 }

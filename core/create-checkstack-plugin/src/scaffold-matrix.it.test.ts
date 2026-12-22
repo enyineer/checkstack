@@ -107,7 +107,7 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
 
     afterAll(async () => {
       await registry?.stop();
-    });
+    }, 120_000);
 
     for (const entry of selectedEntries()) {
       describe(entry.id, () => {
@@ -119,7 +119,7 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
         afterAll(async () => {
           await session?.stop();
           fs.rmSync(path.join(registry.tmpRoot, entry.id), { recursive: true, force: true });
-        });
+        }, 120_000);
 
         it("scaffolds with the published CLI and installs", () => {
           const cwd = path.join(registry.tmpRoot, entry.id);

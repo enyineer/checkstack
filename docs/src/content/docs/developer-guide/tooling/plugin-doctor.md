@@ -29,18 +29,23 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 
 | Check                 | Applies to | What it verifies                                                                 |
 |-----------------------|------------|----------------------------------------------------------------------------------|
-| `manifest`            | all        | `package.json` passes the install-time schema, the entry point exists, bundle siblings are in the workspace |
+| `manifest`            | all        | `package.json` passes the install-time schema, the entry point exists, bundle siblings are in the workspace, and the author, license and repository are yours |
 | `layering`            | plugin     | in a single-package plugin, common imports neither sibling and the frontend and backend never import each other |
 | `compatibility`       | all        | `checkstack.engines` is present (third-party packages), a valid range with an upper bound, and includes the host release your `@checkstack/*` dependencies belong to |
-| `shared-deps`         | all (frontend: singletons) | dependencies on the Module Federation singletons can be satisfied by the host, the vite config builds through `defineFederationRemote`, `zod` overlaps the host's range (^4.2.1), and the frontend's remote name derived from the package name does not collide with another package's |
-| `plugin-id`           | all        | `checkstack.pluginId`, when set, equals the `pluginId` in the code               |
+| `shared-deps`         | all (frontend: singletons) | dependencies on the Module Federation singletons can be satisfied by the host, the vite config builds through `defineFederationRemote`, `zod` overlaps the host's range (^4.2.1), there is one installed copy of each package you share with the platform, and the frontend's remote name derived from the package name does not collide with another package's |
+| `plugin-id`           | all        | the id is well-formed and not the id of a built-in plugin; `checkstack.pluginId`, when set, equals the `pluginId` in the code |
 | `metadata`            | all        | `definePluginMetadata` carries a display `title`                                 |
 | `ai-exposure`         | common     | every contract procedure declares `meta.ai`                                      |
 | `api-docs`            | common     | every procedure documents what it does                                           |
 | `input-bounds`        | common     | strings and arrays in procedure inputs are bounded                               |
+| `procedures`          | common     | an update fills in no defaults, and a delete of a team-scoped resource declares `deletes` |
 | `ia-placement`        | frontend   | every route declares a valid place in the information architecture               |
 | `manage-capabilities` | frontend   | route and settings gates cover the team capability of the types they manage      |
+| `settings`            | common     | settings sections are gated on a rule that may change them                       |
+| `capabilities`        | common     | every access rule belongs to one capability, and capabilities name rules that exist |
+| `import`              | all        | the package's modules load                                                       |
 | `config-bounds`       | backend    | registered config schemas are described and bounded                              |
+| `contributions`       | backend    | what you hand to an extension point has an id of your plugin, once, and the method you call exists |
 | `dependency-direction` | all       | a `-backend-api` contract package depends on no `-backend` or `-frontend`, and a plugin's `-backend` / `-frontend` depends on no other plugin's `-backend` / `-frontend` (platform plugins excepted). A single-package plugin (`checkstack.type` `plugin`) is checked by the parts it imports: `@acme/gadget/backend` and `@acme/gadget/frontend` count like `@acme/gadget-backend` and `@acme/gadget-frontend`, while a `-backend-api` or `/common` import is always fine |
 
 Each finding names the check, the package and what to fix.
@@ -54,7 +59,45 @@ Doctor classifies packages by their suffix and scope, so it applies to plugins o
   - [dependency-direction] @acme/widget-backend depends on @checkstack/healthcheck-backend. A plugin's *-backend must not depend on another plugin's *-backend. Depend on @checkstack/healthcheck-backend-api (its contract package: extension points, hooks, interfaces) or its *-common package instead.
 ```
 
-Fix it by depending on `@checkstack/healthcheck-backend-api`. See [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/#backend-contract-packages).
+Fix it by depending on `@checkstack/healthcheck-backend-api`. A dev dependency is
+no coupling, so `devDependencies` may name a backend you want on your machine; what
+your shipped code imports still counts. See [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/#backend-contract-packages).
+
+## Updates and deletes
+
+`procedures` finds two mistakes that lose data and that nothing else reports.
+
+An update whose input has a `.default()` resets the stored value whenever the
+caller leaves the field out. `.partial()` does not help: zod applies a default to a
+missing optional field too. Write the update schema with `.optional()` fields:
+
+```ts
+export const UpdateFeedSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  // CreateFeedSchema has .default(60) here
+  maxAgeMinutes: z.number().int().min(1).max(10_080).optional(),
+});
+```
+
+A procedure that deletes a resource teams can be granted has to say so, or the
+grants outlive the object:
+
+```ts
+deleteFeed: proc({
+  // ...
+  instanceAccess: { by: "id", param: "id" },
+  deletes: { resourceType: feedResource.type, idParam: "id" },
+})
+```
+
+## One copy of what you share
+
+Your plugin and the platform must use the same copy of `react`, `react-dom`,
+`react-router`, `@tanstack/react-query`, `zod`, `drizzle-orm` and the
+`@checkstack/*` foundation. Two copies install and typecheck without a word, and
+then hooks throw "Invalid hook call". `shared-deps` compares what is installed for
+your package with what is installed for each `@checkstack/*` package you depend on,
+and names both versions and the range or `overrides` entry that fixes it.
 
 ## Compatibility and shared dependencies
 
@@ -112,4 +155,4 @@ remote.
 
 ## Plugin id once
 
-Declare the plugin id in code only, in `definePluginMetadata({ pluginId, title })`. `plugin-pack` writes `checkstack.pluginId` into the packed `package.json`, and doctor fails when a hand-written value disagrees with the code. Scaffolded plugins no longer carry the field.
+Declare the plugin id in code only, in `definePluginMetadata({ pluginId, title })`. `plugin-pack` writes `checkstack.pluginId` into the packed `package.json`, and doctor fails when a hand-written value disagrees with the code. Scaffolded plugins do not carry the field.

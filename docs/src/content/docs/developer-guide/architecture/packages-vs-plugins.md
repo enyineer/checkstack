@@ -37,6 +37,9 @@ A `checkstack` block can also carry:
 |-------|---------|
 | `pluginId` | The plugin's id. It must equal the `pluginId` in the package's `definePluginMetadata({ pluginId, title })`; `plugin-pack` writes it and `doctor` fails on a mismatch. |
 | `engines` | The host range the plugin runs on, a semver range of the platform release such as `"^1.0.0"`. First-party `@checkstack/*` packages need none. See [Plugin distribution](/checkstack/developer-guide/architecture/plugin-distribution/#host-compatibility-checkstackengines). |
+| `apiVersion` | The plugin API generation the plugin was built against (`1`). The host refuses a newer one than it serves. |
+| `satellite` | `true` when the package also runs on [satellites](/checkstack/developer-guide/architecture/satellite/). |
+| `publicApi` | On a library, contract or common package of this repository: whether plugin authors compile against it. `true` puts its declarations under the [API report](/checkstack/developer-guide/architecture/api-versioning/), so a change of a signature shows up in review. |
 | `bundle` | On the primary package of a three-package plugin, the sibling packages packed with it. Not used by the single-package form. |
 
 ### Package naming

@@ -26,6 +26,13 @@ export * from "./json-schema";
 export * from "./schema-tree";
 export * from "./chart-types";
 export * from "./procedure-builder";
+// A plugin's contract is inferred from these. Exported here so the plugin's
+// declarations can name them without a dependency on @orpc/contract of its own
+// (TS2883 in a package installed from npm).
+export type {
+  ContractProcedureBuilderWithInputOutput,
+  ErrorMap,
+} from "@orpc/contract";
 export * from "./procedure-gate";
 export * from "./reads-gate";
 export * from "./procedure-access";

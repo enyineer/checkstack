@@ -32,6 +32,8 @@
     "generate:docs-index:check": "bun run docs:sync-backstage && bun run scripts/generate-docs-index.ts --check",
     "generate:export-snapshots": "bun run scripts/generate-export-snapshots.ts",
     "generate:export-snapshots:check": "bun run scripts/generate-export-snapshots.ts --check",
+    "generate:package-readmes": "bun run scripts/generate-package-readmes.ts",
+    "generate:package-readmes:check": "bun run scripts/generate-package-readmes.ts --check",
     "generate:api-report": "bun run scripts/generate-api-report.ts",
     "generate:api-report:check": "bun run scripts/generate-api-report.ts --check",
     "check:api-report": "bun run scripts/generate-api-report.ts --base origin/main",

@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/ui",
   "version": "1.36.0",
+  "description": "The Checkstack UI kit: page layout, tables, forms from a schema, dialogs, charts and the code editor.",
   "license": "Elastic-2.0",
   "type": "module",
   "main": "src/index.ts",
@@ -102,6 +103,7 @@
     "storybook:test": "bun run scripts/test-storybook.ts"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   }
 }

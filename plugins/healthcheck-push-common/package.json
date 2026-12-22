@@ -9,7 +9,8 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "common",
-    "pluginId": "healthcheck-push"
+    "pluginId": "healthcheck-push",
+    "publicApi": true
   },
   "scripts": {
     "typecheck": "tsgo -b",

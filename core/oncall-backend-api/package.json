@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/oncall-backend-api",
   "version": "0.0.1",
+  "description": "Backend contract of on-call: schedule-provider and paging-sync extension points.",
   "license": "Elastic-2.0",
   "type": "module",
   "main": "src/index.ts",
@@ -10,7 +11,8 @@
     }
   },
   "checkstack": {
-    "type": "backend-api"
+    "type": "backend-api",
+    "publicApi": true
   },
   "scripts": {
     "typecheck": "tsgo -b",

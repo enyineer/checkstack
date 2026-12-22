@@ -12,7 +12,8 @@
     }
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",

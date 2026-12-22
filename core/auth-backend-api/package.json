@@ -12,7 +12,8 @@
     }
   },
   "checkstack": {
-    "type": "backend-api"
+    "type": "backend-api",
+    "publicApi": true
   },
   "scripts": {
     "typecheck": "tsgo -b",

@@ -5,7 +5,8 @@
   "license": "Elastic-2.0",
   "type": "module",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": false
   },
   "bin": {
     "create-checkstack-plugin": "./src/cli.ts"

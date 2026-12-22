@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/automation-common",
   "version": "0.12.1",
+  "description": "Contract of automations: the definition format, runs, triggers, actions and templates.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -35,6 +36,7 @@
     "test": "bun test"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

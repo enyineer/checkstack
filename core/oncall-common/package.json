@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/oncall-common",
   "version": "0.0.1",
+  "description": "Contract of on-call: schedules, escalation policies, shifts and pages.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -28,6 +29,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "@checkstack/voice-common",
   "version": "0.0.1",
-  "description": "Voice call platform: call flows, call builder, interpreter, speech and voice provider extension points",
+  "description": "Contract of voice calls: call flows, providers, voices, pronunciations and calls.",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",
   "type": "module",
@@ -12,7 +12,8 @@
     }
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",
