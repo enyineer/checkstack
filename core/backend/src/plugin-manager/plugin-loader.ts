@@ -40,6 +40,7 @@ import {
   takenIdError,
 } from "./plugin-identity";
 import {
+  announce,
   contractIssuesOf,
   initPlugin,
   migratePlugin,
@@ -68,6 +69,12 @@ export interface PluginLoaderDeps extends PluginHostState {
    * Called once, before migrations run.
    */
   onBackendPluginsLoaded?: (loaded: LoadedPackage[]) => Promise<void>;
+  /**
+   * Awaited once every plugin's `init` has run and before any
+   * `afterPluginsReady`: the platform starts here what plugins contribute in
+   * `init` and use from `afterPluginsReady` on (the cache backend).
+   */
+  onPluginsInitialized?: () => Promise<void>;
   /** Called once the boot-time `accessRulesRegistered` hooks have been emitted. */
   onAccessRulesAnnounced?: () => void;
   /**
@@ -374,9 +381,11 @@ export async function loadPlugins({
   await runPhase(async (plugin) => {
     const { pluginId } = plugin.metadata;
     const warnings = await migratePlugin({
-      pluginId,
+      metadata: plugin.metadata,
+      packageName: plugin.packageName ?? pluginId,
+      loadedPluginIds: new Set(deps.pluginMetadataRegistry.keys()),
       owner: plugin.runtimeInstalled
-        ? { kind: "installed", packageName: plugin.packageName ?? pluginId }
+        ? { kind: "installed" }
         : isBuiltinPluginId({ pluginId })
           ? {
               kind: "built-in",
@@ -397,7 +406,6 @@ export async function loadPlugins({
               },
             }
           : undefined,
-      previousPluginIds: plugin.metadata.previousPluginIds,
       pluginPath: plugin.pluginPath,
     });
     if (warnings.length > 0 && plugin.runtimeInstalled) {
@@ -428,26 +436,17 @@ export async function loadPlugins({
 
   const eventBus = await deps.registry.get(hostServices.eventBus, corePluginMetadata);
 
-  // `pluginInitialized` halts the boot when it cannot be emitted: continuing
-  // would leave the platform half wired. See the plugin hook policy page.
-  await runPhase(async (plugin) => {
-    const { pluginId } = plugin.metadata;
-    try {
-      await eventBus.emit({
-        hook: coreHooks.pluginInitialized,
-        payload: { pluginId },
-      });
-    } catch (error) {
-      throw pluginError({
-        code: "CSP111",
-        message: `The pluginInitialized hook of plugin '${pluginId}' could not be delivered: ${extractErrorMessage(error)}`,
-        cause: error,
-      });
-    }
-  });
+  for (const { metadata } of pendingInits) {
+    await announce({
+      eventBus,
+      hook: coreHooks.pluginInitialized,
+      payload: { pluginId: metadata.pluginId },
+    });
+  }
 
   // ---- 4. Check the contracts, announce, start the jobs -------------------
   await checkContracts({ deps, pendingInits, packageOf, leaveOut });
+  await deps.onPluginsInitialized?.();
   await announceAccessRules({ deps, eventBus });
   deps.onAccessRulesAnnounced?.();
 
@@ -473,18 +472,11 @@ export async function loadPlugins({
 
   await warnUnofferedPoints({ deps });
 
-  // Every plugin is settled: tell the subscribers that were waiting for that.
-  try {
-    await eventBus.emitLocal({ hook: coreHooks.pluginsReady, payload: {} });
-    // Every listener exists now: start relaying the transactional outbox.
-    eventBus.startOutboxRelay?.();
-  } catch (error) {
-    throw pluginError({
-      code: "CSP111",
-      message: `A pluginsReady subscriber failed: ${extractErrorMessage(error)}`,
-      cause: error,
-    });
-  }
+  // Every plugin is settled: tell the subscribers that were waiting for that. A
+  // failing local listener is logged by the bus and does not stop the others.
+  await eventBus.emitLocal({ hook: coreHooks.pluginsReady, payload: {} });
+  // Every listener exists now: start relaying the transactional outbox.
+  eventBus.startOutboxRelay?.();
 }
 
 /**
@@ -790,13 +782,7 @@ function contractError({
   });
 }
 
-/**
- * Emit `accessRulesRegistered` for every plugin.
- *
- * A failing subscriber does not stop the boot: the hook feeds stores that
- * mirror the rules (a database cache), so the failure is stale data in one
- * consumer, not a platform that is wired wrong. See the plugin hook policy page.
- */
+/** Emit `accessRulesRegistered` for every plugin. */
 async function announceAccessRules({
   deps,
   eventBus,
@@ -808,25 +794,12 @@ async function announceAccessRules({
   for (const rule of deps.registeredAccessRules) {
     byPlugin.set(rule.pluginId, [...(byPlugin.get(rule.pluginId) ?? []), rule]);
   }
-  let failures = 0;
   for (const [pluginId, accessRules] of byPlugin) {
-    try {
-      await eventBus.emit({
-        hook: coreHooks.accessRulesRegistered,
-        payload: { pluginId, accessRules },
-      });
-    } catch (error) {
-      failures += 1;
-      rootLogger.error(
-        `❌ accessRulesRegistered hook subscriber threw for ${pluginId}; continuing boot:`,
-        error,
-      );
-    }
-  }
-  if (failures > 0) {
-    rootLogger.error(
-      `❌ ${failures} accessRulesRegistered hook subscriber(s) failed during boot. The platform continues, but consumers of access rules may be stale.`,
-    );
+    await announce({
+      eventBus,
+      hook: coreHooks.accessRulesRegistered,
+      payload: { pluginId, accessRules },
+    });
   }
 }
 

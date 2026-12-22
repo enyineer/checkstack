@@ -1,7 +1,6 @@
 import {
   notFound,
   toJsonSchema,
-  ConfigService,
   SettingsService,
   implementContract,
 } from "@checkstack/backend-api";
@@ -17,10 +16,8 @@ import { calculateLagSeverity } from "./problems";
 const os = implementContract(queueContract);
 
 export const createQueueRouter = ({
-  configService,
   settings,
 }: {
-  configService: ConfigService;
   settings: SettingsService;
 }) => {
   return os.router({
@@ -46,6 +43,7 @@ export const createQueueRouter = ({
         return {
           pluginId: activePluginId,
           config: {},
+          storedSecretFields: [],
           status: "unavailable" as const,
           unavailableReason:
             state.status === "unavailable"
@@ -54,15 +52,13 @@ export const createQueueRouter = ({
         };
       }
 
-      // Get redacted config from ConfigService using plugin's schema
-      const config = await configService.getRedacted({
-        id: activePluginId,
-        config: plugin.config,
+      const shown = await context.queueManager.getConfigView({
+        pluginId: activePluginId,
       });
 
       return {
         pluginId: activePluginId,
-        config: config || {},
+        ...shown,
         status: state.status,
         ...(state.status === "unavailable"
           ? { unavailableReason: state.reason }
@@ -73,9 +69,15 @@ export const createQueueRouter = ({
     updateConfiguration: os.updateConfiguration.handler(
       async ({ input, context }) => {
         const { pluginId, config } = input;
+        let warnings: string[];
         try {
-          await context.queueManager.setActiveBackend({ pluginId, config });
+          ({ warnings } = await context.queueManager.setActiveBackend({
+            pluginId,
+            config,
+          }));
         } catch (error) {
+          // A refusal that names the field to fix reaches the form as it is.
+          if (error instanceof ORPCError) throw error;
           throw new ORPCError("INTERNAL_SERVER_ERROR", {
             message: extractErrorMessage(error),
           });
@@ -83,10 +85,15 @@ export const createQueueRouter = ({
         context.logger.info(
           `Queue configuration updated to plugin: ${pluginId}`
         );
+        const plugin = context.queueManager.getPlugin(pluginId);
+        // Never echo the submitted config: it carries the typed secrets.
         return {
           pluginId,
-          config,
+          ...(plugin
+            ? await context.queueManager.getConfigView({ pluginId })
+            : { config: {}, storedSecretFields: [] }),
           status: "active" as const,
+          ...(warnings.length > 0 ? { warnings } : {}),
         };
       }
     ),
@@ -101,6 +108,7 @@ export const createQueueRouter = ({
           config: input.config,
         });
       } catch (error) {
+        if (error instanceof ORPCError) throw error;
         // A config that fails the backend's schema cannot be tested at all.
         throw new ORPCError("BAD_REQUEST", {
           message: extractErrorMessage(error),
@@ -109,8 +117,11 @@ export const createQueueRouter = ({
     }),
 
     getStats: os.getStats.handler(async ({ context }) => {
-      const stats = await context.queueManager.getAggregatedStats();
-      return stats;
+      const [stats, skipped] = await Promise.all([
+        context.queueManager.getAggregatedStats(),
+        context.queueManager.listSkippedJobs(),
+      ]);
+      return { ...stats, skipped };
     }),
 
     getLagStatus: os.getLagStatus.handler(async ({ context }) => {
@@ -135,6 +146,7 @@ export const createQueueRouter = ({
         items: result.items.map((s) => ({
           id: s.id,
           name: s.name,
+          consumerGroup: s.consumerGroup,
           state: s.state,
           enqueuedAt: s.enqueuedAt,
           startedAt: s.startedAt,

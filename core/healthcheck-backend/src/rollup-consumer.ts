@@ -17,8 +17,8 @@
  *     handler enqueues a `{ systemId }` job on the rollup queue keyed
  *     `healthrollup:<systemId>:<window-bucket>`. Both queue backends dedupe on
  *     jobId, so a burst of env transitions for one system in the same window
- *     coalesces to ONE rollup recompute (and the bucket id is used once, so
- *     BullMQ's completed-job retention never drops a later window's job).
+ *     coalesces to ONE rollup recompute. A transition that arrives while it
+ *     runs makes it run once more, so the last state always wins.
  *  3. The rollup-queue consumer recomputes the bare `"<systemId>"` entity via
  *     `recomputeSystemRollupHealth`, which diffs prev → next inside the
  *     `health:<systemId>` advisory lock, emits the rollup `ENTITY_CHANGED`, and
@@ -62,8 +62,7 @@ export const DEFAULT_ROLLUP_DEBOUNCE_MS = 2000;
 /**
  * The dedup jobId for a debounced rollup recompute. Keyed on the system AND a
  * fixed time bucket so a burst within one window coalesces to a single job,
- * while the NEXT window gets a fresh id (so a completed-job retention on the
- * queue backend can never suppress a later window's recompute).
+ * while the NEXT window gets a fresh id.
  */
 export function encodeRollupDebounceJobId(props: {
   systemId: string;
@@ -131,7 +130,7 @@ export async function setupRollupConsumer(
   // its system. Bare-rollup changes are ignored (feedback-loop guard).
   const unsubscribe = onEntityChanged({
     kind: HEALTH_ENTITY_KIND,
-    delivery: { mode: "work-queue", workerGroup: "health-rollup-debounce" },
+    delivery: { mode: "work-queue", workerGroup: "health-rollup-debounce", staleAfterSeconds: "never" },
     handler: async (change: EntityChanged) => {
       const { systemId, environmentId } = parseHealthEntityId(change.id);
       // Only PER-ENV changes drive a rollup recompute. A bare-`<systemId>`

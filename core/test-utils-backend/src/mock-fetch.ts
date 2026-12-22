@@ -3,7 +3,7 @@ import type { Fetch } from "@checkstack/backend-api";
 
 /**
  * Creates a mock Fetch instance suitable for unit testing.
- * This mock provides the fetch method and forPlugin helper for plugin-scoped requests.
+ * It has the one member of the real service: `forPlugin`, for raw calls to another plugin on this instance.
  *
  * @returns A mock Fetch object
  *
@@ -15,8 +15,8 @@ import type { Fetch } from "@checkstack/backend-api";
  */
 export function createMockFetch(): Fetch {
   return {
-    fetch: mock(() => Promise.resolve({ ok: true, text: () => "" })),
     forPlugin: mock(() => ({
+      fetch: mock(() => Promise.resolve({ ok: true, text: () => "" })),
       get: mock(() =>
         Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
       ),

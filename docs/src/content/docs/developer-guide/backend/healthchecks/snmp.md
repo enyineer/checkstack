@@ -7,7 +7,7 @@ The SNMP health check reads a single OID from an SNMP agent and exposes the retu
 
 ## Configuration
 
-The strategy owns the connection to the agent (target and credentials); the collector owns the operation (which OID to read). Community strings and v3 keys are declared with `configSecret`, so they are extracted, redacted on read, and resolved at run time rather than stored in plaintext.
+The strategy owns the connection to the agent (target and credentials); the collector owns the operation (which OID to read). Community strings and v3 keys are declared with `secret({ id })`, so they are extracted, redacted on read, and resolved at run time rather than stored in plaintext.
 
 Strategy config (connection):
 

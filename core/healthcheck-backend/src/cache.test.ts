@@ -32,6 +32,7 @@ function createManager(provider: CacheProvider): CacheManager {
     getProvider: () => provider,
     getActivePlugin: () => "test",
     getActiveConfig: () => ({}),
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async () => {},
     shutdown: async () => {},
   } as unknown as CacheManager;

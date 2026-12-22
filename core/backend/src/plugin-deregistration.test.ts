@@ -90,7 +90,11 @@ function widget({ onCleanup }: { onCleanup: (reason: string) => void }): Backend
           ownedRegistry.register({ owner: metadata, definition: { id: "one" } });
         },
         afterPluginsReady: async ({ onHook }) => {
-          onHook({ hook: { id: "x" } as never, listener: async () => {} });
+          onHook({
+            hook: { id: "x" } as never,
+            listener: async () => {},
+            options: { mode: "broadcast" },
+          });
         },
       });
     },
@@ -131,7 +135,7 @@ describe("removing a plugin from a running process", () => {
     expect(state.registeredResourceTypes.has("widget.gadget")).toBe(true);
     expect(ownedRegistry.has("widget.one")).toBe(true);
 
-    await state.unloadPlugin({ pluginId: "widget" });
+    await state.unloadPlugin({ pluginId: "widget", reason: "uninstall" });
 
     expect(state.registry.has(service)).toBe(false);
     expect(manager.getAllAccessRules()).toEqual([]);
@@ -154,7 +158,7 @@ describe("removing a plugin from a running process", () => {
   });
 
   it("deletes no data", async () => {
-    await internals(manager).unloadPlugin({ pluginId: "widget" });
+    await internals(manager).unloadPlugin({ pluginId: "widget", reason: "uninstall" });
     expect(db.execute).not.toHaveBeenCalled();
     expect(db.delete).not.toHaveBeenCalled();
   });

@@ -256,9 +256,11 @@ export class MaintenanceService {
   private async announceWindowFlip({
     tx,
     flip,
+    occurredAt,
   }: {
     tx: MaintenanceTx;
     flip: StatusFlip | undefined;
+    occurredAt?: Date;
   }): Promise<void> {
     const emitHook = this.emitHook;
     if (!emitHook || !flip) return;
@@ -273,11 +275,12 @@ export class MaintenanceService {
     };
     {
       await (moment === "started"
-        ? emitHook({ hook: maintenanceHooks.windowStarted, payload: base, tx })
+        ? emitHook({ hook: maintenanceHooks.windowStarted, payload: base, tx, occurredAt })
         : emitHook({
             hook: maintenanceHooks.windowEnded,
             payload: { ...base, endedEarly: Date.now() < flip.endAt.getTime() },
             tx,
+            occurredAt,
           }));
     }
   }
@@ -954,6 +957,10 @@ export class MaintenanceService {
           statusChange: input.statusChange,
           visibility: input.visibility ?? "public",
           createdBy: userId,
+          // Never in the future.
+          ...(input.occurredAt && input.occurredAt.getTime() < Date.now()
+            ? { createdAt: input.occurredAt }
+            : {}),
         })
         .returning();
       await this.announceLifecycle({
@@ -962,7 +969,7 @@ export class MaintenanceService {
         ids: [input.maintenanceId],
         changedFields: statusFlipFields({ flip, base: ["updates"] }),
       });
-      await this.announceWindowFlip({ tx, flip });
+      await this.announceWindowFlip({ tx, flip, occurredAt: input.occurredAt });
       return { update: inserted };
     });
 
@@ -973,34 +980,6 @@ export class MaintenanceService {
       editHistory: update.editHistory ?? [],
       createdBy: update.createdBy ?? undefined,
     };
-  }
-
-  /**
-   * Stamp a SYSTEM-written timeline entry with the moment it describes. The
-   * scheduler runs late (a window can start minutes before the job notices),
-   * and "started automatically" must read as the window's start, not as the
-   * processing time. The stamp never moves an entry into the future, and it
-   * is not an edit (no "edited" marker, no history snapshot).
-   */
-  async restampAutomaticUpdate({
-    updateId,
-    maintenanceId,
-    at,
-  }: {
-    updateId: string;
-    maintenanceId: string;
-    at: Date;
-  }): Promise<void> {
-    await this.db
-      .update(maintenanceUpdates)
-      .set({ createdAt: at })
-      .where(
-        and(
-          eq(maintenanceUpdates.id, updateId),
-          eq(maintenanceUpdates.maintenanceId, maintenanceId),
-          gt(maintenanceUpdates.createdAt, at),
-        ),
-      );
   }
 
   /**

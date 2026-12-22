@@ -11,6 +11,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { dropTestDatabase } from "@checkstack/test-utils-backend";
@@ -100,6 +101,34 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       await bootPod({ database });
       await bootPod({ database });
       expect(await appliedCount({ database })).toBe(journalLength());
+    }, 120_000);
+
+    it("brings a database of the previous migration along, with its rows", async () => {
+      const database = await freshDatabase({ label: "previous" });
+      const previous = fs.mkdtempSync(path.join(os.tmpdir(), "core-migrations-"));
+      const pool = new Pool({ connectionString: urlFor({ database }), max: 2 });
+      try {
+        fs.cpSync(migrationsFolder, previous, { recursive: true });
+        const journalFile = path.join(previous, "meta", "_journal.json");
+        const journal = JSON.parse(fs.readFileSync(journalFile, "utf8")) as {
+          entries: unknown[];
+        };
+        journal.entries.pop();
+        fs.writeFileSync(journalFile, JSON.stringify(journal));
+        await runCoreMigrations({ pool, migrationsFolder: previous });
+        expect(await appliedCount({ database })).toBe(journalLength() - 1);
+        await pool.query(
+          "INSERT INTO plugins (name, path, type) VALUES ('@acme/kept', '/x', 'backend')",
+        );
+
+        await runCoreMigrations({ pool, migrationsFolder });
+        expect(await appliedCount({ database })).toBe(journalLength());
+        const { rows } = await pool.query("SELECT name FROM plugins");
+        expect(rows).toEqual([{ name: "@acme/kept" }]);
+      } finally {
+        await pool.end();
+        fs.rmSync(previous, { recursive: true, force: true });
+      }
     }, 120_000);
   },
 );

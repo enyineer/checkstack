@@ -229,4 +229,20 @@ describe("TourHighlight reveal (Show me where on a narrow screen)", () => {
     expect(ring()).toBeNull();
     expect(clearReveal).toHaveBeenCalled();
   });
+
+  it("does so too when the element was rendered again since", async () => {
+    const element = addAnchor({ anchor: "nav:route:incident.list" });
+    await act(async () => {
+      render(tree({ shell: shellNav({}), showNonce: 1 }));
+    });
+    expect(ring()).not.toBeNull();
+    element.remove();
+    const again = addAnchor({ anchor: "nav:route:incident.list" });
+    const label = document.createElement("span");
+    again.append(label);
+    await act(async () => {
+      fireEvent.click(label);
+    });
+    expect(ring()).toBeNull();
+  });
 });

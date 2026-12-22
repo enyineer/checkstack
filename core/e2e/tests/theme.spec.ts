@@ -198,10 +198,17 @@ test.describe("theme switcher", () => {
 
     // Choose dark via the selector (writes localStorage AND the backend prefs).
     const { dark } = await openThemeSelector(page);
+    // A reload cancels a request that is still on its way, and the backend's
+    // value wins afterwards: wait until it is saved.
+    const saved = page.waitForResponse((response) =>
+      /\/api\/theme\/(?:v\d+\/)?setTheme/.test(response.url()),
+    );
     await dark.click();
     await expect(html).toHaveClass(/(?:^|\s)dark(?:\s|$)/, {
       timeout: NAV_TIMEOUT,
     });
+    const response = await saved;
+    expect(response.ok()).toBe(true);
 
     // localStorage holds the explicit choice.
     await expect

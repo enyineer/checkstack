@@ -22,14 +22,9 @@ export interface RunPluginMigrationsArgs {
    */
   migrationsSchema: string;
   /**
-   * Schemas of ids the plugin was known by. When one exists and the current
-   * one does not, it is renamed BEFORE migrating, so a renamed plugin keeps its
-   * data instead of starting with an empty schema.
-   */
-  previousSchemas?: readonly string[];
-  /**
-   * Runs first, under the migration lock: settle who owns the schema before
-   * anything is created in it (see `displaced-plugin-data.ts`).
+   * Runs first, under the migration lock: settle who owns the schema, and move
+   * the data of a renamed plugin into it, before anything is created there (see
+   * `settle-plugin-data.ts`).
    */
   settleOwnership?: (args: {
     client: PoolClient;
@@ -163,29 +158,6 @@ const defaultRelocateLegacyObjects = async ({
   await relocateLegacyPublicObjects({ client, schema, owned });
 };
 
-/** Rename the schema of a former plugin id, when the current one is not there yet. */
-async function adoptPreviousSchema({
-  client,
-  migrationsSchema,
-  previousSchemas,
-}: {
-  client: PoolClient;
-  migrationsSchema: string;
-  previousSchemas: readonly string[];
-}): Promise<void> {
-  if (previousSchemas.length === 0) return;
-  const { rows } = await client.query<{ schema_name: string }>(
-    "SELECT schema_name FROM information_schema.schemata WHERE schema_name = ANY($1)",
-    [[migrationsSchema, ...previousSchemas]],
-  );
-  const present = new Set(rows.map((row) => row.schema_name));
-  if (present.has(migrationsSchema)) return;
-  const previous = previousSchemas.find((schema) => present.has(schema));
-  if (!previous) return;
-  rootLogger.info(`🔄 Renaming schema ${previous} -> ${migrationsSchema}`);
-  await client.query(`ALTER SCHEMA "${previous}" RENAME TO "${migrationsSchema}"`);
-}
-
 /**
  * Run a plugin's Drizzle migrations on a SINGLE pinned pool connection.
  *
@@ -243,7 +215,6 @@ export async function runPluginMigrations({
   relocateLegacyObjects = defaultRelocateLegacyObjects,
   buildIndexesOnline = defaultBuildIndexesOnline,
   migrationLock = advisoryMigrationLock,
-  previousSchemas = [],
   settleOwnership,
   inspect = inspectMigrations,
 }: RunPluginMigrationsArgs): Promise<MigrationDrift> {
@@ -259,7 +230,6 @@ export async function runPluginMigrations({
       schema: migrationsSchema,
       migrationsFolder,
     });
-    await adoptPreviousSchema({ client, migrationsSchema, previousSchemas });
 
     // Create the schema BEFORE anything points at it, so relocated and newly
     // created objects have a home and never fall through to `public`.

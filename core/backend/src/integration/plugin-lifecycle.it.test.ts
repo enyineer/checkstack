@@ -7,7 +7,11 @@
  * reachable: what an installed plugin shares with the platform must come from
  * the platform.
  *
- * Gated behind `CHECKSTACK_IT=1`; connection from `CHECKSTACK_IT_PG_URL`.
+ * The part with two instances runs on Redis, as every setup with more than one
+ * instance does: they share the plugin's jobs and events.
+ *
+ * Gated behind `CHECKSTACK_IT=1`; connections from `CHECKSTACK_IT_PG_URL` and
+ * `CHECKSTACK_IT_REDIS_URL`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import fs from "node:fs";
@@ -15,6 +19,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { dropTestDatabase, isIntegrationEnabled } from "@checkstack/test-utils-backend";
+import { RedisClient } from "bun";
 import { Client, Pool } from "pg";
 import { packFeedsPlugin, type FeedsPluginOptions } from "./plugin-lifecycle.fixture";
 
@@ -22,6 +27,7 @@ const REPO_ROOT = path.resolve(import.meta.dir, "..", "..", "..", "..");
 const PG_URL =
   process.env.CHECKSTACK_IT_PG_URL ??
   "postgres://checkstack:checkstack@localhost:5432/checkstack";
+const REDIS_URL = new URL(process.env.CHECKSTACK_IT_REDIS_URL ?? "redis://localhost:6379");
 const PACKAGE = "@acme/feeds-backend";
 const SECRET = "s3cr3t-feed-token";
 /** A start takes well under a minute; a busy CI runner gets the rest. */
@@ -180,9 +186,9 @@ class Instance {
   }
 
   /** The plugin's own API: which version answers, and what it reads. */
-  async items() {
+  async items(pluginId = "acme-feeds") {
     return this.call<{ version: string; items: Array<Record<string, string>> }>(
-      "acme-feeds/listItems",
+      `${pluginId}/listItems`,
       {},
     );
   }
@@ -198,6 +204,7 @@ class Instance {
           runningVersion: string | null;
           code: string | null;
           error: string | null;
+          warnings: string[];
         }>;
       }>;
     }>("pluginmanager/list");
@@ -294,8 +301,12 @@ describe.skipIf(!isIntegrationEnabled())("plugin lifecycle (real backend)", () =
   }, 120_000);
 
   it("runs the same after a restart on an empty disk", async () => {
+    const warned = async () => (await first.installed())?.instances.flatMap((i) => i.warnings);
+    // It awaits a point no plugin offers: that neither hangs nor goes unsaid.
+    expect(await warned()).toEqual([expect.stringContaining("'acme-absent.things'")]);
     await first.restart();
     expect((await first.items()).data).toEqual({ version: "1.0.0", items: [{ id: "kept" }] });
+    expect(await warned()).toEqual([expect.stringContaining("'acme-absent.things'")]);
     await secretCheck(first);
   }, 300_000);
 
@@ -371,37 +382,183 @@ describe.skipIf(!isIntegrationEnabled())("plugin lifecycle (real backend)", () =
     expect((await first.call("healthcheck/getStrategies")).status).toBe(200);
   }, 120_000);
 
-  it("brings a second instance along, and says how each one fared", async () => {
-    await second.start();
-    expect((await second.items()).data.version).toBe("1.1.0");
+  describe("a version that renames the plugin", () => {
+    const renamed: FeedsPluginOptions = {
+      version: "2.0.0",
+      pluginId: "acme-news",
+      previousPluginIds: ["acme-feeds"],
+      withNoteColumn: true,
+    };
+    const settingsOf = async () =>
+      (
+        await sql.query<{ plugin_id: string }>(
+          "SELECT plugin_id FROM plugin_configs WHERE config_id = 'renamed-setting'",
+        )
+      ).rows.map((row) => row.plugin_id);
+    const tablesOf = async (schema: string) =>
+      (
+        await sql.query("SELECT 1 FROM information_schema.tables WHERE table_schema = $1", [schema])
+      ).rowCount;
 
-    const result = await first.install({ version: "1.3.0", withNoteColumn: true });
-    expect(result.status, result.message).toBe(200);
-    expect(result.data.pendingInstances).toBe(0);
-    expect(result.data.instances).toEqual([
-      expect.objectContaining({ status: "running", version: "1.3.0" }),
-      expect.objectContaining({ status: "running", version: "1.3.0" }),
-    ]);
-    expect((await second.items()).data.version).toBe("1.3.0");
-  }, 600_000);
+    it("gives everything back when it does not start", async () => {
+      await sql.query(
+        `INSERT INTO plugin_configs (plugin_id, config_id, data) VALUES ('acme-feeds', 'renamed-setting', '{}')`,
+      );
+      const before = (await first.items()).data;
+      const result = await first.install({ ...renamed, breaks: "init" });
+      expect(result.status).toBe(400);
+      expect(result.message).toContain(PACKAGE);
+      expect((await first.items()).data).toEqual(before);
+      expect(await settingsOf()).toEqual(["acme-feeds"]);
+      expect(await tablesOf("plugin_acme-news")).toBe(0);
+    }, 120_000);
 
-  it("uninstalls everywhere and keeps the data when asked to", async () => {
-    const result = await second.uninstall({ deleteData: false });
-    expect(result.status, result.message).toBe(200);
-    expect((await first.items()).status).toBe(404);
-    expect((await second.items()).status).toBe(404);
-    expect(await schemas()).toEqual(["plugin_acme-feeds", "plugin_healthcheck"]);
-    await second.stop();
-    await first.restart();
-    expect((await first.items()).status).toBe(404);
-  }, 600_000);
+    it("continues with the data of the old id, before its migrations run", async () => {
+      const before = (await first.items()).data.items;
+      expect(before).not.toEqual([]);
+      const result = await first.install(renamed);
+      expect(result.status, result.message).toBe(200);
+      // 0000 creates "items": it would have run on an empty schema, and the
+      // rows would have stayed behind.
+      expect((await first.items("acme-news")).data).toEqual({ version: "2.0.0", items: before });
+      expect((await first.items()).status).toBe(404);
+      expect(await settingsOf()).toEqual(["acme-news"]);
+      expect(await tablesOf("plugin_acme-feeds")).toBe(0);
+    }, 120_000);
+
+    it("runs under the new id after a restart, and can be renamed back", async () => {
+      await first.restart();
+      expect((await first.items("acme-news")).data.version).toBe("2.0.0");
+      const result = await first.install({
+        version: "2.1.0",
+        previousPluginIds: ["acme-news"],
+        withNoteColumn: true,
+      });
+      expect(result.status, result.message).toBe(200);
+      expect((await first.items()).data.items).not.toEqual([]);
+      expect(await settingsOf()).toEqual(["acme-feeds"]);
+    }, 300_000);
+  });
+
+  describe("two instances on Redis", () => {
+    const redis = new RedisClient(REDIS_URL.toString());
+    const keyPrefix = `it-lifecycle-${process.pid}:`;
+    const keysOf = async (part: string) =>
+      ((await redis.send("KEYS", [`${keyPrefix}*${part}*`])) as string[]).sort();
+    /** The recurring jobs of the plugin that Redis holds, by queue. */
+    const schedules = async () =>
+      (await keysOf("acme-feeds-")).filter((key) => key.endsWith(":repeat"));
+    const heard = async () =>
+      (
+        await sql.query<{ id: string; version: string }>(
+          `SELECT id, version FROM "plugin_acme-feeds"."heard" WHERE id LIKE 'r-%' ORDER BY id`,
+        )
+      ).rows;
+    const until = async (check: () => Promise<boolean>) => {
+      const deadline = Date.now() + 60_000;
+      while (!(await check()) && Date.now() < deadline) await Bun.sleep(250);
+    };
+
+    afterAll(async () => {
+      const keys = await keysOf("");
+      if (keys.length > 0) await redis.send("DEL", keys);
+      redis.close();
+    });
+
+    it("brings a second instance along, and says how each one fared", async () => {
+      const queue = await first.call("queue/updateConfiguration", {
+        pluginId: "bullmq",
+        config: {
+          host: REDIS_URL.hostname,
+          port: Number(REDIS_URL.port || 6379),
+          db: 0,
+          keyPrefix,
+          concurrency: 10,
+        },
+      });
+      expect(queue.status, queue.message).toBe(200);
+      await second.start();
+      expect((await second.items()).data.version).toBe("2.1.0");
+
+      const result = await first.install({ version: "2.2.0", withNoteColumn: true });
+      expect(result.status, result.message).toBe(200);
+      expect(result.data.pendingInstances).toBe(0);
+      expect(result.data.instances).toEqual([
+        expect.objectContaining({ status: "running", version: "2.2.0" }),
+        expect.objectContaining({ status: "running", version: "2.2.0" }),
+      ]);
+      expect((await second.items()).data.version).toBe("2.2.0");
+    }, 600_000);
+
+    it("hears every event exactly once, also those of a running upgrade", async () => {
+      expect((await schedules()).length).toBe(1);
+      const sent: string[] = [];
+      let upgrading = true;
+      const traffic = (async () => {
+        for (let n = 0; upgrading; n++) {
+          for (const [name, instance] of [["a", first], ["b", second]] as const) {
+            const id = `r-${name}-${String(n).padStart(4, "0")}`;
+            if ((await instance.call("acme-feeds/addItem", { id })).status === 200) sent.push(id);
+          }
+          await Bun.sleep(50);
+        }
+      })();
+      const result = await second.install({
+        version: "2.3.0",
+        withNoteColumn: true,
+        startsInMs: 3000,
+      });
+      upgrading = false;
+      await traffic;
+      expect(result.status, result.message).toBe(200);
+      for (const [name, instance] of [["a", first], ["b", second]] as const) {
+        const id = `r-${name}-after`;
+        expect((await instance.call("acme-feeds/addItem", { id })).status).toBe(200);
+        sent.push(id);
+      }
+
+      await until(async () => (await heard()).length >= sent.length);
+      const rows = await heard();
+      expect(rows.map((row) => row.id)).toEqual([...sent].sort());
+      expect(rows.filter((row) => row.id.endsWith("after")).map((row) => row.version)).toEqual([
+        "2.3.0",
+        "2.3.0",
+      ]);
+      expect(new Set(rows.map((row) => row.version)).size).toBeGreaterThan(1);
+      // The new version still has its one schedule, and only one.
+      expect((await schedules()).length).toBe(1);
+    }, 300_000);
+
+    it("goes back on both when the new version fails, and keeps its schedule", async () => {
+      const result = await first.install({ version: "2.4.0", withNoteColumn: true, breaks: "init" });
+      expect(result.status).toBe(400);
+      for (const instance of [first, second]) {
+        expect((await instance.items()).data.version).toBe("2.3.0");
+      }
+      expect((await schedules()).length).toBe(1);
+    }, 120_000);
+
+    it("uninstalls everywhere and keeps the data when asked to", async () => {
+      const result = await second.uninstall({ deleteData: false });
+      expect(result.status, result.message).toBe(200);
+      expect((await first.items()).status).toBe(404);
+      expect((await second.items()).status).toBe(404);
+      expect(await schemas()).toEqual(["plugin_acme-feeds", "plugin_healthcheck"]);
+      // No run is queued for a plugin nobody has.
+      expect(await schedules()).toEqual([]);
+      await second.stop();
+      await first.restart();
+      expect((await first.items()).status).toBe(404);
+    }, 600_000);
+  });
 
   it("finds the data again when it is reinstalled", async () => {
-    const result = await first.install({ version: "1.3.0", withNoteColumn: true });
+    const result = await first.install({ version: "2.3.0", withNoteColumn: true });
     expect(result.status, result.message).toBe(200);
-    expect((await first.items()).data.items).toEqual([{ id: "kept", note: "migrated" }]);
+    const { items } = (await first.items()).data;
+    expect(items).toContainEqual({ id: "kept", note: "migrated" });
     await first.restart();
-    expect((await first.items()).data.items).toHaveLength(1);
+    expect((await first.items()).data.items).toHaveLength(items.length);
   }, 600_000);
 
   it("deletes only its own data", async () => {

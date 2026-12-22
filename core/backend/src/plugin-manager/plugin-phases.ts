@@ -2,6 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import {
   coreServices,
+  type Hook,
   type HookUnsubscribe,
   type SafeDatabase,
   type ServiceRef,
@@ -19,9 +20,11 @@ import {
   pluginError,
   pluginErrorCodeOf,
   type PluginErrorCode,
+  type PluginIdentity,
 } from "@checkstack/common";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import type { AnyContractRouter } from "@orpc/contract";
+import type { PoolClient } from "pg";
 import { adminPool } from "../db";
 import { rootLogger } from "../logger";
 import type { ServiceRegistry } from "../services/service-registry";
@@ -31,15 +34,16 @@ import { runPluginMigrations } from "../utils/run-plugin-migrations";
 import type { MigrationDrift } from "../utils/migration-drift";
 import { createScopedDb } from "../utils/scoped-db";
 import { resolveClients } from "./plugin-clients";
-import { buildAfterPluginsReadyContext } from "./plugin-on-hook";
-import { createUserDeletedSubscriber } from "./plugin-user-deleted";
 import {
-  displaceForeignData,
-  reclaimDisplacedData,
-  type DisplacedPlugin,
-  type ReadPackageMigrations,
-} from "../utils/displaced-plugin-data";
-import { isBuiltinPluginId } from "./plugin-identity";
+  buildAfterPluginsReadyContext,
+  settleSubscriptions,
+} from "./plugin-on-hook";
+import { createUserDeletedSubscriber } from "./plugin-user-deleted";
+import { withPluginLock } from "../utils/adopt-previous-plugin-data";
+import {
+  settlePluginData,
+  type PluginDataOwner,
+} from "../utils/settle-plugin-data";
 import type { PendingInit } from "./types";
 
 /**
@@ -73,6 +77,13 @@ function phaseError({
   });
 }
 
+const migrationError = (args: { pluginId: string; cause: unknown }) =>
+  phaseError({
+    ...args,
+    code: "CSP108",
+    what: "could not migrate its database",
+  });
+
 /** The plugin's `drizzle/` folder, when it ships one. */
 export function migrationsFolderOf({
   pluginPath,
@@ -86,7 +97,8 @@ export function migrationsFolderOf({
 }
 
 /**
- * Run a plugin's Drizzle migrations into its own Postgres schema.
+ * Run a plugin's Drizzle migrations into its own Postgres schema, after settling
+ * which data that schema holds (see `settle-plugin-data.ts`).
  *
  * Every plugin's objects live in a dedicated schema (`plugin_<id>`). The SQL
  * files name tables unqualified, so the migration runs on ONE pinned
@@ -98,26 +110,46 @@ export function migrationsFolderOf({
  * Returns the warnings an administrator should see.
  */
 export async function migratePlugin({
-  pluginId,
-  previousPluginIds,
+  metadata,
+  packageName,
   pluginPath,
+  loadedPluginIds,
   owner,
 }: {
-  pluginId: string;
-  previousPluginIds?: readonly string[];
+  metadata: PluginIdentity;
+  packageName: string;
   pluginPath: string;
-  /** Who migrates. Absent for a plugin of the dev server or a test. */
-  owner?:
-    | { kind: "installed"; packageName: string }
-    | {
-        kind: "built-in";
-        readPackageMigrations: ReadPackageMigrations;
-        onDisplaced: (displaced: DisplacedPlugin[]) => void;
-      };
+  /** Ids registered in this process: their data belongs to them. */
+  loadedPluginIds: ReadonlySet<string>;
+  owner?: PluginDataOwner;
 }): Promise<string[]> {
+  const { pluginId, previousPluginIds = [] } = metadata;
+  const settle = (args: {
+    client: PoolClient;
+    schema: string;
+    migrationsFolder: string | undefined;
+  }) =>
+    settlePluginData({ ...args, metadata, packageName, loadedPluginIds, owner });
   const migrationsFolder = migrationsFolderOf({ pluginPath });
   if (!migrationsFolder) {
     rootLogger.debug(`   -> No migrations found for ${pluginId} (skipping)`);
+    // Its settings have an id too, and an earlier version may have had tables.
+    if (previousPluginIds.length > 0) {
+      try {
+        await withPluginLock({
+          pool: adminPool,
+          pluginId,
+          fn: (client) =>
+            settle({
+              client,
+              schema: getPluginSchemaName(pluginId),
+              migrationsFolder: undefined,
+            }),
+        });
+      } catch (error) {
+        throw migrationError({ pluginId, cause: error });
+      }
+    }
     return [];
   }
   // Strip "public". schema references in a temp COPY of the folder; the
@@ -131,35 +163,13 @@ export async function migratePlugin({
       pool: adminPool,
       migrationsFolder: runtime.folder,
       migrationsSchema: getPluginSchemaName(pluginId),
-      // The schema of a built-in plugin is never taken over. A plugin that gave
-      // up such an id finds its data where the platform moved it.
-      previousSchemas: (previousPluginIds ?? [])
-        .filter((id) => !isBuiltinPluginId({ pluginId: id }))
-        .map((id) => getPluginSchemaName(id)),
-      settleOwnership: async (args) => {
-        if (owner?.kind === "installed") {
-          await reclaimDisplacedData({ ...args, packageName: owner.packageName });
-        } else if (owner) {
-          owner.onDisplaced(
-            await displaceForeignData({
-              ...args,
-              pluginId,
-              readPackageMigrations: owner.readPackageMigrations,
-            }),
-          );
-        }
-      },
+      settleOwnership: settle,
     });
     const warnings = driftWarnings({ pluginId, drift });
     for (const warning of warnings) rootLogger.warn(`⚠️  ${warning}`);
     return warnings;
   } catch (error) {
-    throw phaseError({
-      code: "CSP108",
-      what: "could not migrate its database",
-      pluginId,
-      cause: error,
-    });
+    throw migrationError({ pluginId, cause: error });
   } finally {
     runtime.cleanup();
   }
@@ -341,14 +351,28 @@ export async function startPlugin({
   const { pluginId } = plugin.metadata;
   const trackOwn = (unsubscribe: HookUnsubscribe) =>
     track?.({ pluginId, unsubscribe });
+  // A subscription that fails (a duplicate worker group) fails the plugin: its
+  // listener would silently never run.
+  const pending: Promise<unknown>[] = [];
   const subscribeUserDeleted = createUserDeletedSubscriber({
     pluginId,
+    pending,
     handlers: plugin.userDeletedHandlers ?? [],
     eventBus,
     db: host.db,
     track: trackOwn,
   });
   subscribeUserDeleted();
+  try {
+    await settleSubscriptions({ pending });
+  } catch (error) {
+    throw phaseError({
+      code: "CSP110",
+      what: "could not subscribe its user cleanup",
+      pluginId,
+      cause: error,
+    });
+  }
   if (!plugin.afterPluginsReady) return;
   try {
     await plugin.afterPluginsReady(
@@ -360,8 +384,12 @@ export async function startPlugin({
         track: trackOwn,
         onSubscribeError: (error) =>
           rootLogger.error(`Hook subscription failed for ${pluginId}:`, error),
+        pending,
       }),
     );
+    // A cleanup registered from afterPluginsReady subscribes now.
+    subscribeUserDeleted();
+    await settleSubscriptions({ pending });
   } catch (error) {
     throw phaseError({
       code: "CSP110",
@@ -370,8 +398,34 @@ export async function startPlugin({
       cause: error,
     });
   }
-  // A cleanup or job registered from afterPluginsReady starts now.
-  subscribeUserDeleted();
+  // A job registered from afterPluginsReady starts now.
   await plugin.jobs?.activate();
   rootLogger.debug(`   -> ${pluginId} afterPluginsReady complete`);
+}
+
+/**
+ * Announce something that happened while plugins start. `emit` only queues the
+ * event, for listeners a plugin subscribed through `coreServices.eventBus` in
+ * `init` (`onHook` comes later), so a listener's failure never reaches this
+ * call: the queue retries or logs it. What can fail here is handing the event over
+ * (the queue backend is down), and that must not keep the platform or a plugin
+ * from starting.
+ */
+export async function announce<T>({
+  eventBus,
+  hook,
+  payload,
+}: {
+  eventBus: HostEventBus;
+  hook: Hook<T>;
+  payload: T;
+}): Promise<void> {
+  try {
+    await eventBus.emit({ hook, payload });
+  } catch (error) {
+    rootLogger.error(
+      `Could not announce ${hook.id}; its subscribers catch up with the next event or restart:`,
+      error,
+    );
+  }
 }

@@ -286,8 +286,15 @@ describe("teardownPluginInProcess", () => {
     state.pluginJobs.set("widget", {
       deactivate: async (args) => void reasons.push(args?.reason),
     });
-    await teardownPluginInProcess({ pluginId: "widget", reason: "upgrade", state });
+    const given: unknown[] = [];
+    const unsubscribe: HookUnsubscribe = async (args) => void given.push(args);
+    for (const reason of ["upgrade", "uninstall"] as const) {
+      state.hookSubscriptions.set("widget", [unsubscribe]);
+      await teardownPluginInProcess({ pluginId: "widget", reason, state });
+    }
     expect(reasons).toEqual(["upgrade", "upgrade"]);
+    // Only an uninstall gives up the events that wait for the plugin.
+    expect(given).toEqual([{ deleteGroup: false }, { deleteGroup: true }]);
   });
 
   it("keeps going when a cleanup, unsubscribe or job stop fails", async () => {

@@ -33,7 +33,7 @@ function createTestQueue(name: string) {
       concurrency: 10,
       maxQueueSize: 100,
       delayMultiplier: 1, // Use real timing for cron tests
-      heartbeatIntervalMs: 100,
+      heartbeatIntervalMs: 0,
     },
     testLogger,
   );
@@ -323,19 +323,15 @@ describe("InMemoryQueue Cron Scheduling", () => {
   });
 
   describe("Invalid cron patterns", () => {
-    it("should log error for invalid cron pattern", async () => {
+    it("rejects an invalid cron pattern", async () => {
       queue = createTestQueue("test-invalid-cron");
-
-      await queue.scheduleRecurring({
-        data: "payload",
-        options: {
-          jobId: "invalid-cron",
-          cronPattern: "invalid-pattern",
-        },
-      });
-
-      // The error should be logged immediately during scheduleNextCronRun
-      expect(mockError).toHaveBeenCalled();
+      await expect(
+        queue.scheduleRecurring({
+          data: "payload",
+          options: { jobId: "invalid-cron", cronPattern: "invalid-pattern" },
+        }),
+      ).rejects.toThrow();
+      expect(await queue.listRecurringJobs()).toEqual([]);
     });
   });
 });

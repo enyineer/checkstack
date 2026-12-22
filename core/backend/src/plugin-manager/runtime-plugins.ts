@@ -27,12 +27,12 @@ import {
 } from "../services/plugin-installers/runtime-package-dir";
 import type { PluginInstanceStates } from "../services/plugin-instance-states";
 import { importBackendModule } from "./backend-module";
-import { holdDeliveries, releaseDeliveries } from "./delivery-hold";
 import { findIncompatiblePlugins, findUnsatisfiedPlugins } from "./host-compatibility";
 import { collectClientEdges } from "./plugin-clients";
 import { assertIdsFree } from "./plugin-identity";
 import type { PluginJobs } from "./plugin-jobs";
 import {
+  announce,
   assertContractValid,
   initPlugin,
   migratePlugin,
@@ -85,6 +85,8 @@ export interface RuntimePluginsHost {
     pluginId: string;
     packageName: string;
   }) => Promise<void>;
+  /** A plugin that had stopped here was uninstalled: drop its schedules. */
+  forgetStopped: (args: { pluginId: string }) => Promise<void>;
 }
 
 /** The rule a plugin breaks when something it needs is not installed. */
@@ -192,8 +194,19 @@ export class RuntimePlugins {
         if (plugin.rows.some((row) => wanted.has(row.name))) continue;
         await this.remove({ key, plugin });
       }
-      for (const [key] of this.failed) {
-        if (!wanted.has(key)) this.failed.delete(key);
+      for (const [key, { rows: gone }] of this.failed) {
+        if (wanted.has(key)) continue;
+        this.failed.delete(key);
+        for (const { metadataPluginId } of gone) {
+          if (metadataPluginId === null) continue;
+          await this.host
+            .forgetStopped({ pluginId: metadataPluginId })
+            .catch((error: unknown) =>
+              rootLogger.warn(
+                `Could not cancel the schedules of ${key}: ${extractErrorMessage(error)}`,
+              ),
+            );
+        }
       }
       for (const group of groups) {
         const requested = group.some((row) => retry.includes(row.name));
@@ -220,7 +233,8 @@ export class RuntimePlugins {
    *
    * @param commit makes it official (saves the shared rows). It runs before any
    *   other change in this process, so nothing can take the new version for one
-   *   that should not be here.
+   *   that should not be here. Until then no other instance runs it, so a
+   *   failure undoes everything it did.
    */
   apply({
     rows,
@@ -230,7 +244,7 @@ export class RuntimePlugins {
     commit: () => Promise<void>;
   }): Promise<void> {
     return this.exclusive(async () => {
-      await this.follow({ rows });
+      await this.follow({ rows, committed: false });
       await commit();
       await this.startWaiting();
     });
@@ -246,8 +260,11 @@ export class RuntimePlugins {
   /** {@link apply} without the queue, for callers that hold it. */
   private async follow({
     rows,
+    committed = true,
   }: {
     rows: readonly RuntimePluginRow[];
+    /** The shared table already names these packages: other instances run them. */
+    committed?: boolean;
   }): Promise<void> {
     const key = primaryOf(rows).name;
     const previous = this.previousOf({ rows });
@@ -256,7 +273,7 @@ export class RuntimePlugins {
       return;
     }
     try {
-      const warnings = await this.replace({ rows, previous });
+      const warnings = await this.replace({ rows, previous, committed });
       this.failed.delete(key);
       await this.record({ rows, status: "running", warnings });
     } catch (error) {
@@ -364,9 +381,11 @@ export class RuntimePlugins {
   private async replace({
     rows,
     previous,
+    committed,
   }: {
     rows: readonly RuntimePluginRow[];
     previous: { key: string; plugin: RunningPlugin } | undefined;
+    committed: boolean;
   }): Promise<string[]> {
     const [incompatible] = findIncompatiblePlugins({
       rows: rows.map((row) => ({ ...row, isUninstallable: true })),
@@ -384,7 +403,6 @@ export class RuntimePlugins {
       runtimeDir,
       packageNames: (previous?.plugin.rows ?? []).map((row) => row.name),
     });
-    const held = new Set<string>();
     try {
       await ensureRuntimePackages({
         rows,
@@ -406,12 +424,6 @@ export class RuntimePlugins {
       const dependents = previous
         ? this.dependentsOf({ plugin: previous.plugin })
         : [];
-      for (const { plugin } of [...dependents, ...(previous ? [previous] : [])]) {
-        const pluginId = plugin.module?.backendPlugin.metadata.pluginId;
-        if (pluginId === undefined) continue;
-        held.add(pluginId);
-        holdDeliveries({ pluginId });
-      }
       const schedules = previous ? this.schedulesOf({ plugin: previous.plugin }) : [];
       for (const { plugin } of dependents.toReversed()) {
         await this.stop({ plugin, reason: "upgrade" });
@@ -425,12 +437,27 @@ export class RuntimePlugins {
       try {
         warnings = await this.start({ plugin: next });
       } catch (error) {
-        await this.stop({ plugin: next, reason: "upgrade" });
-        if (previous) {
-          await this.rollBack({ previous, rows, pin, cause: error });
-        }
-        for (const { key, plugin } of dependents) {
-          await this.restart({ key, plugin });
+        const attempted = this.schedulesOf({ plugin: next });
+        await this.stop({
+          plugin: next,
+          // Nobody runs a first install that failed, so nothing waits for it.
+          reason: previous || committed ? "upgrade" : "uninstall",
+        });
+        try {
+          if (previous) {
+            await this.rollBack({ previous, next, committed, pin, cause: error });
+            if (!committed) {
+              await this.cancelDroppedSchedules({
+                plugin: previous.plugin,
+                schedules: attempted,
+              });
+            }
+          }
+        } finally {
+          // Without the old version they fail too, and wait for a working one.
+          for (const { key, plugin } of dependents) {
+            await this.restart({ key, plugin });
+          }
         }
         if (!previous) throw error;
         throw pluginError({
@@ -451,7 +478,6 @@ export class RuntimePlugins {
       this.dropFiles({ rows, keep: previous?.plugin.rows ?? [], pin });
       throw error;
     } finally {
-      for (const pluginId of held) releaseDeliveries({ pluginId });
       pin.release();
     }
   }
@@ -602,10 +628,11 @@ export class RuntimePlugins {
     });
 
     const warnings = await migratePlugin({
-      pluginId,
-      previousPluginIds: backendPlugin.metadata.previousPluginIds,
+      metadata: backendPlugin.metadata,
+      packageName,
       pluginPath: module.path,
-      owner: { kind: "installed", packageName },
+      loadedPluginIds: installedPluginIds,
+      owner: { kind: "installed" },
     });
     const host: PhaseHost = {
       registry: state.registry,
@@ -627,7 +654,8 @@ export class RuntimePlugins {
       eventBus,
       track: state.trackHookSubscription,
     });
-    await eventBus.emit({
+    await announce({
+      eventBus,
       hook: coreHooks.pluginInitialized,
       payload: { pluginId },
     });
@@ -654,25 +682,49 @@ export class RuntimePlugins {
   /** Start the version that ran before, after its successor failed. */
   private async rollBack({
     previous,
-    rows,
+    next,
+    committed,
     pin,
     cause,
   }: {
     previous: { key: string; plugin: RunningPlugin };
-    rows: readonly RuntimePluginRow[];
+    next: RunningPlugin;
+    committed: boolean;
     pin: { restore: () => void };
     cause: unknown;
   }): Promise<void> {
+    const { rows } = next;
     const name = primaryOf(rows).name;
+    const idOf = ({ module }: RunningPlugin) =>
+      module?.backendPlugin.metadata.pluginId;
+    const newId = idOf(next);
+    const renamed = newId !== undefined && newId !== idOf(previous.plugin);
+    if (renamed && committed) {
+      // The data has moved to the new id, and the other instances work on it.
+      // The old version would start empty, or pull the data from under them.
+      throw pluginError({
+        code: "CSP714",
+        message:
+          `Plugin '${name}' ${versionOf(rows)} did not start: ${extractErrorMessage(cause)} ` +
+          `It has a new plugin id ('${newId}') and its data was moved there, so version ${versionOf(previous.plugin.rows)} cannot run any more. ` +
+          `The plugin is not running on this instance; its data is kept. Restart the instance, or install a version that works.`,
+        cause,
+      });
+    }
     rootLogger.warn(
       `↩️  ${name} ${versionOf(rows)} did not start; going back to ${versionOf(previous.plugin.rows)}`,
     );
     pin.restore();
+    // What the new version did under its new id comes back the way it went: as a
+    // rename. That covers the tables, the settings and what roles were granted.
+    const plugin = renamed
+      ? withPreviousId({ plugin: previous.plugin, pluginId: newId })
+      : previous.plugin;
     try {
-      await this.start({ plugin: previous.plugin });
-      this.running.set(previous.key, previous.plugin);
+      await this.start({ plugin });
+      this.running.set(previous.key, plugin);
     } catch (error) {
-      await this.stop({ plugin: previous.plugin, reason: "upgrade" });
+      await this.stop({ plugin, reason: "upgrade" });
       throw pluginError({
         code: "CSP714",
         message:
@@ -789,6 +841,32 @@ export class RuntimePlugins {
       );
     }
   }
+}
+
+/** The same plugin, also known by `pluginId`. */
+function withPreviousId({
+  plugin,
+  pluginId,
+}: {
+  plugin: RunningPlugin;
+  pluginId: string;
+}): RunningPlugin {
+  if (!plugin.module) return plugin;
+  const { backendPlugin } = plugin.module;
+  const { metadata } = backendPlugin;
+  return {
+    ...plugin,
+    module: {
+      ...plugin.module,
+      backendPlugin: {
+        ...backendPlugin,
+        metadata: {
+          ...metadata,
+          previousPluginIds: [...(metadata.previousPluginIds ?? []), pluginId],
+        },
+      },
+    },
+  };
 }
 
 /** Import an installed package's backend module by its real path. */

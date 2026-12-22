@@ -157,6 +157,7 @@ export interface PluginTeardownState {
   /** Removes the services the plugin provides. */
   removeServices: (args: { pluginId: string }) => void;
   pluginMetadataRegistry: Map<string, unknown>;
+  pluginPaths?: Map<string, string>;
   /** Started jobs and workers of each plugin. */
   pluginJobs: Map<string, Pick<PluginJobs, "deactivate">>;
   /** Removes the plugin's versioned routers and contracts. */
@@ -203,7 +204,9 @@ export async function teardownPluginInProcess({
   const subscriptions = state.hookSubscriptions.get(pluginId) ?? [];
   for (const unsubscribe of subscriptions) {
     try {
-      await unsubscribe();
+      // Only an uninstall gives the worker groups up: the next version finds
+      // the events that waited while it took over.
+      await unsubscribe({ deleteGroup: reason === "uninstall" });
     } catch (error) {
       state.logger.error(`Failed to unsubscribe hook for ${pluginId}:`, error);
     }
@@ -223,6 +226,7 @@ export async function teardownPluginInProcess({
   state.removeRouters({ pluginId });
   state.removeHttpHandlers({ pluginId });
   state.pluginMetadataRegistry.delete(pluginId);
+  state.pluginPaths?.delete(pluginId);
   state.removeExtensionPoints({ pluginId });
   state.removeServices({ pluginId });
 

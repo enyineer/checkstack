@@ -57,6 +57,8 @@ export type EmitHookFn = <T>(args: {
   payload: T;
   /** See `EventBus.emit`: write an outbox hook inside this transaction. */
   tx?: OutboxExecutor;
+  /** See `EventBus.emit`: when it happened, if not just now. */
+  occurredAt?: Date;
 }) => Promise<void>;
 
 /**

@@ -213,7 +213,7 @@ export function createEntityHandle<TState extends Record<string, unknown>>(
       delta: maskedNext === null ? {} : delta,
       changedFields,
       actor: resolveActor(opts),
-      occurredAt: new Date().toISOString(),
+      occurredAt: (opts?.occurredAt ?? new Date()).toISOString(),
       // Per-change identity, generated ONCE here so it travels with every
       // at-least-once redelivery of THIS change. Two distinct changes within
       // one millisecond share an `occurredAt`; the changeId keeps them

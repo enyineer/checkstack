@@ -806,14 +806,25 @@ async function convertLegacySpec({
           sql`left(${schema.notificationSubscriptions.groupId}, ${prefix.length}) = ${prefix}`,
         );
 
+      // Several alert types merge into the SAME follow rows at the same time
+      // (all types of a start, on every pod). One lock order for all of them,
+      // or Postgres ends one conversion with a deadlock.
+      const follows = subs
+        .map(({ userId, groupId }) => ({
+          userId,
+          resourceKey: groupId.slice(prefix.length),
+        }))
+        .filter(({ resourceKey }) => resourceKey !== "")
+        .toSorted((a, b) => {
+          const [left, right] = [a, b].map((row) => JSON.stringify([row.userId, row.resourceKey]));
+          return left < right ? -1 : left > right ? 1 : 0;
+        });
       let count = 0;
-      for (const sub of subs) {
-        const resourceKey = sub.groupId.slice(prefix.length);
-        if (!resourceKey) continue;
+      for (const { userId, resourceKey } of follows) {
         await tx
           .insert(schema.notificationFollows)
           .values({
-            userId: sub.userId,
+            userId,
             targetTypeId: spec.targetTypeId,
             resourceKey,
             mode: "follow",

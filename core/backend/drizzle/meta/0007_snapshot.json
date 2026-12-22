@@ -1,5 +1,5 @@
 {
-  "id": "525954ed-9159-41c4-ab81-b24e386f0967",
+  "id": "9a7ac920-b1e5-4cb6-b5c6-fe609ab9b3e9",
   "prevId": "2fdcd9f1-ef82-4fe2-a617-59cde058b343",
   "version": "7",
   "dialect": "postgresql",
@@ -141,45 +141,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.platform_instances": {
-      "name": "platform_instances",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "hostname": {
-          "name": "hostname",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {},
@@ -336,6 +297,58 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.plugin_data_conflicts": {
+      "name": "plugin_data_conflicts",
+      "schema": "",
+      "columns": {
+        "plugin_id": {
+          "name": "plugin_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "previous_plugin_id": {
+          "name": "previous_plugin_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detected_at": {
+          "name": "detected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "choice": {
+          "name": "choice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "plugin_data_conflicts_plugin_id_previous_plugin_id_pk": {
+          "name": "plugin_data_conflicts_plugin_id_previous_plugin_id_pk",
+          "columns": [
+            "plugin_id",
+            "previous_plugin_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.plugin_install_events": {
       "name": "plugin_install_events",
       "schema": "",
@@ -460,103 +473,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.plugin_instance_states": {
-      "name": "plugin_instance_states",
-      "schema": "",
-      "columns": {
-        "instance_id": {
-          "name": "instance_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "plugin_name": {
-          "name": "plugin_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "digest": {
-          "name": "digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "running_version": {
-          "name": "running_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "warnings": {
-          "name": "warnings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "plugin_instance_states_instance_id_platform_instances_id_fk": {
-          "name": "plugin_instance_states_instance_id_platform_instances_id_fk",
-          "tableFrom": "plugin_instance_states",
-          "tableTo": "platform_instances",
-          "columnsFrom": [
-            "instance_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "plugin_instance_states_instance_id_plugin_name_pk": {
-          "name": "plugin_instance_states_instance_id_plugin_name_pk",
-          "columns": [
-            "instance_id",
-            "plugin_name"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.plugins": {
       "name": "plugins",
       "schema": "",
@@ -648,12 +564,6 @@
         },
         "metadata_plugin_id": {
           "name": "metadata_plugin_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "data_schema": {
-          "name": "data_schema",
           "type": "text",
           "primaryKey": false,
           "notNull": false

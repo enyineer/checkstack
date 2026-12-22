@@ -325,6 +325,29 @@ export function createCallService(deps: CallServiceDeps) {
       return { callId };
     },
 
+    /** Record a queued call that is too old to place. */
+    async dropLateCall({
+      callId,
+      dueAt,
+    }: {
+      callId: string;
+      dueAt: Date;
+    }): Promise<void> {
+      const [record] = await db
+        .select({ status: callRecords.status })
+        .from(callRecords)
+        .where(eq(callRecords.callId, callId));
+      if (record?.status !== "queued") return;
+      await handleEvent({
+        event: {
+          type: "failed",
+          callId,
+          at: new Date().toISOString(),
+          detail: `Not placed: the call was due at ${dueAt.toISOString()}, but the platform was not running then.`,
+        },
+      });
+    },
+
     /**
      * Run one queued call: claim it (so a duplicate job does nothing), let the
      * assistant write its composed texts within the budget, then hand it to

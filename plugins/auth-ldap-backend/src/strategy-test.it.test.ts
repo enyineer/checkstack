@@ -1,11 +1,12 @@
 import { expect, it } from "bun:test";
 import { describeItService, itServices } from "@checkstack/test-utils-backend";
-import { mergeStoredSecrets, runStrategyTest } from "@checkstack/auth-backend-api";
+import { runStrategyTest } from "@checkstack/auth-backend-api";
+import { mergeConfigSecrets } from "@checkstack/backend-api";
 import { ldapStrategy } from "./index";
 
 // Lives in this package (not core/auth-backend) because the platform package
 // must never depend on a strategy plugin: this is the real LDAP strategy run
-// through auth-backend's own `runStrategyTest` / `mergeStoredSecrets`.
+// through auth-backend's own `runStrategyTest` / `mergeConfigSecrets`.
 const ldap = itServices.ldap;
 
 const storedConfig = {
@@ -72,11 +73,11 @@ describeItService("ldap", "runStrategyTest with the real LDAP strategy", () => {
   });
 });
 
-describeItService("ldap", "mergeStoredSecrets with the LDAP schema", () => {
+describeItService("ldap", "mergeConfigSecrets with the LDAP schema", () => {
   it("keeps the stored bindPassword and the stored CA for blank draft values", () => {
-    const merged = mergeStoredSecrets({
+    const merged = mergeConfigSecrets({
       schema: ldapStrategy.config.schema,
-      draft: { ...storedConfig, bindPassword: "" },
+      incoming: { ...storedConfig, bindPassword: "" },
       stored: storedConfig,
     });
     expect(merged.bindPassword).toBe(ldap.adminPassword);

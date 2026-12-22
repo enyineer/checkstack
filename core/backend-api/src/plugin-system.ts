@@ -1,6 +1,6 @@
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ServiceRef } from "./service-ref";
-import type { OutboxExecutor } from "./event-bus-types";
+import type { HookListener, OutboxExecutor } from "./event-bus-types";
 import type { ExtensionPoint, ExtensionPointFactory } from "./extension-point";
 import type { z } from "zod";
 import type { RegisterSettingsOptions } from "./settings-router";
@@ -20,7 +20,6 @@ import type { ResourceResolver } from "./resource-resolver";
 import type { ResourceInheritanceEdge } from "./resource-inheritance";
 import type {
   Hook,
-  HookEventMeta,
   HookSubscribeOptions,
   HookUnsubscribe,
 } from "./hooks";
@@ -65,12 +64,15 @@ export type PluginContext = {
 export type AfterPluginsReadyContext = {
   /**
    * Subscribe to a hook. Only available in afterPluginsReady phase.
+   * `options.mode` decides which instances run the listener, see
+   * {@link HookSubscribeOptions}. A subscription that fails (two with the same
+   * `workerGroup`) fails the boot.
    * @returns Unsubscribe function
    */
   onHook: <T>(args: {
     hook: Hook<T>;
-    listener: (payload: T, meta?: HookEventMeta) => Promise<void>;
-    options?: HookSubscribeOptions;
+    listener: HookListener<T>;
+    options: HookSubscribeOptions;
   }) => HookUnsubscribe;
   /**
    * Emit a hook event. Only available in afterPluginsReady phase.
@@ -79,6 +81,7 @@ export type AfterPluginsReadyContext = {
     hook: Hook<T>;
     payload: T;
     tx?: OutboxExecutor;
+    occurredAt?: Date;
   }) => Promise<void>;
 };
 
@@ -228,7 +231,7 @@ export type CleanupHandler = {
 export type PluginReadinessCheck = {
   /**
    * Probe id, unique within the plugin (`"pool-connected"`). Operator-facing
-   * and stable: `/ready` lists the probe as `<pluginId>.<name>`.
+   * and stable: `/.checkstack/ready` lists the probe as `<pluginId>.<name>`.
    */
   name: string;
   /** Sentence-case description of what the probe checks, shown next to it. */
@@ -237,7 +240,7 @@ export type PluginReadinessCheck = {
   critical?: boolean;
   /**
    * Return quickly (under 1s); cache a slow probe's last result and refresh in
-   * the background, as `/ready` is polled on a tight loop.
+   * the background, as `/.checkstack/ready` is polled on a tight loop.
    */
   check: (context: {
     /** Aborts when the probe exceeds its time budget. */
@@ -435,7 +438,7 @@ export type BackendPluginRegistry = {
    */
   registerCleanup: (cleanup: CleanupHandler) => void;
   /**
-   * Contribute a readiness probe to the platform's `/ready` endpoint. The
+   * Contribute a readiness probe to the platform's `/.checkstack/ready` endpoint. The
    * platform namespaces it as `<pluginId>.<name>`, passes an abort `signal`
    * that fires when the probe exceeds its budget, and removes it when the
    * plugin is uninstalled. Use it for preconditions that must hold before the

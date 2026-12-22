@@ -93,7 +93,7 @@ export default createBackendPlugin({
             await initResult.store.removeBySystem({ systemId: change.id });
             initResult.logger.debug(`Removed the push endpoints of deleted system ${change.id}`);
           },
-          delivery: { mode: "work-queue", workerGroup: "system-cleanup" },
+          delivery: { mode: "work-queue", workerGroup: "system-cleanup", staleAfterSeconds: "never" },
         });
       },
     });

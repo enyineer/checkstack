@@ -1,4 +1,5 @@
 import { extractErrorMessage, resolveText } from "@checkstack/common";
+import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
 import type {
   PageSyncEvent,
   PageSyncPage,
@@ -251,6 +252,19 @@ export class PagingSyncService {
         pageId: page.id,
         targetId: target.id,
       });
+      // An old event raises nothing. One that ends or answers an incident that
+      // exists there is always delivered.
+      if (
+        !link &&
+        isStale({
+          since: event.at,
+          staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+          now: this.now(),
+        })
+      ) {
+        await store.markFinal({ id: row.id, status: "skipped", at: this.now() });
+        return "delivered";
+      }
       const resolvedEvent = await this.withActor({ event, row });
       const result = await provider.syncPage({
         connectionId: target.connectionRef,

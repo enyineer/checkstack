@@ -37,7 +37,7 @@ describe("createPluginEventBus", () => {
     await pluginBus.subscribe({
       hook: pinged,
       listener,
-      options: { mode: "work-queue", workerGroup: "g" },
+      options: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" },
     });
 
     expect(subscribed).toHaveLength(1);
@@ -45,7 +45,7 @@ describe("createPluginEventBus", () => {
       pluginId: "demo",
       hook: pinged,
       listener,
-      options: { mode: "work-queue", workerGroup: "g" },
+      options: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" },
     });
   });
 
@@ -61,10 +61,12 @@ describe("createPluginEventBus", () => {
     const first = await pluginBus.subscribe({
       hook: pinged,
       listener: async () => {},
+      options: { mode: "broadcast" },
     });
     const second = await pluginBus.subscribe({
       hook: pinged,
       listener: async () => {},
+      options: { mode: "broadcast" },
     });
 
     expect(tracked).toEqual([first, second]);
@@ -86,7 +88,7 @@ describe("createPluginEventBus", () => {
     });
 
     await expect(
-      pluginBus.subscribe({ hook: pinged, listener: async () => {} }),
+      pluginBus.subscribe({ hook: pinged, listener: async () => {}, options: { mode: "broadcast" } }),
     ).rejects.toThrow("queue down");
     expect(tracked).toEqual([]);
   });

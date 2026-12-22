@@ -49,6 +49,7 @@ import { loadSourceRow, listSatelliteBoundSourceRows } from "../service";
 import type { BoundTelemetrySink } from "@checkstack/telemetry-backend-api";
 import {
   isSecretMarkerFor,
+  clearSecretValue,
   listSecretFields,
   stripSecretsForRead,
   type SourceSecretStore,
@@ -214,6 +215,7 @@ export function createTelemetryPullCapabilityHandler({
       const { config, storedSecretFields } = stripSecretsForRead({
         storedConfig: row.config,
         sourceId: row.id,
+        secretFields: listSecretFields(type.config.schema),
       });
       // x-secret fields holding a `${{ secrets.NAME }}` REFERENCE (rather than
       // a stored marker) are secrets too: never push the template to the edge -
@@ -296,12 +298,18 @@ export function createTelemetryPullCapabilityHandler({
       listSecretFields(type.config.schema).includes(field)
         ? { raw: rawValue, schema: type.config.schema }
         : null;
-    if (!isStoredMarker && !referenceValue) {
+    // Written in the clear by an older release and not moved yet (see
+    // `clear-secret-backfill.ts`): the read lists it as a secret all the same.
+    const clearValue =
+      type !== undefined && listSecretFields(type.config.schema).includes(field)
+        ? clearSecretValue({ value: rawValue, sourceId: instanceId, field })
+        : undefined;
+    if (!isStoredMarker && !referenceValue && clearValue === undefined) {
       return { error: "field is not a stored secret" };
     }
 
     try {
-      let value: string | undefined;
+      let value: string | undefined = clearValue;
       if (isStoredMarker) {
         value = await secretStore.resolveField({
           sourceId: instanceId,

@@ -117,6 +117,19 @@ export const pluginInstanceStateSchema = z.object({
 });
 export type PluginInstanceState = z.infer<typeof pluginInstanceStateSchema>;
 
+/**
+ * A renamed plugin whose old and new id both hold data. The platform keeps both
+ * and asks: nothing in the data says which one people want.
+ */
+export const pluginDataConflictSchema = z.object({
+  pluginId: z.string(),
+  /** The plugin's product name. */
+  title: z.string(),
+  previousPluginId: z.string(),
+  detectedAt: z.coerce.date(),
+});
+export type PluginDataConflict = z.infer<typeof pluginDataConflictSchema>;
+
 export const installedPluginSchema = z.object({
   /** Per running instance. Empty for a plugin built into the platform. */
   instances: z.array(pluginInstanceStateSchema),

@@ -11,6 +11,8 @@ import type { JobSpec } from "@checkstack/backend-api";
 export const weeklyDigestJob = {
   id: "weekly-digest",
   cron: "0 9 * * 1",
+  // A digest that is days late is not sent; the next one covers its own week.
+  staleAfterSeconds: 24 * 60 * 60,
   names: {
     queue: "slo-weekly-digest",
     group: "slo-digest-worker",

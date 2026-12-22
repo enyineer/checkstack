@@ -176,15 +176,15 @@ Strategies can have up to three configuration layers:
 
 ```typescript
 import { z } from "zod";
-import { configString, configNumber, configBoolean, Versioned, EMAIL_COLORS } from "@checkstack/backend-api";
+import { configString, configNumber, configBoolean, secret, Versioned } from "@checkstack/backend-api";
 
 // Infrastructure config (SMTP server, API keys)
 const smtpConfigSchemaV1 = z.object({
   host: configString({}).describe("SMTP server hostname"),
   port: configNumber({}).default(587).describe("SMTP server port"),
   secure: configBoolean({}).default(false).describe("Use TLS/SSL"),
-  username: configString({ "x-secret": true }).optional().describe("SMTP username"),
-  password: configString({ "x-secret": true }).optional().describe("SMTP password"),
+  username: secret().max(4096).optional().describe("SMTP username"),
+  password: secret().max(4096).optional().describe("SMTP password"),
   fromAddress: configString({}).email().describe("Sender email address"),
   fromName: configString({}).optional().describe("Sender display name"),
 });
@@ -192,13 +192,13 @@ const smtpConfigSchemaV1 = z.object({
 // Layout config (admin-customizable branding)
 const smtpLayoutConfigSchemaV1 = z.object({
   logoUrl: configString({}).url().optional().describe("Logo URL (max 200px wide)"),
-  primaryColor: configString({ "x-color": true }).default(EMAIL_COLORS.ink).describe("Button color"),
+  primaryColor: configString({ "x-color": true }).default("#1f2937").describe("Button color"),
   accentColor: configString({ "x-color": true }).optional().describe("Accent color for buttons"),
   footerText: configString({}).default("This is an automated notification.").describe("Footer text"),
 });
 ```
 
-> **💡 Tip:** Use `configString({ "x-color": true })` for hex color fields and `configString({ "x-secret": true })` for sensitive data. These render as specialized inputs in the admin UI (color picker, password field).
+> **💡 Tip:** Use `configString({ "x-color": true })` for hex color fields and `secret()` for sensitive data. These render as specialized inputs in the admin UI (color picker, password field).
 
 ### 3. Implement the Strategy Interface
 
@@ -732,7 +732,7 @@ Rich-content strategies (email) can support admin-customizable layouts:
 ```typescript
 const layoutConfigSchema = z.object({
   logoUrl: configString({}).url().optional().describe("Company logo URL"),
-  primaryColor: configString({ "x-color": true }).default(EMAIL_COLORS.ink).describe("Button color"),
+  primaryColor: configString({ "x-color": true }).default("#1f2937").describe("Button color"),
   accentColor: configString({ "x-color": true }).optional().describe("Button color"),
   footerText: configString({}).default("Sent by Checkstack").describe("Footer text"),
 });
@@ -893,7 +893,7 @@ interface StrategyOAuthConfig<TConfig = unknown> {
 
 ```typescript
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
+import { configString, secret, Versioned } from "@checkstack/backend-api";
 import {
   markdownMessageFormat,
   type NotificationStrategy,
@@ -903,7 +903,7 @@ import {
 const teamsConfigSchema = z.object({
   tenantId: configString({}).describe("Azure AD Tenant ID"),
   clientId: configString({}).describe("Azure AD Application (Client) ID"),
-  clientSecret: configString({ "x-secret": true }).describe("Azure AD Client Secret"),
+  clientSecret: secret().max(4096).describe("Azure AD Client Secret"),
 });
 
 type TeamsConfig = z.infer<typeof teamsConfigSchema>;
@@ -1231,14 +1231,14 @@ async send(context) {
 Use platform factory functions for specialized UI and validation:
 
 ```typescript
-import { configString, EMAIL_COLORS } from "@checkstack/backend-api";
+import { configString, secret } from "@checkstack/backend-api";
 
 const config = z.object({
   // Secrets: rendered as password inputs, encrypted at rest
-  apiKey: configString({ "x-secret": true }).describe("API key for service"),
+  apiKey: secret().max(4096).describe("API key for service"),
   
   // Colors: rendered as color picker, validated as hex
-  brandColor: configString({ "x-color": true }).default(EMAIL_COLORS.ink).describe("Button color"),
+  brandColor: configString({ "x-color": true }).default("#1f2937").describe("Button color"),
   accentColor: configString({ "x-color": true }).optional().describe("Optional accent"),
 });
 ```

@@ -3,6 +3,7 @@ import {
   createAdvisoryLockService,
   ResourceResolverRegistry,
   type HostEventBus,
+  createInstanceFetch,
   createVersionedRpcClient,
   createSettingsService,
   hostServices,
@@ -52,6 +53,20 @@ import {
   ANONYMOUS_ACCESS_RULES_CACHE_KEY,
   privateObjectIdsCacheKey,
 } from "@checkstack/auth-common";
+
+/** The address this instance reaches itself at. */
+const instanceUrl = (): string =>
+  process.env.INTERNAL_URL || "http://localhost:3000";
+
+/**
+ * This plugin's service credential, minted per request. It grants full access,
+ * so it only ever goes into a client built on `createInstanceFetch`.
+ */
+const serviceAuthHeaders =
+  ({ pluginId }: { pluginId: string }) =>
+  async (): Promise<Record<string, string>> => ({
+    Authorization: `Bearer ${await jwtService.sign({ service: pluginId }, "5m")}`,
+  });
 
 /**
  * Registers all core services with the service registry.
@@ -119,9 +134,10 @@ export function registerCoreServices({
 
   // 1. Database Factory (Scoped)
   registry.registerFactory(coreServices.database, async (metadata) => {
-    // The schema is created (and a renamed plugin's adopted) by the migration
-    // pass, before any `init` runs.
     const assignedSchema = getPluginSchemaName(metadata.pluginId);
+
+    // The loader created the schema (or renamed a previous one, see
+    // adopt-previous-plugin-data.ts) before the migrations ran.
     // Create scoped proxy on shared pool (no new connections)
     return createScopedDb(db, assignedSchema);
   });
@@ -146,7 +162,6 @@ export function registerCoreServices({
 
   // 3. Auth Factory (Scoped)
   registry.registerFactory(coreServices.auth, (metadata) => {
-    const { pluginId } = metadata;
     const authService: AuthService = {
       authenticate: async (request: Request) => {
         const authHeader = request.headers.get("Authorization");
@@ -230,11 +245,6 @@ export function registerCoreServices({
         } catch {
           // No strategy registered yet
         }
-      },
-
-      getCredentials: async () => {
-        const token = await jwtService.sign({ service: pluginId }, "5m");
-        return { headers: { Authorization: `Bearer ${token}` } };
       },
 
       getAnonymousAccessRules: async (): Promise<string[]> => {
@@ -435,27 +445,18 @@ export function registerCoreServices({
 
   // 4. Fetch Factory (Scoped)
   registry.registerFactory(coreServices.fetch, async (metadata) => {
-    const auth = await registry.get(coreServices.auth, metadata);
-    const apiBaseUrl = process.env.INTERNAL_URL || "http://localhost:3000";
-
-    const fetchWithAuth = async (
-      input: RequestInfo | URL,
-      init?: RequestInit,
-    ) => {
-      const { headers: authHeaders } = await auth.getCredentials();
-      const mergedHeaders = new Headers(init?.headers);
-      for (const [k, v] of Object.entries(authHeaders)) {
-        mergedHeaders.set(k, v);
-      }
-      return fetch(input, { ...init, headers: mergedHeaders });
-    };
+    const apiBaseUrl = instanceUrl();
+    const instanceFetch = createInstanceFetch({
+      baseUrl: apiBaseUrl,
+      authHeaders: serviceAuthHeaders({ pluginId: metadata.pluginId }),
+    });
 
     const forPlugin = (targetPluginId: string) => {
       const pluginBaseUrl = `${apiBaseUrl}/api/${targetPluginId}`;
 
       const pluginFetch = async (path: string, init?: RequestInit) => {
         const url = `${pluginBaseUrl}${path.startsWith("/") ? "" : "/"}${path}`;
-        return fetchWithAuth(url, init);
+        return instanceFetch(url, init);
       };
 
       return {
@@ -488,22 +489,16 @@ export function registerCoreServices({
       };
     };
 
-    return {
-      fetch: fetchWithAuth,
-      forPlugin,
-    };
+    return { forPlugin };
   });
 
   // 5. RPC Client Factory (Scoped, Typed)
   registry.registerFactory(coreServices.rpcClient, async (metadata) => {
-    const fetchService = await registry.get(coreServices.fetch, metadata);
-    const apiBaseUrl = process.env.INTERNAL_URL || "http://localhost:3000";
-
-    // Versioned client over the fetch service (already has auth): each
+    // Versioned client carrying this plugin's service token: each
     // `forPlugin(def)` addresses `/api/<pluginId>/v<def.version>`.
     const rpcClient: RpcClient = createVersionedRpcClient({
-      baseUrl: apiBaseUrl,
-      fetch: fetchService.fetch,
+      baseUrl: instanceUrl(),
+      authHeaders: serviceAuthHeaders({ pluginId: metadata.pluginId }),
     });
 
     return rpcClient;
@@ -517,7 +512,7 @@ export function registerCoreServices({
   // enforcement - NOT the trusted service short-circuit. The automation
   // dispatch engine uses this to run an automation as its `runAs` account.
   registry.registerFactory(hostServices.rpcClientAs, () => {
-    const apiBaseUrl = process.env.INTERNAL_URL || "http://localhost:3000";
+    const apiBaseUrl = instanceUrl();
     return async ({
       applicationId,
     }: {
@@ -532,21 +527,11 @@ export function registerCoreServices({
       // TTL only has to outlive a single in-flight request. (Across a
       // suspend/resume the engine rebuilds the client, so waits are unaffected
       // either way.)
-      const authedFetch = async (
-        input: RequestInfo | URL,
-        init?: RequestInit,
-      ): Promise<Response> => {
-        const token = await jwtService.sign(
-          { appPrincipal: applicationId },
-          "5m",
-        );
-        const headers = new Headers(init?.headers);
-        headers.set("Authorization", `Bearer ${token}`);
-        return fetch(input, { ...init, headers });
-      };
       return createVersionedRpcClient({
         baseUrl: apiBaseUrl,
-        fetch: authedFetch,
+        authHeaders: async () => ({
+          Authorization: `Bearer ${await jwtService.sign({ appPrincipal: applicationId }, "5m")}`,
+        }),
       });
     };
   });
@@ -556,10 +541,9 @@ export function registerCoreServices({
   // `authenticate` resolves it live through `auth.enrichUserPrincipal`.
   registry.registerFactory(hostServices.rpcClientAsUser, () =>
     createRpcClientAsUser({
-      apiBaseUrl: process.env.INTERNAL_URL || "http://localhost:3000",
+      apiBaseUrl: instanceUrl(),
       sign: (payload) => jwtService.sign(payload, "5m"),
-      createClient: ({ baseUrl, fetch: authedFetch }) =>
-        createVersionedRpcClient({ baseUrl, fetch: authedFetch }),
+      createClient: createVersionedRpcClient,
     }),
   );
 

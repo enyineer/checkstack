@@ -295,7 +295,7 @@ afterPluginsReady: async ({ onHook }) => {
     listener: async ({ systemId, userId }) => {
       // for example: acknowledge the open page of this system
     },
-    options: { mode: "work-queue", workerGroup: "my-plugin-ack" },
+    options: { mode: "work-queue", workerGroup: "my-plugin-ack", staleAfterSeconds: "never" },
   });
 },
 ```

@@ -282,7 +282,7 @@ entity.onEntityChanged({
     if (change.next !== null) return; // tombstones only
     await service.removeSystemDependencies(change.id);
   },
-  delivery: { mode: "work-queue", workerGroup: "dependency-system-cleanup" },
+  delivery: { mode: "work-queue", workerGroup: "dependency-system-cleanup", staleAfterSeconds: "never" },
 });
 ```
 
@@ -307,11 +307,11 @@ A system id is stored as bare text by every plugin that references it (a plugin 
 
 Pick the delivery mode by what the handler does:
 
-- `broadcast` (default) - every instance's handler runs for every change. Correct for reactors that maintain per-instance state: an in-memory cache to invalidate, a local fan-out, a websocket push.
+- `broadcast` - every instance's handler runs for every change. Correct for reactors that maintain per-instance state: an in-memory cache to invalidate, a local fan-out, a websocket push.
 - `work-queue` - exactly one instance in the cluster runs the handler per change (load-balanced, retried). Correct for side-effecting work that must happen once per change: writing a derived row, enqueuing a notification, cleaning up associations. Requires a `workerGroup` so distinct subscribers do not share a claim.
 
 > [!NOTE]
-> The default is `broadcast` because its failure mode (every instance reacts) is merely redundant work, whereas a wrong `work-queue` grouping silently drops a reactor's delivery on all but one instance - a far worse default for a cross-plugin API. Choose `work-queue` deliberately for once-per-change side effects.
+> `delivery` is required. With one instance both modes look the same; the wrong one shows only with several: a `broadcast` runs a write N times, a `work-queue` leaves the state of all other processes stale.
 
 Subscriptions are registered eagerly during your plugin's `register()` / `init()`; the underlying hook wiring is deferred until automation-backend reaches `afterPluginsReady` (the only place `onHook` is injected). The call returns an idempotent unsubscribe handle.
 

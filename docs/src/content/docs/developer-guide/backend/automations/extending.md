@@ -74,6 +74,19 @@ triggers.register(
 
 Use one zod schema for both the hook payload and `payloadSchema` where you can (`defineHook({ id, payload: payloadSchema })`), so the two cannot drift. A setup-backed trigger's stored per-automation config is parsed with its `config` schema before `setup` sees it; an invalid stored config is logged and that automation's subscription is skipped.
 
+`setup` runs on every instance for each enabled automation that uses the trigger, at boot and again when the automation changes. Its `fire` starts a run of that automation only. The teardown it returns gets a `reason`:
+
+```ts
+setup: async ({ config, identity, fire }) => {
+  const watcher = watchFolder({ path: config.path, onChange: (file) => fire({ file }) });
+  return async ({ reason }) => {
+    await watcher.close(); // this process stops in both cases
+    // Shared state only when no automation uses it any more:
+    if (reason === "removed") await forgetCursor({ id: identity.automationId });
+  };
+},
+```
+
 ### Where the editor lists a trigger (`pickerGroup`)
 
 The editor's trigger picker has two tabs: **Outcomes** (purpose-specific outcomes, worded as what happens) and **Advanced: events** (every other trigger). Outcome triggers are always on **Outcomes**. A plain trigger goes to **Advanced: events** unless it declares `pickerGroup: "outcomes"`: set that for a moment users care about in its own right, such as a problem opening or closing. It is listed on **Outcomes** under its `category`, as a trigger only (never a condition), and is hidden while a target is picked there, since a plain trigger takes no target. The value reaches the editor as `TriggerInfo.pickerGroup`; it has no runtime effect.

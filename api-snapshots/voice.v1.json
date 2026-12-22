@@ -915,10 +915,10 @@
           },
           "storedSecretFields": {
             "items": {
-              "maxLength": 100,
+              "maxLength": 500,
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 500,
             "type": "array"
           }
         },

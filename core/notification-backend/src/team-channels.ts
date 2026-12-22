@@ -4,12 +4,11 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { storedSecretFieldsOf, toJsonSchema, type ConfigService, type Logger, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
+import { mergeConfigSecrets, redactConfigSecrets, storedSecretFieldsOf, toJsonSchema, type ConfigService, type Logger, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
   resolveOptionalText,
   resolveText,
-  secretFieldNames,
   type InferClient,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
@@ -202,35 +201,13 @@ function throwVerdict({
 }
 
 /** The non-secret address fields the row keeps (prefills an edit). */
+/** An address as the config record the secret helpers walk. */
+const asAddress = (value: unknown): Record<string, unknown> =>
+  z.record(z.string(), z.unknown()).parse(value);
+
 function redactedAddressOf(row: TeamChannelRow): Record<string, unknown> {
   const parsed = z.record(z.string(), z.unknown()).safeParse(row.address.data);
   return parsed.success ? parsed.data : {};
-}
-
-/**
- * Keep stored secrets the editor left blank: the browser only ever sees the
- * redacted address, so an edit that does not retype a webhook URL or token
- * sends it empty. Non-secret fields are taken as typed.
- */
-export function mergeKeptSecrets({
-  addressSchema,
-  current,
-  input,
-}: {
-  addressSchema: unknown;
-  current: unknown;
-  input: Record<string, unknown>;
-}): Record<string, unknown> {
-  if (!(addressSchema instanceof z.ZodObject)) return input;
-  if (!current || typeof current !== "object") return input;
-  const stored = current as Record<string, unknown>;
-  const merged: Record<string, unknown> = { ...input };
-  for (const key of secretFieldNames(addressSchema)) {
-    const typed = input[key];
-    const blank = typed === undefined || (typeof typed === "string" && typed.trim() === "");
-    if (blank && stored[key] !== undefined) merged[key] = stored[key];
-  }
-  return merged;
 }
 
 /**
@@ -640,13 +617,20 @@ export function createTeamChannelService({
         const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
         let destination = "(unavailable)";
         let storedAddressSecretFields: string[] = [];
+        let shownAddress = includeAddress ? redactedAddressOf(row) : {};
         if (strategy?.team) {
           try {
             const fullAddress = await addressOf({ strategy, channelId: row.id });
             if (includeAddress) {
+              // Redacted now, by the current schema: the row's own copy is as
+              // old as the last save.
+              shownAddress = redactConfigSecrets({
+                schema: strategy.team.address.schema,
+                data: asAddress(fullAddress),
+              });
               storedAddressSecretFields = storedSecretFieldsOf({
                 schema: strategy.team.address.schema,
-                data: fullAddress as Record<string, unknown>,
+                data: asAddress(fullAddress),
               });
             }
             destination = strategy.team.describe({ address: fullAddress });
@@ -672,7 +656,7 @@ export function createTeamChannelService({
           strategyAvailable: available.has(row.strategyQualifiedId),
           schedule: scheduleOfRow(row),
           pendingCount: pendingBy.get(teamChannelRecipient(row.id)) ?? 0,
-          address: includeAddress ? redactedAddressOf(row) : {},
+          address: shownAddress,
           storedAddressSecretFields,
         };
       }),
@@ -879,13 +863,13 @@ export function createTeamChannelService({
   }): Promise<Record<string, unknown>> => {
     const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
     if (!strategy?.team) return address;
-    let current: unknown;
+    let current: Record<string, unknown> | undefined;
     try {
-      current = await addressOf({ strategy, channelId });
+      current = asAddress(await addressOf({ strategy, channelId }));
     } catch {
       current = undefined;
     }
-    return mergeKeptSecrets({ addressSchema: strategy.team.address.schema, current, input: address });
+    return mergeConfigSecrets({ schema: strategy.team.address.schema, incoming: address, stored: current });
   };
 
   /**

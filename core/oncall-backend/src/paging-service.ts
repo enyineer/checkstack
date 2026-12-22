@@ -1,3 +1,4 @@
+import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
 import type { Hook } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -98,6 +99,8 @@ export interface PagingDeps {
       deliveries: PageDelivery[];
     }>
   >;
+  /** Whether the problem is still there (it may have closed without a page noticing). */
+  problemIsOpen(args: { problemId: string }): Promise<boolean>;
   /** Generic responder on the problem (problems platform). */
   setResponder(args: {
     problemId: string;
@@ -174,6 +177,10 @@ export type CallFinishedResult =
 export type PageAnswer = "done" | "already" | "closed" | "not-found";
 
 const SYSTEM_SUBJECT_KIND = "catalog.system";
+/** Longer than a live request needs to notify the first level. */
+const FIRST_STEP_GRACE_SECONDS = 15;
+/** For a late page whose policy no longer has the level it is at. */
+const LATE_PAGE_TIMEOUT_MINUTES = 5;
 
 /**
  * The paging engine: opens pages, walks the escalation chain, and ends a page
@@ -235,7 +242,21 @@ export class PagingService {
       scheduleId: resolved.scheduleId,
       openedByUserId,
     });
-    if (!created) return { kind: "existing", pageId: page.id };
+    if (!created) {
+      // Opened before, but nobody was told: either the request that opened it is
+      // notifying right now, or its pod died before the first step ran. Look
+      // again once a live request is surely done; the step then does nothing.
+      if (page.status === "open" && page.nextEscalationAt === null) {
+        await this.deps.schedule.step({
+          pageId: page.id,
+          kind: "notify",
+          level: page.currentLevel,
+          cycle: page.cycle,
+          delaySeconds: FIRST_STEP_GRACE_SECONDS,
+        });
+      }
+      return { kind: "existing", pageId: page.id };
+    }
 
     await this.deps.store.addEvents({
       pageId: page.id,
@@ -308,6 +329,8 @@ export class PagingService {
     const { store } = this.deps;
     const page = await store.getPage({ id: pageId });
     if (!page || page.status !== "open") return "noop";
+    const late = await this.settleLatePage({ page });
+    if (late) return late === "expired" ? "expired" : "noop";
     // A step that is already behind the page is superseded.
     if (
       isBefore({
@@ -328,12 +351,20 @@ export class PagingService {
       return "expired";
     }
     const isEscalation = plan.level > 0 || plan.cycle > 0;
+    // This position was notified before: the step came twice, or failed after it
+    // moved the page. Finish what follows, and leave its deadline where it is.
+    const notifiedUntil =
+      page.currentLevel === plan.level && page.cycle === plan.cycle
+        ? page.nextEscalationAt
+        : null;
     const names = await this.deps.userNames({ ids: plan.userIds });
     const systemName = await this.deps.systemName({ systemId: page.systemId });
     const url = resolveRoute(oncallRoutes.routes.pageDetail, {
       pageId: page.id,
     });
-    const notified = await this.deps.notifyUsers({
+    const notified = notifiedUntil
+      ? []
+      : await this.deps.notifyUsers({
       userIds: plan.userIds,
       title: isEscalation ? `Escalated: ${page.title}` : page.title,
       body: pageBody({ page, systemName }),
@@ -364,11 +395,14 @@ export class PagingService {
     // and key, so a retry after a failure here re-sends nothing, while a failed
     // send leaves the page where it was for the queue to retry.
     const now = this.now();
+    const deadline =
+      notifiedUntil ??
+      new Date(now.getTime() + plan.timeoutMinutes * 60_000);
     const entered = await store.enterPosition({
       id: page.id,
       level: plan.level,
       cycle: plan.cycle,
-      nextEscalationAt: new Date(now.getTime() + plan.timeoutMinutes * 60_000),
+      nextEscalationAt: deadline,
     });
     if (!entered) return "noop";
 
@@ -441,7 +475,7 @@ export class PagingService {
       kind: "timeout",
       level: plan.level,
       cycle: plan.cycle,
-      delaySeconds: plan.timeoutMinutes * 60,
+      delaySeconds: Math.max(0, (deadline.getTime() - now.getTime()) / 1000),
     });
     return "sent";
   }
@@ -458,7 +492,91 @@ export class PagingService {
   }): Promise<"escalated" | "expired" | "noop"> {
     const page = await this.deps.store.getPage({ id: pageId });
     if (!page) return "noop";
+    const late = await this.settleLatePage({ page });
+    if (late) return late === "expired" ? "expired" : "noop";
     return this.moveOn({ page, level, cycle, reason: "timeout" });
+  }
+
+  /**
+   * An open page whose timer ran out long ago: no instance was running. Going on
+   * where it stopped would page people for something that may be over.
+   *
+   * - The problem is still open: the timer of the level starts again. That leaves
+   *   time for a fresh check to close the problem, and if it does not, the page
+   *   escalates as usual, because it is about now.
+   * - Otherwise nobody needs an answer any more: the page expires, quietly.
+   *
+   * Undefined for a page that is on time.
+   */
+  private async settleLatePage({
+    page,
+  }: {
+    page: PageRow;
+  }): Promise<"restarted" | "expired" | undefined> {
+    const since = page.nextEscalationAt;
+    const now = this.now();
+    if (
+      page.status !== "open" ||
+      !since ||
+      !isStale({ since, staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS, now })
+    ) {
+      return undefined;
+    }
+    const { problemId, currentLevel: level, cycle } = page;
+    if (problemId && (await this.deps.problemIsOpen({ problemId }))) {
+      const { chain } = await this.deps.resolveOnCall({
+        systemId: page.systemId,
+        at: now,
+      });
+      const minutes =
+        chain.levels[level]?.timeoutMinutes ?? LATE_PAGE_TIMEOUT_MINUTES;
+      await this.deps.store.enterPosition({
+        id: page.id,
+        level,
+        cycle,
+        nextEscalationAt: new Date(now.getTime() + minutes * 60_000),
+      });
+      await this.deps.store.addEvents({
+        pageId: page.id,
+        events: [
+          {
+            type: "note",
+            detail: `Checkstack was not running when this level ran out of time. The problem is still open, so its ${minutes} minutes start again`,
+          },
+        ],
+      });
+      await this.deps.schedule.step({
+        pageId: page.id,
+        kind: "timeout",
+        level,
+        cycle,
+        delaySeconds: minutes * 60,
+      });
+      return "restarted";
+    }
+    const expired = await this.deps.store.expire({ id: page.id, at: now });
+    if (expired) {
+      await this.deps.store.addEvents({
+        pageId: page.id,
+        events: [
+          {
+            type: "expired",
+            level,
+            cycle,
+            detail:
+              "Checkstack was not running when this page should have moved on, and it is too late to page somebody now",
+            at: now,
+          },
+        ],
+      });
+      await this.deps.sync?.record({
+        pageId: page.id,
+        type: "expired",
+        payload: { at: since },
+      });
+      await this.closeHandOff({ page: expired });
+    }
+    return "expired";
   }
 
   /**

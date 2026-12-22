@@ -22,6 +22,7 @@ import {
   checkWaitUntil,
   type WaitTimeoutJob,
 } from "./engine";
+import { isTooLate } from "./staleness";
 import type { DispatchDeps } from "./types";
 
 export interface WaitTimeoutQueueConsumerArgs {
@@ -74,6 +75,9 @@ export function createWaitTimeoutQueueWorker(
           runAs: automation.runAs ?? null,
         },
       });
+      return lock.timeoutAt && isTooLate({ since: lock.timeoutAt })
+        ? "stale"
+        : undefined;
     },
   };
 }

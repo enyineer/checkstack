@@ -130,6 +130,7 @@ export function createRunStore(
           triggerPayload: input.triggerPayload,
           triggerPayloadVersion: input.triggerPayloadVersion ?? 1,
           contextKey: input.contextKey,
+          dispatchKey: input.dispatchKey,
           subject: input.subject ?? { systems: [] },
           status: "running",
         })
@@ -144,6 +145,20 @@ export function createRunStore(
         status: "running",
       });
       return row.id;
+    },
+
+    async hasRunFor({ automationId, dispatchKey }): Promise<boolean> {
+      const rows = await db
+        .select({ id: automationRuns.id })
+        .from(automationRuns)
+        .where(
+          and(
+            eq(automationRuns.automationId, automationId),
+            eq(automationRuns.dispatchKey, dispatchKey),
+          ),
+        )
+        .limit(1);
+      return rows.length > 0;
     },
 
     async updateRunStatus(runId, status, errorMessage): Promise<void> {

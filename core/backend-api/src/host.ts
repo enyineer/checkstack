@@ -79,6 +79,7 @@ export {
 
 // RPC client minting and the process-wide error sink.
 export { createVersionedRpcClient } from "./user-rpc-client";
+export { createInstanceFetch } from "./instance-fetch";
 export {
   onUnhandledError,
   notifyUnhandledError,
@@ -124,7 +125,11 @@ export {
 // Encryption at rest (the platform's master key) and the secret-resolution
 // internals the secrets plugin implements.
 export { encrypt, decrypt, isEncrypted, DecryptionError } from "./encryption";
-export { decryptConfigSecrets } from "./config-secrets";
+export {
+  decryptConfigSecrets,
+  encryptConfigSecrets,
+  hasUnencryptedSecret,
+} from "./config-secrets";
 
 // Verification service internals (limits, schemas, message rendering).
 export {

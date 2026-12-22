@@ -13,6 +13,10 @@ export interface FeedsPluginOptions {
   /** npm name; another name with the same id is a clash. */
   packageName?: string;
   pluginId?: string;
+  /** Ids this version had before: a rename. */
+  previousPluginIds?: string[];
+  /** Take this long to start, so a switch between versions can be observed. */
+  startsInMs?: number;
   /** Ship a second migration that adds a column, and code that reads it. */
   withNoteColumn?: boolean;
   /** Fail this phase, to see what is left of the version that ran before. */
@@ -27,14 +31,16 @@ const migration = ({ statements }: { statements: string[] }): string =>
 function source({
   pluginId,
   version,
+  previousPluginIds = [],
+  startsInMs = 0,
   withNoteColumn,
   breaks,
 }: Required<Pick<FeedsPluginOptions, "pluginId" | "version">> &
-  Pick<FeedsPluginOptions, "withNoteColumn" | "breaks">): string {
+  FeedsPluginOptions): string {
   return `
 ${breaks === "import" ? 'throw new Error("cannot be imported");' : ""}
-import { createBackendPlugin, coreServices, Versioned, secret, implementContract } from "@checkstack/backend-api";
-import { definePluginMetadata, defineAccessRule, defineTransportPlugin, proc } from "@checkstack/common";
+import { createBackendPlugin, createExtensionPoint, coreServices, Versioned, secret, implementContract } from "@checkstack/backend-api";
+import { defineHook, definePluginMetadata, defineAccessRule, defineTransportPlugin, proc } from "@checkstack/common";
 import {
   HealthCheckStrategyBase, VersionedAggregated, aggregatedCounter, mergeCounter,
   baseStrategyConfigSchema, healthCheckStrategyExtensionPoint,
@@ -43,11 +49,17 @@ import { StrategyCategory } from "@checkstack/healthcheck-common";
 import { pgTable, text } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
-const metadata = definePluginMetadata({ pluginId: "${pluginId}", title: "Feeds" });
+const metadata = definePluginMetadata({ pluginId: "${pluginId}", title: "Feeds", previousPluginIds: ${JSON.stringify(previousPluginIds)} });
 const items = pgTable("items", {
   id: text("id").primaryKey(),
   ${withNoteColumn ? 'note: text("note").notNull(),' : ""}
 });
+/** One row per event the plugin heard, and by which version. */
+const heard = pgTable("heard", {
+  id: text("id").notNull(),
+  version: text("version").notNull(),
+});
+const itemAdded = defineHook({ id: "${pluginId}.item.added", payload: z.object({ id: z.string() }) });
 const read = defineAccessRule(metadata, { resource: "item", label: "Item", level: "read", description: "Read items." });
 
 const contract = {
@@ -99,10 +111,14 @@ export default createBackendPlugin({
     env.registerJob({ id: "poll", intervalSeconds: 3600, run: async () => {} });
     ${withNoteColumn ? "" : 'env.registerJob({ id: "legacy", intervalSeconds: 3600, run: async () => {} });'}
     env.registerInit({
-      schema: { items },
+      schema: { items, heard },
       deps: { rpc: coreServices.rpc },
       init: async ({ rpc, database }) => {
+        await new Promise((resolve) => setTimeout(resolve, ${startsInMs}));
         ${breaks === "init" ? 'throw new Error("init went wrong");' : ""}
+        // No plugin offers this point. Awaiting its handle must not hang the start.
+        const absent = await env.getExtensionPoint(createExtensionPoint({ id: "acme-absent.things" }));
+        absent.register({ id: "${pluginId}.thing" });
         env.getExtensionPoint(healthCheckStrategyExtensionPoint).register(new FeedStrategy());
         const os = implementContract(contract);
         rpc.registerRouter({
@@ -112,11 +128,21 @@ export default createBackendPlugin({
               version: "${version}",
               items: await database.select().from(items),
             })),
-            addItem: os.addItem.handler(async ({ input }) => {
+            addItem: os.addItem.handler(async ({ input, context }) => {
               await database.insert(items).values({ id: input.id${withNoteColumn ? ', note: "new"' : ""} });
+              await context.emitHook({ hook: itemAdded, payload: { id: input.id } });
               return { ok: true };
             }),
           }),
+        });
+      },
+      afterPluginsReady: async ({ database, onHook }) => {
+        onHook({
+          hook: itemAdded,
+          listener: async ({ id }) => {
+            await database.insert(heard).values({ id, version: "${version}" });
+          },
+          options: { mode: "work-queue", workerGroup: "hear", staleAfterSeconds: "never" },
         });
       },
     });
@@ -130,6 +156,8 @@ export async function packFeedsPlugin({
   version,
   packageName = "@acme/feeds-backend",
   pluginId = "acme-feeds",
+  previousPluginIds,
+  startsInMs,
   withNoteColumn = false,
   breaks,
   bundlesOwnCommon = false,
@@ -162,7 +190,7 @@ export async function packFeedsPlugin({
         checkstack: { type: "backend", pluginId, engines: ">=0.1.0", apiVersion: 1 },
       }),
     );
-    write("index.js", source({ pluginId, version, withNoteColumn, breaks }));
+    write("index.js", source({ pluginId, version, previousPluginIds, startsInMs, withNoteColumn, breaks }));
     if (bundlesOwnCommon) {
       write(
         "node_modules/@checkstack/common/package.json",
@@ -172,7 +200,12 @@ export async function packFeedsPlugin({
     }
 
     const migrations = [
-      { tag: "0000_init", when: 1_700_000_000_000, sql: 'CREATE TABLE "items" ("id" text PRIMARY KEY NOT NULL);' },
+      { tag: "0000_init", when: 1_700_000_000_000, sql: migration({
+          statements: [
+            'CREATE TABLE "items" ("id" text PRIMARY KEY NOT NULL);',
+            'CREATE TABLE "heard" ("id" text NOT NULL, "version" text NOT NULL);',
+          ],
+        }) },
       ...(withNoteColumn || breaks === "migration"
         ? [
             {

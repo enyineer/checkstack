@@ -4,7 +4,9 @@ import {
   type ConfigService,
 } from "@checkstack/backend-api";
 import {
+  SECRET_CLEAR_SENTINEL,
   migrationChain,
+  secret,
   Versioned,
   type VersionedRecord,
 } from "@checkstack/common";
@@ -13,7 +15,6 @@ import { z } from "zod";
 import {
   createProviderConfigService,
   mergeProviderInput,
-  storedSecretFieldsOf,
 } from "./provider-config";
 import { createProviderRegistry } from "./provider-registry";
 
@@ -75,28 +76,32 @@ const sipProvider: VoiceProvider = {
   placeCall: async () => {},
 };
 
-describe("storedSecretFieldsOf", () => {
-  const schema = {
-    properties: {
-      host: { type: "string" },
-      password: { "x-secret": true },
-      token: { "x-secret": true },
-    },
-  };
-  it("lists only the secrets that hold a value", () => {
-    expect(
-      storedSecretFieldsOf({ schema, stored: { host: "h", password: "x", token: "" } }),
-    ).toEqual(["password"]);
-  });
-  it("is empty for a provider that was never saved", () => {
-    expect(storedSecretFieldsOf({ schema, stored: undefined })).toEqual([]);
-  });
-});
-
 describe("mergeProviderInput", () => {
+  const schema = z.object({
+    host: z.string(),
+    password: secret().optional(),
+    port: z.number().optional(),
+    auth: z.object({ user: z.string(), token: secret() }).optional(),
+  });
+
+  it("keeps a NESTED secret that comes back blank, and removes a cleared one", () => {
+    const stored = { host: "h", password: "p", auth: { user: "u", token: "t" } };
+    expect(
+      mergeProviderInput({
+        schema,
+        stored,
+        input: {
+          password: SECRET_CLEAR_SENTINEL,
+          auth: { user: "new", token: "" },
+        },
+      }),
+    ).toEqual({ host: "h", auth: { user: "new", token: "t" } });
+  });
+
   it("keeps the stored value for a blank or missing field (a secret is never re-sent)", () => {
     expect(
       mergeProviderInput({
+        schema,
         stored: { host: "old", password: "s3cret", port: 5060 },
         input: { host: "new", password: "", port: undefined },
       }),
@@ -104,8 +109,8 @@ describe("mergeProviderInput", () => {
   });
 
   it("works without a stored config", () => {
-    expect(mergeProviderInput({ stored: undefined, input: { a: 1 } })).toEqual({
-      a: 1,
+    expect(mergeProviderInput({ schema, stored: undefined, input: { port: 1 } })).toEqual({
+      port: 1,
     });
   });
 });

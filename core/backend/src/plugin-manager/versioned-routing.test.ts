@@ -66,9 +66,6 @@ const anonymousAuth: AuthService = {
   async authenticate() {
     return undefined;
   },
-  async getCredentials() {
-    return { headers: {} };
-  },
   async getAnonymousAccessRules() {
     return [];
   },

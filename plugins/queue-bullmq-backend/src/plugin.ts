@@ -12,6 +12,9 @@ import {
 } from "@checkstack/backend-api";
 import { z } from "zod";
 import { BullMQQueue } from "./bullmq-queue";
+import { QueueHousekeeping } from "./housekeeping";
+import { RedisConnectionPool } from "./redis-connections";
+import { DEFAULT_TIMINGS, type BullMQTimings } from "./timings";
 import { composeEffectiveKeyPrefix } from "./key-prefix";
 
 const configSchema = z.object({
@@ -65,19 +68,74 @@ export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
   };
   config = new Versioned({ version: 1, schema: configSchema });
 
-  /**
-   * The instance namespace this backend runs as (empty for the default
-   * instance). Folded into every queue's redis key prefix so a secondary
-   * instance sharing the same redis cannot collide with the default instance.
-   */
-  constructor(private readonly options: { namespace: string } = { namespace: "" }) {}
+  private readonly pool = new RedisConnectionPool();
+  /** One per Redis database and key prefix this process uses. */
+  private readonly housekeepers = new Map<string, QueueHousekeeping>();
 
-  createQueue<T>({ name, config }: CreateQueueArgs<BullMQConfig>): Queue<T> {
-    // Note: BullMQ has its own logging via Redis events
-    const keyPrefix = composeEffectiveKeyPrefix({
-      keyPrefix: config.keyPrefix,
-      namespace: this.options.namespace,
+  /**
+   * `namespace` is the instance namespace this backend runs as (empty for the
+   * default instance). Folded into every queue's redis key prefix so a secondary
+   * instance sharing the same redis cannot collide with the default instance.
+   * `timings` shortens the internal intervals in tests.
+   */
+  constructor(
+    private readonly options: {
+      namespace: string;
+      timings?: Partial<BullMQTimings>;
+    } = { namespace: "" },
+  ) {}
+
+  storageKey({ config }: { config: BullMQConfig }): string {
+    return JSON.stringify([
+      config.host,
+      config.port,
+      config.db,
+      composeEffectiveKeyPrefix({
+        keyPrefix: config.keyPrefix,
+        namespace: this.options.namespace,
+      }),
+    ]);
+  }
+
+  createQueue<T>({
+    name,
+    config: storedConfig,
+    logger,
+  }: CreateQueueArgs<BullMQConfig>): Queue<T> {
+    const timings = { ...DEFAULT_TIMINGS, ...this.options.timings };
+    const config = {
+      ...storedConfig,
+      keyPrefix: composeEffectiveKeyPrefix({
+        keyPrefix: storedConfig.keyPrefix,
+        namespace: this.options.namespace,
+      }),
+    };
+    const key = this.storageKey({ config: storedConfig });
+    let housekeeping = this.housekeepers.get(key);
+    if (!housekeeping) {
+      housekeeping = new QueueHousekeeping({
+        config,
+        logger,
+        pool: this.pool,
+        timings,
+      });
+      this.housekeepers.set(key, housekeeping);
+    }
+    const housekeeper = housekeeping;
+    housekeeper.opened({ name });
+    return new BullMQQueue<T>({
+      name,
+      config,
+      logger,
+      pool: this.pool,
+      timings,
+      onStopped: async () => {
+        if (!housekeeper.closed({ name })) return;
+        if (this.housekeepers.get(key) === housekeeper) {
+          this.housekeepers.delete(key);
+        }
+        await housekeeper.stop();
+      },
     });
-    return new BullMQQueue<T>(name, { ...config, keyPrefix });
   }
 }

@@ -8,7 +8,7 @@ import {
   maintenanceContract,
   MAINTENANCE_UPDATED,
   ListMaintenancesInputSchema } from "@checkstack/maintenance-common";
-import {
+import { OUTWARD_STALE_AFTER_SECONDS, isStale,
   readScopeOf,
   Logger,
   resolveActor,
@@ -570,7 +570,7 @@ export function createRouter({
       await writeMaintenanceEntity({
         handle: entityHandle,
         maintenanceId: input.maintenanceId,
-        opts: { actor: resolveActor(context.user) },
+        opts: { actor: resolveActor(context.user), occurredAt: input.occurredAt },
         apply: async () => {
           result = await service.addUpdate(input, userId);
           maintenance = await service.getMaintenance(input.maintenanceId);
@@ -608,7 +608,13 @@ export function createRouter({
         // (started / completed); a message-only update (no status change) still
         // reaches followers as an "updated" notification so the latest update
         // text is delivered rather than silently swallowed (mirrors incident).
-        if (input.visibility !== "internal") {
+        const late =
+          input.occurredAt !== undefined &&
+          isStale({
+            since: input.occurredAt,
+            staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+          });
+        if (input.visibility !== "internal" && !late) {
           const isStatusChange =
             !!input.statusChange && previousStatus !== input.statusChange;
 

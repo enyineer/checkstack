@@ -337,6 +337,7 @@ dashboardRegistration.linksChanged();
           delivery: {
             mode: "work-queue",
             workerGroup: "dashboards-system-cleanup",
+            staleAfterSeconds: "never",
           },
         });
       },

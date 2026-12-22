@@ -18,6 +18,8 @@ export interface JsonSchemaNode {
   items?: JsonSchemaNode;
   anyOf?: JsonSchemaNode[];
   oneOf?: JsonSchemaNode[];
+  allOf?: JsonSchemaNode[];
+  additionalProperties?: boolean | JsonSchemaNode;
   /** `{ value: { label } }` (field.enum), or a plain `{ value: label }`. */
   "x-enum-labels"?: Record<string, { label?: unknown } | string>;
   "x-secret"?: boolean;
@@ -66,6 +68,38 @@ function unwrap(node: JsonSchemaNode | undefined): JsonSchemaNode | undefined {
   return concrete ? { ...concrete, title: node.title ?? concrete.title } : node;
 }
 
+/**
+ * The schema of one key, over EVERY branch of a union: a key that is a secret
+ * in any of them is shown as one, whichever branch the value is meant for.
+ */
+function propertyNode({
+  node,
+  key,
+}: {
+  node: JsonSchemaNode | undefined;
+  key: string;
+}): JsonSchemaNode | undefined {
+  if (!node) return undefined;
+  const branches = node.anyOf ?? node.oneOf ?? node.allOf;
+  if (branches) {
+    const found = branches
+      .map((branch) => propertyNode({ node: branch, key }))
+      .filter((child): child is JsonSchemaNode => child !== undefined);
+    return found.find((child) => isSecretNode(child)) ?? found[0];
+  }
+  const rest = node.additionalProperties;
+  return node.properties?.[key] ?? (typeof rest === "object" ? rest : undefined);
+}
+
+/** Whether a node is a secret, itself or in one of its branches. */
+function isSecretNode(node: JsonSchemaNode | undefined): boolean {
+  if (!node) return false;
+  if (node["x-secret"] === true) return true;
+  return (node.anyOf ?? node.oneOf ?? node.allOf ?? []).some((branch) =>
+    isSecretNode(branch),
+  );
+}
+
 function isEmpty(value: unknown): boolean {
   return (
     value === undefined ||
@@ -85,7 +119,7 @@ function scalarText({
   node: JsonSchemaNode | undefined;
   names: ReadonlyMap<string, string> | undefined;
 }): string {
-  if (node?.["x-secret"] === true) return "(secret, hidden)";
+  if (isSecretNode(node)) return "(secret, hidden)";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (value instanceof Date) return value.toISOString();
   if (typeof value === "string") {
@@ -120,7 +154,11 @@ function walk({
   const schema = unwrap(node);
   if (isEmpty(value)) return;
   if (isScalar(value)) {
-    const text = scalarText({ value, node: schema, names });
+    const text = scalarText({
+      value,
+      node: isSecretNode(node) ? { "x-secret": true } : schema,
+      names,
+    });
     rows.push({
       label,
       value: text,
@@ -134,7 +172,13 @@ function walk({
       rows.push({
         label,
         value: value
-          .map((item) => scalarText({ value: item, node: itemSchema, names }))
+          .map((item) =>
+            scalarText({
+              value: item,
+              node: isSecretNode(schema?.items) ? { "x-secret": true } : itemSchema,
+              names,
+            }),
+          )
           .join(", "),
       });
       return;
@@ -142,7 +186,7 @@ function walk({
     for (const [index, item] of value.entries()) {
       walk({
         value: item,
-        node: itemSchema,
+        node: schema?.items,
         label: value.length === 1 ? label : `${label} ${index + 1}`,
         names,
         rows,
@@ -153,7 +197,7 @@ function walk({
   if (isRecord(value)) {
     for (const [key, child] of Object.entries(value)) {
       if (HIDDEN_KEYS.has(key)) continue;
-      const childNode = schema?.properties?.[key];
+      const childNode = propertyNode({ node, key });
       // A list of resources carries its label on the items (`field.resource`).
       const childLabel =
         childNode?.title ??

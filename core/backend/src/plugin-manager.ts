@@ -1,3 +1,4 @@
+import { createScopedCache } from "@checkstack/cache-api";
 import type { Hono } from "hono";
 import { and, eq, isNull, ne, or } from "drizzle-orm";
 import {
@@ -23,7 +24,7 @@ import {
   type ProcedureMetadata,
 } from "@checkstack/common";
 import type { AnyContractRouter } from "@orpc/contract";
-import { db } from "./db";
+import { adminPool, db } from "./db";
 import { RELEASE_VERSION } from "./generated/release-version";
 import { rootLogger } from "./logger";
 import { PluginInstallError } from "./services/plugin-installers/plugin-install-error";
@@ -33,7 +34,9 @@ import { createExtensionPointManager } from "./plugin-manager/extension-points";
 import type { SkippedPlugin } from "./plugin-manager/host-compatibility";
 import { bodyLimitFor } from "./plugin-manager/http-body-limits";
 import { PluginHttpHandlers } from "./plugin-manager/plugin-http-handlers";
+import { isBuiltinPluginId } from "./plugin-manager/plugin-identity";
 import type { PluginJobs } from "./plugin-manager/plugin-jobs";
+import { migrationsFolderOf } from "./plugin-manager/plugin-phases";
 import {
   loadPlugins as loadPluginsImpl,
   type LoadedPackage,
@@ -53,6 +56,12 @@ import {
 import { deregisterVersionedRouters } from "./plugin-manager/versioned-router";
 import { matchWellKnownHandler } from "./plugin-manager/well-known";
 import { plugins } from "./schema";
+import {
+  listPluginDataConflicts,
+  resolvePluginDataConflict,
+  type PluginDataConflict,
+} from "./utils/adopt-previous-plugin-data";
+import { prepareRuntimeMigrationsFolder } from "./utils/strip-public-schema";
 import {
   ObservableContractMap,
   type VersionedContract,
@@ -208,6 +217,8 @@ export class PluginManager {
 
   // Plugin metadata registry - stores PluginMetadata for request-time context injection
   private pluginMetadataRegistry = new Map<string, PluginMetadata>();
+  // Package directory of each plugin, to find its migrations again later
+  private pluginPaths = new Map<string, string>();
 
   // Cleanup handlers registered by plugins (LIFO execution)
   private cleanupHandlers = new Map<string, CleanupHandler[]>();
@@ -227,6 +238,8 @@ export class PluginManager {
 
   // Started jobs and workers per plugin (metadata id), stopped on uninstall
   private pluginJobs = new Map<string, PluginJobs>();
+  /** Jobs of plugins that stopped but were not uninstalled, by plugin id. */
+  private stoppedJobs = new Map<string, PluginJobs>();
 
   // Global WebSocket route store for server-level routing
   private wsStore: WebSocketRouteStoreImpl;
@@ -289,6 +302,7 @@ export class PluginManager {
       getAnonymousUsableAccessRuleIds: () =>
         this.getAnonymousUsableAccessRuleIds(),
       getResourceKinds: () => this.getResourceKinds(),
+      getRenamedPlugins: () => this.getRenamedPlugins(),
     });
   }
 
@@ -502,6 +516,7 @@ export class PluginManager {
       jobsOf: ({ pluginId }) => this.pluginJobs.get(pluginId),
       onLoaded: ({ pluginId, packageName }) =>
         this.recordBackendPlugins([{ packageName, metadataPluginId: pluginId }]),
+      forgetStopped: (args) => this.forgetStoppedPlugin(args),
     });
   }
 
@@ -518,6 +533,7 @@ export class PluginManager {
       onAccessRulesRegistered: (args) => this.announceAccessRules(args),
       db,
       pluginMetadataRegistry: this.pluginMetadataRegistry,
+      pluginPaths: this.pluginPaths,
       cleanupHandlers: this.cleanupHandlers,
       shutdownHooks: this.shutdownHooks,
       pluginContractRegistry: this.pluginContractRegistry,
@@ -529,8 +545,10 @@ export class PluginManager {
         }),
       trackHookSubscription: ({ pluginId, unsubscribe }) =>
         this.trackHookSubscription(pluginId, unsubscribe),
-      trackPluginJobs: ({ pluginId, jobs }) =>
-        this.pluginJobs.set(pluginId, jobs),
+      trackPluginJobs: ({ pluginId, jobs }) => {
+        this.pluginJobs.set(pluginId, jobs);
+        this.stoppedJobs.delete(pluginId);
+      },
     };
   }
 
@@ -609,6 +627,84 @@ export class PluginManager {
     return new Map(this.pluginContractRegistry);
   }
 
+  /**
+   * The registered plugins that were renamed. An id that belongs to another
+   * plugin is left out: whatever is stored under it is not theirs to take.
+   */
+  private getRenamedPlugins(): Array<{
+    pluginId: string;
+    previousPluginIds: string[];
+  }> {
+    return [...this.pluginMetadataRegistry.values()].flatMap(
+      ({ pluginId, previousPluginIds = [] }) => {
+        const own = previousPluginIds.filter(
+          (id) =>
+            !isBuiltinPluginId({ pluginId: id }) &&
+            !this.pluginMetadataRegistry.has(id),
+        );
+        return own.length > 0 ? [{ pluginId, previousPluginIds: own }] : [];
+      },
+    );
+  }
+
+  /**
+   * Renamed plugins whose old and new data both exist, waiting for an
+   * administrator (see `adopt-previous-plugin-data.ts`). Only plugins that run
+   * here are listed: nothing can be decided for one that is not installed.
+   */
+  async listDataConflicts(): Promise<PluginDataConflict[]> {
+    const conflicts = await listPluginDataConflicts({ pool: adminPool });
+    return conflicts.filter(({ pluginId }) =>
+      this.pluginMetadataRegistry.has(pluginId),
+    );
+  }
+
+  /**
+   * Carry out an administrator's choice. Returns `false` when it was already
+   * decided. Every pod reads the plugin's data from the same schema name, so all
+   * of them switch at once; the plugin's shared cache is emptied for the same
+   * reason.
+   */
+  async resolveDataConflict({
+    pluginId,
+    previousPluginId,
+    choice,
+  }: {
+    pluginId: string;
+    previousPluginId: string;
+    choice: "current" | "previous";
+  }): Promise<boolean> {
+    const migrationsFolder = migrationsFolderOf({
+      pluginPath: this.pluginPaths.get(pluginId) ?? "",
+    });
+    const runtime = migrationsFolder
+      ? prepareRuntimeMigrationsFolder({ migrationsFolder })
+      : undefined;
+    try {
+      const resolved = await resolvePluginDataConflict({
+        pool: adminPool,
+        pluginId,
+        previousPluginId,
+        choice,
+        migrationsFolder: runtime?.folder,
+        logger: rootLogger,
+      });
+      if (resolved && choice === "previous") {
+        const cacheManager = await this.registry.get(
+          coreServices.cacheManager,
+          corePluginMetadata,
+        );
+        await createScopedCache({
+          pluginId,
+          provider: cacheManager.getProvider(),
+        }).deleteByPrefix({ prefix: "" });
+      }
+      return resolved;
+    } finally {
+      runtime?.cleanup();
+    }
+  }
+
   /** Display titles of the registered plugins (`pluginId -> title`), for the API reference. */
   getPluginTitles(): Map<string, string> {
     return new Map(
@@ -655,6 +751,8 @@ export class PluginManager {
     options: {
       skipDiscovery?: boolean;
       manualPluginPaths?: Map<string, string>;
+      /** Awaited between the last `init` and the first `afterPluginsReady`. */
+      onPluginsInitialized?: () => Promise<void>;
     } = {}
   ) {
     const started = new Map<string, PendingInit>();
@@ -667,6 +765,7 @@ export class PluginManager {
         ...this.hostState(),
         runtimeDir: this.runtimeDir,
         hostVersion: RELEASE_VERSION,
+        onPluginsInitialized: options.onPluginsInitialized,
         onInitOrder: (sortedIds) => {
           this.pluginInitOrder = sortedIds;
         },
@@ -685,7 +784,10 @@ export class PluginManager {
         onRuntimePluginStarted: (pending) => {
           if (pending.packageName) started.set(pending.packageName, pending);
         },
-        unloadPlugin: ({ pluginId }) => this.unloadPlugin({ pluginId }),
+        // Left out, not uninstalled: other instances may run it, and its
+        // schedules and waiting jobs are there for the version that works.
+        unloadPlugin: ({ pluginId }) =>
+          this.unloadPlugin({ pluginId, reason: "upgrade" }),
       },
     });
     await this.adoptRuntimePlugins({ started });
@@ -893,11 +995,13 @@ export class PluginManager {
 
   private async unloadPlugin({
     pluginId,
-    reason = "uninstall",
+    reason,
   }: {
     pluginId: string;
-    reason?: "uninstall" | "upgrade";
+    reason: "uninstall" | "upgrade";
   }): Promise<void> {
+    const jobs = this.pluginJobs.get(pluginId);
+    if (jobs && reason === "upgrade") this.stoppedJobs.set(pluginId, jobs);
     await teardownPluginInProcess({
       pluginId,
       reason,
@@ -906,6 +1010,7 @@ export class PluginManager {
         shutdownHooks: this.shutdownHooks,
         hookSubscriptions: this.hookSubscriptions,
         pluginMetadataRegistry: this.pluginMetadataRegistry,
+        pluginPaths: this.pluginPaths,
         pluginJobs: this.pluginJobs,
         removeHttpHandlers: ({ pluginId: owner }) => {
           this.pluginHttpHandlers.removeByOwner({ owner });
@@ -949,6 +1054,21 @@ export class PluginManager {
         },
       },
     });
+  }
+
+  /**
+   * A plugin that did not run here any more (it failed to start) was
+   * uninstalled: cancel the schedules it still has, so they do not keep queueing
+   * runs for nobody.
+   */
+  private async forgetStoppedPlugin({
+    pluginId,
+  }: {
+    pluginId: string;
+  }): Promise<void> {
+    const jobs = this.stoppedJobs.get(pluginId);
+    this.stoppedJobs.delete(pluginId);
+    await jobs?.cancelSchedules({ queues: jobs.describe() });
   }
 
   /**
@@ -996,6 +1116,7 @@ export class PluginManager {
         rootLogger.info(`📥 Received installation request for: ${packageName}`);
         await this.syncRuntimePlugins({ retry: [packageName] });
       },
+      options: { mode: "broadcast" },
     });
     await eventBus.subscribe({
       pluginId: "core",
@@ -1004,6 +1125,7 @@ export class PluginManager {
         rootLogger.info(`📥 Received uninstall request for: ${packageName}`);
         await this.syncRuntimePlugins();
       },
+      options: { mode: "broadcast" },
     });
     if (!this.runtimePlugins || !this.instanceStates) return;
     // Catches a change made while this instance was booting, and one whose

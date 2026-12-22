@@ -325,6 +325,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "status-page-system-deleted",
+            staleAfterSeconds: "never",
           },
         });
       },

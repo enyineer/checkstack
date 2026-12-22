@@ -25,5 +25,7 @@ export const pullReconcileJob = {
  */
 export const pullWorker = {
   id: "pull",
+  // A pull reads the present; a pile of old ones would only repeat it.
+  staleAfterSeconds: 24 * 60 * 60,
   names: { queue: "telemetry-pull", group: "telemetry-pull" },
 } satisfies WorkerSpec;

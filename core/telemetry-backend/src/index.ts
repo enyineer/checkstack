@@ -1,6 +1,7 @@
 import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
 import { createBackendPlugin, coreServices, runOnce, type SafeDatabase, containsPattern, configRegistryValidatorExtensionPoint } from "@checkstack/backend-api";
+import { moveClearSourceSecrets } from "./clear-secret-backfill";
 import { createTelemetryConfigValidator } from "./config-registry-validator";
 import {
   secretReferenceExtensionPoint,
@@ -354,6 +355,19 @@ export default createBackendPlugin({
       }) => {
         const { internal: internalSecrets } = secrets;
         const { telemetry, inheritance } = initResult;
+        // Every source type is registered now: secrets an older release stored
+        // in the clear move into the secret store before the first run.
+        try {
+          await moveClearSourceSecrets({
+            db: database as SafeDatabase<typeof schema>,
+            sourceRegistry,
+            internalSecrets,
+            advisoryLock,
+            logger,
+          });
+        } catch (error) {
+          logger.warn(`telemetry: moving clear secrets failed; continuing: ${String(error)}`);
+        }
         try {
           await telemetry.reconcileAll();
         } catch (error) {

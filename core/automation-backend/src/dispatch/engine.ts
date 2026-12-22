@@ -46,6 +46,7 @@
  *      Intentional waits inside parallel branches use the wait-lock
  *      resume path and are unaffected.
  */
+import { expireRun, isTooLate } from "./staleness";
 import type {
   Action,
   ChooseInput,
@@ -333,6 +334,8 @@ export interface DispatchTriggerArgs {
    */
   actor?: Actor;
   contextKey: string | null;
+  /** The delivery this run is for, see `automation_runs.dispatch_key`. */
+  dispatchKey?: string;
 }
 
 /**
@@ -366,6 +369,7 @@ export async function dispatchTrigger(
       deps.registries.triggers.getTrigger(args.triggerEventId)?.payloadVersion ??
       1,
     contextKey: args.contextKey,
+    dispatchKey: args.dispatchKey,
     subject,
   });
 
@@ -452,6 +456,11 @@ export interface ResumeRunArgs {
    * downstream actions as `resume.payload`.
    */
   payload?: Record<string, unknown>;
+  /**
+   * When the wait was over: its timer ran out, or the event it waited for
+   * happened. A run that is far too late ends instead (see `staleness.ts`).
+   */
+  dueAt?: Date;
 }
 
 /**
@@ -487,6 +496,11 @@ export async function resumeRun(
       `resumeRun: run ${args.runId} is "${run.status}", not "waiting"; dropped ${stale.length} stale wait lock(s) and skipped resume`,
     );
     return { status: run.status };
+  }
+
+  if (args.dueAt && isTooLate({ since: args.dueAt })) {
+    await expireRun({ deps, runId: args.runId, since: args.dueAt });
+    return { status: "failed" };
   }
 
   const waitedAt = parseActionPath(args.waitedAtPath);
@@ -616,6 +630,10 @@ export async function recoverStalledRun(
       "Stalled run had no persisted state; cannot safely recover",
     );
     await deps.runStateStore.clear(args.runId);
+    return { status: "failed" };
+  }
+  if (isTooLate({ since: persisted.lastHeartbeatAt })) {
+    await expireRun({ deps, runId: args.runId, since: persisted.lastHeartbeatAt });
     return { status: "failed" };
   }
 
@@ -823,6 +841,8 @@ export async function checkWaitUntil(
      * condition reads a dynamic id (the ref isn't statically extractable).
      */
     changedRef?: string;
+    /** When that change happened: a late one does not continue the run. */
+    changedAt?: Date;
   },
 ): Promise<WaitUntilCheckOutcome> {
   const lock = await deps.runStore.loadWaitLock(args.waitLockId);
@@ -878,12 +898,14 @@ export async function checkWaitUntil(
 
   if (satisfied || (timedOut && lock.waitConfig.continueOnTimeout)) {
     await deps.runStore.deleteWaitLock(args.waitLockId);
-    await resumeRun(deps, {
+    const { status } = await resumeRun(deps, {
       runId: args.runId,
       automation: args.automation,
       waitedAtPath: lock.actionPath,
+      // The wait was over at its deadline, whatever happened since.
+      dueAt: (timedOut ? lock.timeoutAt : undefined) ?? args.changedAt,
     });
-    return "resumed";
+    return status === "failed" ? "failed" : "resumed";
   }
 
   if (timedOut) {

@@ -56,6 +56,7 @@ export * from "./markdown-links";
 export * from "./stored-config";
 export * from "./config-versioning";
 export * from "./zod-config";
+export * from "./secret-schema";
 export * from "./field";
 export * from "./duration";
 export * from "./count-label";

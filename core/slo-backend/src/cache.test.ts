@@ -37,6 +37,7 @@ function createManager(provider: CacheProvider): CacheManager {
     getPlugins: () => [],
     getPlugin: () => undefined,
     getActiveConfig: () => ({}),
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async () => {},
     testBackend: async () => ({ ok: true, message: "ready" }),
     getActiveState: () => ({ status: "active", pluginId: "test" }),

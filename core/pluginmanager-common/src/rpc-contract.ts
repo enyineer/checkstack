@@ -11,6 +11,7 @@ import {
   installPreviewSchema,
   uninstallPreviewSchema,
   installedPluginSchema,
+  pluginDataConflictSchema,
   installEventSchema,
   extensionPointListingSchema,
   installSourceSchema,
@@ -229,6 +230,47 @@ export const pluginManagerContract = {
         schemasKept: z.array(z.string()),
       }),
     ),
+
+  /**
+   * Renamed plugins that found data under BOTH their old and their new id.
+   * Every other rename is carried over without anybody noticing.
+   */
+  listDataConflicts: proc({
+    ai: {
+      title: "List plugin data conflicts",
+      effect: "read",
+      description:
+        "List the plugins that were renamed and hold data under both their old and their new id, so an administrator has to choose which data the plugin uses. Usually empty. Decide one with {{tool:pluginmanager.resolveDataConflict}}.",
+    },
+    userType: "user",
+    access: [pluginManagerAccess.manage],
+  })
+    .input(z.void())
+    .output(z.object({ conflicts: z.array(pluginDataConflictSchema) })),
+
+  /** Choose which data a renamed plugin uses. The other data is kept. */
+  resolveDataConflict: proc({
+    ai: {
+      title: "Choose a renamed plugin's data",
+      effect: "mutate",
+      description:
+        "Choose which data a renamed plugin uses when both its old and its new id hold some. It takes effect at once on every pod. The data that is not chosen stays in the database. Get the ids from {{tool:pluginmanager.listDataConflicts}}, and ask the user which data they want.",
+    },
+    userType: "user",
+    access: [pluginManagerAccess.manage],
+  })
+    .input(
+      z.object({
+        pluginId: z.string().min(1).max(63).describe("The plugin's current id."),
+        previousPluginId: z.string().min(1).max(63).describe("The id it was known by."),
+        choice: z
+          .enum(["current", "previous"])
+          .describe(
+            "`previous`: the plugin uses the data from before it was renamed. `current`: it keeps what it uses now.",
+          ),
+      }),
+    )
+    .output(z.object({ resolved: z.boolean() })),
 
   /**
    * Audit/error event log. Used by the admin Events page to surface partial

@@ -242,7 +242,7 @@ type EntityChangedDelivery = EntityChanged;
 
 ### EntityChangedHandler
 ```ts
-type EntityChangedHandler = (change: EntityChangedDelivery) => Promise<void> | void;
+type EntityChangedHandler = (change: EntityChangedDelivery) => Promise<WorkOutcome> | WorkOutcome;
 ```
 
 ### EntityChangedUnsubscribe
@@ -262,7 +262,7 @@ interface EntityHandle<TState extends Record<string, unknown>> extends EntityTyp
 
 ### EntityMutationOpts
 ```ts
-interface EntityMutationOpts { actor?: Actor; runId?: string; }
+interface EntityMutationOpts { actor?: Actor; occurredAt?: Date; runId?: string; }
 ```
 
 ### EntityRead
@@ -337,7 +337,7 @@ type OnEntityChanged = (input: OnEntityChangedInput) => EntityChangedUnsubscribe
 
 ### OnEntityChangedInput
 ```ts
-interface OnEntityChangedInput { kind: string; handler: EntityChangedHandler; delivery?: { mode?: "broadcast"; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; }; }
+interface OnEntityChangedInput { kind: string; handler: EntityChangedHandler; delivery: { mode: "broadcast"; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; staleAfterSeconds: StaleAfter; }; }
 ```
 
 ### OutcomeAnchor
@@ -462,7 +462,7 @@ type TriggerSetupFn<TPayload, TConfig> = (params: { config: TConfig; identity: {
 
 ### TriggerTeardown
 ```ts
-type TriggerTeardown = () => Promise<void>;
+type TriggerTeardown = (args: { reason: "removed" | "shutdown"; }) => Promise<void>;
 ```
 
 ### actionErrorMessage

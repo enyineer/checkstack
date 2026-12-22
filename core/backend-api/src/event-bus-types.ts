@@ -4,6 +4,7 @@ import type {
   HookSubscribeOptions,
   HookUnsubscribe,
 } from "./hooks";
+import type { WorkOutcome } from "./staleness";
 
 /**
  * What a hook emission can write through: a drizzle database or, better, the
@@ -19,7 +20,7 @@ export interface OutboxExecutor {
 export type HookListener<T> = (
   payload: T,
   meta?: HookEventMeta,
-) => Promise<void>;
+) => Promise<WorkOutcome>;
 
 /**
  * The event bus a plugin receives as `coreServices.eventBus`: bound to the
@@ -39,14 +40,14 @@ export interface EventBus {
    * const unsubscribe = await eventBus.subscribe({
    *   hook: incidentHooks.created,
    *   listener: async (payload) => { ... },
-   *   options: { mode: "work-queue", workerGroup: "my-handler" },
+   *   options: { mode: "work-queue", workerGroup: "my-handler", staleAfterSeconds: "never" },
    * });
    * ```
    */
   subscribe<T>(args: {
     hook: Hook<T>;
     listener: HookListener<T>;
-    options?: HookSubscribeOptions;
+    options: HookSubscribeOptions;
   }): Promise<HookUnsubscribe>;
 
   /**
@@ -61,6 +62,11 @@ export interface EventBus {
     hook: Hook<T>;
     payload: T;
     meta?: HookEventMeta;
+    /**
+     * When it happened, if that was not just now (the emitter found out late).
+     * Listeners that act on fresh events only skip it by this time.
+     */
+    occurredAt?: Date;
     /**
      * For an outbox hook (`Hook.outbox`): record the event through this
      * transaction so it commits or rolls back with the write. Without it the
@@ -93,7 +99,7 @@ export interface HostEventBus {
     pluginId: string;
     hook: Hook<T>;
     listener: HookListener<T>;
-    options?: HookSubscribeOptions;
+    options: HookSubscribeOptions;
   }): Promise<HookUnsubscribe>;
   emit: EventBus["emit"];
   emitLocal: EventBus["emitLocal"];

@@ -9,20 +9,20 @@ import type {
 import { MemoryQueue } from "./memory-queue";
 
 export const {{localNameCamel}}ConfigSchema = z.object({
-  retryDelayMs: z
+  concurrency: z
     .number()
     .int()
-    .min(0)
-    .max(3_600_000)
-    .default(1000)
-    .describe("How long to wait before a failed job is retried, in milliseconds"),
-  maxFailedKept: z
+    .min(1)
+    .max(1000)
+    .default(10)
+    .describe("How many jobs of a queue run at the same time"),
+  maxFinishedKept: z
     .number()
     .int()
-    .min(0)
-    .max(100_000)
-    .default(100)
-    .describe("How many failed jobs are kept for inspection"),
+    .min(1)
+    .max(10_000)
+    .default(200)
+    .describe("How many completed and how many failed jobs stay visible"),
 });
 
 export type {{localNamePascal}}Config = z.infer<typeof {{localNameCamel}}ConfigSchema>;
@@ -41,16 +41,21 @@ export class {{localNamePascal}}QueuePlugin implements QueuePlugin<{{localNamePa
     // Every pod has its own queue: safe for one instance only.
     distributed: false,
     persistent: false,
-    recurring: false,
+    // The scheduled jobs of every plugin need this one.
+    recurring: true,
     delay: true,
-    priority: false,
+    priority: true,
   };
   config = new Versioned({ version: 1, schema: {{localNameCamel}}ConfigSchema });
 
-  createQueue<T>({ config }: CreateQueueArgs<{{localNamePascal}}Config>): Queue<T> {
+  constructor(private readonly options: { timeScale?: number } = {}) {}
+
+  createQueue<T>({ name, config }: CreateQueueArgs<{{localNamePascal}}Config>): Queue<T> {
     return new MemoryQueue<T>({
-      retryDelayMs: config.retryDelayMs,
-      maxFailedKept: config.maxFailedKept,
+      name,
+      concurrency: config.concurrency,
+      maxFinishedKept: config.maxFinishedKept,
+      timeScale: this.options.timeScale ?? 1,
     });
   }
 }

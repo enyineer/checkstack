@@ -427,6 +427,7 @@ export default createBackendPlugin({
           delivery: {
             mode: "work-queue",
             workerGroup: "incident-system-cleanup",
+            staleAfterSeconds: "never",
           },
         });
 
@@ -446,6 +447,7 @@ export default createBackendPlugin({
             options: {
               mode: "work-queue",
               workerGroup: `incident-problem-mutes-${event}`,
+              staleAfterSeconds: "never",
             },
           });
         }

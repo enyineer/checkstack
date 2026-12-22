@@ -2448,6 +2448,12 @@
               "type": "boolean"
             },
             "linkedAt": {},
+            "storedUserSecretFields": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "strategyId": {
               "maxLength": 255,
               "minLength": 1,
@@ -2476,7 +2482,8 @@
             "displayName",
             "contactResolution",
             "enabled",
-            "isConfigured"
+            "isConfigured",
+            "storedUserSecretFields"
           ],
           "type": "object"
         },

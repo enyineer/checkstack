@@ -56,7 +56,7 @@ Fix: pack with `bun run pack` and never ship a `node_modules` folder in the pack
 
 **Invalid plugin id.** A plugin id has up to 63 lowercase letters, digits and single dashes and starts with a letter. It names the API path and the database schema.
 
-Fix: change `pluginId` in `definePluginMetadata`. Choose it well: it cannot change after the first release.
+Fix: change `pluginId` in `definePluginMetadata`. Choose it well: changing it after the first release is a rename ([CSP107](#csp107)).
 
 ### CSP106
 
@@ -64,11 +64,30 @@ Fix: change `pluginId` in `definePluginMetadata`. Choose it well: it cannot chan
 
 Fix: choose another id or name. If your package replaces one that is installed, uninstall that one first without deleting its data; the new package then takes the data over.
 
+A plugin that was installed before the platform checked ids, or whose id a new release needs for a built-in plugin, stops with this error after the upgrade. Nothing is deleted. Where its tables are depends on who used the schema `plugin_<id>` first:
+
+| Situation | Where the tables are | What happens to them |
+|---|---|---|
+| Only your package used the id, and the platform now brings a built-in plugin with it | Moved to a schema of their own, named after both: `plugin_widgets__acme_widgets` for `@acme/widgets` | A version of the same package with a free id takes them back when it is installed. Deleting the data on uninstall removes that schema |
+| Your package and the built-in plugin already shared the id | Still in `plugin_<id>`, next to the built-in plugin's tables | They stay there, also when you uninstall the package and delete its data. The platform cannot tell safely whose table is whose, so it never drops one |
+
+To see which case applies, and to copy shared tables into the schema of the version with a new id:
+
+```sql
+SELECT name, metadata_plugin_id, data_schema FROM public.plugins WHERE is_uninstallable;
+-- data_schema is empty: the tables are in plugin_<metadata_plugin_id>
+
+CREATE TABLE "plugin_acme-widgets"."items" (LIKE "plugin_widgets"."items" INCLUDING ALL);
+INSERT INTO "plugin_acme-widgets"."items" SELECT * FROM "plugin_widgets"."items";
+```
+
+As the author, ship that copy as a migration of the version with the new id, so the people who run your plugin do nothing. In both situations, settings the package saved through `ConfigService` stay with the old id, because they cannot be told apart either.
+
 ### CSP107
 
 **An upgrade changes the plugin id.** The id names the plugin's settings and database schema, so the new version would start empty.
 
-Fix: keep the id. To rename a released plugin on purpose, list the old id in `previousPluginIds`; the platform then moves the schema.
+Fix: keep the id. To rename a released plugin on purpose, list the old id in `previousPluginIds`; the platform then moves the schema and the settings.
 
 ### CSP108
 
@@ -87,12 +106,6 @@ Fix: the message ends with what it threw. When that is another rule, its code is
 **`afterPluginsReady` failed.** The plugin's `afterPluginsReady` threw.
 
 Fix: as above. Calls to other plugins belong here, not in `init`; make sure an optional one is missing gracefully.
-
-### CSP111
-
-**A lifecycle hook could not be delivered.** The platform could not announce `pluginInitialized` or `pluginsReady`.
-
-Fix: usually the queue backend is down. Check its connection.
 
 ### CSP112
 

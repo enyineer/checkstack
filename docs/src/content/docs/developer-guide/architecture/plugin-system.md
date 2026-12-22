@@ -128,7 +128,7 @@ graph TD
 | `afterPluginsReady` | After every plugin's `init` | Cross-plugin RPC through `clients`, `onHook`, `emitHook` |
 | `pluginsReady` hook | After every `afterPluginsReady` | Instance-local work that needs the whole platform up |
 
-An installed plugin that fails in any phase is left out: what it registered is removed, the plugins that need it are left out too, and the Plugins page shows the reason. Only a plugin that ships with the platform stops the start. The same code runs these phases for a plugin that is installed while the platform runs, and `createTestPlugin` gives `register` the same environment and applies the same checks. [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/) lists all of them. See [Backend plugin development](/checkstack/developer-guide/backend/plugins/#what-runs-when) for the registration API and [Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/) for how failures during boot are handled.
+An installed plugin that fails in any phase is left out: what it registered is removed, the plugins that need it are left out too, and the Plugins page shows the reason. Only a plugin that ships with the platform stops the start. The same code runs these phases for a plugin that is installed while the platform runs, and `createTestPlugin` gives `register` the same environment and applies the same checks. [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/) lists all of them. See [Backend plugin development](/checkstack/developer-guide/backend/plugins/#what-runs-when) for the registration API.
 
 ### Frontend
 

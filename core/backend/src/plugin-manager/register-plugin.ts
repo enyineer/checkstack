@@ -47,6 +47,8 @@ export interface PluginHostState {
   db: SafeDatabase<Record<string, unknown>>;
   /** pluginId -> metadata, for request-time context injection. */
   pluginMetadataRegistry: Map<string, PluginMetadata>;
+  /** pluginId -> package directory, for a plugin that has one (its migrations). */
+  pluginPaths?: Map<string, string>;
   /** pluginId -> cleanup handlers (registration order, executed LIFO). */
   cleanupHandlers: Map<string, CleanupHandler[]>;
   /** pluginId -> shutdown hooks (registration order, run LIFO at shutdown). */
@@ -54,7 +56,7 @@ export interface PluginHostState {
   /** pluginId -> contract, for OpenAPI generation. */
   pluginContractRegistry: Map<string, AnyContractRouter>;
   /**
-   * Adds a plugin's readiness probe to the host's `/ready` registry, namespaced
+   * Adds a plugin's readiness probe to the host's `/.checkstack/ready` registry, namespaced
    * as `<pluginId>.<name>` and owned by the plugin (removed on uninstall).
    */
   registerReadinessCheck: (args: {
@@ -154,6 +156,7 @@ export async function registerPlugin({
   const { pluginId } = metadata;
   if (runtimeInstalled) deps.registry.denyHostServices({ pluginId });
   deps.pluginMetadataRegistry.set(pluginId, metadata);
+  if (pluginPath) deps.pluginPaths?.set(pluginId, pluginPath);
 
   const registerAccessRules = (accessRules: AccessRule[]) => {
     const known = new Set(deps.registeredAccessRules.map((r) => r.id));

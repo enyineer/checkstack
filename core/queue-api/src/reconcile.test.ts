@@ -24,7 +24,9 @@ function memoryQueue(): {
 
   const queue: Queue<TestPayload> = {
     enqueue: async () => "job",
-    consume: async () => {},
+    consume: async () => ({ close: async () => {} }),
+    movePending: async () => 0,
+    importPending: async () => {},
     scheduleRecurring: async ({ data, options }) => {
       // The helper only ever schedules interval jobs (never cron).
       recurring.set(options.jobId, {
@@ -50,6 +52,7 @@ function memoryQueue(): {
     stop: async () => {},
     getStats: async () => ({
       pending: 0,
+      delayed: 0,
       processing: 0,
       completed: 0,
       failed: 0,

@@ -4,7 +4,7 @@ import {
   type DirectAcknowledgeService,
 } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
-import {
+import { isStale,
   createBackendPlugin,
   coreServices,
   DEFAULT_MAX_REQUEST_BODY_BYTES,
@@ -72,6 +72,7 @@ import { createFakeVoiceProvider } from "./fake-provider";
 import { FlowService } from "./flow-service";
 import {
   PlaceCallPayloadSchema,
+  CALL_STALE_AFTER_SECONDS,
   placeCallWorker,
   PrerenderPayloadSchema,
   prerenderWorker,
@@ -347,6 +348,7 @@ export default createBackendPlugin({
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
+        advisoryLock: coreServices.advisoryLock,
         config: coreServices.config,
         cacheManager: coreServices.cacheManager,
         rpcClientAsUser: hostServices.rpcClientAsUser,
@@ -575,7 +577,11 @@ export default createBackendPlugin({
         const placeCall = env.registerWorker({
           ...placeCallWorker,
           payload: PlaceCallPayloadSchema,
-          handler: async ({ data: { callId, attempt } }) => {
+          handler: async ({ data: { callId, attempt }, job: { dueAt } }) => {
+            if (isStale({ since: dueAt, staleAfterSeconds: CALL_STALE_AFTER_SECONDS })) {
+              await calls.dropLateCall({ callId, dueAt });
+              return "stale";
+            }
             // Only a pod whose speech engines are ready places a call: a pod
             // still installing one defers the job so a ready pod can take it.
             const gate = await callGate({ callId, attempt: attempt ?? 0 });
@@ -739,7 +745,7 @@ export default createBackendPlugin({
           `Voice backend initialized (${providers.list().length} provider(s), ${speechEngines.size} speech engine(s)).`,
         );
       },
-      afterPluginsReady: async ({ emitHook, onHook, logger }) => {
+      afterPluginsReady: async ({ emitHook, onHook, logger, advisoryLock }) => {
         emitHookRef = emitHook;
         // Provider settings saved before ids were qualified name a provider by
         // its bare id; rename them now that every provider plugin registered.
@@ -755,6 +761,7 @@ export default createBackendPlugin({
             `Could not qualify saved voice provider settings: ${extractErrorMessage(error)}`,
           );
         }
+        await providerConfigRef?.heal({ advisoryLock, logger });
         // Every app pod reconciles its own data volume when the library changes.
         onHook({
           hook: voiceHooks.speechLibraryChanged,

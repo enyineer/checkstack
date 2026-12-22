@@ -1137,7 +1137,7 @@ const PLUGIN_ERRORS_DOC_PATH: "/checkstack/developer-guide/reference/boot-rules/
 
 ### PLUGIN_ERROR_CODES
 ```ts
-const PLUGIN_ERROR_CODES: readonly ("CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP111" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" | "CSP209" | "CSP210" | "CSP211" | "CSP212" | "CSP213" | "CSP214" | "CSP301" | "CSP302" | "CSP303" | "CSP304" | "CSP305" | "CSP306" | "CSP307" | "CSP308" | "CSP309" | "CSP310" | "CSP311" | "CSP312" | "CSP313" | "CSP314" | "CSP315" | "CSP316" | "CSP401" | "CSP402" | "CSP403" | "CSP404" | "CSP405" | "CSP406" | "CSP407" | "CSP408" | "CSP409" | "CSP410" | "CSP411" | "CSP412" | "CSP413" | "CSP501" | "CSP502" | "CSP503" | "CSP504" | "CSP505" | "CSP506" | "CSP507" | "CSP508" | "CSP601" | "CSP602" | "CSP603" | "CSP604" | "CSP605" | "CSP606" | "CSP607" | "CSP608" | "CSP609" | "CSP610" | "CSP611" | "CSP701" | "CSP702" | "CSP703" | "CSP704" | "CSP705" | "CSP706" | "CSP707" | "CSP708" | "CSP709" | "CSP710" | "CSP711" | "CSP712" | "CSP713" | "CSP714" | "CSP715" | "CSP716" | "CSP717" | "CSP718" | "CSP719")[]
+const PLUGIN_ERROR_CODES: readonly ("CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" | "CSP209" | "CSP210" | "CSP211" | "CSP212" | "CSP213" | "CSP214" | "CSP301" | "CSP302" | "CSP303" | "CSP304" | "CSP305" | "CSP306" | "CSP307" | "CSP308" | "CSP309" | "CSP310" | "CSP311" | "CSP312" | "CSP313" | "CSP314" | "CSP315" | "CSP316" | "CSP401" | "CSP402" | "CSP403" | "CSP404" | "CSP405" | "CSP406" | "CSP407" | "CSP408" | "CSP409" | "CSP410" | "CSP411" | "CSP412" | "CSP413" | "CSP501" | "CSP502" | "CSP503" | "CSP504" | "CSP505" | "CSP506" | "CSP507" | "CSP508" | "CSP601" | "CSP602" | "CSP603" | "CSP604" | "CSP605" | "CSP606" | "CSP607" | "CSP608" | "CSP609" | "CSP610" | "CSP611" | "CSP701" | "CSP702" | "CSP703" | "CSP704" | "CSP705" | "CSP706" | "CSP707" | "CSP708" | "CSP709" | "CSP710" | "CSP711" | "CSP712" | "CSP713" | "CSP714" | "CSP715" | "CSP716" | "CSP717" | "CSP718" | "CSP719")[]
 ```
 
 ### PLUGIN_ID_REGEX
@@ -1283,7 +1283,7 @@ interface PluginRoutes<T extends Record<string, RouteDefinition<string>> = Recor
 
 ### PluginRuleError
 ```ts
-class PluginRuleError { cause?: unknown; constructor(__0: { code: PluginErrorCode; message: string; cause?: unknown; }); message: string; name: string; readonly __@BRAND@65178: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP111" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP ...[len=1646 sha1=6f9145ef7c2d]
+class PluginRuleError { cause?: unknown; constructor(__0: { code: PluginErrorCode; message: string; cause?: unknown; }); message: string; name: string; readonly __@BRAND@65292: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP ...[len=1635 sha1=819237f1d1ad]
 ```
 
 ### PluginSource
@@ -2153,7 +2153,7 @@ const VALUELESS_OPERATORS: readonly ["exists", "notExists", "isNull", "isNotNull
 
 ### Versioned
 ```ts
-class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1215 sha1=3e3e82d21314]
+class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1215 sha1=84fcd919c9fa]
 ```
 
 ### VersionedOptions
@@ -2991,6 +2991,11 @@ function isRuleGranted({ granted, rule, }: { granted: readonly string[]; rule: s
 function isSecretClearSentinel(value: unknown): boolean
 ```
 
+### isSecretFieldPath
+```ts
+function isSecretFieldPath({ schema, path, }: { schema: z.ZodTypeAny; path: string; }): boolean
+```
+
 ### isSecretSchema
 ```ts
 function isSecretSchema(schema: z.ZodTypeAny): boolean
@@ -3039,6 +3044,11 @@ function isValuelessOperator(op: RuleOperator): boolean
 ### joinRoutePath
 ```ts
 function joinRoutePath({ mount, path, }: { mount: string; path: string; }): string
+```
+
+### lazyInner
+```ts
+function lazyInner(schema: z.ZodLazy): z.ZodTypeAny
 ```
 
 ### legacyLucideIconNames
@@ -3129,6 +3139,11 @@ const onUnavailableSchema: z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>
 ### operatorsForKind
 ```ts
 function operatorsForKind(kind: AssertableKind): RuleOperator[]
+```
+
+### pairSecretItems
+```ts
+function pairSecretItems({ incoming, stored, }: { incoming: readonly unknown[]; stored: readonly unknown[]; }): Array<number | undefined>
 ```
 
 ### parseApiRouterKey
@@ -3326,6 +3341,11 @@ function readAssertionSet(stored: unknown): AssertionSet
 function readCapability<TValue extends boolean | number | string>({ definition, key, fallback, }: { definition: { capabilities?: RegistryCapabilities; }; key: string; fallback: TValue; }): TValue
 ```
 
+### readConfigMarkers
+```ts
+function readConfigMarkers(schema: z.ZodTypeAny): ConfigMeta | undefined
+```
+
 ### readPreviewPath
 ```ts
 function readPreviewPath({ root, path, }: { root: unknown; path: string; }): unknown
@@ -3358,7 +3378,7 @@ function readsGate({ reads, }: { reads: readonly ProcedureWithMeta[]; }): Gate |
 
 ### redactSchema
 ```ts
-function redactSchema<T extends z.ZodTypeAny>(schema: T): z.ZodTypeAny
+function redactSchema(schema: z.ZodTypeAny): z.ZodTypeAny
 ```
 
 ### registryConfig
@@ -3532,6 +3552,16 @@ const sandboxPolicySchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; on
 function sanitizeSvg({ svg }: { svg: string; }): string | undefined
 ```
 
+### schemaAlternatives
+```ts
+function schemaAlternatives(schema: z.ZodTypeAny): z.ZodTypeAny[]
+```
+
+### schemaHasSecret
+```ts
+function schemaHasSecret(schema: z.ZodTypeAny): boolean
+```
+
 ### schemaToExample
 ```ts
 function schemaToExample({ schema }: { schema: JsonSchema; }): JsonValue
@@ -3547,9 +3577,14 @@ function searchSettings({ index, query, limit, }: { index: readonly SettingsSear
 function secret(meta?: SecretMeta): z.ZodString
 ```
 
-### secretFieldNames
+### secretSchemaPaths
 ```ts
-function secretFieldNames(schema: z.ZodObject): string[]
+function secretSchemaPaths(schema: z.ZodTypeAny): string[][]
+```
+
+### secretsOptionalSchema
+```ts
+function secretsOptionalSchema(schema: z.ZodTypeAny): z.ZodTypeAny
 ```
 
 ### settingsFieldsFromSchema
@@ -3695,6 +3730,11 @@ function toRegistryMetaDto({ definition, id, }: { definition: MetaSource; id?: s
 ### toStoredText
 ```ts
 function toStoredText({ ref, params, }: { ref: MessageRef; params?: Record<string, string | number>; }): StoredText
+```
+
+### topLevelSecretFields
+```ts
+function topLevelSecretFields({ schema, label, }: { schema: z.ZodTypeAny; label: string; }): string[]
 ```
 
 ### transportStageSteps

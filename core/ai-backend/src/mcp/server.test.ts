@@ -274,7 +274,6 @@ function buildHarness({
 
   const auth: AuthService = {
     authenticate: () => Promise.resolve(principal),
-    getCredentials: () => Promise.resolve({ headers: {} }),
     getAnonymousAccessRules: () => Promise.resolve([]),
     check: () => Promise.resolve(false),
   } as unknown as AuthService;

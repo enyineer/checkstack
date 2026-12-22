@@ -152,7 +152,7 @@ onHook({
   listener: async ({ ids }) => {
     for (const id of ids) await removeRowsOf({ id });
   },
-  options: { mode: "work-queue", workerGroup: "my-plugin-resource-deleted" },
+  options: { mode: "work-queue", workerGroup: "my-plugin-resource-deleted", staleAfterSeconds: "never" },
 });
 
 // A domain plugin: filters on the owner's exported type constant.
@@ -162,7 +162,7 @@ onHook({
     if (resourceType !== catalogResourceTypes.environment) return;
     for (const id of ids) await clearEnvironment({ environmentId: id });
   },
-  options: { mode: "work-queue", workerGroup: "my-plugin-environment-deleted" },
+  options: { mode: "work-queue", workerGroup: "my-plugin-environment-deleted", staleAfterSeconds: "never" },
 });
 ```
 

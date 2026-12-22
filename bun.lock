@@ -2618,6 +2618,7 @@
       "version": "0.4.3",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "cron-parser": "^4.9.0",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -5596,10 +5597,12 @@
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/queue-bullmq-common": "workspace:*",
         "bullmq": "^6.7.14",
+        "ioredis": "^5.3.0",
         "zod": "^4.0.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "latest",
       },
@@ -5624,11 +5627,11 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/queue-memory-common": "workspace:*",
-        "cron-parser": "^4.9.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "latest",
       },

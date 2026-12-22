@@ -237,7 +237,7 @@ describe("Queue-Based Health Check Executor", () => {
       const queue =
         mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
       let capturedHandler:
-        | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+        | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
         async ({
@@ -276,6 +276,7 @@ describe("Queue-Based Health Check Executor", () => {
       // Execute a paused health check
       if (capturedHandler) {
         await capturedHandler({
+          dueAt: new Date(),
           data: { configId: "config-1", systemId: "system-1", environmentId: null },
         });
       }
@@ -354,7 +355,7 @@ describe("Queue-Based Health Check Executor", () => {
       const queue =
         mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
       let capturedHandler:
-        | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+        | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
         async ({
@@ -409,10 +410,11 @@ describe("Queue-Based Health Check Executor", () => {
 
     const run = async (
       handler:
-        | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+        | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
         | undefined,
     ) => {
       await handler?.({
+        dueAt: new Date(),
         data: {
           configId: "config-1",
           systemId: "system-1",
@@ -669,7 +671,7 @@ describe("Queue-Based Health Check Executor", () => {
       const queue =
         mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
       let capturedHandler:
-        | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+        | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
         async ({
@@ -710,6 +712,7 @@ describe("Queue-Based Health Check Executor", () => {
         // doesn't model, so tolerate a later throw — the run-context we
         // assert on is captured synchronously at collector-execute time.
         await capturedHandler({
+          dueAt: new Date(),
           data: { configId: "config-1", systemId: "system-1", environmentId: null },
         }).catch(() => {});
       }
@@ -862,7 +865,7 @@ describe("Queue-Based Health Check Executor", () => {
       const queue =
         mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
       let capturedHandler:
-        | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+        | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
         async ({
@@ -899,6 +902,7 @@ describe("Queue-Based Health Check Executor", () => {
 
       if (capturedHandler) {
         await capturedHandler({
+          dueAt: new Date(),
           data: { configId: "config-1", systemId: "system-1", environmentId: null },
         }).catch(() => {});
       }
@@ -1050,7 +1054,7 @@ describe("Queue-Based Health Check Executor", () => {
       const queue =
         mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
       let capturedHandler:
-        | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+        | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
         async ({
@@ -1090,6 +1094,7 @@ describe("Queue-Based Health Check Executor", () => {
         // doesn't fully model; tolerate a later throw - run-contexts are
         // captured synchronously at collector-execute time.
         await capturedHandler({
+          dueAt: new Date(),
           data: {
             configId: "config-1",
             systemId: "system-1",
@@ -1450,7 +1455,7 @@ describe("Queue-Based Health Check Executor", () => {
       const queue =
         mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
       let capturedHandler:
-        | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+        | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
         async ({
@@ -1487,6 +1492,7 @@ describe("Queue-Based Health Check Executor", () => {
 
       if (capturedHandler) {
         await capturedHandler({
+          dueAt: new Date(),
           data: {
             configId: "config-1",
             systemId: "system-1",
@@ -1648,7 +1654,7 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
     const queue =
       mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
     let capturedHandler:
-      | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+      | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
       | undefined;
     (queue.consume as any) = mock(
       async ({
@@ -1687,6 +1693,7 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
       // Downstream aggregation touches DB surfaces the lightweight mock
       // doesn't model; the run insert we assert on happens before that.
       await capturedHandler({
+        dueAt: new Date(),
         data: { configId: "config-1", systemId: "system-1", environmentId: null },
       }).catch(() => {});
     }
@@ -1850,7 +1857,7 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
 
     const queue = mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
     let capturedHandler:
-      | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+      | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
       | undefined;
     (queue.consume as any) = mock(
       async ({
@@ -1885,6 +1892,7 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
 
     if (capturedHandler) {
       await capturedHandler({
+        dueAt: new Date(),
         data: { configId: "config-1", systemId: "system-1", environmentId: null },
       }).catch(() => {});
     }
@@ -2028,7 +2036,7 @@ describe("executeHealthCheckJob - run captures", () => {
     const queue =
       mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
     let capturedHandler:
-      | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+      | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
       | undefined;
     (queue.consume as any) = mock(
       async ({
@@ -2063,6 +2071,7 @@ describe("executeHealthCheckJob - run captures", () => {
       slowCheckRuntime: null,
     });
     await capturedHandler?.({
+      dueAt: new Date(),
       data: { configId: "config-1", systemId: "system-1", environmentId: null },
     }).catch(() => {});
 

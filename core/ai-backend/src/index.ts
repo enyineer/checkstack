@@ -713,6 +713,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "ai-system-deleted-memories",
+            staleAfterSeconds: "never",
           },
         });
         const reconcile = (): void => {

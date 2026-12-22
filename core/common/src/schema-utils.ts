@@ -75,11 +75,19 @@ function applyConfigMeta(
   }
 }
 
+/** Apply a schema's own hints and its children's to one JSON Schema node. */
+function annotate(zodSchema: z.ZodTypeAny, jsonNode: unknown): void {
+  if (typeof jsonNode !== "object" || jsonNode === null) return;
+  const node = jsonNode as Record<string, unknown>;
+  applyConfigMeta(zodSchema, node);
+  addSchemaMetadata(zodSchema, node);
+}
+
 /**
  * Adds x-secret, x-color, x-options-resolver, x-depends-on, x-searchable, and x-hidden
  * metadata to JSON Schema based on registry metadata.
  * This is used internally by toJsonSchema.
- * Recursively processes nested objects and arrays.
+ * Recursively processes every container (objects, arrays, unions, records, ...).
  */
 function addSchemaMetadata(
   zodSchema: z.ZodTypeAny,
@@ -122,10 +130,58 @@ function addSchemaMetadata(
     return;
   }
 
-  // Handle nullable - unwrap and recurse
+  // Handle nullable - the inner schema is the non-null `anyOf` branch
   if (zodSchema instanceof z.ZodNullable) {
     const innerSchema = zodSchema.unwrap() as z.ZodTypeAny;
-    addSchemaMetadata(innerSchema, jsonSchema);
+    const branches = jsonSchema.anyOf as Record<string, unknown>[] | undefined;
+    addSchemaMetadata(innerSchema, branches?.[0] ?? jsonSchema);
+    return;
+  }
+
+  if (zodSchema instanceof z.ZodReadonly || zodSchema instanceof z.ZodCatch) {
+    addSchemaMetadata(zodSchema.def.innerType as z.ZodTypeAny, jsonSchema);
+    return;
+  }
+
+  // A field hint inside a union, record or tuple must reach the form too: a
+  // `secret()` in a union branch would otherwise render as a plain text input.
+  if (zodSchema instanceof z.ZodUnion) {
+    const branches = (jsonSchema.oneOf ?? jsonSchema.anyOf) as
+      | Record<string, unknown>[]
+      | undefined;
+    for (const [index, option] of (
+      zodSchema.options as z.ZodTypeAny[]
+    ).entries()) {
+      annotate(option, branches?.[index]);
+    }
+    return;
+  }
+
+  // Two object sides are merged into ONE JSON Schema object.
+  if (zodSchema instanceof z.ZodIntersection) {
+    const parts = jsonSchema.allOf as Record<string, unknown>[] | undefined;
+    annotate(zodSchema.def.left as z.ZodTypeAny, parts?.[0] ?? jsonSchema);
+    annotate(zodSchema.def.right as z.ZodTypeAny, parts?.[1] ?? jsonSchema);
+    return;
+  }
+
+  if (zodSchema instanceof z.ZodRecord) {
+    annotate(
+      zodSchema.def.valueType as z.ZodTypeAny,
+      jsonSchema.additionalProperties,
+    );
+    return;
+  }
+
+  if (zodSchema instanceof z.ZodTuple) {
+    const items = jsonSchema.prefixItems as
+      | Record<string, unknown>[]
+      | undefined;
+    for (const [index, item] of (
+      zodSchema.def.items as z.ZodTypeAny[]
+    ).entries()) {
+      annotate(item, items?.[index]);
+    }
     return;
   }
 

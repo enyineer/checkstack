@@ -216,7 +216,7 @@ describe("the executor skips a push check", () => {
         })),
       })) as unknown as typeof mockDb.select;
       const queue = queueManager.getQueue<HealthCheckJobPayload>("health-checks");
-      let handler: ((job: { data: HealthCheckJobPayload }) => Promise<void>) | undefined;
+      let handler: ((job: { dueAt?: Date; data: HealthCheckJobPayload }) => Promise<void>) | undefined;
       queue.consume = mock(async ({ consumer }: { consumer: typeof handler }) => {
         handler = consumer;
       }) as unknown as typeof queue.consume;
@@ -236,7 +236,7 @@ describe("the executor skips a push check", () => {
         cache: createStubHealthCheckCache(),
         slowCheckRuntime: null,
       });
-      await handler?.({ data: { configId: "config-1", systemId: "system-1", environmentId: null } });
+      await handler?.({ dueAt: new Date(), data: { configId: "config-1", systemId: "system-1", environmentId: null } });
       return { logger, signals };
     };
 

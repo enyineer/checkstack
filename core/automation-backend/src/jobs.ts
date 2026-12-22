@@ -1,4 +1,8 @@
-import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
+import {
+  OUTWARD_STALE_AFTER_SECONDS,
+  type JobSpec,
+  type WorkerSpec,
+} from "@checkstack/backend-api";
 
 /**
  * The durable queues of the dispatch engine. The engine enqueues onto them (the
@@ -13,6 +17,8 @@ import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
 /** Resumes a run suspended by a `delay` action when its scheduled job pops. */
 export const delayResumeWorker = {
   id: "delay-resume",
+  // A run that is too late to continue is ended, not left waiting.
+  staleAfterSeconds: "never",
   retries: 3,
   names: { queue: "automation-delay", group: "automation-delay-resume" },
 } satisfies WorkerSpec;
@@ -20,6 +26,8 @@ export const delayResumeWorker = {
 /** Fires a `for:` dwell when its scheduled job pops, after re-confirming state. */
 export const dwellFireWorker = {
   id: "dwell-fire",
+  // Fires late only when what it waited on is true now.
+  staleAfterSeconds: "never",
   retries: 3,
   names: { queue: "automation-dwell", group: "automation-dwell-fire" },
 } satisfies WorkerSpec;
@@ -27,6 +35,8 @@ export const dwellFireWorker = {
 /** Applies the timeout policy of a reactive `wait_until` at its deadline. */
 export const waitTimeoutWorker = {
   id: "wait-timeout",
+  // A run that is too late to continue is ended, not left waiting.
+  staleAfterSeconds: "never",
   retries: 3,
   names: {
     queue: "automation-wait-timeout",
@@ -37,22 +47,38 @@ export const waitTimeoutWorker = {
 /** Runs each Stage-2 dispatch job enqueued by Stage-1 routing. */
 export const dispatchRunWorker = {
   id: "dispatch-run",
+  // Decides by when the change happened.
+  staleAfterSeconds: "never",
   retries: 3,
   names: { queue: "automation-dispatch", group: "automation-dispatch-run" },
 } satisfies WorkerSpec;
 
 /**
  * Fires the built-in `time.cron` / `time.interval` / `time.template` triggers.
- * The per-automation recurring schedules are dynamic and created by each
- * trigger's `setup()` on this queue; this worker is the one consumer. The
+ * The per-automation recurring schedules are dynamic (see
+ * `createTimeTriggerScheduler`) and live on this queue; this worker is the one
+ * consumer. The
  * default naming already yields the historic queue `automation-builtin-triggers`
  * and group `automation-builtin-triggers-worker`. No retries: a missed fire is
  * preferable to a duplicate one.
  */
 export const builtinTriggerWorker = {
   id: "builtin-triggers",
+  // A tick from when no instance ran starts nothing.
+  staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
   retries: 0,
 } satisfies WorkerSpec;
+
+/**
+ * Brings the schedules of the time triggers in line with the enabled
+ * automations. A change of an automation does it at once; this is the backstop,
+ * also for an instance of an older release that canceled them while it shut
+ * down.
+ */
+export const timeTriggerSchedulesJob = {
+  id: "time-trigger-schedules",
+  intervalSeconds: 60,
+} satisfies JobSpec;
 
 /**
  * Run retention: once a day ONE pod deletes finished runs older than the

@@ -13,18 +13,18 @@ describe("createVersionedRpcClient", () => {
 
   function capture() {
     const urls: string[] = [];
-    const fetchMock = async (input: RequestInfo | URL): Promise<Response> => {
-      urls.push(input instanceof Request ? input.url : String(input));
+    const send = async (request: Request): Promise<Response> => {
+      urls.push(request.url);
       return Response.json({ json: { ok: true } });
     };
-    return { urls, fetchMock };
+    return { urls, send };
   }
 
   test("a v1 definition calls /api/<plugin>/v1/<proc>", async () => {
-    const { urls, fetchMock } = capture();
+    const { urls, send } = capture();
     const client = createVersionedRpcClient({
       baseUrl: "http://internal:3000",
-      fetch: fetchMock,
+      send,
     });
     const api = createClientDefinition(contract, testPluginMetadata({ pluginId: "vclient" }));
     const typed = client.forPlugin(api) as { ping: () => Promise<unknown> };
@@ -33,10 +33,10 @@ describe("createVersionedRpcClient", () => {
   });
 
   test("a v2 definition calls /api/<plugin>/v2/<proc>", async () => {
-    const { urls, fetchMock } = capture();
+    const { urls, send } = capture();
     const client = createVersionedRpcClient({
       baseUrl: "http://internal:3000",
-      fetch: fetchMock,
+      send,
     });
     const api = createClientDefinition(
       contract,

@@ -48,6 +48,27 @@ async function hold({
 }
 
 describe("flushDueDigests", () => {
+  it("does not send what should have gone out days ago, but does after a short downtime", async () => {
+    const store = createMemoryDigestStore();
+    await hold({ store, releaseAt: new Date(T0.getTime() - 3 * 86_400_000) });
+    await hold({ store, releaseAt: new Date(T0.getTime() - 3 * 3_600_000) });
+    const delivered: number[] = [];
+    const flush = () =>
+      flushDueDigests({
+        store,
+        logger,
+        now: T0,
+        claimToken: crypto.randomUUID(),
+        deliver: async ({ items }) => {
+          delivered.push(items.length);
+          return { outcome: "delivered" };
+        },
+      });
+    await flush();
+    await flush();
+    expect(delivered).toEqual([1]);
+  });
+
   it("delivers ONE digest per (user, channel) and marks the items delivered", async () => {
     const store = createMemoryDigestStore();
     await hold({ store, count: 3 });

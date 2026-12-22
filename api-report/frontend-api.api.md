@@ -182,7 +182,7 @@ function ExtensionComponent<TSlot extends SlotDefinition<unknown, unknown>>({ ex
 
 ### ExtensionConflictError
 ```ts
-class ExtensionConflictError { cause?: unknown; constructor(args: { code: PluginErrorCode; message: string; }); message: string; name: string; readonly __@BRAND@65178: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP111" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "C ...[len=1637 sha1=fb17511b9044]
+class ExtensionConflictError { cause?: unknown; constructor(args: { code: PluginErrorCode; message: string; }); message: string; name: string; readonly __@BRAND@65292: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "C ...[len=1626 sha1=e7908275f0b9]
 ```
 
 ### ExtensionReads
@@ -737,7 +737,7 @@ interface RouteConflict { kind: "duplicate-path" | "legacy-shadows-canonical" | 
 
 ### RouteConflictError
 ```ts
-class RouteConflictError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly __@BRAND@65178: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP111" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" ...[len=1609 sha1=91e8dbc3a225]
+class RouteConflictError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly __@BRAND@65292: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" ...[len=1598 sha1=20c2e52ef662]
 ```
 
 ### RouteScope

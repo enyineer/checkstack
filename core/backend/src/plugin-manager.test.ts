@@ -10,11 +10,13 @@ import {
 } from "@checkstack/backend-api";
 import {
   createMockLogger,
+  createMockEventBus,
   createMockQueueManager,
   createMockDb,
 } from "@checkstack/test-utils-backend";
 import { sortPlugins } from "./plugin-manager/dependency-sorter";
 import { apiDocsCapabilities } from "@checkstack/api-docs-common";
+import { hostServices } from "@checkstack/backend-api/host";
 import { pluginmanagerCapabilities } from "@checkstack/pluginmanager-common";
 
 // Note: ./db and ./logger are mocked via test-preload.ts (bunfig.toml preload)
@@ -531,6 +533,93 @@ describe("PluginManager", () => {
       );
 
       expect(initOrder).toEqual(["plugin-a", "plugin-b", "plugin-c"]);
+    });
+
+    it("awaits onPluginsInitialized after the last init, before any afterPluginsReady", async () => {
+      // The cache backend serves from here on: plugins write and invalidate in
+      // `afterPluginsReady`, and both used to be dropped.
+      const order: string[] = [];
+      const makePlugin = (pluginId: string) =>
+        createBackendPlugin({
+          metadata: testPluginMetadata({ pluginId }),
+          register(env) {
+            env.registerInit({
+              deps: {},
+              init: async () => void order.push(`init ${pluginId}`),
+              afterPluginsReady: async () => void order.push(`ready ${pluginId}`),
+            });
+          },
+        });
+      const eventBus = createMockEventBus();
+      // The queue backend is down: announcing a plugin fails, the boot does not.
+      eventBus.emit = async () => {
+        throw new Error("queue is down");
+      };
+      pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() });
+      pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+      pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never });
+      pluginManager.registerService({ ref: hostServices.eventBus, impl: eventBus as never });
+
+      await pluginManager.loadPlugins(
+        { route: mock(), all: mock(), newResponse: mock() } as never,
+        [makePlugin("plugin-a"), makePlugin("plugin-b")],
+        {
+          skipDiscovery: true,
+          onPluginsInitialized: async () => {
+            await Promise.resolve();
+            order.push("platform");
+          },
+        },
+      );
+
+      expect(order).toEqual([
+        "init plugin-a",
+        "init plugin-b",
+        "platform",
+        "ready plugin-a",
+        "ready plugin-b",
+      ]);
+    });
+
+    it("boots when a plugin awaits the handle of a point nobody offers", async () => {
+      interface Things {
+        add(item: string): void;
+      }
+      const received: string[] = [];
+      const point = (id: string) => createExtensionPoint<Things>({ id });
+      const contributor = createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId: "aa-contributor" }),
+        register(env) {
+          env.registerInit({
+            deps: {},
+            init: async () => {
+              (await env.getExtensionPoint(point("zz-absent.things"))).add("lost");
+              (await env.getExtensionPoint(point("zz-owner.things"))).add("kept");
+            },
+          });
+        },
+      });
+      const owner = createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId: "zz-owner" }),
+        register(env) {
+          env.registerExtensionPoint({
+            ref: point("zz-owner.things"),
+            create: () => ({ add: (item) => void received.push(item) }),
+          });
+        },
+      });
+      pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() });
+      pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+      pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never });
+      const booted = pluginManager
+        .loadPlugins(
+          { route: mock(), all: mock(), newResponse: mock() } as never,
+          [contributor, owner],
+          { skipDiscovery: true },
+        )
+        .then(() => "booted");
+      expect(await Promise.race([booted, Bun.sleep(5000).then(() => "hangs")])).toBe("booted");
+      expect(received).toEqual(["kept"]);
     });
 
     describe("one init phase", () => {

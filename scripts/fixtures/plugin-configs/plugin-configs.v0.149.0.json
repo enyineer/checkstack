@@ -1,0 +1,52 @@
+[
+  {
+    "pluginId": "auth",
+    "configId": "ldap",
+    "data": {
+      "version": 4,
+      "pluginId": "auth",
+      "data": {
+        "url": "ldaps://ldap.example.com:636",
+        "bindDN": "cn=admin,dc=example,dc=com",
+        "bindPassword": "t/jsxmQWw8JRVEsE:RJtHZ1QE2sdvcDnXDM9e8w==:cL5ofqeXSBRLPI6OytOF409bTX/+",
+        "baseDN": "ou=users,dc=example,dc=com",
+        "searchFilter": "(uid={0})",
+        "usernameAttribute": "uid",
+        "attributeMapping": {
+          "email": "mail",
+          "name": "displayName"
+        },
+        "groupMapping": {
+          "enabled": false,
+          "memberOfAttribute": "memberOf",
+          "mappings": []
+        },
+        "tlsOptions": {
+          "rejectUnauthorized": true,
+          "ca": "-----BEGIN CERTIFICATE-----\nfixture-ca\n-----END CERTIFICATE-----"
+        },
+        "timeout": 5000,
+        "autoCreateUsers": true,
+        "autoUpdateUsers": true,
+        "linkExistingAccountsByEmail": false
+      }
+    }
+  },
+  {
+    "pluginId": "secrets",
+    "configId": "backend-config",
+    "data": {
+      "version": 1,
+      "pluginId": "secrets",
+      "data": {
+        "activeBackend": "local",
+        "vault": {
+          "address": "https://vault.example.com",
+          "mount": "secret",
+          "authMethod": "token",
+          "credential": "fixture-vault-token"
+        }
+      }
+    }
+  }
+]

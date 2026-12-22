@@ -55,6 +55,7 @@ export interface FormBodyProps {
   onFieldBlur?: (key: string) => void;
   /** Shown inline messages by field path. */
   errors?: Readonly<Record<string, string>>;
+  /** The stored secrets by their CURRENT path (`useStoredSecretPaths`). */
   keepExistingSecretFields?: readonly string[];
   /** Prefix of field DOM ids (`${idPrefix}-${key}`). */
   idPrefix?: string;
@@ -96,13 +97,12 @@ export const FormBody: React.FC<FormBodyProps> = ({
     values: value,
   });
 
+  // EDIT mode: a secret whose value is stored server-side reads back blank. Its
+  // input says so, wherever in the form it sits.
+  const storedSecretPaths = new Set(keepExistingSecretFields);
+
   const renderField = ({ key, propSchema }: LaidOutField) => {
     const isRequired = isFieldRequired({ key, required: schema.required, propSchema });
-    // EDIT mode: a secret field whose value is stored server-side reads back
-    // blank. Flag it so the input shows a "keep existing" hint, and - when
-    // the secret is OPTIONAL - a Clear affordance to remove it.
-    const storedSecret =
-      propSchema["x-secret"] === true && (keepExistingSecretFields?.includes(key) ?? false);
     const id = fieldDomId({ idPrefix, key });
     const fieldError = errorForField({ key, errors });
     const errorId = fieldError ? `${id}-error` : undefined;
@@ -121,8 +121,8 @@ export const FormBody: React.FC<FormBodyProps> = ({
       isRequired,
       formValues: value,
       siblingSecretEnv: rootSecretEnv,
-      storedSecret,
-      clearableSecret: storedSecret && !isRequired,
+      path: key,
+      storedSecretPaths,
       onChange: (val) => onFieldChange({ key, value: val }),
       ...(onFieldsChange ? { onFormChange: onFieldsChange } : {}),
       ...(onReportIssues

@@ -135,6 +135,31 @@ export const pluginConfigs = pgTable(
   }),
 );
 
+// --- Renamed plugins whose old and new data both exist ---
+/**
+ * A plugin renamed through `previousPluginIds` keeps its data automatically.
+ * One case cannot be decided by the platform: BOTH the old id and the new one
+ * hold data (the plugin ran under its new id before it could adopt the old
+ * data). Both stay untouched, the plugin runs on its current data, and an admin
+ * picks one in the app. A row with `choice` null waits for that decision.
+ */
+export const pluginDataConflicts = pgTable(
+  "plugin_data_conflicts",
+  {
+    pluginId: text("plugin_id").notNull(),
+    previousPluginId: text("previous_plugin_id").notNull(),
+    detectedAt: timestamp("detected_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** `current` or `previous`; null while nobody decided. */
+    choice: text("choice"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.pluginId, table.previousPluginId] }),
+  }),
+);
+
 // --- Plugin Artifact Store ---
 // Tarball bytes for runtime-installed plugins. Shared across all instances
 // so a freshly spun replica can recover plugins without re-fetching from
@@ -309,4 +334,22 @@ export const hookOutbox = pgTable(
       .on(t.id)
       .where(sql`dispatched_at IS NULL`),
   }),
+);
+
+/**
+ * Jobs and events the platform did not run because they had waited too long
+ * (`staleAfterSeconds`), counted per consumer for the queue page. Shared by all
+ * pods; an entry is shown for a week.
+ */
+export const queueSkippedJobs = pgTable(
+  "queue_skipped_jobs",
+  {
+    queue: text("queue").notNull(),
+    consumerGroup: text("consumer_group").notNull(),
+    count: integer("count").notNull(),
+    /** When the oldest skipped job was due. */
+    oldestDueAt: timestamp("oldest_due_at", { withTimezone: true }).notNull(),
+    lastSkippedAt: timestamp("last_skipped_at", { withTimezone: true }).notNull(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.queue, t.consumerGroup] }) }),
 );

@@ -49,7 +49,7 @@ ENCRYPTION_MASTER_KEY=<your-generated-key-here>
 
 ### What gets encrypted?
 
-Any configuration field marked with `configString({ "x-secret": true })` in the Zod schema will be automatically encrypted, including:
+Every credential you enter in a settings form is encrypted before it is stored, including:
 - OAuth client secrets (GitHub, Google, etc.)
 - API keys and tokens
 - Database passwords in connection strings

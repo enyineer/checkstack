@@ -76,6 +76,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         "The active queue backend is not installed.")
       : undefined;
   const isSaving = updateConfigMutation.isPending;
+  const handoverWarnings = updateConfigMutation.data?.warnings ?? [];
 
   return (
     <div className="space-y-6">
@@ -101,6 +102,23 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             </Alert>
           )}
 
+          {handoverWarnings.length > 0 && (
+            <Alert variant="warning">
+              <AlertTriangle className="h-5 w-5" />
+              <div>
+                <AlertTitle>The new queue is active, with a problem</AlertTitle>
+                <AlertDescription>
+                  Not everything could be moved from the previous one:
+                  <ul className="mt-1 list-disc pl-4">
+                    {handoverWarnings.map((text) => (
+                      <li key={text}>{text}</li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+              </div>
+            </Alert>
+          )}
+
           {warning && (
             <Alert variant="warning">
               <AlertTriangle className="h-5 w-5" />
@@ -120,6 +138,11 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             }
             config={config}
             onConfigChange={(next) => editor.patch({ config: next })}
+            storedSecretFields={
+              selectedPluginId === editor.data?.pluginId
+                ? editor.data?.storedSecretFields
+                : undefined
+            }
             disabled={!canUpdate}
           />
 

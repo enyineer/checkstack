@@ -75,7 +75,6 @@ mock.module(coreServicesPath, () => ({
     // Register mock auth factory
     registry.registerFactory(coreServices.auth, () => ({
       authenticate: async () => {},
-      getCredentials: async () => ({ headers: {} }),
       getAnonymousAccessRules: async () => [],
       check: async () => ({ hasAccess: true }),
       listAccessibleObjectIds: async ({
@@ -93,7 +92,6 @@ mock.module(coreServicesPath, () => ({
 
     // Register mock fetch factory
     registry.registerFactory(coreServices.fetch, () => ({
-      fetch: async () => new Response(),
       forPlugin: () => ({
         fetch: async () => new Response(),
         get: async () => new Response(),

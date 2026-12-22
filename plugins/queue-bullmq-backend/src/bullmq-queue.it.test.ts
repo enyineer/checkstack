@@ -1,327 +1,350 @@
 /**
- * Integration test (real Redis / BullMQ) for the recurring-job interface of the
- * `BullMQQueue` adapter.
- *
- * The scheduling reconciler (and any other caller) drives recurring jobs purely
- * through this contract: `scheduleRecurring` (create-or-UPDATE by jobId),
- * `listRecurringJobs`, `getRecurringJobDetails`, `cancelRecurring`. The unit
- * tests mock the `bullmq` module, so they can only assert we CALL
- * `upsertJobScheduler`; they cannot prove BullMQ actually REPLACES a
- * scheduler's template (data + interval) when the same jobId is re-scheduled.
- * That upsert-data subtlety has bitten us before - a re-schedule that silently
- * kept the stale payload - so this pins it against a real Redis:
- *
- *  - re-scheduling the SAME jobId updates data AND interval in place, with NO
- *    duplicate scheduler, and
- *  - a job the scheduler actually PRODUCES carries the updated data, not the
- *    original.
- *
- * Gated behind `CHECKSTACK_IT`, so the default `bun test` never runs it. The
- * `integration` CI job sets the flag and provides a real Redis service; the URL
- * comes from `CHECKSTACK_IT_REDIS_URL` (defaulting to the `docker-compose-dev`
- * Redis port). Each run uses a unique queue name + key prefix and obliterates
- * the queue afterwards.
+ * What only the BullMQ backend has to prove, on top of the shared contract
+ * (`contract.it.test.ts`): dead pods, a Redis that goes away, interrupted
+ * routing, instance namespaces and bounded memory. Real Redis, `CHECKSTACK_IT=1`.
  */
-import { afterAll, beforeEach, afterEach, describe, expect, it } from "bun:test";
-import { Queue, Worker } from "bullmq";
-import { BullMQQueue } from "./bullmq-queue";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import type { Queue, QueueJob } from "@checkstack/queue-api";
+import { createMockLogger, waitFor } from "@checkstack/test-utils-backend";
+import net from "node:net";
+import path from "node:path";
+import { BullMQPlugin } from "./plugin";
+import {
+  deleteRedisKeys,
+  itRedis,
+  redisKeys,
+  withRedis,
+} from "./redis-test-support";
+import type { BullMQTimings } from "./timings";
 
-interface Payload {
-  configId: string;
-  systemId: string;
-  environmentId: string | null;
-  marker: string;
-}
+/** Short enough to watch a lease or a lock run out. */
+const FAST: Partial<BullMQTimings> = {
+  heartbeatMs: 200,
+  instanceLeaseMs: 1000,
+  stalledIntervalMs: 300,
+  lockDurationMs: 1000,
+  backlogSettleMs: 100,
+};
 
-function redisParts(): { host: string; port: number; password?: string } {
-  const url = new URL(
-    process.env.CHECKSTACK_IT_REDIS_URL ?? "redis://localhost:6379",
-  );
-  return {
-    host: url.hostname,
-    port: Number(url.port || 6379),
-    password: url.password || undefined,
-  };
-}
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const PREFIX = `it:${crypto.randomUUID().replace(/-/g, "")}`;
-
-/** Poll `fn` until it returns a truthy value or `timeoutMs` elapses. */
-async function waitFor<T>(
-  fn: () => Promise<T | undefined> | T | undefined,
-  { timeoutMs = 5000, stepMs = 50 }: { timeoutMs?: number; stepMs?: number } = {},
-): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = await fn();
-    if (value) return value;
-    if (Date.now() >= deadline) {
-      throw new Error(`waitFor timed out after ${timeoutMs}ms`);
+/** A TCP proxy in front of Redis that a test can cut and restore. */
+async function startProxy() {
+  const target = itRedis();
+  const sockets = new Set<net.Socket>();
+  const connect = (client: net.Socket) => {
+    const upstream = net.connect(target.port, target.host);
+    for (const socket of [client, upstream]) {
+      sockets.add(socket);
+      socket.on("error", () => {});
+      socket.on("close", () => {
+        sockets.delete(socket);
+        client.destroy();
+        upstream.destroy();
+      });
     }
-    await new Promise((r) => setTimeout(r, stepMs));
-  }
+    client.pipe(upstream);
+    upstream.pipe(client);
+  };
+  let server: net.Server | undefined;
+  let port = 0;
+  const up = async () => {
+    if (server) return;
+    const next = net.createServer(connect);
+    await new Promise<void>((resolve) => next.listen(port, "127.0.0.1", resolve));
+    const address = next.address();
+    if (address && typeof address === "object") port = address.port;
+    server = next;
+  };
+  const down = async () => {
+    const closing = server;
+    server = undefined;
+    for (const socket of sockets) socket.destroy();
+    await new Promise<void>((resolve) =>
+      closing ? closing.close(() => resolve()) : resolve(),
+    );
+  };
+  await up();
+  return { host: "127.0.0.1", port, up, down };
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
-  "BullMQQueue recurring interface (real Redis)",
-  () => {
-    // A fresh queue name per test keeps schedulers isolated; the shared PREFIX
-    // is obliterated once at the end.
-    let queueName: string;
-    let queue: BullMQQueue<Payload>;
-    const workers: Worker[] = [];
+describe.skipIf(!process.env.CHECKSTACK_IT)("BullMQQueue (real Redis)", () => {
+  let keyPrefix: string;
+  let queues: Queue<string>[];
 
-    beforeEach(() => {
-      queueName = `it_recurring_${crypto.randomUUID().replace(/-/g, "")}`;
-      queue = new BullMQQueue<Payload>(queueName, {
-        ...redisParts(),
-        db: 0,
-        keyPrefix: PREFIX,
-        concurrency: 5,
-      });
+  beforeEach(() => {
+    keyPrefix = `it-bull-${crypto.randomUUID()}:`;
+    queues = [];
+  });
+  afterEach(async () => {
+    await Promise.all(queues.map((queue) => queue.stop()));
+    await deleteRedisKeys({ start: keyPrefix });
+  });
+
+  function open({
+    name = "work",
+    namespace = "",
+    timings = FAST,
+    redis = itRedis(),
+  }: {
+    name?: string;
+    namespace?: string;
+    timings?: Partial<BullMQTimings>;
+    redis?: { host: string; port: number; password?: string };
+  } = {}) {
+    const queue = new BullMQPlugin({ namespace, timings }).createQueue<string>({
+      name,
+      config: { ...redis, db: 0, keyPrefix, concurrency: 5 },
+      logger: createMockLogger(),
     });
+    queues.push(queue);
+    return queue;
+  }
 
-    afterEach(async () => {
-      for (const w of workers.splice(0)) await w.close();
-      await queue.stop();
+  async function collect({
+    queue,
+    group,
+    lifetime = "shared",
+  }: {
+    queue: Queue<string>;
+    group: string;
+    lifetime?: "shared" | "instance";
+  }) {
+    const jobs: QueueJob<string>[] = [];
+    await queue.consume({
+      consumer: async (job) => {
+        jobs.push(job);
+      },
+      options: { consumerGroup: group, groupLifetime: lifetime },
     });
+    return { data: () => jobs.map((job) => job.data) };
+  }
 
-    afterAll(async () => {
-      // One handle over the shared prefix to wipe every test's keyspace.
-      const sweeper = new Queue(`it_recurring_sweep`, {
-        connection: redisParts(),
-        prefix: PREFIX,
-      });
-      await sweeper.obliterate({ force: true }).catch(() => {});
-      await sweeper.close();
+  const groupKeys = (group: string) =>
+    redisKeys({ start: `${keyPrefix}:work:group:${group}:` });
+
+  /**
+   * Start a pod in its own process and kill it without any warning, while it
+   * runs a job and its broadcast group holds a copy.
+   */
+  async function runPodAndKillIt() {
+    const redis = itRedis();
+    const pod = Bun.spawn({
+      cmd: ["bun", path.join(import.meta.dir, "pod-process.ts")],
+      env: {
+        ...process.env,
+        POD_CONFIG: JSON.stringify({
+          config: { ...redis, db: 0, keyPrefix, concurrency: 5 },
+          timings: FAST,
+        }),
+      },
+      stdout: "pipe",
+      stderr: "inherit",
     });
+    const reader = pod.stdout.getReader();
+    const { value } = await reader.read();
+    expect(new TextDecoder().decode(value)).toContain("running");
+    await waitFor({ check: async () => (await groupKeys("dead-pod")).length > 0 });
+    pod.kill("SIGKILL");
+    await pod.exited;
+  }
 
-    it("schedules, lists, reads back, and cancels a recurring job", async () => {
-      const jobId = "healthcheck:c1:s1:prod";
-      const payload: Payload = {
-        configId: "c1",
-        systemId: "s1",
-        environmentId: "prod",
-        marker: "v1",
-      };
-
-      await queue.scheduleRecurring({ data: payload, options: { jobId, intervalSeconds: 30 } });
-
-      expect(await queue.listRecurringJobs()).toEqual([jobId]);
-
-      const details = await queue.getRecurringJobDetails({ jobId });
-      expect(details?.jobId).toBe(jobId);
-      expect(details?.intervalSeconds).toBe(30);
-      expect(details?.data).toEqual(payload);
-
-      await queue.cancelRecurring({ jobId });
-
-      expect(await queue.listRecurringJobs()).toEqual([]);
-      expect(await queue.getRecurringJobDetails({ jobId })).toBeUndefined();
+  it("a killed pod loses its broadcast group, but none of its work", async () => {
+    const producer = open();
+    const survivor = await collect({ queue: producer, group: "other" });
+    // The process consumes "work" (and hangs in the job) and an instance group.
+    const killed = runPodAndKillIt();
+    await waitFor({
+      check: async () => (await producer.getStats()).consumerGroups === 3,
     });
+    await producer.enqueue({ data: "was running" });
+    await killed;
+    await producer.enqueue({ data: "while dead" });
+    await waitFor({ check: () => survivor.data().length === 2 });
 
-    it("re-scheduling the same jobId UPSERTS data + interval in place (no duplicate)", async () => {
-      const jobId = "healthcheck:c1:s1:prod";
-      const first: Payload = {
-        configId: "c1",
-        systemId: "s1",
-        environmentId: "prod",
-        marker: "before",
-      };
-      const second: Payload = { ...first, marker: "after" };
+    const heir = await collect({ queue: open(), group: "work" });
+    await waitFor({ check: () => heir.data().length === 2 });
+    expect(heir.data().toSorted()).toEqual(["was running", "while dead"]);
 
-      await queue.scheduleRecurring({ data: first, options: { jobId, intervalSeconds: 30 } });
-      // Same jobId, different data AND different interval.
-      await queue.scheduleRecurring({ data: second, options: { jobId, intervalSeconds: 60 } });
-
-      // Still exactly ONE scheduler - upsert, not append.
-      expect(await queue.listRecurringJobs()).toEqual([jobId]);
-
-      // The template reflects the SECOND schedule, not the stale first one.
-      const details = await queue.getRecurringJobDetails({ jobId });
-      expect(details?.intervalSeconds).toBe(60);
-      expect(details?.data).toEqual(second);
-      expect(details?.data.marker).toBe("after");
+    await waitFor({
+      check: async () => (await producer.getStats()).consumerGroups === 2,
     });
+    await waitFor({ check: async () => (await groupKeys("dead-pod")).length === 0 });
+  }, 30_000);
 
-    it("a job the scheduler PRODUCES carries the upserted data, not the original", async () => {
-      const jobId = "healthcheck:c1:s1:prod";
-      const first: Payload = {
-        configId: "c1",
-        systemId: "s1",
-        environmentId: "prod",
-        marker: "original",
-      };
-      const updated: Payload = { ...first, marker: "upserted" };
+  it("a shared group without consumers is forgotten after its lease", async () => {
+    const timings = { ...FAST, sharedLeaseMs: 1000, settledAfterMs: 0 };
+    const old = open({ timings });
+    await collect({ queue: old, group: "renamed" });
+    await old.stop();
+    const queue = open({ timings });
+    const { data } = await collect({ queue, group: "work" });
+    await queue.enqueue({ data: "x" });
+    await waitFor({ check: () => data().length === 1 });
+    await waitFor({ check: async () => (await groupKeys("renamed")).length === 0 });
+    expect((await queue.getStats()).consumerGroups).toBe(1);
+  }, 30_000);
 
-      // Record every payload the scheduler actually delivers.
-      const delivered: string[] = [];
-      const worker = new Worker<Payload>(
-        queueName,
-        async (job) => {
-          delivered.push(job.data.marker);
+  it("an interrupted hand-over is finished without a second delivery", async () => {
+    const queue = open();
+    const a = await collect({ queue, group: "a" });
+    const b = await collect({ queue, group: "b" });
+    // Group b's queue refuses writes: a gets its copy, b does not.
+    const blocked = `${keyPrefix}:work:group:b:id`;
+    await withRedis((redis) => redis.set(blocked, "not a counter"));
+    await queue.enqueue({ data: "x" });
+    await waitFor({ check: () => a.data().length === 1 });
+    await sleep(1500);
+    expect(b.data()).toEqual([]);
+    expect((await queue.getStats()).failed).toBe(0);
+    await withRedis((redis) => redis.del(blocked));
+    await waitFor({ check: () => b.data().length === 1 });
+    await sleep(500);
+    expect([a.data(), b.data()]).toEqual([["x"], ["x"]]);
+  }, 30_000);
+
+  it("survives a Redis outage without a restart", async () => {
+    const proxy = await startProxy();
+    try {
+      const queue = open({ redis: proxy });
+      const { data } = await collect({ queue, group: "work" });
+      await queue.enqueue({ data: "before" });
+      await waitFor({ check: () => data().length === 1 });
+
+      await proxy.down();
+      const start = Date.now();
+      await expect(queue.enqueue({ data: "during" })).rejects.toThrow();
+      expect(Date.now() - start).toBeLessThan(10_000);
+      // Once it has been down for long enough, nobody waits any more.
+      await sleep(5500);
+      const again = Date.now();
+      await expect(queue.enqueue({ data: "during" })).rejects.toThrow();
+      // Far below the five seconds the first caller waited.
+      expect(Date.now() - again).toBeLessThan(2500);
+
+      await proxy.up();
+      await waitFor({
+        check: async () => {
+          await queue.enqueue({ data: "after" });
+          return true;
         },
-        { connection: redisParts(), prefix: PREFIX },
-      );
-      workers.push(worker);
-      await worker.waitUntilReady();
-
-      // Short interval so jobs are produced within the test window.
-      await queue.scheduleRecurring({ data: first, options: { jobId, intervalSeconds: 1 } });
-      await waitFor(() => delivered.includes("original") || undefined);
-
-      // Upsert the data; subsequent produced jobs must carry the new payload.
-      await queue.scheduleRecurring({ data: updated, options: { jobId, intervalSeconds: 1 } });
-      await waitFor(() => delivered.includes("upserted") || undefined, {
-        timeoutMs: 8000,
       });
+      await waitFor({ check: () => data().includes("after"), timeoutMs: 30_000 });
+      expect(data()).not.toContain("during");
+    } finally {
+      await proxy.up();
+      await queues.pop()?.stop();
+      await proxy.down();
+    }
+  }, 90_000);
 
-      // After the upsert we must NOT keep seeing the stale payload.
-      const upsertedAt = delivered.indexOf("upserted");
-      expect(upsertedAt).toBeGreaterThanOrEqual(0);
-      expect(delivered.slice(upsertedAt)).not.toContain("original");
+  it("stops while Redis is unreachable", async () => {
+    const proxy = await startProxy();
+    const queue = open({ redis: proxy });
+    queues.pop();
+    const { data } = await collect({ queue, group: "work" });
+    await collect({ queue, group: "watch", lifetime: "instance" });
+    await queue.enqueue({ data: "x" });
+    await waitFor({ check: () => data().length === 1 });
+    await proxy.down();
+    const start = Date.now();
+    await queue.stop();
+    expect(Date.now() - start).toBeLessThan(25_000);
+  }, 60_000);
+
+  it("a consumer registered while Redis is down starts when it is back", async () => {
+    const proxy = await startProxy();
+    await proxy.down();
+    try {
+      const queue = open({ redis: proxy });
+      const { data } = await collect({ queue, group: "work" });
+      await proxy.up();
+      await waitFor({
+        check: async () => (await queue.getStats()).consumerGroups === 1,
+        timeoutMs: 20_000,
+      });
+      await queue.enqueue({ data: "x" });
+      await waitFor({ check: () => data().length === 1 });
+    } finally {
+      await queues.pop()?.stop();
+      await proxy.down();
+    }
+  }, 60_000);
+
+  it("reports an unreachable Redis as a failed connection test", async () => {
+    const outcome = await open({
+      redis: { host: "127.0.0.1", port: 1 },
+    }).testConnection();
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain("127.0.0.1:1");
+    expect(outcome.details).toContain("ECONNREFUSED");
+  }, 20_000);
+
+  it("instances with different namespaces share nothing", async () => {
+    const main = open();
+    const preview = open({ namespace: "preview" });
+    const a = await collect({ queue: main, group: "g" });
+    const b = await collect({ queue: preview, group: "g" });
+    await main.enqueue({ data: "main" });
+    await preview.enqueue({ data: "preview" });
+    await waitFor({ check: () => a.data().length > 0 && b.data().length > 0 });
+    await sleep(300);
+    expect([a.data(), b.data()]).toEqual([["main"], ["preview"]]);
+  }, 20_000);
+
+  it("keeps nothing of a finished job in the inbox, and caps the history", async () => {
+    const queue = open();
+    const { data } = await collect({ queue, group: "g" });
+    await Promise.all(
+      Array.from({ length: 1200 }, (_, index) =>
+        queue.enqueue({ data: String(index), options: { jobId: `job:${index}` } }),
+      ),
+    );
+    await waitFor({ check: () => data().length === 1200, timeoutMs: 30_000 });
+    await waitFor({
+      check: async () => {
+        const stats = await queue.getStats();
+        return stats.pending === 0 && stats.processing === 0;
+      },
     });
+    const keys = await redisKeys({ start: keyPrefix });
+    const inbox = keys.filter((key) => !key.includes(":group:"));
+    expect(inbox.length).toBeLessThan(12);
+    expect(keys.filter((key) => key.includes(":de:"))).toEqual([]);
+    const history = keys.filter((key) => key.includes(":group:g:d-"));
+    expect(history.length).toBeLessThanOrEqual(1000);
+  }, 60_000);
 
-    it("lists and cancels the correct job among several schedulers", async () => {
-      const ids = [
-        "healthcheck:c1:s1:prod",
-        "healthcheck:c1:s1:staging",
-        "healthcheck:c2:s2:prod",
-      ];
-      for (const jobId of ids) {
-        await queue.scheduleRecurring(
-          { data: {
-            configId: jobId.split(":")[1]!,
-            systemId: jobId.split(":")[2]!,
-            environmentId: jobId.split(":")[3]!,
-            marker: "v1",
-          }, options: { jobId, intervalSeconds: 30 } },
-        );
-      }
+  describe("housekeeping", () => {
+    const timings: Partial<BullMQTimings> = {
+      ...FAST,
+      housekeepingDelayMs: 100,
+      housekeepingIntervalMs: 200,
+      settledAfterMs: 300,
+      unusedQueueMs: 1500,
+    };
 
-      const listedBefore = await queue.listRecurringJobs();
-      expect(listedBefore.toSorted()).toEqual(ids.toSorted());
+    it("deletes a queue nobody opens any more, and only that", async () => {
+      const gone = open({ name: "gone", timings });
+      await collect({ queue: gone, group: "g" });
+      await gone.scheduleRecurring({
+        data: "x",
+        options: { jobId: "s", intervalSeconds: 3600, startDelay: 3600 },
+      });
+      const preview = open({ name: "gone", namespace: "preview", timings: FAST });
+      await preview.enqueue({ data: "x" });
+      await gone.stop();
 
-      await queue.cancelRecurring({ jobId: ids[1]! });
-
-      const listedAfter = await queue.listRecurringJobs();
-      expect(listedAfter.toSorted()).toEqual([ids[0]!, ids[2]!].toSorted());
-      expect(await queue.getRecurringJobDetails({ jobId: ids[1]! })).toBeUndefined();
-    });
-
-    // ─── Edge cases / subtle behaviours ──────────────────────────────────────
-
-    it("cancelRecurring on an unknown jobId is a no-op (idempotent orphan cancel)", async () => {
-      // Two pods can both decide a job is orphaned and both call cancel; the
-      // second cancel of an already-removed scheduler must NOT throw. The
-      // reconciler relies on this - orphan cleanup is not serialized per-job.
-      await queue.scheduleRecurring(
-        { data: {
-          configId: "c1",
-          systemId: "s1",
-          environmentId: "prod",
-          marker: "v1",
-        }, options: { jobId: "healthcheck:c1:s1:prod", intervalSeconds: 30 } },
-      );
-
-      // Never-existed jobId.
-      await queue.cancelRecurring({ jobId: "healthcheck:does:not:exist" });
-      // Cancel twice - the second is a no-op.
-      await queue.cancelRecurring({ jobId: "healthcheck:c1:s1:prod" });
-      await queue.cancelRecurring({ jobId: "healthcheck:c1:s1:prod" });
-
-      expect(await queue.listRecurringJobs()).toEqual([]);
-    });
-
-    it("round-trips a null environmentId and priority through the scheduler template", async () => {
-      // Env-less slices schedule with `environmentId: null`; the payload is
-      // JSON-serialised into the scheduler template, and `null` must survive
-      // (not become undefined / dropped) or the executor loses env context.
-      const jobId = "healthcheck:c1:s1";
-      const payload: Payload = {
-        configId: "c1",
-        systemId: "s1",
-        environmentId: null,
-        marker: "envless",
-      };
-
-      await queue.scheduleRecurring({ data: payload, options: {
-        jobId,
-        intervalSeconds: 30,
-        priority: 7,
-      } });
-
-      const details = await queue.getRecurringJobDetails({ jobId });
-      expect(details?.data).toEqual(payload);
-      expect(details?.data.environmentId).toBeNull();
-      expect(details?.priority).toBe(7);
-
-      // Upsert a new priority; it must be reflected, not stuck at the old value.
-      await queue.scheduleRecurring({ data: payload, options: {
-        jobId,
-        intervalSeconds: 30,
-        priority: 3,
-      } });
-      expect((await queue.getRecurringJobDetails({ jobId }))?.priority).toBe(3);
-    });
-
-    it("supports a cron schedule and reports cronPattern, not intervalSeconds", async () => {
-      const jobId = "healthcheck:c1:s1:prod";
-      await queue.scheduleRecurring(
-        { data: {
-          configId: "c1",
-          systemId: "s1",
-          environmentId: "prod",
-          marker: "cron",
-        }, options: { jobId, cronPattern: "*/5 * * * *" } },
-      );
-
-      const details = await queue.getRecurringJobDetails({ jobId });
-      expect(details?.cronPattern).toBe("*/5 * * * *");
-      expect(details?.intervalSeconds).toBeUndefined();
-      expect(await queue.listRecurringJobs()).toEqual([jobId]);
-    });
-
-    it("switches a job from interval to cron on the same jobId (upsert replaces schedule type)", async () => {
-      const jobId = "healthcheck:c1:s1:prod";
-      const payload: Payload = {
-        configId: "c1",
-        systemId: "s1",
-        environmentId: "prod",
-        marker: "v1",
-      };
-
-      await queue.scheduleRecurring({ data: payload, options: { jobId, intervalSeconds: 30 } });
-      let details = await queue.getRecurringJobDetails({ jobId });
-      expect(details?.intervalSeconds).toBe(30);
-      expect(details?.cronPattern).toBeUndefined();
-
-      // Same jobId, now a cron schedule - the interval schedule must be gone.
-      await queue.scheduleRecurring({ data: payload, options: { jobId, cronPattern: "0 * * * *" } });
-
-      expect(await queue.listRecurringJobs()).toEqual([jobId]);
-      details = await queue.getRecurringJobDetails({ jobId });
-      expect(details?.cronPattern).toBe("0 * * * *");
-      expect(details?.intervalSeconds).toBeUndefined();
-    });
-
-    it("re-scheduling identical data + interval keeps a single scheduler", async () => {
-      const jobId = "healthcheck:c1:s1:prod";
-      const payload: Payload = {
-        configId: "c1",
-        systemId: "s1",
-        environmentId: "prod",
-        marker: "same",
-      };
-
-      await queue.scheduleRecurring({ data: payload, options: { jobId, intervalSeconds: 30 } });
-      await queue.scheduleRecurring({ data: payload, options: { jobId, intervalSeconds: 30 } });
-      await queue.scheduleRecurring({ data: payload, options: { jobId, intervalSeconds: 30 } });
-
-      expect(await queue.listRecurringJobs()).toEqual([jobId]);
-      const details = await queue.getRecurringJobDetails({ jobId });
-      expect(details?.intervalSeconds).toBe(30);
-      expect(details?.data).toEqual(payload);
-    });
-  },
-);
+      const queue = open({ timings });
+      await queue.enqueue({ data: "kept", options: { startDelay: 3600 } });
+      const goneKeys = () => redisKeys({ start: `${keyPrefix}:gone:` });
+      expect((await goneKeys()).length).toBeGreaterThan(0);
+      await sleep(700);
+      // Not opened by this pod, but not unused for long enough yet either.
+      expect((await goneKeys()).length).toBeGreaterThan(0);
+      await waitFor({ check: async () => (await goneKeys()).length === 0 });
+      expect((await queue.getStats()).delayed).toBe(1);
+      expect((await preview.getStats()).pending).toBe(1);
+    }, 30_000);
+  });
+});

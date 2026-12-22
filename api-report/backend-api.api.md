@@ -17,7 +17,7 @@ interface AdvisoryLockService { tryAcquire(key: string): Promise<AdvisoryLockHan
 
 ### AfterPluginsReadyContext
 ```ts
-type AfterPluginsReadyContext = { onHook: <T>(args: { hook: Hook<T>; listener: (payload: T, meta?: HookEventMeta) => Promise<void>; options?: HookSubscribeOptions; }) => HookUnsubscribe; emitHook: <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; }) => Promise<void>; };
+type AfterPluginsReadyContext = { onHook: <T>(args: { hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }) => HookUnsubscribe; emitHook: <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; occurredAt?: Date; }) => Promise<void>; };
 ```
 
 ### ApplicationUser
@@ -87,7 +87,7 @@ type AssertionVerdict = "healthy" | RuleSeverity;
 
 ### AuthService
 ```ts
-interface AuthService { authenticate(request: Request): Promise<AuthUser | undefined>; getCredentials(): Promise<{ headers: Record<string, string>; }>; getAnonymousAccessRules(): Promise<string[]>; check(params: { userId: string; userType: "user" | "application"; objectType: string; objectId: string; action: ObjectAccessAction; hasGlobalAccess: boolean; }): Promise<{ hasAccess: boolean; }>; listAc ...[len=1638 sha1=70bcf7bd04c6]
+interface AuthService { authenticate(request: Request): Promise<AuthUser | undefined>; getAnonymousAccessRules(): Promise<string[]>; check(params: { userId: string; userType: "user" | "application"; objectType: string; objectId: string; action: ObjectAccessAction; hasGlobalAccess: boolean; }): Promise<{ hasAccess: boolean; }>; listAccessibleObjectIds(params: { userId: string; userType: "user" | "a ...[len=1573 sha1=ee4596a11fdb]
 ```
 
 ### AuthUser
@@ -170,14 +170,24 @@ interface ConfigRegistryValidator { registry: ConfigRegistryRef; schemaOf(args: 
 interface ConfigRegistryValidatorExtensionPoint { register(validator: ConfigRegistryValidator): void; }
 ```
 
+### ConfigSecretLeaf
+```ts
+interface ConfigSecretLeaf { path: SecretPathSegment[]; secretId: string | undefined; value: unknown; }
+```
+
 ### ConfigService
 ```ts
-interface ConfigService { set<T>(args: { id: string; config: Versioned<T>; data: T; }): Promise<void>; get<T>(args: { id: string; config: Versioned<T>; }): Promise<T | undefined>; getRedacted<T>(args: { id: string; config: Versioned<T>; }): Promise<Partial<T> | undefined>; delete(args: { id: string; }): Promise<void>; list(): Promise<string[]>; }
+interface ConfigService { set<T>(args: { id: string; config: Versioned<T>; data: T; complete?: boolean; }): Promise<void>; get<T>(args: { id: string; config: Versioned<T>; }): Promise<T | undefined>; getRedacted<T>(args: { id: string; config: Versioned<T>; }): Promise<Partial<T> | undefined>; delete(args: { id: string; }): Promise<void>; list(): Promise<string[]>; }
 ```
 
 ### ConfigValidationIssue
 ```ts
 interface ConfigValidationIssue { path: (string | number)[]; message: string; }
+```
+
+### ConfigView
+```ts
+interface ConfigView { config: Record<string, unknown>; storedSecretFields: string[]; }
 ```
 
 ### ContractRouter
@@ -222,17 +232,17 @@ type Deps = Record<string, ServiceRef<unknown>>;
 
 ### EmitHookFn
 ```ts
-type EmitHookFn = <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; }) => Promise<void>;
+type EmitHookFn = <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; occurredAt?: Date; }) => Promise<void>;
 ```
 
 ### ErasedWorker
 ```ts
-interface ErasedWorker { id: string; run: (args: { job: QueueJob<unknown>; logger: Logger; }) => Promise<void>; }
+interface ErasedWorker { id: string; run: (args: { job: QueueJob<unknown>; logger: Logger; }) => Promise<WorkOutcome>; }
 ```
 
 ### EventBus
 ```ts
-interface EventBus { subscribe<T>(args: { hook: Hook<T>; listener: HookListener<T>; options?: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; tx?: OutboxExecutor; }): Promise<void>; emitLocal<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; }): Promise<void>; }
+interface EventBus { subscribe<T>(args: { hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; occurredAt?: Date; tx?: OutboxExecutor; }): Promise<void>; emitLocal<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; }): Promise<void>; }
 ```
 
 ### ExtensionPoint
@@ -262,7 +272,7 @@ interface ExtensionPointOptions { id: string; description?: string; since?: stri
 
 ### Fetch
 ```ts
-interface Fetch { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>; forPlugin(pluginId: string): { fetch(path: string, init?: RequestInit): Promise<Response>; get(path: string, init?: RequestInit): Promise<Response>; post(path: string, body?: unknown, init?: RequestInit): Promise<Response>; put(path: string, body?: unknown, init?: RequestInit): Promise<Response>; patch(path: string, body?: unknown, init?: RequestInit): Promise<Response>; delete(path: string, init?: RequestInit): Promise<Response>; }; }
+interface Fetch { forPlugin(pluginId: string): { fetch(path: string, init?: RequestInit): Promise<Response>; get(path: string, init?: RequestInit): Promise<Response>; post(path: string, body?: unknown, init?: RequestInit): Promise<Response>; put(path: string, body?: unknown, init?: RequestInit): Promise<Response>; patch(path: string, body?: unknown, init?: RequestInit): Promise<Response>; delete(path: string, init?: RequestInit): Promise<Response>; }; }
 ```
 
 ### GitOpsLockService
@@ -287,7 +297,7 @@ const GroupModeSchema: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>
 
 ### GuardedFetchError
 ```ts
-class GuardedFetchError { cause?: unknown; constructor(message: string); message: string; name: string; readonly __@GUARDED_FETCH_ERROR_BRAND@59768: true; stack?: string | undefined; static __@hasInstance@32366(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class GuardedFetchError { cause?: unknown; constructor(message: string); message: string; name: string; readonly __@GUARDED_FETCH_ERROR_BRAND@59873: true; stack?: string | undefined; static __@hasInstance@32415(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### GuardedLookupFn
@@ -302,22 +312,22 @@ interface Hook<T = unknown> { readonly id: string; readonly payload: z.ZodType<T
 
 ### HookEventMeta
 ```ts
-interface HookEventMeta { actor: Actor; }
+interface HookEventMeta { actor: Actor; eventId?: string; occurredAt?: string; }
 ```
 
 ### HookListener
 ```ts
-type HookListener<T> = (payload: T, meta?: HookEventMeta) => Promise<void>;
+type HookListener<T> = (payload: T, meta?: HookEventMeta) => Promise<WorkOutcome>;
 ```
 
 ### HookSubscribeOptions
 ```ts
-type HookSubscribeOptions = { mode?: "broadcast"; workerGroup?: never; maxRetries?: number; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; } | { mode: "instance-local"; workerGroup?: never; maxRetries?: never; };
+type HookSubscribeOptions = { mode: "broadcast"; workerGroup?: never; maxRetries?: never; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; staleAfterSeconds: StaleAfter; } | { mode: "instance-local"; workerGroup?: never; maxRetries?: never; };
 ```
 
 ### HookUnsubscribe
 ```ts
-interface HookUnsubscribe { (): Promise<void>; }
+interface HookUnsubscribe { (args?: { deleteGroup?: boolean; }): Promise<void>; }
 ```
 
 ### InitResultContext
@@ -367,7 +377,7 @@ type JobSchedule = { cron: string; intervalSeconds?: never; } | { intervalSecond
 
 ### JobSpec
 ```ts
-type JobSpec = JobSchedule & { id: string; retries?: number; names?: JobNames; };
+type JobSpec = JobSchedule & { id: string; retries?: number; staleAfterSeconds?: StaleAfter; names?: JobNames; };
 ```
 
 ### LateBoundHook
@@ -498,6 +508,11 @@ const OPERATOR_LABELS: Record<"matches" | "includes" | "endsWith" | "startsWith"
 ### OPERATOR_PHRASES
 ```ts
 const OPERATOR_PHRASES: Record<"matches" | "includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
+```
+
+### OUTWARD_STALE_AFTER_SECONDS
+```ts
+const OUTWARD_STALE_AFTER_SECONDS: number
 ```
 
 ### OptionalClient
@@ -800,6 +815,16 @@ interface SecretMaskingContext { readonly size: number; maskText(text: string): 
 type SecretMeta = PlainConfigMeta & { id?: string; };
 ```
 
+### SecretPathSegment
+```ts
+type SecretPathSegment = string | number;
+```
+
+### SecretReentryError
+```ts
+class SecretReentryError { cause?: unknown; constructor(__0: { paths: SecretPathSegment[][]; }); message: string; name: string; readonly code: "BAD_REQUEST"; readonly data: { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }; readonly defined: boolean; readonly status: number; stack?: string | undefined; static __@hasInstance@32415(instance: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number; toJSON(): ORPCErrorJSON<"BAD_REQUEST", { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }> }
+```
+
 ### SecretResolutionResult
 ```ts
 interface SecretResolutionResult<T> { resolved: T; warnings: string[]; }
@@ -847,7 +872,12 @@ type ShutdownHook = { name: string; run: (context: ShutdownContext) => Promise<v
 
 ### SsrfBlockedError
 ```ts
-class SsrfBlockedError { cause?: unknown; constructor(__0: { host: string; blockedIp: string; cidr: string; }); message: string; name: string; readonly __@SSRF_BLOCKED_ERROR_BRAND@58477: true; readonly blockedIp: string; readonly cidr: string; readonly host: string; stack?: string | undefined; static __@hasInstance@32366(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class SsrfBlockedError { cause?: unknown; constructor(__0: { host: string; blockedIp: string; cidr: string; }); message: string; name: string; readonly __@SSRF_BLOCKED_ERROR_BRAND@58586: true; readonly blockedIp: string; readonly cidr: string; readonly host: string; stack?: string | undefined; static __@hasInstance@32415(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+```
+
+### StaleAfter
+```ts
+type StaleAfter = number | "never";
 ```
 
 ### TDigestState
@@ -877,7 +907,7 @@ interface TransportPluginRef<TClient> { readonly pluginId: string; readonly tran
 
 ### TransportStageError
 ```ts
-class TransportStageError { cause?: unknown; constructor(__0: { stage: TransportStageId; message: string; cause?: unknown; }); message: string; name: string; readonly __@TRANSPORT_STAGE_ERROR_BRAND@59699: true; readonly stage: "connect" | "dns" | "tls" | "request" | "response"; stack?: string | undefined; static __@hasInstance@32366(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class TransportStageError { cause?: unknown; constructor(__0: { stage: TransportStageId; message: string; cause?: unknown; }); message: string; name: string; readonly __@TRANSPORT_STAGE_ERROR_BRAND@59804: true; readonly stage: "connect" | "dns" | "tls" | "request" | "response"; stack?: string | undefined; static __@hasInstance@32415(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### UserDeletedContext
@@ -922,7 +952,7 @@ interface VerificationService { issue(input: VerificationIssueInput): Promise<Ve
 
 ### Versioned
 ```ts
-class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1215 sha1=3e3e82d21314]
+class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1215 sha1=84fcd919c9fa]
 ```
 
 ### VersionedOptions
@@ -940,9 +970,14 @@ interface VersionedPluginRecord<T = unknown> extends VersionedRecord<T> { plugin
 interface VersionedRecord<T = unknown> { version: number; data: T; migratedAt?: Date; originalVersion?: number; }
 ```
 
+### WorkOutcome
+```ts
+type WorkOutcome = void | "stale";
+```
+
 ### WorkerDefinition
 ```ts
-interface WorkerDefinition<T> extends WorkerSpec { payload: z.ZodType<T>; handler: (args: { data: T; job: QueueJob<T>; }) => Promise<void>; }
+interface WorkerDefinition<T> extends WorkerSpec { payload: z.ZodType<T>; handler: (args: { data: T; job: QueueJob<T>; }) => Promise<WorkOutcome>; }
 ```
 
 ### WorkerHandle
@@ -957,7 +992,7 @@ type WorkerRegistrar = <T>(worker: WorkerDefinition<T>) => WorkerHandle<T>;
 
 ### WorkerSpec
 ```ts
-interface WorkerSpec { id: string; retries?: number; names?: Pick<JobNames, "queue" | "group">; }
+interface WorkerSpec { id: string; retries?: number; staleAfterSeconds: StaleAfter; names?: Pick<JobNames, "queue" | "group">; }
 ```
 
 ### WriteCaller
@@ -1170,6 +1205,11 @@ function flattenAssertionSet(set: AssertionSet): Array<{ rule: GroupMemberRule &
 function formatIssuePath({ path, }: { path: readonly PathKey[]; }): string
 ```
 
+### formatSecretPath
+```ts
+function formatSecretPath(path: readonly SecretPathSegment[]): string
+```
+
 ### formatVerificationCode
 ```ts
 function formatVerificationCode({ code }: { code: string; }): string
@@ -1193,6 +1233,11 @@ function getPlatformMeter(): Meter
 ### getSecretId
 ```ts
 function getSecretId(schema: z.ZodTypeAny): string | undefined
+```
+
+### healStoredConfigs
+```ts
+function healStoredConfigs({ owner, configService, configs, advisoryLock, logger, }: { owner: string; configService: ConfigService; configs: ReadonlyArray<{ id: string; config: Versioned<unknown>; }>; advisoryLock: Pick<AdvisoryLockService, "tryAcquire">; logger: Pick<Logger, "debug">; }): Promise<void>
 ```
 
 ### implementContract
@@ -1225,6 +1270,11 @@ function isSecretSchema(schema: z.ZodTypeAny): boolean
 function isServiceAllowedByScope({ pluginId, serviceScope, }: { pluginId: string; serviceScope: readonly string[] | undefined; }): boolean
 ```
 
+### isStale
+```ts
+function isStale({ since, staleAfterSeconds, now, }: { since: Date; staleAfterSeconds: StaleAfter; now?: Date; }): boolean
+```
+
 ### isTimeoutError
 ```ts
 function isTimeoutError(error: unknown): boolean
@@ -1240,6 +1290,11 @@ function keepReadableObjects<T extends { id: string; }>({ items, ...filter }: Re
 function keepReadableObjectsByKey<T extends { id: string; }>({ itemsByKey, ...filter }: ReadableFilterArgs & { itemsByKey: Record<string, T[]>; }): Promise<Record<string, T[]>>
 ```
 
+### listConfigSecrets
+```ts
+function listConfigSecrets({ schema, data, }: { schema: z.ZodTypeAny; data: Record<string, unknown> | undefined; }): ConfigSecretLeaf[]
+```
+
 ### listOwnedRegistryNames
 ```ts
 function listOwnedRegistryNames(): string[]
@@ -1248,6 +1303,11 @@ function listOwnedRegistryNames(): string[]
 ### maxEntries
 ```ts
 function maxEntries<TRecord extends z.ZodType<Record<string, unknown>>>({ schema, max, }: { schema: TRecord; max?: number; }): TRecord
+```
+
+### mergeConfigSecrets
+```ts
+function mergeConfigSecrets({ schema, incoming, stored, }: { schema: z.ZodTypeAny; incoming: Record<string, unknown>; stored: Record<string, unknown> | undefined; }): Record<string, unknown>
 ```
 
 ### mergeTDigestStates
@@ -1345,6 +1405,11 @@ const queueBackendExtensionPoint: ExtensionPoint<QueueBackendExtensionPoint>
 function readAssertionSet(stored: unknown): AssertionSet
 ```
 
+### readConfigView
+```ts
+function readConfigView({ configService, id, config, }: { configService: ConfigService; id: string; config: Versioned<unknown>; }): Promise<ConfigView>
+```
+
 ### readScopeOf
 ```ts
 function readScopeOf({ context, }: { context: { readScope?: ReadScopeHandle; }; }): ReadScope
@@ -1353,6 +1418,11 @@ function readScopeOf({ context, }: { context: { readScope?: ReadScopeHandle; }; 
 ### readScopeSql
 ```ts
 function readScopeSql({ scope, column, }: { scope: ReadScope; column: AnyColumn; }): SQL | undefined
+```
+
+### redactConfigSecrets
+```ts
+function redactConfigSecrets({ schema, data, keep, }: { schema: z.ZodTypeAny; data: Record<string, unknown>; keep?: (value: string) => boolean; }): Record<string, unknown>
 ```
 
 ### releaseDeletedGrants
@@ -1467,7 +1537,7 @@ function signOAuthState({ userId, returnUrl, purpose, defaultReturnUrl, secret, 
 
 ### storedSecretFieldsOf
 ```ts
-function storedSecretFieldsOf({ schema, data, }: { schema: z.ZodTypeAny; data: Record<string, unknown> | undefined; }): string[]
+function storedSecretFieldsOf(args: { schema: z.ZodTypeAny; data: Record<string, unknown> | undefined; }): string[]
 ```
 
 ### tdigestStateFromValues
@@ -1508,6 +1578,11 @@ function verifyOAuthState({ state, purpose, defaultReturnUrl, secret, now, }: { 
 ### versionedConfigOf
 ```ts
 function versionedConfigOf({ config, }: { config: unknown; }): Versioned<unknown> | undefined
+```
+
+### visitConfigSecrets
+```ts
+function visitConfigSecrets({ schema, data, visit, }: { schema: z.ZodTypeAny; data: unknown; visit: (leaf: ConfigSecretLeaf & { value: string; }) => Promise<string>; }): Promise<unknown>
 ```
 
 ### withConfigMeta
@@ -1596,7 +1671,7 @@ interface FetchedTarball { tarball: Uint8Array; packageJson: InstallPackageMetad
 
 ### HostEventBus
 ```ts
-interface HostEventBus { subscribe<T>(args: { pluginId: string; hook: Hook<T>; listener: HookListener<T>; options?: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit: EventBus["emit"]; emitLocal: EventBus["emitLocal"]; startOutboxRelay?(): void; shutdown(): Promise<void>; }
+interface HostEventBus { subscribe<T>(args: { pluginId: string; hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit: EventBus["emit"]; emitLocal: EventBus["emitLocal"]; startOutboxRelay?(): void; shutdown(): Promise<void>; }
 ```
 
 ### InheritanceLinksListener
@@ -1656,7 +1731,7 @@ interface PluginInstallerRegistry { register(args: { installer: PluginInstaller;
 
 ### PluginIntrospection
 ```ts
-interface PluginIntrospection { getAllAccessRules(): AccessRule[]; getAnonymousUsableAccessRuleIds(): string[]; getResourceKinds(): PluginResourceKind[]; }
+interface PluginIntrospection { getAllAccessRules(): AccessRule[]; getAnonymousUsableAccessRuleIds(): string[]; getResourceKinds(): PluginResourceKind[]; getRenamedPlugins(): Array<{ pluginId: string; previousPluginIds: string[]; }>; }
 ```
 
 ### PluginResourceKind
@@ -1814,6 +1889,11 @@ function createExternalFetch({ proxyUrl, noProxy, userAgent, timeoutMs, env, }?:
 function createHostServiceRef<T>(id: string): ServiceRef<T>
 ```
 
+### createInstanceFetch
+```ts
+function createInstanceFetch({ baseUrl, authHeaders, send, }: { baseUrl: string; authHeaders?: () => Promise<Record<string, string>>; send?: (request: Request) => Promise<Response>; }): InstanceFetch
+```
+
 ### createInstanceRuntime
 ```ts
 function createInstanceRuntime({ namespace, }: { namespace: string; }): InstanceRuntime
@@ -1836,7 +1916,7 @@ function createSettingsService({ config, }: { config: ConfigService; }): Setting
 
 ### createVersionedRpcClient
 ```ts
-function createVersionedRpcClient({ baseUrl, fetch, headers, }: { baseUrl: string; fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>; headers?: Record<string, string>; }): RpcClient
+function createVersionedRpcClient({ baseUrl, authHeaders, send, }: { baseUrl: string; authHeaders?: () => Promise<Record<string, string>>; send?: (request: Request) => Promise<Response>; }): RpcClient
 ```
 
 ### dbQueriesCounter
@@ -1874,9 +1954,19 @@ function decryptConfigSecrets({ schema, data, onFailure, }: { schema: z.ZodTypeA
 const encrypt: (plaintext: string) => string
 ```
 
+### encryptConfigSecrets
+```ts
+function encryptConfigSecrets({ schema, data, }: { schema: z.ZodTypeAny; data: Record<string, unknown>; }): Record<string, unknown>
+```
+
 ### findUnguardedProcedures
 ```ts
 function findUnguardedProcedures({ router }: { router: unknown; }): string[]
+```
+
+### hasUnencryptedSecret
+```ts
+function hasUnencryptedSecret({ schema, data, }: { schema: z.ZodTypeAny; data: Record<string, unknown>; }): boolean
 ```
 
 ### hostServices
@@ -2055,7 +2145,7 @@ type SandboxPolicyProvider = () => Promise<SandboxPolicy>;
 
 ### SandboxUnavailableError
 ```ts
-class SandboxUnavailableError { cause?: unknown; constructor(downgrades: SandboxDowngrade[]); message: string; name: string; readonly __@SANDBOX_UNAVAILABLE_ERROR_BRAND@60276: true; readonly downgrades: SandboxDowngrade[]; stack?: string | undefined; static __@hasInstance@32366(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class SandboxUnavailableError { cause?: unknown; constructor(downgrades: SandboxDowngrade[]); message: string; name: string; readonly __@SANDBOX_UNAVAILABLE_ERROR_BRAND@60388: true; readonly downgrades: SandboxDowngrade[]; stack?: string | undefined; static __@hasInstance@32415(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### SandboxedProcessResult

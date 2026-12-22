@@ -166,10 +166,12 @@ async function resolveRequestContext({
     hook,
     payload,
     tx,
+    occurredAt,
   }: {
     hook: Hook<T>;
     payload: T;
     tx?: OutboxExecutor;
+    occurredAt?: Date;
   }) => {
     if (pluginMetadata) {
       assertHookEmittable({ plugin: pluginMetadata, hookId: hook.id });
@@ -181,6 +183,7 @@ async function resolveRequestContext({
       hook,
       payload,
       ...(tx ? { tx } : {}),
+      occurredAt,
       meta: {
         actor: resolveActor(user),
       },

@@ -469,30 +469,33 @@ export class PageStore {
    * conditional UPDATE that brings the timer to `now` for the exact position
    * the caller saw. Of any number of racing callers (and the timer itself, which
    * has already passed `next_escalation_at`) exactly one gets the row; the rest
-   * get `undefined` and do nothing. If the winner dies before it escalates, the
+   * get `undefined` and do nothing. The time is the database's, read after the
+   * wait for the row: with the callers' own clocks, one that is a moment behind
+   * the winner would still find the timer in the future and win too. If the winner dies before it escalates, the
    * timer is overdue and the sweep escalates the page.
    */
   async claimEarlyEscalation({
     id,
     level,
     cycle,
-    now,
   }: {
     id: string;
     level: number;
     cycle: number;
+    /** The caller's clock; only the in-memory store of the tests uses it. */
     now: Date;
   }): Promise<PageRow | undefined> {
+    const databaseTime = sql`clock_timestamp() AT TIME ZONE 'UTC'`;
     const [row] = await this.db
       .update(schema.pages)
-      .set({ nextEscalationAt: now, updatedAt: now })
+      .set({ nextEscalationAt: databaseTime, updatedAt: databaseTime })
       .where(
         and(
           eq(schema.pages.id, id),
           eq(schema.pages.status, "open"),
           eq(schema.pages.currentLevel, level),
           eq(schema.pages.cycle, cycle),
-          sql`${schema.pages.nextEscalationAt} > ${now}`,
+          sql`${schema.pages.nextEscalationAt} > ${databaseTime}`,
         ),
       )
       .returning();

@@ -55,6 +55,7 @@ export function subscribeSystemHubChangeHooks({
           options: {
             mode: "work-queue",
             workerGroup: `system-hub.${contributor.sourceId}.${index}`,
+            staleAfterSeconds: "never",
             maxRetries: 0,
           },
         }),

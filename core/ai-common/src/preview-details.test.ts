@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { field, foreignResourceType, toJsonSchema } from "@checkstack/common";
+import { field, foreignResourceType, secret, toJsonSchema } from "@checkstack/common";
 import {
   buildPreviewDetails,
   collectResourceIds,
@@ -81,5 +81,26 @@ describe("collectResourceIds", () => {
   it("finds the ids of x-resource fields by type", () => {
     const ids = collectResourceIds({ value: { systemId: "0b1c", name: "x" }, schema });
     expect([...(ids.get("catalog.system") ?? [])]).toEqual(["0b1c"]);
+  });
+});
+
+describe("a secret in a union", () => {
+  it("is hidden whichever branch declares it", () => {
+    const union = toJsonSchema(
+      z.object({
+        auth: z.union([
+          z.object({ user: z.string() }),
+          z.object({ key: secret() }),
+        ]),
+        headers: z.record(z.string(), secret()),
+      }),
+      { io: "input" },
+    ) as JsonSchemaNode;
+    const rows = buildPreviewDetails({
+      value: { auth: { key: "s3cret" }, headers: { Token: "s3cret" } },
+      schema: union,
+    });
+    expect(rows.length).toBe(2);
+    expect(JSON.stringify(rows)).not.toContain("s3cret");
   });
 });

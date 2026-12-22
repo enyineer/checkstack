@@ -1,5 +1,5 @@
 import { type ErasedNotificationSendContext, type NotificationPayload } from "@checkstack/notification-backend-api";
-import { isSecretSchema } from "@checkstack/backend-api";
+import { listConfigSecrets, mergeConfigSecrets } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
@@ -35,33 +35,6 @@ export interface TestableStrategy {
 /** How long a strategy's no-send connection check may take before it counts as failed. */
 export const CONNECTION_TEST_TIMEOUT_MS = 15_000;
 
-/**
- * Fill every blank secret of a draft config with the stored value, the same
- * way saving does (a blank secret field keeps what is stored). Non-secret
- * fields are never taken from storage: the draft is what is being tested.
- */
-export function mergeKeptSecrets({
-  schema,
-  draft,
-  stored,
-}: {
-  schema: z.ZodType;
-  draft: Record<string, unknown>;
-  stored: Record<string, unknown> | undefined;
-}): Record<string, unknown> {
-  if (!stored || !("shape" in schema)) return draft;
-  const shape = (schema as unknown as z.ZodObject<z.ZodRawShape>).shape;
-  const merged: Record<string, unknown> = { ...draft };
-  for (const [key, fieldSchema] of Object.entries(shape)) {
-    if (!isSecretSchema(fieldSchema as z.ZodTypeAny)) continue;
-    const value = merged[key];
-    const blank =
-      value === undefined || value === null || (typeof value === "string" && value.trim() === "");
-    if (blank && stored[key] !== undefined) merged[key] = stored[key];
-  }
-  return merged;
-}
-
 /** The sample message every strategy test delivers. */
 export function buildTestNotification({
   channelLabel,
@@ -93,20 +66,9 @@ function secretValues({
   schema: z.ZodType;
   config: Record<string, unknown>;
 }): string[] {
-  if (!("shape" in schema)) return [];
-  const shape = (schema as unknown as z.ZodObject<z.ZodRawShape>).shape;
-  const values: string[] = [];
-  for (const [key, fieldSchema] of Object.entries(shape)) {
-    const value = config[key];
-    if (
-      isSecretSchema(fieldSchema as z.ZodTypeAny) &&
-      typeof value === "string" &&
-      value.length >= 4
-    ) {
-      values.push(value);
-    }
-  }
-  return values;
+  return listConfigSecrets({ schema, data: config }).flatMap(({ value }) =>
+    typeof value === "string" && value.length >= 4 ? [value] : [],
+  );
 }
 
 function maskSecrets({ text, values }: { text: string; values: string[] }): string {
@@ -154,7 +116,7 @@ export async function testStrategyDraft({
 }): Promise<StrategyTestResult> {
   const schema = strategy.config.schema;
   const candidate = draftConfig
-    ? mergeKeptSecrets({ schema, draft: draftConfig, stored: storedConfig })
+    ? mergeConfigSecrets({ schema, incoming: draftConfig, stored: storedConfig })
     : storedConfig;
   if (candidate === undefined) {
     return {

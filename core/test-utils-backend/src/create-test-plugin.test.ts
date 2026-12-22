@@ -123,6 +123,7 @@ const widgetsPlugin = createBackendPlugin({
               payload: { userId: `${userId}:seen` },
             });
           },
+          options: { mode: "broadcast" },
         });
         await emitHook({
           hook: userCreated,

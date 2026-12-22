@@ -269,7 +269,7 @@ export default createBackendPlugin({
         logger.debug("✅ Storage Backend initialized.");
       },
 
-      afterPluginsReady: async ({ logger }) => {
+      afterPluginsReady: async ({ logger, advisoryLock }) => {
         // Settings saved before adapter ids were qualified name an adapter by its
         // bare id; rename them now that every adapter plugin has registered. The
         // SQL migration covers this plugin's own tables, but a plugin migration
@@ -291,6 +291,7 @@ export default createBackendPlugin({
             `[storage] Could not qualify adapter ids in saved settings: ${extractErrorMessage(error)}`,
           );
         }
+        await configStore?.heal({ advisoryLock, logger });
       },
     });
   },

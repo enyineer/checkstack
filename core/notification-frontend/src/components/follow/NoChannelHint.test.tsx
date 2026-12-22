@@ -12,6 +12,7 @@ const channel = {
   contactResolution: { type: "auth-email" as const },
   enabled: true,
   isConfigured: true,
+  storedUserSecretFields: [],
 };
 
 describe("NoChannelHint (follow menu)", () => {
