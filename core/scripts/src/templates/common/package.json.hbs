@@ -14,7 +14,8 @@
   "checkstack": {
     "type": "common",
     "engines": "{{hostEngines}}",
-    "apiVersion": {{apiVersion}}
+    "apiVersion": {{apiVersion}}{{#if monorepo}},
+    "publicApi": true{{/if}}
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",

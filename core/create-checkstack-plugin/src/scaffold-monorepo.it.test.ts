@@ -106,6 +106,10 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MONOREPO)(
       expect(failures).toEqual([]);
     }, 1_800_000);
 
+    it("passes the repository's guard tests", () => {
+      run(["bun", "run", "test", "scripts/"]);
+    }, 1_800_000);
+
     it("passes `bun run check` after `bun run generate`", () => {
       // The storybook has its own CI job and no scaffold adds a story.
       run(["bun", "run", "check", "--skip", "check:storybook"]);

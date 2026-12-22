@@ -104,6 +104,9 @@ export function buildFamilyPackageJson({
     engines: data.hostEngines,
     apiVersion: data.apiVersion,
   };
+  // Every contract of this repository says whether plugin authors compile
+  // against it; a third-party package has nobody to tell.
+  if (type === "common" && data.monorepo) checkstack.publicApi = true;
   if (type === "backend" && siblings.length > 0) {
     checkstack.bundle = siblings.map((sibling) =>
       packageName({ data, type: sibling }),
