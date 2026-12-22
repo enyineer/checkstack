@@ -1,0 +1,179 @@
+---
+title: "UI kit: use these instead of raw elements"
+description: "The shared @checkstack/ui components that replace hand-rolled buttons, lists, boxes, headings, dates and copy buttons, with the API of each."
+---
+
+`@checkstack/ui` is the one place where the Porcelain look is decided: radius, borders, opaque fills, control heights, focus rings and hover colors. A frontend that hand-writes a `<button className="...">`, a `<dl>` or a `<pre>` re-decides all of that and drifts. This page lists the shared component for every recurring pattern, so you reach for it before you write markup. Every component has a Storybook story under `core/ui/stories/`.
+
+> [!IMPORTANT]
+> The guard `bun run check:ui-kit` fails when a frontend package hand-rolls one of the patterns below. See [UI guards](/checkstack/developer-guide/frontend/ui-guards/#ui-kit-consistency) for the baselines and the inline escape hatch.
+
+## Use these instead of raw elements
+
+| You were about to write | Use instead |
+|---|---|
+| `<button className="text-link underline">Retry</button>` | `<Button variant="link" size="inline">` |
+| An icon-only `<button>` (close, remove, move up) | `IconButton` |
+| A bordered toolbar or trigger `<button>` | `Button variant="secondary"` |
+| A row of toggle buttons | `SegmentedControl` (`multiple`, `allowDeselect`, `count`, `wrap`) |
+| A selectable card (`role="radio"`, `aria-pressed`) | `OptionCardGroup` + `OptionCard` |
+| `<input type="radio">` | `RadioGroup` + `RadioGroupItem` |
+| A search field with a magnifier | `SearchInput` |
+| A removable, toggleable or "+ Add" pill | `Chip` |
+| A static label pill or `<code>` badge | `Badge` (`size="sm"`, `mono`, `truncate`, `as="span"`) |
+| A combobox popover row (`role="option"`) | `ListboxOption` |
+| A popover menu row (`role="menuitem"`) | `DropdownMenuItem` (`disabled`, `tone`, `dense`, `selected`) |
+| `<dl>` label/value grid | `FactList` (`size`, `layout`, `columns`, `divided`, `mono`, `labelWidth`) |
+| `<table>` | `Table` (`density="compact"`, `bare`) |
+| `<details>` or a hand-written `aria-expanded` row | `Disclosure` (`variant="row"`), `useDisclosure`, `SectionCard collapsible` |
+| A bordered `div` with padding | `Panel` inside a page or card; `SectionCard` / `Card` for a section |
+| `<h3 className="text-sm font-semibold">` inside a card | `Subheading` |
+| `<pre>` | `CodeBlock`; `InlineCode` for `<code>`; `Kbd` for `<kbd>` |
+| A muted "No X." paragraph | `EmptyHint` (small part) or `ListEmptyState embedded` (a list) |
+| A "Loading..." paragraph | `Skeleton`, `Spinner label="..."`, `QueryBoundary` |
+| A destructive error line for a failed read | `QueryErrorState compact` |
+| A destructive error line under a field | `FormError` |
+| A hand-made progress bar | `ProgressBar` (several parts: `DistributionBar`) |
+| `navigator.clipboard.writeText` | `useCopyToClipboard`, `CopyButton`, `CopyableValue` |
+| `date-fns` `format()` / `formatDistanceToNow()` | `DateTimeText`, `useDateFormatters` |
+| A "Danger zone" card with a delete button | `DangerZone` |
+| `animate-spin` | `Spinner` (`icon` for a refresh icon) |
+| A hand-rolled back link | `BackLink asChild` around a router `Link` |
+| `hover:bg-accent` / `hover:bg-muted` | `hover:bg-hover` |
+
+## Buttons and actions
+
+`Button` gains `size="inline"`: no box, inherits the font size, wraps with the surrounding text. Combine it with `variant="link"` for a text action inside a sentence.
+
+```tsx
+<p className="text-xs text-muted-foreground">
+  The teams could not be loaded.{" "}
+  <Button variant="link" size="inline" onClick={refetch}>Retry</Button>
+</p>
+```
+
+`IconButton` is the one icon-only button. `label` is required: it is the accessible name and the tooltip. Sizes are `md` (32px), `sm` (24px) and `xs` (20px).
+
+```tsx
+<IconButton label="Dismiss" icon={<X />} size="sm" onClick={onDismiss} />
+```
+
+`CopyButton` copies a value with the standard toast and a check mark for two seconds. `useCopyToClipboard({ label })` returns `{ copy, copied }` for custom UI; `copyText` is the pure, testable core.
+
+```tsx
+<CopyButton value={url} label="Public link" />              {/* icon only */}
+<CopyButton value={url} label="Public link" text="Copy link" />
+```
+
+## Choices
+
+```tsx
+<RadioGroup value={value} onValueChange={setValue} ariaLabel="Visibility">
+  <RadioGroupItem value="private" label="Private" description="Only you." />
+  <RadioGroupItem value="team" label="Team" />
+</RadioGroup>
+
+<OptionCardGroup ariaLabel="Level" columns={3} value={level} onValueChange={setLevel}>
+  <OptionCard value="standard" title="Standard" description="Counts and versions." />
+</OptionCardGroup>
+```
+
+`OptionCardGroup` has two modes. `single` (default) is a radio group with roving focus and arrow keys. `mode="toggle"` takes `values` and `onValuesChange` and is a set of independent toggle buttons. A selected card is always the ink border plus the selection fill.
+
+`SegmentedControl` takes one of three shapes, chosen by its props:
+
+| Props | Meaning |
+|---|---|
+| `value`, `onValueChange(value)` | exactly one is selected; falls back to a dropdown when it does not fit |
+| `allowDeselect`, `value: T \| null` | clicking the selected segment clears it (a filter that can be off) |
+| `multiple`, `value: T[]` | a toggle set (weekdays, severity bands) |
+
+Options accept `count` and `icon`. `wrap` lays the segments out as separate wrapping buttons; only the plain single-choice control can become a dropdown.
+
+## Search, chips and lists
+
+```tsx
+<SearchInput value={query} onValueChange={setQuery} ariaLabel="Search systems" />
+
+<Chip onRemove={() => remove(team.id)}>{team.name}</Chip>
+<Chip selected={on} onClick={toggle}>Errors</Chip>
+<Chip variant="dashed" onClick={openPicker}>Add team</Chip>
+```
+
+`ListboxOption` is a row of a combobox popover: put it in an element with `role="listbox"`, keep focus in the input and point `aria-activedescendant` at the active row's `id`. It selects on mouse down so the input does not blur first. `DropdownMenuItem` is for a menu of actions.
+
+## Display
+
+`FactList` renders label/value pairs. `label` may be any node; give such a fact a `key`.
+
+```tsx
+<FactList
+  size="sm"
+  mono
+  labelWidth="8rem"
+  facts={[
+    { label: "Host", value: host },
+    { label: "Version", value: version },
+  ]}
+/>
+<FactList layout="stacked" columns={3} facts={stats} />
+```
+
+`Panel` is a bordered box inside a page, card or dialog, with an opaque fill by construction (`tone="raised"` or `"inset"`, `padding` of `none`, `sm`, `md` or `lg`). A top-level titled section is a `SectionCard`; a page surface is a `Card`.
+
+`Subheading` is the heading inside a card or sheet (`level` 2 to 4, `tone="title"` or `"label"`, `icon`, `count`, `actions`). It carries no outer margin: space it with the parent's `space-y-*`.
+
+`CodeBlock` shows read-only text; `copyLabel` adds a copy button. `CopyableValue` is for a value that is copied as the primary action and takes `truncate`, `inline` and `maxHeight`.
+
+```tsx
+<CodeBlock code={body} ariaLabel="Response body" maxHeight="sm" copyLabel="Response body" />
+```
+
+`ProgressBar` is a `role="progressbar"` meter; give `label` and show the value as text next to it, because tone alone is not a signal. A stacked bar is `DistributionBar`.
+
+`Badge` takes `size="sm"`, `mono`, `truncate` and `as="span"` (use `span` inside a sentence). `KpiValue` gains `size="lg"` (30px).
+
+## States
+
+`EmptyHint` is the one-line nothing-here note for a small part of a form or card. A list that IS the card is `ListEmptyState embedded`. Render either only for a ready read: a failed read is `QueryErrorState` (`compact` for a popover, picker or row), never empty.
+
+`Spinner` takes `label` (visible text, a `status` row) and `icon` (spin `RefreshCw`, with the low-power gate inside). `Disclosure variant="row"` is a full-width header row with a `trailing` slot outside the toggle button. `Table` takes `density="compact"` and `bare`. `BackLink asChild` wraps a router link:
+
+```tsx
+<BackLink asChild><Link to={systemsRoute}>Systems</Link></BackLink>
+```
+
+`DangerZone` is the delete section of a settings page: a destructive-bordered section with one action behind a confirmation (a typed phrase through `confirm.confirmPhrase`).
+
+```tsx
+<DangerZone
+  description="Deleting a stream removes its logs and tokens."
+  actionLabel="Delete stream"
+  confirm={{ title: `Delete ${stream.name}`, confirmPhrase: stream.name, confirmLabel: "Delete stream" }}
+  onConfirm={() => remove.mutate({ id: stream.id })}
+  pending={remove.isPending}
+/>
+```
+
+## Dates
+
+Every date shown in the UI goes through `DateTimeText`, which renders in the user's display time zone and follows a change of that preference. `date-fns` `format()` uses the browser zone and ignores the preference, so it is banned in UI code.
+
+| Mode | Example |
+|---|---|
+| `relative` (default) | `5 minutes ago`, full date as the tooltip, live every 30 seconds |
+| `datetime` | `Jan 5, 2025, 2:30 PM` |
+| `datetime-seconds` | `Jan 5, 2025, 2:30:05 PM` |
+| `date` | `Jan 5, 2025` |
+| `time` | `2:30 PM` on the viewer's clock |
+
+```tsx
+<DateTimeText value={run.startedAt} mode="datetime-seconds" />
+```
+
+For a date that ends up in a string (an `aria-label`, a toast) use the hook:
+
+```tsx
+const format = useDateFormatters();
+const label = `${row.name}, ${format.dateTimeSeconds(cell.timestamp)}`;
+```

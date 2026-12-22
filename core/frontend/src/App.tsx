@@ -73,6 +73,9 @@ import {
   AlertTitle,
   AppMark,
   Button,
+  Card,
+  InlineCode,
+  Panel,
   cn,
   focusRing,
   SHELL_MAIN_ID,
@@ -169,7 +172,7 @@ const ROUTE_SUSPENSE_FALLBACK = <PageSkeleton />;
 // scope. Registering a plugin is a non-idempotent side effect (it mutates the
 // shared `pluginRegistry`), but React.StrictMode invokes the mount effect twice
 // in dev - which fired `loadLocalPlugins()` twice and made the registry log a
-// noisy "⚠️ Plugin <id> already registered" for every bundled plugin on the
+// noisy "Plugin <id> already registered" for every bundled plugin on the
 // second pass. Memoizing the promise here means the actual load runs once while
 // each StrictMode effect invocation still awaits the same promise (so the
 // surviving mount can flip `pluginsInitializing`). `readBootstrap()` is a pure
@@ -262,7 +265,7 @@ class ShellErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: unknown) {
-    console.error("❌ Checkstack shell failed to render:", error);
+    console.error("Checkstack shell failed to render:", error);
     // Observable by opt-in usage reporting (a no-op without a subscriber).
     reportCaughtError({ error });
   }
@@ -512,7 +515,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
           top bar straight to the page (skip-link.test.ts). */}
       <a
         href={`#${MAIN_CONTENT_ID}`}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-float"
       >
         Skip to content
       </a>
@@ -880,39 +883,40 @@ function AppWithApis() {
 
     return (
       <div className="h-dvh flex items-center justify-center bg-surface p-8">
-        <div className="max-w-lg w-full rounded-xl border border-destructive/50 bg-destructive/10 p-8 space-y-4 text-center">
-          <div className="text-4xl">⚠️</div>
+        <Card className="w-full max-w-lg space-y-4 border-destructive/50 p-8 text-center">
+          <AlertTriangle
+            aria-hidden
+            className="mx-auto size-8 text-status-down-text"
+          />
           <h1 className="text-xl font-bold text-destructive">
             Cannot connect to Checkstack backend
           </h1>
           <p className="text-sm text-muted-foreground">
-            The app loaded but its configured{" "}
-            <code className="bg-muted rounded px-1">BASE_URL</code> is not
-            reachable. Make sure it matches the URL + port your container or
-            reverse proxy exposes.
+            The app loaded but its configured <InlineCode>BASE_URL</InlineCode>{" "}
+            is not reachable. Make sure it matches the URL + port your
+            container or reverse proxy exposes.
           </p>
-          <div className="text-left bg-muted rounded-lg p-4 space-y-1 text-sm font-mono">
+          <Panel tone="inset" className="space-y-1 text-left font-mono text-sm">
             <p className="text-muted-foreground">
               # Based on the URL you opened, try:
             </p>
             <p className="text-foreground">BASE_URL={suggestedBaseUrl}</p>
-          </div>
+          </Panel>
           <p className="text-sm text-muted-foreground">
-            After updating your{" "}
-            <code className="bg-muted rounded px-1">.env</code>, recreate the
+            After updating your <InlineCode>.env</InlineCode>, recreate the
             container:
           </p>
-          <div className="text-left bg-muted rounded-lg p-4 text-sm font-mono">
+          <Panel tone="inset" className="text-left font-mono text-sm">
             <p className="text-foreground">
               docker compose up -d --force-recreate
             </p>
-          </div>
+          </Panel>
           {configError && (
-            <p className="text-xs text-destructive/70 break-all">
+            <p className="break-all text-xs text-muted-foreground">
               {configError.message}
             </p>
           )}
-        </div>
+        </Card>
       </div>
     );
   }

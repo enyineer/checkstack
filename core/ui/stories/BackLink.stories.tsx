@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { Link } from "react-router";
 import { BackLink } from "../src/components/BackLink";
 
 const meta: Meta<typeof BackLink> = {
@@ -29,4 +30,13 @@ export const CustomLabel: Story = {
 
 export const AsLink: Story = {
   args: { to: "/catalog" },
+};
+
+/** `asChild` wraps the router `Link`, so navigation stays in the SPA. */
+export const AsChildRouterLink: Story = {
+  render: () => (
+    <BackLink asChild>
+      <Link to="/catalog">Systems</Link>
+    </BackLink>
+  ),
 };

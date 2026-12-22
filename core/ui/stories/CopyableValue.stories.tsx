@@ -77,3 +77,29 @@ export const DnsRecord: Story = {
     </div>
   ),
 };
+
+export const TruncatedInline: Story = {
+  render: () => (
+    <div className="max-w-xs">
+      <CopyableValue
+        label="Public link"
+        inline
+        truncate
+        value="https://checkstack.example.com/status/acme-production-eu-west-1/incidents/very-long"
+      />
+    </div>
+  ),
+};
+
+export const ScrollingBlock: Story = {
+  render: () => (
+    <div className="max-w-md">
+      <CopyableValue
+        label="Config"
+        multiline
+        maxHeight="sm"
+        value={Array.from({ length: 20 }, (_, index) => `line_${index + 1}: value`).join("\n")}
+      />
+    </div>
+  ),
+};

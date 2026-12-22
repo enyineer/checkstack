@@ -9,9 +9,15 @@ import { cn, focusRing } from "../utils";
  * `StatusBadge` (glyph + word), which never reads by colour alone.
  */
 const badgeVariants = cva(
-  ["inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium transition-colors", focusRing],
+  ["inline-flex items-center rounded border font-medium transition-colors", focusRing],
   {
     variants: {
+      size: {
+        md: "px-1.5 py-0.5 text-xs",
+        sm: "px-1 py-0 text-[11px] leading-4",
+      },
+      mono: { true: "font-mono", false: "" },
+      truncate: { true: "max-w-full min-w-0 [&>*]:truncate", false: "" },
       variant: {
         default: "border-transparent bg-inset text-foreground",
         secondary: "border-transparent bg-inset text-foreground",
@@ -21,16 +27,52 @@ const badgeVariants = cva(
     },
     defaultVariants: {
       variant: "default",
+      size: "md",
+      mono: false,
+      truncate: false,
     },
   }
 );
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof badgeVariants> {}
+  extends Omit<React.HTMLAttributes<HTMLElement>, "children">,
+    Omit<VariantProps<typeof badgeVariants>, "mono" | "truncate"> {
+  children?: React.ReactNode;
+  /** `md` (default) is 12px; `sm` is the dense 11px chip for tables and tight rows. */
+  size?: "md" | "sm";
+  /** Set the label in the mono face (ids, versions, hosts, methods). */
+  mono?: boolean;
+  /**
+   * Shrink and ellipsise a long label (the full text becomes the tooltip when
+   * `children` is a string and no `title` is given).
+   */
+  truncate?: boolean;
+  /**
+   * The element to render. Default `div`; use `span` inside a sentence or a
+   * `<p>` (a `div` there is invalid HTML).
+   */
+  as?: "div" | "span";
+}
 
-export function Badge({ className, variant, ...props }: BadgeProps) {
+export function Badge({
+  className,
+  variant,
+  size,
+  mono,
+  truncate,
+  as = "div",
+  title,
+  children,
+  ...props
+}: BadgeProps) {
+  const Component = as;
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    <Component
+      className={cn(badgeVariants({ variant, size, mono, truncate }), className)}
+      title={title ?? (truncate && typeof children === "string" ? children : undefined)}
+      {...props}
+    >
+      {truncate ? <span>{children}</span> : children}
+    </Component>
   );
 }

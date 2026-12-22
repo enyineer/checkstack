@@ -31,3 +31,39 @@ export const OptionalFacts: Story = {
     ],
   },
 };
+
+export const SmallMono: Story = {
+  args: {
+    size: "sm",
+    mono: true,
+    labelWidth: "8rem",
+    facts: [
+      { label: "Host", value: "db-1.internal" },
+      { label: "Version", value: "16.3" },
+      { label: "Region", value: "eu-west-1" },
+    ],
+  },
+};
+
+export const StackedColumns: Story = {
+  args: {
+    layout: "stacked",
+    columns: 3,
+    facts: [
+      { label: "Uptime", value: "99.98%" },
+      { label: "Incidents", value: 2 },
+      { label: "MTTR", value: "14m" },
+    ],
+  },
+};
+
+export const Divided: Story = {
+  args: {
+    divided: true,
+    facts: [
+      { label: "Retention", value: "30 days" },
+      { label: "Interval", value: "1 minute" },
+      { label: "Timeout", value: "10 seconds" },
+    ],
+  },
+};

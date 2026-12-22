@@ -83,6 +83,17 @@ export interface DisclosureProps extends Omit<
   onOpenChange?: (open: boolean) => void;
   /** Keep the panel children mounted while closed (default: unmounted). */
   keepMounted?: boolean;
+  /**
+   * `inline` (default): a chevron and label that sit in text flow. `row`: a
+   * full-width header row (hover fill, chevron, label, `trailing` at the far
+   * end) for a table-row expander or a card header that folds.
+   */
+  variant?: "inline" | "row";
+  /**
+   * `row` only: content at the far end of the header row (a count, a status, a
+   * time). It sits OUTSIDE the toggle button, so it may hold its own controls.
+   */
+  trailing?: React.ReactNode;
 }
 
 /**
@@ -97,6 +108,8 @@ export const Disclosure: React.FC<DisclosureProps> = ({
   defaultOpen,
   onOpenChange,
   keepMounted = false,
+  variant = "inline",
+  trailing,
   className,
   children,
   ...rest
@@ -106,6 +119,49 @@ export const Disclosure: React.FC<DisclosureProps> = ({
     defaultOpen,
     onOpenChange,
   });
+  const chevron = (
+    <ChevronRight
+      aria-hidden
+      className={cn(
+        "size-4 shrink-0 text-muted-foreground",
+        open && "rotate-90",
+      )}
+    />
+  );
+  const labelContent = (
+    <>
+      {chevron}
+      {label}
+      {summary !== undefined && summary !== null && (
+        <span className="text-xs font-normal text-muted-foreground">
+          {summary}
+        </span>
+      )}
+    </>
+  );
+  if (variant === "row") {
+    return (
+      <div className={className} {...rest}>
+        <div className="flex items-center gap-2 hover:bg-hover">
+          <button
+            {...triggerProps}
+            className={cn(
+              "flex min-w-0 flex-1 items-center gap-1.5 px-3 py-2 text-left text-sm font-medium text-foreground focus-visible:ring-inset",
+              focusRing,
+            )}
+          >
+            {labelContent}
+          </button>
+          {trailing !== undefined && trailing !== null && (
+            <div className="flex shrink-0 items-center gap-2 pr-3 text-xs text-muted-foreground">
+              {trailing}
+            </div>
+          )}
+        </div>
+        <div {...panelProps}>{open || keepMounted ? children : null}</div>
+      </div>
+    );
+  }
   return (
     <div className={className} {...rest}>
       <button
@@ -115,19 +171,7 @@ export const Disclosure: React.FC<DisclosureProps> = ({
           focusRing,
         )}
       >
-        <ChevronRight
-          aria-hidden
-          className={cn(
-            "size-4 shrink-0 text-muted-foreground",
-            open && "rotate-90",
-          )}
-        />
-        {label}
-        {summary !== undefined && summary !== null && (
-          <span className="text-xs font-normal text-muted-foreground">
-            {summary}
-          </span>
-        )}
+        {labelContent}
       </button>
       <div {...panelProps}>{open || keepMounted ? children : null}</div>
     </div>

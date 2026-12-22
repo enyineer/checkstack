@@ -1,0 +1,35 @@
+{
+  "bordered-surface": {
+    "src/ExtractTab.tsx": 1,
+    "src/HttpStepsField.tsx": 2,
+    "src/SecretsAdvanced.tsx": 1,
+    "src/StepPanelBody.tsx": 1
+  },
+  "field-error-p": {
+    "src/AddStep.tsx": 1,
+    "src/AssertionsTab.tsx": 1,
+    "src/BodyEditor.tsx": 1,
+    "src/ExtractTab.tsx": 1,
+    "src/HeadersEditor.tsx": 1,
+    "src/RequestTab.tsx": 3,
+    "src/StepTraceView.tsx": 1
+  },
+  "raw-button": {
+    "src/BodyEditor.tsx": 2
+  },
+  "raw-dl": {
+    "src/StepTraceView.tsx": 2
+  },
+  "raw-pre": {
+    "src/StepTraceView.tsx": 2
+  },
+  "raw-subheading": {
+    "src/RequestTab.tsx": 2,
+    "src/SecretsAdvanced.tsx": 1,
+    "src/StepPanelBody.tsx": 1,
+    "src/StepTraceView.tsx": 1
+  },
+  "spin-outside-spinner": {
+    "src/HttpStepsField.tsx": 1
+  }
+}

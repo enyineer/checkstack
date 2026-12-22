@@ -38,3 +38,25 @@ export const Items: Story = {
     </div>
   ),
 };
+
+/** Disabled with a reason, destructive tone, dense rows and a selected (checked) choice. */
+export const States: Story = {
+  render: () => (
+    <div
+      role="menu"
+      aria-label="Row actions"
+      className="w-64 rounded-md border border-border bg-popover p-1 shadow-md"
+    >
+      <DropdownMenuItem selected>Last 24 hours</DropdownMenuItem>
+      <DropdownMenuItem selected={false}>Last 7 days</DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem dense>Rename</DropdownMenuItem>
+      <DropdownMenuItem dense disabled disabledReason="You cannot edit this system">
+        Edit
+      </DropdownMenuItem>
+      <DropdownMenuItem dense tone="destructive">
+        Delete
+      </DropdownMenuItem>
+    </div>
+  ),
+};

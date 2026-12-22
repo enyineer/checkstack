@@ -208,7 +208,7 @@ export async function warnOnSharedVersionMismatch({
     });
     for (const mismatch of mismatches) {
       console.warn(
-        `⚠️  ${formatSharedMismatch({ pluginId, packageName, mismatch })}`,
+        `${formatSharedMismatch({ pluginId, packageName, mismatch })}`,
       );
     }
   } catch {

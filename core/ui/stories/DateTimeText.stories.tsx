@@ -32,3 +32,17 @@ export const FullDateTime: Story = {
 export const DateOnly: Story = {
   render: () => <DateTimeText value={fiveMinutesAgo} mode="date" />,
 };
+
+/** All absolute modes render in the user's display time zone (Settings > Appearance). */
+export const AllModes: Story = {
+  render: () => (
+    <dl className="grid max-w-sm grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      {(["relative", "datetime", "datetime-seconds", "date", "time"] as const).map((mode) => (
+        <div key={mode} className="contents">
+          <dt className="text-muted-foreground">{mode}</dt>
+          <dd><DateTimeText value={fiveMinutesAgo} mode={mode} /></dd>
+        </div>
+      ))}
+    </dl>
+  ),
+};

@@ -1,9 +1,13 @@
 import React, { useEffect, useRef } from "react";
-import { Copy } from "lucide-react";
-import { Button } from "./Button";
+import { CopyButton } from "./CopyButton";
 import { Alert, AlertDescription } from "./Alert";
-import { useToast } from "./ToastProvider";
 import { cn, focusRing } from "../utils";
+
+const MAX_HEIGHT_CLASS = {
+  sm: "max-h-40",
+  md: "max-h-64",
+  lg: "max-h-96",
+} as const;
 
 export interface CopyableValueProps {
   /** The value to display and copy to the clipboard. */
@@ -30,6 +34,22 @@ export interface CopyableValueProps {
    * multi-line command) and scroll horizontally instead of breaking lines.
    */
   multiline?: boolean;
+  /**
+   * Single line: the value ends in an ellipsis instead of wrapping (a URL, an
+   * address, a token in a row). The full value is the tooltip and is what is
+   * copied.
+   */
+  truncate?: boolean;
+  /**
+   * `multiline` only: scroll vertically beyond this height. `sm` 10rem, `md`
+   * 16rem, `lg` 24rem. Default: grow with the content.
+   */
+  maxHeight?: "sm" | "md" | "lg";
+  /**
+   * Lay out in text flow (`inline-flex`, no outer spacing) so the value and
+   * its button sit in a row or a sentence instead of a block.
+   */
+  inline?: boolean;
   /** Optional className for the outer wrapper. */
   className?: string;
 }
@@ -48,9 +68,11 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
   shownOnce = false,
   warningMessage = "Copy this now - it will not be shown again.",
   multiline = false,
+  truncate = false,
+  maxHeight,
+  inline = false,
   className,
 }) => {
-  const toast = useToast();
   const valueRef = useRef<HTMLElement>(null);
 
   // Auto-select a "shown once" value on mount so it can be copied via the
@@ -67,24 +89,18 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
     selection.addRange(range);
   }, [shownOnce]);
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success(`${label} copied`);
-    } catch {
-      toast.error("Couldn't copy to clipboard");
-    }
-  };
-
   return (
-    <div className={cn("space-y-2", className)}>
+    <div className={cn(inline ? "inline-flex max-w-full" : "space-y-2", className)}>
       {shownOnce && (
         <Alert variant="warning">
           <AlertDescription>{warningMessage}</AlertDescription>
         </Alert>
       )}
       <div
-        className={cn("flex gap-2", multiline ? "items-start" : "items-center")}
+        className={cn(
+          "flex min-w-0 gap-2",
+          multiline ? "items-start" : "items-center",
+        )}
       >
         <code
           ref={valueRef}
@@ -92,6 +108,7 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
           data-id-display=""
           // A horizontally scrollable region must be reachable by keyboard.
           tabIndex={multiline ? 0 : undefined}
+          title={truncate ? value : undefined}
           className={cn(
             multiline && focusRing,
             "min-w-0 flex-1 rounded bg-muted px-2 py-1 font-mono text-sm text-foreground",
@@ -99,21 +116,23 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
             // keeps its URL on one line, and split inside a word only when that
             // word alone is wider than the box (a long token or secret).
             multiline
-              ? "overflow-x-auto whitespace-pre py-2"
-              : "[overflow-wrap:anywhere]",
+              ? cn(
+                  "overflow-auto whitespace-pre py-2",
+                  maxHeight && MAX_HEIGHT_CLASS[maxHeight],
+                )
+              : truncate
+                ? "truncate"
+                : "[overflow-wrap:anywhere]",
           )}
         >
           {value}
         </code>
-        <Button
+        <CopyButton
+          value={value}
+          label={label}
           size="sm"
-          variant="secondary"
-          onClick={() => void copy()}
-          aria-label={`Copy ${label}`}
           className="shrink-0"
-        >
-          <Copy className="h-3.5 w-3.5" />
-        </Button>
+        />
       </div>
     </div>
   );

@@ -77,6 +77,7 @@ export function useRightPanels(): {
 
   // Mirrors the URL's open panel into state after each navigation, so the
   // NEXT navigation can carry it. The URL stays the source of truth.
+  // eslint-disable-next-line checkstack/no-state-seed-in-effect -- mirrors the URL (the source of truth) into state after each navigation; not a form seed.
   useEffect(() => {
     if (carried !== undefined) {
       // Put the panel back on the new page (the render above already shows it).

@@ -8,6 +8,7 @@ import {
   AlertIcon,
   AlertTitle,
 } from "./Alert";
+import { cn } from "../utils";
 import { Button } from "./Button";
 
 interface QueryErrorStateProps {
@@ -27,6 +28,13 @@ interface QueryErrorStateProps {
    * `resource="checks"` -> "Could not load checks".
    */
   resource?: string;
+  /**
+   * `compact`: one muted-destructive line with an inline "Retry" link, for a
+   * popover, a picker or a card row where the full Alert is too heavy. The
+   * message and `onRetry` contract are the same. Default is the full Alert.
+   */
+  compact?: boolean;
+  className?: string;
 }
 
 /**
@@ -38,12 +46,29 @@ export const QueryErrorState: React.FC<QueryErrorStateProps> = ({
   error,
   onRetry,
   resource,
+  compact = false,
+  className,
 }) => {
   const message = extractErrorMessage(error);
   const title = resource ? `Could not load ${resource}` : "Something went wrong";
 
+  if (compact) {
+    return (
+      <p
+        role="alert"
+        className={cn("text-sm text-destructive", className)}
+      >
+        {resource ? `${title}. ` : ""}
+        {message}{" "}
+        <Button variant="link" size="inline" onClick={onRetry}>
+          Retry
+        </Button>
+      </p>
+    );
+  }
+
   return (
-    <Alert variant="error">
+    <Alert variant="error" className={className}>
       <AlertIcon>
         <AlertCircle className="h-4 w-4" />
       </AlertIcon>

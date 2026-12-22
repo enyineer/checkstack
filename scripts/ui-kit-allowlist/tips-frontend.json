@@ -1,0 +1,28 @@
+{
+  "bordered-surface": {
+    "src/tour/TourPromptView.tsx": 1,
+    "src/tour/TourStepView.tsx": 1
+  },
+  "hover-drift": {
+    "src/components/Tip.tsx": 1
+  },
+  "loading-paragraph": {
+    "src/tour/TourPanel.tsx": 1
+  },
+  "raw-button": {
+    "src/components/Tip.tsx": 2,
+    "src/components/TipBanner.tsx": 1,
+    "src/tour/TourChapterListView.tsx": 1,
+    "src/tour/TourChapterShell.tsx": 1,
+    "src/tour/TourCollapsedRow.tsx": 1,
+    "src/tour/TourPromptView.tsx": 1,
+    "src/tour/TourStepView.tsx": 1
+  },
+  "raw-subheading": {
+    "src/tour/TourChapterListView.tsx": 1,
+    "src/tour/TourChapterShell.tsx": 1
+  },
+  "status-fill-as-text": {
+    "src/home/HomeGetStartedView.tsx": 1
+  }
+}

@@ -48,6 +48,7 @@ const GROUPS = {
     "check:plugin-pack",
     "check:story-coverage",
     "check:disclosure",
+    "check:ui-kit",
     "check:docs-ui-paths",
     "check:storybook",
   ],

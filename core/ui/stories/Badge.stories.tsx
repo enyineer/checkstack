@@ -32,3 +32,22 @@ export const Variants: Story = {
     </div>
   ),
 };
+
+/** `size="sm"`, `mono` and `truncate`; `as="span"` inside a sentence. */
+export const SmallMonoTruncate: Story = {
+  render: () => (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge size="sm" variant="outline">small</Badge>
+        <Badge size="sm" mono variant="outline">v1.36.0</Badge>
+        <Badge mono>GET</Badge>
+      </div>
+      <div className="w-32">
+        <Badge truncate variant="outline">a-very-long-environment-name</Badge>
+      </div>
+      <p className="text-sm">
+        Deployed to <Badge as="span" size="sm" variant="outline">production</Badge> today.
+      </p>
+    </div>
+  ),
+};

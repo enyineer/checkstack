@@ -1,0 +1,8 @@
+{
+  "local-back-link": {
+    "src/components/SettingsSidebar.tsx": 1
+  },
+  "raw-button": {
+    "src/components/SettingsSearch.tsx": 1
+  }
+}

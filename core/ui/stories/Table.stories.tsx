@@ -88,3 +88,51 @@ export const WithFooter: Story = {
     </div>
   ),
 };
+
+/** `density="compact"` tightens a dense reference table inside a card or panel. */
+export const Compact: Story = {
+  render: () => (
+    <div className="max-w-md rounded-md border border-border bg-card">
+      <Table density="compact" aria-label="Error codes">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Code</TableHead>
+            <TableHead>Meaning</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell>401</TableCell>
+            <TableCell>Not signed in</TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell>403</TableCell>
+            <TableCell>No access to this resource</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  ),
+};
+
+/** `bare` skips the horizontal scroller, for a table inside a container that already scrolls. */
+export const Bare: Story = {
+  render: () => (
+    <div className="max-w-md overflow-auto rounded-md border border-border bg-card">
+      <Table bare aria-label="Headers">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Value</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell>accept</TableCell>
+            <TableCell>application/json</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  ),
+};

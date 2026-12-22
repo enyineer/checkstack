@@ -8,8 +8,8 @@ export interface KpiValueProps {
   value: string | number;
   /** Unit after the value, rendered at 0.6em in muted ink ("ms", "%"). */
   unit?: string;
-  /** `card` = 20px, `kpi` (default) = 40px, `wall` = 64px. */
-  size?: "card" | "kpi" | "wall";
+  /** `card` = 20px, `lg` = 30px, `kpi` (default) = 40px, `wall` = 64px. */
+  size?: "card" | "lg" | "kpi" | "wall";
   /**
    * Colours the number, always together with a glyph so status never rests
    * on hue alone.
@@ -20,12 +20,14 @@ export interface KpiValueProps {
 
 const sizeClass: Record<NonNullable<KpiValueProps["size"]>, string> = {
   card: "text-xl",
+  lg: "text-3xl",
   kpi: "text-kpi",
   wall: "text-wall",
 };
 
 const glyphSize: Record<NonNullable<KpiValueProps["size"]>, 10 | 12 | 16> = {
   card: 10,
+  lg: 12,
   kpi: 12,
   wall: 16,
 };

@@ -54,3 +54,15 @@ export const AllSizes: Story = {
 };
 
 export const Disabled: Story = { args: { disabled: true } };
+
+/** `size="inline"`: a link-style button INSIDE a sentence; it inherits the font size and wraps with the text. */
+export const InlineInSentence: Story = {
+  render: () => (
+    <p className="max-w-xs text-xs text-muted-foreground">
+      The teams could not be loaded because the request timed out.{" "}
+      <Button variant="link" size="inline">
+        Retry
+      </Button>
+    </p>
+  ),
+};

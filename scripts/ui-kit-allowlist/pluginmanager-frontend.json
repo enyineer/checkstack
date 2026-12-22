@@ -1,0 +1,20 @@
+{
+  "field-error-p": {
+    "src/components/SourceForm.tsx": 2,
+    "src/pages/InstallPluginPage.tsx": 1,
+    "src/pages/PluginEventsPage.tsx": 2
+  },
+  "loading-paragraph": {
+    "src/components/SourceForm.tsx": 1
+  },
+  "raw-button": {
+    "src/pages/InstalledPluginsPage.tsx": 1
+  },
+  "raw-details": {
+    "src/components/FeatureName.tsx": 1,
+    "src/pages/InstallPluginPage.tsx": 1
+  },
+  "raw-pre": {
+    "src/pages/InstallPluginPage.tsx": 1
+  }
+}

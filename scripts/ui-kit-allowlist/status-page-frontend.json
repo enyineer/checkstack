@@ -1,0 +1,39 @@
+{
+  "bordered-surface": {
+    "src/pages/PublicStatusPage.tsx": 2,
+    "src/pages/StatusPageBuilderPage.tsx": 2,
+    "src/pages/StatusPageCreatePage.tsx": 1,
+    "src/pages/StatusPagesListPage.tsx": 1
+  },
+  "field-error-p": {
+    "src/pages/PublicStatusPage.tsx": 1
+  },
+  "local-back-link": {
+    "src/public-kit/detail.tsx": 1
+  },
+  "raw-button": {
+    "src/components/EventFeedScopeEditor.tsx": 1,
+    "src/pages/StatusPageBuilderPage.tsx": 1
+  },
+  "raw-clipboard": {
+    "src/pages/StatusPageBuilderPage.tsx": 1,
+    "src/pages/StatusPagesListPage.tsx": 1
+  },
+  "raw-radio": {
+    "src/pages/PublicStatusPage.tsx": 2
+  },
+  "raw-subheading": {
+    "src/pages/PublicStatusPage.tsx": 1,
+    "src/pages/StatusPageBuilderPage.tsx": 2,
+    "src/public-kit/Section.tsx": 1,
+    "src/renderers.tsx": 1
+  },
+  "status-fill-as-text": {
+    "src/pages/PublicStatusPage.tsx": 1,
+    "src/pages/StatusPageBuilderPage.tsx": 2,
+    "src/public-kit/Section.tsx": 1
+  },
+  "tinted-status-fill": {
+    "src/pages/StatusPageBuilderPage.tsx": 2
+  }
+}

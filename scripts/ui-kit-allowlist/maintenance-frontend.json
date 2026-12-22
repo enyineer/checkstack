@@ -1,0 +1,20 @@
+{
+  "bordered-surface": {
+    "src/components/MaintenanceUpdateForm.tsx": 1,
+    "src/pages/MaintenanceEditorPage.tsx": 1,
+    "src/pages/MaintenancesPage.tsx": 2
+  },
+  "date-fns-relative": {
+    "src/components/DashboardUpcomingMaintenances.tsx": 1
+  },
+  "hover-drift": {
+    "src/pages/MaintenanceDetailPage.tsx": 2
+  },
+  "raw-subheading": {
+    "src/pages/MaintenanceDetailPage.tsx": 5,
+    "src/status-page/MaintenanceWidget.tsx": 1
+  },
+  "tinted-status-fill": {
+    "src/pages/MaintenancesPage.tsx": 1
+  }
+}

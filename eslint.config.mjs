@@ -206,6 +206,9 @@ export default tseslint.config(
   {
     files: [
       "core/*-frontend/src/**/*.{ts,tsx}",
+      // The app shell (`core/frontend`) is not matched by `core/*-frontend`:
+      // it is listed explicitly so the shell obeys the same rules.
+      "core/frontend/src/**/*.{ts,tsx}",
       "plugins/*-frontend/src/**/*.{ts,tsx}",
       "core/ui/src/**/*.{ts,tsx}",
     ],
@@ -234,6 +237,7 @@ export default tseslint.config(
   {
     files: [
       "core/*-frontend/src/**/*.{ts,tsx}",
+      "core/frontend/src/**/*.{ts,tsx}",
       "plugins/*-frontend/src/**/*.{ts,tsx}",
       "core/ui/src/**/*.{ts,tsx}",
     ],
@@ -247,6 +251,7 @@ export default tseslint.config(
   {
     files: [
       "core/*-frontend/src/**/*.tsx",
+      "core/frontend/src/**/*.tsx",
       "plugins/*-frontend/src/**/*.tsx",
       "core/ui/src/**/*.tsx",
     ],
@@ -260,6 +265,7 @@ export default tseslint.config(
   {
     files: [
       "core/*-frontend/src/**/*.logic.ts",
+      "core/frontend/src/**/*.logic.ts",
       "plugins/*-frontend/src/**/*.logic.ts",
       "core/ui/src/**/*.logic.ts",
     ],

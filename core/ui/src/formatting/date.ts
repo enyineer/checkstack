@@ -67,6 +67,22 @@ export function formatDateTime(value: DateInput | null | undefined): string {
 }
 
 /**
+ * Like {@link formatDateTime} with the seconds ("Jan 5, 2025, 2:30:05 PM"),
+ * for run and audit timestamps that must be exact. Renders in the display
+ * zone, unlike a raw `date-fns` `format(date, "PPpp")` (which uses the
+ * browser zone and ignores the user's preference).
+ */
+export function formatDateTimeSeconds(value: DateInput | null | undefined): string {
+  const date = toDate(value);
+  if (!date) return "";
+  return date.toLocaleString(undefined, {
+    ...DATE_TIME_FORMAT_OPTIONS,
+    second: "2-digit",
+    timeZone: zone(),
+  });
+}
+
+/**
  * Format a date value as a time-of-day string with seconds on the viewer's
  * clock ("3:37:05 PM", or "15:37:05" on a 24-hour clock). Returns an empty
  * string for absent or invalid input.

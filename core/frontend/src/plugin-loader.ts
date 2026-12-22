@@ -78,7 +78,7 @@ function registerFromModule({
     ...picked,
     metadata: { ...picked.metadata, firstParty },
   };
-  console.log(`🔌 Registering plugin: ${plugin.metadata.pluginId}`);
+  console.log(`Registering plugin: ${plugin.metadata.pluginId}`);
   pluginRegistry.register(plugin);
   return plugin.metadata.pluginId;
 }
@@ -111,7 +111,7 @@ export function registerLocalPlugins(
         firstParty: true,
       });
     } catch (error) {
-      console.error(`❌ Failed to load local plugin from ${path}`, error);
+      console.error(`Failed to load local plugin from ${path}`, error);
     }
   }
 }
@@ -135,7 +135,7 @@ export async function loadLocalPlugins(): Promise<void> {
   } as Record<string, () => Promise<unknown>>;
 
   console.log(
-    `🔌 Loading ${Object.keys(loaders).length} local frontend plugins...`,
+    `Loading ${Object.keys(loaders).length} local frontend plugins...`,
   );
 
   await Promise.all(
@@ -147,7 +147,7 @@ export async function loadLocalPlugins(): Promise<void> {
           firstParty: true,
         });
       } catch (error) {
-        console.error(`❌ Failed to load local plugin from ${path}`, error);
+        console.error(`Failed to load local plugin from ${path}`, error);
       }
     }),
   );
@@ -183,7 +183,7 @@ export async function loadRemotePlugins({
         version?: string;
       }[];
     } catch (error) {
-      console.error("❌ Failed to fetch enabled plugins:", error);
+      console.error("Failed to fetch enabled plugins:", error);
       return;
     }
   }
@@ -196,7 +196,7 @@ export async function loadRemotePlugins({
   ];
   const modules = await Promise.all(
     unique.map(async (plugin) => {
-      console.log(`🔌 Loading remote plugin: ${plugin.name}`);
+      console.log(`Loading remote plugin: ${plugin.name}`);
       try {
         return {
           plugin,
@@ -206,7 +206,7 @@ export async function loadRemotePlugins({
           }),
         };
       } catch (error) {
-        console.error(`❌ Failed to load remote plugin ${plugin.name}:`, error);
+        console.error(`Failed to load remote plugin ${plugin.name}:`, error);
         return;
       }
     }),
@@ -226,7 +226,7 @@ export async function loadRemotePlugins({
     } catch (error) {
       // Loud, and per plugin: a plugin the registry rejects (a duplicate plugin
       // id, a clashing extension id, ...) never loads, the others do.
-      console.error(`❌ Rejected remote plugin ${plugin.name}:`, error);
+      console.error(`Rejected remote plugin ${plugin.name}:`, error);
     }
   }
 }
@@ -241,7 +241,7 @@ export async function loadRemotePlugins({
 export async function loadPlugins(
   overrideModules?: Record<string, unknown>,
 ): Promise<void> {
-  console.log("🔌 discovering plugins...");
+  console.log("discovering plugins...");
   if (overrideModules) {
     registerLocalPlugins(overrideModules);
   } else {
@@ -266,7 +266,7 @@ export async function loadSinglePlugin({
   version?: string;
 }): Promise<void> {
   if (remotePluginIds.has(packageName)) return;
-  console.log(`🔌 Loading single plugin: ${packageName}`);
+  console.log(`Loading single plugin: ${packageName}`);
   try {
     const mod = await loadRemotePluginModule({ packageName, version });
     const pluginId = registerFromModule({
@@ -277,7 +277,7 @@ export async function loadSinglePlugin({
     remotePluginIds.set(packageName, pluginId);
     void warnOnSharedVersionMismatch({ packageName, pluginId });
   } catch (error) {
-    console.error(`❌ Failed to load plugin ${packageName}:`, error);
+    console.error(`Failed to load plugin ${packageName}:`, error);
     throw error;
   }
 }
@@ -294,10 +294,10 @@ export async function loadSinglePlugin({
 export function unloadPlugin({ packageName }: { packageName: string }): void {
   const pluginId = remotePluginIds.get(packageName);
   if (!pluginId) {
-    console.log(`🔌 Nothing to unload for package: ${packageName}`);
+    console.log(`Nothing to unload for package: ${packageName}`);
     return;
   }
-  console.log(`🔌 Unloading plugin: ${pluginId} (${packageName})`);
+  console.log(`Unloading plugin: ${pluginId} (${packageName})`);
   pluginRegistry.unregister(pluginId);
   remotePluginIds.delete(packageName);
 }

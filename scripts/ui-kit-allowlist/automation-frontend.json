@@ -1,0 +1,79 @@
+{
+  "bordered-surface": {
+    "src/components/ArtifactDataView.tsx": 1,
+    "src/components/ArtifactsTable.tsx": 1,
+    "src/editor/RunReplayPicker.tsx": 1,
+    "src/editor/target/TargetPicker.tsx": 1,
+    "src/pages/AllRunsPanel.tsx": 1,
+    "src/pages/RunDetailPage.tsx": 1,
+    "src/pages/RunsPage.tsx": 1,
+    "src/pages/TemplatesPanel.tsx": 1
+  },
+  "date-fns-relative": {
+    "src/components/ArtifactsTable.tsx": 1,
+    "src/pages/AllRunsPanel.tsx": 2,
+    "src/pages/AutomationsListPanel.tsx": 3,
+    "src/pages/RunDetailPage.tsx": 2,
+    "src/pages/RunsPage.tsx": 2
+  },
+  "field-error-p": {
+    "src/components/AutomationNameField.tsx": 1,
+    "src/components/RunAsServiceAccountPicker.tsx": 1,
+    "src/components/RunNowDialog.tsx": 1,
+    "src/editor/OutcomeConditionCard.tsx": 2,
+    "src/editor/StepTestPanel.tsx": 1,
+    "src/editor/TriggerFilterField.tsx": 1,
+    "src/editor/action-leaf-cards.tsx": 1,
+    "src/editor/target/TargetPicker.tsx": 2,
+    "src/pages/RunDetailPage.tsx": 1
+  },
+  "hover-drift": {
+    "src/components/ArtifactsTable.tsx": 1,
+    "src/components/AutomationGroupCombobox.tsx": 1,
+    "src/components/SaveBlockersSummary.tsx": 1,
+    "src/editor/ItemPicker.tsx": 1,
+    "src/editor/target/TargetPicker.tsx": 2
+  },
+  "loading-paragraph": {
+    "src/editor/AutomationDefinitionEditor.tsx": 1,
+    "src/editor/action-leaf-cards.tsx": 1,
+    "src/editor/target/TargetPicker.tsx": 1
+  },
+  "raw-button": {
+    "src/components/ArtifactsTable.tsx": 1,
+    "src/components/AutomationGroupCombobox.tsx": 2,
+    "src/components/SaveBlockersSummary.tsx": 1,
+    "src/editor/ItemPicker.tsx": 1,
+    "src/editor/OutcomeTriggerCard.tsx": 1,
+    "src/editor/TriggerFilterField.tsx": 1,
+    "src/editor/target/TargetPicker.tsx": 3,
+    "src/pages/AutomationEditPage.tsx": 1,
+    "src/pages/TemplatesPanel.tsx": 1
+  },
+  "raw-details": {
+    "src/components/ArtifactDataView.tsx": 1,
+    "src/pages/RunDetailPage.tsx": 2
+  },
+  "raw-dl": {
+    "src/components/ArtifactDataView.tsx": 1
+  },
+  "raw-subheading": {
+    "src/pages/AutomationEditPage.tsx": 1,
+    "src/pages/TemplatesPanel.tsx": 1
+  },
+  "raw-table": {
+    "src/components/OutcomeCheckView.tsx": 1
+  },
+  "raw-textarea": {
+    "src/editor/action-leaf-cards.tsx": 1
+  },
+  "status-fill-as-text": {
+    "src/editor/RunReplayPicker.tsx": 1,
+    "src/pages/RunDetailPage.tsx": 2
+  },
+  "tinted-status-fill": {
+    "src/editor/ConditionEditor.tsx": 1,
+    "src/editor/action-composite-cards.tsx": 1,
+    "src/editor/action-leaf-cards.tsx": 1
+  }
+}

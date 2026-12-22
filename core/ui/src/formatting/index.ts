@@ -18,6 +18,7 @@ export {
   formatClockTime,
   formatDate,
   formatDateTime,
+  formatDateTimeSeconds,
   formatTime,
   formatWeekdayDateTime,
   type DateInput,

@@ -38,3 +38,15 @@ export const NonErrorPayload: Story = {
     },
   },
 };
+
+/** `compact`: one line with an inline Retry, for a popover, a picker or a card row. */
+export const Compact: Story = {
+  args: {
+    compact: true,
+    resource: "teams",
+    error: new Error("The request timed out."),
+    onRetry: () => {
+      console.log("retry clicked");
+    },
+  },
+};

@@ -29,3 +29,17 @@ export const OpenByDefault: Story = {
     </Disclosure>
   ),
 };
+
+/** `variant="row"`: a full-width header row with content at the far end. */
+export const Row: Story = {
+  render: () => (
+    <div className="max-w-lg divide-y divide-border rounded-md border border-border bg-card">
+      <Disclosure variant="row" label="Run 128" summary="failed" trailing={<span>3s ago</span>}>
+        <p className="px-3 pb-3 text-sm text-muted-foreground">Step 2 timed out after 30 seconds.</p>
+      </Disclosure>
+      <Disclosure variant="row" label="Run 127" trailing={<span>1m ago</span>} defaultOpen>
+        <p className="px-3 pb-3 text-sm text-muted-foreground">All steps passed.</p>
+      </Disclosure>
+    </div>
+  ),
+};

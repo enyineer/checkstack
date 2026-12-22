@@ -318,6 +318,12 @@ jobs:
         if: success() || failure()
         run: bun run check:disclosure 2>&1 | tee -a "$OUT"
 
+      # Frontends use the shared @checkstack/ui components instead of
+      # hand-rolled equivalents (ratchet baselines in scripts/ui-kit-allowlist).
+      - name: Frontends use the shared UI kit
+        if: success() || failure()
+        run: bun run check:ui-kit 2>&1 | tee -a "$OUT"
+
       # App URL paths named in the docs match a real route.
       - name: Docs name real app locations
         if: success() || failure()

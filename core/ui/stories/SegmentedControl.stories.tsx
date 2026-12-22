@@ -178,3 +178,53 @@ export const InGridParent: Story = {
     </div>
   ),
 };
+
+type Severity = "ok" | "warn" | "down";
+
+const SeverityFilter = () => {
+  const [value, setValue] = useState<Severity | null>("down");
+  return (
+    <SegmentedControl<Severity>
+      ariaLabel="Status filter"
+      allowDeselect
+      value={value}
+      onValueChange={setValue}
+      options={[
+        { value: "ok", label: "Healthy", count: 41 },
+        { value: "warn", label: "Degraded", count: 3 },
+        { value: "down", label: "Down", count: 0 },
+      ]}
+    />
+  );
+};
+
+/** `allowDeselect` + `count`: clicking the selected segment clears the filter. */
+export const DeselectableWithCounts: Story = { render: () => <SeverityFilter /> };
+
+type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+const Weekdays = () => {
+  const [days, setDays] = useState<Weekday[]>(["mon", "tue", "wed", "thu", "fri"]);
+  return (
+    <SegmentedControl<Weekday>
+      ariaLabel="Days of the week"
+      multiple
+      wrap
+      size="sm"
+      value={days}
+      onValueChange={setDays}
+      options={[
+        { value: "mon", label: "Mon" },
+        { value: "tue", label: "Tue" },
+        { value: "wed", label: "Wed" },
+        { value: "thu", label: "Thu" },
+        { value: "fri", label: "Fri" },
+        { value: "sat", label: "Sat" },
+        { value: "sun", label: "Sun" },
+      ]}
+    />
+  );
+};
+
+/** `multiple` + `wrap`: a toggle set (weekdays, severity bands). */
+export const MultipleWrapped: Story = { render: () => <Weekdays /> };

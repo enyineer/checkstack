@@ -5,6 +5,7 @@ import type { StatusOrNeutral } from "@checkstack/common";
 import { cn, focusRing } from "../utils";
 import { Button } from "./Button";
 import { Skeleton } from "./Skeleton";
+import { Subheading } from "./Subheading";
 import { useDisclosure } from "./Disclosure";
 import { usePerformance } from "./PerformanceProvider";
 import { StatusGlyph } from "./status/StatusGlyph";
@@ -245,15 +246,13 @@ export const SectionCardSubheading: React.FC<{
   count?: number;
   className?: string;
 }> = ({ children, count, className }) => (
-  <h3
-    className={cn(
-      "px-4 pb-0.5 pt-2.5 text-xs font-medium text-muted-foreground",
-      className,
-    )}
+  <Subheading
+    tone="label"
+    count={count}
+    className={cn("px-4 pb-0.5 pt-2.5", className)}
   >
     {children}
-    {count !== undefined && <span className="ml-1 tabular-nums">{count}</span>}
-  </h3>
+  </Subheading>
 );
 
 /** A list of {@link SectionCardRow}s with hairline dividers. */

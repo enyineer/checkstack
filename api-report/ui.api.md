@@ -120,14 +120,19 @@ interface AppMarkProps { size?: number; status?: StatusKind; title?: string; cla
 const BackLink: React.FC<BackLinkProps>
 ```
 
+### BackLinkProps
+```ts
+interface BackLinkProps { to?: string; onClick?: () => void; asChild?: boolean; children?: React.ReactNode; className?: string; }
+```
+
 ### Badge
 ```ts
-function Badge({ className, variant, ...props }: BadgeProps): React.JSX.Element
+function Badge({ className, variant, size, mono, truncate, as, title, children, ...props }: BadgeProps): React.JSX.Element
 ```
 
 ### BadgeProps
 ```ts
-interface BadgeProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> { }
+interface BadgeProps extends Omit<React.HTMLAttributes<HTMLElement>, "children">, Omit<VariantProps<typeof badgeVariants>, "mono" | "truncate"> { children?: React.ReactNode; size?: "md" | "sm"; mono?: boolean; truncate?: boolean; as?: "div" | "span"; }
 ```
 
 ### Breadcrumb
@@ -260,6 +265,16 @@ type ChartTooltipTone = "ok" | "warn" | "down" | "unknown" | "primary" | "muted"
 const Checkbox: React.FC<CheckboxProps>
 ```
 
+### Chip
+```ts
+function Chip({ children, onRemove, removeLabel, onClick, selected, variant, icon, disabled, title, className, }: ChipProps): React.ReactElement
+```
+
+### ChipProps
+```ts
+interface ChipProps { children: React.ReactNode; onRemove?: () => void; removeLabel?: string; onClick?: () => void; selected?: boolean; variant?: "solid" | "dashed"; icon?: React.ReactNode; disabled?: boolean; title?: string; className?: string; }
+```
+
 ### ClickableCard
 ```ts
 const ClickableCard: React.ForwardRefExoticComponent<ClickableCardProps & React.RefAttributes<HTMLDivElement>>
@@ -273,6 +288,16 @@ interface ClickableCardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 
 ### ClockPreference
 ```ts
 type ClockPreference = "12h" | "24h";
+```
+
+### CodeBlock
+```ts
+function CodeBlock({ code, ariaLabel, maxHeight, wrap, copyLabel, className, }: CodeBlockProps): React.ReactElement
+```
+
+### CodeBlockProps
+```ts
+interface CodeBlockProps { code: string; ariaLabel: string; maxHeight?: keyof typeof MAX_HEIGHT_CLASS; wrap?: boolean; copyLabel?: string; className?: string; }
 ```
 
 ### CodeEditor
@@ -405,6 +430,16 @@ interface ContextSampleEditorProps { value: string; onChange: (value: string) =>
 type ControlSize = "default" | "sm";
 ```
 
+### CopyButton
+```ts
+function CopyButton({ value, label, text, variant, size, disabled, className, }: CopyButtonProps): React.ReactElement
+```
+
+### CopyButtonProps
+```ts
+interface CopyButtonProps { value: string; label?: string; text?: string; variant?: ButtonProps["variant"]; size?: IconButtonSize; disabled?: boolean; className?: string; }
+```
+
 ### CopyableValue
 ```ts
 const CopyableValue: React.FC<CopyableValueProps>
@@ -412,7 +447,7 @@ const CopyableValue: React.FC<CopyableValueProps>
 
 ### CopyableValueProps
 ```ts
-interface CopyableValueProps { value: string; label?: string; shownOnce?: boolean; warningMessage?: string; multiline?: boolean; className?: string; }
+interface CopyableValueProps { value: string; label?: string; shownOnce?: boolean; warningMessage?: string; multiline?: boolean; truncate?: boolean; maxHeight?: "sm" | "md" | "lg"; inline?: boolean; className?: string; }
 ```
 
 ### CountPill
@@ -458,6 +493,16 @@ const DISTRIBUTION_OTHER_ID: "__other"
 ### DOCS_ROOT_URL
 ```ts
 const DOCS_ROOT_URL: "https://enyineer.github.io/checkstack"
+```
+
+### DangerZone
+```ts
+function DangerZone({ id, title, description, actionLabel, actionIcon, confirm, onConfirm, pending, disabled, }: DangerZoneProps): React.ReactElement
+```
+
+### DangerZoneProps
+```ts
+interface DangerZoneProps { id?: string; title?: string; description: React.ReactNode; actionLabel: string; actionIcon?: React.ReactNode; confirm: Pick<ConfirmOptions, "title" | "description" | "confirmLabel" | "confirmPhrase" | "confirmPhraseLabel">; onConfirm: () => void; pending?: boolean; disabled?: boolean; }
 ```
 
 ### DataTable
@@ -510,6 +555,11 @@ interface DataTableFiltersApi { state: DataTableFilterState; debounced: DataTabl
 interface DataTableProps<TData> { data: TData[]; columns: DataTableColumn<TData>[]; getRowId: (row: TData) => string; searchable?: boolean; searchPlaceholder?: string; facets?: ReadonlyArray<DataTableFacet<TData> | DataTableFacetControl>; filters?: DataTableFilterState; onFiltersChange?: (next: DataTableFilterState) => void; onClearFilters?: () => void; defaultSort?: { columnId: string; direction: "asc" | "desc"; }; onRowClick?: (row: TData) => void; getRowProps?: (row: TData) => { selected?: boolean; } & React.HTMLAttributes<HTMLTableRowElement>; renderMobileCard?: (row: TData) => React.ReactNode; toolbar?: React.ReactNode; filterExtras?: React.ReactNode; emptyState?: React.ReactNode; noResultsState?: React.ReactNode; surface?: boolean; fixedLayout?: boolean; className?: string; }
 ```
 
+### DateFormatters
+```ts
+interface DateFormatters { date: (value: DateInput | null | undefined) => string; dateTime: (value: DateInput | null | undefined) => string; dateTimeSeconds: (value: DateInput | null | undefined) => string; time: (value: DateInput | null | undefined) => string; relative: (value: DateInput | null | undefined) => string; }
+```
+
 ### DateInput
 ```ts
 type DateInput = Date | string | number;
@@ -547,12 +597,17 @@ interface DateTimePickerProps { value: Date | undefined; onChange: (date: Date |
 
 ### DateTimeText
 ```ts
-function DateTimeText({ value, mode, className, }: DateTimeTextProps): React.ReactElement | null
+function DateTimeText({ value, mode, liveMs, className, }: DateTimeTextProps): React.ReactElement | null
+```
+
+### DateTimeTextMode
+```ts
+type DateTimeTextMode = "relative" | "datetime" | "datetime-seconds" | "date" | "time";
 ```
 
 ### DateTimeTextProps
 ```ts
-interface DateTimeTextProps { value: DateInput | null | undefined; mode?: "relative" | "datetime" | "date"; className?: string; }
+interface DateTimeTextProps { value: DateInput | null | undefined; mode?: DateTimeTextMode; liveMs?: number | false; className?: string; }
 ```
 
 ### DefinitionLabel
@@ -667,7 +722,7 @@ const Disclosure: React.FC<DisclosureProps>
 
 ### DisclosureProps
 ```ts
-interface DisclosureProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> { label: React.ReactNode; summary?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; keepMounted?: boolean; }
+interface DisclosureProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> { label: React.ReactNode; summary?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; keepMounted?: boolean; variant?: "inline" | "row"; trailing?: React.ReactNode; }
 ```
 
 ### DistributionBar
@@ -687,7 +742,12 @@ interface DistributionSlice { id: string; label: string; value: number; }
 
 ### DropdownMenuItem
 ```ts
-const DropdownMenuItem: React.FC<{ children: React.ReactNode; onClick?: () => void; className?: string; icon?: React.ReactNode; description?: React.ReactNode; closeOnClick?: boolean; }>
+const DropdownMenuItem: React.FC<DropdownMenuItemProps>
+```
+
+### DropdownMenuItemProps
+```ts
+interface DropdownMenuItemProps { children: React.ReactNode; onClick?: () => void; className?: string; icon?: React.ReactNode; description?: React.ReactNode; closeOnClick?: boolean; disabled?: boolean; disabledReason?: string; tone?: "default" | "destructive"; dense?: boolean; selected?: boolean; }
 ```
 
 ### DropdownMenuLabel
@@ -860,6 +920,16 @@ type EditorStarterTemplates = Partial<Record<EditorType, string | ReadonlyArray<
 type EditorType = "none" | "raw" | "json" | "yaml" | "xml" | "markdown" | "formdata" | "javascript" | "typescript" | "shell";
 ```
 
+### EmptyHint
+```ts
+function EmptyHint({ icon, className, children, ...props }: EmptyHintProps): React.ReactElement
+```
+
+### EmptyHintProps
+```ts
+interface EmptyHintProps extends React.HTMLAttributes<HTMLParagraphElement> { icon?: React.ReactNode; }
+```
+
 ### EmptyState
 ```ts
 const EmptyState: React.FC<EmptyStateProps>
@@ -882,17 +952,17 @@ const FLEX_COLUMN_MIN: "12rem"
 
 ### Fact
 ```ts
-interface Fact { label: string; value: ReactNode; }
+interface Fact { label: ReactNode; value: ReactNode; key?: string; }
 ```
 
 ### FactList
 ```ts
-function FactList({ facts }: FactListProps): JSX.Element
+function FactList({ facts, size, layout, columns, divided, mono, labelWidth, className, }: FactListProps): JSX.Element
 ```
 
 ### FactListProps
 ```ts
-interface FactListProps { facts: ReadonlyArray<Fact | null | undefined | false>; }
+interface FactListProps { facts: ReadonlyArray<Fact | null | undefined | false>; size?: "sm" | "md"; layout?: "inline" | "stacked"; columns?: 1 | 2 | 3 | 4; divided?: boolean; mono?: boolean; labelWidth?: string; className?: string; }
 ```
 
 ### FieldErrorMap
@@ -1120,6 +1190,21 @@ function HoverFlyout({ label, trigger, heading, menuClassName, children, }: Hove
 interface HoverFlyoutProps { label: string; trigger: React.ReactNode; heading?: React.ReactNode; menuClassName?: string; children?: React.ReactNode; }
 ```
 
+### IconButton
+```ts
+const IconButton: React.ForwardRefExoticComponent<IconButtonProps & React.RefAttributes<HTMLButtonElement>>
+```
+
+### IconButtonProps
+```ts
+interface IconButtonProps extends Omit<ButtonProps, "children" | "aria-label" | "size" | "asChild"> { label: string; icon: React.ReactNode; size?: IconButtonSize; }
+```
+
+### IconButtonSize
+```ts
+type IconButtonSize = "md" | "sm" | "xs";
+```
+
 ### IconName
 ```ts
 type IconName = LucideIconName | BrandIconName;
@@ -1133,6 +1218,11 @@ const IdText: React.FC<IdTextProps>
 ### IdTextProps
 ```ts
 interface IdTextProps { value: string; kind?: "quote" | "key"; className?: string; }
+```
+
+### InlineCode
+```ts
+const InlineCode: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLElement> & React.RefAttributes<HTMLElement>>
 ```
 
 ### Input
@@ -1165,6 +1255,11 @@ type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & { "x-sections"?: FormSect
 interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> { "x-secret"?: boolean; "x-suggest"?: "time-zone" | "language-tag"; "x-color"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-hidden"?: boolean; "x-searchable"?: boolean; "x-editor-types"?: EditorType[]; "x-hidden-when"?: Record<string, string[]>; "x-dur ...[len=1261 sha1=3b9748dfb8dc]
 ```
 
+### Kbd
+```ts
+const Kbd: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLElement> & React.RefAttributes<HTMLElement>>
+```
+
 ### KeyValueEditor
 ```ts
 const KeyValueEditor: React.FC<KeyValueEditorProps>
@@ -1182,7 +1277,7 @@ const KpiValue: React.FC<KpiValueProps>
 
 ### KpiValueProps
 ```ts
-interface KpiValueProps { value: string | number; unit?: string; size?: "card" | "kpi" | "wall"; status?: StatusKind; className?: string; }
+interface KpiValueProps { value: string | number; unit?: string; size?: "card" | "lg" | "kpi" | "wall"; status?: StatusKind; className?: string; }
 ```
 
 ### LOCAL_RESOURCE_PAGE_SIZE
@@ -1238,6 +1333,16 @@ interface LinksEditorVisibility { options: { value: string; label: string; }[]; 
 ### ListEmptyState
 ```ts
 const ListEmptyState: React.FC<ListEmptyStateProps>
+```
+
+### ListboxOption
+```ts
+function ListboxOption({ id, selected, active, disabled, onSelect, icon, description, className, children, }: ListboxOptionProps): React.ReactElement
+```
+
+### ListboxOptionProps
+```ts
+interface ListboxOptionProps { id?: string; selected?: boolean; active?: boolean; disabled?: boolean; onSelect: () => void; icon?: React.ReactNode; description?: React.ReactNode; className?: string; children: React.ReactNode; }
 ```
 
 ### LoadingSpinner
@@ -1395,6 +1500,26 @@ interface NumberInputProps { id?: string; value: number | undefined; onChange: (
 const OWN_CONTROL_SELECTOR: "a, button, input, select, textarea, label, summary, [role='button'], [role='menuitem'], [role='checkbox'], [role='switch'], [role='tab'], [role='link'], [data-own-control]"
 ```
 
+### OptionCard
+```ts
+function OptionCard({ value, title, description, icon, badge, disabled, disabledReason, className, }: OptionCardProps): React.ReactElement
+```
+
+### OptionCardGroup
+```ts
+function OptionCardGroup(props: OptionCardGroupProps): React.ReactElement
+```
+
+### OptionCardGroupProps
+```ts
+type OptionCardGroupProps = OptionCardGroupBaseProps & ({ mode?: "single"; value: string | null | undefined; onValueChange: (value: string) => void; } | { mode: "toggle"; values: readonly string[]; onValuesChange: (values: string[]) => void; });
+```
+
+### OptionCardProps
+```ts
+interface OptionCardProps { value: string; title: React.ReactNode; description?: React.ReactNode; icon?: React.ReactNode; badge?: React.ReactNode; disabled?: boolean; disabledReason?: string; className?: string; }
+```
+
 ### OptionsRequest
 ```ts
 interface OptionsRequest { query?: string; cursor?: string; limit?: number; signal?: AbortSignal; }
@@ -1465,9 +1590,19 @@ interface PaginationProps { page: number; totalPages: number; onPageChange: (pag
 interface PaginationState { page: number; limit: number; offset: number; total: number; totalPages: number; hasNext: boolean; hasPrev: boolean; setPage: (page: number) => void; setLimit: (limit: number) => void; setTotal: (total: number) => void; nextPage: () => void; prevPage: () => void; }
 ```
 
+### Panel
+```ts
+const Panel: React.ForwardRefExoticComponent<PanelProps & React.RefAttributes<HTMLElement>>
+```
+
 ### PanelFrame
 ```ts
 interface PanelFrame { itemId: string; rowId: string; }
+```
+
+### PanelProps
+```ts
+interface PanelProps extends React.HTMLAttributes<HTMLElement> { tone?: keyof typeof TONE_CLASS; padding?: keyof typeof PADDING_CLASS; as?: "div" | "section" | "li" | "ul" | "dl" | "aside"; }
 ```
 
 ### PerformanceProvider
@@ -1570,6 +1705,21 @@ interface PorcelainPalette { ground: string; surface: string; inset: string; ink
 type PorcelainTheme = "light" | "dark";
 ```
 
+### ProgressBar
+```ts
+function ProgressBar({ value, max, tone, size, label, valueText, className, }: ProgressBarProps): React.ReactElement
+```
+
+### ProgressBarProps
+```ts
+interface ProgressBarProps { value: number; max?: number; tone?: ProgressTone; size?: "sm" | "md"; label: string; valueText?: string; className?: string; }
+```
+
+### ProgressTone
+```ts
+type ProgressTone = "default" | "ok" | "warn" | "down" | "info";
+```
+
 ### QueryBoundary
 ```ts
 function QueryBoundary<TData>({ query, queries, resource, loading, denied, empty, idle, isEmpty, isMissing, missing, children, }: QueryBoundaryProps<TData>): React.ReactElement
@@ -1598,6 +1748,26 @@ const QueryErrorState: React.FC<QueryErrorStateProps>
 ### REDUCE_MOTION_STORAGE_KEY
 ```ts
 const REDUCE_MOTION_STORAGE_KEY: "checkstack-low-power"
+```
+
+### RadioGroup
+```ts
+function RadioGroup({ value, onValueChange, ariaLabel, orientation, disabled, className, children, }: RadioGroupProps): React.ReactElement
+```
+
+### RadioGroupItem
+```ts
+function RadioGroupItem({ value, label, description, disabled, className, }: RadioGroupItemProps): React.ReactElement
+```
+
+### RadioGroupItemProps
+```ts
+interface RadioGroupItemProps { value: string; label: React.ReactNode; description?: React.ReactNode; disabled?: boolean; className?: string; }
+```
+
+### RadioGroupProps
+```ts
+interface RadioGroupProps { value: string | undefined; onValueChange: (value: string) => void; ariaLabel: string; orientation?: "vertical" | "horizontal"; disabled?: boolean; className?: string; children: React.ReactNode; }
 ```
 
 ### Range
@@ -1895,6 +2065,16 @@ interface ScriptTestRunArgs { secretOverrides?: Record<string, string>; }
 interface ScriptValidationInput { id: string; source: string; typeDefinitions: string; language: "typescript" | "javascript"; }
 ```
 
+### SearchInput
+```ts
+const SearchInput: React.ForwardRefExoticComponent<SearchInputProps & React.RefAttributes<HTMLInputElement>>
+```
+
+### SearchInputProps
+```ts
+interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "aria-label"> { value: string; onValueChange: (value: string) => void; ariaLabel: string; controlSize?: ControlSize; onClear?: () => void; className?: string; }
+```
+
 ### SearchShortcutHint
 ```ts
 const SearchShortcutHint: React.FC<SearchShortcutHintProps>
@@ -1992,17 +2172,17 @@ const SectionHeader: React.FC<SectionHeaderProps>
 
 ### SegmentedControl
 ```ts
-function SegmentedControl<TValue extends string>({ options, value, onValueChange, ariaLabel, size, className, }: SegmentedControlProps<TValue>): React.ReactElement
+function SegmentedControl<TValue extends string>(props: SegmentedControlProps<TValue>): React.ReactElement
 ```
 
 ### SegmentedControlOption
 ```ts
-interface SegmentedControlOption<TValue extends string> { value: TValue; label: string; title?: string; disabled?: boolean; }
+interface SegmentedControlOption<TValue extends string> { value: TValue; label: string; title?: string; disabled?: boolean; count?: number; icon?: React.ReactNode; }
 ```
 
 ### SegmentedControlProps
 ```ts
-interface SegmentedControlProps<TValue extends string> { options: readonly SegmentedControlOption<TValue>[]; value: TValue; onValueChange: (value: TValue) => void; ariaLabel: string; size?: "sm" | "md"; className?: string; }
+type SegmentedControlProps<TValue extends string> = SegmentedControlBaseProps<TValue> & ({ multiple?: false; allowDeselect?: false; value: TValue; onValueChange: (value: TValue) => void; } | { multiple?: false; allowDeselect: true; value: TValue | null; onValueChange: (value: TValue | null) => void; } | { multiple: true; allowDeselect?: false; value: readonly TValue[]; onValueChange: (value: TValue[]) => void; });
 ```
 
 ### Select
@@ -2222,7 +2402,7 @@ const Spinner: React.FC<SpinnerProps>
 
 ### SpinnerProps
 ```ts
-interface SpinnerProps extends Omit<React.ComponentProps<typeof Loader2>, "ref"> { size?: keyof typeof sizeClasses; className?: string; }
+interface SpinnerProps extends Omit<React.ComponentProps<typeof Loader2>, "ref"> { icon?: LucideIcon; label?: string; size?: keyof typeof sizeClasses; className?: string; }
 ```
 
 ### SplitPane
@@ -2505,6 +2685,16 @@ interface StepperProps { steps: StepperStep[]; activeStep: number; onStepSelect?
 interface StepperStep { id: string; title: string; description?: string; optional?: boolean; }
 ```
 
+### Subheading
+```ts
+function Subheading({ level, tone, icon, count, actions, className, children, }: SubheadingProps): React.ReactElement
+```
+
+### SubheadingProps
+```ts
+interface SubheadingProps { level?: 2 | 3 | 4; tone?: "title" | "label"; icon?: React.ReactNode; count?: number; actions?: React.ReactNode; className?: string; children: React.ReactNode; }
+```
+
 ### SuggestInput
 ```ts
 const SuggestInput: React.ForwardRefExoticComponent<SuggestInputProps & React.RefAttributes<HTMLInputElement>>
@@ -2562,7 +2752,7 @@ interface TabPanelProps { id: string; activeTab: string; children: React.ReactNo
 
 ### Table
 ```ts
-const Table: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLTableElement> & { scrollLabel?: string; } & React.RefAttributes<HTMLTableElement>>
+const Table: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLTableElement> & { scrollLabel?: string; density?: TableDensity; bare?: boolean; } & React.RefAttributes<HTMLTableElement>>
 ```
 
 ### TableBody
@@ -2578,6 +2768,11 @@ const TableCaption: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLTab
 ### TableCell
 ```ts
 const TableCell: React.ForwardRefExoticComponent<React.TdHTMLAttributes<HTMLTableCellElement> & React.RefAttributes<HTMLTableCellElement>>
+```
+
+### TableDensity
+```ts
+type TableDensity = "default" | "compact";
 ```
 
 ### TableFooter
@@ -2830,6 +3025,16 @@ interface UnsavedChangesGuard { confirmDiscard: () => Promise<boolean>; markSave
 interface UseBandHoverResult { hoverIndex: number | null; containerRef: React.RefObject<HTMLDivElement | null>; containerProps: { onMouseMove: (event: React.MouseEvent<HTMLDivElement>) => void; onMouseLeave: () => void; }; tooltipStyle: React.CSSProperties; tooltipClassName: string; }
 ```
 
+### UseCopyToClipboardOptions
+```ts
+interface UseCopyToClipboardOptions { label?: string; resetMs?: number; }
+```
+
+### UseCopyToClipboardResult
+```ts
+interface UseCopyToClipboardResult { copy: (value: string) => Promise<boolean>; copied: boolean; }
+```
+
 ### UseDisclosureOptions
 ```ts
 interface UseDisclosureOptions { open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; }
@@ -3062,7 +3267,7 @@ function buildVariableSections({ groups, values, }: { groups: readonly StepVaria
 
 ### buttonVariants
 ```ts
-const buttonVariants: (props?: (ConfigVariants<{ variant: { primary: string; secondary: string; ghost: string; destructive: string; destructiveSolid: string; link: string; }; size: { default: string; sm: string; lg: string; icon: string; }; }> & ClassProp) | undefined) => string
+const buttonVariants: (props?: (ConfigVariants<{ variant: { primary: string; secondary: string; ghost: string; destructive: string; destructiveSolid: string; link: string; }; size: { default: string; sm: string; lg: string; icon: string; inline: string; }; }> & ClassProp) | undefined) => string
 ```
 
 ### chartCardChromeClass
@@ -3173,6 +3378,11 @@ function controlHeightFor({ size }: { size?: ControlSize; }): string
 ### controlHeightSm
 ```ts
 const controlHeightSm: "h-7"
+```
+
+### copyText
+```ts
+function copyText({ text, clipboard, }: { text: string; clipboard?: Pick<Clipboard, "writeText"> | null; }): Promise<boolean>
 ```
 
 ### countHeartbeat
@@ -3403,6 +3613,11 @@ function formatDate(value: DateInput | null | undefined): string
 ### formatDateTime
 ```ts
 function formatDateTime(value: DateInput | null | undefined): string
+```
+
+### formatDateTimeSeconds
+```ts
+function formatDateTimeSeconds(value: DateInput | null | undefined): string
 ```
 
 ### formatMetricUnitValue
@@ -3715,9 +3930,19 @@ function nearestIndexByFraction({ fraction, positions, }: { fraction: number; po
 function nextHiddenSet({ hidden, allIds, id, isolate, }: { hidden: ReadonlySet<string>; allIds: ReadonlyArray<string>; id: string; isolate: boolean; }): Set<string>
 ```
 
+### nextOptionIndex
+```ts
+function nextOptionIndex({ key, current, count, }: { key: string; current: number; count: number; }): number | undefined
+```
+
 ### nextRadioIndex
 ```ts
 function nextRadioIndex({ key, current, disabled, }: { key: string; current: number; disabled: readonly boolean[]; }): number | undefined
+```
+
+### nextSegmentedSelection
+```ts
+function nextSegmentedSelection<TValue extends string>({ props, clicked, }: { props: SegmentedControlProps<TValue>; clicked: TValue; }): { value: TValue | TValue[] | null; } | undefined
 ```
 
 ### normalizeOptionsResult
@@ -3803,6 +4028,11 @@ function preloadMarkdownHtml(): void
 ### prepareConfigSubmit
 ```ts
 function prepareConfigSubmit({ schema, value, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; keepExistingSecretFields?: string[]; }): { ok: true; config: Record<string, unknown>; } | { ok: false; errors: FieldErrorMap; loading?: true; }
+```
+
+### progressPercent
+```ts
+function progressPercent({ value, max, }: { value: number; max: number; }): number
 ```
 
 ### projectSeries
@@ -4215,6 +4445,11 @@ const useConfirm: () => ConfirmFn
 function useConnectorSetup({ prefix, mode, schema, value, keptSecrets, idPrefix, typeId, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; leadSections?: ReadonlyArray<EditorSectionDef>; extraSection ...[len=1284 sha1=1c4edc6ddd76]
 ```
 
+### useCopyToClipboard
+```ts
+function useCopyToClipboard({ label, resetMs, }?: UseCopyToClipboardOptions): UseCopyToClipboardResult
+```
+
 ### useCreateActionScope
 ```ts
 function useCreateActionScope(): { visible: boolean; value: { claim: () => () => void; }; }
@@ -4223,6 +4458,11 @@ function useCreateActionScope(): { visible: boolean; value: { claim: () => () =>
 ### useDataTableFilters
 ```ts
 function useDataTableFilters({ facetIds, paramPrefix, debounceMs, }: { facetIds: readonly string[]; paramPrefix?: string; debounceMs?: number; }): DataTableFiltersApi
+```
+
+### useDateFormatters
+```ts
+function useDateFormatters(): DateFormatters
 ```
 
 ### useDebouncedValue

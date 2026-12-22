@@ -1,0 +1,12 @@
+{
+  "date-fns-relative": {
+    "src/pages/AnnouncementManagePage.tsx": 2
+  },
+  "raw-button": {
+    "src/components/AnnouncementBanner.tsx": 2,
+    "src/components/DashboardAnnouncements.tsx": 1
+  },
+  "raw-subheading": {
+    "src/components/StatusAnnouncementsWidget.tsx": 2
+  }
+}

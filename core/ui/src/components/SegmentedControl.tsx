@@ -15,16 +15,86 @@ export interface SegmentedControlOption<TValue extends string> {
   /** Optional accessible description (e.g. why an option is disabled). */
   title?: string;
   disabled?: boolean;
+  /** A number after the label (a filter's result count). */
+  count?: number;
+  /** A small leading icon. */
+  icon?: React.ReactNode;
 }
 
-export interface SegmentedControlProps<TValue extends string> {
+interface SegmentedControlBaseProps<TValue extends string> {
   options: readonly SegmentedControlOption<TValue>[];
-  value: TValue;
-  onValueChange: (value: TValue) => void;
   /** Accessible name of the group, e.g. "Scope". Required: the group has no visible label. */
   ariaLabel: string;
   size?: "sm" | "md";
+  /**
+   * Lay the segments out as separate bordered buttons that wrap onto more
+   * rows, for many options (a weekday picker, a severity filter on a phone).
+   * Never falls back to a dropdown. Default: one joined group.
+   */
+  wrap?: boolean;
   className?: string;
+}
+
+export type SegmentedControlProps<TValue extends string> =
+  SegmentedControlBaseProps<TValue> &
+    (
+      | {
+          /** Exactly one segment is always selected (default). */
+          multiple?: false;
+          allowDeselect?: false;
+          value: TValue;
+          onValueChange: (value: TValue) => void;
+        }
+      | {
+          multiple?: false;
+          /**
+           * Clicking the selected segment clears the choice (a filter that
+           * can be off). `value` is `null` while nothing is selected.
+           */
+          allowDeselect: true;
+          value: TValue | null;
+          onValueChange: (value: TValue | null) => void;
+        }
+      | {
+          /** Any number of segments are selected (weekdays, severity bands). */
+          multiple: true;
+          allowDeselect?: false;
+          value: readonly TValue[];
+          onValueChange: (value: TValue[]) => void;
+        }
+    );
+
+/** The next selection after `clicked`, per mode; `undefined` = no change. Pure. */
+export function nextSegmentedSelection<TValue extends string>({
+  props,
+  clicked,
+}: {
+  props: SegmentedControlProps<TValue>;
+  clicked: TValue;
+}): { value: TValue | TValue[] | null } | undefined {
+  if (props.multiple) {
+    return {
+      value: props.value.includes(clicked)
+        ? props.value.filter((entry) => entry !== clicked)
+        : [...props.value, clicked],
+    };
+  }
+  if (props.allowDeselect) {
+    return { value: props.value === clicked ? null : clicked };
+  }
+  return props.value === clicked ? undefined : { value: clicked };
+}
+
+function isSegmentSelected<TValue extends string>({
+  props,
+  candidate,
+}: {
+  props: SegmentedControlProps<TValue>;
+  candidate: TValue;
+}): boolean {
+  return props.multiple
+    ? props.value.includes(candidate)
+    : props.value === candidate;
 }
 
 /**
@@ -61,10 +131,12 @@ function segmentClasses({
   size,
   selected,
   first,
+  wrap = false,
 }: {
   size: "sm" | "md";
   selected: boolean;
   first: boolean;
+  wrap?: boolean;
 }): string {
   return cn(
     // font-medium in EVERY state: selection is the ink fill alone.
@@ -74,7 +146,9 @@ function segmentClasses({
     focusRing,
     "whitespace-nowrap font-medium transition-colors focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
     size === "sm" ? "h-7 px-2.5 text-xs" : cn(controlHeight, "px-3 text-sm"),
-    !first && "border-l border-border-strong",
+    wrap
+      ? "rounded border border-border-strong bg-card"
+      : !first && "border-l border-border-strong",
     selected
       ? "bg-primary text-primary-foreground"
       : "text-foreground hover:bg-hover",
@@ -96,14 +170,14 @@ const GROUP_CLASSES =
  * offered as a dropdown with the same options, accessible name and
  * `onValueChange`, so no option is ever clipped or unreachable.
  */
-export function SegmentedControl<TValue extends string>({
-  options,
-  value,
-  onValueChange,
-  ariaLabel,
-  size = "md",
-  className,
-}: SegmentedControlProps<TValue>): React.ReactElement {
+export function SegmentedControl<TValue extends string>(
+  props: SegmentedControlProps<TValue>,
+): React.ReactElement {
+  const { options, ariaLabel, size = "md", wrap = false, className } = props;
+  // Only the plain single-choice control can become a dropdown: a multi-select
+  // or a deselectable filter has no `Select` equivalent.
+  const canFallBack = !props.multiple && !props.allowDeselect && !wrap;
+  const value = props.multiple || props.value === null ? undefined : props.value;
   // Segments until a measurement says otherwise: no flash of a dropdown, and
   // environments without layout (tests, no ResizeObserver) keep segments.
   const [fits, setFits] = React.useState(true);
@@ -116,7 +190,7 @@ export function SegmentedControl<TValue extends string>({
   const optionsKey = options.map((option) => option.label).join("\u0000");
   React.useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || !canFallBack) return;
     const evaluate = () => {
       // Fitting: the segments are on screen, so the group's own scroll width
       // is the content width (it clips with overflow-hidden). Fallen back:
@@ -139,9 +213,9 @@ export function SegmentedControl<TValue extends string>({
     observer.observe(root);
     if (measureRef.current) observer.observe(measureRef.current);
     return () => observer.disconnect();
-  }, [fits, optionsKey, size]);
+  }, [fits, optionsKey, size, canFallBack]);
 
-  if (!fits) {
+  if (!fits && canFallBack && !props.multiple && !props.allowDeselect) {
     return (
       <div
         ref={rootRef}
@@ -149,7 +223,7 @@ export function SegmentedControl<TValue extends string>({
       >
         <Select
           value={value}
-          onValueChange={(next) => onValueChange(next as TValue)}
+          onValueChange={(next) => props.onValueChange(next as TValue)}
         >
           <SelectTrigger
             aria-label={ariaLabel}
@@ -191,6 +265,9 @@ export function SegmentedControl<TValue extends string>({
                 })}
               >
                 {option.label}
+                {option.count !== undefined && (
+                  <span className="ml-1.5 tabular-nums opacity-70">{option.count}</span>
+                )}
               </button>
             ))}
           </div>
@@ -204,10 +281,13 @@ export function SegmentedControl<TValue extends string>({
       ref={rootRef}
       role="group"
       aria-label={ariaLabel}
-      className={cn(GROUP_CLASSES, className)}
+      className={cn(
+        wrap ? "flex flex-wrap gap-1" : GROUP_CLASSES,
+        className,
+      )}
     >
       {options.map((option, index) => {
-        const selected = option.value === value;
+        const selected = isSegmentSelected({ props, candidate: option.value });
         return (
           <button
             key={option.value}
@@ -216,11 +296,22 @@ export function SegmentedControl<TValue extends string>({
             title={option.title}
             disabled={option.disabled}
             onClick={() => {
-              if (!selected) onValueChange(option.value);
+              const next = nextSegmentedSelection({ props, clicked: option.value });
+              if (next) {
+                (props.onValueChange as (value: unknown) => void)(next.value);
+              }
             }}
-            className={segmentClasses({ size, selected, first: index === 0 })}
+            className={segmentClasses({ size, selected, first: index === 0, wrap })}
           >
+            {option.icon && (
+              <span aria-hidden className="mr-1.5 inline-flex align-middle [&>svg]:size-3.5">
+                {option.icon}
+              </span>
+            )}
             {option.label}
+            {option.count !== undefined && (
+              <span className="ml-1.5 tabular-nums opacity-70">{option.count}</span>
+            )}
           </button>
         );
       })}

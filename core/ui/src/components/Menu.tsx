@@ -1,26 +1,45 @@
 import React, { createContext, useContext } from "react";
+import { Check } from "lucide-react";
 import { cn } from "../utils";
 
 export const MenuCloseContext = createContext<{ onClose?: () => void }>({});
 
-export const DropdownMenuItem: React.FC<{
+export interface DropdownMenuItemProps {
   children: React.ReactNode;
   onClick?: () => void;
   className?: string;
   icon?: React.ReactNode;
   description?: React.ReactNode;
   closeOnClick?: boolean;
-}> = ({
+  /** Not actionable; pair with `disabledReason` to say why. */
+  disabled?: boolean;
+  /** Why the item is disabled; shown as its tooltip. */
+  disabledReason?: string;
+  /** `destructive` reads in the down colour (Delete, Remove). */
+  tone?: "default" | "destructive";
+  /** Tighter rows (`px-2 py-1.5`) for long lists in a popover. */
+  dense?: boolean;
+  /** Mark the current choice with a check (a menu that picks a value). */
+  selected?: boolean;
+}
+
+export const DropdownMenuItem: React.FC<DropdownMenuItemProps> = ({
   children,
   onClick,
   className,
   icon,
   description,
   closeOnClick = true,
+  disabled = false,
+  disabledReason,
+  tone = "default",
+  dense = false,
+  selected,
 }) => {
   const { onClose } = useContext(MenuCloseContext);
 
   const handleClick = () => {
+    if (disabled) return;
     if (onClick) onClick();
     if (closeOnClick && onClose) onClose();
   };
@@ -28,18 +47,33 @@ export const DropdownMenuItem: React.FC<{
   return (
     <button
       onClick={handleClick}
+      disabled={disabled}
+      title={disabled ? disabledReason : undefined}
       className={cn(
-        "flex flex-col items-start w-full px-4 py-2 text-sm text-popover-foreground hover:bg-hover hover:text-foreground transition-colors rounded overflow-hidden",
+        "flex flex-col items-start w-full text-sm transition-colors rounded overflow-hidden disabled:pointer-events-none disabled:opacity-50",
+        dense ? "px-2 py-1.5" : "px-4 py-2",
+        tone === "destructive"
+          ? "text-status-down-text hover:bg-hover"
+          : "text-popover-foreground hover:bg-hover hover:text-foreground",
         className,
       )}
-      role="menuitem"
+      role={selected === undefined ? "menuitem" : "menuitemradio"}
+      aria-checked={selected}
       type="button"
     >
       <div className="flex items-center w-full overflow-hidden">
         {icon && (
-          <span className="mr-3 text-muted-foreground shrink-0">{icon}</span>
+          <span
+            className={cn(
+              "mr-3 shrink-0",
+              tone === "destructive" ? "" : "text-muted-foreground",
+            )}
+          >
+            {icon}
+          </span>
         )}
         <span className="flex-1 text-left truncate">{children}</span>
+        {selected && <Check aria-hidden className="ml-2 size-4 shrink-0" />}
       </div>
       {description && (
         <span

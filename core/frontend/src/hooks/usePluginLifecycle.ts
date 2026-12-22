@@ -34,16 +34,16 @@ export function createPluginLifecycleHandlers({
       packageName: string;
       version?: string;
     }): Promise<void> {
-      console.log(`📥 Received PLUGIN_INSTALLED signal for: ${packageName}`);
+      console.log(`Received PLUGIN_INSTALLED signal for: ${packageName}`);
       try {
         // The loader ignores a package this browser already loaded.
         await loader.loadSinglePlugin({ packageName, version });
       } catch (error) {
-        console.error(`❌ Failed to load plugin ${packageName}:`, error);
+        console.error(`Failed to load plugin ${packageName}:`, error);
       }
     },
     onDeregistered({ packageName }: { packageName: string }): void {
-      console.log(`📥 Received PLUGIN_DEREGISTERED signal for: ${packageName}`);
+      console.log(`Received PLUGIN_DEREGISTERED signal for: ${packageName}`);
       loader.unloadPlugin({ packageName });
     },
   };

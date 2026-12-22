@@ -12,6 +12,7 @@ The Porcelain redesign comes with a set of automated guards so the UI stays flat
 | Story coverage | `bun run check:story-coverage` | Repository checks |
 | Storybook render and accessibility | `bun run storybook:test` in `core/ui` | Storybook |
 | Docs UI locations | `bun run check:docs-ui-paths` | Repository checks |
+| UI kit consistency | `bun run check:ui-kit` (also `bun run test scripts/ui-kit-consistency.guard.test.ts`) | Repository checks, Unit tests |
 | No false all-clear | `bun run test scripts/no-false-all-clear.test.ts` | Unit tests |
 | Gated query usage | `bun run test scripts/gated-query-usage.test.ts` | Unit tests |
 | Slot reads | `bun run test scripts/slot-reads.test.ts` | Unit tests |
@@ -64,6 +65,46 @@ import checkstack from "@checkstack/eslint-plugin";
 
 export default [checkstack.configs.recommended];
 ```
+
+## UI kit consistency
+
+`bun run check:ui-kit` (and the unit test `scripts/ui-kit-consistency.guard.test.ts`) keeps frontend code on the shared components from [the UI kit](/checkstack/developer-guide/frontend/ui-kit/). It scans every `.tsx` file of `core/*-frontend`, `core/frontend` and `plugins/*-frontend` (stories and tests excluded) against a table of rules in `scripts/ui-kit-consistency.logic.ts`. Each rule names the hand-rolled pattern and what to use instead; the failure message repeats both.
+
+| Rule | Flags |
+|---|---|
+| `raw-button` | a `<button>` with a `className` |
+| `raw-dl`, `raw-details`, `raw-table`, `raw-pre`, `raw-kbd`, `raw-textarea`, `raw-radio` | the raw element (`type="radio"` for radios) |
+| `raw-clipboard` | `navigator.clipboard` |
+| `date-fns-relative`, `date-fns-format` | calls of `formatDistanceToNow`-style and `format` imported from `date-fns` |
+| `hardcoded-locale` | `"en-US"` passed to `toLocale*` or `Intl` |
+| `status-fill-as-text` | `text-status-ok` (a fill hue) used as text; use the `-text` token |
+| `tinted-status-fill` | `bg-warning/10`, `bg-status-down/5` and similar tints |
+| `hover-drift` | `hover:bg-accent`, `hover:bg-muted` |
+| `spin-outside-spinner` | `animate-spin` outside `core/ui` |
+| `field-error-p` | a `<p>`, `<span>` or `<div>` with `text-xs|sm` and `text-destructive` |
+| `loading-paragraph` | JSX text such as `Loading teams...` |
+| `raw-subheading` | an `<h3>` or `<h4>` with a `className` |
+| `bordered-surface` | a rounded, bordered, opaque, padded `div`-like box |
+| `local-back-link` | a component named `BackLink`, or a `Link` that wraps `ArrowLeft` |
+
+Violations that predate a rule are tolerated through ratchet baselines, one file per package: `scripts/ui-kit-allowlist/<package>.json`, shaped `rule -> file -> count`. A baseline only goes down:
+
+- a file whose count is HIGHER than its baseline, or a file with no baseline, fails;
+- a baseline HIGHER than the real count fails as stale, so the list shrinks as code is migrated.
+
+```bash
+# After migrating a file to the kit, lower the baselines (never raises one):
+bun run ui-kit:update
+```
+
+A spot that must stay raw (a diff renderer's `<pre>`, a canvas node) carries a comment on its line or the line above instead of a baseline entry. The reason is required:
+
+```tsx
+{/* ui-kit-allow: raw-pre side-by-side diff rendering, one row per line */}
+<pre className="...">{line}</pre>
+```
+
+A package that has finished its migration has no baseline file left.
 
 ## Story coverage
 
