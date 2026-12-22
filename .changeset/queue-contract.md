@@ -8,6 +8,7 @@
 "@checkstack/queue-common": minor
 "@checkstack/queue-backend": minor
 "@checkstack/queue-frontend": minor
+"@checkstack/scripts": minor
 ---
 
 Make the job queue behave as documented on every backend.
@@ -23,6 +24,8 @@ BullMQ backend:
 - Finished jobs are removed (completed after an hour, failed after seven days). The group of a pod that died disappears after five minutes; a worker group nobody consumes is kept for a week.
 - The platform reconnects after a Redis outage, starts while Redis is still down, and can shut down during an outage.
 - Counts and the job list cover all consumer groups. Delayed jobs are counted on their own and no longer raise the queue lag.
+
+The queue backend scaffold is a complete in-memory queue now, with schedules, and runs the contract tests. `nextCronRun` in `@checkstack/queue-api` helps a backend whose broker has no schedules.
 
 Nothing below concerns people who only run Checkstack; it is for plugin authors.
 

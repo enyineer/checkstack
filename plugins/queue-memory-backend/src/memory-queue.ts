@@ -3,6 +3,7 @@ import {
   assertEnqueueOptions,
   assertRecurringOptions,
   isUnrecoverableJobError,
+  nextCronRun,
   retryDelaySeconds,
   type ConsumeOptions,
   type EnqueueOptions,
@@ -26,7 +27,6 @@ import {
   type ConnectionTestOutcome,
 } from "@checkstack/common";
 import { InMemoryQueueConfig } from "./plugin";
-import parser from "cron-parser";
 
 /** Longest `setTimeout` (~24.8 days); a longer one fires immediately. */
 const MAX_TIMEOUT = 2_147_483_647;
@@ -511,7 +511,7 @@ export class InMemoryQueue<T> implements Queue<T> {
       nextRunAt:
         options.cronPattern === undefined
           ? new Date(Date.now() + this.toMs(startDelay))
-          : parser.parseExpression(options.cronPattern).next().toDate(),
+          : nextCronRun({ cronPattern: options.cronPattern }),
       ...schedule,
     };
     this.recurringJobs.set(jobId, job);
@@ -541,7 +541,7 @@ export class InMemoryQueue<T> implements Queue<T> {
       const missed = Math.floor((Date.now() - dueAt.getTime()) / intervalMs);
       job.nextRunAt = new Date(dueAt.getTime() + (missed + 1) * intervalMs);
     } else {
-      job.nextRunAt = parser.parseExpression(job.cronPattern).next().toDate();
+      job.nextRunAt = nextCronRun({ cronPattern: job.cronPattern });
     }
     job.timer = setTimeout(
       () => this.armRecurring({ job }),

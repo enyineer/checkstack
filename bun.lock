@@ -2616,6 +2616,7 @@
       "version": "0.4.3",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "cron-parser": "^4.9.0",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -5619,7 +5620,6 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/queue-memory-common": "workspace:*",
-        "cron-parser": "^4.9.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {

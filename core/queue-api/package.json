@@ -9,6 +9,7 @@
   "main": "src/index.ts",
   "dependencies": {
     "@checkstack/common": "workspace:*",
+    "cron-parser": "^4.9.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {

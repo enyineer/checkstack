@@ -752,6 +752,26 @@ describe("QueueManagerImpl — uninstalling the active backend's plugin", () => 
   });
 });
 
+describe("QueueManagerImpl — options outside the contract", () => {
+  test("are refused before they reach a backend, so every backend can rely on them", async () => {
+    const { manager } = makeManager([fakePlugin("memory")]);
+    await manager.loadConfiguration();
+    const queue = manager.getQueue<string>("q");
+    await expect(
+      queue.enqueue({ data: "x", options: { priority: -1 } }),
+    ).rejects.toThrow(/Invalid enqueue options/);
+    await expect(
+      queue.consume({ consumer: async () => {}, options: { consumerGroup: "" } }),
+    ).rejects.toThrow(/Invalid consume options/);
+    await expect(
+      queue.scheduleRecurring({
+        data: "x",
+        options: { jobId: "j", intervalSeconds: 0 },
+      }),
+    ).rejects.toThrow(/Invalid scheduleRecurring options/);
+  });
+});
+
 describe("QueueManagerImpl — secrets the form never receives", () => {
   test("a blank secret keeps the stored one, for the test and the saved configuration", async () => {
     const seen: unknown[] = [];

@@ -33,6 +33,7 @@
       "assertEnqueueOptions": "function",
       "assertRecurringOptions": "function",
       "isUnrecoverableJobError": "function",
+      "nextCronRun": "function",
       "reconcileRecurringJobs": "function",
       "retryDelaySeconds": "function"
     }

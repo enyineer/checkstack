@@ -422,30 +422,6 @@ export function describeQueueContract<Config>({
           "default 2",
         ]);
       });
-
-      contract("refuses options outside the contract", async () => {
-        const queue = open<string>();
-        for (const options of [
-          { priority: -1 },
-          { priority: QUEUE_MAX_PRIORITY + 1 },
-          { priority: 0.5 },
-          { startDelay: -1 },
-          { jobId: "" },
-        ]) {
-          await expect(queue.enqueue({ data: "x", options })).rejects.toThrow(
-            /Invalid enqueue options/,
-          );
-        }
-        await expect(
-          queue.consume({ consumer: async () => {}, options: { consumerGroup: "" } }),
-        ).rejects.toThrow(/Invalid consume options/);
-        await expect(
-          queue.scheduleRecurring({
-            data: "x",
-            options: { jobId: "j", intervalSeconds: 0 },
-          }),
-        ).rejects.toThrow(/Invalid scheduleRecurring options/);
-      });
     });
 
     describe("retries", () => {

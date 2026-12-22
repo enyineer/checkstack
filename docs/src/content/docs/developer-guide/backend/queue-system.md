@@ -210,6 +210,8 @@ A group of one instance (`groupLifetime: "instance"`, with a name unique to the 
 
 ## Write a queue backend
 
+Start from the scaffold: `bun run create` (or `bunx create-checkstack-plugin`) has a **Queue backend** family with a complete in-memory queue and the contract tests, so you can replace the storage step by step.
+
 A backend is a `QueuePlugin`: metadata, a versioned config, declared capabilities and a factory for `Queue` objects.
 
 ```ts
@@ -284,6 +286,7 @@ register(env) {
 - **Repeating `scheduleRecurring` is normal.** Every instance does it at every boot. It must not add a run, move the next one, or drop one that is due.
 - **Report a failed connection, do not throw it.** `testConnection` resolves to `{ ok: false, message, details }` when the server cannot be used, and leaves nothing behind there.
 - **`movePending` and `importPending`** carry the waiting jobs when an administrator changes the backend. Several instances call `movePending` at once.
+- **Schedules are not optional.** The scheduled jobs of every plugin use them. `nextCronRun` gives the next time of a cron pattern when your broker has no schedules.
 - **Your server can be down.** `consume` must succeed and start later. `enqueue` must fail within seconds, and work again when the server is back.
 
 The platform checks the options of every call (`assertEnqueueOptions` and its siblings), so a backend can rely on their ranges.

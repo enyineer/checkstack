@@ -3,3 +3,4 @@ export * from "./queue-plugin";
 export * from "./reconcile";
 export * from "./unrecoverable";
 export * from "./options";
+export * from "./cron";
