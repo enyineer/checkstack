@@ -24,7 +24,8 @@ const A = {
 } as const;
 
 const clickText = (name: string | RegExp) => async (page: Page) => {
-  await page.getByRole("button", { name }).first().click({ timeout: 8000 });
+  // Single-choice segmented controls are radios, everything else a button.
+  await page.getByRole("button", { name }).or(page.getByRole("radio", { name })).first().click({ timeout: 8000 });
   await page.waitForTimeout(600);
 };
 

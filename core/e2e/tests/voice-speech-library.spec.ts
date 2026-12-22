@@ -186,7 +186,7 @@ test("the library lists the engines with requirements, privacy and licenses, and
   ).toBeVisible();
   await expect(card.getByText("1 CPU core, 16 MB RAM")).toBeVisible();
   await expect(card).toContainText("fixture: MIT (free to use)");
-  await expect(card.getByRole("button", { name: "Install" })).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Install", exact: true })).toBeEnabled();
   // The built-in entries are there too, grouped.
   await expect(page.getByTestId("entry-flite")).toBeVisible();
   await expect(page.getByTestId("entry-whisper-cpp")).toBeVisible();
@@ -337,7 +337,7 @@ test("installing a permissive engine downloads it on this server and shows it re
   );
   await openLibrary(page);
   const card = page.getByTestId(`entry-${FIXTURE_PERMISSIVE_ID}`);
-  await card.getByRole("button", { name: "Install" }).click();
+  await card.getByRole("button", { name: "Install", exact: true }).click();
   // The server row turns Ready once the reconciler downloaded and verified the archive.
   const thisServer = card.locator('[data-testid^="pod-"]').first();
   await expect(thisServer).toHaveAttribute("data-state", "ready", {

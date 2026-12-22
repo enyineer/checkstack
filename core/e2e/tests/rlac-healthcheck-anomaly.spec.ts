@@ -161,7 +161,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
     await memberPage.getByRole("button", { name: /^Add (another )?check item$/ }).click();
     const picker = memberPage.getByRole("dialog");
     await expect(
-      picker.getByRole("heading", { name: /HTTP request/i }),
+      picker.getByRole("button", { name: /HTTP request/i }).first(),
     ).toBeVisible({ timeout: NAV });
     await memberPage.keyboard.press("Escape");
 

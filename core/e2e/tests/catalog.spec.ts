@@ -280,7 +280,7 @@ test.describe("Systems & Catalog", () => {
       .getByRole("button", { name: `Add a system to ${GROUP_NAME}` })
       .click();
     // The portaled option (the renamed system from the earlier edit test).
-    await page.getByRole("button", { name: SYSTEM_NAME_UPDATED }).click();
+    await page.getByRole("option", { name: SYSTEM_NAME_UPDATED }).click();
 
     // The system now appears as a removable member chip on the group row.
     await expect(
@@ -318,7 +318,7 @@ test.describe("Systems & Catalog", () => {
         name: `Attach ${SYSTEM_NAME_UPDATED} to an environment`,
       })
       .click();
-    await page.getByRole("button", { name: ENV_NAME }).click();
+    await page.getByRole("option", { name: ENV_NAME }).click();
 
     // The environment chip lands on the system row...
     await expect(

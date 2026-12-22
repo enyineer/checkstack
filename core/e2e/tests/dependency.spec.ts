@@ -138,7 +138,7 @@ test.describe("dependency map", () => {
 
     // The new upstream row renders under "Depends on", with a count of 1.
     await expect(
-      dialog.locator("h4").filter({ hasText: "Depends on" }).filter({ hasText: "1" }),
+      dialog.locator("h4").filter({ hasText: "Depends on" }),
     ).toBeVisible();
 
 

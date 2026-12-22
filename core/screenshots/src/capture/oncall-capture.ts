@@ -224,7 +224,7 @@ const SHOTS: readonly OncallShot[] = [
     name: "09-page-history",
     route: () => `${resolveRoute(oncallRoutes.routes.pages)}`,
     ready: async (page) => {
-      await page.getByRole("button", { name: "History", exact: true }).click();
+      await page.getByRole("button", { name: "History", exact: true }).or(page.getByRole("radio", { name: "History", exact: true })).click();
       await waitVisible(text(page, "Search API: indexer queue stalled"));
     },
     variants: ["light"],

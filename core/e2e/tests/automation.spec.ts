@@ -93,7 +93,7 @@ test.describe("automations", () => {
     // The summary spells out the requirement.
     await issues.click();
     await expect(
-      page.getByRole("button", { name: "Add at least one trigger." }),
+      page.getByRole("option", { name: "Add at least one trigger." }),
     ).toBeVisible();
   });
 

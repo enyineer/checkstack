@@ -48,7 +48,7 @@ test.describe("health checks", () => {
     await expect(search).toBeVisible();
     await search.fill("DNS");
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("button", { name: /DNS/ }).first()).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /DNS/ }).or(dialog.getByRole("radio", { name: /DNS/ })).first()).toBeVisible();
     await expect(dialog.getByRole("button", { name: /Website or API/ })).toBeHidden();
   });
 

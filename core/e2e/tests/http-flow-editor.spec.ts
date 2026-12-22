@@ -129,7 +129,7 @@ test("build a two-step flow, test it, run up to a step and save", async ({ page,
   await panel.getByRole("combobox", { name: "Method" }).click();
   await page.getByRole("option", { name: "POST", exact: true }).click();
   await panel.getByLabel("URL", { exact: true }).fill(`${target.baseUrl}/login`);
-  await panel.getByRole("button", { name: "JSON", exact: true }).click();
+  await panel.getByRole("radio", { name: "JSON", exact: true }).click();
   await panel.getByLabel("Request body").fill('{"user":"monitor","password":""}');
   // Put the caret between the quotes of the password and insert the secret there.
   await panel.getByLabel("Request body").evaluate((element) => {
@@ -139,7 +139,7 @@ test("build a two-step flow, test it, run up to a step and save", async ({ page,
     area.setSelectionRange(at, at);
   });
   await panel.getByRole("button", { name: "Insert variable" }).click();
-  await page.getByRole("button", { name: SECRET_NAME }).click();
+  await page.getByRole("option", { name: SECRET_NAME }).click();
   await expect(panel.getByLabel("Request body")).toHaveValue(
     `{"user":"monitor","password":"\${{ env.${SECRET_ENV} }}"}`,
   );

@@ -61,7 +61,7 @@ test.describe("browser check editor", () => {
     await expect(review.getByText("Choose the secret that holds this value.")).toBeVisible();
 
     await review.getByRole("button", { name: /^Secret:/ }).click();
-    await page.getByRole("button", { name: SECRET_NAME, exact: true }).click();
+    await page.getByRole("option", { name: SECRET_NAME, exact: true }).click();
     await review.getByLabel(/Add check: Check that the page URL/).check();
     await expect(apply).toBeEnabled();
     await apply.click();

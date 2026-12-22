@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   Chip,
-  DropdownMenuItem,
+  ListboxOption,
   Popover,
   PopoverTrigger,
   PopoverContent,
@@ -201,17 +201,15 @@ export function MembershipChips({
                     No matches.
                   </p>
                 ) : (
-                  <div className="max-h-48 overflow-y-auto">
+                  <div role="listbox" aria-label={addLabel} className="max-h-48 overflow-y-auto">
                     {filteredAvailable.map((item) => (
-                      <DropdownMenuItem
+                      <ListboxOption
                         key={item.id}
-                        dense
                         icon={<Plus className="h-3 w-3" aria-hidden />}
-                        onClick={() => onAdd(item.id)}
-                        closeOnClick={false}
+                        onSelect={() => onAdd(item.id)}
                       >
                         {item.label}
-                      </DropdownMenuItem>
+                      </ListboxOption>
                     ))}
                   </div>
                 )}

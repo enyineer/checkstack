@@ -296,12 +296,12 @@ test("phone: an outline with a picker per output, a bottom sheet, an overview, a
   await expect(page.getByText("No problems found.")).toBeVisible();
 
   // The read-only overview of the whole flow.
-  await page.getByRole("button", { name: "Overview" }).click();
+  await page.getByRole("radio", { name: "Overview" }).click();
   await expect(page.getByTestId("flow-canvas")).toBeVisible();
   await expect(page.getByText(/Pinch to zoom/)).toBeVisible();
   await page.waitForTimeout(500);
   await shot({ page, name: "flow-editor-phone-overview" });
-  await page.getByRole("button", { name: "Outline" }).click();
+  await page.getByRole("radio", { name: "Outline" }).click();
 
   await page.getByRole("button", { name: "Create call flow" }).click();
   await expect(page).toHaveURL(/\/settings\/voice$/, { timeout: NAV });

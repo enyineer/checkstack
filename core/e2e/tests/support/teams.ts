@@ -43,7 +43,7 @@ export async function createTeamAndOpen({
   }).toPass({ timeout: NAV });
 }
 
-/** Add a user to the open team page by email (combobox results are buttons). */
+/** Add a user to the open team page by email (combobox results are listbox options). */
 export async function addMemberToOpenTeam({
   page,
   member,
@@ -52,7 +52,7 @@ export async function addMemberToOpenTeam({
   member: { name: string; email: string };
 }): Promise<void> {
   await page.getByPlaceholder("Add a user by name or email").fill(member.email);
-  await page.getByRole("button", { name: new RegExp(member.name) }).click();
+  await page.getByRole("option", { name: new RegExp(member.name) }).click();
   // Durable outcome, not the auto-dismissing toast: the member is now listed.
   await expect(page.getByText(member.email, { exact: false })).toBeVisible({
     timeout: NAV,
