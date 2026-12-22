@@ -7,7 +7,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   IdText,
-  cn,
+  ListboxOption,
 } from "@checkstack/ui";
 
 export interface PickerItem {
@@ -98,45 +98,36 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
             placeholder="Filter…"
           />
         </div>
-        <div className="max-h-80 overflow-y-auto py-1">
+        <div role="listbox" aria-label={placeholder ?? "Options"} className="max-h-80 overflow-y-auto py-1">
           {filtered.length === 0 ? (
             <p className="px-3 py-4 text-center text-xs italic text-muted-foreground">
               {emptyText}
             </p>
           ) : (
             grouped.map(([category, list]) => (
-              <div key={category || "default"}>
+              <div key={category || "default"} role="group" aria-label={category || undefined}>
                 {category && (
                   <p className="px-2 pt-1 text-xs text-muted-foreground">
                     {category}
                   </p>
                 )}
                 {list.map((item) => (
-                  <Button
+                  <ListboxOption
                     key={item.id}
-                    type="button"
-                    variant="ghost"
-                    aria-current={item.id === value ? "true" : undefined}
-                    onClick={() => {
+                    selected={item.id === value}
+                    description={item.description}
+                    className="rounded-none px-3 text-xs"
+                    onSelect={() => {
                       onSelect(item.id);
                       setOpen(false);
                       setQuery("");
                     }}
-                    className={cn(
-                      "h-auto w-full flex-col items-start justify-start gap-0.5 whitespace-normal rounded-none px-3 py-1.5 text-left text-xs font-normal",
-                      item.id === value && "bg-selection",
-                    )}
                   >
                     <span className="flex items-center gap-2">
                       <span className="font-medium">{item.label}</span>
                       <IdText value={item.id} kind="key" className="text-muted-foreground" />
                     </span>
-                    {item.description && (
-                      <span className="text-xs text-muted-foreground">
-                        {item.description}
-                      </span>
-                    )}
-                  </Button>
+                  </ListboxOption>
                 ))}
               </div>
             ))

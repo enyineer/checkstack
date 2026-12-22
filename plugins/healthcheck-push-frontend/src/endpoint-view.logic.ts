@@ -1,4 +1,4 @@
-import { formatDistanceToNow } from "date-fns";
+import { formatRelativeTime } from "@checkstack/ui";
 import type { StatusOrNeutral } from "@checkstack/common";
 import type { PushEndpoint, PushEndpointState } from "@checkstack/healthcheck-push-common";
 
@@ -37,7 +37,7 @@ export function describeLastPing({
   endpoint: Pick<PushEndpoint, "lastPingAt">;
 }): string {
   if (!endpoint.lastPingAt) return "No call received yet";
-  return `Last call ${formatDistanceToNow(new Date(endpoint.lastPingAt), { addSuffix: true, includeSeconds: true })}`;
+  return `Last call ${formatRelativeTime(endpoint.lastPingAt)}`;
 }
 
 /** When the next call is due at the latest, in words. */
@@ -50,7 +50,7 @@ export function describeNextDeadline({
 }): string | undefined {
   if (!endpoint.nextDeadline) return undefined;
   const deadline = new Date(endpoint.nextDeadline);
-  const relative = formatDistanceToNow(deadline, { addSuffix: true });
+  const relative = formatRelativeTime(deadline);
   return deadline.getTime() < now.getTime()
     ? `Was due ${relative}`
     : `Next call due ${relative}`;

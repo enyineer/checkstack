@@ -1,6 +1,17 @@
 import { Chip, cn } from "@checkstack/ui";
 import { SEVERITY_BANDS, type SeverityBand } from "@checkstack/logstream-common";
-import { severityBandIcon, severityBandLabel } from "../lib/severity-tone";
+import {
+  severityBandIcon,
+  severityBandLabel,
+  severityBandToTone,
+} from "../lib/severity-tone";
+
+const CHIP_TONE = {
+  error: "down",
+  warn: "degraded",
+  info: "info",
+  neutral: "neutral",
+} as const;
 
 export interface SeverityBandPillsProps {
   /** Currently selected bands; empty = no severity filter (all bands). */
@@ -28,6 +39,7 @@ export function SeverityBandPills({
           <Chip
             key={band}
             selected={value.includes(band)}
+            tone={CHIP_TONE[severityBandToTone(band)]}
             onClick={() => onToggle(band)}
             icon={<Icon aria-hidden />}
           >

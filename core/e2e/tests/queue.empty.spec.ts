@@ -20,8 +20,8 @@ const infraTab = (page: Page, name: string): Locator =>
 /** A job-state choice of the Queue runtime panel (a segmented control, not tabs). */
 const jobState = (page: Page, name: string) =>
   page
-    .getByRole("group", { name: "Job state" })
-    .getByRole("button", { name, exact: true });
+    .getByRole("radiogroup", { name: "Job state" })
+    .getByRole("radio", { name, exact: true });
 
 /**
  * Queue admin area E2E.

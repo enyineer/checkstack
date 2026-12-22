@@ -135,16 +135,16 @@ test.describe("satellites", () => {
     const command = dialog.locator("pre");
     await expect(command).toContainText("checkstack-satellite:latest");
     await expect(command).not.toContainText("checkstack-satellite-browser");
-    await dialog.getByRole("button", { name: "With browser" }).click();
-    await expect(dialog.getByRole("button", { name: "With browser" })).toHaveAttribute("aria-pressed", "true");
+    await dialog.getByRole("radio", { name: "With browser" }).click();
+    await expect(dialog.getByRole("radio", { name: "With browser" })).toHaveAttribute("aria-checked", "true");
     const browserWidth = (await dialog.boundingBox())!.width;
     if (process.env.SHOT_DIR) await dialog.screenshot({ path: `${process.env.SHOT_DIR}/sat-browser.png` });
-    await expect(dialog.getByRole("button", { name: "Standard" })).toHaveAttribute("aria-pressed", "false");
+    await expect(dialog.getByRole("radio", { name: "Standard" })).toHaveAttribute("aria-checked", "false");
     await expect(command).toContainText("checkstack-satellite-browser:latest");
     await expect(command).not.toContainText("checkstack-satellite:latest");
     const browserCommand = await command.textContent();
     expect(browserCommand?.match(/checkstack-satellite-browser:latest/g)).toHaveLength(2);
-    await dialog.getByRole("button", { name: "Standard" }).click();
+    await dialog.getByRole("radio", { name: "Standard" }).click();
     await expect(command).not.toContainText("checkstack-satellite-browser");
     // The dialog keeps its width when the image (and so the command) changes.
     expect((await dialog.boundingBox())!.width).toBe(browserWidth);

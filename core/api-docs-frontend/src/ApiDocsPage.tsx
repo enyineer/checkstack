@@ -219,7 +219,7 @@ function OverviewView({
             <CardTitle>{section.title}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            <div className="min-w-0 break-words [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto">
+            <div className="min-w-0 break-words [&_pre]:overflow-auto [&_table]:block [&_table]:overflow-auto">
               <MarkdownBlock size="sm">{section.body}</MarkdownBlock>
             </div>
             {section.id === "authentication" && (

@@ -63,12 +63,12 @@ export function TypeChips({ choices, selectedKey, onPick, disabled }: TypeChipsP
             value={choice.key}
             title={choice.label}
             icon={<ChoiceIcon icon={choice.icon} />}
+            description={choice.description}
+            descriptionAs="tooltip"
             disabled={disabled}
           />
         ))}
       </OptionCardGroup>
-      {/* What the picked type checks, in a line (hovering a chip shows the same). */}
-      {picked?.description && <p className="text-sm text-muted-foreground">{picked.description}</p>}
       {/* Quiet, outside the radio group: the featured types come first. */}
       <Button variant="link" size="sm" className="h-auto px-0" onClick={() => setMoreOpen(true)} disabled={disabled}>
         <LayoutGrid className="mr-1.5 h-4 w-4" aria-hidden />
@@ -146,6 +146,7 @@ function MoreTypesDialog({
                     description={
                       choice.description ? <span className="line-clamp-2">{choice.description}</span> : undefined
                     }
+                    descriptionAs="description"
                   />
                 ))}
               </OptionCardGroup>

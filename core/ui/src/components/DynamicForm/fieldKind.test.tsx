@@ -104,7 +104,7 @@ describe("a plugin field kind in DynamicForm", () => {
     it("switches between JSON and YAML without losing the value", async () => {
       const { container, getByRole } = render(<Harness kind={demoUnrenderedKind} />);
       await act(async () => {
-        fireEvent.click(getByRole("button", { name: "YAML" }));
+        fireEvent.click(getByRole("radio", { name: "YAML" }));
       });
       const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
       expect(textarea.value).toContain("- id: login");

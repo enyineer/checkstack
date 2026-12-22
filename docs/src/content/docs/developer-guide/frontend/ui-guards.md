@@ -75,7 +75,7 @@ export default [checkstack.configs.recommended];
 | `raw-button` | a `<button>` with a `className` |
 | `raw-dl`, `raw-details`, `raw-table`, `raw-pre`, `raw-kbd`, `raw-textarea`, `raw-radio` | the raw element (`type="radio"` for radios) |
 | `raw-clipboard` | `navigator.clipboard` |
-| `date-fns-relative`, `date-fns-format` | calls of `formatDistanceToNow`-style and `format` imported from `date-fns` |
+| `date-fns-relative`, `date-fns-format` | calls of `formatDistanceToNow`-style and `format` imported from `date-fns` (also scanned in plain `.ts` logic modules, together with `hardcoded-locale`) |
 | `hardcoded-locale` | `"en-US"` passed to `toLocale*` or `Intl` |
 | `status-fill-as-text` | `text-status-ok` (a fill hue) used as text; use the `-text` token |
 | `tinted-status-fill` | `bg-warning/10`, `bg-status-down/5` and similar tints |

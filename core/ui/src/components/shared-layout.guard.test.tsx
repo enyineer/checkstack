@@ -51,7 +51,7 @@ describe("shared layout guards", () => {
         />
       </div>,
     );
-    const className = view.getByRole("group").className;
+    const className = view.getByRole("radiogroup").className;
     expect(className).toContain("w-fit");
     expect(className).toContain("justify-self-start");
   });

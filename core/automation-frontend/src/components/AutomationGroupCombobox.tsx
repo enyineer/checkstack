@@ -7,8 +7,8 @@ import {
   PopoverContent,
   comboboxAnchorProps,
   isAnchorInteraction,
-  Button,
   IconButton,
+  ListboxOption,
 } from "@checkstack/ui";
 
 export interface AutomationGroupComboboxProps {
@@ -114,19 +114,17 @@ export const AutomationGroupCombobox: React.FC<AutomationGroupComboboxProps> = (
           if (isAnchorInteraction(e.target)) e.preventDefault();
         }}
       >
-        <div className="max-h-60 overflow-y-auto py-1">
+        <div role="listbox" aria-label="Groups" className="max-h-60 overflow-y-auto py-1">
           {filtered.map((group) => (
-            <Button
+            <ListboxOption
               key={group}
-              type="button"
-              variant="ghost"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => handlePick(group)}
-              className="h-auto w-full justify-start gap-2 rounded-none px-3 py-1.5 text-left font-normal"
+              managedFocus
+              icon={<Tag />}
+              className="rounded-none px-3"
+              onSelect={() => handlePick(group)}
             >
-              <Tag className="h-3 w-3 shrink-0 text-muted-foreground" />
-              <span className="flex-1 truncate">{group}</span>
-            </Button>
+              {group}
+            </ListboxOption>
           ))}
         </div>
       </PopoverContent>

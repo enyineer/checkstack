@@ -442,12 +442,20 @@ export interface ScanResult {
  * Scan one file's source. A hit is exempt when a valid `ui-kit-allow` comment
  * for its rule sits on the hit's line or the line above.
  */
-export function scanSource({ source }: { source: string }): ScanResult {
+export function scanSource({
+  source,
+  onlyRules,
+}: {
+  source: string;
+  /** Scan only these rule ids (the non-JSX rules, for a plain `.ts` file). Default: all. */
+  onlyRules?: readonly string[];
+}): ScanResult {
   const stripped = stripComments({ source });
   const allows = parseAllowComments({ source });
   const counts: RuleCounts = {};
   const lines: Record<string, number[]> = {};
   for (const rule of UI_KIT_RULES) {
+    if (onlyRules && !onlyRules.includes(rule.id)) continue;
     for (const index of rule.find({ source: stripped })) {
       const line = lineOf({ source: stripped, index });
       const allowed = allows.some(
@@ -465,6 +473,13 @@ export function scanSource({ source }: { source: string }): ScanResult {
 }
 
 // ---- baselines -------------------------------------------------------------------
+
+/**
+ * The rules that apply to plain `.ts` frontend files (no JSX): date and locale
+ * formatting is decided in logic modules too, so a `format(date, ...)` there
+ * ignores the display time zone just like one in a component.
+ */
+export const TS_FILE_RULES: readonly string[] = ["date-fns-relative", "date-fns-format", "hardcoded-locale"];
 
 /** rule -> file (relative to the package) -> allowed count. */
 export type Baseline = Record<string, Record<string, number>>;

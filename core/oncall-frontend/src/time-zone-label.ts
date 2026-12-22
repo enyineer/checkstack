@@ -11,6 +11,7 @@ export function formatTimeZone({
   at?: Date;
 }): string {
   try {
+    // ui-kit-allow: hardcoded-locale parses the English "GMT+1" offset token out of formatToParts; the locale is a parsing contract, not display
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone,
       timeZoneName: "shortOffset",

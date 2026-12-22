@@ -30,17 +30,7 @@ export const WidgetPickerDialog: React.FC<{
           Widgets are ready-made sections from the start page and your plugins. They load their own data.
         </DialogDescription>
       </DialogHeader>
-      {/* Toggle mode with nothing ever pressed: each card is a one-shot "add this". */}
-      <OptionCardGroup
-        ariaLabel="Widgets"
-        mode="toggle"
-        columns={2}
-        values={[]}
-        onValuesChange={(picked) => {
-          const [widgetId] = picked;
-          if (widgetId !== undefined) onPick(widgetId);
-        }}
-      >
+      <OptionCardGroup ariaLabel="Widgets" mode="action" columns={2} onAction={onPick}>
         {[...widgets.values()].map((widget) => {
           const Icon = widget.icon ?? LayoutTemplate;
           return (

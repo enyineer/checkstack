@@ -62,15 +62,15 @@ describe("SegmentedControl modes", () => {
         onValueChange={() => {}}
       />,
     );
-    expect(getByRole("button", { name: /Open/ }).textContent).toBe("Open0");
-    expect(getByRole("button").querySelector("[data-testid=i]")).toBeTruthy();
+    expect(getByRole("radio", { name: /Open/ }).textContent).toBe("Open0");
+    expect(getByRole("radio").querySelector("[data-testid=i]")).toBeTruthy();
   });
 
   it("wrap lays segments out as separate bordered buttons", () => {
     const { getByRole } = render(
       <SegmentedControl ariaLabel="Days" options={options} wrap value="ok" onValueChange={() => {}} />,
     );
-    expect(getByRole("group").className).toContain("flex-wrap");
-    expect(getByRole("button", { name: /Down/ }).className).toContain("rounded");
+    expect(getByRole("radiogroup").className).toContain("flex-wrap");
+    expect(getByRole("radio", { name: /Down/ }).className).toContain("rounded");
   });
 });

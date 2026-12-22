@@ -106,7 +106,7 @@ export function AssistantPanel({ onClose }: ShellRightPanelContext) {
     <Button
       variant="link"
       size="inline"
-      className="inline-flex items-center gap-1.5 text-xs"
+      className="gap-1.5 text-xs"
       onClick={() => setIncludePage(true)}
     >
       <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />

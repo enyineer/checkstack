@@ -68,7 +68,7 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
       allowAnyReadable={allowAnyReadable}
       serviceNames={serviceNames}
       serviceNamesLoading={serviceNamesLoading}
-      description="Link this stream to the catalog systems it produces logs for. Linked systems surface this stream on their detail page and turn its error spikes into dashboard signals. Suggestions from observed service names are never applied automatically - click a chip to link that system."
+      description="Link this stream to the catalog systems it produces logs for. Linked systems surface this stream on their detail page and turn its error spikes into dashboard signals. Suggestions from observed service names are never applied automatically: click a chip to link that system."
     />
   );
 }

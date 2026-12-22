@@ -1,3 +1,4 @@
+import { formatDateTime } from "@checkstack/ui";
 import { describe, expect, test } from "bun:test";
 import type { Announcement } from "@checkstack/announcement-common";
 import {
@@ -177,13 +178,13 @@ describe("summaries", () => {
   test("scheduleSummary says when it shows", () => {
     expect(scheduleSummary({ draft: valid, now })).toBe("Shows right away until you remove it");
     expect(scheduleSummary({ draft: announcementDraft({ announcement }), now })).toBe(
-      "Shows from 3 Jan 2027, 09:00 until 4 Jan 2027, 18:00",
+      `Shows from ${formatDateTime(announcement.startsAt)} until ${formatDateTime(announcement.expiresAt)}`,
     );
     expect(scheduleSummary({ draft: { ...valid, active: false }, now })).toBe(
       "Turned off: nobody sees it until you turn it on",
     );
     expect(scheduleSummary({ draft: { ...valid, expiresAt: "2026-12-31T10:00" }, now })).toBe(
-      "Ended 31 Dec 2026, 10:00: nobody sees it",
+      `Ended ${formatDateTime(new Date("2026-12-31T10:00"))}: nobody sees it`,
     );
   });
 

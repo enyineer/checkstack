@@ -114,7 +114,7 @@ export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
                   : VERDICT_WORDS.watch,
             count: item.count,
             icon: <BucketMark status={item.status} />,
-            title: item.filterLabel,
+            ariaLabel: item.filterLabel,
             // An empty bucket has nothing to filter to (unless it is the
             // active filter, which must stay clearable).
             disabled: item.count === 0 && activeTone !== item.tone,

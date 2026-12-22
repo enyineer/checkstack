@@ -228,3 +228,21 @@ const Weekdays = () => {
 
 /** `multiple` + `wrap`: a toggle set (weekdays, severity bands). */
 export const MultipleWrapped: Story = { render: () => <Weekdays /> };
+
+const Described = () => {
+  const [value, setValue] = useState("down");
+  return (
+    <SegmentedControl
+      ariaLabel="Fleet health filter"
+      value={value}
+      onValueChange={setValue}
+      options={[
+        { value: "all", label: "All", ariaLabel: "Show all systems" },
+        { value: "down", label: "Down 1", ariaLabel: "Show only down systems" },
+      ]}
+    />
+  );
+};
+
+/** A short visual label with a descriptive accessible name per option. */
+export const DescriptiveNames: Story = { render: () => <Described /> };

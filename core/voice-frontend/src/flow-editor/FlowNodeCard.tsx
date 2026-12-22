@@ -13,7 +13,7 @@ import {
   nodeTitle,
   outputPortsOf,
 } from "@checkstack/voice-common";
-import { Badge, Button, DynamicIcon, cn, usePerformance } from "@checkstack/ui";
+import { Badge, Button, DynamicIcon, RowButton, cn, usePerformance } from "@checkstack/ui";
 import { useFocusedEdge } from "./EdgeFocusContext";
 import { useFlowEditor } from "./FlowEditorContext";
 import { destinationLabelOf, nodeLabelOf } from "./flow-editor.logic";
@@ -174,9 +174,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
                     </span>
                   </div>
                 ) : (
-                  // ui-kit-allow: raw-button xyflow port row: a full-bleed positioned list row inside a canvas node, not a Button
-                  <button
-                    type="button"
+                  <RowButton
                     aria-pressed={isPending}
                     aria-label={`${rowLabel}. Select to choose where it goes.`}
                     data-testid={`port-${node.id}-${port.port}`}
@@ -185,7 +183,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
                       onTapPort({ nodeId: node.id, port: port.port });
                     }}
                     className={cn(
-                      "nodrag nopan flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1.5 pr-5 text-left text-xs hover:bg-hover",
+                      "nodrag nopan min-w-0 flex-1 justify-between gap-2 px-3 py-1.5 pr-5 text-xs",
                       isPending && "bg-muted font-medium",
                       issue && "text-destructive",
                     )}
@@ -202,7 +200,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
                     >
                       {goesTo}
                     </span>
-                  </button>
+                  </RowButton>
                 )}
                 <Handle
                   type="source"

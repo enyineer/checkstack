@@ -96,9 +96,9 @@ test.describe("Cache admin", () => {
 
     // The entry listing exposes two sort sub-tabs. "Biggest" is the default
     // (the panel seeds sortBy to "biggest").
-    const sort = page.getByRole("group", { name: "Sort entries" });
-    const biggestTab = sort.getByRole("button", { name: "Biggest" });
-    const newestTab = sort.getByRole("button", { name: "Newest" });
+    const sort = page.getByRole("radiogroup", { name: "Sort entries" });
+    const biggestTab = sort.getByRole("radio", { name: "Biggest" });
+    const newestTab = sort.getByRole("radio", { name: "Newest" });
     await expect(biggestTab).toBeVisible();
     await expect(newestTab).toBeVisible();
 

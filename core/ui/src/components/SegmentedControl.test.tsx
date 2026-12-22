@@ -10,7 +10,7 @@ const options = [
 ] as const;
 
 describe("SegmentedControl", () => {
-  it("is a named group of toggle buttons with the current one pressed", () => {
+  it("is a named radio group with the current one checked", () => {
     const { getByRole } = render(
       <SegmentedControl
         ariaLabel="Scope"
@@ -19,13 +19,46 @@ describe("SegmentedControl", () => {
         onValueChange={() => {}}
       />,
     );
-    expect(getByRole("group", { name: "Scope" })).toBeTruthy();
+    expect(getByRole("radiogroup", { name: "Scope" })).toBeTruthy();
     expect(
-      getByRole("button", { name: "My teams" }).getAttribute("aria-pressed"),
+      getByRole("radio", { name: "My teams" }).getAttribute("aria-checked"),
     ).toBe("true");
     expect(
-      getByRole("button", { name: "All" }).getAttribute("aria-pressed"),
+      getByRole("radio", { name: "All" }).getAttribute("aria-checked"),
     ).toBe("false");
+  });
+
+  it("is one tab stop and arrow keys move and select", () => {
+    const onValueChange = mock(() => {});
+    const { getByRole } = render(
+      <SegmentedControl
+        ariaLabel="Scope"
+        options={options}
+        value="teams"
+        onValueChange={onValueChange}
+      />,
+    );
+    expect(getByRole("radio", { name: "My teams" }).tabIndex).toBe(0);
+    expect(getByRole("radio", { name: "All" }).tabIndex).toBe(-1);
+    const teams = getByRole("radio", { name: "My teams" });
+    teams.focus();
+    fireEvent.keyDown(teams, { key: "ArrowRight" });
+    expect(onValueChange).toHaveBeenCalledWith("all");
+  });
+
+  it("an option's ariaLabel is its accessible name", () => {
+    const { getByRole } = render(
+      <SegmentedControl
+        ariaLabel="Filter"
+        options={[
+          { value: "a", label: "Down 1", ariaLabel: "Show only down systems" },
+          { value: "b", label: "All" },
+        ]}
+        value="b"
+        onValueChange={() => {}}
+      />,
+    );
+    expect(getByRole("radio", { name: "Show only down systems" }).textContent).toBe("Down 1");
   });
 
   it("reports a new choice but not a click on the current one", () => {
@@ -38,9 +71,9 @@ describe("SegmentedControl", () => {
         onValueChange={onValueChange}
       />,
     );
-    fireEvent.click(getByRole("button", { name: "My teams" }));
+    fireEvent.click(getByRole("radio", { name: "My teams" }));
     expect(onValueChange).not.toHaveBeenCalled();
-    fireEvent.click(getByRole("button", { name: "All" }));
+    fireEvent.click(getByRole("radio", { name: "All" }));
     expect(onValueChange).toHaveBeenCalledWith("all");
   });
 });
@@ -130,14 +163,14 @@ describe("SegmentedControl overflow", () => {
   it("renders segments by default and when everything fits", () => {
     widths = { content: 200, container: 300 };
     const { getByRole, queryByRole } = renderControl();
-    expect(getByRole("group", { name: "Scope" })).toBeTruthy();
+    expect(getByRole("radiogroup", { name: "Scope" })).toBeTruthy();
     expect(queryByRole("combobox")).toBeNull();
   });
 
   it("falls back to a dropdown with the same accessible name when the segments are wider", () => {
     widths = { content: 400, container: 280 };
     const { getByRole, queryByRole } = renderControl();
-    expect(queryByRole("group")).toBeNull();
+    expect(queryByRole("radiogroup")).toBeNull();
     const trigger = getByRole("combobox", { name: "Scope" });
     expect(trigger.textContent).toContain("All");
   });
@@ -146,13 +179,13 @@ describe("SegmentedControl overflow", () => {
     widths = { content: 200, container: 300 };
     const { getByRole, queryByRole } = renderControl();
     resize({ content: 200, container: 150 });
-    expect(queryByRole("group")).toBeNull();
+    expect(queryByRole("radiogroup")).toBeNull();
     expect(getByRole("combobox", { name: "Scope" })).toBeTruthy();
     // Back inside the hysteresis band: stays a dropdown.
     resize({ content: 200, container: 202 });
-    expect(queryByRole("group")).toBeNull();
+    expect(queryByRole("radiogroup")).toBeNull();
     resize({ content: 200, container: 300 });
-    expect(getByRole("group", { name: "Scope" })).toBeTruthy();
+    expect(getByRole("radiogroup", { name: "Scope" })).toBeTruthy();
   });
 
   it("reports the picked option and keeps disabled options disabled in the dropdown", () => {
@@ -175,6 +208,6 @@ describe("SegmentedControl overflow", () => {
     delete globalThis.ResizeObserver;
     widths = { content: 0, container: 0 };
     const { getByRole } = renderControl();
-    expect(getByRole("group", { name: "Scope" })).toBeTruthy();
+    expect(getByRole("radiogroup", { name: "Scope" })).toBeTruthy();
   });
 });

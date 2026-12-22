@@ -1,11 +1,11 @@
-import { format } from "date-fns";
 import type {
   Announcement,
   AnnouncementDisplayMode,
   AnnouncementSeverity,
   AnnouncementVisibility,
 } from "@checkstack/announcement-common";
-import type { EditorIssue, EditorSectionDef } from "@checkstack/ui";
+import { formatDateTime, type EditorIssue, type EditorSectionDef } from "@checkstack/ui";
+import { format } from "date-fns";
 import { DISPLAY_MODE_LABELS, VISIBILITY_LABELS } from "../components/announcementFacets";
 import {
   getAnnouncementStatus,
@@ -56,7 +56,13 @@ export const ANNOUNCEMENT_MESSAGE_MAX = 5000;
 
 const LOCAL_FORMAT = "yyyy-MM-dd'T'HH:mm";
 
+/**
+ * The draft's wire value for a date: a zone-less `datetime-local` string that
+ * `parseLocalTime` reads back in the same (browser) zone, so the instant
+ * round-trips. It is a form value, never shown to the user.
+ */
 export function toLocalInput(value: Date | undefined): string {
+  // ui-kit-allow: date-fns-format a datetime-local form value that round-trips through parseLocalTime in the same zone; it is never displayed
   return value ? format(new Date(value), LOCAL_FORMAT) : "";
 }
 
@@ -245,7 +251,7 @@ export function draftStatus({
 }
 
 function when(date: Date): string {
-  return format(date, "d MMM yyyy, HH:mm");
+  return formatDateTime(date);
 }
 
 /**

@@ -180,6 +180,7 @@ export function SettingsSearch({
               <ListboxOption
                 key={`${hit.entry.path}:${hit.entry.label}`}
                 active={position === selected}
+                managedFocus
                 onSelect={() => open(hit)}
                 description={hit.entry.breadcrumb}
                 className="rounded-none px-3"

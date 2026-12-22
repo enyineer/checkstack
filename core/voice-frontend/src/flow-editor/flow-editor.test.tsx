@@ -735,7 +735,7 @@ describe("FlowEditor", () => {
     expect(sheet.querySelector("[data-testid='node-inspector']")).toBeTruthy();
     // Close the sheet, then look at the read-only overview.
     fireEvent.click(view.getByRole("button", { name: "Close" }));
-    fireEvent.click(view.getByRole("button", { name: "Overview" }));
+    fireEvent.click(view.getByRole("radio", { name: "Overview" }));
     expect(view.getByTestId("flow-canvas")).toBeTruthy();
     expect(view.queryByTestId("port-alert-1")).toBeNull();
     expect(view.getByText(/Pinch to zoom/)).toBeTruthy();

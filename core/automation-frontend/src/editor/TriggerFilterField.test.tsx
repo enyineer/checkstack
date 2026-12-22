@@ -69,7 +69,7 @@ describe("TriggerFilterEditor", () => {
       <Harness initial='trigger.payload.title == "db"' onEmit={() => {}} />,
     );
     expect(
-      getByRole("button", { name: "Conditions" }).getAttribute("aria-pressed"),
+      getByRole("radio", { name: "Conditions" }).getAttribute("aria-checked"),
     ).toBe("true");
     expect(getByDisplayValue("trigger.payload.title")).toBeTruthy();
     expect(getByDisplayValue("db")).toBeTruthy();
@@ -82,10 +82,10 @@ describe("TriggerFilterEditor", () => {
       <Harness initial={legacy} onEmit={onEmit} />,
     );
     expect(
-      getByRole("button", { name: "Expression" }).getAttribute("aria-pressed"),
+      getByRole("radio", { name: "Expression" }).getAttribute("aria-checked"),
     ).toBe("true");
     expect(
-      (getByRole("button", { name: "Conditions" }) as HTMLButtonElement)
+      (getByRole("radio", { name: "Conditions" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
     expect(getByDisplayValue(legacy)).toBeTruthy();
@@ -137,12 +137,12 @@ describe("TriggerFilterEditor", () => {
         onEmit={onEmit}
       />,
     );
-    fireEvent.click(getByRole("button", { name: "Expression" }));
+    fireEvent.click(getByRole("radio", { name: "Expression" }));
     const raw = getByDisplayValue('trigger.payload.severity == "high"');
     typeInto(raw, 'trigger.payload.severity != "low"');
-    fireEvent.click(getByRole("button", { name: "Conditions" }));
+    fireEvent.click(getByRole("radio", { name: "Conditions" }));
     expect(
-      getByRole("button", { name: "Conditions" }).getAttribute("aria-pressed"),
+      getByRole("radio", { name: "Conditions" }).getAttribute("aria-checked"),
     ).toBe("true");
     expect(onEmit).toHaveBeenLastCalledWith('trigger.payload.severity != "low"');
   });

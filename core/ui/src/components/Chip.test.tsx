@@ -64,7 +64,7 @@ describe("Chip", () => {
 });
 
 describe("ListboxOption", () => {
-  it("is an option that selects on mouse down without stealing focus", () => {
+  it("is an option that selects on click and never takes focus on mouse down", () => {
     const onSelect = mock(() => {});
     const { getByRole } = render(
       <div role="listbox" aria-label="Systems">
@@ -75,8 +75,36 @@ describe("ListboxOption", () => {
     );
     const option = getByRole("option", { name: /db-1/ });
     const notPrevented = fireEvent.mouseDown(option);
-    expect(onSelect).toHaveBeenCalledTimes(1);
     expect(notPrevented).toBe(false);
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(option);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("is keyboard reachable and operable with Enter and Space", () => {
+    const onSelect = mock(() => {});
+    const { getByRole } = render(
+      <div role="listbox" aria-label="Systems">
+        <ListboxOption onSelect={onSelect}>db-1</ListboxOption>
+      </div>,
+    );
+    const option = getByRole("option");
+    expect(option.tabIndex).toBe(0);
+    fireEvent.keyDown(option, { key: "Enter" });
+    fireEvent.keyDown(option, { key: " " });
+    expect(onSelect).toHaveBeenCalledTimes(2);
+  });
+
+  it("managedFocus rows are not tab stops; trailing content renders", () => {
+    const { getByRole, getByText } = render(
+      <div role="listbox" aria-label="x">
+        <ListboxOption managedFocus onSelect={() => {}} trailing={<kbd>K</kbd>}>
+          one
+        </ListboxOption>
+      </div>,
+    );
+    expect(getByRole("option").tabIndex).toBe(-1);
+    expect(getByText("K")).toBeTruthy();
   });
 
   it("exposes selected, active and disabled states", () => {
@@ -92,7 +120,8 @@ describe("ListboxOption", () => {
     expect(option.getAttribute("aria-selected")).toBe("true");
     expect(option.getAttribute("aria-disabled")).toBe("true");
     expect(option.getAttribute("data-active")).toBe("true");
-    fireEvent.mouseDown(option);
+    fireEvent.click(option);
+    fireEvent.keyDown(option, { key: "Enter" });
     expect(onSelect).not.toHaveBeenCalled();
   });
 });

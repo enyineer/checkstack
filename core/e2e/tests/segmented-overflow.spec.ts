@@ -381,7 +381,8 @@ for (const viewport of VIEWPORTS) {
           // A segmented control (segments) or its dropdown fallback.
           await expect(
             page
-              .getByRole("group", { name: guarded.expectGroup, exact: true })
+              .getByRole("radiogroup", { name: guarded.expectGroup, exact: true })
+              .or(page.getByRole("group", { name: guarded.expectGroup, exact: true }))
               .or(page.getByRole("combobox", { name: guarded.expectGroup, exact: true })),
           ).toBeVisible({ timeout: NAV_TIMEOUT });
         }

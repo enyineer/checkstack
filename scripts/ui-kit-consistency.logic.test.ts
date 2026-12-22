@@ -9,6 +9,7 @@ import {
   openingTag,
   parseAllowComments,
   scanSource,
+  TS_FILE_RULES,
   stripComments,
   totalsPerRule,
 } from "./ui-kit-consistency.logic";
@@ -198,5 +199,18 @@ describe("ratchet baselines", () => {
     const counts = { "raw-pre": { "src/a.tsx": 2, "src/b.tsx": 1 }, "raw-kbd": { "src/a.tsx": 0 } };
     expect(baselineFromCounts({ actual: counts })).toEqual({ "raw-pre": { "src/a.tsx": 2, "src/b.tsx": 1 } });
     expect(totalsPerRule({ counts })).toEqual({ "raw-pre": 3, "raw-kbd": 0 });
+  });
+});
+
+describe("plain .ts files", () => {
+  test("only the date and locale rules apply, so logic modules cannot bypass the display time zone", () => {
+    const source = [
+      'import { format } from "date-fns";',
+      'export const a = (d: Date) => format(d, "d MMM");',
+      'export const b = (n: number) => n.toLocaleString("en-US");',
+      'const className = "text-destructive text-sm";',
+    ].join("\n");
+    const result = scanSource({ source, onlyRules: TS_FILE_RULES });
+    expect(result.counts).toEqual({ "date-fns-format": 1, "hardcoded-locale": 1 });
   });
 });

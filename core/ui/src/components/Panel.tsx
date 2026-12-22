@@ -21,8 +21,8 @@ export interface PanelProps extends React.HTMLAttributes<HTMLElement> {
   tone?: keyof typeof TONE_CLASS;
   /** Inner padding. Default `md` (12px). */
   padding?: keyof typeof PADDING_CLASS;
-  /** Render as another element (`section`, `li`, `dl`). Default `div`. */
-  as?: "div" | "section" | "li" | "ul" | "dl" | "aside";
+  /** Render as another element (`section`, `article`, `li`, `dl`). Default `div`. */
+  as?: "div" | "section" | "article" | "li" | "ul" | "dl" | "aside";
 }
 
 /**

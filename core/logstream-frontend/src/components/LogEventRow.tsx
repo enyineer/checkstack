@@ -1,4 +1,4 @@
-import { StatusBadge, CodeBlock, CopyableValue, Button, ResultValue, cn } from "@checkstack/ui";
+import { StatusBadge, CodeBlock, CopyableValue, Button, ResultValue, RowButton, cn } from "@checkstack/ui";
 import { ChevronRight, Tag, Wand2 } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import {
@@ -46,12 +46,10 @@ export function LogEventRow({
   const time = logTimeParts({ ts: event.ts });
   return (
     <div className="border-b border-border/60 bg-card">
-      {/* ui-kit-allow: raw-button dense virtualized log-line row: Disclosure row's px-3 py-2 header and size-4 chevron would change the line density of a long list */}
-      <button
-        type="button"
+      <RowButton
         onClick={onToggle}
         aria-expanded={expanded}
-        className="flex w-full items-start gap-2 px-2 py-1.5 text-left transition-colors hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="items-start gap-2 px-2 py-1.5"
       >
         <ChevronRight
           className={cn(
@@ -84,7 +82,7 @@ export function LogEventRow({
         >
           {event.body}
         </span>
-      </button>
+      </RowButton>
 
       {expanded && (
         <div className="space-y-3 border-t border-border/40 px-3 py-3 pl-8">

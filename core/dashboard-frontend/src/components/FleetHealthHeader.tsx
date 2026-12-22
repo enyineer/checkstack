@@ -134,6 +134,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
           options={filters.map((f) => ({
             value: f.tone,
             label: f.label,
+            ariaLabel: `${f.count} ${f.label}`,
             count: f.count,
             icon: <LegendMark status={f.status} />,
           }))}

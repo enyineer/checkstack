@@ -2,6 +2,7 @@ import React from "react";
 import { Braces, KeyRound, Variable } from "lucide-react";
 import {
   Button,
+  ListboxOption,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -62,42 +63,29 @@ const InsertMenu: React.FC<{
             No variables yet. Extract a value in an earlier step.
           </p>
         ) : (
-          <ul className="max-h-40 space-y-0.5 overflow-y-auto" aria-label="Variables">
+          <div role="listbox" className="max-h-40 space-y-0.5 overflow-y-auto" aria-label="Variables">
             {variables.map((variable) => (
-              <li key={variable.text}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="w-full justify-start"
-                  onClick={() => pick(variable.text)}
-                >
-                  {variable.label}
-                </Button>
-              </li>
+              <ListboxOption key={variable.text} onSelect={() => pick(variable.text)}>
+                {variable.label}
+              </ListboxOption>
             ))}
-          </ul>
+          </div>
         )}
         <p className="px-1 text-xs font-medium text-muted-foreground">Secrets</p>
         {secretNames.length === 0 || !canInsertSecrets ? (
           <p className="px-1 pb-1 text-xs text-muted-foreground">No secrets to insert.</p>
         ) : (
-          <ul className="max-h-40 space-y-0.5 overflow-y-auto" aria-label="Secrets">
+          <div role="listbox" className="max-h-40 space-y-0.5 overflow-y-auto" aria-label="Secrets">
             {secretNames.map((name) => (
-              <li key={name}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="w-full justify-start gap-2"
-                  onClick={() => pick(referenceSecret({ secretName: name }))}
-                >
-                  <KeyRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="truncate font-mono text-xs">{name}</span>
-                </Button>
-              </li>
+              <ListboxOption
+                key={name}
+                icon={<KeyRound />}
+                onSelect={() => pick(referenceSecret({ secretName: name }))}
+              >
+                <span className="font-mono text-xs">{name}</span>
+              </ListboxOption>
             ))}
-          </ul>
+          </div>
         )}
         {canInsertSecrets && (
           <SecretCreate existing={secretNames} onCreated={(name) => pick(referenceSecret({ secretName: name }))} />

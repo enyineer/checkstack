@@ -19,6 +19,7 @@ import {
   lowerBaseline,
   RULE_IDS,
   scanSource,
+  TS_FILE_RULES,
   totalsPerRule,
   type Baseline,
   type PackageCounts,
@@ -28,8 +29,12 @@ import {
 const ROOT = path.join(import.meta.dir, "..");
 const ALLOWLIST_DIR = path.join(import.meta.dir, "ui-kit-allowlist");
 
-const GLOBS = ["core/*-frontend/src/**/*.tsx", "core/frontend/src/**/*.tsx", "plugins/*-frontend/src/**/*.tsx"];
-const SKIP = /\.(test|stories|guard\.test)\.tsx?$|\/generated\/|node_modules/;
+const GLOBS = [
+  "core/*-frontend/src/**/*.{ts,tsx}",
+  "core/frontend/src/**/*.{ts,tsx}",
+  "plugins/*-frontend/src/**/*.{ts,tsx}",
+];
+const SKIP = /\.(test|stories|guard\.test)\.tsx?$|\.d\.ts$|\/generated\/|node_modules/;
 
 const BaselineSchema = z.record(z.string(), z.record(z.string(), z.number().int().positive()));
 
@@ -63,7 +68,7 @@ export function scanTree(): Scan {
   const allowProblems: string[] = [];
   for (const file of sourceFiles()) {
     const source = readFileSync(path.join(ROOT, file), "utf8");
-    const result = scanSource({ source });
+    const result = scanSource({ source, onlyRules: file.endsWith(".ts") ? TS_FILE_RULES : undefined });
     const { pkg, rel } = splitPath({ file });
     for (const [rule, count] of Object.entries(result.counts)) {
       ((counts[pkg] ??= {})[rule] ??= {})[rel] = count;
@@ -74,29 +79,35 @@ export function scanTree(): Scan {
   return { counts, locations, allowProblems };
 }
 
-export function readBaselines(): Record<string, Baseline> {
+export function readBaselines({ dir = ALLOWLIST_DIR }: { dir?: string } = {}): Record<string, Baseline> {
   const baselines: Record<string, Baseline> = {};
-  if (!existsSync(ALLOWLIST_DIR)) return baselines;
-  for (const name of readdirSync(ALLOWLIST_DIR)) {
+  if (!existsSync(dir)) return baselines;
+  for (const name of readdirSync(dir)) {
     if (!name.endsWith(".json")) continue;
     baselines[name.replace(/\.json$/, "")] = BaselineSchema.parse(
-      JSON.parse(readFileSync(path.join(ALLOWLIST_DIR, name), "utf8")),
+      JSON.parse(readFileSync(path.join(dir, name), "utf8")),
     );
   }
   return baselines;
 }
 
-export function writeBaselines({ next }: { next: Record<string, Baseline> }): void {
-  mkdirSync(ALLOWLIST_DIR, { recursive: true });
-  for (const name of readdirSync(ALLOWLIST_DIR)) {
+export function writeBaselines({
+  next,
+  dir = ALLOWLIST_DIR,
+}: {
+  next: Record<string, Baseline>;
+  dir?: string;
+}): void {
+  mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(dir)) {
     const pkg = name.replace(/\.json$/, "");
     if (name.endsWith(".json") && (!(pkg in next) || Object.keys(next[pkg] ?? {}).length === 0)) {
-      rmSync(path.join(ALLOWLIST_DIR, name));
+      rmSync(path.join(dir, name));
     }
   }
   for (const [pkg, baseline] of Object.entries(next)) {
     if (Object.keys(baseline).length === 0) continue;
-    writeFileSync(path.join(ALLOWLIST_DIR, `${pkg}.json`), `${JSON.stringify(baseline, undefined, 2)}\n`);
+    writeFileSync(path.join(dir, `${pkg}.json`), `${JSON.stringify(baseline, undefined, 2)}\n`);
   }
 }
 

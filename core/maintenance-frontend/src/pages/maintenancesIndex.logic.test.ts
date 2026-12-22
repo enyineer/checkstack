@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
-import { formatClock } from "../utils/clock";
+import { afterEach, describe, expect, it } from "bun:test";
+import { formatClockTime, setTimeZonePreference } from "@checkstack/ui";
 import {
   filterBySystem,
   formatWindowRange,
@@ -27,7 +27,7 @@ describe("formatWindowRange", () => {
         startAt: new Date(2026, 4, 3, 14, 0),
         endAt: new Date(2026, 4, 3, 16, 30),
       }),
-    ).toBe(`May 3, ${formatClock(new Date(2026, 4, 3, 14, 0))} - ${formatClock(new Date(2026, 4, 3, 16, 30))}`);
+    ).toBe(`May 3, ${formatClockTime({ value: new Date(2026, 4, 3, 14, 0) })} - ${formatClockTime({ value: new Date(2026, 4, 3, 16, 30) })}`);
   });
   it("shows both dates across midnight", () => {
     expect(
@@ -35,6 +35,24 @@ describe("formatWindowRange", () => {
         startAt: new Date(2026, 4, 3, 22, 0),
         endAt: new Date(2026, 4, 4, 2, 0),
       }),
-    ).toBe(`May 3, ${formatClock(new Date(2026, 4, 3, 22, 0))} - May 4, ${formatClock(new Date(2026, 4, 4, 2, 0))}`);
+    ).toBe(`May 3, ${formatClockTime({ value: new Date(2026, 4, 3, 22, 0) })} - May 4, ${formatClockTime({ value: new Date(2026, 4, 4, 2, 0) })}`);
+  });
+});
+
+describe("formatWindowRange display time zone", () => {
+  afterEach(() => setTimeZonePreference({ preference: "local" }));
+
+  it("splits the window on the display zone's day, not the browser's", () => {
+    // 22:00-23:30 UTC on 3 May is one day in UTC but 10:00-11:30 on 4 May in Auckland.
+    const window = {
+      startAt: new Date("2026-05-03T22:00:00Z"),
+      endAt: new Date("2026-05-03T23:30:00Z"),
+    };
+    setTimeZonePreference({ preference: "UTC" });
+    expect(formatWindowRange(window)).toStartWith("May 3,");
+    setTimeZonePreference({ preference: "Pacific/Auckland" });
+    const auckland = formatWindowRange(window);
+    expect(auckland).toStartWith("May 4,");
+    expect(auckland).not.toContain("May 3");
   });
 });

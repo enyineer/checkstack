@@ -69,6 +69,8 @@ export function RadioGroup({
 
 export interface RadioGroupItemProps {
   value: string;
+  /** DOM id of the radio input (for an external `<label htmlFor>` or a test). Default: generated. */
+  id?: string;
   /** The option's visible label. */
   label: React.ReactNode;
   /** A muted line under the label that explains the option. */
@@ -80,6 +82,7 @@ export interface RadioGroupItemProps {
 /** One option of a {@link RadioGroup}: the control, its label and optional description. */
 export function RadioGroupItem({
   value,
+  id: idProp,
   label,
   description,
   disabled = false,
@@ -87,7 +90,8 @@ export function RadioGroupItem({
 }: RadioGroupItemProps): React.ReactElement {
   const group = React.useContext(RadioGroupContext);
   if (!group) throw new Error("RadioGroupItem must be used inside a RadioGroup");
-  const id = React.useId();
+  const generatedId = React.useId();
+  const id = idProp ?? generatedId;
   const descriptionId = `${id}-description`;
   const isDisabled = disabled || group.disabled;
   return (

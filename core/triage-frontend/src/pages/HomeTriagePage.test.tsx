@@ -298,7 +298,7 @@ describe("Home triage queue", () => {
     expect((await chevron()).getAttribute("aria-expanded")).toBe("false");
 
     networkDown = true;
-    fireEvent.click(view.getByRole("button", { name: "My teams" }));
+    fireEvent.click(view.getByRole("radio", { name: "My teams" }));
     const retry = await view.findByRole("button", { name: "Retry" });
     expect(view.queryByRole("button", { name: /details of checkout-api/ })).toBeNull();
     networkDown = false;

@@ -2,6 +2,7 @@ import React from "react";
 import { AlertCircle, ListChecks } from "lucide-react";
 import {
   Button,
+  ListboxOption,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -69,30 +70,24 @@ export const SaveBlockersSummary: React.FC<SaveBlockersSummaryProps> = ({
         <div className="border-b px-3 py-2 text-xs font-medium text-muted-foreground">
           {heading}
         </div>
-        <ul className="max-h-64 overflow-y-auto py-1">
+        <div role="listbox" aria-label={heading} className="max-h-64 overflow-y-auto py-1">
           {blockers.map((blocker, index) => (
-            <li key={`${blocker.message}-${index}`}>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setOpen(false);
-                  onResolve(blocker);
-                }}
-                className="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none px-3 py-1.5 text-left font-normal"
-              >
-                <AlertCircle
-                  className={
-                    warning
-                      ? "mt-0.5 h-3.5 w-3.5 shrink-0 text-warning"
-                      : "mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                  }
-                />
-                <span className="break-words">{blocker.message}</span>
-              </Button>
-            </li>
+            <ListboxOption
+              key={`${blocker.message}-${index}`}
+              multiline
+              icon={
+                <AlertCircle className={warning ? "text-warning" : "text-muted-foreground"} />
+              }
+              className="items-start rounded-none px-3"
+              onSelect={() => {
+                setOpen(false);
+                onResolve(blocker);
+              }}
+            >
+              {blocker.message}
+            </ListboxOption>
           ))}
-        </ul>
+        </div>
       </PopoverContent>
     </Popover>
   );

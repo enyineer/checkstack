@@ -13,6 +13,7 @@ import {
   DateTimeText,
   formatDateTime,
   IdText,
+  FormError,
   Panel,
 } from "@checkstack/ui";
 import {
@@ -113,10 +114,9 @@ const PluginEventsPageContent: React.FC = () => {
       searchValue: (e) => e.error ?? "",
       cell: (e) =>
         e.error ? (
-          // ui-kit-allow: field-error-p a table cell value, not a form error: FormError's role="alert" would announce every row
-          <span className="block truncate text-xs text-status-down-text">
+          <FormError live={false} className="truncate text-xs">
             {e.error}
-          </span>
+          </FormError>
         ) : (
           ""
         ),

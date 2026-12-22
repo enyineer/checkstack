@@ -39,3 +39,8 @@ export const WiredToField: Story = {
     </div>
   ),
 };
+
+/** `live={false}`: an error VALUE in a table cell, not announced as an alert. */
+export const InlineValue: Story = {
+  render: () => <FormError live={false}>connection refused</FormError>,
+};

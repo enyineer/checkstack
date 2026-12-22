@@ -16,7 +16,7 @@ import {
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   Button,
-  DropdownMenuItem,
+  ListboxOption,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -104,20 +104,19 @@ export function EnvironmentScopePicker() {
         <div className="px-2 pb-1 pt-1 text-xs font-medium text-muted-foreground">
           Environment
         </div>
-        <div role="group" aria-label="Environment" className="space-y-0.5">
+        <div role="listbox" aria-label="Environment" className="space-y-0.5">
           {[{ id: undefined, name: "All environments" }, ...environments].map(
             (env) => (
-              <DropdownMenuItem
+              <ListboxOption
                 key={env.id ?? "all"}
-                dense
                 selected={env.id === scope.environmentId}
-                onClick={() => select(env.id)}
+                onSelect={() => select(env.id)}
               >
                 {env.name}
                 {env.id !== undefined &&
                   env.id === scope.defaultEnvironmentId &&
                   " (default)"}
-              </DropdownMenuItem>
+              </ListboxOption>
             ),
           )}
         </div>

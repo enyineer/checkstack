@@ -239,7 +239,7 @@ describe("RoleEditorPage: capability matrix", () => {
     expectPresent(
       await screen().findByText("No starting point: the role starts empty and you tick each capability below."),
     );
-    fireEvent.click(screen().getByRole("button", { name: "Responder" }));
+    fireEvent.click(screen().getByRole("radio", { name: "Responder" }));
     expectPresent(await screen().findByText(/Responder: Act on things\. Includes 4 capabilities\./));
   });
 });

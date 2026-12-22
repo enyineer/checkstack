@@ -25,8 +25,8 @@ export const WhereToLook: React.FC<{
   const hasAny = links.length > 0;
   if (state === "ready" && !hasAny && !incomplete) return null;
   return (
-    <Panel as="section" aria-label="Where to look" data-testid="problem-where-to-look">
-      <Subheading level={2} className="mb-2">
+    <Panel as="section" aria-labelledby="problem-where-title" data-testid="problem-where-to-look">
+      <Subheading id="problem-where-title" level={2} className="mb-2">
         Where to look
       </Subheading>
       {state === "loading" && <Skeleton variant="text" className="h-5 w-40" />}

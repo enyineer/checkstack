@@ -17,7 +17,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  */
 /** A kind detail choice (a segmented control: the page's tab row is the section tabs). */
 const kindDetailTab = (page: Page, name: string) =>
-  page.getByRole("group", { name: "Kind details" }).getByRole("button", { name, exact: true });
+  page.getByRole("radiogroup", { name: "Kind details" }).getByRole("radio", { name, exact: true });
 
 test.describe.configure({ mode: "serial" });
 

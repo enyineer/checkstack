@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn, controlHeight, focusRing } from "../utils";
+import { nextOptionIndex } from "./OptionCard";
 import {
   Select,
   SelectContent,
@@ -12,8 +13,13 @@ import {
 export interface SegmentedControlOption<TValue extends string> {
   value: TValue;
   label: string;
-  /** Optional accessible description (e.g. why an option is disabled). */
+  /** Optional tooltip (e.g. why an option is disabled). */
   title?: string;
+  /**
+   * Accessible name of the option when it differs from the short visual
+   * label ("Down 1" shown, "Show only down systems" announced).
+   */
+  ariaLabel?: string;
   disabled?: boolean;
   /** A number after the label (a filter's result count). */
   count?: number;
@@ -162,8 +168,10 @@ const GROUP_CLASSES =
  * A small set of mutually exclusive choices shown side by side (Porcelain:
  * a bordered group, the selected segment filled ink). Use it for a view or
  * scope switch with two to four options; use `Tabs` for page sections and a
- * `Select` for longer lists. Each segment is a toggle button with
- * `aria-pressed`, so screen readers announce the current choice.
+ * `Select` for longer lists. The plain single-choice control is a radio
+ * group (`role="radiogroup"`, one tab stop, arrow keys move and select);
+ * the multi-select and deselectable variants are groups of toggle buttons
+ * with `aria-pressed`.
  *
  * The control is never wider than its container: when the segments do not
  * fit the available width (a phone, a narrow column) the same choice is
@@ -177,6 +185,12 @@ export function SegmentedControl<TValue extends string>(
   // Only the plain single-choice control can become a dropdown: a multi-select
   // or a deselectable filter has no `Select` equivalent.
   const canFallBack = !props.multiple && !props.allowDeselect && !wrap;
+  const isRadio = !props.multiple && !props.allowDeselect;
+  // A radio group is ONE tab stop: the selected segment (the first when the
+  // value matches no option).
+  const hasSelectedOption = options.some((option) =>
+    isSegmentSelected({ props, candidate: option.value }),
+  );
   const value = props.multiple || props.value === null ? undefined : props.value;
   // Segments until a measurement says otherwise: no flash of a dropdown, and
   // environments without layout (tests, no ResizeObserver) keep segments.
@@ -279,8 +293,23 @@ export function SegmentedControl<TValue extends string>(
   return (
     <div
       ref={rootRef}
-      role="group"
+      role={isRadio ? "radiogroup" : "group"}
       aria-label={ariaLabel}
+      onKeyDown={(event) => {
+        if (!isRadio || props.multiple || props.allowDeselect) return;
+        const segments = [
+          ...(rootRef.current?.querySelectorAll<HTMLButtonElement>(
+            '[role="radio"]:not(:disabled)',
+          ) ?? []),
+        ];
+        const current = segments.indexOf(document.activeElement as HTMLButtonElement);
+        if (current === -1) return;
+        const next = nextOptionIndex({ key: event.key, current, count: segments.length });
+        if (next === undefined) return;
+        event.preventDefault();
+        segments[next]?.focus();
+        segments[next]?.click();
+      }}
       className={cn(
         wrap ? "flex flex-wrap gap-1" : GROUP_CLASSES,
         className,
@@ -292,7 +321,10 @@ export function SegmentedControl<TValue extends string>(
           <button
             key={option.value}
             type="button"
-            aria-pressed={selected}
+            {...(isRadio
+              ? { role: "radio" as const, "aria-checked": selected, tabIndex: selected || (!hasSelectedOption && index === 0) ? 0 : -1 }
+              : { "aria-pressed": selected })}
+            aria-label={option.ariaLabel}
             title={option.title}
             disabled={option.disabled}
             onClick={() => {

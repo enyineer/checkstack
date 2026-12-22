@@ -571,6 +571,7 @@ export function VariantPicker({
           {entry.variants.map((variant) => (
             <div key={variant.id} className="flex flex-wrap items-start gap-3 p-3">
               <RadioGroupItem
+                id={`vc-variant-${entry.meta.id}-${variant.id}`}
                 value={variant.id}
                 className="min-w-0 flex-1 text-sm"
                 label={
@@ -683,6 +684,7 @@ export function VoicePicker({
                   className="flex flex-wrap items-start gap-3 p-3"
                 >
                   <RadioGroupItem
+                    id={`vc-voice-${entry.meta.id}-${voice.id}`}
                     value={voice.id}
                     className="min-w-0 flex-1 text-sm"
                     label={
@@ -942,13 +944,15 @@ export function EntryCard({
     entry.variants.length > 0 &&
     choice !== entry.variants.find((variant) => variant.selected)?.id;
   return (
-    <article
-      className="space-y-3 rounded-lg border border-border bg-card p-4"
-      aria-label={meta.name}
+    <Panel
+      as="article"
+      padding="lg"
+      className="space-y-3"
+      aria-labelledby={`vc-card-${meta.id}`}
       data-testid={`entry-${meta.id}`}
     >
       <header className="space-y-2">
-        <Subheading level={4} className="text-base [overflow-wrap:anywhere]">
+        <Subheading id={`vc-card-${meta.id}`} level={4} className="text-base [overflow-wrap:anywhere]">
           {meta.name}
         </Subheading>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1128,7 +1132,7 @@ export function EntryCard({
           Twilio&apos;s speech.
         </p>
       )}
-    </article>
+    </Panel>
   );
 }
 
@@ -1384,10 +1388,10 @@ export function SpeechLibraryView({
       {groups.map((group) => (
         <section
           key={group.id}
-          aria-label={group.title}
+          aria-labelledby={`vc-group-${group.id}`}
           className="space-y-3"
         >
-          <Subheading>{group.title}</Subheading>
+          <Subheading id={`vc-group-${group.id}`}>{group.title}</Subheading>
           <div className="space-y-3">
             {group.entries.map((entry) => (
               <EntryCard

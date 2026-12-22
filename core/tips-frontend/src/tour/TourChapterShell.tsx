@@ -1,4 +1,4 @@
-import { BackLink, Badge, Button } from "@checkstack/ui";
+import { BackLink, Badge, Button, Subheading } from "@checkstack/ui";
 import type { ChapterCardData } from "./view-types";
 
 /** The chapter header and footer around its steps (`children`). */
@@ -24,14 +24,13 @@ export function TourChapterShell({
         All chapters
       </BackLink>
       <header className="flex flex-col gap-1">
-        {/* ui-kit-allow: raw-subheading the chapter title is a focus target (id + tabIndex for aria-labelledby) that Subheading does not pass through */}
-        <h3
+        <Subheading
           id="tour-chapter-title"
           tabIndex={-1}
-          className="text-base font-bold text-foreground outline-none"
+          className="text-base font-bold outline-none"
         >
           {chapter.title}
-        </h3>
+        </Subheading>
         <p className="text-sm text-muted-foreground">{chapter.promise}</p>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {chapter.viewOnly && <Badge variant="outline">You can view</Badge>}

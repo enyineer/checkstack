@@ -115,8 +115,8 @@ describe("TargetPickerView", () => {
   it("offers only the given dimensions and labels environments as a scope", () => {
     const changes: Array<Target | undefined> = [];
     render(<Harness changes={changes} initial={{ groups: ["g1"], environments: ["e1"] }} />);
-    const tabs = document.querySelector('[role="group"][aria-label="Select by"]');
-    expect([...(tabs?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
+    const tabs = document.querySelector('[role="radiogroup"][aria-label="Select by"]');
+    expect([...(tabs?.querySelectorAll("[role=radio]") ?? [])].map((b) => b.textContent)).toEqual([
       "Systems",
       "Groups",
       "Environments",
@@ -136,7 +136,7 @@ describe("TargetPickerView", () => {
       o.textContent?.includes("payments-api"),
     ) as HTMLElement;
     act(() => {
-      fireEvent.mouseDown(option);
+      option.click();
     });
     expect(changes.at(-1)).toEqual({ groups: ["g1"], exclude: { systems: ["s1"] } });
     act(() => (document.querySelector('[aria-label="Remove payments"]') as HTMLElement).click());

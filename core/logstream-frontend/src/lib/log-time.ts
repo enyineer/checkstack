@@ -28,7 +28,7 @@ export function logTimeParts({
   const date = new Date(ts);
   if (Number.isNaN(date.getTime())) return { date: "", time: "" };
   const yearOf = (value: Date) =>
-    new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone }).format(value);
+    new Intl.DateTimeFormat(undefined, { year: "numeric", timeZone }).format(value);
   const sameYear = yearOf(date) === yearOf(now);
   return {
     date: date.toLocaleDateString(undefined, {

@@ -98,8 +98,8 @@ export const ImportReviewSheet: React.FC<{
         </SheetHeader>
         <SheetBody className="space-y-5">
           {result.needsSecret.length > 0 && (
-            <Panel as="section" className="space-y-2 border-status-degraded" aria-label={`Bind ${result.needsSecret.length === 1 ? "a secret" : "secrets"}`}>
-              <Subheading icon={<KeyRound />}>
+            <Panel as="section" className="space-y-2 border-status-degraded" aria-labelledby="import-secrets">
+              <Subheading id="import-secrets" icon={<KeyRound />}>
                 Bind {result.needsSecret.length === 1 ? "a secret" : "secrets"} (required)
               </Subheading>
               <p className="text-sm text-muted-foreground">
@@ -126,8 +126,8 @@ export const ImportReviewSheet: React.FC<{
             </Panel>
           )}
 
-          <section className="space-y-2" aria-label="Steps">
-            <Subheading icon={<ListChecks />}>
+          <section className="space-y-2" aria-labelledby="import-steps">
+            <Subheading id="import-steps" icon={<ListChecks />}>
               Steps
             </Subheading>
             <ol className="space-y-1" data-testid="import-steps">
@@ -147,8 +147,8 @@ export const ImportReviewSheet: React.FC<{
           </section>
 
           {result.warnings.length > 0 && (
-            <section className="space-y-1" aria-label="Things to know">
-              <Subheading icon={<AlertTriangle className="text-status-degraded-text" />}>
+            <section className="space-y-1" aria-labelledby="import-warnings">
+              <Subheading id="import-warnings" icon={<AlertTriangle className="text-status-degraded-text" />}>
                 {countLabel({ count: result.warnings.length, singular: "thing", plural: "things" })} to know
               </Subheading>
               <ul className="list-disc space-y-0.5 pl-5 text-sm" data-testid="import-warnings">
@@ -163,8 +163,8 @@ export const ImportReviewSheet: React.FC<{
           )}
 
           {result.suggestedAssertions.length > 0 && (
-            <section className="space-y-2" aria-label="Add checks for the last page">
-              <Subheading>Add checks for the last page</Subheading>
+            <section className="space-y-2" aria-labelledby="import-checks">
+              <Subheading id="import-checks">Add checks for the last page</Subheading>
               <p className="text-sm text-muted-foreground">
                 A flow that only clicks passes even when the last page is wrong. Tick what the check should confirm.
               </p>

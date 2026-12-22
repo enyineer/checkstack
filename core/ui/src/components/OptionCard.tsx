@@ -2,11 +2,16 @@ import * as React from "react";
 import { cn, focusRing } from "../utils";
 
 interface OptionCardContextValue {
-  mode: "single" | "toggle";
-  /** Whether any card is selected (no selection: every card is a tab stop). */
+  mode: "single" | "toggle" | "action";
+  /**
+   * Whether a card of THIS group is selected (none: every card is a tab
+   * stop). A value that matches no card of the group counts as no selection.
+   */
   hasSelection: boolean;
   isSelected: (value: string) => boolean;
   select: (value: string) => void;
+  /** A card announces its value so the group knows which cards it holds. */
+  register: (value: string) => () => void;
 }
 
 const OptionCardContext = React.createContext<OptionCardContextValue | undefined>(
@@ -24,6 +29,14 @@ interface OptionCardGroupBaseProps {
 
 export type OptionCardGroupProps = OptionCardGroupBaseProps &
   (
+    | {
+        /**
+         * `action`: each card is a one-shot "do this" button (add this
+         * widget, add this collector); nothing is ever selected.
+         */
+        mode: "action";
+        onAction: (value: string) => void;
+      }
     | {
         /** `single` (default): exactly one card is selected (a radio group). */
         mode?: "single";
@@ -79,12 +92,31 @@ export function nextOptionIndex({
   }
 }
 
-function optionCardContext(props: OptionCardGroupProps): OptionCardContextValue {
+function optionCardContext({
+  props,
+  registered,
+  register,
+}: {
+  props: OptionCardGroupProps;
+  registered: ReadonlySet<string>;
+  register: OptionCardContextValue["register"];
+}): OptionCardContextValue {
+  if (props.mode === "action") {
+    const { onAction } = props;
+    return {
+      mode: "action",
+      hasSelection: false,
+      isSelected: () => false,
+      select: onAction,
+      register,
+    };
+  }
   if (props.mode === "toggle") {
     const { values, onValuesChange } = props;
     return {
       mode: "toggle",
-      hasSelection: values.length > 0,
+      hasSelection: values.some((value) => registered.has(value)),
+      register,
       isSelected: (value) => values.includes(value),
       select: (value) =>
         onValuesChange(
@@ -97,7 +129,9 @@ function optionCardContext(props: OptionCardGroupProps): OptionCardContextValue 
   const { value, onValueChange } = props;
   return {
     mode: "single",
-    hasSelection: value !== null && value !== undefined,
+    hasSelection:
+      value !== null && value !== undefined && registered.has(value),
+    register,
     isSelected: (candidate) => candidate === value,
     select: onValueChange,
   };
@@ -108,7 +142,8 @@ function optionCardContext(props: OptionCardGroupProps): OptionCardContextValue 
  * A group of selectable cards: pick a provider, a visibility level, a
  * template. `single` mode is a radio group (`role="radiogroup"`, roving
  * focus, arrow keys select); `toggle` mode is a set of independent toggle
- * buttons (`aria-pressed`). Selected = ink border + selection fill, in every
+ * buttons (`aria-pressed`); `action` mode is a set of one-shot buttons that
+ * run `onAction(value)` and never hold a selection. Selected = ink border + selection fill, in every
  * place, so a choice reads the same on every page.
  */
 export function OptionCardGroup(props: OptionCardGroupProps): React.ReactElement {
@@ -116,7 +151,19 @@ export function OptionCardGroup(props: OptionCardGroupProps): React.ReactElement
   const groupRef = React.useRef<HTMLDivElement>(null);
   const mode = props.mode ?? "single";
 
-  const context = optionCardContext(props);
+  const [registered, setRegistered] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const register = React.useCallback((value: string) => {
+    setRegistered((current) => new Set(current).add(value));
+    return () =>
+      setRegistered((current) => {
+        const next = new Set(current);
+        next.delete(value);
+        return next;
+      });
+  }, []);
+  const context = optionCardContext({ props, registered, register });
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (mode !== "single") return;
@@ -155,6 +202,15 @@ export interface OptionCardProps {
   title: React.ReactNode;
   /** What choosing it means, in a muted line. */
   description?: React.ReactNode;
+  /**
+   * How the description is exposed. `name` (default): visible, part of the
+   * card's accessible name. `description`: visible, but only the title names
+   * the card and the description is its accessible description
+   * (`aria-describedby`). `tooltip`: not shown on the card; it is the card's
+   * tooltip and accessible description (a compact chip that explains itself on
+   * hover and to a screen reader).
+   */
+  descriptionAs?: "name" | "description" | "tooltip";
   /** A leading icon. */
   icon?: React.ReactNode;
   /** A trailing badge ("Recommended", "Active"). */
@@ -170,6 +226,7 @@ export function OptionCard({
   value,
   title,
   description,
+  descriptionAs = "name",
   icon,
   badge,
   disabled = false,
@@ -178,6 +235,11 @@ export function OptionCard({
 }: OptionCardProps): React.ReactElement {
   const group = React.useContext(OptionCardContext);
   if (!group) throw new Error("OptionCard must be used inside an OptionCardGroup");
+  const { register } = group;
+  React.useEffect(() => register(value), [register, value]);
+  const titleId = React.useId();
+  const descriptionId = React.useId();
+  const described = descriptionAs !== "name" && description !== undefined;
   const selected = group.isSelected(value);
   const selectionProps =
     group.mode === "single"
@@ -187,13 +249,23 @@ export function OptionCard({
           // Roving focus: the selected card is the one tab stop.
           tabIndex: selected || !group.hasSelection ? 0 : -1,
         }
-      : { "aria-pressed": selected };
+      : group.mode === "toggle"
+        ? { "aria-pressed": selected }
+        : {};
   return (
     <button
       type="button"
       {...selectionProps}
+      aria-labelledby={described ? titleId : undefined}
+      aria-describedby={described ? descriptionId : undefined}
       disabled={disabled}
-      title={disabled ? disabledReason : undefined}
+      title={
+        disabled
+          ? disabledReason
+          : descriptionAs === "tooltip" && typeof description === "string"
+            ? description
+            : undefined
+      }
       onClick={() => group.select(value)}
       className={cn(
         "flex w-full items-start gap-3 rounded-md border bg-card p-3 text-left transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-50",
@@ -208,9 +280,18 @@ export function OptionCard({
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-foreground">{title}</span>
+        <span id={titleId} className="block text-sm font-medium text-foreground">
+          {title}
+        </span>
         {description && (
-          <span className="mt-0.5 block text-xs text-muted-foreground">
+          <span
+            id={descriptionId}
+            className={
+              descriptionAs === "tooltip"
+                ? "sr-only"
+                : "mt-0.5 block text-xs text-muted-foreground"
+            }
+          >
             {description}
           </span>
         )}

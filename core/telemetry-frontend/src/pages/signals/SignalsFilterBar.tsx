@@ -5,6 +5,7 @@ import {
   Chip,
   IdText,
   Input,
+  ListboxOption,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -52,22 +53,18 @@ function AddFilterForm({
   return (
     <div className="space-y-2">
       {choices.length > 0 && (
-        <ul className="max-h-56 overflow-y-auto" aria-label="Choices">
+        <div role="listbox" className="max-h-56 overflow-y-auto" aria-label="Choices">
           {choices.map((choice) => (
-            <li key={choice.value}>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full justify-start text-sm"
-                onClick={() =>
-                  onAdd(addFilterPatch({ filters, filterKey, value: choice.value }))
-                }
-              >
-                {choice.label}
-              </Button>
-            </li>
+            <ListboxOption
+              key={choice.value}
+              onSelect={() =>
+                onAdd(addFilterPatch({ filters, filterKey, value: choice.value }))
+              }
+            >
+              {choice.label}
+            </ListboxOption>
           ))}
-        </ul>
+        </div>
       )}
       <form
         className="flex gap-2"
@@ -162,20 +159,13 @@ export function SignalsFilterBar({
           </PopoverTrigger>
           <PopoverContent align="start" className="w-72 p-2">
             {pendingKey === undefined ? (
-              <ul aria-label="Filter keys">
+              <div role="listbox" aria-label="Filter keys">
                 {addable.map((filterKey) => (
-                  <li key={filterKey}>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="w-full justify-start text-sm"
-                      onClick={() => setPendingKey(filterKey)}
-                    >
-                      {SIGNALS_FILTER_LABELS[filterKey]}
-                    </Button>
-                  </li>
+                  <ListboxOption key={filterKey} onSelect={() => setPendingKey(filterKey)}>
+                    {SIGNALS_FILTER_LABELS[filterKey]}
+                  </ListboxOption>
                 ))}
-              </ul>
+              </div>
             ) : (
               <AddFilterForm
                 filters={filters}

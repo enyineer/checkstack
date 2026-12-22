@@ -111,12 +111,12 @@ describe("CreateSatelliteDialog", () => {
     await waitFor(() => expect(command()).toContain("checkstack-satellite:latest"));
     expect(command()).not.toContain("checkstack-satellite-browser");
 
-    act(() => view.getByRole("button", { name: "With browser" }).click());
+    act(() => view.getByRole("radio", { name: "With browser" }).click());
     await waitFor(() => expect(command()).toContain("checkstack-satellite-browser:latest"));
     expect(command()).not.toContain("checkstack-satellite:latest");
     expect(view.getByTestId("sat-image-description").textContent).toContain("Chromium");
 
-    act(() => view.getByRole("button", { name: "Standard" }).click());
+    act(() => view.getByRole("radio", { name: "Standard" }).click());
     await waitFor(() => expect(command()).not.toContain("-browser"));
   });
 });

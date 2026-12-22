@@ -89,11 +89,11 @@ async function shot({
 /** Pin the theme to Light through the UI so screenshots are deterministic. */
 async function setLightTheme({ page }: { page: Page }): Promise<void> {
   await page.goto("/settings/appearance", { waitUntil: "load" });
-  const group = page.getByRole("group", { name: "Theme" });
+  const group = page.getByRole("radiogroup", { name: "Theme" });
   await expect(group).toBeVisible({ timeout: NAV });
-  const light = group.getByRole("button", { name: "Light" });
+  const light = group.getByRole("radio", { name: "Light" });
   await light.click();
-  await expect(light).toHaveAttribute("aria-pressed", "true");
+  await expect(light).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("html")).toHaveClass(/(^|\s)light(\s|$)/);
 }
 

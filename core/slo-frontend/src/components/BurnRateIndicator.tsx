@@ -1,5 +1,6 @@
 import React from "react";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { FormError } from "@checkstack/ui";
 import { classifyBurnRate } from "./sloDisplay.logic";
 
 interface BurnRateIndicatorProps {
@@ -30,16 +31,8 @@ export const BurnRateIndicator: React.FC<BurnRateIndicatorProps> = ({
   const isGood = tier === "good";
   const isBad = tier === "bad";
 
-  return (
-    <span
-      className={`inline-flex items-center gap-1 text-sm font-medium ${
-        isGood
-          ? "text-status-up-text"
-          : isBad
-            ? "text-status-down-text"
-            : "text-muted-foreground"
-      }`}
-    >
+  const value = (
+    <>
       {isGood ? (
         <TrendingDown className="w-3.5 h-3.5" />
       ) : isBad ? (
@@ -48,6 +41,26 @@ export const BurnRateIndicator: React.FC<BurnRateIndicatorProps> = ({
         <Minus className="w-3.5 h-3.5" />
       )}
       <span>{(burnRate ?? 0).toFixed(1)}x</span>
+    </>
+  );
+
+  // A burning budget reads as an error value; it is cell content, not a
+  // validation message, so it must not be a live region.
+  if (isBad) {
+    return (
+      <FormError live={false} className="inline-flex items-center gap-1 font-medium">
+        {value}
+      </FormError>
+    );
+  }
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 text-sm font-medium ${
+        isGood ? "text-status-up-text" : "text-muted-foreground"
+      }`}
+    >
+      {value}
     </span>
   );
 };

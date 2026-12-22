@@ -15,6 +15,10 @@ export interface SubheadingProps {
   count?: number;
   /** Right-aligned controls on the heading's row. */
   actions?: React.ReactNode;
+  /** DOM id of the heading element (target of an `aria-labelledby`). */
+  id?: string;
+  /** `-1` makes the heading a programmatic focus target (focus moves here on a step change). */
+  tabIndex?: -1 | 0;
   className?: string;
   children: React.ReactNode;
 }
@@ -32,12 +36,16 @@ export function Subheading({
   icon,
   count,
   actions,
+  id,
+  tabIndex,
   className,
   children,
 }: SubheadingProps): React.ReactElement {
   const Heading = `h${level}` as "h2" | "h3" | "h4";
   const heading = (
     <Heading
+      id={id}
+      tabIndex={tabIndex}
       className={cn(
         "flex min-w-0 items-center gap-1.5",
         tone === "title"

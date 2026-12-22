@@ -1,5 +1,9 @@
-import { format } from "date-fns";
-import { formatClock } from "../utils/clock";
+import {
+  formatClockTime,
+  formatZonedMonthDay,
+  getDisplayIntlZone,
+  startOfZonedDay,
+} from "@checkstack/ui";
 
 /**
  * Pure helpers for the Maintenance index (the one page that lists maintenance
@@ -21,8 +25,8 @@ export function filterBySystem<T extends { systemIds: string[] }>({
 
 /**
  * A window's time range on one line: "May 3, 2:00 PM - 4:30 PM" when it starts and
- * ends on the same day, "May 3, 10:00 PM - May 4, 2:00 AM" otherwise. Local time,
- * in the viewer's own clock style.
+ * ends on the same day, "May 3, 10:00 PM - May 4, 2:00 AM" otherwise. In the display
+ * time zone, in the viewer's own clock style.
  */
 export function formatWindowRange({
   startAt,
@@ -33,9 +37,12 @@ export function formatWindowRange({
 }): string {
   const start = new Date(startAt);
   const end = new Date(endAt);
-  const sameDay = format(start, "yyyy-MM-dd") === format(end, "yyyy-MM-dd");
+  const zone = getDisplayIntlZone();
+  const sameDay =
+    startOfZonedDay({ t: start.getTime(), zone }) === startOfZonedDay({ t: end.getTime(), zone });
+  const endClock = formatClockTime({ value: end });
   const endLabel = sameDay
-    ? formatClock(end)
-    : `${format(end, "MMM d")}, ${formatClock(end)}`;
-  return `${format(start, "MMM d")}, ${formatClock(start)} - ${endLabel}`;
+    ? endClock
+    : `${formatZonedMonthDay({ t: end.getTime(), zone })}, ${endClock}`;
+  return `${formatZonedMonthDay({ t: start.getTime(), zone })}, ${formatClockTime({ value: start })} - ${endLabel}`;
 }

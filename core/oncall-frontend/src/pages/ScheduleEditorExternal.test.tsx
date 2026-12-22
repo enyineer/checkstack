@@ -158,7 +158,7 @@ describe("schedule editor: new mirrored schedule", () => {
       await view.findByRole("heading", { name: "Source", level: 2 }),
     ).toBeTruthy();
     fireEvent.click(
-      await view.findByRole("button", { name: "Mirror GoAlert" }),
+      await view.findByRole("radio", { name: "Mirror GoAlert" }),
     );
     expect(
       await view.findByText(/There is no GoAlert connection yet/),
@@ -238,7 +238,7 @@ describe("schedule editor: editing the source of a mirrored schedule", () => {
       view.getByRole("combobox", { name: "GoAlert connection" }),
     ).toBeTruthy();
     expect(view.queryByRole("button", { name: "Build it here" })).toBeNull();
-    expect(view.getByRole("button", { name: "Mirror GoAlert" })).toBeTruthy();
+    expect(view.getByRole("radio", { name: "Mirror GoAlert" })).toBeTruthy();
   });
 
   it("saving a rename does not resend the provider fields", async () => {

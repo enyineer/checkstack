@@ -3,7 +3,13 @@ import type {
   CollectorConfigEntry,
   CollectorDto,
 } from "@checkstack/healthcheck-common";
-import { Badge, Button, Spinner, Subheading } from "@checkstack/ui";
+import {
+  Badge,
+  OptionCard,
+  OptionCardGroup,
+  Spinner,
+  Subheading,
+} from "@checkstack/ui";
 import { Search } from "lucide-react";
 import { isBuiltInCollector } from "../../hooks/useCollectors";
 
@@ -43,41 +49,48 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
     );
   }
 
-  const renderCollectorCard = (collector: CollectorDto) => {
-    const alreadyAdded = configuredIds.has(collector.id);
-    const canAdd = !alreadyAdded || collector.allowMultiple;
-
-    return (
-      <Button
-        key={collector.id}
-        variant="secondary"
-        disabled={!canAdd}
-        onClick={() => onAdd(collector.id)}
-        className="h-auto flex-col items-start justify-start gap-1.5 whitespace-normal p-4 text-left font-normal"
-      >
-        <div className="flex w-full items-center justify-between gap-2">
-          <span className="text-sm font-semibold">{collector.displayName}</span>
-          <div className="flex gap-1.5 shrink-0">
-            {collector.allowMultiple && (
-              <Badge variant="outline" className="text-[10px]">
-                Multiple
-              </Badge>
-            )}
-            {alreadyAdded && (
-              <Badge variant="secondary" className="text-[10px]">
-                Added
-              </Badge>
-            )}
-          </div>
-        </div>
-        {collector.description && (
-          <p className="text-xs text-muted-foreground line-clamp-2">
-            {collector.description}
-          </p>
-        )}
-      </Button>
-    );
-  };
+  const renderCollectorCards = ({
+    collectors,
+    label,
+  }: {
+    collectors: CollectorDto[];
+    label: string;
+  }) => (
+    <OptionCardGroup ariaLabel={label} mode="action" columns={2} onAction={onAdd}>
+      {collectors.map((collector) => {
+        const alreadyAdded = configuredIds.has(collector.id);
+        return (
+          <OptionCard
+            key={collector.id}
+            value={collector.id}
+            title={collector.displayName}
+            description={
+              collector.description ? (
+                <span className="line-clamp-2">{collector.description}</span>
+              ) : undefined
+            }
+            disabled={alreadyAdded && !collector.allowMultiple}
+            badge={
+              collector.allowMultiple || alreadyAdded ? (
+                <span className="flex gap-1.5">
+                  {collector.allowMultiple && (
+                    <Badge variant="outline" className="text-[10px]">
+                      Multiple
+                    </Badge>
+                  )}
+                  {alreadyAdded && (
+                    <Badge variant="secondary" className="text-[10px]">
+                      Added
+                    </Badge>
+                  )}
+                </span>
+              ) : undefined
+            }
+          />
+        );
+      })}
+    </OptionCardGroup>
+  );
 
   return (
     <div className="space-y-6">
@@ -97,21 +110,17 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
         <div className="space-y-6">
           {builtInCollectors.length > 0 && (
             <section>
-              <Subheading tone="label" className="mb-3">Built-in</Subheading>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {builtInCollectors.map((col) => renderCollectorCard(col))}
-              </div>
+              <Subheading tone="label" className="mb-3">
+                Built-in
+              </Subheading>
+              {renderCollectorCards({ collectors: builtInCollectors, label: "Built-in collectors" })}
             </section>
           )}
 
           {externalCollectors.length > 0 && (
             <section>
               <Subheading tone="label" className="mb-3">External</Subheading>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {externalCollectors.map((extCol) =>
-                  renderCollectorCard(extCol),
-                )}
-              </div>
+              {renderCollectorCards({ collectors: externalCollectors, label: "External collectors" })}
             </section>
           )}
         </div>

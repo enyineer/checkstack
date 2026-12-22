@@ -272,7 +272,11 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
         </div>
 
         {/* Results */}
-        <div className="max-h-[300px] overflow-y-auto py-2">
+        <div
+          role={flatResults.length > 0 && !loading ? "listbox" : undefined}
+          aria-label={flatResults.length > 0 && !loading ? "Search results" : undefined}
+          className="max-h-[300px] overflow-y-auto py-2"
+        >
           {loading ? (
             <PaletteEmptyState message="Searching..." isLowPower={isLowPower} />
           ) : flatResults.length === 0 && searchFailed ? (
@@ -291,6 +295,8 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
               ([category, categoryResults], groupIndex) => (
                 <div
                   key={category}
+                  role="group"
+                  aria-label={category}
                   className={cn(
                     groupIndex > 0 && "mt-1 border-t border-border/40",
                   )}

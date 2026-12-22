@@ -46,14 +46,14 @@ describe("CheckStepEditor", () => {
   it("shows the same check as a Playwright line, and edits there reach the form", () => {
     const steps: CheckStep[] = [];
     render(<Host onStep={(step) => steps.push(step)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Playwright" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Playwright" }));
     const input = screen.getByLabelText("Playwright expect line") as HTMLInputElement;
     expect(input.value).toBe("expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()");
     type(input, "expect(page).toHaveURL(/dashboard/)");
     expect(steps.at(-1)).toMatchObject({ matcher: "toHaveURL", expected: { regex: "dashboard" } });
     expect(steps.at(-1)?.target).toBeUndefined();
     // Back to the form: the matcher is the page matcher now.
-    fireEvent.click(screen.getByRole("button", { name: "Form" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Form" }));
     expect(screen.getByText("Check the page")).toBeTruthy();
     expect(screen.getByLabelText("Regular expression")).toBeTruthy();
   });
@@ -61,7 +61,7 @@ describe("CheckStepEditor", () => {
   it("shows the column of a syntax error and keeps the last valid step", () => {
     const steps: CheckStep[] = [];
     render(<Host onStep={(step) => steps.push(step)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Playwright" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Playwright" }));
     const input = screen.getByLabelText("Playwright expect line") as HTMLInputElement;
     type(input, "expect(page.getByRole('button')).toBeVisble()");
     expect(steps).toHaveLength(0);
@@ -72,7 +72,7 @@ describe("CheckStepEditor", () => {
   it("keeps the fallbacks when the text keeps the same primary locator", () => {
     const steps: CheckStep[] = [];
     render(<Host onStep={(step) => steps.push(step)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Playwright" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Playwright" }));
     type(
       screen.getByLabelText("Playwright expect line"),
       "expect(page.getByRole('button', { name: 'Sign in' })).not.toBeVisible()",
@@ -84,7 +84,7 @@ describe("CheckStepEditor", () => {
   it("form edits update the text view", () => {
     render(<Host onStep={() => {}} />);
     fireEvent.click(screen.getByLabelText("Not (the opposite)"));
-    fireEvent.click(screen.getByRole("button", { name: "Playwright" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Playwright" }));
     expect((screen.getByLabelText("Playwright expect line") as HTMLInputElement).value).toContain(".not.toBeVisible()");
   });
 });

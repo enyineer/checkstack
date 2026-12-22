@@ -287,7 +287,7 @@ describe("TriageQueue", () => {
     ).toBe("/systems");
 
     const degraded = within(bar).getByRole("button", {
-      name: /^Degraded\s*1$/,
+      name: "Show only degraded systems",
     });
     fireEvent.click(degraded);
     expect(degraded.getAttribute("aria-pressed")).toBe("true");

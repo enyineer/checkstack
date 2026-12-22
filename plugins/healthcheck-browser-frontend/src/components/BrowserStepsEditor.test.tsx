@@ -130,7 +130,7 @@ describe("import review", () => {
     paste();
     const sheet = await screen.findByTestId("import-review");
     fireEvent.click(within(sheet).getByRole("button", { name: /^Secret:/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "login_password" }));
+    fireEvent.click(await screen.findByRole("option", { name: "login_password" }));
     fireEvent.click(within(sheet).getByLabelText(/Add check: Check that the page URL/));
     const apply = within(sheet).getByTestId("import-apply") as HTMLButtonElement;
     expect(apply.disabled).toBe(false);

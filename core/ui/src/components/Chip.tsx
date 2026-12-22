@@ -1,8 +1,14 @@
 import * as React from "react";
 import { Plus, X } from "lucide-react";
+import type { StatusOrNeutral } from "@checkstack/common";
 import { cn, focusRing } from "../utils";
+import { statusKindStyles } from "./status/status-styles";
 
-export interface ChipProps {
+export interface ChipProps
+  extends Omit<
+    React.ButtonHTMLAttributes<HTMLButtonElement>,
+    "onClick" | "children" | "className" | "title" | "disabled" | "type"
+  > {
   children: React.ReactNode;
   /**
    * Show a remove (X) button. Its accessible name is `removeLabel`, default
@@ -10,9 +16,20 @@ export interface ChipProps {
    */
   onRemove?: () => void;
   removeLabel?: string;
-  /** Make the chip a toggle button (a filter): `selected` is its pressed state. */
+  /**
+   * Make the chip one button. With `selected` it is a toggle (a filter) and
+   * reports `aria-pressed`; WITHOUT `selected` it is a plain button (a
+   * popover trigger, a "+ Add" chip) and reports no pressed state. As a
+   * `PopoverTrigger asChild` child it also receives Radix's ARIA props.
+   */
   onClick?: () => void;
   selected?: boolean;
+  /**
+   * A status/severity hue (status tokens, or `info`): the icon reads in the tone and a
+   * selected chip takes the tone's border. Words and the icon shape still
+   * carry the meaning; colour is never the only signal.
+   */
+  tone?: ChipTone;
   /** `solid` (default) or the dashed "+ Add" affordance (an add-trigger chip). */
   variant?: "solid" | "dashed";
   /** A leading icon. */
@@ -22,6 +39,14 @@ export interface ChipProps {
   title?: string;
   className?: string;
 }
+
+/** Chip tones: a status kind, or `info` (an informational hue outside the status model). */
+export type ChipTone = StatusOrNeutral | "info";
+
+const TONE_STYLES: Record<ChipTone, { text: string; border: string }> = {
+  ...statusKindStyles,
+  info: { text: "text-info", border: "border-info" },
+};
 
 const BASE =
   "inline-flex max-w-full items-center gap-1 rounded border text-xs font-medium transition-colors";
@@ -35,7 +60,7 @@ const BASE =
  * - `onClick` (+ `selected`): the whole chip is one toggle button.
  * - `variant="dashed"`: the add trigger; pair it with `onClick`.
  */
-export function Chip({
+export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip({
   children,
   onRemove,
   removeLabel,
@@ -46,21 +71,30 @@ export function Chip({
   disabled,
   title,
   className,
-}: ChipProps): React.ReactElement {
+  tone = "neutral",
+  ...rest
+}, ref): React.ReactElement {
   const dashed = variant === "dashed";
+  const toned = tone !== "neutral";
   const surface = cn(
     BASE,
     dashed
       ? "border-dashed border-border-strong bg-card text-muted-foreground"
       : selected
-        ? "border-primary bg-selection text-foreground"
+        ? cn(
+            "bg-selection text-foreground",
+            toned ? TONE_STYLES[tone].border : "border-primary",
+          )
         : "border-border bg-card text-foreground",
   );
   const body = (
     <>
       {dashed && <Plus aria-hidden className="size-3 shrink-0" />}
       {icon && (
-        <span aria-hidden className="shrink-0 [&>svg]:size-3">
+        <span
+          aria-hidden
+          className={cn("shrink-0 [&>svg]:size-3", toned && TONE_STYLES[tone].text)}
+        >
           {icon}
         </span>
       )}
@@ -73,11 +107,13 @@ export function Chip({
   if (onClick && !onRemove) {
     return (
       <button
+        {...rest}
+        ref={ref}
         type="button"
         onClick={onClick}
         disabled={disabled}
         title={title}
-        aria-pressed={dashed ? undefined : (selected ?? false)}
+        aria-pressed={dashed ? undefined : selected}
         className={cn(
           surface,
           "h-6 px-2 hover:bg-hover disabled:pointer-events-none disabled:opacity-50",
@@ -97,7 +133,7 @@ export function Chip({
           type="button"
           onClick={onClick}
           disabled={disabled}
-          aria-pressed={selected ?? false}
+          aria-pressed={selected}
           className={cn("inline-flex min-w-0 items-center gap-1 rounded-sm", focusRing)}
         >
           {body}
@@ -122,4 +158,5 @@ export function Chip({
       )}
     </span>
   );
-}
+});
+Chip.displayName = "Chip";

@@ -317,6 +317,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
                       id={optionDomId({ listId, id: option.id })}
                       selected={isSelected}
                       active={isActive}
+                      managedFocus
                       onSelect={() =>
                         toggle({ dimension: activeDimension, id: option.id, inMode: mode })
                       }

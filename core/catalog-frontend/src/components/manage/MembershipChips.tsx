@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import {
-  Button,
   Chip,
   DropdownMenuItem,
   Popover,
@@ -105,41 +104,32 @@ export function MembershipChips({
     return <span className="text-xs text-muted-foreground">No {noun.many}</span>;
   }
 
-  // Empty-but-addable renders a dashed "+ Noun"; a non-empty membership renders
-  // the "N noun" count pill. Both share one styled button so the lazy-mount and
+  // Empty-but-addable renders a dashed "+ Noun" chip; a non-empty membership
+  // renders the "N noun" count chip. Both share one Chip so the lazy-mount and
   // Popover-mounted variants look identical.
-  const triggerClassName =
-    count === 0
-      ? "h-6 gap-1 border-dashed border-border px-2 font-normal text-muted-foreground"
-      : "h-6 gap-1 px-2 font-normal";
   const triggerInner =
     count === 0 ? (
-      <>
-        <Plus className="h-3 w-3 shrink-0" aria-hidden />
-        {capitalize(noun.one)}
-      </>
+      capitalize(noun.one)
     ) : (
       <>
         {countLabel}
-        <ChevronDown className="h-3 w-3 shrink-0 opacity-70" aria-hidden />
+        <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden />
       </>
     );
   const triggerAriaLabel = count === 0 ? addLabel : `${countLabel}, show list`;
 
   if (!mounted) {
     return (
-      <Button
-        variant="secondary"
-        size="sm"
+      <Chip
+        variant={count === 0 ? "dashed" : "solid"}
         aria-label={triggerAriaLabel}
-        className={triggerClassName}
         onClick={() => {
           setMounted(true);
           setOpen(true);
         }}
       >
         {triggerInner}
-      </Button>
+      </Chip>
     );
   }
 
@@ -152,14 +142,9 @@ export function MembershipChips({
       }}
     >
       <PopoverTrigger asChild>
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-label={triggerAriaLabel}
-          className={triggerClassName}
-        >
+        <Chip variant={count === 0 ? "dashed" : "solid"} aria-label={triggerAriaLabel}>
           {triggerInner}
-        </Button>
+        </Chip>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-2">
         {count > 0 && (

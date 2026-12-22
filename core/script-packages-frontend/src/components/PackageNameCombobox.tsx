@@ -144,8 +144,6 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
             items.map((item) => (
               <ListboxOption
                 key={item.name}
-                // Selecting on mouse down lands the pick before the input's
-                // blur/focus shuffle, and keeps focus in the input.
                 onSelect={() => handlePick(item)}
                 icon={<Search />}
                 description={item.description}

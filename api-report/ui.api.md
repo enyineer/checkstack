@@ -267,12 +267,17 @@ const Checkbox: React.FC<CheckboxProps>
 
 ### Chip
 ```ts
-function Chip({ children, onRemove, removeLabel, onClick, selected, variant, icon, disabled, title, className, }: ChipProps): React.ReactElement
+const Chip: React.ForwardRefExoticComponent<ChipProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### ChipProps
 ```ts
-interface ChipProps { children: React.ReactNode; onRemove?: () => void; removeLabel?: string; onClick?: () => void; selected?: boolean; variant?: "solid" | "dashed"; icon?: React.ReactNode; disabled?: boolean; title?: string; className?: string; }
+interface ChipProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children" | "className" | "title" | "disabled" | "type"> { children: React.ReactNode; onRemove?: () => void; removeLabel?: string; onClick?: () => void; selected?: boolean; tone?: ChipTone; variant?: "solid" | "dashed"; icon?: React.ReactNode; disabled?: boolean; title?: string; className?: string; }
+```
+
+### ChipTone
+```ts
+type ChipTone = StatusOrNeutral | "info";
 ```
 
 ### ClickableCard
@@ -722,7 +727,7 @@ const Disclosure: React.FC<DisclosureProps>
 
 ### DisclosureProps
 ```ts
-interface DisclosureProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> { label: React.ReactNode; summary?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; keepMounted?: boolean; variant?: "inline" | "row"; trailing?: React.ReactNode; }
+interface DisclosureProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> { label: React.ReactNode; summary?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; disabled?: boolean; keepMounted?: boolean; variant?: "inline" | "row"; trailing?: React.ReactNode; }
 ```
 
 ### DistributionBar
@@ -747,7 +752,7 @@ const DropdownMenuItem: React.FC<DropdownMenuItemProps>
 
 ### DropdownMenuItemProps
 ```ts
-interface DropdownMenuItemProps { children: React.ReactNode; onClick?: () => void; className?: string; icon?: React.ReactNode; description?: React.ReactNode; closeOnClick?: boolean; disabled?: boolean; disabledReason?: string; tone?: "default" | "destructive"; dense?: boolean; selected?: boolean; }
+interface DropdownMenuItemProps { children: React.ReactNode; onClick?: () => void; className?: string; icon?: React.ReactNode; description?: React.ReactNode; closeOnClick?: boolean; disabled?: boolean; disabledReason?: string; tone?: "default" | "destructive"; dense?: boolean; selected?: boolean; ariaLabel?: string; }
 ```
 
 ### DropdownMenuLabel
@@ -1012,7 +1017,7 @@ const FormError: React.ForwardRefExoticComponent<FormErrorProps & React.RefAttri
 
 ### FormErrorProps
 ```ts
-interface FormErrorProps extends React.HTMLAttributes<HTMLParagraphElement> { children?: React.ReactNode; }
+interface FormErrorProps extends React.HTMLAttributes<HTMLParagraphElement> { children?: React.ReactNode; live?: boolean; }
 ```
 
 ### FormGrid
@@ -1337,12 +1342,12 @@ const ListEmptyState: React.FC<ListEmptyStateProps>
 
 ### ListboxOption
 ```ts
-function ListboxOption({ id, selected, active, disabled, onSelect, icon, description, className, children, }: ListboxOptionProps): React.ReactElement
+function ListboxOption({ id, selected, active, disabled, onSelect, onHover, managedFocus, icon, description, trailing, multiline, className, children, }: ListboxOptionProps): React.ReactElement
 ```
 
 ### ListboxOptionProps
 ```ts
-interface ListboxOptionProps { id?: string; selected?: boolean; active?: boolean; disabled?: boolean; onSelect: () => void; icon?: React.ReactNode; description?: React.ReactNode; className?: string; children: React.ReactNode; }
+interface ListboxOptionProps { id?: string; selected?: boolean; active?: boolean; disabled?: boolean; onSelect: () => void; onHover?: () => void; managedFocus?: boolean; icon?: React.ReactNode; description?: React.ReactNode; multiline?: boolean; trailing?: React.ReactNode; className?: string; children: React.ReactNode; }
 ```
 
 ### LoadingSpinner
@@ -1502,7 +1507,7 @@ const OWN_CONTROL_SELECTOR: "a, button, input, select, textarea, label, summary,
 
 ### OptionCard
 ```ts
-function OptionCard({ value, title, description, icon, badge, disabled, disabledReason, className, }: OptionCardProps): React.ReactElement
+function OptionCard({ value, title, description, descriptionAs, icon, badge, disabled, disabledReason, className, }: OptionCardProps): React.ReactElement
 ```
 
 ### OptionCardGroup
@@ -1512,12 +1517,12 @@ function OptionCardGroup(props: OptionCardGroupProps): React.ReactElement
 
 ### OptionCardGroupProps
 ```ts
-type OptionCardGroupProps = OptionCardGroupBaseProps & ({ mode?: "single"; value: string | null | undefined; onValueChange: (value: string) => void; } | { mode: "toggle"; values: readonly string[]; onValuesChange: (values: string[]) => void; });
+type OptionCardGroupProps = OptionCardGroupBaseProps & ({ mode: "action"; onAction: (value: string) => void; } | { mode?: "single"; value: string | null | undefined; onValueChange: (value: string) => void; } | { mode: "toggle"; values: readonly string[]; onValuesChange: (values: string[]) => void; });
 ```
 
 ### OptionCardProps
 ```ts
-interface OptionCardProps { value: string; title: React.ReactNode; description?: React.ReactNode; icon?: React.ReactNode; badge?: React.ReactNode; disabled?: boolean; disabledReason?: string; className?: string; }
+interface OptionCardProps { value: string; title: React.ReactNode; description?: React.ReactNode; descriptionAs?: "name" | "description" | "tooltip"; icon?: React.ReactNode; badge?: React.ReactNode; disabled?: boolean; disabledReason?: string; className?: string; }
 ```
 
 ### OptionsRequest
@@ -1602,7 +1607,7 @@ interface PanelFrame { itemId: string; rowId: string; }
 
 ### PanelProps
 ```ts
-interface PanelProps extends React.HTMLAttributes<HTMLElement> { tone?: keyof typeof TONE_CLASS; padding?: keyof typeof PADDING_CLASS; as?: "div" | "section" | "li" | "ul" | "dl" | "aside"; }
+interface PanelProps extends React.HTMLAttributes<HTMLElement> { tone?: keyof typeof TONE_CLASS; padding?: keyof typeof PADDING_CLASS; as?: "div" | "section" | "article" | "li" | "ul" | "dl" | "aside"; }
 ```
 
 ### PerformanceProvider
@@ -1757,12 +1762,12 @@ function RadioGroup({ value, onValueChange, ariaLabel, orientation, disabled, cl
 
 ### RadioGroupItem
 ```ts
-function RadioGroupItem({ value, label, description, disabled, className, }: RadioGroupItemProps): React.ReactElement
+function RadioGroupItem({ value, id: idProp, label, description, disabled, className, }: RadioGroupItemProps): React.ReactElement
 ```
 
 ### RadioGroupItemProps
 ```ts
-interface RadioGroupItemProps { value: string; label: React.ReactNode; description?: React.ReactNode; disabled?: boolean; className?: string; }
+interface RadioGroupItemProps { value: string; id?: string; label: React.ReactNode; description?: React.ReactNode; disabled?: boolean; className?: string; }
 ```
 
 ### RadioGroupProps
@@ -1913,6 +1918,16 @@ interface RowActionProps { icon: React.ComponentType<{ className?: string; }>; l
 ### RowActions
 ```ts
 function RowActions({ children, className, }: { children: React.ReactNode; className?: string; }): React.ReactElement
+```
+
+### RowButton
+```ts
+const RowButton: React.ForwardRefExoticComponent<RowButtonProps & React.RefAttributes<HTMLButtonElement>>
+```
+
+### RowButtonProps
+```ts
+interface RowButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type"> { selected?: boolean; }
 ```
 
 ### RuleFlip
@@ -2177,7 +2192,7 @@ function SegmentedControl<TValue extends string>(props: SegmentedControlProps<TV
 
 ### SegmentedControlOption
 ```ts
-interface SegmentedControlOption<TValue extends string> { value: TValue; label: string; title?: string; disabled?: boolean; count?: number; icon?: React.ReactNode; }
+interface SegmentedControlOption<TValue extends string> { value: TValue; label: string; title?: string; ariaLabel?: string; disabled?: boolean; count?: number; icon?: React.ReactNode; }
 ```
 
 ### SegmentedControlProps
@@ -2687,12 +2702,12 @@ interface StepperStep { id: string; title: string; description?: string; optiona
 
 ### Subheading
 ```ts
-function Subheading({ level, tone, icon, count, actions, className, children, }: SubheadingProps): React.ReactElement
+function Subheading({ level, tone, icon, count, actions, id, tabIndex, className, children, }: SubheadingProps): React.ReactElement
 ```
 
 ### SubheadingProps
 ```ts
-interface SubheadingProps { level?: 2 | 3 | 4; tone?: "title" | "label"; icon?: React.ReactNode; count?: number; actions?: React.ReactNode; className?: string; children: React.ReactNode; }
+interface SubheadingProps { level?: 2 | 3 | 4; tone?: "title" | "label"; icon?: React.ReactNode; count?: number; actions?: React.ReactNode; id?: string; tabIndex?: -1 | 0; className?: string; children: React.ReactNode; }
 ```
 
 ### SuggestInput

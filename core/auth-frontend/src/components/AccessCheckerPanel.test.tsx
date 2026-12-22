@@ -59,9 +59,9 @@ describe("AccessCheckerPanel", () => {
 
   it("only offers principals the caller may ask about (roles.read alone: roles and guests)", () => {
     renderPanel();
-    const group = screen().getByRole("group", { name: "Kind of principal" });
+    const group = screen().getByRole("radiogroup", { name: "Kind of principal" });
     const labels = within(group)
-      .getAllByRole("button")
+      .getAllByRole("radio")
       .map((button) => button.textContent);
     expect(labels).toEqual(["Role", "Guest"]);
   });

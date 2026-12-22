@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { Chip } from "../src/components/Chip";
 import { ListboxOption } from "../src/components/ListboxOption";
+import { Popover, PopoverContent, PopoverTrigger } from "../src/components/Popover";
 
 const meta: Meta<typeof Chip> = {
   title: "Components/Display/Chip",
@@ -50,11 +51,34 @@ const Filters = () => {
 
 export const ToggleFilters: Story = { render: () => <Filters /> };
 
-/** `ListboxOption`: a row of a combobox popover (selected on mouse down). */
+/** `tone` tints the icon and the selected border from the status tokens. */
+export const ToneByStatus: Story = {
+  render: () => (
+    <div className="flex gap-2">
+      <Chip tone="down" selected onClick={() => {}} icon={<span>!</span>}>Error</Chip>
+      <Chip tone="degraded" onClick={() => {}} selected={false} icon={<span>!</span>}>Warn</Chip>
+      <Chip tone="neutral" onClick={() => {}} selected={false}>Debug</Chip>
+    </div>
+  ),
+};
+
+/** A click-only chip (no `selected`) is a plain button: a popover trigger. */
+export const PopoverTriggerChip: Story = {
+  render: () => (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Chip>3 systems</Chip>
+      </PopoverTrigger>
+      <PopoverContent className="w-48">Payments, Search, Auth</PopoverContent>
+    </Popover>
+  ),
+};
+
+/** `ListboxOption`: a row of a listbox popover (click, Enter or Space; `managedFocus` for an input-driven combobox). */
 export const ListboxRows: Story = {
   render: () => (
     <div role="listbox" aria-label="Systems" className="w-64 rounded-md border border-border bg-popover p-1">
-      <ListboxOption id="o1" onSelect={() => {}} description="Production">payments-api</ListboxOption>
+      <ListboxOption id="o1" onSelect={() => {}} description="Production" trailing={<kbd>1</kbd>}>payments-api</ListboxOption>
       <ListboxOption id="o2" onSelect={() => {}} active selected description="Staging">search-index</ListboxOption>
       <ListboxOption id="o3" onSelect={() => {}} disabled>archived-system</ListboxOption>
     </div>

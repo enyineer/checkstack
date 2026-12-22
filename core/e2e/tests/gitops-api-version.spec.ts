@@ -15,7 +15,7 @@ const NAV_TIMEOUT = 15_000;
 
 /** A kind detail choice (a segmented control: the page's tab row is the section tabs). */
 const kindDetailTab = (page: Page, name: string) =>
-  page.getByRole("group", { name: "Kind details" }).getByRole("button", { name, exact: true });
+  page.getByRole("radiogroup", { name: "Kind details" }).getByRole("radio", { name, exact: true });
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -30,9 +30,9 @@ test.describe("GitOps manifests advertise apiVersion v1", () => {
   }) => {
     // Apply the light theme through the UI (the backend stores it per user).
     await page.goto("/settings/appearance");
-    const theme = page.getByRole("group", { name: "Theme" });
+    const theme = page.getByRole("radiogroup", { name: "Theme" });
     await expect(theme).toBeVisible({ timeout: NAV_TIMEOUT });
-    await theme.getByRole("button", { name: "Light" }).click();
+    await theme.getByRole("radio", { name: "Light" }).click();
     await expect(page.locator("html")).toHaveClass(/(?:^|\s)light(?:\s|$)/, {
       timeout: NAV_TIMEOUT,
     });

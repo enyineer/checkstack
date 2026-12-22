@@ -1,7 +1,11 @@
-import { addDays, format, isSameDay } from "date-fns";
 import { formatDuration, countLabel } from "@checkstack/common";
-import type { EditorIssue } from "@checkstack/ui";
-import { formatClock } from "../utils/clock";
+import {
+  formatClockTime,
+  getDisplayIntlZone,
+  startOfZonedDay,
+  zonedParts,
+  type EditorIssue,
+} from "@checkstack/ui";
 
 /**
  * Pure logic of the maintenance editor page (`MaintenanceEditorPage`).
@@ -274,15 +278,36 @@ export function isMaintenanceDraftDirty({
 
 // --- Window summary ------------------------------------------------------------
 
-/** "Today", "Tomorrow", "Yesterday" or "Mon, Mar 4" (with the year when not this year). */
+const DAY_MS = 86_400_000;
+
+/** The display zone's calendar day of an instant, as that day's midnight. */
+function dayStart({ date }: { date: Date }): number {
+  return startOfZonedDay({ t: date.getTime(), zone: getDisplayIntlZone() });
+}
+
+/** Whether two instants fall on the same calendar day in the display zone. */
+function isSameDisplayDay({ a, b }: { a: Date; b: Date }): boolean {
+  return dayStart({ date: a }) === dayStart({ date: b });
+}
+
+/** "Today", "Tomorrow", "Yesterday" or "Mon, Mar 4" (with the year when not this year), in the display zone. */
 function dayLabel({ date, now }: { date: Date; now: Date }): string {
-  if (isSameDay(date, now)) return "Today";
-  if (isSameDay(date, addDays(now, 1))) return "Tomorrow";
-  if (isSameDay(date, addDays(now, -1))) return "Yesterday";
-  return format(
-    date,
-    date.getFullYear() === now.getFullYear() ? "EEE, MMM d" : "EEE, MMM d yyyy",
-  );
+  // Days are counted on the display zone's calendar (a DST day is 23 or 25
+  // hours, so round instead of dividing exactly).
+  const dayDelta = Math.round((dayStart({ date }) - dayStart({ date: now })) / DAY_MS);
+  if (dayDelta === 0) return "Today";
+  if (dayDelta === 1) return "Tomorrow";
+  if (dayDelta === -1) return "Yesterday";
+  const zone = getDisplayIntlZone();
+  const sameYear =
+    zonedParts({ t: date.getTime(), zone }).year === zonedParts({ t: now.getTime(), zone }).year;
+  return date.toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+    timeZone: zone,
+  });
 }
 
 /**
@@ -301,12 +326,12 @@ export function describeMaintenanceWindow({
 }): string | undefined {
   const durationMs = windowDurationMs({ startAt, endAt });
   if (!startAt || !endAt || durationMs === undefined) return undefined;
-  const start = `${dayLabel({ date: startAt, now })} ${formatClock(startAt)}`;
-  const endDay = isSameDay(startAt, endAt)
+  const start = `${dayLabel({ date: startAt, now })} ${formatClockTime({ value: startAt })}`;
+  const endDay = isSameDisplayDay({ a: startAt, b: endAt })
     ? ""
     : `${dayLabel({ date: endAt, now }).replace(/^(Today|Tomorrow|Yesterday)/, (word) => word.toLowerCase())} `;
   const length = formatDuration({ ms: durationMs, style: "words", smallest: "min" });
-  return `${start} to ${endDay}${formatClock(endAt)} (${length})`;
+  return `${start} to ${endDay}${formatClockTime({ value: endAt })} (${length})`;
 }
 
 /** Where the window sits relative to now. */

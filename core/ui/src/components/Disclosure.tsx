@@ -81,6 +81,8 @@ export interface DisclosureProps extends Omit<
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** The trigger cannot be toggled (nothing to show yet). Default false. */
+  disabled?: boolean;
   /** Keep the panel children mounted while closed (default: unmounted). */
   keepMounted?: boolean;
   /**
@@ -107,6 +109,7 @@ export const Disclosure: React.FC<DisclosureProps> = ({
   open: controlledOpen,
   defaultOpen,
   onOpenChange,
+  disabled = false,
   keepMounted = false,
   variant = "inline",
   trailing,
@@ -145,8 +148,9 @@ export const Disclosure: React.FC<DisclosureProps> = ({
         <div className="flex items-center gap-2 hover:bg-hover">
           <button
             {...triggerProps}
+            disabled={disabled}
             className={cn(
-              "flex min-w-0 flex-1 items-center gap-1.5 px-3 py-2 text-left text-sm font-medium text-foreground focus-visible:ring-inset",
+              "disabled:cursor-not-allowed disabled:opacity-50 flex min-w-0 flex-1 items-center gap-1.5 px-3 py-2 text-left text-sm font-medium text-foreground focus-visible:ring-inset",
               focusRing,
             )}
           >
@@ -166,8 +170,9 @@ export const Disclosure: React.FC<DisclosureProps> = ({
     <div className={className} {...rest}>
       <button
         {...triggerProps}
+        disabled={disabled}
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-foreground",
+          "inline-flex items-center gap-1.5 rounded-sm disabled:cursor-not-allowed disabled:opacity-50 text-sm font-medium text-foreground",
           focusRing,
         )}
       >

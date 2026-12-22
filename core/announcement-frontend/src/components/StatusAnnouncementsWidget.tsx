@@ -6,6 +6,7 @@ import {
 } from "@checkstack/announcement-common";
 import {
   MarkdownBlock,
+  Panel,
   StatusBadge,
   Subheading,
   cn,
@@ -65,10 +66,7 @@ export const StatusAnnouncementsWidget: React.FC<
         {data.announcements.map((a, i) => {
           const kind = announcementSeverityToKind({ severity: a.severity });
           return (
-            <article
-              key={i}
-              className="rounded-lg border border-border bg-card p-[var(--d-pad)]"
-            >
+            <Panel as="article" key={i} padding="none" className="p-[var(--d-pad)]">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <SeverityIcon
@@ -89,7 +87,7 @@ export const StatusAnnouncementsWidget: React.FC<
                   <MarkdownBlock size="sm">{a.message}</MarkdownBlock>
                 </div>
               </div>
-            </article>
+            </Panel>
           );
         })}
       </div>

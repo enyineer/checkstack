@@ -60,7 +60,7 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
       allowAnyReadable={allowAnyReadable}
       serviceNames={serviceNames}
       serviceNamesLoading={serviceNamesLoading}
-      description="Link this stream to the catalog systems it reports metrics for. Linked systems surface this stream on their detail page and turn its scrape failures and cardinality overflows into dashboard signals. Suggestions from observed service names are never applied automatically - click a chip to link that system."
+      description="Link this stream to the catalog systems it reports metrics for. Linked systems surface this stream on their detail page and turn its scrape failures and cardinality overflows into dashboard signals. Suggestions from observed service names are never applied automatically: click a chip to link that system."
     />
   );
 }

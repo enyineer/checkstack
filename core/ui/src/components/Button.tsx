@@ -38,9 +38,10 @@ const buttonVariants = cva(
         icon: "size-8",
         // No box of its own: for a link-style button INSIDE a sentence
         // ("... could not be loaded. Retry"). Inherits the font size and wraps
-        // with the surrounding text instead of forcing a 32px line.
+        // with the surrounding text instead of forcing a 32px line. With an
+        // icon child it becomes inline-flex so the icon and label align.
         inline:
-          "inline h-auto whitespace-normal rounded-sm p-0 text-[length:inherit] align-baseline",
+          "inline h-auto whitespace-normal rounded-sm p-0 text-[length:inherit] align-baseline has-[>svg]:inline-flex",
       },
     },
     defaultVariants: {

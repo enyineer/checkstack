@@ -21,6 +21,8 @@ export interface DropdownMenuItemProps {
   dense?: boolean;
   /** Mark the current choice with a check (a menu that picks a value). */
   selected?: boolean;
+  /** Accessible name when it differs from the visible label. */
+  ariaLabel?: string;
 }
 
 export const DropdownMenuItem: React.FC<DropdownMenuItemProps> = ({
@@ -35,6 +37,7 @@ export const DropdownMenuItem: React.FC<DropdownMenuItemProps> = ({
   tone = "default",
   dense = false,
   selected,
+  ariaLabel,
 }) => {
   const { onClose } = useContext(MenuCloseContext);
 
@@ -49,6 +52,7 @@ export const DropdownMenuItem: React.FC<DropdownMenuItemProps> = ({
       onClick={handleClick}
       disabled={disabled}
       title={disabled ? disabledReason : undefined}
+      aria-label={ariaLabel}
       className={cn(
         "flex flex-col items-start w-full text-sm transition-colors rounded overflow-hidden disabled:pointer-events-none disabled:opacity-50",
         dense ? "px-2 py-1.5" : "px-4 py-2",

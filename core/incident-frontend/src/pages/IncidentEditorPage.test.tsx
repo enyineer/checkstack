@@ -82,7 +82,7 @@ describe("IncidentEditorPage (create)", () => {
       expect(view.getByRole("heading", { name: section })).toBeTruthy();
     }
     expect((view.getByLabelText(/^Title/) as HTMLInputElement).value).toBe("Payments degraded");
-    expect(view.getByRole("button", { name: "Critical" }).getAttribute("aria-pressed")).toBe("true");
+    expect(view.getByRole("radio", { name: "Critical" }).getAttribute("aria-checked")).toBe("true");
     expect(view.getByText("Opened from a problem")).toBeTruthy();
   });
 
@@ -108,7 +108,7 @@ describe("IncidentEditorPage (create)", () => {
       apis: [incidentApi({ recorded })],
     });
     typeInto(await view.findByLabelText(/^Title/), "Checkout down");
-    fireEvent.click(view.getByRole("button", { name: "Down" }));
+    fireEvent.click(view.getByRole("radio", { name: "Down" }));
     fireEvent.click(view.getByRole("button", { name: "Report incident" }));
     await waitFor(() => expect(recorded.created.length).toBe(1));
     expect(recorded.created[0]).toMatchObject({

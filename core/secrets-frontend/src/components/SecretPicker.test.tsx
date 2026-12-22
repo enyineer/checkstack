@@ -43,7 +43,7 @@ describe("SecretPicker", () => {
     const trigger = view.getByRole("button", { name: "Secret: api_key" });
     expect(trigger.textContent).toContain("api_key");
     await act(async () => fireEvent.click(trigger));
-    await act(async () => fireEvent.click(await view.findByRole("button", { name: "login_password" })));
+    await act(async () => fireEvent.click(await view.findByRole("option", { name: "login_password" })));
     expect(picked).toEqual(["login_password"]);
   });
 });

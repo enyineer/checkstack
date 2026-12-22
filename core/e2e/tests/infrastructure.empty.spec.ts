@@ -20,8 +20,8 @@ const infraTab = (page: Page, name: string): Locator =>
 /** A job-state choice of the Queue runtime panel (a segmented control, not tabs). */
 const jobState = (page: Page, name: string) =>
   page
-    .getByRole("group", { name: "Job state" })
-    .getByRole("button", { name, exact: true });
+    .getByRole("radiogroup", { name: "Job state" })
+    .getByRole("radio", { name, exact: true });
 
 /**
  * Settings > Platform > Queue and cache E2E.
@@ -146,7 +146,7 @@ test.describe("infrastructure settings", () => {
     for (const name of ["Active", "Recent failed", "Recent completed"]) {
       const tab = jobState(page, name);
       await tab.click();
-      await expect(tab).toHaveAttribute("aria-pressed", "true");
+      await expect(tab).toHaveAttribute("aria-checked", "true");
       await expect(page.getByText("Could not load jobs")).toHaveCount(0);
     }
   });

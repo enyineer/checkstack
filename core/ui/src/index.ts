@@ -166,3 +166,4 @@ export * from "./components/EmptyHint";
 export * from "./components/DangerZone";
 export * from "./components/Chip";
 export * from "./components/ListboxOption";
+export * from "./components/RowButton";

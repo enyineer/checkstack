@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatClock } from "../utils/clock";
+import { formatClockTime } from "@checkstack/ui";
 import {
   defaultMaintenanceWindow,
   deriveMaintenanceFieldErrors,
@@ -114,7 +114,7 @@ describe("isMaintenanceFormValid", () => {
 // Local-time dates: the summary formats in the viewer's zone.
 const NOW = new Date(2026, 2, 4, 10, 7);
 const clock = (hour: number, minute = 0) =>
-  formatClock(new Date(2026, 2, 1, hour, minute));
+  formatClockTime({ value: new Date(2026, 2, 1, hour, minute) });
 const at = (day: number, hour: number, minute = 0) =>
   new Date(2026, 2, day, hour, minute);
 

@@ -22,6 +22,7 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | A removable, toggleable or "+ Add" pill | `Chip` |
 | A static label pill or `<code>` badge | `Badge` (`size="sm"`, `mono`, `truncate`, `as="span"`) |
 | A combobox popover row (`role="option"`) | `ListboxOption` |
+| A list row that is one button with free-form content (opens a drawer or detail) | `RowButton` |
 | A popover menu row (`role="menuitem"`) | `DropdownMenuItem` (`disabled`, `tone`, `dense`, `selected`) |
 | `<dl>` label/value grid | `FactList` (`size`, `layout`, `columns`, `divided`, `mono`, `labelWidth`) |
 | `<table>` | `Table` (`density="compact"`, `bare`) |
@@ -32,7 +33,7 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | A muted "No X." paragraph | `EmptyHint` (small part) or `ListEmptyState embedded` (a list) |
 | A "Loading..." paragraph | `Skeleton`, `Spinner label="..."`, `QueryBoundary` |
 | A destructive error line for a failed read | `QueryErrorState compact` |
-| A destructive error line under a field | `FormError` |
+| A destructive error line under a field (`live={false}`: an error value in a table cell) | `FormError` |
 | A hand-made progress bar | `ProgressBar` (several parts: `DistributionBar`) |
 | `navigator.clipboard.writeText` | `useCopyToClipboard`, `CopyButton`, `CopyableValue` |
 | `date-fns` `format()` / `formatDistanceToNow()` | `DateTimeText`, `useDateFormatters` |
@@ -78,17 +79,17 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 </OptionCardGroup>
 ```
 
-`OptionCardGroup` has two modes. `single` (default) is a radio group with roving focus and arrow keys. `mode="toggle"` takes `values` and `onValuesChange` and is a set of independent toggle buttons. A selected card is always the ink border plus the selection fill.
+`OptionCardGroup` has three modes. `single` (default) is a radio group with roving focus and arrow keys; a group whose `value` matches none of its cards (one of several groups sharing a pick) keeps every card tabbable. `mode="toggle"` takes `values` and `onValuesChange` and is a set of independent toggle buttons. `mode="action"` takes `onAction(value)`: each card is a one-shot "add this" button that never holds a selection. A selected card is always the ink border plus the selection fill. `descriptionAs="description"` keeps the description out of the card's accessible name (`aria-describedby`); `"tooltip"` also hides it visually and shows it as the card's tooltip, for compact cards.
 
 `SegmentedControl` takes one of three shapes, chosen by its props:
 
 | Props | Meaning |
 |---|---|
-| `value`, `onValueChange(value)` | exactly one is selected; falls back to a dropdown when it does not fit |
+| `value`, `onValueChange(value)` | exactly one is selected (a radio group: one tab stop, arrow keys move and select); falls back to a dropdown when it does not fit |
 | `allowDeselect`, `value: T \| null` | clicking the selected segment clears it (a filter that can be off) |
 | `multiple`, `value: T[]` | a toggle set (weekdays, severity bands) |
 
-Options accept `count` and `icon`. `wrap` lays the segments out as separate wrapping buttons; only the plain single-choice control can become a dropdown.
+Options accept `count`, `icon` and `ariaLabel` (a descriptive accessible name for a short visual label, such as "Down 1" announced as "Show only down systems"). The single and deselectable shapes are radios and toggle buttons respectively. `wrap` lays the segments out as separate wrapping buttons; only the plain single-choice control can become a dropdown.
 
 ## Search, chips and lists
 
@@ -98,9 +99,13 @@ Options accept `count` and `icon`. `wrap` lays the segments out as separate wrap
 <Chip onRemove={() => remove(team.id)}>{team.name}</Chip>
 <Chip selected={on} onClick={toggle}>Errors</Chip>
 <Chip variant="dashed" onClick={openPicker}>Add team</Chip>
+<Chip tone="down" selected={on} onClick={toggle} icon={<Icon />}>Error</Chip>
+<PopoverTrigger asChild><Chip>3 systems</Chip></PopoverTrigger>
 ```
 
-`ListboxOption` is a row of a combobox popover: put it in an element with `role="listbox"`, keep focus in the input and point `aria-activedescendant` at the active row's `id`. It selects on mouse down so the input does not blur first. `DropdownMenuItem` is for a menu of actions.
+A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onClick` alone it is a plain button, so it can be a popover trigger. `tone` takes a status kind and tints the icon and the selected border from the status tokens.
+
+`ListboxOption` is a row of a listbox popover: put it in an element with `role="listbox"`. It is focusable and chosen with a click or Enter / Space, and it takes a `trailing` slot. In an input-driven combobox pass `managedFocus` (focus stays in the input, the row is not a tab stop) and point `aria-activedescendant` at the active row's `id`; mouse down is default-prevented so the input never blurs before the click lands. `DropdownMenuItem` is for a menu of actions.
 
 ## Display
 
