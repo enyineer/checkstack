@@ -1,5 +1,11 @@
-import { Badge, DynamicIcon, cn, type LucideIconName } from "@checkstack/ui";
-import { Check, ChevronRight } from "lucide-react";
+import {
+  Badge,
+  DynamicIcon,
+  OptionCard,
+  OptionCardGroup,
+  Subheading,
+  type LucideIconName,
+} from "@checkstack/ui";
 import type { SourceTypeDescriptor } from "@checkstack/telemetry-common";
 
 export interface SourceTypeCatalogProps {
@@ -55,70 +61,60 @@ export function SourceTypeCatalog({
       {groups.map((group) => (
         <section key={group.heading} className="space-y-2">
           {groups.length > 1 && (
-            <h3 className="text-sm font-semibold text-muted-foreground">
+            <Subheading level={3} tone="label">
               {group.heading}
-            </h3>
+            </Subheading>
           )}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {group.items.map((type) => {
-        const selected = type.id === selectedId;
-        return (
-        <button
-          key={type.id}
-          type="button"
-          aria-pressed={selected}
-          disabled={disabled}
-          onClick={() => onSelect(type)}
-          className={cn(
-            "group flex items-start gap-3 rounded-lg border bg-card p-3 text-left",
-            selected ? "border-primary ring-1 ring-primary" : "border-border",
-            "hover:border-primary/60 hover:bg-accent/50 disabled:opacity-60",
-            "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          )}
-        >
-          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-inset text-foreground">
-            <DynamicIcon
-              // `icon` is a free-form string from the descriptor; bridge it to
-              // the lucide name type the same way other catalogs do.
-              name={(type.icon as LucideIconName | undefined) ?? undefined}
-              className="size-5"
-            />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center justify-between gap-2">
-              <span className="truncate font-medium text-foreground">
-                {type.displayName}
-              </span>
-              {selected ? (
-                <Check className="size-4 shrink-0 text-primary" aria-hidden />
-              ) : (
-                <ChevronRight
-                  className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
-                  aria-hidden
-                />
-              )}
-            </span>
-            <span className="mt-0.5 block text-xs text-muted-foreground line-clamp-2">
-              {type.description}
-            </span>
-            <span className="mt-2 flex flex-wrap gap-1">
-              {type.modes.map((mode) => (
-                <Badge key={mode} variant="secondary" className="capitalize">
-                  {mode}
-                </Badge>
-              ))}
-              {groups.length === 1 &&
-                type.signals.map((signal) => (
-                  <Badge key={signal} variant="outline" className="capitalize">
-                    {signal}
-                  </Badge>
-                ))}
-            </span>
-          </span>
-        </button>
-        );
-      })}
-          </div>
+          <OptionCardGroup
+            ariaLabel={`${group.heading} source types`}
+            columns={2}
+            // Only the group holding the pick carries a value, so every other
+            // group keeps its cards reachable by keyboard.
+            value={
+              group.items.some((type) => type.id === selectedId)
+                ? selectedId
+                : null
+            }
+            onValueChange={(id) => {
+              const type = group.items.find((candidate) => candidate.id === id);
+              if (type) onSelect(type);
+            }}
+          >
+            {group.items.map((type) => (
+              <OptionCard
+                key={type.id}
+                value={type.id}
+                disabled={disabled}
+                icon={
+                  <DynamicIcon
+                    // `icon` is a free-form string from the descriptor; bridge it
+                    // to the lucide name type the same way other catalogs do.
+                    name={(type.icon as LucideIconName | undefined) ?? undefined}
+                    className="size-5"
+                  />
+                }
+                title={type.displayName}
+                description={
+                  <>
+                    <span className="line-clamp-2">{type.description}</span>
+                    <span className="mt-2 flex flex-wrap gap-1">
+                      {type.modes.map((mode) => (
+                        <Badge key={mode} variant="secondary" className="capitalize">
+                          {mode}
+                        </Badge>
+                      ))}
+                      {groups.length === 1 &&
+                        type.signals.map((signal) => (
+                          <Badge key={signal} variant="outline" className="capitalize">
+                            {signal}
+                          </Badge>
+                        ))}
+                    </span>
+                  </>
+                }
+              />
+            ))}
+          </OptionCardGroup>
         </section>
       ))}
     </div>

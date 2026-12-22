@@ -1,0 +1,43 @@
+import "@checkstack/test-utils-frontend/setup";
+import { describe, it, expect, mock } from "bun:test";
+import { fireEvent } from "@testing-library/react";
+import { render } from "@checkstack/test-utils-frontend";
+import {
+  StreamLinkedSystems,
+  type StreamLinkedSystemsProps,
+} from "./StreamLinkedSystems";
+
+const base = (over: Partial<StreamLinkedSystemsProps>): StreamLinkedSystemsProps => ({
+  streamId: "s1",
+  accessResourceType: "logstream.stream",
+  links: { state: "ready", refetch: () => {} },
+  savedSystemIds: [],
+  onSave: () => {},
+  saving: false,
+  canManage: true,
+  allowAnyReadable: true,
+  serviceNames: [],
+  serviceNamesLoading: false,
+  description: "Link it.",
+  ...over,
+});
+
+describe("StreamLinkedSystems", () => {
+  it("renders nothing when the links read is denied", () => {
+    const { container } = render(
+      <StreamLinkedSystems {...base({ links: { state: "denied", refetch: () => {} } })} />,
+    );
+    expect(container.textContent).toBe("");
+  });
+
+  it("shows a retryable error instead of seeding an empty draft when the read failed", () => {
+    const refetch = mock(() => {});
+    const { getByRole } = render(
+      <StreamLinkedSystems
+        {...base({ links: { state: "error", error: new Error("boom"), refetch } })}
+      />,
+    );
+    fireEvent.click(getByRole("button", { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});

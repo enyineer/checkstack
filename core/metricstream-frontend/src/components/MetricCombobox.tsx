@@ -2,10 +2,12 @@ import { useId, useRef, useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import {
+  FormError,
   Input,
   Popover,
   PopoverAnchor,
   PopoverContent,
+  Spinner,
   cn,
   useDebouncedValue,
 } from "@checkstack/ui";
@@ -131,12 +133,12 @@ export function MetricCombobox({
             ))}
           </ul>
           {namesRead.state === "error" && (
-            <p role="alert" className="px-2 py-1.5 text-sm text-destructive">
-              Could not load the metrics.
-            </p>
+            <FormError className="px-2 py-1.5">Could not load the metrics.</FormError>
           )}
           {namesRead.state === "loading" && (
-            <p className="px-2 py-1.5 text-sm text-muted-foreground">Loading...</p>
+            <div className="px-2 py-1.5">
+              <Spinner label="Loading..." />
+            </div>
           )}
           {namesRead.state === "ready" && names.length === 0 && (
             <p className="px-2 py-1.5 text-sm text-muted-foreground">

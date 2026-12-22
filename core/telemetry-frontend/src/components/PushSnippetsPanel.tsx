@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
-import { Tabs, Button, useToast } from "@checkstack/ui";
-import { Copy } from "lucide-react";
+import { CodeBlock, CopyButton, Panel, Tabs } from "@checkstack/ui";
 import type {
   PushEndpointDescriptor,
   TelemetrySignal,
@@ -37,8 +36,6 @@ export function PushSnippetsPanel({
   signals,
   token,
 }: PushSnippetsPanelProps) {
-  const toast = useToast();
-
   const origin =
     globalThis.window === undefined
       ? "https://checkstack"
@@ -54,19 +51,10 @@ export function PushSnippetsPanel({
   );
   const active = snippets.find((s) => s.id === activeTab) ?? snippets[0];
 
-  const copy = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code);
-      toast.success("Copied to clipboard");
-    } catch {
-      toast.error("Couldn't copy to clipboard");
-    }
-  };
-
   if (!active) return null;
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-surface-inset p-4">
+    <Panel tone="inset" padding="lg" className="space-y-3">
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">
           Send data to this source
@@ -85,14 +73,11 @@ export function PushSnippetsPanel({
                 {endpoint.path}
               </code>
               <span className="text-muted-foreground">({endpoint.label})</span>
-              <Button
+              <CopyButton
                 variant="ghost"
-                size="sm"
-                aria-label={`Copy ${endpoint.label} address`}
-                onClick={() => void copy(`${origin}${endpoint.path}`)}
-              >
-                <Copy className="size-3.5" />
-              </Button>
+                label={`${endpoint.label} address`}
+                value={`${origin}${endpoint.path}`}
+              />
             </li>
           ))}
         </ul>
@@ -112,20 +97,12 @@ export function PushSnippetsPanel({
 
       <p className="text-sm text-muted-foreground">{active.description}</p>
 
-      <div className="relative">
-        <Button
-          variant="secondary"
-          size="sm"
-          className="absolute right-2 top-2 z-10"
-          onClick={() => void copy(active.code)}
-        >
-          <Copy className="size-3.5" />
-          Copy
-        </Button>
-        <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-card p-3 pr-20 font-mono text-xs leading-relaxed text-foreground">
-          {active.code}
-        </pre>
-      </div>
-    </div>
+      <CodeBlock
+        code={active.code}
+        ariaLabel={`${active.label} snippet`}
+        maxHeight="lg"
+        copyLabel={`${active.label} snippet`}
+      />
+    </Panel>
   );
 }

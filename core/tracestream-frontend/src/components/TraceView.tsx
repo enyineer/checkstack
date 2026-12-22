@@ -14,6 +14,7 @@ import {
   SheetTitle,
   SheetDescription,
   SheetBody,
+  Panel,
   formatSpanDuration,
   formatDateTime,
   useIsMobile,
@@ -140,9 +141,9 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
             }
             detail={
               selectedSpan ? (
-                <div className="rounded-[var(--radius)] border bg-card p-4">
+                <Panel padding="lg">
                   <SpanDetailPanel span={selectedSpan} />
-                </div>
+                </Panel>
               ) : (
                 <EmptyState
                   icon={<MousePointerClick className="h-8 w-8" />}

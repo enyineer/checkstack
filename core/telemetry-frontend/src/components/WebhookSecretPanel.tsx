@@ -1,4 +1,4 @@
-import { CopyableValue } from "@checkstack/ui";
+import { CopyableValue, Panel } from "@checkstack/ui";
 import type { WebhookInfo } from "@checkstack/telemetry-common";
 
 export interface WebhookSecretPanelProps {
@@ -13,7 +13,7 @@ export interface WebhookSecretPanelProps {
  */
 export function WebhookSecretPanel({ info }: WebhookSecretPanelProps) {
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-surface-inset p-4">
+    <Panel tone="inset" padding="lg" className="space-y-3">
       <CopyableValue value={info.path} label="Webhook URL" />
       <CopyableValue
         value={info.secret}
@@ -21,6 +21,6 @@ export function WebhookSecretPanel({ info }: WebhookSecretPanelProps) {
         shownOnce
         warningMessage="Store this secret securely. It signs requests to the endpoint and will not be shown again."
       />
-    </div>
+    </Panel>
   );
 }

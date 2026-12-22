@@ -13,6 +13,9 @@ import {
   SelectItem,
   DateRangeFilter,
   VirtualList,
+  ClickableCard,
+  Panel,
+  SegmentedControl,
   StatusBadge,
   Skeleton,
   EmptyState,
@@ -183,7 +186,7 @@ export function TracesTab({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 rounded-lg border bg-card p-3">
+      <Panel className="flex flex-col gap-3">
         {/* Row 1: trace id lookup + time range. */}
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative min-w-0 flex-1">
@@ -255,32 +258,18 @@ export function TracesTab({
             </SelectContent>
           </Select>
 
-          <div className="inline-flex overflow-hidden rounded-md border">
-            {STATUS_OPTIONS.map((opt) => {
-              const isActive =
-                (filters.status ?? "any") === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() =>
-                    setFilters((f) => ({
-                      ...f,
-                      status: opt.id === "any" ? null : opt.id,
-                    }))
-                  }
-                  className={cn(
-                    "px-2.5 py-1.5 text-xs font-medium",
-                    isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-card text-muted-foreground hover:bg-surface-inset",
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel="Trace status"
+            size="sm"
+            options={STATUS_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+            value={filters.status ?? "any"}
+            onValueChange={(next) =>
+              setFilters((f) => ({
+                ...f,
+                status: next === "any" ? null : next,
+              }))
+            }
+          />
 
           <div className="flex items-center gap-2">
             <Label htmlFor="traces-min-duration" className="text-xs text-muted-foreground">
@@ -318,7 +307,7 @@ export function TracesTab({
             </Button>
           )}
         </div>
-      </div>
+      </Panel>
 
       <QueryBoundary
         query={search}
@@ -336,11 +325,9 @@ export function TracesTab({
         isEmpty={() => traces.length === 0}
       >
         {() => (<>
-          <div
-            className={cn(
-              "overflow-hidden rounded-lg border bg-card",
-              isFetching && "opacity-70",
-            )}
+          <Panel
+            padding="none"
+            className={cn("overflow-hidden", isFetching && "opacity-70")}
           >
             <VirtualList
               items={traces}
@@ -355,7 +342,7 @@ export function TracesTab({
                 />
               )}
             />
-          </div>
+          </Panel>
 
           <div className="flex justify-center">
             {hasMore ? (
@@ -413,10 +400,10 @@ function TraceSummaryRow({
   const widthPct =
     maxDurationMs > 0 ? Math.max(2, (trace.durationMs / maxDurationMs) * 100) : 0;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-center gap-3 border-b border-border/40 px-3 py-2 text-left hover:bg-surface-inset"
+    <ClickableCard
+      onActivate={onOpen}
+      label={`Open trace ${trace.rootSpanName ?? "unknown"}`}
+      className="flex w-full items-center gap-3 border-b border-border/40 bg-card px-3 py-2 text-left hover:bg-surface-inset"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -455,6 +442,6 @@ function TraceSummaryRow({
       <span className="w-16 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground">
         {formatSpanDuration(trace.durationMs)}
       </span>
-    </button>
+    </ClickableCard>
   );
 }

@@ -64,7 +64,7 @@ describe("SourceTypeCatalog", () => {
     expect(onSelect.mock.calls[0]?.[0]?.id).toBe("demo.hook");
   });
 
-  it("marks the picked type as pressed", () => {
+  it("marks the picked type as checked", () => {
     const { container } = render(
       <SourceTypeCatalog
         sourceTypes={[
@@ -75,10 +75,10 @@ describe("SourceTypeCatalog", () => {
         onSelect={() => {}}
       />,
     );
-    const pressed = Array.from(container.querySelectorAll("button")).map((b) =>
-      b.getAttribute("aria-pressed"),
+    const checked = Array.from(container.querySelectorAll("button")).map((b) =>
+      b.getAttribute("aria-checked"),
     );
-    expect(pressed).toEqual(["false", "true"]);
+    expect(checked).toEqual(["false", "true"]);
   });
 });
 

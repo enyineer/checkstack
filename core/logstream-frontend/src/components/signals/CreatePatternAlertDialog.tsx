@@ -31,6 +31,7 @@ import {
   SelectValue,
   FormGrid,
   FormRow,
+  Panel,
   DialogCancel,
 } from "@checkstack/ui";
 import { LogstreamApi } from "@checkstack/logstream-common";
@@ -203,9 +204,9 @@ function PatternAlertForm({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 py-2">
-          <div className="rounded-md border border-border bg-surface-inset px-3 py-2">
+          <Panel tone="inset">
             <PatternTemplate template={pattern.template} />
-          </div>
+          </Panel>
           <ul className="space-y-1 text-sm" data-testid="existing-pattern-alerts">
             {alertsList.map((alert) => (
               <li key={alert.id}>
@@ -267,9 +268,9 @@ function PatternAlertForm({
       </DialogHeader>
 
       <div className="space-y-4 py-2">
-        <div className="rounded-md border border-border bg-surface-inset px-3 py-2">
+        <Panel tone="inset">
           <PatternTemplate template={pattern.template} />
-        </div>
+        </Panel>
 
         {step === "edit" ? (
           <>

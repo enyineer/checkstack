@@ -15,6 +15,7 @@ import {
   StatusBadge,
   formatNumber,
   formatRelativeTime,
+  statusKindStyles,
   cn,
   type DataTableColumn,
   QueryBoundary,
@@ -177,9 +178,9 @@ export function MetricStreamListPage() {
               className={cn(
                 "text-sm tabular-nums",
                 tone === "down"
-                  ? "font-medium text-destructive"
+                  ? cn("font-medium", statusKindStyles.down.text)
                   : tone === "warn"
-                    ? "font-medium text-warning"
+                    ? cn("font-medium", statusKindStyles.degraded.text)
                     : "text-muted-foreground",
               )}
             >

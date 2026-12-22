@@ -1,14 +1,13 @@
 import React, { useMemo, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   Button,
+  Chip,
   IdText,
   Input,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  cn,
-  focusRing,
 } from "@checkstack/ui";
 import {
   SIGNALS_FILTER_LABELS,
@@ -56,18 +55,16 @@ function AddFilterForm({
         <ul className="max-h-56 overflow-y-auto" aria-label="Choices">
           {choices.map((choice) => (
             <li key={choice.value}>
-              <button
-                type="button"
-                className={cn(
-                  "w-full rounded-sm px-2 py-1 text-left text-sm hover:bg-hover",
-                  focusRing,
-                )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start text-sm"
                 onClick={() =>
                   onAdd(addFilterPatch({ filters, filterKey, value: choice.value }))
                 }
               >
                 {choice.label}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -131,11 +128,13 @@ export function SignalsFilterBar({
   return (
     <div className="flex flex-wrap items-center gap-2" aria-label="Filters">
       {chips.map((chip) => (
-        <span
+        <Chip
           key={chip.id}
-          className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card pl-2 pr-1 text-sm text-foreground"
+          removeLabel={`Remove ${chip.label}`}
+          onRemove={() => onChange(removeChipPatch({ filters, chip }))}
+          className="h-7 max-w-64 text-sm"
         >
-          <span className="max-w-64 truncate">
+          <span>
             {chip.idDisplay ? (
               <>
                 {chip.idDisplay.prefix}{" "}
@@ -145,18 +144,7 @@ export function SignalsFilterBar({
               chip.label
             )}
           </span>
-          <button
-            type="button"
-            aria-label={`Remove ${chip.label}`}
-            className={cn(
-              "rounded-sm p-0.5 text-muted-foreground hover:bg-hover hover:text-foreground",
-              focusRing,
-            )}
-            onClick={() => onChange(removeChipPatch({ filters, chip }))}
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </span>
+        </Chip>
       ))}
       {addable.length > 0 && (
         <Popover
@@ -177,16 +165,14 @@ export function SignalsFilterBar({
               <ul aria-label="Filter keys">
                 {addable.map((filterKey) => (
                   <li key={filterKey}>
-                    <button
-                      type="button"
-                      className={cn(
-                        "w-full rounded-sm px-2 py-1 text-left text-sm hover:bg-hover",
-                        focusRing,
-                      )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full justify-start text-sm"
                       onClick={() => setPendingKey(filterKey)}
                     >
                       {SIGNALS_FILTER_LABELS[filterKey]}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

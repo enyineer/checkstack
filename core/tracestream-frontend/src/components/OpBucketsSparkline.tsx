@@ -1,10 +1,14 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
+  FactList,
+  QueryErrorState,
   Sparkline,
   Skeleton,
+  cn,
   formatNumber,
   formatSpanDuration,
+  statusKindStyles,
 } from "@checkstack/ui";
 import { TracestreamApi } from "@checkstack/tracestream-common";
 
@@ -62,9 +66,12 @@ export function OpBucketsSparkline({
   // Never show zero calls / 0% errors for a read that failed or was denied.
   if (read.state === "error") {
     return (
-      <p className="text-xs text-destructive">
-        Activity could not be loaded.
-      </p>
+      <QueryErrorState
+        compact
+        error={read.error}
+        resource="activity"
+        onRetry={() => void read.refetch()}
+      />
     );
   }
   if (read.state !== "ready") return null;
@@ -81,40 +88,45 @@ export function OpBucketsSparkline({
           ariaLabel={`${spanName} span volume over time`}
         />
       </div>
-      <dl className="flex shrink-0 gap-4 text-xs">
-        <Stat label="Calls" value={formatNumber(stats.spans)} />
-        <Stat
-          label="Errors"
-          value={`${(stats.errorRate * 100).toFixed(stats.errorRate < 0.01 ? 2 : 1)}%`}
-          tone={hasError ? "warn" : undefined}
-        />
-        <Stat label="Peak p95" value={formatSpanDuration(stats.peakP95)} />
-      </dl>
+      <FactList
+        layout="stacked"
+        size="sm"
+        className="shrink-0 grid-flow-col grid-cols-none gap-x-4 text-right"
+        facts={[
+          { label: "Calls", value: <StatValue>{formatNumber(stats.spans)}</StatValue> },
+          {
+            label: "Errors",
+            value: (
+              <StatValue warn={hasError}>
+                {`${(stats.errorRate * 100).toFixed(stats.errorRate < 0.01 ? 2 : 1)}%`}
+              </StatValue>
+            ),
+          },
+          {
+            label: "Peak p95",
+            value: <StatValue>{formatSpanDuration(stats.peakP95)}</StatValue>,
+          },
+        ]}
+      />
     </div>
   );
 }
 
-function Stat({
-  label,
-  value,
-  tone,
+function StatValue({
+  children,
+  warn = false,
 }: {
-  label: string;
-  value: string;
-  tone?: "warn";
+  children: ReactNode;
+  warn?: boolean;
 }) {
   return (
-    <div className="text-right">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd
-        className={
-          tone === "warn"
-            ? "font-medium tabular-nums text-warning"
-            : "font-medium tabular-nums text-foreground"
-        }
-      >
-        {value}
-      </dd>
-    </div>
+    <span
+      className={cn(
+        "font-medium tabular-nums",
+        warn ? statusKindStyles.degraded.text : "text-foreground",
+      )}
+    >
+      {children}
+    </span>
   );
 }

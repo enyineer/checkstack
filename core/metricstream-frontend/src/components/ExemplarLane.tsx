@@ -68,6 +68,7 @@ export function ExemplarLane({
           {positioned.map(({ ex, fraction }) => {
             const isPending = pendingTraceId === ex.traceId;
             return (
+              // ui-kit-allow: raw-button chart-internal 10px diamond exemplar marker positioned by timestamp; no kit button has this shape
               <button
                 key={`${ex.traceId}-${ex.ts.getTime()}`}
                 type="button"

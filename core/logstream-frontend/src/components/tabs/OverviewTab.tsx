@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
   ChartCard,
+  ClickableCard,
   StatTile,
   StackedTimeline,
   StatusBadge,
@@ -201,10 +202,10 @@ export function OverviewTab({
                 <ul className="space-y-2">
                   {patterns.map((pattern) => (
                     <li key={pattern.id}>
-                      <button
-                        type="button"
-                        onClick={() => onExplorePattern(pattern.id)}
-                        className="flex w-full items-start justify-between gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      <ClickableCard
+                        onActivate={() => onExplorePattern(pattern.id)}
+                        label={`Explore pattern ${pattern.template}`}
+                        className="flex items-start justify-between gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-surface-inset"
                       >
                         <PatternTemplate
                           template={pattern.template}
@@ -219,7 +220,7 @@ export function OverviewTab({
                             {countLabel({ count: pattern.totalCount, singular: "line" })}
                           </span>
                         </span>
-                      </button>
+                      </ClickableCard>
                     </li>
                   ))}
                 </ul>
