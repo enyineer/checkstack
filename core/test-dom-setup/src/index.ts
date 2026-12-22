@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * Test Setup for Frontend Packages
  *
@@ -23,6 +24,20 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 if (!("document" in globalThis)) {
   GlobalRegistrator.register();
 }
+
+// A failed assertion prints what it received. For an element that means its
+// React fiber and the whole document behind it: hundreds of megabytes and
+// seconds per attempt, which `waitFor` then repeats until the test times out.
+// Print the markup instead.
+const PRINTED_MARKUP = 1000;
+Object.defineProperty(Node.prototype, Symbol.for("nodejs.util.inspect.custom"), {
+  configurable: true,
+  value(this: Node): string {
+    const markup =
+      "outerHTML" in this ? String(this.outerHTML) : `${this.nodeName} ${this.textContent ?? ""}`;
+    return markup.length > PRINTED_MARKUP ? `${markup.slice(0, PRINTED_MARKUP)}...` : markup;
+  },
+});
 
 // Then set up Testing Library
 import { afterEach, expect } from "bun:test";

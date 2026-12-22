@@ -255,7 +255,6 @@ describe("CLI Template Scaffolding", () => {
           ) as { dependencies: Record<string, string> };
           expect(Object.keys(pkg.dependencies).toSorted()).toEqual([
             "@checkstack/backend-api",
-            "@checkstack/common",
             `@checkstack/${TEST_BASE_NAME}-common`,
             "zod",
           ]);
