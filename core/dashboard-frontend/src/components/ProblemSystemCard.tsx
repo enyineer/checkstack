@@ -1,7 +1,7 @@
 import React from "react";
-import { formatDistanceToNow } from "date-fns";
 import { isQualifiedRuleGranted } from "@checkstack/triage-common";
 import {
+  DateTimeText,
   DynamicIcon,
   SectionCardRow,
   cn,
@@ -71,9 +71,9 @@ export const ProblemSystemRows: React.FC<{
         title={problem.systemName}
         secondary={`${tone.label} · ${signalCount} ${signalCountCaption(signalCount)}`}
         trailing={
-          problem.oldestSince
-            ? formatDistanceToNow(new Date(problem.oldestSince), { addSuffix: true })
-            : undefined
+          problem.oldestSince ? (
+            <DateTimeText value={problem.oldestSince} mode="relative" />
+          ) : undefined
         }
       />
       {problem.signals.map((signal, index) => (

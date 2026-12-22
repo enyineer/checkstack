@@ -8,6 +8,7 @@ import {
   SectionCardList,
   SectionCardMessage,
   SectionCardRow,
+  formatNumber,
 } from "@checkstack/ui";
 import { useHomeScope } from "../hooks/useHomeScope";
 import { coverageGapsSummary } from "../logic/coverage-gaps.logic";
@@ -65,7 +66,7 @@ export const CoverageGapsSection: React.FC<HomeSectionContext> = ({
           <SectionCardRow
             key={gap.id}
             to={gap.href}
-            title={`${gap.count.toLocaleString("en-US")} ${gap.label}`}
+            title={`${formatNumber(gap.count)} ${gap.label}`}
           />
         ))}
       </SectionCardList>

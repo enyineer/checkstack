@@ -11,7 +11,7 @@ import {
   WidgetPanelOptionsSchema,
   type Panel,
 } from "@checkstack/dashboards-common";
-import { Badge, Tooltip, cn } from "@checkstack/ui";
+import { Badge, Button, Subheading, Tooltip, cn } from "@checkstack/ui";
 import type { DashboardWidget } from "../hooks/widgets";
 import {
   PANEL_DRAG_HANDLE,
@@ -134,9 +134,9 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
       >
         <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
         <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
-        <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-          {widget?.title ?? panel.title ?? "Widget"}
-        </h3>
+        <Subheading className="flex-1">
+          <span className="block truncate">{widget?.title ?? panel.title ?? "Widget"}</span>
+        </Subheading>
         <Badge
           variant="secondary"
           className="hidden px-1.5 py-0 text-[10px] @[16rem]:inline-flex"
@@ -151,8 +151,9 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
                 : "Fixed height (scrolls inside). Click to fit the content."
             }
           >
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               aria-label={
                 heightMode === "auto"
                   ? "Use a fixed height"
@@ -162,7 +163,7 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
                 onHeightModeChange(heightMode === "auto" ? "fixed" : "auto")
               }
               onMouseDown={(e) => e.stopPropagation()}
-              className="flex h-6 items-center gap-1 rounded px-1.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
             >
               {heightMode === "auto" ? (
                 <MoveVertical className="h-3.5 w-3.5" />
@@ -172,7 +173,7 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
               <span className="hidden @[20rem]:inline">
                 {heightMode === "auto" ? "Fit" : "Fixed"}
               </span>
-            </button>
+            </Button>
           </Tooltip>
         )}
         <PanelMenu {...actions} />

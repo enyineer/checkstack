@@ -9,6 +9,7 @@ import {
 } from "@checkstack/triage-common";
 import {
   Button,
+  IconButton,
   StatusGlyph,
   Table,
   TableBody,
@@ -216,23 +217,18 @@ const ExpandButton: React.FC<{
 }> = ({ group, expanded, onToggle }) => {
   const { isLowPower } = usePerformance();
   return (
-    <button
-      type="button"
+    <IconButton
       aria-expanded={expanded}
       aria-controls={detailsId(group.systemId)}
-      aria-label={`${expanded ? "Hide" : "Show"} details of ${group.systemName}`}
+      label={`${expanded ? "Hide" : "Show"} details of ${group.systemName}`}
       onClick={onToggle}
-      className="inline-flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <ChevronDown
-        aria-hidden
-        className={cn(
-          "size-4",
-          !isLowPower && "transition-transform",
-          expanded && "rotate-180",
-        )}
-      />
-    </button>
+      icon={
+        <ChevronDown
+          aria-hidden
+          className={cn(!isLowPower && "transition-transform", expanded && "rotate-180")}
+        />
+      }
+    />
   );
 };
 

@@ -11,6 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogCancel,
+  EmptyHint,
+  IconButton,
+  Panel,
 } from "@checkstack/ui";
 import { addPins, canAddPins, movePin, removePin } from "../lib/home-pins";
 import { PinDashboardsDialog } from "./PinDashboardsDialog";
@@ -59,46 +62,41 @@ export const GlobalPinsDialog: React.FC<{
             </DialogDescription>
           </DialogHeader>
           {ids.length === 0 ? (
-            <p className="rounded-md border border-dashed border-border bg-card py-6 text-center text-sm text-muted-foreground">
-              Nothing is pinned for everyone. Home shows no dashboard by default.
-            </p>
+            <Panel tone="inset" padding="lg">
+              <EmptyHint className="justify-center text-center">
+                Nothing is pinned for everyone. Home shows no dashboard by default.
+              </EmptyHint>
+            </Panel>
           ) : (
             <ol className="space-y-1">
               {ids.map((id, index) => (
-                <li
+                <Panel
+                  as="li"
+                  padding="sm"
                   key={id}
-                  className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm"
+                  className="flex items-center gap-2 px-3 text-sm"
                 >
                   <span className="min-w-0 flex-1 truncate font-medium">
                     {titles.get(id) ?? "Dashboard"}
                   </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Move up"
+                  <IconButton
+                    label="Move up"
+                    icon={<ArrowUp />}
                     disabled={index === 0}
                     onClick={() => setDraft(movePin({ ids, id, delta: -1 }))}
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Move down"
+                  />
+                  <IconButton
+                    label="Move down"
+                    icon={<ArrowDown />}
                     disabled={index === ids.length - 1}
                     onClick={() => setDraft(movePin({ ids, id, delta: 1 }))}
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Remove"
+                  />
+                  <IconButton
+                    label="Remove"
+                    icon={<X />}
                     onClick={() => setDraft(removePin({ ids, id }))}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </li>
+                  />
+                </Panel>
               ))}
             </ol>
           )}

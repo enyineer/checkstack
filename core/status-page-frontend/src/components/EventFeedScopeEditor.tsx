@@ -1,6 +1,16 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Badge, Checkbox, FormError, Input, Label, cn } from "@checkstack/ui";
+import {
+  Badge,
+  Checkbox,
+  EmptyHint,
+  FormError,
+  IconButton,
+  Input,
+  Label,
+  Panel,
+  cn,
+} from "@checkstack/ui";
 import type {
   StatusWidgetEditorPartProps,
   WidgetEditorPartValue,
@@ -79,15 +89,14 @@ export const EventFeedScopeEditor: React.FC<
           member to leave it out.
         </p>
       </div>
-      <div
+      <Panel
         role="group"
         aria-labelledby={labelId}
-        className="space-y-2 rounded-md border border-border bg-card p-2"
+        padding="sm"
+        className="space-y-2"
       >
         {groups.length === 0 && systems.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            No systems or groups available.
-          </p>
+          <EmptyHint className="text-xs">No systems or groups available.</EmptyHint>
         )}
         {groups.map((group) => {
           const open = openGroups.has(group.id);
@@ -99,8 +108,8 @@ export const EventFeedScopeEditor: React.FC<
           return (
             <div key={group.id}>
               <div className="flex items-center gap-2 py-1 text-sm">
-                <button
-                  type="button"
+                <IconButton
+                  size="sm"
                   onClick={() =>
                     setOpenGroups((prev) => {
                       const next = new Set(prev);
@@ -109,16 +118,10 @@ export const EventFeedScopeEditor: React.FC<
                       return next;
                     })
                   }
-                  aria-label={open ? "Collapse group" : "Expand group"}
+                  label={open ? "Collapse group" : "Expand group"}
                   aria-expanded={open}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  {open ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  )}
-                </button>
+                  icon={open ? <ChevronDown /> : <ChevronRight />}
+                />
                 <Label className="font-normal leading-normal flex flex-1 cursor-pointer items-center gap-2">
                   <Checkbox
                     checked={on}
@@ -164,9 +167,9 @@ export const EventFeedScopeEditor: React.FC<
             ))}
           </div>
         )}
-      </div>
+      </Panel>
       {includedSystems.length > 0 && (
-        <div className="space-y-1 rounded-md border border-border bg-card p-2">
+        <Panel padding="sm" className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">
             Public labels (optional)
           </p>
@@ -195,7 +198,7 @@ export const EventFeedScopeEditor: React.FC<
               />
             </div>
           ))}
-        </div>
+        </Panel>
       )}
       {scopeErrors.map(([path, message]) => (
         <FormError key={path} className="text-xs">

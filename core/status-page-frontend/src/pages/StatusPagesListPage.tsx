@@ -12,7 +12,8 @@ import {
   LoadingSpinner,
   QueryBoundary,
   useConfirm,
-  useToast,
+  useCopyToClipboard,
+  Panel,
 } from "@checkstack/ui";
 import { Globe, Plus, ExternalLink, Trash, Pencil, Copy } from "lucide-react";
 import {
@@ -74,17 +75,14 @@ export const StatusPagesListPage: React.FC = () => {
 
   const publicHref = (page: StatusPageSummary) =>
     resolveRoute(statusPublicRoutes.routes.page, { slug: page.slug });
-  const toast = useToast();
+  const { copy: copyAddressText } = useCopyToClipboard({ label: "Address" });
   const fullAddress = (page: StatusPageSummary) =>
     statusPageAddress({
       origin: globalThis.location?.origin ?? "",
       path: publicHref(page),
     });
   const copyAddress = (page: StatusPageSummary) => {
-    void navigator.clipboard
-      .writeText(fullAddress(page))
-      .then(() => toast.success("Address copied"))
-      .catch(() => toast.error("Could not copy the address"));
+    void copyAddressText(fullAddress(page));
   };
   const builderHref = (page: StatusPageSummary) =>
     resolveRoute(statusPageRoutes.routes.builder, { id: page.id });
@@ -241,7 +239,7 @@ export const StatusPagesListPage: React.FC = () => {
             />
           }
           renderMobileCard={(page) => (
-            <div className="rounded-md border border-border bg-card p-3">
+            <Panel>
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate font-medium">{page.title}</span>
                 <span className="text-sm">
@@ -252,7 +250,7 @@ export const StatusPagesListPage: React.FC = () => {
                 {fullAddress(page)}
               </p>
               <div className="mt-3">{rowActions(page)}</div>
-            </div>
+            </Panel>
           )}
         />
         )}

@@ -14,7 +14,6 @@ import {
   SectionCardList,
   SectionCardMessage,
   SectionCardSkeleton,
-  usePerformance,
 } from "@checkstack/ui";
 import { Activity } from "lucide-react";
 import { FleetHealthHeader } from "./FleetHealthHeader";
@@ -54,7 +53,6 @@ const filterEmptyTitle = (tone: SystemSignalTone): string => {
  * browser fans out to no plugin and re-aggregates nothing.
  */
 export const DashboardSystemHealthSection: React.FC = () => {
-  const { isLowPower } = usePerformance();
   const triageClient = usePluginClient(TriageApi);
   const navigate = useNavigate();
   const { accessRules } = useAccessRules();
@@ -177,7 +175,6 @@ export const DashboardSystemHealthSection: React.FC = () => {
         healthyCount={healthyCount}
         activeTone={activeTone}
         onToneSelect={setActiveTone}
-        isLowPower={isLowPower}
       />
       {problems.length === 0 ? (
         <DashboardAllClear

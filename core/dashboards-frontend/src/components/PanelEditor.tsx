@@ -13,8 +13,15 @@ import {
 import {
   Button,
   Dialog,
+  EmptyHint,
   FieldGroup,
+  FormError,
   FormRow,
+  IconButton,
+  OptionCard,
+  OptionCardGroup,
+  Panel as UiPanel,
+  Subheading,
   DialogContent,
   DialogTitle,
   Input,
@@ -25,7 +32,6 @@ import {
   SelectValue,
   Skeleton,
   Textarea,
-  Tooltip,
   cn,
   formatDateTime,
 } from "@checkstack/ui";
@@ -143,15 +149,16 @@ export const QueryRow: React.FC<{
   const systemId = query.systemId ?? dashboardSystemId ?? "";
   const picksSystem = dashboardSystemId === null;
   return (
-    <div className="rounded-lg border border-border bg-card">
+    <UiPanel padding="none">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => setCollapsed((c) => !c)}
           aria-expanded={!collapsed}
           aria-controls={`query-body-${query.refId}`}
           aria-label={`Query ${query.refId}`}
-          className="flex items-center gap-1 rounded text-sm font-semibold text-primary hover:bg-accent"
+          className="gap-1 px-1 font-semibold text-primary"
         >
           {collapsed ? (
             <ChevronRight className="h-4 w-4" />
@@ -159,7 +166,7 @@ export const QueryRow: React.FC<{
             <ChevronDown className="h-4 w-4" />
           )}
           {query.refId}
-        </button>
+        </Button>
         <DataSourceSelect
           value={query.dataSourceId}
           dataSources={dataSources}
@@ -194,33 +201,18 @@ export const QueryRow: React.FC<{
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <Tooltip content={query.hidden ? "Show query" : "Hide query"}>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
-              aria-label={query.hidden ? "Show query" : "Hide query"}
-              onClick={() => onChange({ ...query, hidden: !query.hidden })}
-            >
-              {query.hidden ? (
-                <EyeOff className="h-4 w-4" />
-              ) : (
-                <Eye className="h-4 w-4" />
-              )}
-            </Button>
-          </Tooltip>
+          <IconButton
+            label={query.hidden ? "Show query" : "Hide query"}
+            icon={query.hidden ? <EyeOff /> : <Eye />}
+            onClick={() => onChange({ ...query, hidden: !query.hidden })}
+          />
           {onRemove && (
-            <Tooltip content="Remove query">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
-                aria-label="Remove query"
-                onClick={onRemove}
-              >
-                <Trash className="h-4 w-4" />
-              </Button>
-            </Tooltip>
+            <IconButton
+              label="Remove query"
+              icon={<Trash />}
+              className="hover:text-destructive"
+              onClick={onRemove}
+            />
           )}
         </div>
       </div>
@@ -230,9 +222,7 @@ export const QueryRow: React.FC<{
           className={cn("space-y-3 p-3", query.hidden && "opacity-60")}
         >
           {picksSystem && systemId === "" ? (
-            <p className="text-sm text-muted-foreground">
-              Pick the system this query reads from.
-            </p>
+            <EmptyHint>Pick the system this query reads from.</EmptyHint>
           ) : Editor ? (
             <Suspense fallback={<Skeleton className="h-20 w-full" />}>
               <Editor
@@ -242,9 +232,9 @@ export const QueryRow: React.FC<{
               />
             </Suspense>
           ) : (
-            <p className="text-sm text-destructive">
+            <FormError>
               The plugin that provides this data source is not installed.
-            </p>
+            </FormError>
           )}
           <FormRow
             size="sm"
@@ -265,7 +255,7 @@ export const QueryRow: React.FC<{
           </FormRow>
         </div>
       )}
-    </div>
+    </UiPanel>
   );
 };
 
@@ -274,29 +264,20 @@ const VisualizationPicker: React.FC<{
   visualizations: ReadonlyMap<string, RegisteredVisualization>;
   onChange: (id: string) => void;
 }> = ({ value, visualizations, onChange }) => (
-  <div className="grid grid-cols-2 gap-2">
+  <OptionCardGroup ariaLabel="Visualization" columns={2} value={value} onValueChange={onChange}>
     {[...visualizations.values()].map(({ metadata }) => {
       const Icon = metadata.icon;
-      const active = metadata.visualizationId === value;
       return (
-        <Tooltip key={metadata.visualizationId} content={resolveText(metadata.description)}>
-          <button
-            type="button"
-            onClick={() => onChange(metadata.visualizationId)}
-            className={cn(
-              "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm",
-              active
-                ? "border-primary bg-hover text-foreground"
-                : "border-border bg-card hover:border-primary/50 hover:bg-accent",
-            )}
-          >
-            {Icon && <Icon className="h-4 w-4 shrink-0" />}
-            <span className="truncate">{resolveText(metadata.label)}</span>
-          </button>
-        </Tooltip>
+        <OptionCard
+          key={metadata.visualizationId}
+          value={metadata.visualizationId}
+          icon={Icon ? <Icon /> : undefined}
+          title={resolveText(metadata.label)}
+          description={resolveText(metadata.description)}
+        />
       );
     })}
-  </div>
+  </OptionCardGroup>
 );
 
 /** The editor body; mounted fresh for every panel opened. */
@@ -394,7 +375,7 @@ const PanelEditorBody: React.FC<
           {acceptsQueries ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Queries</h3>
+                <Subheading>Queries</Subheading>
                 <span className="text-xs text-muted-foreground">
                   Range: {formatDateTime(timeRange.from)} →{" "}
                   {formatDateTime(timeRange.to)}

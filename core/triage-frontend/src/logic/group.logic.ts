@@ -1,3 +1,4 @@
+import { formatNumber } from "@checkstack/ui";
 import { STATUS_WORD } from "@checkstack/common";
 import type {
   GetIssuesOutput,
@@ -61,7 +62,7 @@ export function countWithUnit({
   unit: string;
 }): string {
   const word = count === 1 && unit.endsWith("s") ? unit.slice(0, -1) : unit;
-  return `${count.toLocaleString("en-US")} ${word}`;
+  return `${formatNumber(count)} ${word}`;
 }
 
 /**

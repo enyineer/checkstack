@@ -1,8 +1,9 @@
 import { REFRESH_INTERVALS } from "@checkstack/common";
-import React, { useId, useState } from "react";
-import { Copy, Download, Trash} from "lucide-react";
+import React, { useId, useMemo, useState } from "react";
+import { Download, Trash } from "lucide-react";
 import {
   Button,
+  CopyButton,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -11,9 +12,8 @@ import {
   DialogTitle,
   FormRow,
   Input,
+  Panel,
   Textarea,
-  useToast,
-  toastSuccess,
 } from "@checkstack/ui";
 import { toDashboardExport, type Dashboard, type DashboardSettings, type DashboardVisibility } from "@checkstack/dashboards-common";
 import { SelectField } from "./option-fields";
@@ -60,7 +60,6 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
   onDelete,
 }) => {
   const ids = useId();
-  const toast = useToast();
   const [title, setTitle] = useState(dashboard.title);
   const [description, setDescription] = useState(dashboard.description ?? "");
   const [tags, setTags] = useState(dashboard.tags.join(", "));
@@ -79,7 +78,10 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
   // The saved range stays selectable even when it is a custom one.
   const rangeOptions = timeRangeOptions({ current: dashboard.settings.timeRange });
 
-  const exportJson = () => JSON.stringify(toDashboardExport({ dashboard }), null, 2);
+  const exportJson = useMemo(
+    () => JSON.stringify(toDashboardExport({ dashboard }), null, 2),
+    [dashboard],
+  );
 
   return (
     <form
@@ -161,33 +163,20 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
         dataSourceIds={panelDataSourceIds({ panels: dashboard.panels })}
       />
 
-      <div className="space-y-2 rounded-lg border border-border bg-surface-inset p-3">
+      <Panel tone="inset" className="space-y-2">
         <p className="text-sm font-medium">Export</p>
         <p className="text-xs text-muted-foreground">
           The JSON model holds panels and settings, not the system. Import it into any system.
         </p>
         <div className="flex gap-2">
+          <CopyButton value={exportJson} label="Dashboard JSON" text="Copy JSON" />
           <Button
             type="button"
             variant="secondary"
             size="sm"
             className="gap-1.5"
             onClick={() => {
-              void navigator.clipboard.writeText(exportJson()).then(() => {
-                toastSuccess(toast, "Dashboard JSON copied");
-              });
-            }}
-          >
-            <Copy className="h-4 w-4" aria-hidden />
-            Copy JSON
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => {
-              const blob = new Blob([exportJson()], { type: "application/json" });
+              const blob = new Blob([exportJson], { type: "application/json" });
               const url = URL.createObjectURL(blob);
               const a = document.createElement("a");
               a.href = url;
@@ -200,7 +189,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
             Download
           </Button>
         </div>
-      </div>
+      </Panel>
 
       <DialogFooter className="sm:justify-between">
         {onDelete ? (

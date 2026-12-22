@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { MarkdownBlock } from "@checkstack/ui";
+import { MarkdownBlock, Subheading } from "@checkstack/ui";
 import { useSlotExtensions } from "@checkstack/frontend-api";
 import {
   BUILTIN_WIDGET_IDS,
@@ -51,9 +51,7 @@ type RendererProps<TDto> = StatusWidgetRendererProps<TDto>;
  */
 const BlockLabel: React.FC<{ label?: string }> = ({ label }) =>
   label ? (
-    <h3 className="mb-2 text-sm font-semibold text-muted-foreground">
-      {label}
-    </h3>
+    <Subheading className="mb-2">{label}</Subheading>
   ) : null;
 
 const TextRenderer: React.FC<RendererProps<TextDto>> = ({

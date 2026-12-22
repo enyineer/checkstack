@@ -4,6 +4,7 @@ import { countLabel } from "@checkstack/common";
 import {
   HeartbeatStrip,
   KpiValue,
+  Panel,
   StatusGlyph,
   cn,
   formatCompactAgo,
@@ -75,10 +76,11 @@ const WallTileCard: React.FC<{
     [tile.heartbeat, window],
   );
   return (
-    <li
+    <Panel
+      as="li"
       className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-md border bg-surface p-3",
-        tile.status === "down" ? "border-status-down" : "border-border",
+        "flex min-w-0 flex-col gap-2",
+        tile.status === "down" && "border-status-down",
       )}
       data-status={tile.status}
     >
@@ -96,7 +98,7 @@ const WallTileCard: React.FC<{
         height={18}
         ariaLabel={`${tile.name}, last 6 h`}
       />
-    </li>
+    </Panel>
   );
 };
 
@@ -132,6 +134,7 @@ export const WallView: React.FC<{
         <WallClock />
       </header>
 
+      {/* ui-kit-allow: raw-dl the kiosk KPI row is wall-scale typography (KpiValue size wall), not a label/value fact grid */}
       <dl className="flex flex-wrap gap-x-10 gap-y-3">
         {cells.map((cell) => (
           <div key={cell.status} className="flex flex-col gap-1">
@@ -144,9 +147,9 @@ export const WallView: React.FC<{
       </dl>
 
       {snapshot.tiles.length === 0 ? (
-        <p className="rounded-md border border-border bg-surface p-4 text-muted-foreground">
+        <Panel padding="lg" className="text-muted-foreground">
           No systems in this wall.
-        </p>
+        </Panel>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
           {snapshot.tiles.map((tile) => (

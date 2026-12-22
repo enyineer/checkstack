@@ -7,6 +7,8 @@ import {
 import { TriageApi } from "@checkstack/triage-common";
 import {
   Button,
+  DropdownMenuItem,
+  MenuCloseContext,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -116,26 +118,25 @@ export const SnoozeMenu: React.FC<{
           Hide from your Home for
         </p>
         <div role="menu" aria-label={`Snooze ${systemName}`}>
-          {SNOOZE_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              role="menuitem"
-              className="flex h-8 w-full items-center rounded px-2 text-left text-sm text-foreground hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => {
-                setOpen(false);
-                snooze.mutate({
-                  systemId,
-                  until: snoozeUntil({
-                    preset: preset.id,
-                    now: new Date(),
-                  }).toISOString(),
-                });
-              }}
-            >
-              {preset.label}
-            </button>
-          ))}
+          <MenuCloseContext.Provider value={{ onClose: () => setOpen(false) }}>
+            {SNOOZE_PRESETS.map((preset) => (
+              <DropdownMenuItem
+                key={preset.id}
+                dense
+                onClick={() =>
+                  snooze.mutate({
+                    systemId,
+                    until: snoozeUntil({
+                      preset: preset.id,
+                      now: new Date(),
+                    }).toISOString(),
+                  })
+                }
+              >
+                {preset.label}
+              </DropdownMenuItem>
+            ))}
+          </MenuCloseContext.Provider>
         </div>
       </PopoverContent>
     </Popover>

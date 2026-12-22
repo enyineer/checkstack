@@ -8,7 +8,18 @@ import {
   type TableColumn,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
-import { StatusBadge, cn, focusRing } from "@checkstack/ui";
+import {
+  Button,
+  FactList,
+  StatusBadge,
+  Table,
+  TableBody,
+  TableCell as UiTableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  cn,
+} from "@checkstack/ui";
 import { formatTimestamp, formatValue } from "../lib/format";
 import { TableOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
@@ -95,21 +106,23 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
                 })}
               </p>
             )}
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
-              {otherColumns.map((c) => (
-                <div key={c.key} className="flex min-w-0 items-baseline justify-between gap-2">
-                  <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{c.label}</dt>
-                  <dd className="shrink-0 tabular-nums">
+            <FactList
+              size="sm"
+              facts={otherColumns.map((c) => ({
+                key: c.key,
+                label: c.label,
+                value: (
+                  <span className="tabular-nums">
                     {renderCell({
                       column: c,
                       value: row[c.key] ?? null,
                       unitOverride: options.unit,
                       decimals: options.decimals,
                     })}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+                  </span>
+                ),
+              }))}
+            />
           </li>
         ))}
       </ul>
@@ -118,31 +131,30 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
 
   return (
     <div className="h-full w-full overflow-auto">
-      <table className={cn("w-full border-collapse", compact ? "text-xs" : "text-sm")}>
+      {/* bare: the panel body is this table's own scrollport (no second scroller). */}
+      <Table bare density={compact ? "compact" : "default"} className={compact ? "text-xs" : "text-sm"}>
         {options.showHeader && (
           // shell-sticky-ok: pins to the panel's own overflow-auto scrollport
-          <thead className="sticky top-0 z-10 bg-card">
-            <tr>
+          <TableHeader className="sticky top-0 z-10 bg-card">
+            <TableRow className="hover:bg-transparent">
               {table.columns.map((c) => {
                 const active = sort?.key === c.key;
                 return (
-                  <th
+                  <TableHead
                     key={c.key}
                     aria-sort={
                       active ? (sort.dir === -1 ? "descending" : "ascending") : undefined
                     }
                     className={cn(
-                      "select-none border-b border-border py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground",
+                      "select-none",
                       compact ? "px-1.5" : "px-2",
-                      c.type === "number" ? "text-right" : "text-left",
+                      c.type === "number" && "text-right",
                     )}
                   >
-                    <button
-                      type="button"
-                      className={cn(
-                        "inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium",
-                        focusRing,
-                      )}
+                    <Button
+                      variant="ghost"
+                      size="inline"
+                      className="gap-1 text-xs text-muted-foreground hover:text-foreground"
                       onClick={() =>
                         setSort((prev) =>
                           prev?.key === c.key
@@ -160,21 +172,21 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
                         ) : (
                           <ArrowUp className="h-3 w-3" />
                         ))}
-                    </button>
-                  </th>
+                    </Button>
+                  </TableHead>
                 );
               })}
-            </tr>
-          </thead>
+            </TableRow>
+          </TableHeader>
         )}
-        <tbody>
+        <TableBody>
           {rows.map((row, i) => (
-            <tr key={i} className="border-b border-border/60 last:border-0 hover:bg-accent/30">
+            <TableRow key={i}>
               {table.columns.map((c) => (
-                <td
+                <UiTableCell
                   key={c.key}
                   className={cn(
-                    "truncate py-1.5",
+                    "truncate",
                     compact ? "max-w-32 px-1.5" : "max-w-xs px-2",
                     c.type === "number" && "text-right tabular-nums",
                   )}
@@ -185,12 +197,12 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
                     unitOverride: options.unit,
                     decimals: options.decimals,
                   })}
-                </td>
+                </UiTableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 };

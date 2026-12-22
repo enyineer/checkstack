@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2 } from "lucide-react";
+import { SectionCard, StatusGlyph } from "@checkstack/ui";
 import { shortDate } from "./format-at";
 
 /**
@@ -28,17 +28,14 @@ export const Section: React.FC<{
   action?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ label, action, children }) => (
-  <section className="overflow-hidden rounded-lg border border-border bg-surface">
-    {(label || action) && (
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-5 py-3">
-        <h3 className="text-sm font-semibold text-muted-foreground">
-          {label}
-        </h3>
-        {action}
-      </div>
-    )}
+  <SectionCard
+    title={label ?? ""}
+    headingLevel={3}
+    hideTitle={!label && !action}
+    action={action}
+  >
     <div className="p-5">{children}</div>
-  </section>
+  </SectionCard>
 );
 
 /**
@@ -71,7 +68,7 @@ export const PastRow: React.FC<{
 }> = ({ title, at, href }) => (
   <div className="flex items-center justify-between gap-2 py-1.5 text-sm">
     <span className="flex min-w-0 items-center gap-2">
-      <CheckCircle2 className="size-4 shrink-0 text-status-ok" />
+      <StatusGlyph status="up" size={16} />
       <MaybeLink
         href={href}
         className="truncate text-muted-foreground hover:text-link hover:underline"

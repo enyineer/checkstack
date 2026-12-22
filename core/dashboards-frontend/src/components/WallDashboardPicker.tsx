@@ -5,6 +5,7 @@ import { resolveRoute } from "@checkstack/common";
 import { DashboardsApi, dashboardsRoutes } from "@checkstack/dashboards-common";
 import type { WallLinkTargetPickerProps } from "@checkstack/triage-common";
 import {
+  QueryErrorState,
   Select,
   SelectContent,
   SelectItem,
@@ -41,16 +42,12 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
   }, [available, onAvailabilityChange]);
   if (read.state === "error") {
     return (
-      <p className="rounded border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
-        Dashboards could not be loaded.{" "}
-        <button
-          type="button"
-          className="font-medium text-foreground underline"
-          onClick={() => void read.refetch()}
-        >
-          Retry
-        </button>
-      </p>
+      <QueryErrorState
+        compact
+        resource="dashboards"
+        error={read.error}
+        onRetry={() => void read.refetch()}
+      />
     );
   }
   if (read.state === "denied" || read.state === "idle") {

@@ -42,6 +42,9 @@ import {
   FormGrid,
   FormRow,
   FormGridAction,
+  FormError,
+  OptionCard,
+  OptionCardGroup,
 } from "@checkstack/ui";
 
 import { chipToneClass } from "./setup-chips";
@@ -183,15 +186,9 @@ function StatusLine({
   status: { kind: "ok" | "error"; text: string } | null;
 }): React.ReactElement | null {
   if (status === null) return null;
+  if (status.kind === "error") return <FormError>{status.text}</FormError>;
   return (
-    <p
-      role="status"
-      className={
-        status.kind === "error"
-          ? "text-sm text-status-down-text"
-          : "text-sm text-status-up-text"
-      }
-    >
+    <p role="status" className="text-sm text-status-up-text">
       {status.text}
     </p>
   );
@@ -540,31 +537,22 @@ function IdentitySection({
   return (
     <div className="space-y-4">
       <ProviderSelect providers={providers} value={providerId} onChange={setProviderId} />
-      <div className="grid gap-3 sm:grid-cols-3">
-        {METHOD_CARDS.map((card) => {
-          const selectable = card.id !== "connect";
-          const selected = selectable && method === card.id;
-          return (
-            <button
-              key={card.id}
-              type="button"
-              aria-pressed={selectable ? selected : undefined}
-              disabled={!selectable}
-              onClick={() => {
-                if (selectable) chooseMethod(card.id as BackstageIdentityMatchMethod);
-              }}
-              className={
-                "rounded-md border p-3 text-left " +
-                (selected ? "border-link ring-1 ring-link" : "border-border") +
-                (selectable ? " cursor-pointer" : " cursor-default opacity-90")
-              }
-            >
-              <p className="text-sm font-medium">{card.title}</p>
-              <p className="text-xs text-muted-foreground">{card.description}</p>
-            </button>
-          );
-        })}
-      </div>
+      <OptionCardGroup
+        ariaLabel="How to match people"
+        columns={3}
+        value={method}
+        onValueChange={(next) => chooseMethod(next as BackstageIdentityMatchMethod)}
+      >
+        {METHOD_CARDS.map((card) => (
+          <OptionCard
+            key={card.id}
+            value={card.id}
+            title={card.title}
+            description={card.description}
+            disabled={card.id === "connect"}
+          />
+        ))}
+      </OptionCardGroup>
       <FormGrid className="sm:grid-cols-[1fr_auto_1fr]">
         <FormRow label="Backstage user entity" htmlFor="bs-user-entity-key">
           <Select

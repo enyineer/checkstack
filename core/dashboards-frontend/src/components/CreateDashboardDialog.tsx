@@ -33,13 +33,14 @@ import {
   FormError,
   Input,
   Label,
+  OptionCard,
+  OptionCardGroup,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Textarea,
-  cn,
   FormGrid,
   FormRow,
   DialogCancel,
@@ -57,6 +58,8 @@ type Source = { kind: "template"; templateId: string } | { kind: "import" };
 
 /** Select value of the "no system" choice (a global dashboard). */
 const GLOBAL_DASHBOARD = "__global__";
+/** The "Import from file" card's value (templates use their own id). */
+const IMPORT_SOURCE_VALUE = "__import__";
 
 interface CreateDashboardDialogProps {
   open: boolean;
@@ -329,54 +332,37 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
           />
 
           {!seedPanels && (
-          <div className="grid gap-2" role="group" aria-labelledby={`${ids}-source`}>
+          <div className="grid gap-2">
             <Label id={`${ids}-source`}>Start from</Label>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {templates.map((template) => {
-                const active = source.kind === "template" && source.templateId === template.id;
-                return (
-                  <button
-                    key={template.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setSource({ kind: "template", templateId: template.id })}
-                    className={cn(
-                      "rounded-lg border bg-card p-3 text-left",
-                      active ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary/50",
-                    )}
-                  >
-                    <span className="flex items-center gap-2 text-sm font-medium">
-                      <LayoutTemplate className="h-4 w-4 text-muted-foreground" />
-                      {resolveText(template.label)}
-                    </span>
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      {resolveText(template.description)}
-                    </span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                aria-pressed={source.kind === "import"}
-                onClick={() => setSource({ kind: "import" })}
-                className={cn(
-                  "rounded-lg border bg-card p-3 text-left",
-                  source.kind === "import"
-                    ? "border-primary ring-1 ring-primary"
-                    : "border-border hover:border-primary/50",
-                )}
-              >
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  <FileJson className="h-4 w-4 text-muted-foreground" />
-                  Import from file
-                </span>
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  Paste a dashboard exported from another system.
-                </span>
-              </button>
-            </div>
+            <OptionCardGroup
+              ariaLabel="Start from"
+              columns={3}
+              value={source.kind === "template" ? source.templateId : IMPORT_SOURCE_VALUE}
+              onValueChange={(next) =>
+                setSource(
+                  next === IMPORT_SOURCE_VALUE
+                    ? { kind: "import" }
+                    : { kind: "template", templateId: next },
+                )
+              }
+            >
+              {templates.map((template) => (
+                <OptionCard
+                  key={template.id}
+                  value={template.id}
+                  icon={<LayoutTemplate />}
+                  title={resolveText(template.label)}
+                  description={resolveText(template.description)}
+                />
+              ))}
+              <OptionCard
+                value={IMPORT_SOURCE_VALUE}
+                icon={<FileJson />}
+                title="Import from file"
+                description="Paste a dashboard exported from another system."
+              />
+            </OptionCardGroup>
           </div>
-
           )}
 
           {!seedPanels && source.kind === "import" && (

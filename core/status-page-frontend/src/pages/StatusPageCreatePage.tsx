@@ -7,6 +7,7 @@ import {
   Input,
   Label,
   PageLayout,
+  Panel,
   ResourcePicker,
   useEditorSections,
   useLocalResourceSource,
@@ -178,7 +179,7 @@ export const StatusPageCreatePage: React.FC = () => {
               />
             </FormRow>
           </FormGrid>
-          <div className="mt-4 rounded-md border border-border bg-surface-inset px-3 py-2">
+          <Panel tone="inset" className="mt-4 py-2">
             <p className="text-xs text-muted-foreground">Public address once published</p>
             <p
               className="break-all font-mono text-sm text-foreground"
@@ -186,7 +187,7 @@ export const StatusPageCreatePage: React.FC = () => {
             >
               {publicUrl}
             </p>
-          </div>
+          </Panel>
         </EditorSection>
 
         <EditorSection

@@ -7,7 +7,12 @@ import {
   Input,
   Button,
   Checkbox,
+  FormError,
   Label,
+  Panel,
+  RadioGroup,
+  RadioGroupItem,
+  SectionCard,
   cn,
   formatRelativeTime,
   useDocumentStatusIcon,
@@ -15,7 +20,7 @@ import {
   StatusGlyph,
   statusKindStyles,
 } from "@checkstack/ui";
-import { FileQuestion, Inbox, Mail, CheckCircle2 } from "lucide-react";
+import { FileQuestion, Inbox, Mail } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   StatusPageApi,
@@ -65,9 +70,10 @@ const OverallStatusBanner: React.FC<{ summary: OverallStatusSummary }> = ({
 }) => {
   const kind = publicStatusToKind({ status: summary.status });
   return (
-    <div
+    <Panel
       role="status"
-      className="mb-8 flex items-center gap-4 rounded-lg border border-border bg-surface px-5 py-4 sm:px-6 sm:py-5"
+      padding="none"
+      className="mb-8 flex items-center gap-4 rounded-lg px-5 py-4 sm:px-6 sm:py-5"
     >
       <StatusGlyph status={kind} size={16} />
       <span
@@ -75,7 +81,7 @@ const OverallStatusBanner: React.FC<{ summary: OverallStatusSummary }> = ({
       >
         {summary.label}
       </span>
-    </div>
+    </Panel>
   );
 };
 
@@ -220,14 +226,16 @@ const SubscribeSection: React.FC<{
   };
 
   return (
-    <section className="mt-10 rounded-lg border border-border bg-surface p-5">
-      <div className="mb-3 flex items-center gap-2">
-        <Mail className="size-4 text-muted-foreground" />
-        <h3 className="text-sm font-semibold">Subscribe to updates</h3>
-      </div>
+    <SectionCard
+      title="Subscribe to updates"
+      headingLevel={3}
+      icon={<Mail />}
+      className="mt-10"
+    >
+      <div className="p-5">
       {notice ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CheckCircle2 className="size-4 text-status-ok" />
+          <StatusGlyph status="up" size={16} />
           {notice}
         </p>
       ) : (
@@ -273,9 +281,9 @@ const SubscribeSection: React.FC<{
               );
             })}
             {noCategories && (
-              <p role="alert" className="text-xs text-destructive">
+              <FormError className="text-xs">
                 Select at least one kind of update.
-              </p>
+              </FormError>
             )}
           </fieldset>
           )}
@@ -286,38 +294,14 @@ const SubscribeSection: React.FC<{
               <legend className="mb-1 text-xs font-medium text-muted-foreground">
                 Systems
               </legend>
-              <div className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  id="subscribe-systems-all"
-                  name="subscribe-systems-mode"
-                  className="h-4 w-4 accent-link"
-                  checked={systemsMode === "all"}
-                  onChange={() => setSystemsMode("all")}
-                />
-                <Label
-                  htmlFor="subscribe-systems-all"
-                  className="cursor-pointer font-normal"
-                >
-                  All systems on this page
-                </Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  id="subscribe-systems-selected"
-                  name="subscribe-systems-mode"
-                  className="h-4 w-4 accent-link"
-                  checked={systemsMode === "selected"}
-                  onChange={() => setSystemsMode("selected")}
-                />
-                <Label
-                  htmlFor="subscribe-systems-selected"
-                  className="cursor-pointer font-normal"
-                >
-                  Only selected systems
-                </Label>
-              </div>
+              <RadioGroup
+                ariaLabel="Systems to receive updates for"
+                value={systemsMode}
+                onValueChange={(next) => setSystemsMode(next === "selected" ? "selected" : "all")}
+              >
+                <RadioGroupItem value="all" label="All systems on this page" />
+                <RadioGroupItem value="selected" label="Only selected systems" />
+              </RadioGroup>
               {systemsMode === "selected" && (
                 <div className="ml-6 mt-1 space-y-2 border-l border-border pl-4">
                   {systems.map((system) => {
@@ -344,7 +328,8 @@ const SubscribeSection: React.FC<{
           )}
         </form>
       )}
-    </section>
+      </div>
+    </SectionCard>
   );
 };
 

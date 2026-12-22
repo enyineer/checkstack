@@ -1,10 +1,9 @@
 import React from "react";
 import { Link } from "react-router";
-import { formatDistanceToNow } from "date-fns";
 import { LayoutDashboard, Pin, PinOff } from "lucide-react";
 import { resolveRoute } from "@checkstack/common";
 import { dashboardsRoutes, type DashboardSummary } from "@checkstack/dashboards-common";
-import { Badge, Button, Tooltip, cn, usePerformance } from "@checkstack/ui";
+import { Badge, DateTimeText, IconButton, cn, usePerformance } from "@checkstack/ui";
 
 /** Pin / unpin a dashboard to the viewer's Home, from its tile. */
 export interface DashboardCardPin {
@@ -47,7 +46,9 @@ export const DashboardCard: React.FC<{
           {dashboard.panelCount} {dashboard.panelCount === 1 ? "panel" : "panels"}
         </span>
         <span aria-hidden>·</span>
-        <span>updated {formatDistanceToNow(new Date(dashboard.updatedAt), { addSuffix: true })}</span>
+        <span>
+          updated <DateTimeText value={dashboard.updatedAt} mode="relative" />
+        </span>
         {dashboard.tags.map((tag) => (
           <Badge key={tag} variant="secondary" className="px-1.5 py-0 text-[10px]">
             {tag}
@@ -56,18 +57,13 @@ export const DashboardCard: React.FC<{
       </div>
     </Link>
     {pin && (
-      <Tooltip content={label}>
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn("absolute right-2 top-2", pin.pinned && "text-primary")}
-          aria-label={`${label}: ${dashboard.title}`}
-          aria-pressed={pin.pinned}
-          onClick={pin.onToggle}
-        >
-          {pin.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
-        </Button>
-      </Tooltip>
+      <IconButton
+        className={cn("absolute right-2 top-2", pin.pinned && "text-primary")}
+        label={`${label}: ${dashboard.title}`}
+        aria-pressed={pin.pinned}
+        onClick={pin.onToggle}
+        icon={pin.pinned ? <PinOff /> : <Pin />}
+      />
     )}
     </div>
   );

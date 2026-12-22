@@ -14,7 +14,6 @@ import {
   SelectContent,
   SelectItem,
   useToast,
-  toastSuccess,
   withToast,
   QueryErrorState,
   useConfirm,
@@ -33,6 +32,14 @@ import {
   FormGrid,
   FormRow,
   SegmentedControl,
+  BackLink,
+  CopyableValue,
+  Disclosure,
+  EmptyHint,
+  IconButton,
+  Panel,
+  StatusPill,
+  Subheading,
   cn,
 } from "@checkstack/ui";
 import {
@@ -42,16 +49,12 @@ import {
 import {
   ArrowUp,
   ArrowDown,
-  ArrowLeft,
   Trash,
   Plus,
   Save,
   Send,
   EyeOff,
   Globe,
-  Copy,
-  ChevronDown,
-  ChevronRight,
 } from "lucide-react";
 import {
   readyData,
@@ -106,38 +109,6 @@ import {
 /** Docs how-to for the full custom-domain + TLS walkthrough. */
 const CUSTOM_DOMAIN_DOCS =
   "/checkstack/user-guide/guides/serve-a-status-page-on-a-custom-domain/";
-
-/** A monospace value with a copy-to-clipboard button. */
-const CopyableValue: React.FC<{ label: string; value: string }> = ({
-  label,
-  value,
-}) => {
-  const toast = useToast();
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      toastSuccess(toast, `${label} copied`);
-    } catch {
-      toast.error("Couldn't copy to clipboard");
-    }
-  };
-  return (
-    <div className="flex items-center gap-2">
-      <code className="min-w-0 flex-1 break-all rounded bg-surface-inset px-2 py-1 text-foreground">
-        {value}
-      </code>
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={copy}
-        aria-label={`Copy ${label}`}
-        className="shrink-0"
-      >
-        <Copy className="h-3.5 w-3.5" />
-      </Button>
-    </div>
-  );
-};
 
 const CustomDomainSection: React.FC<{
   pageId: string;
@@ -194,10 +165,10 @@ const CustomDomainSection: React.FC<{
         <div className="flex items-center gap-2">
           <Globe className="h-4 w-4 text-muted-foreground" />
           <div>
-            <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            <Subheading className="flex-wrap gap-2">
               Custom domain
               <AppliesImmediately />
-            </h3>
+            </Subheading>
             <p className="text-xs text-muted-foreground">
               Serve this page on your own domain, fully isolated from the admin
               UI.{" "}
@@ -214,21 +185,9 @@ const CustomDomainSection: React.FC<{
           </div>
         </div>
         {customDomain && (
-          <span
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium ${
-              customDomain.verified
-                ? "bg-status-ok/10 text-status-ok"
-                : "bg-status-warn/10 text-status-warn"
-            }`}
-          >
-            <span
-              aria-hidden
-              className={`size-1.5 rounded-sm ${
-                customDomain.verified ? "bg-status-ok" : "bg-status-warn"
-              }`}
-            />
+          <StatusPill status={customDomain.verified ? "up" : "degraded"}>
             {customDomain.verified ? "Verified" : "Pending verification"}
-          </span>
+          </StatusPill>
         )}
       </div>
 
@@ -252,7 +211,7 @@ const CustomDomainSection: React.FC<{
       {customDomain && (
         <div className="space-y-3">
           {!customDomain.verified && (
-            <div className="space-y-2 rounded-md border border-border bg-surface-inset p-3 text-xs">
+            <Panel tone="inset" className="space-y-2 text-xs">
               <p className="text-muted-foreground">
                 Add this DNS <strong>TXT</strong> record, then click Verify (DNS
                 can take a few minutes to propagate):
@@ -283,7 +242,7 @@ const CustomDomainSection: React.FC<{
                 </a>
                 .
               </p>
-            </div>
+            </Panel>
           )}
           {customDomain.verified &&
             (published ? (
@@ -446,10 +405,10 @@ const SubscribersSection: React.FC<{
         <div className="flex items-center gap-2">
           <Send className="h-4 w-4 text-muted-foreground" />
           <div>
-            <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            <Subheading className="flex-wrap gap-2">
               Email subscribers
               <AppliesImmediately />
-            </h3>
+            </Subheading>
             <p className="text-xs text-muted-foreground">
               Let visitors subscribe to incident updates by email. The public
               subscribe form appears only while this is on.
@@ -495,23 +454,18 @@ const SubscribersSection: React.FC<{
         </div>
       )}
       {enabled && subscribersRead.state === "error" && (
-        <p className="text-xs text-muted-foreground">
-          Subscribers could not be loaded.{" "}
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            className="h-auto px-0 text-xs"
-            onClick={() => void subscribersRead.refetch()}
-          >
-            Retry
-          </Button>
-        </p>
+        <QueryErrorState
+          compact
+          resource="subscribers"
+          error={subscribersRead.error}
+          onRetry={() => void subscribersRead.refetch()}
+          className="text-xs"
+        />
       )}
       {enabled &&
         subscribersRead.state === "ready" &&
         subscribers.length === 0 && (
-          <p className="text-xs text-muted-foreground">No subscribers yet.</p>
+          <EmptyHint className="text-xs">No subscribers yet.</EmptyHint>
         )}
       {enabled && subscribers.length > 0 && (
         <ul className="divide-y divide-border/60">
@@ -534,23 +488,21 @@ const SubscribersSection: React.FC<{
                   {describeSubscriberScope({ subscriber: s, categoryLabels })}
                 </span>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
+              <IconButton
                 onClick={() => onRemove(s.id)}
                 disabled={removeMutation.isPending}
-                aria-label={`Remove ${s.email}`}
-              >
-                <Trash className="h-4 w-4 text-destructive" />
-              </Button>
+                label={`Remove ${s.email}`}
+                icon={<Trash />}
+                className="hover:text-destructive"
+              />
             </li>
           ))}
         </ul>
       )}
       {!enabled && (
-        <p className="text-xs text-muted-foreground">
+        <EmptyHint className="text-xs">
           Email subscriptions are off for this page.
-        </p>
+        </EmptyHint>
       )}
     </Card>
   );
@@ -942,9 +894,7 @@ export const StatusPageBuilderPage: React.FC = () => {
         }
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => void goBack()}>
-              <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
-            </Button>
+            <BackLink onClick={() => void goBack()} />
             {page.published && (
               <Button
                 variant="secondary"
@@ -1132,20 +1082,13 @@ export const StatusPageBuilderPage: React.FC = () => {
                 openBlockIds.has(block.id) || Object.keys(errors).length > 0;
               const displayName = descriptor?.displayName ?? block.type;
               return (
-                <Card key={block.id} className="space-y-2 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleBlockOpen(block.id)}
-                      aria-expanded={open}
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm font-medium hover:text-link"
-                    >
-                      {open ? (
-                        <ChevronDown className="h-4 w-4 shrink-0" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4 shrink-0" />
-                      )}
-                      {/* Wraps on a phone: a truncated heading hides which block it is. */}
+                <Card key={block.id} className="overflow-hidden">
+                  <Disclosure
+                    variant="row"
+                    open={open}
+                    onOpenChange={() => toggleBlockOpen(block.id)}
+                    label={
+                      /* Wraps on a phone: a truncated heading hides which block it is. */
                       <span className="min-w-0 text-left [overflow-wrap:anywhere] sm:truncate">
                         {open
                           ? displayName
@@ -1155,38 +1098,31 @@ export const StatusPageBuilderPage: React.FC = () => {
                               config: configOf(block),
                             })}
                       </span>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => move(i, -1)}
-                        aria-label="Move up"
-                      >
-                        <ArrowUp className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => move(i, 1)}
-                        aria-label="Move down"
-                      >
-                        <ArrowDown className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() =>
-                          setBlocks(blocks.filter((b) => b.id !== block.id))
-                        }
-                        aria-label="Remove"
-                      >
-                        <Trash className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </div>
-                  {open && (
-                    <>
+                    }
+                    trailing={
+                      <>
+                        <IconButton
+                          onClick={() => move(i, -1)}
+                          label="Move up"
+                          icon={<ArrowUp />}
+                        />
+                        <IconButton
+                          onClick={() => move(i, 1)}
+                          label="Move down"
+                          icon={<ArrowDown />}
+                        />
+                        <IconButton
+                          onClick={() =>
+                            setBlocks(blocks.filter((b) => b.id !== block.id))
+                          }
+                          label="Remove"
+                          icon={<Trash />}
+                          className="hover:text-destructive"
+                        />
+                      </>
+                    }
+                  >
+                    <div className="space-y-2 p-3">
                       <Input
                         value={block.label ?? ""}
                         onChange={(e) =>
@@ -1224,8 +1160,8 @@ export const StatusPageBuilderPage: React.FC = () => {
                           {t(manageLinks.get(block.type)?.label ?? "")}
                         </Link>
                       )}
-                    </>
-                  )}
+                    </div>
+                  </Disclosure>
                 </Card>
               );
             })}
@@ -1273,11 +1209,9 @@ export const StatusPageBuilderPage: React.FC = () => {
               <span className="text-sm font-semibold">Preview</span>
               <Badge variant="outline">{dirty ? "saved draft" : "live data"}</Badge>
             </div>
-            <div className="space-y-3 rounded-lg border bg-card p-4">
+            <Panel padding="lg" className="space-y-3">
               {blocks.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Add blocks to build your page.
-                </p>
+                <EmptyHint>Add blocks to build your page.</EmptyHint>
               ) : (
                 blocks.map((b) => (
                   <PreviewBlock
@@ -1298,7 +1232,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                   />
                 ))
               )}
-            </div>
+            </Panel>
             {page.published && (
               <a
                 href={resolveRoute(statusPublicRoutes.routes.page, {

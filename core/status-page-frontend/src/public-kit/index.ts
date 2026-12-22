@@ -22,7 +22,8 @@ export {
 } from "./UpdatesTimeline";
 export { formatAt, formatAtRange, shortDate } from "./format-at";
 export {
-  BackLink,
+  // Kept under its published name: other plugins' detail pages import `BackLink`.
+  PublicBackLink as BackLink,
   DetailShell,
   Description,
   LoadingShell,
