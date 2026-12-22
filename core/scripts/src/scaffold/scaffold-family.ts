@@ -225,9 +225,8 @@ export function buildFamilyPackageJson({
     dependencies: sorted({
       ...workspaceMap([
         "@checkstack/frontend-api",
-        ...common,
         ...(own?.host ?? []),
-        ...(hasCommon ? [commonSibling] : []),
+        ...(hasCommon ? [commonSibling] : common),
       ]),
       ...(data.monorepo ? {} : shared),
       ...external,

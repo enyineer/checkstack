@@ -158,7 +158,7 @@ describe("scaffoldPlugin — mode parameterization", () => {
     ];
     expect(allRanges.some((r) => r.startsWith("workspace:"))).toBe(false);
     // Every @checkstack/* dep is now the concrete resolved version.
-    expect(pkg.dependencies?.["@checkstack/common"]).toBe("^1.2.3");
+    expect(pkg.dependencies?.["@checkstack/backend-api"]).toBe("^1.2.3");
     expect(pkg.devDependencies?.["@checkstack/scripts"]).toBe("^1.2.3");
   });
 
@@ -360,7 +360,6 @@ describe("scaffoldPluginSet - the backend-api contract package", () => {
     expect(contract.checkstack.type).toBe("backend-api");
     expect(Object.keys(contract.dependencies).toSorted()).toEqual([
       "@checkstack/backend-api",
-      "@checkstack/common",
       "@checkstack/widget-common",
       "zod",
     ]);

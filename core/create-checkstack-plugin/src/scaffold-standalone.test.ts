@@ -183,7 +183,7 @@ describe("scaffoldStandaloneWorkspace — versions", () => {
     const deps = backend.dependencies as Record<string, string>;
     const devDeps = backend.devDependencies as Record<string, string>;
     // A published @checkstack/* dep is now a concrete caret.
-    expect(deps["@checkstack/common"]).toMatch(/^\^9\.9\.9/);
+    expect(deps["@checkstack/backend-api"]).toMatch(/^\^9\.9\.9/);
     expect(devDeps["@checkstack/scripts"]).toMatch(/^\^9\.9\.9/);
   });
 

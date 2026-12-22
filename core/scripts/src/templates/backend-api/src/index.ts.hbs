@@ -1,4 +1,5 @@
 import { createExtensionPoint, defineHook } from "@checkstack/backend-api";
+import { {{pluginNamePascal}}ItemSchema } from "{{commonImport}}";
 import { z } from "zod";
 
 /**
@@ -39,6 +40,6 @@ export const {{pluginNameCamel}}Hooks = {
   itemCreated: defineHook({
     id: "{{pluginBaseName}}.item.created",
     description: "An item was created.",
-    payload: z.object({ itemId: z.string() }),
+    payload: z.object({ itemId: {{pluginNamePascal}}ItemSchema.shape.id }),
   }),
 } as const;

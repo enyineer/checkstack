@@ -298,7 +298,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     dependencies: {
       backend: {
-        host: ["@checkstack/secrets-backend-api", "@checkstack/secrets-common"],
+        host: ["@checkstack/secrets-backend-api"],
       },
     },
   },
