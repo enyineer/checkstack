@@ -132,7 +132,7 @@ interface ScaffoldIo { copyTemplate: typeof copyTemplate; refreshReferences: () 
 
 ### ScaffoldMode
 ```ts
-type ScaffoldMode = { kind: "monorepo"; rootDir: string; location: string; } | { kind: "standalone"; targetDir: string; ownership: PluginOwnership; };
+type ScaffoldMode = { kind: "monorepo"; rootDir: string; location: string; ownership?: PluginOwnership; } | { kind: "standalone"; targetDir: string; ownership: PluginOwnership; };
 ```
 
 ### ScaffoldPluginOptions
