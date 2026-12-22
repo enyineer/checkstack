@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@checkstack/common";
 import type {
   ConsumeOptions,
   EnqueueOptions,
@@ -143,7 +144,7 @@ export class MemoryQueue<T> implements Queue<T> {
             enqueuedAt: job.timestamp,
             finishedAt: new Date(),
             attempts,
-            failedReason: error instanceof Error ? error.message : String(error),
+            failedReason: extractErrorMessage(error),
           },
         });
         if (this.failed.length > this.options.maxFailedKept) this.failed.shift();
