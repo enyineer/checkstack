@@ -2292,26 +2292,34 @@ export class HealthCheckService {
   }
 
   /**
-   * Distinct environment ids a system currently has runs for (the env-less
-   * slice is excluded — it is folded into the rollup and is never a real
-   * environment id). Used by the status cache's `readMatrix` to enumerate which
-   * per-environment slices to read (each slice is then served from the same
-   * per-env cache the badge path warms), so the bulk matrix no longer fans out
-   * uncached `getSystemHealthStatus` calls of its own.
+   * The environments each system currently has runs for, one query for all of
+   * them (the env-less slice is excluded: it is folded into the rollup and is
+   * never a real environment id). A system without any is not in the map. Used
+   * by the status cache's `readMatrix` to know which per-environment slices to
+   * read; each slice then comes from the per-env cache the badge path warms.
    */
-  async getSystemEnvironmentIds(systemId: string): Promise<string[]> {
-    const envRows = await this.db
-      .selectDistinct({ environmentId: healthCheckRuns.environmentId })
+  async getEnvironmentIdsBySystem(systemIds: string[]): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .selectDistinct({
+        systemId: healthCheckRuns.systemId,
+        environmentId: healthCheckRuns.environmentId,
+      })
       .from(healthCheckRuns)
       .where(
         and(
-          eq(healthCheckRuns.systemId, systemId),
+          inArray(healthCheckRuns.systemId, systemIds),
           isNotNull(healthCheckRuns.environmentId),
         ),
       );
-    return envRows
-      .map((r) => r.environmentId)
-      .filter((id): id is string => id !== null);
+    for (const { systemId, environmentId } of rows) {
+      if (environmentId === null) continue;
+      const known = bySystem.get(systemId);
+      if (known) known.push(environmentId);
+      else bySystem.set(systemId, [environmentId]);
+    }
+    return bySystem;
   }
 
   /**

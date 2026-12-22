@@ -1,8 +1,9 @@
 import { NO_TEAM_GRANTS } from "@checkstack/common";
 import { useMemo } from "react";
 import { MemoryRouter, Routes, Route, useParams } from "react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  AppQueryClient,
   ApiProvider,
   ApiRegistryBuilder,
   loggerApiRef,
@@ -47,7 +48,7 @@ import { loadRendererRemotes } from "./public-renderer-remotes";
  * status page, whose slug comes from the host-aware `/api/config`.
  */
 
-const queryClient = new QueryClient({
+const queryClient = new AppQueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,

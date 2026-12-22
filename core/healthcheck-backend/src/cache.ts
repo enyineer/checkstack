@@ -56,8 +56,8 @@ export interface HealthStatusReader {
     systemId: string,
     environmentId?: string | null,
   ): Promise<SystemHealthStatusResponse>;
-  /** Distinct environment ids a system currently has runs for (env-less excluded). */
-  getSystemEnvironmentIds(systemId: string): Promise<string[]>;
+  /** The environments each system currently has runs for (env-less excluded). */
+  getEnvironmentIdsBySystem(systemIds: string[]): Promise<ReadonlyMap<string, readonly string[]>>;
 }
 
 /** Per-(system, check, environment) matrix — see {@link HealthCheckCache.readMatrix}. */
@@ -197,10 +197,11 @@ export function createHealthCheckCache({
 
   const readMatrix: HealthCheckCache["readMatrix"] = async (systemIds) => {
     const result: SystemHealthMatrix = {};
+    const environmentsOf = await service.getEnvironmentIdsBySystem(systemIds);
     await Promise.all(
       systemIds.map(async (systemId) => {
         const overall = await read(systemId);
-        const envIds = await service.getSystemEnvironmentIds(systemId);
+        const envIds = environmentsOf.get(systemId) ?? [];
         const environments: SystemHealthMatrix[string]["environments"] = {};
         await Promise.all(
           envIds.map(async (environmentId) => {

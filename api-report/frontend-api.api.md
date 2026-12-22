@@ -45,6 +45,11 @@ class ApiRegistryBuilder { build(): ApiRegistry; constructor(); register<T>(ref:
 const AppBannerSlot: SlotDefinition<undefined, SlotOrdering>
 ```
 
+### AppQueryClient
+```ts
+class AppQueryClient { #invalidateAfterFirstLoad({ query, refetchType, }: { query: Query; refetchType: InvalidateQueryFilters["refetchType"]; }): Promise<void>; #private: any; cancelQueries<TTaggedQueryKey extends QueryKey = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, cancelOptions?: CancelOptions): Promise<void>; clear(): void; constructor(config: QueryClientConfig | undefined);  ...[len=6295 sha1=90164475ba57]
+```
+
 ### AppRoute
 ```ts
 interface AppRoute { id: string; path: string; fullPath: string; pluginId: string; load?: RouteLoader; element?: ReactNode; gate: Gate; chrome: "app" | "minimal" | "none"; ia?: IaPlacement; legacy?: readonly string[]; scope: { environment: boolean; time: boolean; }; kiosk: boolean; recent?: PluginRoute["recent"]; nav?: ResolvedNavEntry; }
@@ -182,7 +187,7 @@ function ExtensionComponent<TSlot extends SlotDefinition<unknown, unknown>>({ ex
 
 ### ExtensionConflictError
 ```ts
-class ExtensionConflictError { cause?: unknown; constructor(args: { code: PluginErrorCode; message: string; }); message: string; name: string; readonly __@BRAND@65924: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "C ...[len=1626 sha1=c3b77097d4d1]
+class ExtensionConflictError { cause?: unknown; constructor(args: { code: PluginErrorCode; message: string; }); message: string; name: string; readonly [BRAND]: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206"  ...[len=1619 sha1=dc10fc176742]
 ```
 
 ### ExtensionReads
@@ -742,7 +747,7 @@ interface RouteConflict { kind: "duplicate-path" | "legacy-shadows-canonical" | 
 
 ### RouteConflictError
 ```ts
-class RouteConflictError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly __@BRAND@65924: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" ...[len=1598 sha1=a6b83f3f7312]
+class RouteConflictError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly [BRAND]: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" | "CSP ...[len=1591 sha1=6a9be81f7b4d]
 ```
 
 ### RouteScope

@@ -11,6 +11,7 @@
       "ApiRegistry": "type",
       "ApiRegistryBuilder": "class",
       "AppBannerSlot": "const",
+      "AppQueryClient": "class",
       "AppRoute": "interface",
       "AppStatusSlot": "const",
       "AppStatusSlotContext": "interface",

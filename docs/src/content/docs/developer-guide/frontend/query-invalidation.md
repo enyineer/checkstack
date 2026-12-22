@@ -27,6 +27,11 @@ on success (see
 That marks **every** query for that plugin stale and triggers a refetch
 for any active observer.
 
+This also holds while a read is still on its first load. TanStack Query
+ignores an invalidation then and treats the answer that arrives as fresh, even
+when it is older than the change. The app's `AppQueryClient` (from
+`@checkstack/frontend-api`) shows that answer and asks once more.
+
 > [!NOTE]
 > Do **not** add `refetchX()` or `queryClient.invalidateQueries(...)`
 > calls in `onSuccess` for queries owned by the same plugin as the

@@ -111,6 +111,8 @@ async function resolveTeamGrants({
   if (!user || (user.type !== "user" && user.type !== "application")) {
     return NO_TEAM_GRANTS;
   }
+  // Grants are held by teams: whoever is in none holds none.
+  if (user.teamIds?.length === 0) return NO_TEAM_GRANTS;
   const caller = { userId: user.id, userType: user.type };
   const needs = gateTeamNeeds({ gate: { any: gates } });
   const held = await Promise.all(
@@ -168,12 +170,20 @@ async function resolvePrincipal({
     user?.type === "user" && gates.some((gate) => gateNamesTeamManagers({ gate }))
       ? await probeTeamManager({ userId: user.id, logger, isTeamManager })
       : false;
-  return {
+  const withoutGrants: GatePrincipal = {
     isAuthenticated: user?.type === "user" || user?.type === "application",
     accessRules: await resolveCallerRules(context),
     isInAnyTeam: teamCount > 0 || managesAnyTeam,
     managesAnyTeam,
-    teamGrants: await resolveTeamGrants({ context, gates, logger }),
+    teamGrants: NO_TEAM_GRANTS,
+  };
+  // Every page load comes through here, and each question is a request to the
+  // auth service. A grant can only open a gate, so nothing is asked about the
+  // gates that are open already.
+  const closed = gates.filter((gate) => !evaluateGate({ gate, principal: withoutGrants }));
+  return {
+    ...withoutGrants,
+    teamGrants: await resolveTeamGrants({ context, gates: closed, logger }),
   };
 }
 

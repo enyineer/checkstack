@@ -164,6 +164,33 @@ describe("command palette: who sees which command", () => {
     expect(commands.map((command) => command.id)).toEqual(["incident.mine"]);
   });
 
+  it("asks the auth service only what the rules leave open, and nothing for a caller in no team", async () => {
+    const asked = async (as: Parameters<typeof callRouter>[0]["as"] & {}) => {
+      const context = createCallContext({ principal: as });
+      let count = 0;
+      await callRouter({
+        procedure: setup().getCommands,
+        input: undefined,
+        as,
+        auth: {
+          ...context.auth,
+          hasAnyTypeGrant: (params) => {
+            count += 1;
+            return context.auth.hasAnyTypeGrant(params);
+          },
+          hasCreateCapability: (params) => {
+            count += 1;
+            return context.auth.hasCreateCapability(params);
+          },
+        },
+      });
+      return count;
+    };
+    expect(await asked(userPrincipal({ rules: ["*"] }))).toBe(0);
+    expect(await asked(userPrincipal({ rules: [] }))).toBe(0);
+    expect(await asked(roleOn(incident.type, "i1", "viewer"))).toBeGreaterThan(0);
+  });
+
   it("an entity a team may read is found, without a gate on the result", async () => {
     const results = await callRouter({
       procedure: setup().search,
