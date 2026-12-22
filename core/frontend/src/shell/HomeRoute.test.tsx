@@ -1,4 +1,7 @@
-import { testPluginMetadata } from "@checkstack/common";
+import {
+  testPluginMetadata,
+  NO_TEAM_GRANTS,
+} from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import React, { useEffect } from "react";
@@ -64,7 +67,7 @@ const guest: GatePrincipal = {
   accessRules: [],
   isInAnyTeam: false,
   managesAnyTeam: false,
-  manageableTypes: new Set<string>(),
+  teamGrants: NO_TEAM_GRANTS,
 };
 
 /** Stands in for HomeTopSlot's guest sign-in card (dashboard-frontend). */

@@ -670,7 +670,7 @@ export default createBackendPlugin({
               subtitle: "Who is on call, rotations and overrides",
               iconName: "PhoneCall",
               route: resolveRoute(oncallRoutes.routes.schedules),
-              requiredAccessRules: [oncallAccess.schedule.read],
+              gate: { procedure: oncallContract.listSchedules },
             },
             {
               id: "create-schedule",
@@ -678,8 +678,7 @@ export default createBackendPlugin({
               subtitle: "Build a rotation",
               iconName: "PhoneCall",
               route: resolveRoute(oncallRoutes.routes.scheduleCreate),
-              requiredAccessRules: [oncallAccess.schedule.manage],
-              manageCapability: { objectType: scheduleResource.type },
+              gate: { procedure: oncallContract.createSchedule },
             },
           ],
         });

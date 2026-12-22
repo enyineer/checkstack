@@ -287,7 +287,7 @@ interface TransportTimings { dnsMs?: number; connectMs?: number; tlsMs?: number;
 
 ### VersionedAggregated
 ```ts
-class VersionedAggregated<T> { constructor(options: VersionedAggregatedOptions<T>); create(data: Record<string, unknown>): VersionedRecord<Record<string, unknown>>; createForPlugin({ data, pluginId, }: { data: Record<string, unknown>; pluginId: string; }): VersionedPluginRecord<Record<string, unknown>>; mergeAggregatedStates({ a, b, }: { a: Record<string, unknown> | undefined; b: Record<string, un ...[len=1671 sha1=3ccaaf908ed5]
+class VersionedAggregated<T> { constructor(options: VersionedAggregatedOptions<T>); create(data: Record<string, unknown>): VersionedRecord<Record<string, unknown>>; createForPlugin({ data, pluginId, }: { data: Record<string, unknown>; pluginId: string; }): VersionedPluginRecord<Record<string, unknown>>; mergeAggregatedStates({ a, b, }: { a: Record<string, unknown> | undefined; b: Record<string, un ...[len=1671 sha1=4aac8cb03820]
 ```
 
 ### VersionedAggregatedOptions
@@ -362,7 +362,7 @@ const healthCheckCollectorExtensionPoint: ExtensionPoint<HealthCheckCollectorExt
 
 ### healthCheckHooks
 ```ts
-const healthCheckHooks: { readonly assignmentChanged: Hook<{ systemId: string; configurationId: string; }>; readonly checkCompleted: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; }>; readonly checkFailed: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; }>; }
+const healthCheckHooks: { readonly assignmentChanged: Hook<{ systemId: string; configurationId: string; }>; readonly checkCompleted: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; systemName?: string | undefined; configurationName?: string | undefined; }>; readonly checkFailed: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; systemName?: string | undefined; configurationName?: string | undefined; }>; }
 ```
 
 ### healthCheckStrategyExtensionPoint

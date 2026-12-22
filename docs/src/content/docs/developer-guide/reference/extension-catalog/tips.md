@@ -27,13 +27,15 @@ stepDone?: Record<string, () => boolean | undefined>;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { TourChaptersSlot } from "@checkstack/tips-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(TourChaptersSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(TourChaptersSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* TourChaptersMetadata */ },
+  metadata: { /* TourChaptersMetadata: fill in contribution: ... */ },
 });
 ```

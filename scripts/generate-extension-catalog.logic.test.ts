@@ -331,7 +331,31 @@ describe("rendering", () => {
     const point = entries.find((e) => e.kind === "extension-point");
     if (card === undefined || point === undefined) throw new Error("missing");
     const slotExample = renderUsageExample({ entry: card });
-    expect(slotExample).toContain("createSlotExtension(CardSlot, {");
+    expect(slotExample).toContain("ext.slot(CardSlot, {");
+    expect(slotExample).toContain('id: "<what-it-adds>"');
+    // The metadata line names what an extension has to set.
+    const withMetadata = (signatures: Record<string, string>) =>
+      renderUsageExample({
+        entry: {
+          ...card,
+          metadataType: {
+            text: "CardMetadata",
+            members: Object.entries(signatures).map(([name, signature]) => ({
+              name,
+              signature,
+              isMethod: false,
+            })),
+          },
+        },
+      });
+    expect(withMetadata({ title: "title: Text", order: "order?: number" })).toContain(
+      "CardMetadata: fill in title: ... */",
+    );
+    expect(withMetadata({ order: "order?: number" })).toContain("is optional (CardMetadata)");
+    // A point that hands out something to call is not placed in init.
+    const handle = renderUsageExample({ entry: { ...point, calledAfterInit: true } });
+    expect(handle).toContain("afterPluginsReady");
+    expect(handle).not.toContain("env.registerInit");
     expect(slotExample).toContain(
       'import { CardSlot } from "@checkstack/demo-common";',
     );

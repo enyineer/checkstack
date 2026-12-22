@@ -34,7 +34,7 @@ export type AccessLevel = (typeof ACCESS_LEVELS)[number];
  */
 export type InstanceAccess =
   | { readonly by: "global" }
-  | { readonly by: "id"; readonly param: string }
+  | { readonly by: "id"; readonly idParam: string }
   | { readonly by: "listFilter" }
   | { readonly by: "record"; readonly key: string }
   | {

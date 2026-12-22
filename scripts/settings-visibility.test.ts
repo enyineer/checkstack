@@ -1,3 +1,4 @@
+import { NO_TEAM_GRANTS, teamGrantTypes } from "../core/common/src/index";
 /**
  * "Settings show only what you can change": the REAL settings descriptors of
  * every `*-common` package evaluated for each kind of caller. Organization and
@@ -11,6 +12,7 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import {
   buildSettingsRegistry,
   evaluateGate,
+  gateTeamTypes,
   filterVisibleSettings,
   isContributedSettingsSection,
   isSettingsPageDescriptor,
@@ -110,7 +112,7 @@ function principal(overrides: Partial<GatePrincipal> = {}): GatePrincipal {
     accessRules: [],
     isInAnyTeam: false,
     managesAnyTeam: false,
-    manageableTypes: new Set(),
+    teamGrants: NO_TEAM_GRANTS,
     ...overrides,
   };
 }
@@ -196,20 +198,20 @@ describe("settings show only what you can change", () => {
   it("a team-scoped secret owner with no global rule sees Secrets (list only)", () => {
     const owner = principal({
       accessRules: [],
-      manageableTypes: new Set([secretsResourceTypes.secret as string]),
+      teamGrants: teamGrantTypes({ manage: [secretsResourceTypes.secret as string], create: [secretsResourceTypes.secret as string] }),
     });
     expect(visibleAdminSettings(owner)).toEqual({ secrets: ["list"] });
   });
 
   it("a team-scoped stream or source manager sees only the matching Telemetry sections", () => {
     const streams = principal({
-      manageableTypes: new Set([logstreamResourceTypes.stream as string]),
+      teamGrants: teamGrantTypes({ manage: [logstreamResourceTypes.stream as string], create: [logstreamResourceTypes.stream as string] }),
     });
     expect(visibleAdminSettings(streams)).toEqual({
       telemetry: ["log-streams"],
     });
     const sources = principal({
-      manageableTypes: new Set([telemetryResourceTypes.source as string]),
+      teamGrants: teamGrantTypes({ manage: [telemetryResourceTypes.source as string], create: [telemetryResourceTypes.source as string] }),
     });
     expect(visibleAdminSettings(sources)).toEqual({ telemetry: ["sources"] });
   });
@@ -252,10 +254,32 @@ describe("settings show only what you can change", () => {
           isAuthenticated: false,
           managesAnyTeam: true,
           isInAnyTeam: true,
-          manageableTypes: new Set([secretsResourceTypes.secret as string]),
+          teamGrants: teamGrantTypes({ manage: [secretsResourceTypes.secret as string], create: [secretsResourceTypes.secret as string] }),
         }),
       ),
     ).toEqual({});
+  });
+
+  it("a section a creator of a type reaches is also open to an Editor of one object", () => {
+    // `{ procedure: createX }` alone answers "may create", so a section that
+    // LISTS things to edit must name its update procedure too.
+    const closed: string[] = [];
+    let checked = 0;
+    for (const page of pages) {
+      for (const { id, gate } of page.sections) {
+        for (const type of gateTeamTypes({ gate })) {
+          const opens = (teamGrants: GatePrincipal["teamGrants"]) =>
+            evaluateGate({ gate, principal: principal({ isInAnyTeam: true, teamGrants }) });
+          if (!opens(teamGrantTypes({ create: [type] }))) continue;
+          checked += 1;
+          if (!opens(teamGrantTypes({ manage: [type] }))) {
+            closed.push(`${page.id}/${id}: ${type}`);
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(4);
+    expect(closed).toEqual([]);
   });
 
   it("Developer tools stays a reference page every signed-in user can open", () => {

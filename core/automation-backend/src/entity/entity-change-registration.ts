@@ -41,10 +41,10 @@ export function entityChangeRegistration<
     derive: (changed) =>
       deriveEntityTriggerEvents({ pluginId, triggers, changed }),
     toPayload: toPayload
-      ? (changed) => {
+      ? async (changed) => {
           const parsed = parseEntityChange({ entity, changed });
           return parsed.ok
-            ? { ok: true, payload: toPayload(parsed.change) }
+            ? { ok: true, payload: await toPayload(parsed.change) }
             : parsed;
         }
       : undefined,

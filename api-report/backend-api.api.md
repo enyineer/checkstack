@@ -110,11 +110,6 @@ type BackendPluginRegistry = { registerInit: <D extends Deps, S extends Record<s
 type BroadcastSignalFn = <T>(args: { signal: Signal<T>; payload: T; }) => Promise<void>;
 ```
 
-### CORRELATION_ID_HEADER
-```ts
-const CORRELATION_ID_HEADER: "x-correlation-id"
-```
-
 ### CacheBackendExtensionPoint
 ```ts
 interface CacheBackendExtensionPoint { register(plugin: CachePlugin<unknown>): void; }
@@ -297,7 +292,7 @@ const GroupModeSchema: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>
 
 ### GuardedFetchError
 ```ts
-class GuardedFetchError { cause?: unknown; constructor(message: string); message: string; name: string; readonly __@GUARDED_FETCH_ERROR_BRAND@59873: true; stack?: string | undefined; static __@hasInstance@32415(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class GuardedFetchError { cause?: unknown; constructor(message: string); message: string; name: string; readonly __@GUARDED_FETCH_ERROR_BRAND@60492: true; stack?: string | undefined; static __@hasInstance@32421(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### GuardedLookupFn
@@ -822,7 +817,7 @@ type SecretPathSegment = string | number;
 
 ### SecretReentryError
 ```ts
-class SecretReentryError { cause?: unknown; constructor(__0: { paths: SecretPathSegment[][]; }); message: string; name: string; readonly code: "BAD_REQUEST"; readonly data: { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }; readonly defined: boolean; readonly status: number; stack?: string | undefined; static __@hasInstance@32415(instance: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number; toJSON(): ORPCErrorJSON<"BAD_REQUEST", { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }> }
+class SecretReentryError { cause?: unknown; constructor(__0: { paths: SecretPathSegment[][]; }); message: string; name: string; readonly code: "BAD_REQUEST"; readonly data: { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }; readonly defined: boolean; readonly status: number; stack?: string | undefined; static __@hasInstance@32421(instance: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number; toJSON(): ORPCErrorJSON<"BAD_REQUEST", { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }> }
 ```
 
 ### SecretResolutionResult
@@ -872,7 +867,7 @@ type ShutdownHook = { name: string; run: (context: ShutdownContext) => Promise<v
 
 ### SsrfBlockedError
 ```ts
-class SsrfBlockedError { cause?: unknown; constructor(__0: { host: string; blockedIp: string; cidr: string; }); message: string; name: string; readonly __@SSRF_BLOCKED_ERROR_BRAND@58586: true; readonly blockedIp: string; readonly cidr: string; readonly host: string; stack?: string | undefined; static __@hasInstance@32415(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class SsrfBlockedError { cause?: unknown; constructor(__0: { host: string; blockedIp: string; cidr: string; }); message: string; name: string; readonly __@SSRF_BLOCKED_ERROR_BRAND@59205: true; readonly blockedIp: string; readonly cidr: string; readonly host: string; stack?: string | undefined; static __@hasInstance@32421(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### StaleAfter
@@ -907,7 +902,7 @@ interface TransportPluginRef<TClient> { readonly pluginId: string; readonly tran
 
 ### TransportStageError
 ```ts
-class TransportStageError { cause?: unknown; constructor(__0: { stage: TransportStageId; message: string; cause?: unknown; }); message: string; name: string; readonly __@TRANSPORT_STAGE_ERROR_BRAND@59804: true; readonly stage: "connect" | "dns" | "tls" | "request" | "response"; stack?: string | undefined; static __@hasInstance@32415(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class TransportStageError { cause?: unknown; constructor(__0: { stage: TransportStageId; message: string; cause?: unknown; }); message: string; name: string; readonly __@TRANSPORT_STAGE_ERROR_BRAND@60423: true; readonly stage: "connect" | "dns" | "tls" | "request" | "response"; stack?: string | undefined; static __@hasInstance@32421(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### UserDeletedContext
@@ -952,7 +947,7 @@ interface VerificationService { issue(input: VerificationIssueInput): Promise<Ve
 
 ### Versioned
 ```ts
-class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1215 sha1=84fcd919c9fa]
+class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1215 sha1=2dd8784d9705]
 ```
 
 ### VersionedOptions
@@ -1874,6 +1869,11 @@ function assertRouterGuarded({ pluginId, router, }: { pluginId: string; router: 
 function buildVerificationMessage({ requester, action, code, ttlMs, }: { requester: { name: string; email?: string; }; action: string; code: string; ttlMs: number; }): string
 ```
 
+### correlationHeaders
+```ts
+function correlationHeaders(): Record<string, string>
+```
+
 ### createAdvisoryLockService
 ```ts
 function createAdvisoryLockService(pool: AdvisoryLockPool): AdvisoryLockService
@@ -2145,7 +2145,7 @@ type SandboxPolicyProvider = () => Promise<SandboxPolicy>;
 
 ### SandboxUnavailableError
 ```ts
-class SandboxUnavailableError { cause?: unknown; constructor(downgrades: SandboxDowngrade[]); message: string; name: string; readonly __@SANDBOX_UNAVAILABLE_ERROR_BRAND@60388: true; readonly downgrades: SandboxDowngrade[]; stack?: string | undefined; static __@hasInstance@32415(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class SandboxUnavailableError { cause?: unknown; constructor(downgrades: SandboxDowngrade[]); message: string; name: string; readonly __@SANDBOX_UNAVAILABLE_ERROR_BRAND@61013: true; readonly downgrades: SandboxDowngrade[]; stack?: string | undefined; static __@hasInstance@32421(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### SandboxedProcessResult

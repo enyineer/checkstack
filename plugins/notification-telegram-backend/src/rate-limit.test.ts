@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { GrammyError } from "grammy";
-import { createTelegramStrategy, telegramRetryAfterMs, type TelegramBotLike } from "./index";
+import { createTelegramStrategy, telegramFailure, telegramRetryAfterMs, type TelegramBotLike } from "./index";
 
 const floodControl = ({ retryAfter }: { retryAfter?: number }) =>
   new GrammyError(
@@ -56,5 +56,14 @@ describe("Telegram 429 mapping", () => {
   });
   it("a generic failure carries no retryAfterMs", async () => {
     expect((await strategy(new Error("boom")).send(context)).retryAfterMs).toBeUndefined();
+  });
+});
+
+describe("telegramFailure", () => {
+  it("tells a person who blocked the bot from a refusal and an outage", () => {
+    expect(telegramFailure({ error: { error_code: 403 } })).toBe("recipient-gone");
+    expect(telegramFailure({ error: { error_code: 401 } })).toBe("permanent");
+    expect(telegramFailure({ error: { error_code: 429 } })).toBe("retryable");
+    expect(telegramFailure({ error: new Error("ECONNRESET") })).toBe("retryable");
   });
 });

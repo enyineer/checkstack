@@ -32,7 +32,7 @@ const PUSH_TOKEN_PLACEHOLDER: "<your-push-token>"
 
 ### PushApi
 ```ts
-const PushApi: ClientDefinition<{ listEndpoints: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ configId: z.ZodString; systemId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ expectStartPing: z.ZodBoolean; endpoints: z.ZodArray<z.ZodObject<{ environmentId: z.ZodNullable<z.ZodString>; environmentName: z.ZodNullable<z.ZodString>; hasToken: z.ZodBoolean; tokenCreatedAt: z.ZodNullable<z.ZodStri ...[len=2541 sha1=c6271076a129]
+const PushApi: ClientDefinition<{ listEndpoints: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ configId: z.ZodString; systemId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ expectStartPing: z.ZodBoolean; endpoints: z.ZodArray<z.ZodObject<{ environmentId: z.ZodNullable<z.ZodString>; environmentName: z.ZodNullable<z.ZodString>; hasToken: z.ZodBoolean; tokenCreatedAt: z.ZodNullable<z.ZodStri ...[len=2549 sha1=a2a5d9741cb8]
 ```
 
 ### PushContract
@@ -132,6 +132,6 @@ const pluginMetadata: { pluginId: string; title: string; }
 
 ### pushContract
 ```ts
-const pushContract: { listEndpoints: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ configId: z.ZodString; systemId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ expectStartPing: z.ZodBoolean; endpoints: z.ZodArray<z.ZodObject<{ environmentId: z.ZodNullable<z.ZodString>; environmentName: z.ZodNullable<z.ZodString>; hasToken: z.ZodBoolean; tokenCreatedAt: z.ZodNullable<z.ZodString>; lastPin ...[len=2528 sha1=695601c1f93c]
+const pushContract: { listEndpoints: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ configId: z.ZodString; systemId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ expectStartPing: z.ZodBoolean; endpoints: z.ZodArray<z.ZodObject<{ environmentId: z.ZodNullable<z.ZodString>; environmentName: z.ZodNullable<z.ZodString>; hasToken: z.ZodBoolean; tokenCreatedAt: z.ZodNullable<z.ZodString>; lastPin ...[len=2536 sha1=436a064da759]
 ```
 

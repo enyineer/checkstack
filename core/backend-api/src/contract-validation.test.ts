@@ -47,7 +47,7 @@ describe("validatePluginContract: instanceAccess", () => {
     const errors = run(
       fakeContract({
         getOne: {
-          instanceAccess: { by: "id", param: "id" },
+          instanceAccess: { by: "id", idParam: "id" },
           inputSchema: z.object({ id: z.string() }),
         },
         list: { instanceAccess: { by: "listFilter" }, access: oneRule },
@@ -79,7 +79,7 @@ describe("validatePluginContract: instanceAccess", () => {
     const errors = run(
       fakeContract({
         getOne: {
-          instanceAccess: { by: "id", param: "widgetId" },
+          instanceAccess: { by: "id", idParam: "widgetId" },
           inputSchema: z.object({ id: z.string() }),
         },
       }),
@@ -164,11 +164,11 @@ describe("validatePluginContract: instanceAccess", () => {
       run(
         fakeContract({
           nested: {
-            instanceAccess: { by: "id", param: "ref.widgetId" },
+            instanceAccess: { by: "id", idParam: "ref.widgetId" },
             inputSchema: z.object({ ref: z.object({ widgetId: z.string() }) }),
           },
           union: {
-            instanceAccess: { by: "id", param: "anything" },
+            instanceAccess: { by: "id", idParam: "anything" },
             inputSchema: z.union([z.object({ a: z.string() }), z.object({ b: z.string() })]),
           },
         }),
@@ -199,7 +199,7 @@ describe("validatePluginContract: instanceAccess", () => {
     const errors = run(
       fakeContract({
         a: {
-          instanceAccess: { by: "id", param: "nope" },
+          instanceAccess: { by: "id", idParam: "nope" },
           inputSchema: z.object({ id: z.string() }),
         },
         b: { instanceAccess: { by: "listFilter" }, access: [] },
@@ -286,7 +286,7 @@ describe("validatePluginContract: team-scoped resources", () => {
       contract: fakeContract({
         update: {
           access: [rule],
-          instanceAccess: { by: "id", param: "id" },
+          instanceAccess: { by: "id", idParam: "id" },
           inputSchema: z.object({ id: z.string().max(36) }),
         },
       }),

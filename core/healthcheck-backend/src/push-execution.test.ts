@@ -96,7 +96,7 @@ describe("HealthCheckService satellite assignment of a push check", () => {
         satelliteIds: ["sat-1"],
         includeLocal: false,
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ enabled: true });
   });
 });
 

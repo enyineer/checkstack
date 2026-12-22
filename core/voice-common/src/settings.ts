@@ -54,7 +54,13 @@ export const voiceSettingsPage = defineSettingsPage({
         "keys",
         "language",
       ],
-      gate: { procedure: voiceContract.createCallFlow },
+      // Lists the flows: open to whoever may create or change one.
+      gate: {
+        any: [
+          { procedure: voiceContract.createCallFlow },
+          { procedure: voiceContract.updateCallFlow },
+        ],
+      },
       aiTools: [
         "voice.listCallFlows",
         "voice.getCallFlow",

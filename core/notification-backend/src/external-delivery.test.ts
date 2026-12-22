@@ -20,6 +20,7 @@ import {
   createMemoryThreadStore,
 } from "./test-doubles";
 import type { StrategyService } from "./strategy-service";
+import { DeliveryRetryPayloadSchema, type EnqueueDeliveryRetry } from "./delivery-retry";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const QID = "notification-fake.fake";
@@ -38,6 +39,7 @@ interface Harness {
   delivery: ReturnType<typeof createExternalDelivery>;
   prepared: Map<string, PreparedStrategyConfig>;
   setNow: (d: Date) => void;
+  retries: Parameters<EnqueueDeliveryRetry>[0][];
 }
 
 function harness({
@@ -50,7 +52,9 @@ function harness({
   contactResolution = { type: "auth-email" },
   userPreference,
   identityContacts,
+  channelEnabled = () => true,
 }: {
+  channelEnabled?: () => boolean;
   sendResult?: (callIndex: number) => NotificationDeliveryResult;
   withSendDigest?: boolean;
   interactive?: boolean;
@@ -59,6 +63,7 @@ function harness({
   identityContacts?: IdentityContactResolver;
 } = {}): Harness {
   let now = NOON;
+  const retries: Harness["retries"] = [];
   const sends: Harness["sends"] = [];
   const digestSends: Harness["digestSends"] = [];
   const strategy = {
@@ -89,7 +94,7 @@ function harness({
   } as unknown as NotificationStrategyRegistry;
   const strategyService = {
     getUserPreference: async () => userPreference,
-    getStrategyMeta: async () => ({ enabled: true }),
+    getStrategyMeta: async () => ({ enabled: channelEnabled() }),
     getStrategyConfig: async () => ({ any: "config" }),
     getLayoutConfig: async () => ({}),
   } as unknown as StrategyService;
@@ -136,6 +141,9 @@ function harness({
     getDispatchHookSink: () => undefined,
     getBaseUrl: () => "https://cs.example.com",
     ...(identityContacts ? { identityContacts } : {}),
+    enqueueRetry: async (job) => {
+      retries.push(job);
+    },
     now: () => now,
   });
   const prepared = new Map<string, PreparedStrategyConfig>([
@@ -150,6 +158,7 @@ function harness({
     interactions,
     delivery,
     prepared,
+    retries,
     setNow: (d) => {
       now = d;
     },
@@ -564,7 +573,7 @@ describe("digest delivery", () => {
       strategyQualifiedId: QID,
       items,
     });
-    expect(outcome).toEqual({ outcome: "failed", error: "429" });
+    expect(outcome).toMatchObject({ outcome: "failed", error: "429" });
   });
 });
 
@@ -657,5 +666,84 @@ describe("acknowledge buttons", () => {
     const h = harness();
     await sendOne({ h, acknowledge: ack, thread: { key: THREAD, event: "resolve" } });
     expect(h.sends[0]?.notification.interactive).toBeUndefined();
+  });
+});
+
+describe("retrying a failed send", () => {
+  /** Run every queued retry, as the queue worker would. */
+  async function runRetries(h: Harness): Promise<number[]> {
+    const delays: number[] = [];
+    for (let job = h.retries.shift(); job; job = h.retries.shift()) {
+      delays.push(job.delaySeconds);
+      const data = DeliveryRetryPayloadSchema.parse(JSON.parse(JSON.stringify(job.data)));
+      if (data.kind === "user") await h.delivery.retryDelivery({ data });
+    }
+    return delays;
+  }
+
+  it("sends a retryable failure again until it arrives, then stops", async () => {
+    const h = harness({
+      sendResult: (n) =>
+        n < 3 ? { success: false, failure: "retryable", error: "503" } : { success: true },
+    });
+    await sendOne({ h, thread: { key: THREAD, event: "start" } });
+    expect(await runRetries(h)).toEqual([15, 60]);
+    expect(h.sends).toHaveLength(3);
+    expect(h.sends[2]?.notification.title).toBe("Incident");
+    expect(h.sends[2]?.contact).toBe("u1@example.com");
+  });
+
+  it("gives up after the last delay, also for a failure that names no kind", async () => {
+    const h = harness({ sendResult: () => ({ success: false, error: "?" }) });
+    await sendOne({ h });
+    expect(await runRetries(h)).toEqual([15, 60, 300]);
+    expect(h.sends).toHaveLength(4);
+  });
+
+  it("waits as long as the channel asks", async () => {
+    const h = harness({
+      sendResult: (n) =>
+        n === 1
+          ? { success: false, failure: "retryable", retryAfterMs: 90_500, error: "429" }
+          : { success: true },
+    });
+    await sendOne({ h });
+    expect(await runRetries(h)).toEqual([91]);
+  });
+
+  it("never repeats a permanent failure or a recipient who is gone", async () => {
+    for (const failure of ["permanent", "recipient-gone"] as const) {
+      const h = harness({ sendResult: () => ({ success: false, failure, error: "no" }) });
+      await sendOne({ h });
+      expect(h.retries).toEqual([]);
+    }
+  });
+
+  it("drops a retry a newer message of the thread has overtaken", async () => {
+    const h = harness({ sendResult: () => ({ success: false, error: "503" }) });
+    await sendOne({ h, thread: { key: THREAD, event: "start" } });
+    h.threads.newer.add(`${THREAD}|u1`);
+    await runRetries(h);
+    expect(h.sends).toHaveLength(1);
+  });
+
+  it("drops a retry when the channel was turned off meanwhile", async () => {
+    let enabled = true;
+    const h = harness({
+      sendResult: () => ({ success: false, error: "503" }),
+      channelEnabled: () => enabled,
+    });
+    await sendOne({ h });
+    enabled = false;
+    await runRetries(h);
+    expect(h.sends).toHaveLength(1);
+  });
+
+  it("queues neither the address nor any channel config", async () => {
+    const h = harness({ sendResult: () => ({ success: false, error: "503" }) });
+    await sendOne({ h });
+    const queued = JSON.stringify(h.retries[0]);
+    expect(queued).not.toContain("u1@example.com");
+    expect(queued).not.toContain("strategyConfig");
   });
 });

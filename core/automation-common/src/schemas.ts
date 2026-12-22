@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { ActorSchema, ResourceIdSchema } from "@checkstack/common";
+import {
+  ActorSchema,
+  ResourceIdSchema,
+  wholeValue,
+} from "@checkstack/common";
 import { collectExpressionDelimiterIssues } from "./expression-validation";
 import {
   ConditionMatchSchema,
@@ -1113,6 +1117,13 @@ export const AutomationSchema = z.object({
 
 export type Automation = z.infer<typeof AutomationSchema>;
 
+/** What a create or update answers: the automation, and what to look at. */
+export const SavedAutomationSchema = AutomationSchema.extend({
+  /** Problems this write introduced that did not block it, for example a payload field no trigger declares. */
+  warnings: z.array(z.lazy(() => DefinitionIssueSchema)).optional(),
+});
+export type SavedAutomation = z.infer<typeof SavedAutomationSchema>;
+
 // ─── Run state ────────────────────────────────────────────────────────────
 
 export const RunStatusSchema = z.enum([
@@ -1302,7 +1313,7 @@ export const UpdateAutomationInputSchema = z.object({
     "New group name; null moves the automation to Ungrouped.",
   ),
   status: AutomationStatusSchema.optional().describe("Enable or disable it."),
-  definition: AutomationDefinitionSchema.optional().describe(
+  definition: wholeValue(AutomationDefinitionSchema).optional().describe(
     "Replacement definition (the complete definition, not a patch).",
   ),
   /**
@@ -1323,6 +1334,12 @@ export const ValidateDefinitionInputSchema = z.object({
   definition: z
     .unknown()
     .describe("The drafted automation definition to validate."),
+  baseline: z
+    .unknown()
+    .optional()
+    .describe(
+      "The saved definition this draft replaces. Problems it already has are reported as warnings, not errors.",
+    ),
 });
 
 const DefinitionIssueSchema = z.object({

@@ -46,19 +46,22 @@ const AtSchema = z
   .optional()
   .describe("Point in time to resolve at. Defaults to now.");
 
+/** An omitted field keeps what the target has now; `null` clears it. */
 const SetAttachmentFields = {
   scheduleId: ResourceIdSchema.describe(
     "Schedule that answers who is on call.",
   ),
   policyId: ResourceIdSchema.nullable()
-    .default(null)
-    .describe("Escalation policy to use, or null for the schedule alone."),
+    .optional()
+    .describe(
+      "Escalation policy to use, or null for the schedule alone. Omitted: the current one stays.",
+    ),
   externalServiceSecret: z
     .string()
     .min(1)
     .max(200)
     .nullable()
-    .default(null)
+    .optional()
     .describe(
       "Alert hand-off: the NAME of a secret (Settings > Secrets) holding the external provider's service key. Only for a schedule whose provider can raise alerts, and only a secret the caller may use (see listUsableServiceSecrets). When set, pages for the system are also raised in the external provider and closed with the page. Never the key itself.",
     ),
@@ -68,7 +71,7 @@ const SetAttachmentFields = {
     .min(1)
     .max(100)
     .nullable()
-    .default(null)
+    .optional()
     .describe(
       "Alert hand-off: the provider-specific priority the alert is raised with (for example P1). Only meaningful together with externalServiceSecret.",
     ),
@@ -78,7 +81,7 @@ const SetAttachmentFields = {
     .min(1)
     .max(200)
     .nullable()
-    .default(null)
+    .optional()
     .describe(
       "Alert hand-off: the provider-specific escalation policy or team the alert is routed to. Only meaningful together with externalServiceSecret.",
     ),
@@ -111,7 +114,7 @@ export const oncallContract = {
   getSchedule: proc({
     userType: "authenticated",
     access: [oncallAccess.schedule.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     docs: {
       summary: "Get one schedule with its layers and upcoming overrides.",
     },
@@ -151,7 +154,7 @@ export const oncallContract = {
   updateSchedule: proc({
     userType: "authenticated",
     access: [oncallAccess.schedule.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     docs: { summary: "Change a schedule and optionally replace its layers." },
     ai: {
       title: "Update schedule",
@@ -167,7 +170,7 @@ export const oncallContract = {
   deleteSchedule: proc({
     userType: "authenticated",
     access: [oncallAccess.schedule.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: oncallResourceTypes.schedule, idParam: "id" },
     docs: {
       summary: "Delete a schedule with its layers, overrides and attachments.",
@@ -189,7 +192,7 @@ export const oncallContract = {
   addOverride: proc({
     userType: "authenticated",
     access: [oncallAccess.schedule.manage],
-    instanceAccess: { by: "id", param: "scheduleId" },
+    instanceAccess: { by: "id", idParam: "scheduleId" },
     docs: {
       summary: "Put one person on call for a period, over the rotation.",
     },
@@ -206,7 +209,7 @@ export const oncallContract = {
   removeOverride: proc({
     userType: "authenticated",
     access: [oncallAccess.schedule.manage],
-    instanceAccess: { by: "id", param: "scheduleId" },
+    instanceAccess: { by: "id", idParam: "scheduleId" },
     docs: { summary: "Remove an override." },
     ai: {
       title: "Remove override",
@@ -224,7 +227,7 @@ export const oncallContract = {
   listShifts: proc({
     userType: "authenticated",
     access: [oncallAccess.schedule.read],
-    instanceAccess: { by: "id", param: "scheduleId" },
+    instanceAccess: { by: "id", idParam: "scheduleId" },
     docs: {
       summary: "Who is on call in a period, as final shifts and per layer.",
     },
@@ -388,7 +391,7 @@ export const oncallContract = {
   listAttachmentsForSchedule: proc({
     userType: "authenticated",
     access: [oncallAccess.schedule.read],
-    instanceAccess: { by: "id", param: "scheduleId" },
+    instanceAccess: { by: "id", idParam: "scheduleId" },
     docs: { summary: "Where a schedule is attached." },
     ai: {
       title: "List attachments for schedule",
@@ -413,13 +416,13 @@ export const oncallContract = {
     },
     docs: {
       summary:
-        "Attach a schedule (and policy) to a system, replacing its attachment.",
+        "Attach a schedule (and policy) to a system, or change its attachment.",
     },
     ai: {
       title: "Set system attachment",
       effect: "mutate",
       description:
-        "Attach an on-call schedule, and optionally an escalation policy, to one system. Replaces what was attached. Needs manage rights on the system.",
+        "Attach an on-call schedule, and optionally an escalation policy, to one system. It takes the place of the schedule attached before; policy and hand-off fields you omit keep their value, null clears them. Needs manage rights on the system.",
     },
   })
     .input(z.object({ systemId: ResourceIdSchema, ...SetAttachmentFields }))
@@ -457,7 +460,7 @@ export const oncallContract = {
     },
     docs: {
       summary:
-        "Attach a schedule (and policy) to a system group, replacing its attachment.",
+        "Attach a schedule (and policy) to a system group, or change its attachment.",
     },
     ai: {
       title: "Set group attachment",
@@ -493,10 +496,10 @@ export const oncallContract = {
     userType: "authenticated",
     access: [oncallAccess.schedule.manage],
     // A team is not a catalog resource; the schedule's own manage grant decides.
-    instanceAccess: { by: "id", param: "scheduleId" },
+    instanceAccess: { by: "id", idParam: "scheduleId" },
     docs: {
       summary:
-        "Attach a schedule (and policy) to a team, replacing its attachment.",
+        "Attach a schedule (and policy) to a team, or change its attachment.",
     },
     ai: {
       title: "Set team attachment",
@@ -511,7 +514,7 @@ export const oncallContract = {
   removeTeamAttachment: proc({
     userType: "authenticated",
     access: [oncallAccess.schedule.manage],
-    instanceAccess: { by: "id", param: "scheduleId" },
+    instanceAccess: { by: "id", idParam: "scheduleId" },
     docs: { summary: "Remove a team's attachment of this schedule." },
     ai: {
       title: "Remove team attachment",
@@ -546,7 +549,7 @@ export const oncallContract = {
   getPolicy: proc({
     userType: "authenticated",
     access: [oncallAccess.policy.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     docs: {
       summary: "Get one escalation policy with the names of its people.",
     },
@@ -582,7 +585,7 @@ export const oncallContract = {
   updatePolicy: proc({
     userType: "authenticated",
     access: [oncallAccess.policy.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     docs: {
       summary: "Change an escalation policy and optionally replace its levels.",
     },
@@ -619,7 +622,7 @@ export const oncallContract = {
   deletePolicy: proc({
     userType: "authenticated",
     access: [oncallAccess.policy.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: oncallResourceTypes.policy, idParam: "id" },
     docs: {
       summary: "Delete an escalation policy.",

@@ -9,7 +9,6 @@ import { createAutomationSecretReferenceContributor } from "./secret-usage-contr
 import { OUTWARD_STALE_AFTER_SECONDS, createBackendPlugin, coreHooks, coreServices, runOnce, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
-  automationAccess,
   automationResource,
   automationResourceTypes,
   automationCapabilities,
@@ -631,7 +630,12 @@ export default createBackendPlugin({
         // write through it, so validation and side effects cannot diverge.
         const automationWrites = createAutomationWrites({
           automationStore,
-          actionRegistry,
+          registries: {
+            triggerRegistry,
+            actionRegistry,
+            artifactTypes: artifactTypeRegistry,
+            outcomes: { outcomes: outcomeRegistry, targets: targetProviderRegistry },
+          },
           authClient: clients.auth,
           emitHook: async (args) => {
             await emitHookHolder.current?.(args);
@@ -896,7 +900,7 @@ export default createBackendPlugin({
               iconName: "Workflow",
               shortcuts: ["meta+shift+a", "ctrl+shift+a"],
               route: resolveRoute(automationRoutes.routes.list),
-              requiredAccessRules: [automationAccess.read],
+              gate: { procedure: automationContract.listAutomations },
             },
             {
               id: "create",
@@ -904,7 +908,7 @@ export default createBackendPlugin({
               subtitle: "Build a new automation from triggers and actions",
               iconName: "Plus",
               route: resolveRoute(automationRoutes.routes.create),
-              requiredAccessRules: [automationAccess.manage],
+              gate: { procedure: automationContract.createAutomation },
             },
             {
               id: "runs",
@@ -912,7 +916,7 @@ export default createBackendPlugin({
               subtitle: "Every automation run, newest first, filterable by outcome",
               iconName: "ListChecks",
               route: resolveRoute(automationRoutes.routes.allRuns),
-              requiredAccessRules: [automationAccess.read],
+              gate: { procedure: automationContract.listRuns },
             },
             {
               id: "playground",
@@ -920,7 +924,7 @@ export default createBackendPlugin({
               subtitle: "Test automation templates against a sample payload",
               iconName: "Beaker",
               route: resolveRoute(automationRoutes.routes.playground),
-              requiredAccessRules: [automationAccess.read],
+              gate: { procedure: automationContract.listAutomations },
             },
           ],
         });

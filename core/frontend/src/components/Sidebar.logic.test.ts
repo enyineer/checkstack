@@ -9,6 +9,8 @@ import {
   type GatePrincipal,
   type IaPlacement,
   type SettingsPageDescriptor,
+  NO_TEAM_GRANTS,
+  teamGrantTypes,
 } from "@checkstack/common";
 import { buildIaTree } from "@checkstack/frontend-api";
 import {
@@ -53,7 +55,7 @@ function principal(overrides: Partial<GatePrincipal> = {}): GatePrincipal {
     accessRules: [],
     isInAnyTeam: false,
     managesAnyTeam: false,
-    manageableTypes: new Set<string>(),
+    teamGrants: NO_TEAM_GRANTS,
     ...overrides,
   };
 }
@@ -178,7 +180,7 @@ describe("selectNavGroups", () => {
           groupOrder: GROUP_ORDER,
         }),
       );
-    expect(show({ manageableTypes: new Set([thing.type]) })).toEqual(["/mgmt"]);
+    expect(show({ teamGrants: teamGrantTypes({ manage: [thing.type], create: [thing.type] }) })).toEqual(["/mgmt"]);
     expect(show({ accessRules: ["p.thing.manage"] })).toEqual(["/mgmt"]);
     expect(show({})).toBeUndefined();
   });
@@ -483,7 +485,7 @@ describe("showSettingsEntry", () => {
     isAuthenticated: false,
     isInAnyTeam: false,
     managesAnyTeam: false,
-    manageableTypes: new Set<string>(),
+    teamGrants: NO_TEAM_GRANTS,
   };
 
   test("hides Settings for a guest who can open no settings page", () => {

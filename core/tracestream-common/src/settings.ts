@@ -15,7 +15,13 @@ export const tracestreamSettingsSection = defineSettingsSection({
     label: "Trace streams",
     description: "Trace streams you can change, with their ingest tokens and sources.",
     keywords: ["traces", "ingest", "stream", "token"],
-    gate: { procedure: tracestreamContract.createStream },
+    // The section lists the streams: open to whoever may create or change one.
+    gate: {
+      any: [
+        { procedure: tracestreamContract.createStream },
+        { procedure: tracestreamContract.updateStream },
+      ],
+    },
     route: {
       key: "home",
       legacy: ["/tracestream", "/signals/traces/streams"],

@@ -355,7 +355,8 @@ const incidentCreatedTrigger = defineEntityTrigger({
     incidentId: z.string(),
     severity: z.string().optional(),
   }),
-  toPayload: incidentChangeToPayload, // its return type must fit payloadSchema
+  // Its return type must fit payloadSchema. May be async, for example to add a name.
+  toPayload: incidentChangeToPayload,
   // Pure and synchronous. `prev === null` is a create, `next === null` a tombstone.
   when: (changed) => changed.prev === null && changed.next !== null,
 });

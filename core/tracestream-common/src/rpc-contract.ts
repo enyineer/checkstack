@@ -93,7 +93,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(z.object({ id: TraceStreamIdSchema, body: UpdateTraceStreamSchema }))
@@ -108,7 +108,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: tracestreamResourceTypes.stream, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -158,7 +158,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: TraceStreamIdSchema }))
     .output(TraceStreamSchema),
@@ -204,7 +204,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(SearchTracesSchema)
     .output(SearchTracesResultSchema),
@@ -222,7 +222,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(GetTraceSchema)
     .output(GetTraceResultSchema),
@@ -239,7 +239,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(GetOpBucketsSchema)
     .output(GetOpBucketsResultSchema),
@@ -260,7 +260,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(ListSystemLinksSchema)
     .output(ListSystemLinksResultSchema),
@@ -282,7 +282,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.manage],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
     accessNote: {
       summary:
         "beyond MANAGE on the stream, every system you ADD to the links must be " +
@@ -345,7 +345,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(ListServicesSchema)
     .output(ListServicesResultSchema),
@@ -419,7 +419,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(ListOperationsSchema)
     .output(ListOperationsResultSchema),
@@ -434,7 +434,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(GetStreamOverviewSchema)
     .output(StreamOverviewSchema),
@@ -449,7 +449,7 @@ export const tracestreamContract = {
     },
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(ListImportantEventsSchema)
     .output(ListImportantEventsResultSchema),

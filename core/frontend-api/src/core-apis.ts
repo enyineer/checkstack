@@ -114,7 +114,7 @@ export interface AccessApi {
    * ```tsx
    * const { canAccess } = accessApi.useResourceAccess({
    *   accessRule: catalogAccess.system.manage,
-   *   objectType: "catalog.system",
+   *   objectType: catalogResourceTypes.system,
    *   resourceIds: systems.map((s) => s.id),
    * });
    * // ...

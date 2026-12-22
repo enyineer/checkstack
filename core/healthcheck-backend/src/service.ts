@@ -35,6 +35,7 @@ import {
   readAssignmentDefaults,
   removeSatelliteFromDefaults,
   resolveAssignmentWrite,
+  mergeRetentionUpdate,
   resolveRetentionWrite,
   type PropagationRewrite,
   type StoredAssignment,
@@ -235,6 +236,24 @@ export interface AssignmentDefaultsPropagation {
  * object, so a successfully validated value is always object-shaped at
  * runtime; this guard keeps the type-level handling cast-free.
  */
+/** Raw data is rolled up into hourly, hourly into daily: each outlives the last. */
+function assertRetentionOrder({
+  retentionConfig: { rawRetentionDays, hourlyRetentionDays, dailyRetentionDays },
+}: {
+  retentionConfig: RetentionConfig;
+}): void {
+  if (rawRetentionDays >= hourlyRetentionDays) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `Raw retention (${rawRetentionDays} days) must be less than hourly retention (${hourlyRetentionDays} days)`,
+    });
+  }
+  if (hourlyRetentionDays >= dailyRetentionDays) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `Hourly retention (${hourlyRetentionDays} days) must be less than daily retention (${dailyRetentionDays} days)`,
+    });
+  }
+}
+
 function isConfigRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -1032,14 +1051,15 @@ export class HealthCheckService {
      */
     satelliteEnvironmentIds?: Record<string, string[] | null>;
     /**
-     * Per-assignment environment selector. `null` (or `undefined`) = all
-     * current environments; `[]` = opt out (env-less); non-empty = those
-     * ids. `null` and `[]` are stored distinctly so the run-time resolver
-     * can tell "all" from "opt out". `undefined` is normalized to `null`.
+     * Per-assignment environment selector. `null` = all current environments;
+     * `[]` = opt out (env-less); non-empty = those ids. `null` and `[]` are
+     * stored distinctly so the run-time resolver can tell "all" from "opt
+     * out". `undefined` keeps the stored value (`null` on insert).
      */
     environmentIds?: string[] | null;
     includeLocal?: boolean;
-    notificationPolicy?: NotificationPolicy;
+    /** An omitted field keeps its value. */
+    notificationPolicy?: Partial<NotificationPolicy>;
     /**
      * Recovery time in seconds. `null` = Automatic; `undefined` = keep the
      * stored value on update (Automatic on insert).
@@ -1055,16 +1075,15 @@ export class HealthCheckService {
     inherit?: InheritableAssignmentField[];
   },
     options?: WriteTransactionOptions,
-  ) {
+  ): Promise<{ enabled: boolean }> {
     const {
       systemId,
       configurationId,
-      enabled = true,
       satelliteEnvironmentIds,
       inherit,
     } = props;
 
-    await this.db.transaction(async (tx) => {
+    const enabled = await this.db.transaction(async (tx) => {
       // Lock the configuration row: a concurrent defaults change rewrites the
       // inheriting assignments under the same row lock, so this write either
       // sees the new defaults or is rewritten by that change.
@@ -1101,7 +1120,7 @@ export class HealthCheckService {
       const columns = {
         ...assignmentValueColumns(values),
         inheritedFields,
-        enabled,
+        enabled: props.enabled ?? existingRow?.enabled ?? true,
       };
 
       await tx
@@ -1124,8 +1143,10 @@ export class HealthCheckService {
           },
         });
       await options?.inTransaction?.({ tx });
+      return columns.enabled;
     });
     await notifyLinksChanged();
+    return { enabled };
   }
 
   /**
@@ -1412,27 +1433,8 @@ export class HealthCheckService {
   async updateRetentionConfig(
     systemId: string,
     configurationId: string,
-    retentionConfig: RetentionConfig | null,
+    update: Partial<RetentionConfig> | null,
   ): Promise<void> {
-    // Validate retention hierarchy: raw < hourly < daily
-    if (retentionConfig) {
-      if (
-        retentionConfig.rawRetentionDays >= retentionConfig.hourlyRetentionDays
-      ) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: "Raw retention must be less than hourly retention",
-        });
-      }
-      if (
-        retentionConfig.hourlyRetentionDays >=
-        retentionConfig.dailyRetentionDays
-      ) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: "Hourly retention must be less than daily retention",
-        });
-      }
-    }
-
     // A value is a per-system override; null returns the assignment to the
     // check's default retention (it inherits again).
     await this.db.transaction(async (tx) => {
@@ -1451,8 +1453,18 @@ export class HealthCheckService {
           ),
         );
       if (!row) return;
+      const existing = await readStoredAssignment(row);
+      // The hierarchy is checked on the MERGED value: an update may name one of
+      // the three periods only.
+      const retentionConfig = update
+        ? mergeRetentionUpdate({
+            current: existing.values.retentionConfig,
+            update,
+          })
+        : null;
+      if (retentionConfig) assertRetentionOrder({ retentionConfig });
       const next = resolveRetentionWrite({
-        existing: await readStoredAssignment(row),
+        existing,
         retentionConfig,
         defaults: readAssignmentDefaults(configuration?.assignmentDefaults),
       });

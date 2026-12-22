@@ -32,7 +32,7 @@ export interface SandboxPolicyService {
   /** Resolve the durable global policy (safe default when nothing stored). */
   read(): Promise<SandboxPolicy>;
   /**
-   * Persist a PARTIAL policy override (merged over the safe default so
+   * Persist a PARTIAL policy change (merged over the policy in force so
    * unspecified layers are preserved) and return the fully-resolved policy.
    */
   write(policy: SandboxPolicyInput): Promise<SandboxPolicy>;

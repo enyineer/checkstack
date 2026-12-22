@@ -4,6 +4,7 @@ import {
   defineForm,
   field,
   registryConfig,
+  partialUpdate,
 } from "@checkstack/common";
 import { HttpUrlSchema } from "./widget-types";
 import { statusWidgetConfigRegistry } from "./widget-editor-parts";
@@ -39,6 +40,34 @@ export const StatusPageThemeSchema = z.object({
   mode: z.enum(["light", "dark", "auto"]).default("auto"),
 });
 export type StatusPageTheme = z.infer<typeof StatusPageThemeSchema>;
+
+/** A theme change: an omitted field keeps its value, `null` clears it. */
+export const UpdateStatusPageThemeSchema = z.object({
+  brandColorHsl: StatusPageThemeSchema.shape.brandColorHsl
+    .unwrap()
+    .nullable()
+    .optional(),
+  logoUrl: StatusPageThemeSchema.shape.logoUrl.unwrap().nullable().optional(),
+  mode: partialUpdate(StatusPageThemeSchema).shape.mode,
+});
+export type UpdateStatusPageTheme = z.infer<typeof UpdateStatusPageThemeSchema>;
+
+/** The theme after an update. */
+export function applyThemeUpdate({
+  current,
+  update,
+}: {
+  current: StatusPageTheme;
+  update: UpdateStatusPageTheme;
+}): StatusPageTheme {
+  const { brandColorHsl = current.brandColorHsl, logoUrl = current.logoUrl } =
+    update;
+  return {
+    mode: update.mode ?? current.mode,
+    ...(brandColorHsl ? { brandColorHsl } : {}),
+    ...(logoUrl ? { logoUrl } : {}),
+  };
+}
 
 /**
  * One block in a STORED page layout (what a page returns). `config` stays

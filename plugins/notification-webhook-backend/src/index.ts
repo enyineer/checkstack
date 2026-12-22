@@ -172,6 +172,7 @@ function createWebhookStrategy({
       if (!url) {
         return {
           success: false,
+          failure: "permanent",
           error: "No webhook URL configured.",
         };
       }
@@ -214,7 +215,7 @@ function createWebhookStrategy({
       });
 
       if (!result.ok) {
-        return { success: false, error: result.error, retryAfterMs: result.retryAfterMs };
+        return { success: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
       }
       return { success: true };
     },

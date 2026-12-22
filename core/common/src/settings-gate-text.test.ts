@@ -71,7 +71,7 @@ describe("describeWhoCanChange", () => {
         gate: {
           procedure: procedure({
             access: [secretAccess.manage],
-            instanceAccess: { by: "id", param: "id" },
+            instanceAccess: { by: "id", idParam: "id" },
           }),
         },
       }),

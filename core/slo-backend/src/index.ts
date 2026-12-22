@@ -15,7 +15,6 @@ import { catalogSystemResource } from "@checkstack/catalog-common";
 import {
   sloResource,
   sloCapabilities,
-  sloAccess,
   pluginMetadata,
   sloContract,
   SloApi,
@@ -459,7 +458,7 @@ export default createBackendPlugin({
               subtitle: "Define a new Service Level Objective",
               iconName: "Target",
               route: resolveRoute(sloRoutes.routes.create),
-              requiredAccessRules: [sloAccess.slo.manage],
+              gate: { procedure: sloContract.createObjective },
             },
             {
               id: "manage-slos",
@@ -468,7 +467,7 @@ export default createBackendPlugin({
               iconName: "Target",
               shortcuts: ["meta+shift+l", "ctrl+shift+l"],
               route: resolveRoute(sloRoutes.routes.overview),
-              requiredAccessRules: [sloAccess.slo.read],
+              gate: { procedure: sloContract.getObjective },
             },
           ],
         });

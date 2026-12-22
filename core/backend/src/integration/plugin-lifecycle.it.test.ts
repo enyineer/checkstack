@@ -440,6 +440,49 @@ describe.skipIf(!isIntegrationEnabled())("plugin lifecycle (real backend)", () =
     }, 300_000);
   });
 
+  it("asks which data to use when the old and the new id both hold some", async () => {
+    const news = { pluginId: "acme-news", withNoteColumn: true };
+    // The plugin lives under the new id for a while without naming the old one.
+    expect((await first.uninstall({ deleteData: false })).status).toBe(200);
+    expect((await first.install({ ...news, version: "3.0.0" })).status).toBe(200);
+    await first.call("acme-news/addItem", { id: "newer" });
+    const result = await first.install({
+      ...news,
+      version: "3.1.0",
+      previousPluginIds: ["acme-feeds"],
+    });
+    expect(result.status, result.message).toBe(200);
+    const ids = async () =>
+      (await first.items("acme-news")).data.items.map((item) => item.id).toSorted();
+    expect(await ids()).toEqual(["newer"]);
+
+    const conflicts = async () => {
+      const list = await first.call<{ conflicts: unknown[] }>("pluginmanager/listDataConflicts");
+      expect(list.status, list.message).toBe(200);
+      return list.data.conflicts;
+    };
+    expect(await conflicts()).toEqual([
+      expect.objectContaining({ pluginId: "acme-news", previousPluginId: "acme-feeds" }),
+    ]);
+    const clash = await first.install({ version: "1.0.0", packageName: "@other/feeds" });
+    expect(clash.code).toBe("CSP106");
+    const chosen = await first.call("pluginmanager/resolveDataConflict", {
+      pluginId: "acme-news",
+      previousPluginId: "acme-feeds",
+      choice: "previous",
+    });
+    expect(chosen.data).toEqual({ resolved: true });
+    expect(await ids()).toContain("kept");
+    expect(await conflicts()).toEqual([]);
+
+    const back = await first.install({
+      version: "3.2.0",
+      previousPluginIds: ["acme-news"],
+      withNoteColumn: true,
+    });
+    expect(back.status, back.message).toBe(200);
+  }, 300_000);
+
   describe("two instances on Redis", () => {
     const redis = new RedisClient(REDIS_URL.toString());
     const keyPrefix = `it-lifecycle-${process.pid}:`;
@@ -478,16 +521,16 @@ describe.skipIf(!isIntegrationEnabled())("plugin lifecycle (real backend)", () =
       });
       expect(queue.status, queue.message).toBe(200);
       await second.start();
-      expect((await second.items()).data.version).toBe("2.1.0");
+      expect((await second.items()).data.version).toBe("3.2.0");
 
-      const result = await first.install({ version: "2.2.0", withNoteColumn: true });
+      const result = await first.install({ version: "3.3.0", withNoteColumn: true });
       expect(result.status, result.message).toBe(200);
       expect(result.data.pendingInstances).toBe(0);
       expect(result.data.instances).toEqual([
-        expect.objectContaining({ status: "running", version: "2.2.0" }),
-        expect.objectContaining({ status: "running", version: "2.2.0" }),
+        expect.objectContaining({ status: "running", version: "3.3.0" }),
+        expect.objectContaining({ status: "running", version: "3.3.0" }),
       ]);
-      expect((await second.items()).data.version).toBe("2.2.0");
+      expect((await second.items()).data.version).toBe("3.3.0");
     }, 600_000);
 
     it("hears every event exactly once, also those of a running upgrade", async () => {
@@ -504,7 +547,7 @@ describe.skipIf(!isIntegrationEnabled())("plugin lifecycle (real backend)", () =
         }
       })();
       const result = await second.install({
-        version: "2.3.0",
+        version: "3.4.0",
         withNoteColumn: true,
         startsInMs: 3000,
       });
@@ -521,8 +564,8 @@ describe.skipIf(!isIntegrationEnabled())("plugin lifecycle (real backend)", () =
       const rows = await heard();
       expect(rows.map((row) => row.id)).toEqual([...sent].sort());
       expect(rows.filter((row) => row.id.endsWith("after")).map((row) => row.version)).toEqual([
-        "2.3.0",
-        "2.3.0",
+        "3.4.0",
+        "3.4.0",
       ]);
       expect(new Set(rows.map((row) => row.version)).size).toBeGreaterThan(1);
       // The new version still has its one schedule, and only one.
@@ -530,10 +573,10 @@ describe.skipIf(!isIntegrationEnabled())("plugin lifecycle (real backend)", () =
     }, 300_000);
 
     it("goes back on both when the new version fails, and keeps its schedule", async () => {
-      const result = await first.install({ version: "2.4.0", withNoteColumn: true, breaks: "init" });
+      const result = await first.install({ version: "3.5.0", withNoteColumn: true, breaks: "init" });
       expect(result.status).toBe(400);
       for (const instance of [first, second]) {
-        expect((await instance.items()).data.version).toBe("2.3.0");
+        expect((await instance.items()).data.version).toBe("3.4.0");
       }
       expect((await schedules()).length).toBe(1);
     }, 120_000);
@@ -553,7 +596,7 @@ describe.skipIf(!isIntegrationEnabled())("plugin lifecycle (real backend)", () =
   });
 
   it("finds the data again when it is reinstalled", async () => {
-    const result = await first.install({ version: "2.3.0", withNoteColumn: true });
+    const result = await first.install({ version: "3.4.0", withNoteColumn: true });
     expect(result.status, result.message).toBe(200);
     const { items } = (await first.items()).data;
     expect(items).toContainEqual({ id: "kept", note: "migrated" });

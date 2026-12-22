@@ -114,7 +114,13 @@ export function createPluginInstanceStates({
             pluginInstanceStates.instanceId,
             pluginInstanceStates.pluginName,
           ],
-          set: { ...values, updatedAt: sql`now()` },
+          set: {
+            ...values,
+            // Not given: the same plugin still runs, so what it was warned
+            // about still holds.
+            warnings: state.warnings ?? sql`${pluginInstanceStates.warnings}`,
+            updatedAt: sql`now()`,
+          },
         });
     },
     async addWarnings({ pluginName, warnings }) {

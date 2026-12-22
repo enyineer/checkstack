@@ -36,12 +36,11 @@ export interface TipBannerProps {
   icon?: React.ReactNode;
   className?: string;
   /**
-   * Who the banner is for. REQUIRED when the banner has an `action` (enforced
-   * by the tip-gate audit test) and whenever the text suggests something the
-   * reader may not be allowed to do. When the verdict is false the banner is
-   * hidden, or shows `readOnly` text when given. See {@link TipGate}.
+   * Who the banner is for: the procedure of what it suggests, or
+   * `{ open: "<why everybody may see it>" }`. When the verdict is false the
+   * banner is hidden, or shows `readOnly` text when given. See {@link TipGate}.
    */
-  gate?: TipGate;
+  gate: TipGate;
   /**
    * What a reader without the gate's access sees instead: no action, wording
    * for someone who can look but not change. Omit to hide the banner from them.

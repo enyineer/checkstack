@@ -1857,7 +1857,7 @@ export const authContract = {
 
   filterUsersByAccessRule: proc({
     docs: {
-      summary: "Filter a list of user ids to those holding an access rule (service only)",
+      summary: "Filter a list of user ids to those holding an access rule, or access to one object (service only)",
       description: "Service-to-service helper, for example to narrow notification recipients to users who may see a resource.",
     },
     operationType: "query",
@@ -1868,6 +1868,13 @@ export const authContract = {
       z.object({
         userIds: z.array(ResourceIdSchema).max(1000),
         accessRule: ResourceIdSchema,
+        /**
+         * An object of the rule's resource type. With it the answer is who may
+         * act on THAT object: team roles (inherited ones too) count, and a
+         * private object is closed to people who only hold the rule globally.
+         * Without it only the rule held through a role counts.
+         */
+        resourceId: ResourceIdSchema.optional(),
       }),
     )
     .output(z.array(z.string())),
@@ -2987,6 +2994,29 @@ export const authContract = {
     access: [],
   }).output(z.object({ types: z.array(z.string()) })),
 
+  // The resource types the CURRENT caller's teams hold grants on, at EVERY level
+  // in one answer: the team half of the facts each `Gate` is evaluated against
+  // (`GatePrincipal.teamGrants`). `read` / `operate` / `manage` count roles on
+  // concrete objects (inherited types included); `create` is the type-wide
+  // `creator` grant.
+  myTeamGrantTypes: proc({
+    ai: {
+      title: "List my team grant types",
+      effect: "read",
+      description:
+        "List the resource types the caller's teams hold grants on: the types they can read, operate and manage some object of, and the types they can create.",
+    },
+    userType: "authenticated",
+    access: [],
+  }).output(
+    z.object({
+      read: z.array(z.string()),
+      operate: z.array(z.string()),
+      manage: z.array(z.string()),
+      create: z.array(z.string()),
+    }),
+  ),
+
   // The set of resource types the CURRENT caller holds a TEAM grant on, at a
   // chosen level. Sibling of `myManageableTypes` (whose shape is frozen in v1):
   // `action: "read"` counts viewer/editor/owner grants on concrete objects, so a
@@ -3627,7 +3657,7 @@ export const AuthApi = createClientDefinition(authContract, pluginMetadata);
  */
 export const ACCESS_FACT_PROCEDURES = [
   "getMyAccessRules",
-  "myManageableTypes",
+  "myTeamGrantTypes",
   "myAccessibleTypes",
   "canCreate",
   "listMyAccessibleResources",

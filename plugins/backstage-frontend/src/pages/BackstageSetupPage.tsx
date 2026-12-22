@@ -518,10 +518,14 @@ function IdentitySection({
   // Default the Checkstack side to a real sign-in provider once the list loads,
   // so the picker never hides its own value behind a placeholder. Seeded once
   // per first strategy id, so a background refetch never resets the choice.
-  useInitOnceForKey(strategyList[0], strategyList[0]?.id, (first) => {
+  useInitOnceForKey({
+    value: strategyList[0],
+    key: strategyList[0]?.id,
+    onInit: (first) => {
     setCheckstackProvider((current) =>
       strategyList.some((strategy) => strategy.id === current) ? current : first.id,
     );
+  },
   });
 
   const keyOptions =

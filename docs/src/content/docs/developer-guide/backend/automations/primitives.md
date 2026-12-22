@@ -16,7 +16,7 @@ concurrency_scope: context   # automation | context
 max_runs: 10                 # queue depth for mode: queued
 triggers:
   - event: healthcheck.numeric_state
-    config: { field: p95LatencyMs, above: 500 }
+    config: { field: latencyMs, above: 500 }
     for: { minutes: 10 }
 conditions:
   - time:
@@ -224,7 +224,7 @@ Defines local scoped values for downstream actions. Values can be literals or te
 actions:
   - variables:
       threshold: 500
-      summary: "{{ trigger.payload.systemName }} at {{ trigger.payload.p95 }}ms"
+      summary: "{{ trigger.payload.systemName }} at {{ health.system.p95_latency_ms }}ms"
   - action: notification.send
     config: { title: "{{ var.summary }}" }
 ```
@@ -414,7 +414,7 @@ triggers:
     window: { count: 5, minutes: 10 }   # 5 check failures in 10 min, per system
 actions:
   - action: incident.create
-    config: { title: "{{ trigger.payload.systemId }} failing repeatedly", severity: warning }
+    config: { title: "{{ trigger.payload.systemName }} failing repeatedly", severity: warning }
 ```
 
 A single automation covers ALL systems: the count is bucketed per partition key and fires per key, so one automation pages independently for every flapping system without enumerating them. By default the partition is the trigger's built-in context key (`systemId` for health triggers, `incidentId` for incident triggers, and so on).
@@ -429,23 +429,23 @@ triggers:
     window:
       count: 5
       minutes: 10
-      partitionBy: trigger.payload.severity   # per-severity rate, across all systems
+      partitionBy: trigger.payload.status     # per-status rate, across all systems
 ```
 
 - **Omitted (default):** the trigger's built-in context key (e.g. `systemId`) - one window per system. Existing automations are unaffected.
 - **An explicit equivalent of the default** is `partitionBy: trigger.payload.systemId`.
-- **A composite key** is just an expression: `partitionBy: trigger.payload.systemId + ":" + trigger.payload.checkId` (per system-and-check).
+- **A composite key** is just an expression: `partitionBy: trigger.payload.systemId + ":" + trigger.payload.configurationId` (per system-and-check).
 - **Fallback:** if the expression evaluates to null / undefined / empty, OR it fails to evaluate, the gate falls back to the built-in context key rather than counting globally (so a typo never collapses every partition into one bucket). Evaluation errors are logged.
 
 ### numeric_state trigger (health checks)
 
-Contributed by the health-check plugin (`healthcheck.numeric_state`, formerly `automation.numeric_state`). Fires off a completed health check when a numeric field crosses an `above` / `below` threshold. Pair with `for:` for "above X for Y minutes". `field` supports `latencyMs`, `p95LatencyMs`, and dotted collector paths like `collectors.http.responseTimeMs`.
+Contributed by the health-check plugin (`healthcheck.numeric_state`). Fires when a numeric field of one completed check crosses an `above` / `below` threshold. Pair with `for:` for "above X for Y minutes". `field` is `latencyMs`, or a collector path such as `collectors.http.responseTimeMs`; any other name is refused when you save. Averages and percentiles are not part of one check: read them with a `numeric_state` condition on `health.system.p95_latency_ms`.
 
 ```yaml
 triggers:
   - event: healthcheck.numeric_state
     config:
-      field: p95LatencyMs
+      field: latencyMs
       above: 500
     for: { minutes: 10 }
 ```

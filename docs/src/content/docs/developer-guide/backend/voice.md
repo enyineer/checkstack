@@ -355,7 +355,7 @@ A call whose provider never reports an end (a lost webhook, a pod that died mid-
 
 ## Lifecycle announcements
 
-Creating, updating or deleting a call flow announces `core.resource.created`, `updated` or `deleted` for `voiceResourceTypes.callFlow`. Making a flow its scope's default also announces `updated` with `changedFields: ["isDefault"]` for the flow that lost the default. The speech library hook is `voice.speech-library.changed` (the old id `voice.speechLibrary.changed` is still drained).
+Creating, updating or deleting a call flow announces `core.resource.created`, `updated` or `deleted` for `voiceResourceTypes.callFlow`. Making a flow its scope's default also announces `updated` with `changedFields: ["isDefault"]` for the flow that lost the default. The speech library hook is `voice.speech-library.changed` (the old id `voice.speech-library.changed` is still drained).
 
 ## Access
 

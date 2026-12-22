@@ -23,7 +23,6 @@ import {
   maintenanceResource,
   maintenanceInternalRule,
   maintenanceCapabilities,
-  maintenanceAccess,
   pluginMetadata,
   maintenanceContract,
   maintenanceRoutes,
@@ -365,10 +364,7 @@ export default createBackendPlugin({
               subtitle: "Plan a maintenance window",
               iconName: "Wrench",
               route: resolveRoute(maintenanceRoutes.routes.create),
-              requiredAccessRules: [maintenanceAccess.maintenance.manage],
-              // Team-scoped: a team that may create/manage maintenances sees this
-              // even without the global rule (see command-common filterByAccessRules).
-              manageCapability: { objectType: maintenanceResource.type },
+              gate: { procedure: maintenanceContract.createMaintenance },
             },
             {
               id: "manage",
@@ -377,10 +373,7 @@ export default createBackendPlugin({
               iconName: "Wrench",
               shortcuts: ["meta+shift+m", "ctrl+shift+m"],
               route: resolveRoute(maintenanceRoutes.routes.overview),
-              requiredAccessRules: [maintenanceAccess.maintenance.manage],
-              // Team-scoped: a team that may create/manage maintenances sees this
-              // even without the global rule (see command-common filterByAccessRules).
-              manageCapability: { objectType: maintenanceResource.type },
+              gate: { procedure: maintenanceContract.updateMaintenance },
             },
           ],
         });

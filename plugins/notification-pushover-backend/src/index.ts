@@ -150,6 +150,7 @@ const pushoverStrategy: NotificationStrategy<
     if (!strategyConfig.apiToken) {
       return {
         success: false,
+        failure: "permanent",
         error: "Pushover API token not configured",
       };
     }
@@ -157,6 +158,7 @@ const pushoverStrategy: NotificationStrategy<
     if (!userConfig?.userKey) {
       return {
         success: false,
+        failure: "permanent",
         error: "User has not configured their Pushover user key",
       };
     }
@@ -188,6 +190,7 @@ const pushoverStrategy: NotificationStrategy<
       return {
         success: false,
         error: apiResult.error,
+        failure: apiResult.failure,
         retryAfterMs: apiResult.retryAfterMs,
       };
     }

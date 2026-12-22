@@ -5,7 +5,7 @@ import { useAccessRules } from "./hooks/useAccessRules";
 import * as realUseAccessRules from "./hooks/useAccessRules";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import * as realUseGatePrincipal from "./hooks/useGatePrincipal";
-import { useManageableTypes } from "./hooks/useManageableTypes";
+import { useTeamGrants } from "./hooks/useTeamGrants";
 
 // Snapshot the real hook module before mocking; restore it in afterAll so the
 // stub does not leak into later auth-frontend suites (mock.module is
@@ -21,15 +21,15 @@ mock.module("./hooks/useGatePrincipal", () => ({
   useGatePrincipal: () => {
     const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, loading } =
       useAccessRules();
-    const { types, loading: typesLoading } = useManageableTypes();
+    const { grants, loading: grantsLoading } = useTeamGrants({ enabled: isAuthenticated });
     return {
-      loading: loading || (isAuthenticated && typesLoading),
+      loading: loading || (isAuthenticated && grantsLoading),
       principal: {
         isAuthenticated,
         accessRules,
         isInAnyTeam,
         managesAnyTeam,
-        manageableTypes: new Set(types),
+        teamGrants: grants,
       },
     };
   },
@@ -50,8 +50,16 @@ let accessibleQueryResult: {
   data?: { accessibleIds: string[] };
   isLoading: boolean;
 } = { data: undefined, isLoading: false };
-let manageableTypesQueryResult: {
-  data?: { types: string[] };
+/** A team holding every level on `types` (an Owner that may also create them). */
+const everyLevelOn = (types: string[]): TeamGrantAnswer => ({
+  read: types,
+  operate: types,
+  manage: types,
+  create: types,
+});
+type TeamGrantAnswer = Record<"read" | "operate" | "manage" | "create", string[]>;
+let teamGrantsQueryResult: {
+  data?: TeamGrantAnswer;
   isLoading: boolean;
 } = { data: undefined, isLoading: false };
 
@@ -60,12 +68,11 @@ let manageableTypesQueryResult: {
 // anonymous callers, where it could only 401).
 let lastCanCreateQueryEnabled: boolean | undefined;
 let lastAccessibleQueryEnabled: boolean | undefined;
-let lastManageableTypesQueryEnabled: boolean | undefined;
+let lastTeamGrantsQueryEnabled: boolean | undefined;
 let accessibleTypesQueryResult: {
   data?: { types: string[] };
   isLoading: boolean;
 } = { data: undefined, isLoading: false };
-let lastAccessibleTypesQueryEnabled: boolean | undefined;
 let lastAccessibleTypesQueryInput: unknown;
 
 // Override only `usePluginClient` so `useProcedureAccess` / `useResourceAccess`
@@ -85,16 +92,15 @@ mock.module("@checkstack/frontend-api", () => ({
         return accessibleQueryResult;
       },
     },
-    myManageableTypes: {
+    myTeamGrantTypes: {
       useAccessFactQuery: (_input: unknown, options?: { enabled?: boolean }) => {
-        lastManageableTypesQueryEnabled = options?.enabled;
-        return manageableTypesQueryResult;
+        lastTeamGrantsQueryEnabled = options?.enabled;
+        return teamGrantsQueryResult;
       },
     },
     myAccessibleTypes: {
-      useAccessFactQuery: (input: unknown, options?: { enabled?: boolean }) => {
+      useAccessFactQuery: (input: unknown) => {
         lastAccessibleTypesQueryInput = input;
-        lastAccessibleTypesQueryEnabled = options?.enabled;
         return accessibleTypesQueryResult;
       },
     },
@@ -356,7 +362,7 @@ describe("AuthAccessApi", () => {
 
   describe("useUsableAccess (team-aware 'is this relevant to me')", () => {
     const createProc = proc({ by: "create", teamIdParam: "teamId", idField: "id" });
-    const operateProc = proc({ by: "id", param: "id" });
+    const operateProc = proc({ by: "id", idParam: "id" });
 
     const asUser = ({ rules }: { rules: string[] }) =>
       (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
@@ -524,9 +530,8 @@ describe("AuthAccessApi", () => {
       });
 
     beforeEach(() => {
-      accessibleTypesQueryResult = { data: undefined, isLoading: false };
-      lastAccessibleTypesQueryEnabled = undefined;
-      lastAccessibleTypesQueryInput = undefined;
+      teamGrantsQueryResult = { data: undefined, isLoading: false };
+      lastTeamGrantsQueryEnabled = undefined;
     });
 
     it("allows when the own rule is held globally, without asking the server", () => {
@@ -535,39 +540,35 @@ describe("AuthAccessApi", () => {
         loading: false,
         allowed: true,
       });
-      expect(lastAccessibleTypesQueryEnabled).toBe(false);
+      expect(lastTeamGrantsQueryEnabled).toBe(false);
     });
 
     it("denies a caller with neither the own rule nor any team grant (the query stays disabled instead of erroring)", () => {
       rules(["catalog.system.read"]);
-      accessibleTypesQueryResult = { data: { types: [] }, isLoading: false };
+      teamGrantsQueryResult = { data: { read: [], operate: [], manage: [], create: [] }, isLoading: false };
       expect(accessApi.useProcedureAccess(bulkRead)).toMatchObject({
         loading: false,
         allowed: false,
       });
     });
 
-    it("allows a team viewer: asks for read-level grants on concrete parents", () => {
+    it("allows a team viewer: a read-level role on a parent is enough", () => {
       rules([]);
-      accessibleTypesQueryResult = {
-        data: { types: ["catalog.system"] },
+      teamGrantsQueryResult = {
+        data: { read: ["catalog.system"], operate: [], manage: [], create: [] },
         isLoading: false,
       };
       expect(accessApi.useProcedureAccess(bulkRead)).toMatchObject({
         loading: false,
         allowed: true,
       });
-      expect(lastAccessibleTypesQueryEnabled).toBe(true);
-      expect(lastAccessibleTypesQueryInput).toMatchObject({
-        action: "read",
-        objectGrantsOnly: true,
-      });
+      expect(lastTeamGrantsQueryEnabled).toBe(true);
     });
 
     it("denies a team grant on a different type", () => {
       rules([]);
-      accessibleTypesQueryResult = {
-        data: { types: ["incident.incident"] },
+      teamGrantsQueryResult = {
+        data: { read: ["incident.incident"], operate: [], manage: [], create: [] },
         isLoading: false,
       };
       expect(accessApi.useProcedureAccess(bulkRead)).toMatchObject({
@@ -578,7 +579,7 @@ describe("AuthAccessApi", () => {
 
     it("reports loading while the grant lookup resolves", () => {
       rules([]);
-      accessibleTypesQueryResult = { data: undefined, isLoading: true };
+      teamGrantsQueryResult = { data: undefined, isLoading: true };
       expect(accessApi.useProcedureAccess(bulkRead)).toMatchObject({
         loading: true,
         allowed: false,
@@ -591,13 +592,13 @@ describe("AuthAccessApi", () => {
         loading: false,
         allowed: false,
       });
-      expect(lastAccessibleTypesQueryEnabled).toBe(false);
+      expect(lastTeamGrantsQueryEnabled).toBe(false);
     });
   });
 
   describe("useCanAccessType", () => {
     beforeEach(() => {
-      manageableTypesQueryResult = { data: undefined, isLoading: false };
+      teamGrantsQueryResult = { data: undefined, isLoading: false };
     });
 
     it("allows via the global rule regardless of the team set", () => {
@@ -605,7 +606,7 @@ describe("AuthAccessApi", () => {
         accessRules: ["test.test.manage"],
         loading: false,
       });
-      manageableTypesQueryResult = { data: { types: [] }, isLoading: false };
+      teamGrantsQueryResult = { data: everyLevelOn([]), isLoading: false };
 
       expect(
         accessApi.useCanAccessType({
@@ -621,8 +622,8 @@ describe("AuthAccessApi", () => {
         loading: false,
         isAuthenticated: true,
       });
-      manageableTypesQueryResult = {
-        data: { types: [TEST_TYPE] },
+      teamGrantsQueryResult = {
+        data: everyLevelOn([TEST_TYPE]),
         isLoading: false,
       };
 
@@ -640,8 +641,8 @@ describe("AuthAccessApi", () => {
         loading: false,
         isAuthenticated: true,
       });
-      manageableTypesQueryResult = {
-        data: { types: [CATALOG_SYSTEM_TYPE] },
+      teamGrantsQueryResult = {
+        data: everyLevelOn([CATALOG_SYSTEM_TYPE]),
         isLoading: false,
       };
 
@@ -660,8 +661,8 @@ describe("AuthAccessApi", () => {
         loading: false,
         isAuthenticated: true,
       });
-      manageableTypesQueryResult = {
-        data: { types: ["some.other"] },
+      teamGrantsQueryResult = {
+        data: everyLevelOn(["some.other"]),
         isLoading: false,
       };
 
@@ -675,6 +676,45 @@ describe("AuthAccessApi", () => {
     });
   });
 
+  describe("a read surface and team Viewers and Responders", () => {
+    const signedIn = () =>
+      (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
+        accessRules: [],
+        loading: false,
+        isAuthenticated: true,
+      });
+    const readProc = proc({ by: "listFilter" });
+    const viewerOf = (type: string): TeamGrantAnswer => ({
+      read: [type],
+      operate: [],
+      manage: [],
+      create: [],
+    });
+
+    it("opens a read page and its gate for a team Viewer", () => {
+      signedIn();
+      teamGrantsQueryResult = { data: viewerOf(TEST_TYPE), isLoading: false };
+      const read: ProcedureWithMeta = {
+        "~orpc": { meta: { ...readProc["~orpc"].meta, access: [testReadAccess] } },
+      };
+      expect(accessApi.useSurfaceAccess(read).allowed).toBe(true);
+      expect(accessApi.useGateAccess({ procedure: read }).allowed).toBe(true);
+      expect(
+        accessApi.useCanAccessType({ accessRule: testReadAccess, objectType: TEST_TYPE }).allowed,
+      ).toBe(true);
+    });
+
+    it("keeps a manage page closed to a team Viewer", () => {
+      signedIn();
+      teamGrantsQueryResult = { data: viewerOf(TEST_TYPE), isLoading: false };
+      expect(accessApi.useSurfaceAccess(readProc).allowed).toBe(false);
+      expect(accessApi.useGateAccess({ procedure: readProc }).allowed).toBe(false);
+      expect(
+        accessApi.useCanAccessType({ accessRule: testManageAccess, objectType: TEST_TYPE }).allowed,
+      ).toBe(false);
+    });
+  });
+
   describe("useSurfaceAccess (derived from the contract procedure)", () => {
     // A no-instance utility/list procedure gated on the manage rule: its
     // `type-scoped` mode resolves the surface objectType (test.test) straight
@@ -682,15 +722,16 @@ describe("AuthAccessApi", () => {
     const surfaceProc = proc({ by: "type" });
 
     beforeEach(() => {
-      manageableTypesQueryResult = { data: undefined, isLoading: false };
+      teamGrantsQueryResult = { data: undefined, isLoading: false };
     });
 
     it("allows via the global rule (surface objectType derived from the proc)", () => {
       (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
         accessRules: ["test.test.manage"],
         loading: false,
+        isAuthenticated: true,
       });
-      manageableTypesQueryResult = { data: { types: [] }, isLoading: false };
+      teamGrantsQueryResult = { data: everyLevelOn([]), isLoading: false };
 
       expect(accessApi.useSurfaceAccess(surfaceProc)).toEqual({
         loading: false,
@@ -704,8 +745,8 @@ describe("AuthAccessApi", () => {
         loading: false,
         isAuthenticated: true,
       });
-      manageableTypesQueryResult = {
-        data: { types: [TEST_TYPE] },
+      teamGrantsQueryResult = {
+        data: everyLevelOn([TEST_TYPE]),
         isLoading: false,
       };
 
@@ -721,8 +762,8 @@ describe("AuthAccessApi", () => {
         loading: false,
         isAuthenticated: true,
       });
-      manageableTypesQueryResult = {
-        data: { types: ["some.other"] },
+      teamGrantsQueryResult = {
+        data: everyLevelOn(["some.other"]),
         isLoading: false,
       };
 
@@ -799,10 +840,10 @@ describe("AuthAccessApi", () => {
     beforeEach(() => {
       canCreateQueryResult = { data: undefined, isLoading: false };
       accessibleQueryResult = { data: undefined, isLoading: false };
-      manageableTypesQueryResult = { data: undefined, isLoading: false };
+      teamGrantsQueryResult = { data: undefined, isLoading: false };
       lastCanCreateQueryEnabled = undefined;
       lastAccessibleQueryEnabled = undefined;
-      lastManageableTypesQueryEnabled = undefined;
+      lastTeamGrantsQueryEnabled = undefined;
       (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
         accessRules: [],
         loading: false,
@@ -825,16 +866,16 @@ describe("AuthAccessApi", () => {
         objectType: TEST_TYPE,
       });
 
-      expect(lastManageableTypesQueryEnabled).toBe(false);
+      expect(lastTeamGrantsQueryEnabled).toBe(false);
       expect(result).toEqual({ loading: false, allowed: false });
     });
 
     it("useGateAccess with a team-scoped procedure leaves the query disabled and denies", () => {
       const result = accessApi.useGateAccess({
-        procedure: proc({ by: "id", param: "id" }),
+        procedure: proc({ by: "id", idParam: "id" }),
       });
 
-      expect(lastManageableTypesQueryEnabled).toBe(false);
+      expect(lastTeamGrantsQueryEnabled).toBe(false);
       expect(result).toEqual({ loading: false, allowed: false });
     });
 
@@ -859,10 +900,10 @@ describe("AuthAccessApi", () => {
     beforeEach(() => {
       canCreateQueryResult = { data: undefined, isLoading: false };
       accessibleQueryResult = { data: undefined, isLoading: false };
-      manageableTypesQueryResult = { data: undefined, isLoading: false };
+      teamGrantsQueryResult = { data: undefined, isLoading: false };
       lastCanCreateQueryEnabled = undefined;
       lastAccessibleQueryEnabled = undefined;
-      lastManageableTypesQueryEnabled = undefined;
+      lastTeamGrantsQueryEnabled = undefined;
       (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
         accessRules: [],
         loading: false,
@@ -884,15 +925,15 @@ describe("AuthAccessApi", () => {
         objectType: TEST_TYPE,
       });
 
-      expect(lastManageableTypesQueryEnabled).toBe(true);
+      expect(lastTeamGrantsQueryEnabled).toBe(true);
     });
 
     it("useGateAccess with a team-scoped procedure enables the query", () => {
       accessApi.useGateAccess({
-        procedure: proc({ by: "id", param: "id" }),
+        procedure: proc({ by: "id", idParam: "id" }),
       });
 
-      expect(lastManageableTypesQueryEnabled).toBe(true);
+      expect(lastTeamGrantsQueryEnabled).toBe(true);
     });
 
     it("useResourceAccess enables the listMyAccessibleResources query", () => {

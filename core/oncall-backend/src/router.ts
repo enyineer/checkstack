@@ -111,9 +111,10 @@ async function assertPolicyReadable({
   id,
 }: {
   context: Parameters<typeof resolveCallerReadScope>[0]["context"];
-  id: string | null;
+  /** Null or `undefined` (unchanged): nothing new is referenced. */
+  id: string | null | undefined;
 }): Promise<void> {
-  if (id === null) return;
+  if (!id) return;
   const scope = await resolveCallerReadScope({
     context,
     rule: oncallAccess.policy.read,
@@ -289,7 +290,7 @@ export function createOncallRouter({
     targetKind,
     targetId,
     scheduleId,
-    secretName,
+    secretName: requested,
   }: {
     context: Parameters<typeof resolveCallerReadScope>[0]["context"];
     targetKind: Parameters<
@@ -297,13 +298,16 @@ export function createOncallRouter({
     >[0]["targetKind"];
     targetId: string;
     scheduleId: string;
-    secretName: string | null;
+    /** `undefined`: the stored one stays, and must fit the new schedule. */
+    secretName: string | null | undefined;
   }): Promise<void> {
-    if (secretName === null) return;
+    if (requested === null) return;
     const previous = await service.externalServiceSecretOfTarget({
       targetKind,
       targetId,
     });
+    const secretName = requested ?? previous;
+    if (!secretName) return;
     const secretReadScope = await resolveCallerReadScope({
       context,
       rule: secretsAccess.secret.read,

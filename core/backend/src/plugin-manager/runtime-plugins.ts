@@ -283,6 +283,7 @@ export class RuntimePlugins {
         rows,
         status: "failed",
         error,
+        warnings: [],
         runningVersion:
           previous && this.running.has(previous.key)
             ? versionOf(previous.plugin.rows)
@@ -563,16 +564,14 @@ export class RuntimePlugins {
       ...next.rows.map((row) => row.name),
       ...(previous?.rows ?? []).map((row) => row.name),
     ];
-    const installed = [...this.running.values()].flatMap(({ module }) =>
-      module
-        ? [
-            {
-              packageName: module.packageName,
-              pluginId: module.backendPlugin.metadata.pluginId,
-            },
-          ]
-        : [],
-    );
+    // An id a running plugin had before is taken as well: its old data may still
+    // be there, waiting for an administrator to choose.
+    const installed = [...this.running.values()].flatMap(({ module }) => {
+      if (!module) return [];
+      const { packageName: name, backendPlugin: running } = module;
+      const { pluginId: id, previousPluginIds: former = [] } = running.metadata;
+      return [id, ...former].map((taken) => ({ packageName: name, pluginId: taken }));
+    });
     assertIdsFree({ pluginId, previousPluginIds, packageName, siblings, installed });
   }
 
@@ -753,7 +752,7 @@ export class RuntimePlugins {
       this.running.delete(key);
       this.noteFailed({ rows: plugin.rows, code: pluginErrorCodeOf(error) });
       rootLogger.error(`❌ ${extractErrorMessage(error)}`, error);
-      await this.record({ rows: plugin.rows, status: "failed", error });
+      await this.record({ rows: plugin.rows, status: "failed", error, warnings: [] });
     }
   }
 

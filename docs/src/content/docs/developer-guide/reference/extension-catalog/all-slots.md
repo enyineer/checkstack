@@ -20,8 +20,8 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 
 ### [catalog](/checkstack/developer-guide/reference/extension-catalog/catalog/)
 
-- `catalog.browse-data-boundary` (`@checkstack/catalog-common`): Optional platform contract for eliminating the catalog browse view's per-row N+1 fetches WITHOUT coupling catalog to any data provider.
-- `catalog.browse-health` (`@checkstack/catalog-common`): Optional platform contract for surfacing bulk system-health data inline on the catalog browse view WITHOUT coupling catalog to any health provider.
+- `catalog.browse-data-boundary` (`@checkstack/catalog-common`): Wrap the catalog browse page in a provider that loads your data for all its rows in one request, so what you add per row fetches nothing itself.
+- `catalog.browse-health` (`@checkstack/catalog-common`): Report the health of all systems on the catalog browse page at once, for its status chips, group counts and health filter.
 - `catalog.group-row` (`@checkstack/catalog-common`): A per-row cell of the groups table.
 - `catalog.system-actions` (`@checkstack/catalog-common`): Slot for adding actions to the catalog system configuration page.
 - `catalog.system-actions-menu` (`@checkstack/catalog-common`): Header overflow actions and banner primary candidates ("Declare incident", "Open INC-208", "Add health check", ...).
@@ -41,8 +41,8 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 
 ### [frontend-api, part 1](/checkstack/developer-guide/reference/extension-catalog/frontend-api/) · [frontend-api, part 2](/checkstack/developer-guide/reference/extension-catalog/frontend-api-part-2/)
 
-- `core.dashboard` (`@checkstack/frontend-api`): Core layout slots - no context required
-- `core.forms.field-renderer` (`@checkstack/frontend-api`): Plugins contribute renderers for field kinds the built-in set cannot express (and may override a built-in kind with a higher rank).
+- `core.dashboard` (`@checkstack/frontend-api`): A section of the dashboards plugin's widget picker and the stacked fallback of Home.
+- `core.forms.field-renderer` (`@checkstack/frontend-api`): Plugins contribute renderers for field kinds the built-in set cannot express (and may override a built-in kind with a higher `precedence`).
 - `core.forms.options-resolver` (`@checkstack/frontend-api`): The ONE place a plugin supplies the options of a `field.options(ref)` field, whatever page the form is on (automation editor, health-check editor, settings).
 - `core.home.attention-insert` (`@checkstack/frontend-api`): One compact line (or nothing) between the verdict and "Needs attention".
 - `core.home.section` (`@checkstack/frontend-api`): A section of the home page (`/`), in the top band (always shown, stacked by `order`) or the lower band (`band: "lower"`: folded while Home is red, hideable).

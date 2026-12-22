@@ -1,7 +1,7 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { SearchResult } from "@checkstack/command-common";
 import type {
-  AccessRule,
+  Gate,
   ContributedSettingsSection,
   LucideIconName,
   SettingsKeywordContribution,
@@ -42,9 +42,8 @@ export interface SearchContext {
 }
 
 /**
- * A result a provider returns. Labels are `Text`, access rules are the real
- * `AccessRule` objects (so a plugin may reference another plugin's rule), and
- * the registry turns it into the wire `SearchResult`.
+ * A result a provider returns. Labels are `Text`; the registry applies the
+ * `gate` and turns the rest into the wire `SearchResult`.
  */
 export interface ProviderSearchResult {
   /** Local id (qualified for the provider's plugin) or already `<pluginId>.<id>`. */
@@ -57,8 +56,13 @@ export interface ProviderSearchResult {
   iconName?: string;
   route?: string;
   shortcuts?: string[];
-  requiredAccessRules?: AccessRule[];
-  manageCapability?: { objectType: string; parentType?: string };
+  /**
+   * Who may see this result, evaluated by the host exactly like a route's
+   * `gate`. For a `command` or a destination only. ENTITY results do not need
+   * one: `context.filterAccessibleIds` already made the complete decision for
+   * each object, and a gate here answers for the TYPE, not for the object.
+   */
+  gate?: Gate;
 }
 
 /** A search provider that contributes results to the command palette. */
@@ -77,7 +81,7 @@ export interface SearchProviderDefinition {
   aliasNamespaces?: readonly string[];
   /**
    * Return the results matching `query` (empty query = the browse list).
-   * `requiredAccessRules` on results are enforced by the host; ENTITY
+   * A `gate` on a result is enforced by the host; ENTITY
    * visibility is the provider's job via `context.filterAccessibleIds`.
    */
   search(args: {
@@ -98,14 +102,14 @@ export interface CommandDefinition {
   shortcuts?: string[];
   /** Route to navigate to when executed */
   route: string;
-  /** Access rules required (any plugin's rule objects are allowed). */
-  requiredAccessRules?: AccessRule[];
   /**
-   * Team-capability gate, mirroring a route's `manageCapability`. Declare it on
-   * any command whose target surface is team-scopable, or the palette hides the
-   * action from the people allowed to run it.
+   * Who may run it: the same `Gate` its route declares. Use
+   * `{ procedure: MyApi.contract.createThing }` for a surface teams can hold
+   * grants on, so the palette offers the command to exactly the callers the
+   * backend accepts. Without a gate every signed-in caller sees the command
+   * (and no guest does).
    */
-  manageCapability?: { objectType: string; parentType?: string };
+  gate?: Gate;
 }
 
 /** What a plugin contributes to the command palette. */

@@ -6,6 +6,8 @@ import {
   field,
   registryMetaDtoSchema,
   pluginIconSchema,
+  partialUpdate,
+  wholeValue,
 } from "@checkstack/common";
 import {
   SatelliteRunResultSchema,
@@ -293,7 +295,8 @@ export const CreateHealthCheckConfigurationSchema = z.object({
     .max(50)
     .optional()
     .describe("Optional collectors that extend the strategy."),
-  assignmentDefaults: AssignmentDefaultsSchema.optional(),
+  // One value: an absent setting MEANS the platform default.
+  assignmentDefaults: wholeValue(AssignmentDefaultsSchema).optional(),
 });
 
 export type CreateHealthCheckConfiguration = z.infer<
@@ -329,8 +332,10 @@ export const ValidateConfigurationResultSchema = z.object({
   ),
 });
 
-export const UpdateHealthCheckConfigurationSchema =
-  CreateHealthCheckConfigurationSchema.partial();
+/** An omitted field keeps its value. `assignmentDefaults` is one value. */
+export const UpdateHealthCheckConfigurationSchema = partialUpdate(
+  CreateHealthCheckConfigurationSchema,
+);
 
 export type UpdateHealthCheckConfiguration = z.infer<
   typeof UpdateHealthCheckConfigurationSchema
@@ -430,7 +435,8 @@ export type HealthCheckRunResult = z.infer<typeof HealthCheckRunResultSchema>;
 
 export const AssociateHealthCheckSchema = z.object({
   configurationId: z.string().uuid(),
-  enabled: z.boolean().default(true),
+  /** Omitted: a new assignment is enabled, an existing one keeps its state. */
+  enabled: z.boolean().optional(),
   stateThresholds: StateThresholdsSchema.optional(),
   /** Recovery time in seconds; null/omitted = Automatic. */
   recoverySeconds: RecoverySecondsSchema.optional(),
@@ -452,16 +458,17 @@ export const AssociateHealthCheckSchema = z.object({
     .optional(),
   /**
    * Per-assignment environment selector for per-environment fan-out.
-   * `null`/omitted = all environments the system currently belongs to;
+   * Omitted = unchanged (all environments for a new assignment);
+   * `null` = all environments the system currently belongs to;
    * non-empty array = exactly those (intersected with current membership);
    * empty array `[]` = opt out (run once with no environment). `null` and
    * `[]` are semantically distinct.
    */
   environmentIds: z.array(ResourceIdSchema).max(200).nullable().optional(),
-  /** Whether to also run this check locally on the core instance (default: true) */
-  includeLocal: z.boolean().default(true),
-  /** Per-association notification policy. Defaults applied when omitted. */
-  notificationPolicy: NotificationPolicySchema.optional(),
+  /** Whether to also run this check locally on the core instance. Omitted = unchanged (true for a new assignment). */
+  includeLocal: z.boolean().optional(),
+  /** Per-association notification policy. An omitted field keeps its value. */
+  notificationPolicy: partialUpdate(NotificationPolicySchema).optional(),
   /**
    * The settings that follow the check's `assignmentDefaults` instead of an
    * own value. Omitted: a new assignment inherits every setting this call

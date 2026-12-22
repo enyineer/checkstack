@@ -59,6 +59,7 @@
       "GateVerdict": "interface",
       "GatedQueryResult": "type",
       "GatedRead": "type",
+      "GatedReadOptions": "type",
       "GlobalScope": "interface",
       "GlobalScopeContext": "const",
       "GlobalScopeController": "interface",

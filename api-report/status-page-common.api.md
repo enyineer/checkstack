@@ -317,7 +317,7 @@ type StatusPage = z.infer<typeof StatusPageSchema>;
 
 ### StatusPageApi
 ```ts
-const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=23844 sha1=a089530ff677]
+const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=23885 sha1=605ea3f99dd4]
 ```
 
 ### StatusPageBlock
@@ -367,7 +367,7 @@ type StatusPageProposeInput = z.infer<typeof StatusPageProposeInputSchema>;
 
 ### StatusPageProposeInputSchema
 ```ts
-const StatusPageProposeInputSchema: z.ZodObject<{ title: z.ZodOptional<z.ZodString>; slug: z.ZodOptional<z.ZodString>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>>; theme: z.ZodOptional<z.ZodObject<{ brandColorHsl: z.ZodOptional<z.ZodString>; logoUrl: z.ZodOptional<z.ZodString>; mode: z.ZodDefault<z.ZodEnum<{ auto: "auto"; light: "light"; dark: "dark"; }>>; }, z.core.$strip>>; draftLayout: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; label: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>>; emailSubscriptionsEnabled: z.ZodOptional<z.ZodBoolean>; emailSubscribersHourlyQuota: z.ZodOptional<z.ZodNullable<z.ZodNumber>>; emailVerificationRequired: z.ZodOptional<z.ZodBoolean>; publishedEnvironmentIds: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>; statusPageId: z.ZodOptional<z.ZodString>; teamId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const StatusPageProposeInputSchema: z.ZodObject<{ title: z.ZodOptional<z.ZodString>; slug: z.ZodOptional<z.ZodString>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>>; theme: z.ZodOptional<z.ZodObject<{ brandColorHsl: z.ZodOptional<z.ZodNullable<z.ZodString>>; logoUrl: z.ZodOptional<z.ZodNullable<z.ZodString>>; mode: z.ZodOptional<z.ZodEnum<{ auto: "auto"; light: "light"; dark: "dark"; }>>; }, z.core.$strip>>; draftLayout: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; label: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>>; emailSubscriptionsEnabled: z.ZodOptional<z.ZodBoolean>; emailSubscribersHourlyQuota: z.ZodOptional<z.ZodNullable<z.ZodNumber>>; emailVerificationRequired: z.ZodOptional<z.ZodBoolean>; publishedEnvironmentIds: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>; statusPageId: z.ZodOptional<z.ZodString>; teamId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### StatusPageSchema
@@ -572,7 +572,17 @@ type UpdateStatusPageInput = z.infer<typeof UpdateStatusPageInputSchema>;
 
 ### UpdateStatusPageInputSchema
 ```ts
-const UpdateStatusPageInputSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodOptional<z.ZodString>; slug: z.ZodOptional<z.ZodString>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>>; theme: z.ZodOptional<z.ZodObject<{ brandColorHsl: z.ZodOptional<z.ZodString>; logoUrl: z.ZodOptional<z.ZodString>; mode: z.ZodDefault<z.ZodEnum<{ auto: "auto"; light: "light"; dark: "dark"; }>>; }, z.core.$strip>>; draftLayout: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; label: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>>; emailSubscriptionsEnabled: z.ZodOptional<z.ZodBoolean>; emailSubscribersHourlyQuota: z.ZodOptional<z.ZodNullable<z.ZodNumber>>; emailVerificationRequired: z.ZodOptional<z.ZodBoolean>; publishedEnvironmentIds: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>; }, z.core.$strip>
+const UpdateStatusPageInputSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodOptional<z.ZodString>; slug: z.ZodOptional<z.ZodString>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>>; theme: z.ZodOptional<z.ZodObject<{ brandColorHsl: z.ZodOptional<z.ZodNullable<z.ZodString>>; logoUrl: z.ZodOptional<z.ZodNullable<z.ZodString>>; mode: z.ZodOptional<z.ZodEnum<{ auto: "auto"; light: "light"; dark: "dark"; }>>; }, z.core.$strip>>; draftLayout: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; label: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>>; emailSubscriptionsEnabled: z.ZodOptional<z.ZodBoolean>; emailSubscribersHourlyQuota: z.ZodOptional<z.ZodNullable<z.ZodNumber>>; emailVerificationRequired: z.ZodOptional<z.ZodBoolean>; publishedEnvironmentIds: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>; }, z.core.$strip>
+```
+
+### UpdateStatusPageTheme
+```ts
+type UpdateStatusPageTheme = z.infer<typeof UpdateStatusPageThemeSchema>;
+```
+
+### UpdateStatusPageThemeSchema
+```ts
+const UpdateStatusPageThemeSchema: z.ZodObject<{ brandColorHsl: z.ZodOptional<z.ZodNullable<z.ZodString>>; logoUrl: z.ZodOptional<z.ZodNullable<z.ZodString>>; mode: z.ZodOptional<z.ZodEnum<{ auto: "auto"; light: "light"; dark: "dark"; }>>; }, z.core.$strip>
 ```
 
 ### UptimeBarSchema
@@ -638,6 +648,11 @@ type WidgetTypeDescriptor = z.infer<typeof WidgetTypeDescriptorSchema>;
 ### WidgetTypeDescriptorSchema
 ```ts
 const WidgetTypeDescriptorSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodString; category: z.ZodString; binding: z.ZodString; subscriptionCategory: z.ZodOptional<z.ZodObject<{ id: z.ZodString; label: z.ZodString; defaultEnabled: z.ZodBoolean; }, z.core.$strip>>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; defaultConfig: z.ZodRecord<z.ZodString, z.ZodUnknown>; exampleConfig: z.ZodRecord<z.ZodString, z.ZodUnknown>; resourceFields: z.ZodArray<z.ZodObject<{ path: z.ZodString; resourceType: z.ZodString; multiple: z.ZodBoolean; }, z.core.$strip>>; previewFromConfig: z.ZodBoolean; }, z.core.$strip>
+```
+
+### applyThemeUpdate
+```ts
+function applyThemeUpdate({ current, update, }: { current: StatusPageTheme; update: UpdateStatusPageTheme; }): StatusPageTheme
 ```
 
 ### clampSubscriptionCategories
@@ -787,7 +802,7 @@ const statusPageCapabilities: Record<"view" | "manage" | "viewPublished" | "publ
 
 ### statusPageContract
 ```ts
-const statusPageContract: { readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; customDomain: ...[len=23831 sha1=3f6936eb31db]
+const statusPageContract: { readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; customDomain: ...[len=23872 sha1=d107439757b7]
 ```
 
 ### statusPageParentResource

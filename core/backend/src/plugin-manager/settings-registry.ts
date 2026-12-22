@@ -23,7 +23,7 @@ const fragments = new Map<string, Map<string, Record<string, unknown>>>();
  */
 export type RegisteredSettings = Pick<
   SettingsDefinition,
-  "kind" | "id" | "version" | "updateMode"
+  "kind" | "id" | "version"
 >;
 
 const definitions = new Map<string, Map<string, RegisteredSettings>>();
@@ -83,7 +83,6 @@ export function registerPluginSettings<
     kind: definition.kind,
     id: definition.id,
     version: definition.version,
-    updateMode: definition.updateMode,
   };
   defs.set(definition.id, registered);
   definitions.set(pluginId, defs);

@@ -87,7 +87,7 @@ function genericChangedPayload(
  * fails validation yields `{ ok: false, reason }`: the caller logs and skips
  * the firing instead of starting a run on an undeclared payload.
  */
-export function changedToPayload({
+export async function changedToPayload({
   changeDerivers,
   changed,
   triggerId,
@@ -96,13 +96,11 @@ export function changedToPayload({
   changed: EntityChanged;
   /** Qualified id of the trigger being fired. */
   triggerId: string;
-}): EntityTriggerPayloadResult {
-  return (
-    changeDerivers.payload({ changed, triggerId }) ?? {
-      ok: true,
-      payload: genericChangedPayload(changed),
-    }
-  );
+}): Promise<EntityTriggerPayloadResult> {
+  const built = changeDerivers.payload({ changed, triggerId });
+  return built === undefined
+    ? { ok: true, payload: genericChangedPayload(changed) }
+    : built;
 }
 
 /** The log line for a change whose trigger payload could not be built. */
@@ -159,7 +157,7 @@ export async function handleDispatchJob(args: {
     }
     // Only enabled automations dispatch (disabled = paused).
     if (automation.status !== "enabled") return;
-    const built = changedToPayload({
+    const built = await changedToPayload({
       changeDerivers,
       changed: job.changed,
       triggerId: job.triggerId,
@@ -192,7 +190,7 @@ export async function handleDispatchJob(args: {
   // on an entity-driven trigger event (Stage 1 routes both).
   const lock = await deps.runStore.loadWaitLock(job.waitLockId);
   if (lock?.kind === "trigger") {
-    const built = changedToPayload({
+    const built = await changedToPayload({
       changeDerivers,
       changed: job.changed,
       triggerId: lock.eventId,

@@ -29,18 +29,23 @@ const demoSettings = defineSettings({
   ai: { get: { title: "Get settings", description: "Get the demo settings." }, update: { title: "Update settings", description: "Change the demo settings." } },
 });
 
-const replacingSettings = defineSettings({
-  id: "demo.replace",
+const nestedSettings = defineSettings({
+  id: "demo.nested",
   version: 1,
   schema: z.object({
-    enabled: z.boolean().default(false),
+    enabled: z.boolean().default(true),
     days: z.number().int().min(1).max(30).default(7),
+    home: z
+      .object({
+        enabled: z.boolean().default(true),
+        hidden: z.array(z.string()).default([]),
+      })
+      .default({ enabled: true, hidden: [] }),
   }),
-  default: { enabled: false, days: 7 },
-  update: "replace",
+  default: { enabled: true, days: 7, home: { enabled: true, hidden: [] } },
   access: manageRule,
-  names: { get: "getReplace", update: "setReplace" },
-  ai: { get: { title: "Get settings", description: "Get it." }, update: { title: "Update settings", description: "Replace it." } },
+  names: { get: "getNested", update: "setNested" },
+  ai: { get: { title: "Get settings", description: "Get it." }, update: { title: "Update settings", description: "Change it." } },
 });
 
 function memoryConfig() {
@@ -126,16 +131,21 @@ describe("createSettingsRouter", () => {
     expect(seen[0]).not.toHaveProperty("token");
   });
 
-  it("replace mode stores exactly the input, defaults filling the gaps", async () => {
+  it("an update never resets a field it omits, at the top level or nested", async () => {
     const { config, store } = memoryConfig();
+    const saved = { enabled: false, days: 20, home: { enabled: false, hidden: ["a"] } };
+    store.set("demo.nested", saved);
     const router = createSettingsRouter({
-      definition: replacingSettings,
+      definition: nestedSettings,
       getSettings: async () => createSettingsService({ config }),
     }) as Record<string, never>;
-    await call(router.setReplace, { enabled: true, days: 20 }, { context });
-    const result = await call(router.setReplace, { enabled: true }, { context });
-    expect(result).toEqual({ enabled: true, days: 7 });
-    expect(store.get("demo.replace")).toEqual({ enabled: true, days: 7 });
+    await call(router.setNested, {}, { context });
+    expect(store.get("demo.nested")).toEqual(saved);
+    await call(router.setNested, { home: { enabled: true } }, { context });
+    expect(store.get("demo.nested")).toEqual({
+      ...saved,
+      home: { enabled: true, hidden: ["a"] },
+    });
   });
 
   it("an internal store (no access) serves no procedures", () => {

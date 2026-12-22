@@ -330,6 +330,11 @@ const CHECKSTACK_PACKAGE_TYPES: readonly [...("plugin" | "backend" | "frontend" 
 const CLONE_NAME_SUFFIX: "(copy)"
 ```
 
+### CORRELATION_ID_HEADER
+```ts
+const CORRELATION_ID_HEADER: "x-correlation-id"
+```
+
 ### CapabilityDefinition
 ```ts
 interface CapabilityDefinition { readonly id: CapabilityId; readonly pluginId: string; readonly pluginTitle?: string; readonly key: string; readonly title: string; readonly description: string; readonly level: CapabilityLevel; readonly rules: readonly AccessRule[]; readonly ruleIds: readonly string[]; readonly requires: readonly CapabilityId[]; readonly publicSafe: boolean; readonly scopedBy?: CapabilityScope; readonly ref: CapabilityRef; }
@@ -542,7 +547,7 @@ interface DefineHookInput<S extends z.ZodType> { id: string; payload: Reparsable
 
 ### DefineSettingsOptions
 ```ts
-interface DefineSettingsOptions<TSchema extends z.ZodObject, TGet extends string, TUpdate extends string> { id: string; version: number; schema: TSchema; migrations?: MigrationChain<z.input<TSchema>>; default: z.infer<TSchema>; access?: AccessRule | { read: AccessRule; write: AccessRule; }; names?: { get: TGet; update: TUpdate; }; update?: "merge" | "replace"; ai?: { get: { title: Text; description: string; }; update: { title: Text; description: string; }; }; readScope?: "global" | "type"; }
+interface DefineSettingsOptions<TSchema extends z.ZodObject, TGet extends string, TUpdate extends string> { id: string; version: number; schema: TSchema; migrations?: MigrationChain<z.input<TSchema>>; default: z.infer<TSchema>; access?: AccessRule | { read: AccessRule; write: AccessRule; }; names?: { get: TGet; update: TUpdate; }; ai?: { get: { title: Text; description: string; }; update: { title: Text; description: string; }; }; readScope?: "global" | "type"; }
 ```
 
 ### DeletesDeclaration
@@ -737,7 +742,7 @@ type GateData = { procedure: { rules: string[]; mode: ProcedureGateKind; resourc
 
 ### GatePrincipal
 ```ts
-interface GatePrincipal { isAuthenticated: boolean; accessRules: readonly string[]; isInAnyTeam: boolean; managesAnyTeam: boolean; manageableTypes: ReadonlySet<string>; }
+interface GatePrincipal { isAuthenticated: boolean; accessRules: readonly string[]; isInAnyTeam: boolean; managesAnyTeam: boolean; teamGrants: TeamGrantTypes; }
 ```
 
 ### GitOpsLockDeclaration
@@ -897,7 +902,7 @@ type InstallPackageMetadata = z.infer<typeof installPackageMetadataSchema>;
 
 ### InstanceAccess
 ```ts
-type InstanceAccess = { readonly by: "global"; } | { readonly by: "id"; readonly param: string; } | { readonly by: "listFilter"; } | { readonly by: "record"; readonly key: string; } | { readonly by: "create"; readonly teamIdParam?: string; readonly idField?: string; readonly parent?: { readonly type: ResourceType; readonly idParam: string; }; readonly alsoAcceptCreatorOf?: readonly ResourceType[]; } | { readonly by: "parent"; readonly type: ResourceType; readonly action?: TeamAccessAction; readonly idParam: string; } | { readonly by: "parentRecord"; readonly type: ResourceType; readonly action?: TeamAccessAction; readonly key: string; } | { readonly by: "bulk"; readonly idsParam: string; } | { readonly by: "type"; readonly action?: TeamAccessAction; } | { readonly by: "object"; readonly typeParam: string; readonly idParam: string; readonly action?: TeamAccessAction | "share"; };
+type InstanceAccess = { readonly by: "global"; } | { readonly by: "id"; readonly idParam: string; } | { readonly by: "listFilter"; } | { readonly by: "record"; readonly key: string; } | { readonly by: "create"; readonly teamIdParam?: string; readonly idField?: string; readonly parent?: { readonly type: ResourceType; readonly idParam: string; }; readonly alsoAcceptCreatorOf?: readonly ResourceType[]; } | { readonly by: "parent"; readonly type: ResourceType; readonly action?: TeamAccessAction; readonly idParam: string; } | { readonly by: "parentRecord"; readonly type: ResourceType; readonly action?: TeamAccessAction; readonly key: string; } | { readonly by: "bulk"; readonly idsParam: string; } | { readonly by: "type"; readonly action?: TeamAccessAction; } | { readonly by: "object"; readonly typeParam: string; readonly idParam: string; readonly action?: TeamAccessAction | "share"; };
 ```
 
 ### InstanceAccessMode
@@ -1048,6 +1053,11 @@ const NEUTRAL_STATUS: "neutral"
 ### NON_LOADABLE_PACKAGE_TYPES
 ```ts
 const NON_LOADABLE_PACKAGE_TYPES: readonly ["tooling", "backend-api"]
+```
+
+### NO_TEAM_GRANTS
+```ts
+const NO_TEAM_GRANTS: Readonly<Record<TeamGrantLevel, ReadonlySet<string>>>
 ```
 
 ### NUMERIC_OPERATORS
@@ -1221,6 +1231,11 @@ interface ParseStoredConfigOptions<T> { schema: z.ZodType<T>; data: unknown; onB
 type ParseSuccess<T> = { success: true; data: T; };
 ```
 
+### PartialUpdateSchema
+```ts
+type PartialUpdateSchema<S extends z.ZodRawShape> = z.ZodObject<{ [K in keyof S]: PatchField<S[K]>; }>;
+```
+
 ### PlainConfigMeta
 ```ts
 type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
@@ -1283,7 +1298,7 @@ interface PluginRoutes<T extends Record<string, RouteDefinition<string>> = Recor
 
 ### PluginRuleError
 ```ts
-class PluginRuleError { cause?: unknown; constructor(__0: { code: PluginErrorCode; message: string; cause?: unknown; }); message: string; name: string; readonly __@BRAND@65292: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP ...[len=1635 sha1=819237f1d1ad]
+class PluginRuleError { cause?: unknown; constructor(__0: { code: PluginErrorCode; message: string; cause?: unknown; }); message: string; name: string; readonly __@BRAND@65924: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP ...[len=1635 sha1=27f1459c1be4]
 ```
 
 ### PluginSource
@@ -1318,12 +1333,12 @@ interface ProcedureAccessFact<T> { loading: boolean; value: T | undefined; }
 
 ### ProcedureAccessFacts
 ```ts
-interface ProcedureAccessFacts { rulesLoading: boolean; isAuthenticated: boolean; canCreate?: ProcedureAccessFact<boolean>; manageableTypes?: ProcedureAccessFact<readonly string[]>; accessibleTypes?: ProcedureAccessFact<readonly string[]>; accessibleIds?: ProcedureAccessFact<readonly string[]>; parentAccessibleIds?: ProcedureAccessFact<readonly string[]>; }
+interface ProcedureAccessFacts { rulesLoading: boolean; isAuthenticated: boolean; canCreate?: ProcedureAccessFact<boolean>; teamGrants?: ProcedureAccessFact<TeamGrantTypes>; accessibleIds?: ProcedureAccessFact<readonly string[]>; parentAccessibleIds?: ProcedureAccessFact<readonly string[]>; }
 ```
 
 ### ProcedureAccessFetch
 ```ts
-interface ProcedureAccessFetch { canCreate?: { objectType: string; parentType?: string; parentAction?: ProcedureGate["parentAction"]; alsoAcceptCreatorOf?: string[]; }; manageableTypes?: true; accessibleTypes?: { action: ProcedureGate["action"]; }; accessibleIds?: { objectType: string; resourceIds: string[]; action: ProcedureGate["action"]; }; parentAccessibleIds?: { objectType: string; resourceIds: string[]; action: ProcedureGate["action"]; }; }
+interface ProcedureAccessFetch { canCreate?: { objectType: string; parentType?: string; parentAction?: ProcedureGate["parentAction"]; alsoAcceptCreatorOf?: string[]; }; teamGrants?: true; accessibleIds?: { objectType: string; resourceIds: string[]; action: ProcedureGate["action"]; }; parentAccessibleIds?: { objectType: string; resourceIds: string[]; action: ProcedureGate["action"]; }; }
 ```
 
 ### ProcedureAccessPlan
@@ -1903,7 +1918,7 @@ interface SettingsChangeGateGap { pluginId: string; pageId: string; sectionId: s
 
 ### SettingsDefinition
 ```ts
-interface SettingsDefinition<T extends z.ZodObject = z.ZodObject, TGet extends string = string, TUpdate extends string = string> { readonly kind: "settings"; readonly id: string; readonly version: number; readonly config: Versioned<z.infer<T>>; readonly schema: T; readonly default: z.infer<T>; readonly updateMode: "merge" | "replace"; readonly redactedSchema: z.ZodType<RedactedOf<T>, RedactedOf<T>>; readonly names: { get: TGet; update: TUpdate; } | undefined; readonly procedures: ProceduresOf<T, TGet, TUpdate>; }
+interface SettingsDefinition<T extends z.ZodObject = z.ZodObject, TGet extends string = string, TUpdate extends string = string> { readonly kind: "settings"; readonly id: string; readonly version: number; readonly config: Versioned<z.infer<T>>; readonly schema: T; readonly default: z.infer<T>; readonly redactedSchema: z.ZodType<RedactedOf<T>, RedactedOf<T>>; readonly names: { get: TGet; update: TUpdate; } | undefined; readonly procedures: ProceduresOf<T, TGet, TUpdate>; }
 ```
 
 ### SettingsFieldDescriptor
@@ -2051,6 +2066,21 @@ type TarballPluginSource = z.infer<typeof tarballPluginSourceSchema>;
 type TeamAccessAction = AccessLevel;
 ```
 
+### TeamGrantLevel
+```ts
+type TeamGrantLevel = TeamAccessAction | "create";
+```
+
+### TeamGrantNeed
+```ts
+interface TeamGrantNeed { type: string; level: TeamGrantLevel; }
+```
+
+### TeamGrantTypes
+```ts
+type TeamGrantTypes = Readonly<Record<TeamGrantLevel, ReadonlySet<string>>>;
+```
+
 ### TeamRole
 ```ts
 type TeamRole = (typeof TEAM_ROLES)[number];
@@ -2153,7 +2183,7 @@ const VALUELESS_OPERATORS: readonly ["exists", "notExists", "isNull", "isNotNull
 
 ### Versioned
 ```ts
-class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1215 sha1=84fcd919c9fa]
+class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1215 sha1=2dd8784d9705]
 ```
 
 ### VersionedOptions
@@ -2169,6 +2199,11 @@ interface VersionedPluginRecord<T = unknown> extends VersionedRecord<T> { plugin
 ### VersionedRecord
 ```ts
 interface VersionedRecord<T = unknown> { version: number; data: T; migratedAt?: Date; originalVersion?: number; }
+```
+
+### acceptCorrelationId
+```ts
+function acceptCorrelationId({ value, }: { value: string | null | undefined; }): string | undefined
 ```
 
 ### actualTypeOf
@@ -2334,6 +2369,11 @@ function buildSettingsSearchIndex({ pages, }: { pages: readonly ResolvedSettings
 ### buildVersionedApiPath
 ```ts
 function buildVersionedApiPath({ prefix, pluginId, version, }: { prefix: ApiProtocolPrefix; pluginId: string; version: number; }): string
+```
+
+### canAccessType
+```ts
+function canAccessType({ accessRule, objectType, parentType, principal, }: { accessRule: AccessRule; objectType: string; parentType?: string; principal: GatePrincipal; }): boolean
 ```
 
 ### capabilityLevelRank
@@ -2761,6 +2801,11 @@ function gateProcedures({ gate, }: { gate: Gate; }): ProcedureWithMeta[]
 function gateRules({ gate }: { gate: Gate; }): AccessRule[]
 ```
 
+### gateTeamNeeds
+```ts
+function gateTeamNeeds({ gate }: { gate: Gate; }): TeamGrantNeed[]
+```
+
 ### gateTeamTypes
 ```ts
 function gateTeamTypes({ gate }: { gate: Gate; }): string[]
@@ -3041,6 +3086,11 @@ function isUsableGateSatisfied({ plan, grantedRuleIds, team, }: { plan: UsableGa
 function isValuelessOperator(op: RuleOperator): boolean
 ```
 
+### isWholeValue
+```ts
+function isWholeValue(schema: z.ZodTypeAny): boolean
+```
+
 ### joinRoutePath
 ```ts
 function joinRoutePath({ mount, path, }: { mount: string; path: string; }): string
@@ -3069,6 +3119,11 @@ function listDefinedOptionsResolvers(): readonly OptionsResolverRef[]
 ### lucideIconSchema
 ```ts
 const lucideIconSchema: z.ZodType<IconName, unknown, z.core.$ZodTypeInternals<IconName, unknown>>
+```
+
+### mergePartialUpdate
+```ts
+function mergePartialUpdate<T extends object>({ schema, current, update, }: { schema: z.ZodObject; current: T; update: object; }): T
 ```
 
 ### mergeRoutes
@@ -3189,6 +3244,11 @@ function parseQualifiedRuleId({ qualifiedId, }: { qualifiedId: string; }): { pre
 ### parseStoredConfig
 ```ts
 function parseStoredConfig<T>({ schema, data, onBoundViolation, }: ParseStoredConfigOptions<T>): T
+```
+
+### partialUpdate
+```ts
+function partialUpdate<S extends z.ZodRawShape>(schema: z.ZodObject<S>): PartialUpdateSchema<S>
 ```
 
 ### personaFromCookieHeader
@@ -3687,6 +3747,11 @@ const tarballPluginSourceSchema: z.ZodObject<{ type: z.ZodLiteral<"tarball">; ar
 function teamActionForLevel({ level, }: { level: AccessLevel; }): TeamAccessAction
 ```
 
+### teamGrantTypes
+```ts
+function teamGrantTypes({ read, operate, manage, create, }: Partial<Record<TeamGrantLevel, Iterable<string>>>): TeamGrantTypes
+```
+
 ### teamRoleSatisfies
 ```ts
 function teamRoleSatisfies({ role, action, }: { role: string; action: ObjectAccessAction; }): boolean
@@ -3790,6 +3855,11 @@ function validateSecretIds({ schema, label, }: { schema: z.ZodTypeAny; label: st
 ### versionApiUrl
 ```ts
 function versionApiUrl({ url, apiBasePath, }: { url: URL; apiBasePath: string; }): URL
+```
+
+### wholeValue
+```ts
+function wholeValue<T extends z.ZodTypeAny>(schema: T): T
 ```
 
 ### withConfigMeta

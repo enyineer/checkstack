@@ -5,6 +5,7 @@ import {
   isUsableGateSatisfied,
   planProcedureAccess,
   planUsableGate,
+  teamGrantTypes,
   type AccessRule,
   type Gate,
   type GatePrincipal,
@@ -54,7 +55,7 @@ export interface GateHarness {
   hold: (rules: readonly string[]) => void;
   /**
    * Simulate a team-scoped caller: the resource types a team grants any role on
-   * (`myAccessibleTypes`) and whether a team creator grant allows creating
+   * (`myTeamGrantTypes`) and whether a team creator grant allows creating
    * (`canCreate`). Used by the usable / procedure verdicts, exactly like the
    * real access API, so a test can prove a team manager (no global rule) sees a
    * control.
@@ -91,6 +92,10 @@ export function createGateHarness(): GateHarness {
   const apis = new Map<string, unknown>();
   const calls: RecordedCall[] = [];
 
+  // `holdTeam({ types })` stands for an Editor role on objects of the types.
+  const teamGrants = () =>
+    teamGrantTypes({ manage: teamTypes, create: teamCanCreate ? teamTypes : [] });
+
   const ruleAllowed = (rule: AccessRule): boolean =>
     isAccessRuleSatisfied([...held], rule);
   const grantedIds = (
@@ -118,8 +123,7 @@ export function createGateHarness(): GateHarness {
         rulesLoading: false,
         isAuthenticated: true,
         canCreate: fact(teamCanCreate),
-        manageableTypes: fact(teamTypes),
-        accessibleTypes: fact(teamTypes),
+        teamGrants: fact(teamGrants()),
         // A team grant on a type (`holdTeam({ types })`) stands for a grant on
         // every instance of it, so each asked-for id of that type is granted.
         accessibleIds: fact(grantedIds(plan.fetch.accessibleIds)),
@@ -147,7 +151,7 @@ export function createGateHarness(): GateHarness {
     accessRules: held,
     isInAnyTeam: teamTypes.length > 0 || teamCanCreate,
     managesAnyTeam: false,
-    manageableTypes: new Set(teamCanCreate ? teamTypes : []),
+    teamGrants: teamGrants(),
   });
 
   const accessApi = {

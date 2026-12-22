@@ -34,7 +34,7 @@ const widgetContract = {
     ai: { title: "Test tool", effect: "read", description: "Get one widget by id." },
     userType: "user",
     access: [widgetResource.rules.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: z.string().max(36) }))
     .output(z.object({ id: z.string(), name: z.string() })),
@@ -42,7 +42,7 @@ const widgetContract = {
     ai: { title: "Test tool", effect: "destructive", description: "Delete a widget by id." },
     userType: "user",
     access: [widgetResource.rules.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: z.string().max(36) }))
     .output(z.object({ deleted: z.boolean() })),

@@ -32,12 +32,14 @@ returnPath: string;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SignInMethodSlot } from "@checkstack/auth-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SignInMethodSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SignInMethodSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: SignInMethodContext
 });
 ```
@@ -62,12 +64,14 @@ canManageThisTeam: boolean;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(TeamDetailSectionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(TeamDetailSectionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: TeamDetailSectionContext
 });
 ```

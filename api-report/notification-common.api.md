@@ -290,6 +290,11 @@ type IdentityDiscovery = z.infer<typeof IdentityDiscoverySchema>;
 const IdentityDiscoverySchema: z.ZodObject<{ mode: z.ZodEnum<{ email: "email"; account: "account"; off: "off"; }>; directoryField: z.ZodOptional<z.ZodString>; providerId: z.ZodOptional<z.ZodString>; vouch: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
 ```
 
+### IdentityDiscoveryUpdate
+```ts
+type IdentityDiscoveryUpdate = Omit<IdentityDiscovery, "vouch"> & { vouch?: boolean; };
+```
+
 ### IdentityLoginStatusSchema
 ```ts
 const IdentityLoginStatusSchema: z.ZodObject<{ status: z.ZodEnum<{ available: "available"; unavailable: "unavailable"; untested: "untested"; "not-configured": "not-configured"; }>; reason: z.ZodOptional<z.ZodString>; checkedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; probe: z.ZodEnum<{ unknown: "unknown"; "oauth-server": "oauth-server"; "no-oauth-server": "no-oauth-server"; unreachable: "unreachable"; }>; redirectUri: z.ZodString; }, z.core.$strip>
@@ -397,7 +402,7 @@ const NotificationActionSchema: z.ZodObject<{ label: z.ZodString; url: z.ZodStri
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47839 sha1=176e80d3d833]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47840 sha1=3ee07f32c1d5]
 ```
 
 ### NotificationContract
@@ -662,7 +667,7 @@ function followRef<TResource>(target: NotificationTarget<TResource>, resourceKey
 
 ### identityProcedures
 ```ts
-const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.Zo ...[len=8365 sha1=018cebab718d]
+const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.Zo ...[len=8366 sha1=bcdac14923a6]
 ```
 
 ### isEverything
@@ -697,7 +702,7 @@ const notificationCapabilities: Record<"manage" | "send", CapabilityDefinition>
 
 ### notificationContract
 ```ts
-const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47826 sha1=877d03a40369]
+const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47827 sha1=c8e24a4c8b59]
 ```
 
 ### notificationRoutes

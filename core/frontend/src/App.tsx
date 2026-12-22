@@ -20,6 +20,7 @@ import {
   IA_SETTINGS,
   IaNodes,
   iaNodeLanding,
+  NO_TEAM_GRANTS,
 } from "@checkstack/common";
 import {
   ApiProvider,
@@ -835,7 +836,7 @@ function AppWithApis() {
             accessRules: ["*"],
             isInAnyTeam: true,
             managesAnyTeam: true,
-            manageableTypes: new Set<string>(),
+            teamGrants: NO_TEAM_GRANTS,
           },
         }),
         useResourceAccess: () => ({

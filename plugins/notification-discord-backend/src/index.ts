@@ -1,4 +1,4 @@
-import { SUBJECT_STATUS_EMOJI, createWebhookFetch, notificationStrategyExtensionPoint, omittedSubjectCount, postJson, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type NotificationThreadRef, type RichNotification, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import { SUBJECT_STATUS_EMOJI, createWebhookFetch, notificationStrategyExtensionPoint, omittedSubjectCount, postJson, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationFailureKind, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type NotificationThreadRef, type RichNotification, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
 import { createBackendPlugin, configString, secret, Versioned } from "@checkstack/backend-api";
@@ -615,7 +615,7 @@ function createDiscordStrategy({
     logger: Logger;
   }): Promise<
     | { ok: true; created: z.infer<typeof discordMessageSchema> | undefined }
-    | { ok: false; error: string; retryAfterMs?: number }
+    | { ok: false; error: string; failure?: NotificationFailureKind; retryAfterMs?: number }
   > => {
     const result =
       target.kind === "webhook"
@@ -783,7 +783,7 @@ function createDiscordStrategy({
       const { contact, userConfig, notification, logger, strategyConfig } = context;
 
       const target = await resolveTarget({ contact, userConfig, strategyConfig, logger });
-      if ("error" in target) return { success: false, error: target.error };
+      if ("error" in target) return { success: false, failure: "permanent", error: target.error };
 
       // The button only works when the application can verify the click.
       const interactive = discordInteractionHandler.isEnabled({ strategyConfig });
@@ -808,7 +808,7 @@ function createDiscordStrategy({
           logger,
         });
         if (!result.ok) {
-          return { success: false, error: result.error, retryAfterMs: result.retryAfterMs };
+          return { success: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
         }
         const created = result.created;
         return {
@@ -849,7 +849,7 @@ function createDiscordStrategy({
       });
       return followUp.ok
         ? { success: true, externalId: followUp.created?.id }
-        : { success: false, error: followUp.error, retryAfterMs: followUp.retryAfterMs };
+        : { success: false, error: followUp.error, failure: followUp.failure, retryAfterMs: followUp.retryAfterMs };
     },
 
     async sendDigest(
@@ -857,7 +857,7 @@ function createDiscordStrategy({
     ): Promise<NotificationDeliveryResult> {
       const { contact, userConfig, digest, logger, strategyConfig } = context;
       const target = await resolveTarget({ contact, userConfig, strategyConfig, logger });
-      if ("error" in target) return { success: false, error: target.error };
+      if ("error" in target) return { success: false, failure: "permanent", error: target.error };
       const result = await post({
         target,
         message: buildDiscordDigestMessage({ digest }),
@@ -865,7 +865,7 @@ function createDiscordStrategy({
       });
       return result.ok
         ? { success: true, externalId: result.created?.id }
-        : { success: false, error: result.error, retryAfterMs: result.retryAfterMs };
+        : { success: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
     },
   };
 }

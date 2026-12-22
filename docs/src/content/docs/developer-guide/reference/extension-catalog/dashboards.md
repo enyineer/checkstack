@@ -48,14 +48,16 @@ useQueryData: (args: DataSourceUseQueryDataArgs) => DataSourceQueryResult;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { DashboardDataSourceSlot } from "@checkstack/dashboards-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(DashboardDataSourceSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(DashboardDataSourceSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: DataSourceQueryEditorProps
-  metadata: { /* DashboardDataSourceMetadata */ },
+  metadata: { /* DashboardDataSourceMetadata: fill in dataSourceId: ..., label: ..., description: ..., produces: ..., defaultQuery: ..., normalizeQuery: ..., describeQuery: ..., useQueryData: ... */ },
 });
 ```
 
@@ -80,14 +82,16 @@ panels: Panel[];
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { DashboardTemplatePanelsSlot } from "@checkstack/dashboards-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(DashboardTemplatePanelsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(DashboardTemplatePanelsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* DashboardTemplatePanelsMetadata */ },
+  metadata: { /* DashboardTemplatePanelsMetadata: fill in templateId: ..., panels: ... */ },
 });
 ```
 
@@ -150,13 +154,15 @@ OptionsEditor?: React.ComponentType<VisualizationOptionsEditorProps>;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { DashboardVisualizationSlot } from "@checkstack/dashboards-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(DashboardVisualizationSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(DashboardVisualizationSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: VisualizationProps
-  metadata: { /* DashboardVisualizationMetadata */ },
+  metadata: { /* DashboardVisualizationMetadata: fill in visualizationId: ..., label: ..., description: ..., acceptsQueries: ..., accepts: ..., optionsSchema: ..., optionsVersion: ..., defaultOptions: ..., defaultSize: ... */ },
 });
 ```

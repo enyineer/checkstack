@@ -264,7 +264,7 @@ export const incidentResource = defineResource(pluginMetadata, "incident", {
 });
 
 // In the contract: each procedure names its rule and instanceAccess mode
-//   access: [incidentAccess.manage], instanceAccess: { by: "id", param: "id" }
+//   access: [incidentAccess.manage], instanceAccess: { by: "id", idParam: "id" }
 
 // In incident-backend
 env.registerResource({ resource: incidentResource });

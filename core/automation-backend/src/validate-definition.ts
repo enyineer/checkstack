@@ -9,6 +9,7 @@
  *
  *   - unknown trigger `event` / action `action` ids,
  *   - per-trigger `config` that violates the trigger's versioned `config` schema,
+ *   - values read from a name that does not exist (reference-validation.ts),
  *   - per-action `config` that violates the action's config schema
  *     (wrong enum value, missing required field, wrong type, AND —
  *     because we validate in strict mode — unknown/typo'd keys).
@@ -28,7 +29,9 @@ import {
 } from "@checkstack/automation-common";
 import type { ActionRegistry } from "./action-registry";
 import type { ArtifactTypeRegistry } from "./artifact-type-registry";
+import type { RegisteredTrigger } from "@checkstack/automation-backend-api";
 import type { TriggerRegistry } from "./trigger-registry";
+import { collectReferenceIssues } from "./reference-validation";
 import { collectOutcomeConditionIssues } from "./outcomes/outcome-condition-validation";
 import type { OutcomeConditionDeps } from "./outcomes/outcome-conditions";
 import { collectOutcomeTriggerIssues } from "./outcomes/outcome-trigger-validation";
@@ -117,6 +120,9 @@ export async function collectDefinitionIssues(
   await validateActionList(parsed.data.actions, ["actions"], deps, issues);
   validateActionIds(parsed.data.actions, ["actions"], deps, issues);
   validateArtifactWiring(parsed.data, deps, issues);
+  issues.push(
+    ...collectReferenceIssues({ definition: parsed.data, ...deps }).errors,
+  );
   if (deps.connectionLookup) {
     const connectionIssues = await collectConnectionIdIssues({
       actions: parsed.data.actions,
@@ -864,8 +870,40 @@ async function validateTriggers(
         basePath: ["triggers", index, "config"],
         issues,
       });
+      issues.push(
+        ...(await triggerConfigRuleIssues({
+          registered,
+          config: trigger.config ?? {},
+          basePath: ["triggers", index, "config"],
+        })),
+      );
     }
   }
+}
+
+/**
+ * The rules a trigger states about its own config (`validateConfig`), for a
+ * config its schema accepts; a malformed one was already reported.
+ */
+async function triggerConfigRuleIssues({
+  registered,
+  config,
+  basePath,
+}: {
+  registered: RegisteredTrigger;
+  config: unknown;
+  basePath: Array<string | number>;
+}): Promise<DefinitionIssue[]> {
+  if (!registered.config || !registered.validateConfig) return [];
+  let parsed: unknown;
+  try {
+    parsed = await registered.config.parseStrictAssumingV1(config);
+  } catch {
+    return [];
+  }
+  return registered
+    .validateConfig({ config: parsed })
+    .map(({ path, message }) => ({ path: [...basePath, ...path], message }));
 }
 
 const CLOSE_ARTIFACT_TEMPLATE =
@@ -1128,81 +1166,36 @@ function toPathSegment(segment: PropertyKey): string | number {
     : String(segment);
 }
 
-// ─── Save-time action config check ──────────────────────────────────────
+// ─── Save-time comparison ───────────────────────────────────────────────
+
+/** An issue without its position: the same problem after steps moved around it. */
+function issueKey({ path, message }: DefinitionIssue): string {
+  return `${path.filter((segment) => typeof segment === "string").join(".")}|${message}`;
+}
 
 /**
- * Every provider step's `config` checked against its registered action's
- * schema (migrate-then-strict, the same pass the editor runs). Used by
- * create / update so an API, SDK or MCP caller cannot persist a config the
- * editor then refuses to save and the run fails on (e.g. `secretEnv: []`
- * where a record is required). Steps whose action is not registered on this
- * instance are skipped here: a disabled plugin must not block unrelated edits.
+ * The issues that are not already in `known`, counted: a second copy of a known
+ * problem is new.
  */
-export async function collectActionConfigIssues({
-  actions,
-  actionRegistry,
-}: {
-  actions: ActionInput[];
-  actionRegistry: Pick<ActionRegistry, "getAction">;
-}): Promise<DefinitionIssue[]> {
-  const issues: DefinitionIssue[] = [];
-  await walkActionConfigs({ actions, path: ["actions"], actionRegistry, issues });
-  return issues;
-}
-
-async function walkActionConfigs({
-  actions,
-  path,
-  actionRegistry,
+export function withoutKnownIssues({
   issues,
+  known,
 }: {
-  actions: ActionInput[];
-  path: Array<string | number>;
-  actionRegistry: Pick<ActionRegistry, "getAction">;
-  issues: DefinitionIssue[];
-}): Promise<void> {
-  for (const [index, action] of actions.entries()) {
-    const at = [...path, index];
-    if ("action" in action) {
-      const registered = actionRegistry.getAction(action.action);
-      if (registered) {
-        await collectVersionedIssues({
-          config: registered.config,
-          value: action.config,
-          basePath: [...at, "config"],
-          issues,
-        });
-      }
-    } else {
-      for (const child of childActionLists(action)) {
-        await walkActionConfigs({
-          actions: child.actions,
-          path: [...at, ...child.suffix],
-          actionRegistry,
-          issues,
-        });
-      }
-    }
+  issues: readonly DefinitionIssue[];
+  known: readonly DefinitionIssue[];
+}): DefinitionIssue[] {
+  const remaining = new Map<string, number>();
+  for (const issue of known) {
+    const key = issueKey(issue);
+    remaining.set(key, (remaining.get(key) ?? 0) + 1);
   }
-}
-
-/** The nested step lists of a control-flow step, with their path suffix. */
-function childActionLists(
-  action: ActionInput,
-): Array<{ actions: ActionInput[]; suffix: Array<string | number> }> {
-  if ("choose" in action) {
-    const branches = action.choose.map((branch, branchIndex) => ({
-      actions: branch.sequence,
-      suffix: ["choose", branchIndex, "sequence"],
-    }));
-    return action.else ? [...branches, { actions: action.else, suffix: ["else"] }] : branches;
-  }
-  if ("parallel" in action) return [{ actions: action.parallel, suffix: ["parallel"] }];
-  if ("repeat" in action) {
-    return [{ actions: action.repeat.sequence, suffix: ["repeat", "sequence"] }];
-  }
-  if ("sequence" in action) return [{ actions: action.sequence, suffix: ["sequence"] }];
-  return [];
+  return issues.filter((issue) => {
+    const key = issueKey(issue);
+    const count = remaining.get(key) ?? 0;
+    if (count === 0) return true;
+    remaining.set(key, count - 1);
+    return false;
+  });
 }
 
 /** One BAD_REQUEST message listing every config issue with its path. */

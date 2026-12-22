@@ -5,12 +5,18 @@ import {
   planUsableGate,
   decideProcedureAccess,
   planProcedureAccess,
-  resolveProcedureGate,
+  canAccessType,
+  teamGrantTypes,
+  teamRoleSatisfies,
+  NO_TEAM_GRANTS,
   type AccessRule,
   type Gate,
   type GatePrincipal,
   type ProcedureWithMeta,
   type ResourceType,
+  type TeamAccessAction,
+  type TeamGrantTypes,
+  type TeamRole,
 } from "@checkstack/common";
 import type { AccessApi } from "@checkstack/frontend-api";
 
@@ -45,21 +51,33 @@ function principalOf({
   rules,
   inTeam,
   managesTeam,
-  manageableTypes,
+  teamGrants = NO_TEAM_GRANTS,
 }: {
   signedIn: boolean;
   rules: readonly string[];
   inTeam: boolean;
   managesTeam: boolean;
-  manageableTypes: readonly string[];
+  teamGrants?: TeamGrantTypes;
 }): GatePrincipal {
   return {
     isAuthenticated: signedIn,
     accessRules: rules,
     isInAnyTeam: inTeam,
     managesAnyTeam: managesTeam,
-    manageableTypes: new Set(manageableTypes),
+    teamGrants,
   };
+}
+
+function typesSatisfying({
+  roles,
+  action,
+}: {
+  roles: Readonly<Record<string, TeamRole>>;
+  action: TeamAccessAction;
+}): string[] {
+  return Object.entries(roles)
+    .filter(([, role]) => teamRoleSatisfies({ role, action }))
+    .map(([type]) => type);
 }
 
 /** A signed-in user holding every rule (`"*"`), as the dev admin does. */
@@ -71,7 +89,6 @@ export function adminPersona(): Persona {
       rules: ["*"],
       inTeam: true,
       managesTeam: true,
-      manageableTypes: [],
     }),
     accessibleIds: {},
     canCreate: true,
@@ -93,7 +110,6 @@ export function userPersona({
       rules,
       inTeam: false,
       managesTeam: false,
-      manageableTypes: [],
     }),
     accessibleIds: {},
     canCreate: false,
@@ -103,11 +119,14 @@ export function userPersona({
 /**
  * A team-scoped user: no global rule (unless `rules` says so), a member of a
  * team that holds grants. `manageableTypes` are the qualified types the team
- * may create or manage, `accessibleIds` the objects it holds a role on.
+ * may create or manage, `roles` the weaker roles it holds on SOME object of a
+ * type (`{ "catalog.system": "viewer" }`), `accessibleIds` the objects it holds
+ * a role on (at least Viewer, or the role `roles` names for the type).
  */
 export function teamPersona({
   rules = NO_RULES,
   manageableTypes = [],
+  roles = {},
   accessibleIds = {},
   canCreate = false,
   manager = false,
@@ -115,6 +134,7 @@ export function teamPersona({
 }: {
   rules?: readonly string[];
   manageableTypes?: readonly string[];
+  roles?: Readonly<Record<string, TeamRole>>;
   accessibleIds?: Readonly<Record<string, readonly string[]>>;
   canCreate?: boolean;
   /** The user manages (not just belongs to) a team. */
@@ -128,7 +148,20 @@ export function teamPersona({
       rules,
       inTeam: true,
       managesTeam: manager,
-      manageableTypes,
+      teamGrants: teamGrantTypes({
+        read: [
+          ...typesSatisfying({ roles, action: "read" }),
+          ...Object.entries(accessibleIds)
+            .filter(([, ids]) => ids.length > 0)
+            .map(([type]) => type),
+        ],
+        operate: typesSatisfying({ roles, action: "operate" }),
+        manage: [
+          ...manageableTypes,
+          ...typesSatisfying({ roles, action: "manage" }),
+        ],
+        create: manageableTypes,
+      }),
     }),
     accessibleIds,
     canCreate,
@@ -146,7 +179,6 @@ export function guestPersona({
       rules,
       inTeam: false,
       managesTeam: false,
-      manageableTypes: [],
     }),
     accessibleIds: {},
     canCreate: false,
@@ -167,8 +199,6 @@ export function createPersonaAccessApi({
   const { principal } = persona;
   const holds = (rule: AccessRule): boolean =>
     isAccessRuleSatisfied(principal.accessRules, rule);
-  const teamHasType = (type: string | undefined): boolean =>
-    type !== undefined && principal.manageableTypes.has(type);
   const holdsObject = ({
     objectType,
     id,
@@ -212,16 +242,7 @@ export function createPersonaAccessApi({
         rulesLoading: false,
         isAuthenticated: principal.isAuthenticated,
         canCreate: fact(persona.canCreate),
-        manageableTypes: fact([...principal.manageableTypes]),
-        // A grant on any object of a type, or a team that manages the type.
-        accessibleTypes: fact([
-          ...new Set([
-            ...principal.manageableTypes,
-            ...Object.entries(persona.accessibleIds)
-              .filter(([, ids]) => ids.length > 0)
-              .map(([type]) => type),
-          ]),
-        ]),
+        teamGrants: fact(principal.teamGrants),
         accessibleIds: idsOf(plan.fetch.accessibleIds),
         parentAccessibleIds: idsOf(plan.fetch.parentAccessibleIds),
       },
@@ -231,31 +252,9 @@ export function createPersonaAccessApi({
   return {
     useAccess: (rule) => allowed(holds(rule)),
     useCanAccessType: ({ accessRule, objectType, parentType }) =>
-      allowed(
-        holds(accessRule) || teamHasType(objectType) || teamHasType(parentType),
-      ),
-    useSurfaceAccess: (procedure) => {
-      const gate = resolveProcedureGate({ procedure });
-      if (gate.kind === "noRule") {
-        // The shared evaluator, as the real access API does.
-        return allowed(
-          decideProcedureAccess({
-            plan: planProcedureAccess({
-              procedure,
-              accessRules: principal.accessRules,
-              rulesLoading: false,
-              isAuthenticated: principal.isAuthenticated,
-            }),
-            facts: { rulesLoading: false, isAuthenticated: principal.isAuthenticated },
-          }).allowed,
-        );
-      }
-      return allowed(
-        holds(gate.accessRule) ||
-          teamHasType(gate.objectType) ||
-          teamHasType(gate.parentType),
-      );
-    },
+      allowed(canAccessType({ accessRule, objectType, parentType, principal })),
+    useSurfaceAccess: (procedure) =>
+      allowed(evaluateGate({ gate: { procedure }, principal })),
     useGatePrincipal: () => ({ loading: false, principal }),
     useGateAccess: (gate: Gate) =>
       allowed(evaluateGate({ gate, principal })),
@@ -274,16 +273,25 @@ export function createPersonaAccessApi({
     }),
     useProcedureAccess: (procedure, input) =>
       procedureVerdict({ procedure, input }),
-    useUsableAccess: (procedure) =>
-      allowed(
+    useUsableAccess: (procedure) => {
+      const plan = planUsableGate({ procedure });
+      const { team } = plan;
+      return allowed(
         isUsableGateSatisfied({
-          plan: planUsableGate({ procedure }),
+          plan,
           grantedRuleIds: principal.accessRules,
           team: {
             canCreate: persona.canCreate,
-            accessibleTypes: [...principal.manageableTypes],
+            accessibleTypes:
+              team.kind === "types"
+                ? [
+                    ...principal.teamGrants[team.action],
+                    ...(team.objectGrantsOnly ? [] : principal.teamGrants.create),
+                  ]
+                : [],
           },
         }),
-      ),
+      );
+    },
   };
 }

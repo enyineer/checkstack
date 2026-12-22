@@ -101,7 +101,7 @@ export async function routeEntityChange(args: {
   for (const eventId of eventIds) {
     const registered = deps.registries.triggers.getTrigger(eventId);
     if (!registered || registered.outcome) continue;
-    const built = changedToPayload({
+    const built = await changedToPayload({
       changeDerivers,
       changed,
       triggerId: eventId,

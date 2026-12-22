@@ -39,6 +39,7 @@ import {
   AutomationDefinitionSchema,
   normaliseRunSubject,
   type TriggerInfo,
+  type SavedAutomation,
 } from "@checkstack/automation-common";
 import {
   evaluateBoolean,
@@ -65,7 +66,12 @@ import {
 } from "./automation-writes";
 import { dispatchTrigger } from "./dispatch/engine";
 import type { DispatchDeps } from "./dispatch/types";
-import { collectDefinitionIssues } from "./validate-definition";
+import {
+  collectDefinitionIssues,
+  withoutKnownIssues,
+  type DefinitionIssue,
+} from "./validate-definition";
+import { collectReferenceIssues } from "./reference-validation";
 import {
   resolveResolutionRootFromStore,
   resolveScriptPackagesDir,
@@ -111,6 +117,17 @@ import {
   collectTargetReadabilityIssues,
   collectTargetWarnings,
 } from "./outcomes/target-save-checks";
+
+/** A write's answer: `warnings` only when there is something to look at. */
+function withWarnings({
+  automation,
+  warnings,
+}: {
+  automation: Automation;
+  warnings: DefinitionIssue[];
+}): SavedAutomation {
+  return warnings.length > 0 ? { ...automation, warnings } : automation;
+}
 
 interface RouterDeps {
   db: SafeDatabase<typeof schema>;
@@ -606,8 +623,9 @@ export function createAutomationRouter(deps: RouterDeps) {
           },
         }),
       );
-      logger.info(`Created automation "${created.name}" (${created.id})`);
-      return redact(created);
+      const { automation, warnings } = created;
+      logger.info(`Created automation "${automation.name}" (${automation.id})`);
+      return withWarnings({ automation: await redact(automation), warnings });
     }),
 
     updateAutomation: os.updateAutomation.handler(async ({ input, context }) => {
@@ -660,7 +678,10 @@ export function createAutomationRouter(deps: RouterDeps) {
       if (!updated) {
         throw notFound({ what: "Automation", id: input.id });
       }
-      return redact(updated);
+      return withWarnings({
+        automation: await redact(updated.automation),
+        warnings: updated.warnings,
+      });
     }),
 
     deleteAutomation: os.deleteAutomation.handler(async ({ input }) => {
@@ -687,21 +708,32 @@ export function createAutomationRouter(deps: RouterDeps) {
       // config against its registered schema, trigger configs, and
       // unknown trigger/action ids — so the editor surfaces invalid
       // values / keys, not just malformed structure.
-      const issues = await collectDefinitionIssues(input.definition, {
+      const registries = {
         triggerRegistry,
         actionRegistry,
         artifactTypes: artifactTypeRegistry,
         outcomes: targets
           ? { outcomes: targets.outcomeRegistry, targets: targets.targetRegistry }
           : undefined,
-      });
+      };
+      const found = await collectDefinitionIssues(input.definition, registries);
+      // Problems the SAVED automation already has do not block editing it (a
+      // check may be newer than the automation); they are shown as warnings.
+      const issues =
+        input.baseline === undefined
+          ? found
+          : withoutKnownIssues({
+              issues: found,
+              known: await collectDefinitionIssues(input.baseline, registries),
+            });
       // Target readability (the same gate create / update enforce) and
       // non-blocking target warnings, as the caller sees the targets.
-      const warnings: typeof issues = [];
+      const warnings: typeof issues = found.filter((issue) => !issues.includes(issue));
       const parsed = AutomationDefinitionSchema.safeParse(input.definition);
       // Conditions on "this run's system" that can never see a system.
       if (parsed.success) {
         warnings.push(
+          ...collectReferenceIssues({ definition: parsed.data, ...registries }).warnings,
           ...collectSubjectWarnings({ definition: parsed.data, triggerRegistry }),
         );
       }

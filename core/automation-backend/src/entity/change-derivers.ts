@@ -25,6 +25,7 @@ import type {
   EntityChangeDeriver,
   EntityChangePayloadBuilder,
   EntityTriggerPayloadResult,
+  MaybePromise,
 } from "@checkstack/automation-backend-api";
 
 export interface ChangeDeriverRegistry {
@@ -65,7 +66,7 @@ export interface ChangeDeriverRegistry {
   payload(args: {
     changed: EntityChanged;
     triggerId?: string;
-  }): EntityTriggerPayloadResult | undefined;
+  }): MaybePromise<EntityTriggerPayloadResult> | undefined;
 
   /** Kinds that have at least one registered deriver. */
   kinds(): ReadonlyArray<string>;

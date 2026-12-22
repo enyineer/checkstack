@@ -611,7 +611,7 @@ const item = defineResource(pluginMetadata, "item", {
 const contract = {
   updateItem: proc({
     operationType: "mutation", userType: "user", access: [item.rules.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     ai: { exclude: "Test." },
   }).input(z.object({ id: z.string().max(36) })).output(z.object({ ok: z.boolean() })),
 };

@@ -169,6 +169,33 @@ describe("flushDueDigests", () => {
     expect(store.rows[0]?.deliveredAt).not.toBeNull();
   });
 
+  it("a permanent failure is given up at once, and a channel's wait is honored", async () => {
+    const deliverOnce = async (outcome: DigestDeliveryOutcome) => {
+      const store = createMemoryDigestStore();
+      await hold({ store });
+      const result = await flushDueDigests({
+        store,
+        logger,
+        now: T0,
+        claimToken: "t",
+        deliver: async () => outcome,
+      });
+      return { store, result };
+    };
+    const gone = await deliverOnce({ outcome: "failed", error: "no", failure: "permanent" });
+    expect(gone.result.itemsGivenUp).toBe(1);
+    expect(gone.store.rows[0]?.deliveredAt).not.toBeNull();
+
+    const limited = await deliverOnce({
+      outcome: "failed",
+      error: "429",
+      failure: "retryable",
+      retryAfterMs: 20 * 60_000,
+    });
+    expect(limited.result.itemsGivenUp).toBe(0);
+    expect(limited.store.rows[0]?.releaseAt).toEqual(new Date(T0.getTime() + 20 * 60_000));
+  });
+
   it("a thrown delivery counts as a failure instead of crashing the tick", async () => {
     const store = createMemoryDigestStore();
     await hold({ store });

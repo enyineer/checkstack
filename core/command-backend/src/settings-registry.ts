@@ -4,7 +4,6 @@ import {
   buildSettingsRegistry,
   buildSettingsSearchIndex,
   filterVisibleSettings,
-  gateTeamTypes,
   resolveSettingsPath,
   resolveOptionalText,
   resolveText,
@@ -171,26 +170,6 @@ export function getResolvedSettingsPages(): ResolvedSettingsPage[] {
     }).pages,
     contributions: getSettingsKeywordContributions(),
   });
-}
-
-/**
- * The team-scopable resource types the given pages' gates depend on: every
- * team-scoped procedure's type, parent type and sibling creator types
- * (`gateTeamTypes`). The router probes ONLY these (a handful) for the
- * caller's team grants.
- */
-export function collectGateResourceTypes({
-  pages,
-}: {
-  pages: readonly ResolvedSettingsPage[];
-}): Set<string> {
-  const types = new Set<string>();
-  for (const page of pages) {
-    for (const { gate } of page.sections) {
-      for (const type of gateTeamTypes({ gate })) types.add(type);
-    }
-  }
-  return types;
 }
 
 /** PURE: the visible pages as `findSettings` results, ranked by the query. */

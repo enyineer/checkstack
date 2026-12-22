@@ -110,7 +110,8 @@ with fresh data. The loader returns a `GatedRead`: only `ready` data seeds
 the form, and a failed or denied read sets `editor.isError` (a denied one
 also `editor.isDenied`), so an editor never opens on its defaults as if
 nothing were stored. Only reach for a hand-wired
-`useGatedQuery(..., { gcTime: 0 })` + `useInitOnceForKey` when an editor does
+`useGatedQuery(..., { gcTime: 0 })` + `useInitOnceForKey({ value, key, onInit })`
+(from `@checkstack/ui`) when an editor does
 not fit the hook (see
 [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).
 

@@ -1,4 +1,5 @@
 import { isAccessRuleSatisfied, type AccessRule } from "./access-utils";
+import { NO_TEAM_GRANTS, type TeamGrantTypes } from "./gate";
 import {
   procedureNeedsSignIn,
   resolveCallGate,
@@ -33,10 +34,8 @@ export interface ProcedureAccessFetch {
     parentAction?: ProcedureGate["parentAction"];
     alsoAcceptCreatorOf?: string[];
   };
-  /** `auth.myManageableTypes` (types a team may create / manage any of). */
-  manageableTypes?: true;
-  /** `auth.myAccessibleTypes` with object grants only, at this action. */
-  accessibleTypes?: { action: ProcedureGate["action"] };
+  /** `auth.myTeamGrantTypes`: the types the caller's teams hold grants on. */
+  teamGrants?: true;
   /** `auth.listMyAccessibleResources` for the gate's OWN rule. */
   accessibleIds?: {
     objectType: string;
@@ -78,8 +77,7 @@ export interface ProcedureAccessFacts {
   rulesLoading: boolean;
   isAuthenticated: boolean;
   canCreate?: ProcedureAccessFact<boolean>;
-  manageableTypes?: ProcedureAccessFact<readonly string[]>;
-  accessibleTypes?: ProcedureAccessFact<readonly string[]>;
+  teamGrants?: ProcedureAccessFact<TeamGrantTypes>;
   accessibleIds?: ProcedureAccessFact<readonly string[]>;
   parentAccessibleIds?: ProcedureAccessFact<readonly string[]>;
 }
@@ -148,12 +146,9 @@ export function planProcedureAccess({
         };
         break;
       }
-      case "typeScoped": {
-        fetch.manageableTypes = true;
-        break;
-      }
+      case "typeScoped":
       case "recordScoped": {
-        fetch.accessibleTypes = { action: gate.action };
+        fetch.teamGrants = true;
         break;
       }
       case "idParam": {
@@ -223,22 +218,24 @@ export function decideProcedureAccess({
       };
     }
     case "typeScoped": {
-      const types = new Set(facts.manageableTypes?.value);
+      // A utility of the type: a role strong enough for its level on any
+      // object, or the capability to create the first one.
+      const grants = facts.teamGrants?.value ?? NO_TEAM_GRANTS;
       return {
         ...team,
-        loading: facts.manageableTypes?.loading ?? false,
+        loading: facts.teamGrants?.loading ?? false,
         allowed:
-          types.has(gate.objectType) ||
-          (gate.parentType !== undefined && types.has(gate.parentType)),
+          grants[gate.action].has(gate.objectType) ||
+          grants.create.has(gate.objectType),
       };
     }
     case "recordScoped": {
       // Own rule not held globally: needs a team grant on a parent object.
-      const types = new Set(facts.accessibleTypes?.value);
+      const grants = facts.teamGrants?.value ?? NO_TEAM_GRANTS;
       return {
         ...team,
-        loading: facts.accessibleTypes?.loading ?? false,
-        allowed: types.has(gate.objectType),
+        loading: facts.teamGrants?.loading ?? false,
+        allowed: grants[gate.action].has(gate.objectType),
       };
     }
     case "idParam": {

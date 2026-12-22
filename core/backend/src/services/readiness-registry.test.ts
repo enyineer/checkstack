@@ -213,6 +213,31 @@ describe("registerPluginReadinessCheck", () => {
     unregisterAllRegistriesByOwner({ pluginId: "pool" });
   });
 
+  it("a probe that ignores its signal fails instead of hanging the endpoint", async () => {
+    const registry = new CoreReadinessRegistry();
+    let aborted = false;
+    registerPluginReadinessCheck({
+      registry,
+      pluginId: "pool",
+      timeoutMs: 10,
+      check: {
+        name: "stuck",
+        label: "Test probe",
+        check: ({ signal }) => {
+          signal.addEventListener("abort", () => {
+            aborted = true;
+          });
+          return new Promise(() => {});
+        },
+      },
+    });
+    const snapshot = await registry.evaluate();
+    expect(snapshot.ready).toBe(false);
+    expect(snapshot.checks[0]).toMatchObject({ ok: false, message: "timed out after 0.01 s" });
+    expect(aborted).toBe(true);
+    unregisterAllRegistriesByOwner({ pluginId: "pool" });
+  });
+
   it("rejects a second probe with the same name from the same plugin", () => {
     const registry = new CoreReadinessRegistry();
     const check = { name: "dup", label: "Test probe", check: async () => ({ ok: true }) };

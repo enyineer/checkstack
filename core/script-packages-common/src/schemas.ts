@@ -118,21 +118,22 @@ export const RegistryConfigSchema = z.object({
 });
 export type RegistryConfig = z.infer<typeof RegistryConfigSchema>;
 
-/** Input for `setRegistryConfig`. The token is write-only. */
+/** Input for `setRegistryConfig`: an omitted field keeps its value. The token is write-only. */
 export const SetRegistryConfigInputSchema = z.object({
   registryUrl: z
     .string()
     .url()
     .max(2000)
+    .optional()
     .describe("URL of the npm registry packages are installed from."),
   scopedRegistries: z
     .array(ScopedRegistrySchema)
     .max(50)
-    .default([])
+    .optional()
     .describe("Per-scope registry overrides, for example @acme."),
   ignoreScripts: z
     .boolean()
-    .default(true)
+    .optional()
     .describe("Skip package install scripts. Keep true unless a package needs them."),
   /**
    * New auth token. Omit to leave the existing secret untouched; pass an

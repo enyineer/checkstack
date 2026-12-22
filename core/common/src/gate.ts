@@ -1,7 +1,13 @@
 import { pluginError } from "./plugin-errors";
-import { isAccessRuleSatisfied, type AccessRule } from "./access-utils";
+import {
+  isAccessRuleSatisfied,
+  teamActionForLevel,
+  type AccessRule,
+  type TeamAccessAction,
+} from "./access-utils";
 import {
   resolveProcedureGate,
+  type ProcedureGate,
   type ProcedureGateKind,
   type ProcedureWithMeta,
 } from "./procedure-gate";
@@ -20,7 +26,9 @@ import {
  *  - `{ procedure }` derives the gate from a CONTRACT procedure: its access
  *    rule AND how the backend scopes it to instances (`instanceAccess`). A
  *    caller passes when they hold the rule, or - for a team-scopable
- *    procedure - a team grant on the type it touches. Prefer it whenever the
+ *    procedure - when their team holds a role on an object of the type that is
+ *    strong enough for the rule's level (a Viewer passes a `read` gate, a
+ *    Responder an `operate` gate), or may create the type. Prefer it whenever the
  *    surface calls a procedure of a team-scopable type (`.claude/rules/rlac.md`).
  *  - `{ signedIn: true }` any signed-in caller (personal pages).
  *  - `{ anyRule }` holds at least one of these global rules.
@@ -48,10 +56,93 @@ export interface GatePrincipal {
   /** The caller is a manager of at least one team (not just a member). */
   managesAnyTeam: boolean;
   /**
-   * Qualified resource types the caller can create or manage through a team
-   * grant (the `auth.myManageableTypes` result).
+   * The qualified resource types the caller's teams hold a grant on, per level
+   * (`auth.myTeamGrantTypes`). Build one with {@link teamGrantTypes}.
    */
-  manageableTypes: ReadonlySet<string>;
+  teamGrants: TeamGrantTypes;
+}
+
+/**
+ * How strong a team grant on a TYPE is: a role on at least one object of it
+ * that satisfies `read` / `operate` / `manage`, or the `create` capability
+ * (a `creator` grant, which covers no existing object).
+ */
+export type TeamGrantLevel = TeamAccessAction | "create";
+
+export type TeamGrantTypes = Readonly<
+  Record<TeamGrantLevel, ReadonlySet<string>>
+>;
+
+/** A caller whose teams hold nothing (or who has no team). */
+export const NO_TEAM_GRANTS: TeamGrantTypes = {
+  read: new Set(),
+  operate: new Set(),
+  manage: new Set(),
+  create: new Set(),
+};
+
+/**
+ * Team grants by level, with the weaker levels filled in: a team Editor
+ * (`manage`) of a type also operates and reads it.
+ */
+export function teamGrantTypes({
+  read = [],
+  operate = [],
+  manage = [],
+  create = [],
+}: Partial<Record<TeamGrantLevel, Iterable<string>>>): TeamGrantTypes {
+  const manageSet = new Set(manage);
+  const operateSet = new Set([...manageSet, ...operate]);
+  return {
+    read: new Set([...operateSet, ...read]),
+    operate: operateSet,
+    manage: manageSet,
+    create: new Set(create),
+  };
+}
+
+/** One team grant that satisfies a gate: `level` on any object of `type`. */
+export interface TeamGrantNeed {
+  type: string;
+  level: TeamGrantLevel;
+}
+
+/**
+ * The team grants that open the SURFACE of a procedure, any one of which is
+ * enough: the same levels the backend checks when the procedure is called.
+ * A `creator` grant also opens the surfaces of its own type, because that is
+ * where the first object is created.
+ */
+function surfaceNeeds({ gate }: { gate: ProcedureGate }): TeamGrantNeed[] {
+  switch (gate.kind) {
+    case "global":
+    // Decided from both halves in `procedureGateSatisfied`.
+    // falls through
+    case "parentScope": {
+      return [];
+    }
+    case "create": {
+      return [
+        { type: gate.objectType, level: "create" },
+        ...(gate.parentType
+          ? [{ type: gate.parentType, level: gate.parentAction ?? "manage" }]
+          : []),
+        ...(gate.alsoAcceptCreatorOf ?? []).map((type) => ({
+          type,
+          level: "create" as const,
+        })),
+      ];
+    }
+    case "recordScoped": {
+      return [{ type: gate.objectType, level: gate.action }];
+    }
+    default: {
+      return [
+        { type: gate.objectType, level: gate.action },
+        { type: gate.objectType, level: "create" },
+      ];
+    }
+  }
 }
 
 /** A gate that admits everyone (open pages and sign-in flows). */
@@ -75,21 +166,26 @@ function procedureGateSatisfied({
   // A procedure with no rule is reachable by every caller its userType admits
   // (e.g. a self-service, user-scoped read).
   if (gate.kind === "noRule") return true;
-  const ruleHeld =
-    isAccessRuleSatisfied(principal.accessRules, gate.accessRule) ||
-    (gate.parentAccessRule !== undefined &&
-      isAccessRuleSatisfied(principal.accessRules, gate.parentAccessRule));
-  if (ruleHeld) return true;
-  if (gate.kind === "global") return false;
-  // Every team-scoped mode (idParam, create, type-scoped, open) reveals the
-  // surface to a caller holding a team grant on the type (or its parent).
-  if (principal.manageableTypes.has(gate.objectType)) return true;
-  if (gate.parentType && principal.manageableTypes.has(gate.parentType)) {
-    return true;
+  const holdsRule = (rule: AccessRule | undefined): boolean =>
+    rule !== undefined && isAccessRuleSatisfied(principal.accessRules, rule);
+  const holdsGrant = ({ type, level }: TeamGrantNeed): boolean =>
+    principal.teamGrants[level].has(type);
+  if (gate.kind === "parentScope") {
+    // BOTH halves: the procedure's own rule and access to the parent, each held
+    // globally or through a role on a parent object.
+    const own =
+      holdsRule(gate.accessRule) ||
+      holdsGrant({ type: gate.objectType, level: gate.action });
+    const parent =
+      holdsRule(gate.parent?.accessRule) ||
+      holdsGrant({
+        type: gate.objectType,
+        level: gate.parent?.action ?? gate.action,
+      });
+    return own && parent;
   }
-  return (gate.alsoAcceptCreatorOf ?? []).some((type) =>
-    principal.manageableTypes.has(type),
-  );
+  if (holdsRule(gate.accessRule) || holdsRule(gate.parentAccessRule)) return true;
+  return surfaceNeeds({ gate }).some((need) => holdsGrant(need));
 }
 
 /**
@@ -124,6 +220,34 @@ export function evaluateGate({
     return gate.all.every((child) => evaluateGate({ gate: child, principal }));
   }
   return gate.any.some((child) => evaluateGate({ gate: child, principal }));
+}
+
+/**
+ * PURE: may the caller reach SOME object of a type at the rule's level? The
+ * rule held globally, a role strong enough for its level on any object of the
+ * type (or of its parent type), or the capability to create one. For a surface
+ * no single procedure stands for; prefer a `{ procedure }` gate.
+ */
+export function canAccessType({
+  accessRule,
+  objectType,
+  parentType,
+  principal,
+}: {
+  accessRule: AccessRule;
+  objectType: string;
+  parentType?: string;
+  principal: GatePrincipal;
+}): boolean {
+  if (isAccessRuleSatisfied(principal.accessRules, accessRule)) return true;
+  if (!principal.isAuthenticated) return false;
+  const level = teamActionForLevel({ level: accessRule.level });
+  return [objectType, parentType].some(
+    (type) =>
+      type !== undefined &&
+      (principal.teamGrants[level].has(type) ||
+        principal.teamGrants.create.has(type)),
+  );
 }
 
 /**
@@ -190,21 +314,31 @@ export function gateNamesTeamManagers({ gate }: { gate: Gate }): boolean {
 }
 
 /**
- * Qualified resource types whose team grants can satisfy a gate: for each
- * team-scoped procedure its type, parent type and sibling creator types. The
- * caller facts a surface needs to fetch (`auth.myManageableTypes`) are needed
- * only when this is non-empty.
+ * Every team grant (type and level) that can matter to a gate. A surface that
+ * looks the facts up one by one (the command backend) asks for exactly these.
  */
-export function gateTeamTypes({ gate }: { gate: Gate }): string[] {
-  const types = new Set<string>();
+export function gateTeamNeeds({ gate }: { gate: Gate }): TeamGrantNeed[] {
+  const needs = new Map<string, TeamGrantNeed>();
+  const add = (need: TeamGrantNeed) => needs.set(`${need.level}:${need.type}`, need);
   for (const procedure of gateProcedures({ gate })) {
     const resolved = resolveProcedureGate({ procedure });
-    if (resolved.kind === "noRule" || resolved.kind === "global") continue;
-    types.add(resolved.objectType);
-    if (resolved.parentType) types.add(resolved.parentType);
-    for (const sibling of resolved.alsoAcceptCreatorOf ?? []) types.add(sibling);
+    if (resolved.kind === "noRule") continue;
+    if (resolved.kind === "parentScope") {
+      add({ type: resolved.objectType, level: resolved.action });
+      add({
+        type: resolved.objectType,
+        level: resolved.parent?.action ?? resolved.action,
+      });
+      continue;
+    }
+    for (const need of surfaceNeeds({ gate: resolved })) add(need);
   }
-  return [...types];
+  return [...needs.values()];
+}
+
+/** The qualified resource types whose team grants can satisfy a gate. */
+export function gateTeamTypes({ gate }: { gate: Gate }): string[] {
+  return [...new Set(gateTeamNeeds({ gate }).map((need) => need.type))];
 }
 
 /** True when a gate needs the caller's team grants to be evaluated. */

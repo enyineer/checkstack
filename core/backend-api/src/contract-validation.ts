@@ -100,7 +100,7 @@ function inputPathsOf(
 ): Array<{ option: string; path: string }> {
   switch (access.by) {
     case "id": {
-      return [{ option: "param", path: access.param }];
+      return [{ option: "idParam", path: access.idParam }];
     }
     case "object": {
       return [

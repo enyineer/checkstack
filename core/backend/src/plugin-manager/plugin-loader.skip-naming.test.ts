@@ -57,9 +57,12 @@ describe("registerPlugin skip diagnostic", () => {
     });
 
     expect(pendingInits).toHaveLength(0);
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    const message = String(warnSpy.mock.calls[0]?.[0]);
-    expect(message).toContain("@checkstack/signal-backend");
+    // Another file of the same process may still log: look at this package's line.
+    const messages = warnSpy.mock.calls
+      .map((call: unknown[]) => String(call[0]))
+      .filter((message: string) => message.includes("@checkstack/signal-backend"));
+    expect(messages).toHaveLength(1);
+    const [message] = messages;
     expect(message).not.toContain("unknown");
   });
 
@@ -74,9 +77,11 @@ describe("registerPlugin skip diagnostic", () => {
       deps: makeDeps(new ServiceRegistry()),
     });
 
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    const message = String(warnSpy.mock.calls[0]?.[0]);
-    expect(message).toContain("/workspace/core/mystery-backend");
+    const messages = warnSpy.mock.calls
+      .map((call: unknown[]) => String(call[0]))
+      .filter((message: string) => message.includes("/workspace/core/mystery-backend"));
+    expect(messages).toHaveLength(1);
+    const [message] = messages;
     expect(message).not.toContain("unknown");
   });
 

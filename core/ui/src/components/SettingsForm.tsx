@@ -108,9 +108,12 @@ export function SettingsForm<S extends z.ZodObject>({
     [settings.default, value],
   );
   const [draft, setDraft] = useState<Record<string, unknown> | undefined>();
-  useInitOnceForKey(loaded, loaded ? "loaded" : undefined, (next) =>
+  useInitOnceForKey({
+    value: loaded,
+    key: loaded ? "loaded" : undefined,
+    onInit: (next) =>
     setDraft(next),
-  );
+  });
 
   if (!loaded || !draft) {
     return (

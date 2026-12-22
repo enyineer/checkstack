@@ -189,19 +189,19 @@ export function useEditorForm<TData, TForm>({
   const [isSeeded, setIsSeeded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useInitOnceForKey(
-    record,
-    record === undefined
+  useInitOnceForKey({
+    value: record,
+    key: record === undefined
       ? undefined
       : (key?.(record, { dataUpdatedAt }) ??
         SINGLETON_KEY),
-    (loaded) => {
+    onInit: (loaded) => {
       const seeded = toForm(loaded);
       setForm(seeded);
       setBaseline(seeded);
       setIsSeeded(true);
     },
-  );
+  });
 
   const patch = useCallback(
     (change: Partial<TForm>) =>

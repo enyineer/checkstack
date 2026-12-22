@@ -145,9 +145,10 @@ export function createRegistryConfigStore(db: SafeDatabase<RegistrySchema>) {
       return row?.ref ?? null;
     },
     async set(input: {
-      registryUrl: string;
-      scopedRegistries: { scope: string; registryUrl: string }[];
-      ignoreScripts: boolean;
+      /** An omitted field keeps its stored value (the column default at first). */
+      registryUrl?: string;
+      scopedRegistries?: { scope: string; registryUrl: string }[];
+      ignoreScripts?: boolean;
       /** Pass to set; undefined leaves untouched; null clears. */
       authSecretRef?: string | null;
     }): Promise<void> {
@@ -188,7 +189,7 @@ export function createSizeCapStore(db: SafeDatabase<SizeCapSchema>) {
         blockBytes: row?.blockBytes ?? DEFAULT_BLOCK_BYTES,
       };
     },
-    async set(cap: SizeCapConfig): Promise<void> {
+    async set(cap: Partial<SizeCapConfig>): Promise<void> {
       const set = {
         warnBytes: cap.warnBytes,
         blockBytes: cap.blockBytes,

@@ -12,6 +12,7 @@ import {
   MAX_RESOURCE_ID_CHARS,
   ResourceIdSchema,
   withConfigMeta,
+  partialUpdate,
 } from "@checkstack/common";
 import { TraceStreamIdSchema, TraceIdSchema, ServiceNameSchema, SpanNameSchema } from "./ids";
 
@@ -267,7 +268,7 @@ export const TraceStreamConfigSchema = z.object({
 export type TraceStreamConfig = z.infer<typeof TraceStreamConfigSchema>;
 
 /** Partial config for updates: any subset of {@link TraceStreamConfigSchema}. */
-export const TraceStreamConfigInputSchema = TraceStreamConfigSchema.partial();
+export const TraceStreamConfigInputSchema = partialUpdate(TraceStreamConfigSchema);
 export type TraceStreamConfigInput = z.infer<
   typeof TraceStreamConfigInputSchema
 >;

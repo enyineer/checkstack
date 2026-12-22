@@ -3372,7 +3372,32 @@
             ],
             "type": "string"
           },
-          "updatedAt": {}
+          "updatedAt": {},
+          "warnings": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "path": {
+                  "items": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "path",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
         },
         "required": [
           "id",
@@ -14897,7 +14922,8 @@
               "name",
               "triggers"
             ],
-            "type": "object"
+            "type": "object",
+            "x-replaced-whole": true
           },
           "group": {
             "anyOf": [
@@ -16437,7 +16463,32 @@
             ],
             "type": "string"
           },
-          "updatedAt": {}
+          "updatedAt": {},
+          "warnings": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "path": {
+                  "items": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "path",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
         },
         "required": [
           "id",
@@ -16454,6 +16505,7 @@
     "validateDefinition": {
       "input": {
         "properties": {
+          "baseline": {},
           "definition": {}
         },
         "required": [

@@ -11,6 +11,8 @@
  * `outboundNetworkRef` / `createExternalFetch`, which add no credential.
  */
 
+import { correlationHeaders } from "./correlation-context";
+
 const MAX_REDIRECTS = 5;
 
 export type InstanceFetch = (
@@ -48,9 +50,9 @@ export function createInstanceFetch({
       init,
     );
     const headers = new Headers(base.headers);
-    for (const [name, value] of Object.entries((await authHeaders?.()) ?? {})) {
-      headers.set(name, value);
-    }
+    // The request keeps its id across plugins (`x-correlation-id`).
+    const added = { ...correlationHeaders(), ...(await authHeaders?.()) };
+    for (const [name, value] of Object.entries(added)) headers.set(name, value);
 
     let request = new Request(base, { headers, redirect: "manual" });
     for (let hop = 0; ; hop++) {

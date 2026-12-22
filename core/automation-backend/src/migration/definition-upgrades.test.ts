@@ -7,6 +7,7 @@ import { reconcileAutomation } from "../gitops-kinds";
 import {
   createRecordingAutomationStore,
   createTestWrites,
+  permissiveRegistries,
 } from "../automation-writes.test-fakes";
 import {
   applyDefinitionUpgrades,
@@ -49,7 +50,12 @@ async function reconcile(spec: Definition) {
   const store = createRecordingAutomationStore();
   const warnings: string[] = [];
   const { entityId } = await reconcileAutomation({
-    writes: createTestWrites({ automationStore: store }),
+    writes: createTestWrites({
+      automationStore: store,
+      registries: permissiveRegistries({
+        produces: { "maintenance.clear_system": "maintenance.cleared_windows" },
+      }),
+    }),
     entity: { metadata: { name: "from-repo", title: "From repo" }, spec: spec as never },
     logger: { info: () => {} },
     addWarning: (message) => warnings.push(message),

@@ -47,7 +47,7 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
       test(`${String(proc)} -> instanceAccess.idParam = "${idParam}"`, () => {
         const ia = instanceAccessFor(proc);
         expect(ia).toBeDefined();
-        expect(ia).toEqual({ by: "id", param: idParam });
+        expect(ia).toEqual({ by: "id", idParam: idParam });
         // Object-scoped procs must NOT also carry list/record post-filters.
       });
 
@@ -120,7 +120,7 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
       // maintenance manager may remove links on their own maintenance without a
       // global rule; the handler additionally scopes the delete by that id.
       const ia = instanceAccessFor("removeLink");
-      expect(ia).toEqual({ by: "id", param: "maintenanceId" });
+      expect(ia).toEqual({ by: "id", idParam: "maintenanceId" });
     });
   });
 

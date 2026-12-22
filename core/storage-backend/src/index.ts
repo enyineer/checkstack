@@ -261,7 +261,7 @@ export default createBackendPlugin({
                 "Where features keep their files: S3, a local folder or Postgres",
               iconName: "HardDrive",
               route: resolveRoute(storageRoutes.routes.home),
-              requiredAccessRules: [storageAccess.manage],
+              gate: { anyRule: [storageAccess.manage] },
             },
           ],
         });

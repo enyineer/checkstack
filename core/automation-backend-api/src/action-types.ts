@@ -413,6 +413,17 @@ export interface TriggerDefinition<
   }): MaybePromise<boolean>;
 
   /**
+   * Optional rules on this trigger's `config` that its schema cannot express.
+   * Runs when an automation is SAVED (editor, API, AI, GitOps), after the
+   * schema passed; every issue refuses the save with its path inside `config`.
+   * Return one for a config that would never fire. Pure + synchronous.
+   */
+  validateConfig?(args: { config: TConfig }): ReadonlyArray<{
+    path: ReadonlyArray<string | number>;
+    message: string;
+  }>;
+
+  /**
    * Optional per-automation payload projection for hook-backed triggers.
    * Runs right after `evaluateConfig` passed, with the same payload + this
    * automation's trigger `config`, and its result becomes the run's

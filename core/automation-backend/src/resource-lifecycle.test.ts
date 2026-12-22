@@ -56,7 +56,7 @@ function harness() {
 describe("automation write path announces core.resource.*", () => {
   it("create emits created with the new id, through the store's transaction", async () => {
     const { writes, emitted, txs } = harness();
-    const created = await writes.create({
+    const { automation: created } = await writes.create({
       input: { name: "A", status: "enabled", definition, runAs: null },
     });
     expect(emitted).toEqual([
@@ -67,7 +67,7 @@ describe("automation write path announces core.resource.*", () => {
 
   it("update emits updated with the fields the caller set", async () => {
     const { writes, emitted, txs } = harness();
-    const created = await writes.create({
+    const { automation: created } = await writes.create({
       input: { name: "A", status: "enabled", definition, runAs: null },
     });
     emitted.length = 0;
@@ -90,7 +90,7 @@ describe("automation write path announces core.resource.*", () => {
 
   it("delete emits deleted; deleting a missing id or a row not managed by the caller emits nothing", async () => {
     const { writes, emitted, txs } = harness();
-    const created = await writes.create({
+    const { automation: created } = await writes.create({
       input: { name: "A", status: "enabled", definition, runAs: null, managedBy: "other" },
     });
     emitted.length = 0;
@@ -107,7 +107,7 @@ describe("automation write path announces core.resource.*", () => {
 
   it("toggle emits updated [status] only when the status changed", async () => {
     const { writes, emitted, txs } = harness();
-    const created = await writes.create({
+    const { automation: created } = await writes.create({
       input: { name: "A", status: "enabled", definition, runAs: null },
     });
     emitted.length = 0;

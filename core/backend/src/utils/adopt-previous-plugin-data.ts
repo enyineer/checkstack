@@ -343,6 +343,11 @@ export interface PluginDataConflict {
   detectedAt: Date;
 }
 
+/** Somebody else may have installed a plugin with the old id: its data is theirs. */
+const PREVIOUS_ID_IS_FREE = `NOT EXISTS (
+  SELECT 1 FROM public.plugins AS other
+   WHERE other.metadata_plugin_id = previous_plugin_id)`;
+
 /** The conflicts nobody has decided yet. */
 export async function listPluginDataConflicts({
   pool,
@@ -356,7 +361,7 @@ export async function listPluginDataConflicts({
   }>(
     `SELECT plugin_id, previous_plugin_id, detected_at
        FROM public.plugin_data_conflicts
-      WHERE choice IS NULL
+      WHERE choice IS NULL AND ${PREVIOUS_ID_IS_FREE}
       ORDER BY detected_at, plugin_id`,
   );
   return rows.map((row) => ({
@@ -399,7 +404,8 @@ export async function resolvePluginDataConflict({
     fn: async (client) => {
       const pending = await client.query(
         `SELECT 1 FROM public.plugin_data_conflicts
-          WHERE plugin_id = $1 AND previous_plugin_id = $2 AND choice IS NULL`,
+          WHERE plugin_id = $1 AND previous_plugin_id = $2 AND choice IS NULL
+            AND ${PREVIOUS_ID_IS_FREE}`,
         [pluginId, previousPluginId],
       );
       if (pending.rows.length === 0) return false;

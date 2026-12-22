@@ -270,8 +270,8 @@ different peer version.
 
 `satelliteCheckBridgeExtensionPoint` accepts exactly one contributor
 (`healthcheck-backend`). A second plugin that contributes fails boot with an error
-naming both plugins. The internal cluster hooks (`satellite.testRunRequested`,
-`satellite.capabilityConfigChanged`) live in an internal module of
+naming both plugins. The internal cluster hooks (`satellite.test-run.requested`,
+`satellite.capability-config.changed`) live in an internal module of
 `satellite-backend` and are not part of its public surface.
 
 ## Control messages
@@ -295,7 +295,7 @@ Beyond assignments and results, the core can push:
 
 The pod that serves the request usually does not hold the satellite's socket, so `satellite-backend` routes it through shared infrastructure (`createSatelliteTestRunRouter`):
 
-1. The requesting pod writes the message to the shared cache under `test-run:req:<id>` (TTL = the timeout) and emits the broadcast hook `satellite.testRunRequested` with only the correlation and satellite ids. The cached message is SEALED with the platform secret encryption (AES-256-GCM under `ENCRYPTION_MASTER_KEY`, the same key every pod holds), so the resolved secrets never sit in clear in Redis or any other cache backend; a cache entry that is not sealed is refused. No secret travels on the event bus.
+1. The requesting pod writes the message to the shared cache under `test-run:req:<id>` (TTL = the timeout) and emits the broadcast hook `satellite.test-run.requested` with only the correlation and satellite ids. The cached message is SEALED with the platform secret encryption (AES-256-GCM under `ENCRYPTION_MASTER_KEY`, the same key every pod holds), so the resolved secrets never sit in clear in Redis or any other cache backend; a cache entry that is not sealed is refused. No secret travels on the event bus.
 2. Every pod receives the hook; the one holding the satellite's socket takes the request out of the cache (so it is sent once) and sends it.
 3. That pod accepts a `test_result` only from the satellite it sent the test to, once, and writes it, sealed the same way, to `test-run:res:<id>`.
 4. The requesting pod polls the cache until the answer arrives or the timeout (the test timeout plus 15 seconds) passes, then deletes both keys. An offline satellite fails at once with a clear error; a timeout fails with `SatelliteTestRunTimeoutError`.

@@ -50,7 +50,6 @@ export * from "./config-versioning";
 // re-exported: routers get them through `implementContract` / `rpc.implement`.
 export {
   isServiceAllowedByScope,
-  CORRELATION_ID_HEADER,
   readScopeOf,
   resolveCallerReadScope,
   DEFAULT_MAX_REQUEST_BODY_BYTES,

@@ -187,7 +187,7 @@ export const catalogContract = {
     },
     userType: "public",
     access: [catalogAccess.system.read],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
   })
     .input(SystemIdInputSchema)
     .output(SystemSchema.nullable()),
@@ -233,7 +233,7 @@ export const catalogContract = {
     },
     userType: "public",
     access: [catalogAccess.system.read],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
     accessNote: {
       summary:
         "group `systemIds` omit member systems the caller cannot read (counted in `hiddenSystemCount`).",
@@ -256,7 +256,7 @@ export const catalogContract = {
     },
     userType: "public",
     access: [catalogAccess.system.read],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
     accessNote: {
       summary:
         "each section comes from a source the caller must be able to read for this system (health status, incidents, maintenance, dependencies, SLOs, anomalies, status pages); sources the caller may not read are listed in coverage.inaccessibleSources instead of being reported as clear; downstream systems the caller cannot read are counted in reach.hiddenDownstreamCount and never named.",
@@ -275,7 +275,7 @@ export const catalogContract = {
     },
     userType: "public",
     access: [catalogAccess.system.read],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
     accessNote: {
       summary:
         "entries from a source the caller may not read for this system are omitted and the source is listed in coverage.inaccessibleSources; automation runs, GitOps syncs and status pages are read with the caller's own permissions.",
@@ -371,7 +371,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateSystemInputSchema)
@@ -415,7 +415,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: catalogResourceTypes.system, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -440,7 +440,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.system.read],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
   })
     .input(SystemIdInputSchema)
     .output(z.array(SystemContactSchema)),
@@ -466,7 +466,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
   })
     .input(
       z.object({
@@ -518,7 +518,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
   })
     .route({ method: "DELETE" })
     .input(
@@ -544,7 +544,7 @@ export const catalogContract = {
     },
     userType: "public",
     access: [catalogAccess.system.read],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
   })
     .input(SystemIdInputSchema)
     .output(z.array(SystemLinkSchema)),
@@ -569,7 +569,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
   })
     .input(
       z.object({
@@ -612,7 +612,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
   })
     .route({ method: "PATCH" })
     .input(
@@ -650,7 +650,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
   })
     .route({ method: "DELETE" })
     .input(
@@ -740,7 +740,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.group.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateGroupInputSchema)
@@ -784,7 +784,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.group.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: catalogResourceTypes.group, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -864,7 +864,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
     accessNote: {
       summary:
         "the caller must also be able to READ the target group (NOT_FOUND otherwise), so team-private groups cannot be joined by outsiders.",
@@ -901,7 +901,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
   })
     .route({ method: "DELETE" })
     .input(
@@ -1022,7 +1022,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
-    instanceAccess: { by: "id", param: "environmentId" },
+    instanceAccess: { by: "id", idParam: "environmentId" },
   })
     .route({ method: "PATCH" })
     .input(
@@ -1056,7 +1056,7 @@ export const catalogContract = {
     },
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
-    instanceAccess: { by: "id", param: "environmentId" },
+    instanceAccess: { by: "id", idParam: "environmentId" },
     deletes: { resourceType: catalogResourceTypes.environment, idParam: "environmentId" },
   })
     .route({ method: "DELETE" })

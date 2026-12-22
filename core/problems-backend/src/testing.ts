@@ -317,8 +317,9 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
           current: current?.record ?? null,
           latest: latest?.record ?? null,
           report: {
-            condition: input.condition,
-            severity: input.severity,
+            ...(input.condition === "bad"
+              ? { condition: "bad" as const, severity: input.severity }
+              : { condition: "clear" as const }),
             title: input.title,
             summary: plainProblemSummary({ summary: input.summary }),
             evidence,

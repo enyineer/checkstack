@@ -182,7 +182,7 @@ function ExtensionComponent<TSlot extends SlotDefinition<unknown, unknown>>({ ex
 
 ### ExtensionConflictError
 ```ts
-class ExtensionConflictError { cause?: unknown; constructor(args: { code: PluginErrorCode; message: string; }); message: string; name: string; readonly __@BRAND@65292: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "C ...[len=1626 sha1=e7908275f0b9]
+class ExtensionConflictError { cause?: unknown; constructor(args: { code: PluginErrorCode; message: string; }); message: string; name: string; readonly __@BRAND@65924: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "C ...[len=1626 sha1=c3b77097d4d1]
 ```
 
 ### ExtensionReads
@@ -283,6 +283,11 @@ type GatedQueryResult<TOutput> = GatedRead<TOutput>;
 ### GatedRead
 ```ts
 type GatedRead<TData> = ReadControls & ReadState<TData>;
+```
+
+### GatedReadOptions
+```ts
+type GatedReadOptions<TOutput> = Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn" | "enabled"> & { enabled?: boolean; };
 ```
 
 ### GlobalScope
@@ -667,7 +672,7 @@ const QueryClientProvider: ({ client, children }: QueryClientProviderProps) => R
 
 ### QueryProcedure
 ```ts
-interface QueryProcedure<TInput, TOutput> { useGatedQuery: (input?: TInput, options?: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn">) => GatedRead<TOutput>; useAccessFactQuery: (input: TInput, options: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn"> & { enabled: boolean; }) => UseQueryResult<TOutput, Error>; procedure: ProcedureWithMeta; call: (input: TInput) => Promise<TOutput>; }
+interface QueryProcedure<TInput, TOutput> { useGatedQuery: (input?: TInput, options?: GatedReadOptions<TOutput>) => GatedRead<TOutput>; useAccessFactQuery: (input: TInput, options: GatedReadOptions<TOutput> & { enabled: boolean; }) => UseQueryResult<TOutput, Error>; procedure: ProcedureWithMeta; call: (input: TInput) => Promise<TOutput>; }
 ```
 
 ### QueryProcedureInput
@@ -737,7 +742,7 @@ interface RouteConflict { kind: "duplicate-path" | "legacy-shadows-canonical" | 
 
 ### RouteConflictError
 ```ts
-class RouteConflictError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly __@BRAND@65292: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" ...[len=1598 sha1=20c2e52ef662]
+class RouteConflictError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly __@BRAND@65924: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" ...[len=1598 sha1=a6b83f3f7312]
 ```
 
 ### RouteScope
@@ -1177,7 +1182,7 @@ function formatFailureToast({ action, error, }: { action: string; error: unknown
 
 ### gatedQueryEnabled
 ```ts
-function gatedQueryEnabled({ callerEnabled, gateAllowed, }: { callerEnabled: unknown; gateAllowed: boolean; }): boolean
+function gatedQueryEnabled({ callerEnabled, gateAllowed, }: { callerEnabled: boolean | undefined; gateAllowed: boolean; }): boolean
 ```
 
 ### getCachedRuntimeConfig

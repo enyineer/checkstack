@@ -9,7 +9,11 @@ import {
   queueLagThresholds,
 } from "@checkstack/queue-common";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage, toRegistryMetaDto } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  toRegistryMetaDto,
+  mergePartialUpdate,
+} from "@checkstack/common";
 
 import { calculateLagSeverity } from "./problems";
 
@@ -163,20 +167,24 @@ export const createQueueRouter = ({
 
     updateLagThresholds: os.updateLagThresholds.handler(
       async ({ input, context }) => {
-        // Validate that warning < critical
-        if (input.warningThreshold >= input.criticalThreshold) {
+        const next = mergePartialUpdate({
+          schema: queueLagThresholds.schema,
+          current: await settings.get(queueLagThresholds),
+          update: input,
+        });
+        if (next.warningThreshold >= next.criticalThreshold) {
           throw new ORPCError("BAD_REQUEST", {
             message: "Warning threshold must be less than critical threshold",
           });
         }
 
-        await settings.set({ def: queueLagThresholds, value: input });
+        await settings.set({ def: queueLagThresholds, value: next });
 
         context.logger.info(
-          `Queue lag thresholds updated: warning=${input.warningThreshold}, critical=${input.criticalThreshold}`
+          `Queue lag thresholds updated: warning=${next.warningThreshold}, critical=${next.criticalThreshold}`
         );
 
-        return input;
+        return next;
       }
     ),
   });

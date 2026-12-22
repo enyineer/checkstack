@@ -1,10 +1,14 @@
 import { describe, expect, it, mock, type Mock } from "bun:test";
 import { call, implement } from "@orpc/server";
 import { z } from "zod";
-import { proc, testPluginMetadata } from "@checkstack/common";
+import {
+  CORRELATION_ID_HEADER,
+  proc,
+  testPluginMetadata,
+} from "@checkstack/common";
+import { correlationHeaders } from "./correlation-context";
 import {
   autoAuthMiddleware,
-  CORRELATION_ID_HEADER,
   correlationMiddleware,
   RpcContext,
 } from "./rpc";
@@ -116,6 +120,39 @@ describe("correlationMiddleware", () => {
     await call(router.echo, {}, { context });
 
     expect(capture.value?.correlationId).toMatch(UUID_V4_REGEX);
+  });
+
+  it("never takes a value that could forge or flood log lines", async () => {
+    for (const value of ["two words", "x".repeat(129), "a=b;c"]) {
+      const { context, capture } = buildContextWithCapture({
+        requestHeaders: new Headers({ [CORRELATION_ID_HEADER]: value }),
+      });
+      await call(buildRouterCapturingChildMeta(capture).echo, {}, { context });
+      expect(capture.value?.correlationId).toMatch(UUID_V4_REGEX);
+    }
+  });
+
+  it("hands the id to the calls the handler makes, also after an await", async () => {
+    const seen: Array<Record<string, string>> = [];
+    const procedure = implement(echoLoggerProcedure)
+      .$context<RpcContext>()
+      .use(correlationMiddleware)
+      .handler(async () => {
+        seen.push(correlationHeaders());
+        await Promise.resolve();
+        seen.push(correlationHeaders());
+        return { ok: true } as never;
+      });
+    const context = createMockRpcContext({
+      requestHeaders: new Headers({ [CORRELATION_ID_HEADER]: "trace-1" }),
+    });
+    await call(procedure, undefined as never, { context }).catch(() => {});
+    expect(seen).toEqual([
+      { [CORRELATION_ID_HEADER]: "trace-1" },
+      { [CORRELATION_ID_HEADER]: "trace-1" },
+    ]);
+    // Outside a request there is nothing to forward.
+    expect(correlationHeaders()).toEqual({});
   });
 
   it("echoes the correlation ID on responseHeaders when available", async () => {

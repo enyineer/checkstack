@@ -654,8 +654,18 @@ export class PluginManager {
    */
   async listDataConflicts(): Promise<PluginDataConflict[]> {
     const conflicts = await listPluginDataConflicts({ pool: adminPool });
-    return conflicts.filter(({ pluginId }) =>
-      this.pluginMetadataRegistry.has(pluginId),
+    return conflicts.filter((conflict) => this.isOwnConflict(conflict));
+  }
+
+  /** The plugin runs here, still names the old id, and nobody else has it. */
+  private isOwnConflict({
+    pluginId,
+    previousPluginId,
+  }: Pick<PluginDataConflict, "pluginId" | "previousPluginId">): boolean {
+    return this.getRenamedPlugins().some(
+      (plugin) =>
+        plugin.pluginId === pluginId &&
+        plugin.previousPluginIds.includes(previousPluginId),
     );
   }
 
@@ -674,6 +684,7 @@ export class PluginManager {
     previousPluginId: string;
     choice: "current" | "previous";
   }): Promise<boolean> {
+    if (!this.isOwnConflict({ pluginId, previousPluginId })) return false;
     const migrationsFolder = migrationsFolderOf({
       pluginPath: this.pluginPaths.get(pluginId) ?? "",
     });

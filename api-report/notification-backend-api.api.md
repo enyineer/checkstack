@@ -342,7 +342,7 @@ interface PostJsonOptions { url: string; body: unknown; headers?: Record<string,
 
 ### PostJsonResult
 ```ts
-type PostJsonResult = { ok: true; response: Response; } | { ok: false; error: string; retryAfterMs?: number; };
+type PostJsonResult = { ok: true; response: Response; } | { ok: false; error: string; failure: NotificationFailureKind; retryAfterMs?: number; };
 ```
 
 ### RICH_MAX_FIELDS
@@ -490,6 +490,11 @@ const directAcknowledgeServiceRef: ServiceRef<DirectAcknowledgeService>
 function escapeHtml({ text }: { text: string; }): string
 ```
 
+### failureOfStatus
+```ts
+function failureOfStatus({ status, }: { status: number; }): NotificationFailureKind
+```
+
 ### filterReadableByResolver
 ```ts
 function filterReadableByResolver({ resolver, targetTypeId, principals, resourceKeys, }: { resolver: NotificationResourceAccessResolver; targetTypeId: string; principals: readonly NotificationReadPrincipal[]; resourceKeys: readonly string[]; }): Promise<Map<string, Set<string>>>
@@ -542,7 +547,7 @@ const notificationFollowExtensionPoint: ExtensionPoint<NotificationFollowExtensi
 
 ### notificationHooks
 ```ts
-const notificationHooks: { readonly delivered: Hook<{ notificationId: string; strategyQualifiedId: string; durationMs: number; timestamp: string; }>; readonly strategyConfigChanged: Hook<{ strategyQualifiedId: string; }>; readonly failed: Hook<{ notificationId: string; strategyQualifiedId: string; errorMessage: string; durationMs: number; timestamp: string; failure?: "retryable" | "permanent" | "recipient-gone" | undefined; }>; }
+const notificationHooks: { readonly delivered: Hook<{ notificationId: string; strategyQualifiedId: string; durationMs: number; timestamp: string; }>; readonly strategyConfigChanged: Hook<{ strategyQualifiedId: string; }>; readonly failed: Hook<{ notificationId: string; strategyQualifiedId: string; errorMessage: string; durationMs: number; timestamp: string; failure?: "retryable" | "permanent" | "recipient-gone" | undefined; willRetry?: boolean | undefined; }>; }
 ```
 
 ### notificationResourceAccessExtensionPoint

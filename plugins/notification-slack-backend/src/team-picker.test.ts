@@ -132,6 +132,7 @@ describe("slack team channel addressed by channel only", () => {
     const failed = await strategy.send({ ...base, strategyConfig: {} });
     expect(failed).toEqual({
       success: false,
+      failure: "permanent",
       error: "This Slack channel needs the bot token in the Slack settings (or a webhook URL)",
     });
   });

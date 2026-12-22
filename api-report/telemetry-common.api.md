@@ -307,7 +307,7 @@ const SIGNALS_FILTER_KEYS: readonly ["system", "stream", "service", "level", "q"
 
 ### SIGNALS_FILTER_LABELS
 ```ts
-const SIGNALS_FILTER_LABELS: Record<"status" | "system" | "service" | "pattern" | "level" | "stream" | "trace" | "q" | "metric", string>
+const SIGNALS_FILTER_LABELS: Record<"status" | "pattern" | "system" | "service" | "level" | "stream" | "trace" | "q" | "metric", string>
 ```
 
 ### SOURCE_MODES
@@ -592,7 +592,7 @@ const TELEMETRY_STORY_SOURCE_KIND: "source"
 
 ### TelemetryApi
 ```ts
-const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=10585 sha1=4c94a452ece5]
+const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=10593 sha1=619fda77fab8]
 ```
 
 ### TelemetryCounterKindSchema
@@ -982,7 +982,7 @@ const telemetryCapabilities: Record<"view" | "edit" | "test" | "rotateCredential
 
 ### telemetryContract
 ```ts
-const telemetryContract: { listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptional<z.ZodTyp ...[len=10572 sha1=4a5784236ee8]
+const telemetryContract: { listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptional<z.ZodTyp ...[len=10580 sha1=c2d4cbca8efb]
 ```
 
 ### telemetryCredentialManageRule
@@ -1007,7 +1007,7 @@ const telemetrySampleRateKind: FieldKind<number>
 
 ### telemetrySettingsPage
 ```ts
-const telemetrySettingsPage: { readonly pluginId: string; readonly id: "telemetry"; readonly group: "organization"; readonly label: "Telemetry"; readonly description: "Where logs, metrics and traces come in (sources) and the streams they land in."; readonly icon: "Cable"; readonly routes: { readonly page: "sources"; readonly section: "section"; readonly legacy: readonly ["/telemetry/sources", "/se ...[len=6274 sha1=fdefa0727bb0]
+const telemetrySettingsPage: { readonly pluginId: string; readonly id: "telemetry"; readonly group: "organization"; readonly label: "Telemetry"; readonly description: "Where logs, metrics and traces come in (sources) and the streams they land in."; readonly icon: "Cable"; readonly routes: { readonly page: "sources"; readonly section: "section"; readonly legacy: readonly ["/telemetry/sources", "/se ...[len=7783 sha1=c0bacda0ac9b]
 ```
 
 ### telemetrySourceCollapseKey

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AccessRule } from "./access-utils";
-import type { GatePrincipal } from "./gate";
+import { NO_TEAM_GRANTS, teamGrantTypes, type GatePrincipal } from "./gate";
 
 /**
  * Dev personas: the identities `checkstack-dev --as <persona>` can run as.
@@ -170,7 +170,7 @@ const SEEDED_VIEWER_ROLE_ID = "viewer";
  * - `editor`: signed in, the Viewer role (every `read` rule), a member (not a
  *   manager) of the seeded team, which holds a `creator` grant on every
  *   `createCapableTypes` entry (those types are the editor's
- *   `manageableTypes`, what `auth.myManageableTypes` answers).
+ *   `teamGrants.create`).
  * - `viewer`: signed in, the Viewer role, no team.
  * - `guest`: not signed in; holds only the rules the Anonymous role grants
  *   (the `isPublic` ones).
@@ -208,7 +208,7 @@ export function devPersonaPrincipal({
       ],
       isInAnyTeam: false,
       managesAnyTeam: false,
-      manageableTypes: new Set(),
+      teamGrants: NO_TEAM_GRANTS,
     };
   }
   if (persona === "admin") {
@@ -217,7 +217,7 @@ export function devPersonaPrincipal({
       accessRules: ["*"],
       isInAnyTeam: false,
       managesAnyTeam: false,
-      manageableTypes: new Set(),
+      teamGrants: NO_TEAM_GRANTS,
     };
   }
   const seed = buildDevPersonaSeed({
@@ -245,10 +245,10 @@ export function devPersonaPrincipal({
       : [],
     isInAnyTeam: teamIds.size > 0,
     managesAnyTeam: false,
-    manageableTypes: new Set(
-      seed.tuples
+    teamGrants: teamGrantTypes({
+      create: seed.tuples
         .filter((tuple) => teamIds.has(tuple.subjectId))
         .map((tuple) => tuple.objectType),
-    ),
+    }),
   };
 }

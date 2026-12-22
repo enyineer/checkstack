@@ -508,10 +508,12 @@ describe("speech library service", () => {
     await service.configureRemote({
       entryId: CLOUD_ID,
       userId: "a",
-      baseUrl: "https://evil.example/v1",
-      model: "m",
-      voice: "v",
-      apiKeySecretName: "cloud-key",
+      settings: {
+        baseUrl: "https://evil.example/v1",
+        model: "m",
+        voice: "v",
+        apiKeySecretName: "cloud-key",
+      },
     });
     expect((await service.connectionOf({ entryId: CLOUD_ID }))?.baseUrl).toBe(
       CLOUD_BASE_URL,
@@ -527,10 +529,12 @@ describe("speech library service", () => {
     await service.configureRemote({
       entryId: REMOTE_ID,
       userId: "a",
-      baseUrl: "https://stt.example",
-      model: "",
-      voice: "",
-      apiKeySecretName: null,
+      settings: {
+        baseUrl: "https://stt.example",
+        model: "",
+        voice: "",
+        apiKeySecretName: null,
+      },
     });
     expect(await service.connectionOf({ entryId: REMOTE_ID })).toEqual({
       baseUrl: "https://stt.example",
@@ -542,12 +546,41 @@ describe("speech library service", () => {
       service.configureRemote({
         entryId: LOCAL_ID,
         userId: "a",
-        baseUrl: "x",
-        model: "",
-        voice: "",
-        apiKeySecretName: null,
+        settings: {
+          baseUrl: "x",
+          model: "",
+          voice: "",
+          apiKeySecretName: null,
+        },
       }),
     ).rejects.toThrow(/no connection settings/);
+  });
+
+  it("a second save keeps every setting it does not name", async () => {
+    const { service } = setup();
+    await service.configureRemote({
+      entryId: REMOTE_ID,
+      userId: "a",
+      settings: { baseUrl: "https://stt.example", model: "m1", voice: "v1", apiKeySecretName: "cloud-key" },
+    });
+    await service.configureRemote({
+      entryId: REMOTE_ID,
+      userId: "a",
+      settings: { model: "m2" },
+    });
+    expect(await service.connectionOf({ entryId: REMOTE_ID })).toEqual({
+      baseUrl: "https://stt.example",
+      model: "m2",
+      voice: "v1",
+      apiKey: "value-of-cloud-key",
+    });
+  });
+
+  it("the first save of a self-hosted server needs a base URL", async () => {
+    const { service } = setup();
+    await expect(
+      service.configureRemote({ entryId: REMOTE_ID, userId: "a", settings: { model: "m" } }),
+    ).rejects.toThrow(/Set the base URL/);
   });
 
   it("tests a connection with the tester the plugin registered, reading the key secret and reporting ok", async () => {

@@ -27,7 +27,7 @@ function proc({
 
 const createProc = proc({ rule: access.manage, instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" } });
 const listProc = proc({ rule: access.read, instanceAccess: { by: "listFilter" } });
-const respondProc = proc({ rule: access.operate, instanceAccess: { by: "id", param: "id" } });
+const respondProc = proc({ rule: access.operate, instanceAccess: { by: "id", idParam: "id" } });
 const globalOnly = proc({ rule: access.manage });
 
 describe("usable gate: the four principal kinds", () => {

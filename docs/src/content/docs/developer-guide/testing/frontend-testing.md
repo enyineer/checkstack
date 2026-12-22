@@ -269,7 +269,7 @@ describe("widgets page", () => {
       route: widgetsRoutes.routes.home,
       as: teamPersona({
         rules: [widgetResource.rules.read.qualifiedId],
-        manageableTypes: [widgetResource.type],
+        roles: { [widgetResource.type]: "editor" },
         accessibleIds: { [widgetResource.type]: ["w1"] },
       }),
       apis: [mockApi(WidgetsApi, { listWidgets: async () => widgets })],
@@ -315,7 +315,7 @@ A persona is the set of facts the shell derives from the session. Every gate (`u
 | --- | --- |
 | `adminPersona()` | Signed in, holds every rule |
 | `userPersona({ rules })` | Signed in with these global rules |
-| `teamPersona({ rules, manageableTypes, accessibleIds, canCreate, manager })` | Team-scoped: grants on specific objects and types |
+| `teamPersona({ rules, roles, accessibleIds, manageableTypes, canCreate, manager })` | Team-scoped. `roles` is the role the team holds on some object of a type (`{ [widgetResource.type]: "viewer" }`), `accessibleIds` the objects, `manageableTypes` the types it may also create |
 | `guestPersona()` | Not signed in |
 
 The result adds `calls` (every procedure called, in order), `queryClient`, `persona` and `accessDenied` to the Testing Library result.

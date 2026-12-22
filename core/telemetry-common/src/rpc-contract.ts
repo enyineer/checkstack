@@ -101,7 +101,7 @@ export const telemetryContract = {
     },
     userType: "authenticated",
     access: [telemetryAccess.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(z.object({ id: SourceIdSchema, body: UpdateTelemetrySourceSchema }))
@@ -116,7 +116,7 @@ export const telemetryContract = {
     },
     userType: "authenticated",
     access: [telemetryAccess.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: telemetryResourceTypes.source, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -133,7 +133,7 @@ export const telemetryContract = {
     },
     userType: "authenticated",
     access: [telemetryAccess.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: SourceIdSchema }))
     .output(TelemetrySourceSchema),
@@ -305,7 +305,7 @@ export const telemetryContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.operate],
-    instanceAccess: { by: "id", param: "sourceId" },
+    instanceAccess: { by: "id", idParam: "sourceId" },
   })
     .input(TestExistingSourceSchema)
     .output(TestSourceConfigResultSchema),

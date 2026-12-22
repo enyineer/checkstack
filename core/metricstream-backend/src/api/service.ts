@@ -1,3 +1,4 @@
+import { mergePartialUpdate } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type {
@@ -284,7 +285,13 @@ export function createMetricstreamService({
       const existing = await getStreamRowOrThrow(id);
       await validateEnvironment({ environmentId: body.environmentId });
       const nextConfig = body.config
-        ? MetricStreamConfigSchema.parse({ ...existing.config, ...body.config })
+        ? MetricStreamConfigSchema.parse(
+            mergePartialUpdate({
+              schema: MetricStreamConfigSchema,
+              current: existing.config,
+              update: body.config,
+            }),
+          )
         : existing.config;
       const row = await withScopedTransaction({
         db,

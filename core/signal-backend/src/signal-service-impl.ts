@@ -14,6 +14,7 @@ interface AuthClientForSignals {
   filterUsersByAccessRule: (input: {
     userIds: string[];
     accessRule: string;
+    resourceId?: string;
   }) => Promise<string[]>;
 }
 
@@ -174,12 +175,13 @@ export class SignalServiceImpl implements SignalService {
     userIds,
     payload,
     accessRule,
+    resourceId,
   }: {
     signal: Signal<T>;
     userIds: string[];
     payload: T;
-    pluginMetadata: { pluginId: string };
     accessRule: { qualifiedId: string };
+    resourceId?: string;
   }): Promise<void> {
     if (userIds.length === 0) return;
 
@@ -208,6 +210,7 @@ export class SignalServiceImpl implements SignalService {
           this.authClient!.filterUsersByAccessRule({
             userIds: chunk,
             accessRule: qualifiedAccessRule,
+            ...(resourceId === undefined ? {} : { resourceId }),
           }),
         ),
       );

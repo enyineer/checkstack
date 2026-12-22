@@ -47,7 +47,7 @@ type AvailabilityVia = "global-rule" | "team-grant" | "creator-grant" | "open" |
 
 ### CallerAccess
 ```ts
-interface CallerAccess { grantedRules: readonly string[]; manageableTypes: ReadonlySet<string>; accessibleTypes: Record<TeamAction, ReadonlySet<string>>; }
+interface CallerAccess { grantedRules: readonly string[]; creatableTypes: ReadonlySet<string>; accessibleTypes: Record<TeamAction, ReadonlySet<string>>; }
 ```
 
 ### EndpointDetail

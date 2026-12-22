@@ -224,7 +224,7 @@ updateSystem: proc({
   operationType: "mutation",
   userType: "user",
   access: catalogAccess.system.manage,
-  instanceAccess: { by: "id", param: "id" },
+  instanceAccess: { by: "id", idParam: "id" },
   gitops: { kind: "System", idParam: "id" }, // input field that carries the entity id
   ai: { effect: "write", description: "Update a system" },
 })

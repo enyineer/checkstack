@@ -4,6 +4,7 @@ import {
   field,
   MAX_RESOURCE_ID_CHARS,
   ResourceIdSchema,
+  partialUpdate,
 } from "@checkstack/common";
 import { telemetrySampleRateKind } from "@checkstack/telemetry-common";
 import { SEVERITY_BANDS } from "./severity";
@@ -301,7 +302,7 @@ export const LogStreamConfigSchema = z.object({
 export type LogStreamConfig = z.infer<typeof LogStreamConfigSchema>;
 
 /** Partial config for updates: any subset of {@link LogStreamConfigSchema}. */
-export const LogStreamConfigInputSchema = LogStreamConfigSchema.partial();
+export const LogStreamConfigInputSchema = partialUpdate(LogStreamConfigSchema);
 
 /** Compile-time defaults, for callers that need the policy without parsing. */
 export const DEFAULT_LOG_STREAM_CONFIG: LogStreamConfig =

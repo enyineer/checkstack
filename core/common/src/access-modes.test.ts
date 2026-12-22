@@ -28,7 +28,7 @@ const systemType = foreignResourceType({ qualified: "catalog.system" });
 /** One config per mode, so the descriptor table is checked against the union. */
 const SAMPLE_CONFIGS: { [K in InstanceAccessMode]: Extract<InstanceAccess, { by: K }> } = {
   global: { by: "global" },
-  id: { by: "id", param: "id" },
+  id: { by: "id", idParam: "id" },
   listFilter: { by: "listFilter" },
   record: { by: "record", key: "items" },
   create: { by: "create" },
@@ -70,7 +70,7 @@ describe("buildAuthorizationSpec", () => {
       {
         userType: "authenticated",
         access: [rule("system", "read", "catalog")],
-        instanceAccess: { by: "id", param: "systemId" },
+        instanceAccess: { by: "id", idParam: "systemId" },
       },
       "catalog",
     );

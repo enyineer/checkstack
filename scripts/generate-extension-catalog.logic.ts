@@ -59,6 +59,11 @@ export interface CatalogEntry {
   line: number;
   /** First paragraph of the const's JSDoc. */
   description: string;
+  /**
+   * The point hands out something to CALL, not something to contribute to: its
+   * JSDoc carries `@calledAfterInit`, and the example says where to call it.
+   */
+  calledAfterInit?: boolean;
   /** Slot context type, or the extension point interface. */
   type?: CatalogTypeInfo;
   /** Slot metadata type (second type argument). */
@@ -152,6 +157,27 @@ export function leadingJsDocParagraphs({
   }
   if (current.length > 0) paragraphs.push(current.join(" "));
   return paragraphs.map((p) => renderLinks({ text: collapse(p) }));
+}
+
+/** Whether the JSDoc right before `node` carries `@<tag>`. */
+function hasJsDocTag({
+  sourceFile,
+  node,
+  tag,
+}: {
+  sourceFile: ts.SourceFile;
+  node: ts.Node;
+  tag: string;
+}): boolean {
+  const text = sourceFile.text;
+  const range = (ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []).at(-1);
+  return (
+    range !== undefined &&
+    text
+      .slice(range.pos, range.end)
+      .split("\n")
+      .some((line) => line.replace(/^\s*\/?\*+ ?/, "").trim() === `@${tag}`)
+  );
 }
 
 /** `{@link Foo}` / `{@link Foo | label}` -> `` `Foo` `` / `` `label` ``. */
@@ -532,6 +558,9 @@ export function extractCatalog({
           file: file.path,
           line,
           description,
+          ...(hasJsDocTag({ sourceFile, node: statement, tag: "calledAfterInit" })
+            ? { calledAfterInit: true }
+            : {}),
           ...(typeNode === undefined
             ? {}
             : {
@@ -672,24 +701,44 @@ function contextHint({ entry }: { entry: CatalogEntry }): string {
   return "props: the context type above";
 }
 
+/**
+ * The `metadata` line of a slot example. It names the fields an extension must
+ * set, so the example does not look complete when it is not.
+ */
+function metadataHint({ type }: { type: CatalogTypeInfo }): string {
+  const name = type.text.length <= 60 ? type.text : "the metadata type above";
+  const required = type.members
+    .filter(
+      (member) =>
+        !new RegExp(String.raw`^(?:readonly )?${member.name}\?`).test(member.signature),
+    )
+    .map((member) => `${member.name}: ...`);
+  if (required.length > 0) {
+    return `  metadata: { /* ${name}: fill in ${required.join(", ")} */ },`;
+  }
+  return type.members.length > 0
+    ? `  // metadata: { ... } is optional (${name})`
+    : `  metadata: { /* ${name} */ },`;
+}
+
 export function renderUsageExample({ entry }: { entry: CatalogEntry }): string {
   if (entry.kind === "slot") {
     const hasMetadata =
       entry.metadataType !== undefined && entry.metadataType.text !== "undefined";
     const lines = [
       "```tsx",
-      `import { createSlotExtension } from "@checkstack/frontend-api";`,
+      `import { extensionScope } from "@checkstack/frontend-api";`,
       `import { ${entry.name} } from "${entry.packageName}";`,
       "",
+      "const ext = extensionScope(pluginMetadata); // adds your plugin id to every id",
+      "",
       "// in createFrontendPlugin({ extensions: [...] })",
-      `createSlotExtension(${entry.name}, {`,
-      `  id: "<your-plugin>.<what-it-adds>",`,
+      `ext.slot(${entry.name}, {`,
+      `  id: "<what-it-adds>",`,
       `  component: MyComponent, // ${contextHint({ entry })}`,
     ];
-    if (hasMetadata) {
-      lines.push(
-        `  metadata: { /* ${entry.metadataType?.text.length !== undefined && entry.metadataType.text.length <= 60 ? entry.metadataType.text : "the metadata type above"} */ },`,
-      );
+    if (hasMetadata && entry.metadataType) {
+      lines.push(metadataHint({ type: entry.metadataType }));
     }
     lines.push("});", "```");
     return lines.join("\n");
@@ -702,8 +751,14 @@ export function renderUsageExample({ entry }: { entry: CatalogEntry }): string {
     "",
     // Contributions go in `init`: the loader refuses `getExtensionPoint` while
     // `register()` itself runs (see plugin-loader.ts).
-    "// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })",
-    "// (never in register() itself: getExtensionPoint is refused there)",
+    ...(entry.calledAfterInit
+      ? [
+          "// in a handler, a job or afterPluginsReady: the owner answers once it has started",
+        ]
+      : [
+          "// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })",
+          "// (never in register() itself: getExtensionPoint is refused there)",
+        ]),
   ];
   if (method === undefined) {
     lines.push(

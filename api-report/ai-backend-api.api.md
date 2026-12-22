@@ -102,7 +102,7 @@ class ScriptContextExtractionError { cause?: unknown; constructor(message: strin
 
 ### ToolValidationError
 ```ts
-class ToolValidationError { cause?: unknown; constructor(__0: { message: string; issues: ToolValidationIssue[]; }); message: string; name: string; readonly __@TOOL_VALIDATION_ERROR_BRAND@32644: true; readonly issues: ToolValidationIssue[]; stack?: string | undefined; static __@hasInstance@32415(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class ToolValidationError { cause?: unknown; constructor(__0: { message: string; issues: ToolValidationIssue[]; }); message: string; name: string; readonly __@TOOL_VALIDATION_ERROR_BRAND@32650: true; readonly issues: ToolValidationIssue[]; stack?: string | undefined; static __@hasInstance@32421(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### ToolValidationIssue

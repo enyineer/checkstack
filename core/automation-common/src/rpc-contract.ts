@@ -39,6 +39,7 @@ import {
   AutomationRunStepSchema,
   AutomationGroupSchema,
   AutomationSchema,
+  SavedAutomationSchema,
   AutomationListItemSchema,
   AutomationStatusSchema,
   CreateAutomationInputSchema,
@@ -143,7 +144,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.read],
     // Single-resource pre-check: grants are keyed per-automation id.
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(
       z.object({
@@ -244,7 +245,7 @@ export const automationContract = {
     },
   })
     .input(CreateAutomationInputSchema)
-    .output(AutomationSchema),
+    .output(SavedAutomationSchema),
 
   updateAutomation: proc({
     docs: {
@@ -266,7 +267,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.manage],
     // UpdateAutomationInputSchema has `.id` — the automation being updated.
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     accessNote: {
       summary:
         "additionally, if you change `runAs` - or change the definition of an " +
@@ -284,7 +285,7 @@ export const automationContract = {
   })
     .route({ method: "PATCH" })
     .input(UpdateAutomationInputSchema)
-    .output(AutomationSchema),
+    .output(SavedAutomationSchema),
 
   deleteAutomation: proc({
     docs: {
@@ -320,7 +321,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.manage],
     // Single-resource pre-check: grants are keyed per-automation id.
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: automationResourceTypes.automation, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -359,7 +360,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.manage],
     // Single-resource pre-check: grants are keyed per-automation id.
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(
       z.object({
@@ -420,7 +421,7 @@ export const automationContract = {
     // ManualRunInputSchema has `.automationId` — the automation being run.
     // Pre-check ensures the caller may operate (run) this specific automation;
     // a team grant authorizes operate at its manage level.
-    instanceAccess: { by: "id", param: "automationId" },
+    instanceAccess: { by: "id", idParam: "automationId" },
   })
     .input(ManualRunInputSchema)
     .output(z.object({ runId: z.string() })),
@@ -830,7 +831,7 @@ export const automationContract = {
     access: [automationAccess.operate],
     // The step runs as the automation's service account, so authorize the
     // caller per automation at the operate level (same as manualRun).
-    instanceAccess: { by: "id", param: "automationId" },
+    instanceAccess: { by: "id", idParam: "automationId" },
   })
     .input(StepTestInputSchema)
     .output(StepTestResultSchema),

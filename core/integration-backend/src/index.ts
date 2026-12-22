@@ -157,7 +157,7 @@ export default createBackendPlugin({
               iconName: "Webhook",
               shortcuts: ["meta+shift+g", "ctrl+shift+g"],
               route: resolveRoute(integrationRoutes.routes.list),
-              requiredAccessRules: [integrationAccess.manage],
+              gate: { anyRule: [integrationAccess.manage] },
             },
           ],
         });

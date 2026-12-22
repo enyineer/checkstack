@@ -106,7 +106,7 @@ At boot the host does this, in order:
 | `registerExtensionPoint({ ref, create })` | `register` | Offer an extension point other plugins contribute to. |
 | `getExtensionPoint(ref)` | `init` and later | The handle for contributing to an extension point, bound to your plugin. |
 | `registerCleanup({ name, run })` | `register` | Run when the plugin is removed (`reason: "uninstall"`), before another version replaces it (`reason: "upgrade"`) and at shutdown (`reason: "shutdown"`). `run` receives `{ reason }`; a failure is logged under `name`. |
-| `registerReadinessCheck({ name, label?, critical?, check })` | `register` | A probe on the instance's `/.checkstack/ready` endpoint, named `<pluginId>.<name>`. `name` is the stable id; `label` (a `Text`) says in words what the probe checks. `check` receives an abort `signal` and returns `{ ok, message? }`; the probe leaves with the plugin. |
+| `registerReadinessCheck({ name, label, critical?, check })` | `register` | A probe on the instance's `/.checkstack/ready` endpoint, named `<pluginId>.<name>`. `name` is the stable id; `label` (a `Text`) says in words what the probe checks. `critical` defaults to `true`: a failing probe stops traffic to this pod, so set `false` for anything the pod can work without. `check` receives an abort `signal` and returns `{ ok, message? }`; the probe leaves with the plugin. |
 | `registerShutdownHook(hook)` | `register` | Flush state when the process shuts down. |
 
 Every method takes ONE typed object (single-reference lookups such as `getService(ref)` and `getExtensionPoint(ref)` take the ref itself), so adding an option later never changes a signature. `rpc.registerRouter({ router, contract, version? })`, `rpc.registerHttpHandler({ handler, path?, maxBodyBytes? })` and `rpc.registerWellKnownHandler({ handler, path })` come from `coreServices.rpc`, not from `env`.
@@ -308,7 +308,7 @@ Exactly one mode per procedure, as a discriminated union on `by`:
 | `by` | Fields | Use |
 |------|--------|-----|
 | `global` | none | The endpoint is deliberately not team-scoped; only global rules count |
-| `id` | `param` | One resource named by an input id |
+| `id` | `idParam` | One resource named by an input id |
 | `listFilter` | none | List or search over the rule's own type; the handler applies the caller's read scope in SQL before limit and offset |
 | `record` | `key` | A record keyed by the rule's own resource ids |
 | `create` | `teamIdParam?`, `idField?`, `parent?`, `alsoAcceptCreatorOf?` | Create a resource; the owning-team grant is written for the new id |
@@ -653,7 +653,7 @@ env.registerReadinessCheck({
 });
 ```
 
-The probe's name is qualified with your plugin id and it leaves `/.checkstack/ready` when the plugin is uninstalled. `signal` aborts when the probe exceeds its budget (five seconds). Keep a probe under a second; cache the last result for slow checks. See [Health and readiness probes](/checkstack/user-guide/reference/health-probes/).
+The probe's name is qualified with your plugin id and it leaves `/.checkstack/ready` when the plugin is uninstalled. A probe that takes longer than five seconds fails with "timed out"; its `signal` aborts then, so pass it on to stop the work. Keep a probe under a second; cache the last result for slow checks. See [Health and readiness probes](/checkstack/user-guide/reference/health-probes/).
 
 ### Cleanup on deregistration
 
