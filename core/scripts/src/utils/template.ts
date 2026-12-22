@@ -88,6 +88,11 @@ export interface TemplateData {
   author: string;
   /** `package.json` `license`: an SPDX id, or `UNLICENSED`. */
   license: string;
+  /**
+   * The package joins this repository, whose own guards ask for more than a
+   * third-party plugin needs (a place in the welcome tour).
+   */
+  monorepo: boolean;
   /** `license` is `UNLICENSED`: the README says what that means. */
   unlicensed: boolean;
   /** Where the family's contribution shows in the dev server, and how to find it there. */
@@ -303,6 +308,8 @@ function copyTemplateItems({
         // Process Handlebars template
         const content = readFileSync(templatePath, "utf8");
         const processed = processTemplate(content, data);
+        // A file that is not for this scaffold renders to nothing.
+        if (processed.trim() === "") continue;
         writeFileSync(targetPath, processed, "utf8");
       } else {
         // Copy non-template files as-is
@@ -335,10 +342,10 @@ export function prepareTemplateData({
   layout = "packages",
   hostEngines = "",
   family,
-  ownership = MONOREPO_OWNERSHIP,
+  ownership,
   version = "0.0.1",
 }: {
-  /** Who the plugin belongs to; defaults to this repository's own packages. */
+  /** Who the plugin belongs to; omitted for a package of this repository. */
   ownership?: PluginOwnership;
   /** The first version (see {@link TemplateData.version}). */
   version?: string;
@@ -362,6 +369,7 @@ export function prepareTemplateData({
    */
   packageScope?: string;
 }): TemplateData {
+  const owner = ownership ?? MONOREPO_OWNERSHIP;
   // A single package is named after the plugin itself (`@acme/widget`), not
   // after one of its parts.
   const pluginName =
@@ -406,10 +414,11 @@ export function prepareTemplateData({
     pluginNameCamel,
     pluginTitle,
     pluginDescription: description,
-    author: ownership.author,
-    license: ownership.license,
-    unlicensed: ownership.license === "UNLICENSED",
-    ...(ownership.repository ? { repository: ownership.repository } : {}),
+    monorepo: ownership === undefined,
+    author: owner.author,
+    license: owner.license,
+    unlicensed: owner.license === "UNLICENSED",
+    ...(owner.repository ? { repository: owner.repository } : {}),
     version,
     pluginId: pluginName,
     pluginType,

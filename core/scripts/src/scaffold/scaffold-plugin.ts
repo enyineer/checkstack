@@ -6,7 +6,6 @@ import {
   copyTemplate,
   prepareTemplateData,
   registerHelpers,
-  MONOREPO_OWNERSHIP,
   type PluginLayout,
   type PluginOwnership,
   scopedPackageName,
@@ -70,10 +69,10 @@ export function packageIdentityOf({
   mode,
 }: {
   mode: ScaffoldMode;
-}): { ownership: PluginOwnership; version?: string } {
+}): { ownership?: PluginOwnership; version?: string } {
   return mode.kind === "standalone"
     ? { ownership: mode.ownership, version: STANDALONE_VERSION }
-    : { ownership: MONOREPO_OWNERSHIP };
+    : {};
 }
 
 /** IO seam so tests can inject fakes for fs/spawn/logging. */

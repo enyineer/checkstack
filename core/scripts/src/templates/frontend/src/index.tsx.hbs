@@ -1,5 +1,19 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { {{pluginNameCamel}}Routes, pluginMetadata, {{pluginNameCamel}}Access } from "{{commonImport}}";
+import { createFrontendPlugin{{#if monorepo}}, extensionScope{{/if}} } from "@checkstack/frontend-api";
+{{#if monorepo}}
+import { defineTourChapters } from "@checkstack/tips-common";
+{{/if}}
+import {
+  {{pluginNameCamel}}Access,
+  {{pluginNameCamel}}Routes,
+{{#if monorepo}}
+  {{pluginNameCamel}}TourContribution,
+{{/if}}
+  pluginMetadata,
+} from "{{commonImport}}";
+{{#if monorepo}}
+
+const ext = extensionScope(pluginMetadata);
+{{/if}}
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -49,4 +63,10 @@ export default createFrontendPlugin({
       gate: { anyRule: [{{pluginNameCamel}}Access.read] },
     },
   ],
+{{#if monorepo}}
+
+  extensions: [
+    defineTourChapters({ scope: ext, contribution: {{pluginNameCamel}}TourContribution }),
+  ],
+{{/if}}
 });

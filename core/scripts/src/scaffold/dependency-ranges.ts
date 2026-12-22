@@ -12,13 +12,6 @@ import path from "node:path";
  */
 const PACKAGE_JSON = path.resolve(import.meta.dirname, "../../package.json");
 
-/**
- * Host singletons: exactly one copy may run. The packages of the platform take
- * them as peers of any later release in the same major, so a scaffold asks for
- * the version the host runs, or later.
- */
-const CARET = new Set(["react", "react-dom"]);
-
 interface Manifest {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
@@ -45,5 +38,5 @@ export function dependencyRange({ name }: { name: string }): string {
       `No version is known for "${name}". Add it to the devDependencies of core/scripts/package.json, where the scaffold's versions come from.`,
     );
   }
-  return CARET.has(name) && /^\d/.test(range) ? `^${range}` : range;
+  return range;
 }

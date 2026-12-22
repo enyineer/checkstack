@@ -1,0 +1,20 @@
+{{#if monorepo}}
+import { defineTourContribution } from "@checkstack/tips-common";
+
+import { {{pluginNameCamel}}Routes } from "./routes";
+
+/**
+ * Every listed page of this repository belongs to a chapter of the welcome tour
+ * or says here why it does not (`bun run check:tour`). Write a chapter once the
+ * page does something people should be shown:
+ * https://enyineer.github.io/checkstack/developer-guide/frontend/tour-chapters/
+ */
+export const {{pluginNameCamel}}TourContribution = defineTourContribution({
+  exempt: [
+    {
+      route: {{pluginNameCamel}}Routes.routes.home,
+      reason: "Scaffolded example page with nothing to introduce yet.",
+    },
+  ],
+});
+{{/if}}

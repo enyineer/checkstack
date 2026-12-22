@@ -29,6 +29,9 @@
     "test:e2e": "bunx playwright test"
   },
   "dependencies": {
+{{#if monorepo}}
+    "@checkstack/tips-common": "workspace:*",
+{{/if}}
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
