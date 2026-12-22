@@ -97,6 +97,7 @@ onHook({
     if (change !== "rotated" && change !== "deleted") return; // ignore unknown kinds
     await resyncReferences({ name });
   },
+  options: { mode: "work-queue", workerGroup: "my-secret-resync" },
 });
 ```
 
@@ -112,6 +113,7 @@ onHook({
     if (!changedFields?.includes("value")) return;
     await recheckReferences({ names: ids });
   },
+  options: { mode: "work-queue", workerGroup: "my-secret-recheck" },
 });
 ```
 

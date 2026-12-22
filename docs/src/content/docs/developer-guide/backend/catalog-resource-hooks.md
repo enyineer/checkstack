@@ -9,16 +9,20 @@ Plugins that own team-scopable resources announce every create, update and delet
 import { emitResourceLifecycle } from "@checkstack/backend-api";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 
-await emitResourceLifecycle({
-  emitHook,
-  event: "updated",
-  resourceType: catalogResourceTypes.system,
-  ids: [systemId],
-  changedFields: ["groups"],
+await db.transaction(async (tx) => {
+  await addToGroup({ tx, systemId, groupId });
+  await emitResourceLifecycle({
+    emitHook,
+    tx, // the event commits or rolls back with the write
+    event: "updated",
+    resourceType: catalogResourceTypes.system,
+    ids: [systemId],
+    changedFields: ["groups"],
+  });
 });
 ```
 
-Every announcement is recorded in the same database transaction as the write, so it commits or rolls back with it: a failed write announces nothing, a crash cannot lose it, and nothing is announced when nothing changed (a delete of an unknown id announces nothing). Side effects outside the database (notifications, cache invalidation, realtime signals) run after the commit.
+Every announcement of these plugins is recorded in the same database transaction as the write (`tx`), so it commits or rolls back with it: a failed write announces nothing, a crash cannot lose it, and nothing is announced when nothing changed (a delete of an unknown id announces nothing). Side effects outside the database (notifications, cache invalidation, realtime signals) run after the commit.
 
 ## Catalog
 
@@ -48,6 +52,7 @@ onHook({
   listener: async ({ sourceSystemId, affectedSystems }) => {
     // affectedSystems: { systemId, previousState, newState }[]
   },
+  options: { mode: "work-queue", workerGroup: "my-impact" },
 });
 ```
 

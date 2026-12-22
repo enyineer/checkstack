@@ -267,9 +267,9 @@ The plugin-facing contract is fixed for 1.0, so it is shaped to grow without bre
   | Before | After |
   |--------|-------|
   | `emitHook(hook, payload)`, `context.emitHook(hook, payload)` | `emitHook({ hook, payload })` |
-  | `onHook(hook, listener, options)` | `onHook({ hook, listener, options? })` |
+  | `onHook(hook, listener, options)` | `onHook({ hook, listener, options })` (`options.mode` is required) |
   | `eventBus.emit(hook, payload, meta)` | `eventBus.emit({ hook, payload, meta? })` (also `emitLocal`) |
-  | `eventBus.subscribe(pluginId, hook, listener, options)` | `eventBus.subscribe({ hook, listener, options? })` (no `pluginId`) |
+  | `eventBus.subscribe(pluginId, hook, listener, options)` | `eventBus.subscribe({ hook, listener, options })` (no `pluginId`, `options.mode` is required) |
   | `settings.set(def, value)` | `settings.set({ def, value })` |
   | `withScopedTransaction(db, fn)` | `withScopedTransaction({ db, run })` |
   | `notFound("Item", { id })` | `notFound({ what: "Item", id })` |
@@ -289,6 +289,10 @@ The plugin-facing contract is fixed for 1.0, so it is shaped to grow without bre
 
 - **Queue and cache backends declare what they are.** `QueuePlugin.capabilities` (`distributed`, `persistent`, `recurring`, `delay`, `priority`) and `CachePlugin.capabilities` (`distributed`, `persistent`, `stats`, `listEntries`) are required, and the in-process backend declares `isDefault` (at most one, and its config must parse `{}`). The platform and the settings pages decide from these flags and never from a backend id; the ids `memory`, `bullmq` and `redis` stay because the stored configuration names them. `CacheProvider.close?()` replaces the `"stop" in provider` duck typing, `Queue.testConnection()` returns a `ConnectionTestOutcome` (was a promise that throws), `CacheProvider.testConnection?()` is new, and a backend plugin must declare `contributes: [queueBackendExtensionPoint]` / `[cacheBackendExtensionPoint]` or its boot fails. The queue and cache RPC `getPlugins` answers `label` instead of `displayName` plus `capabilities` and `isDefault`. See the [queue system](/checkstack/developer-guide/backend/queue-system/) and [cache system](/checkstack/developer-guide/backend/cache-system/) guides.
 
+- **A hook subscription names its mode.** `broadcast` is no longer the default for `onHook`, `eventBus.subscribe` and `onEntityChanged` (`delivery`): choose `work-queue` for everything that writes or calls out. A subscription that fails, for example because two use the same `workerGroup`, stops the boot. See [Subscribe and choose a mode](/checkstack/developer-guide/backend/hooks/#subscribe-and-choose-a-mode).
+- **Work-queue listeners and workers are really retried now, on every queue backend.** Before 1.0 the BullMQ backend ran a failing one once, and gave each event to one of several subscribers. Handlers must be idempotent: `meta.eventId` and `job.id` stay the same for every delivery.
+- **`queue.consume` returns a subscription** with `close()`, and a `Queue` implementation needs `movePending` and `importPending`. Priorities are integers from 0 to 1000. A queue backend proves the contract with `describeQueueContract` from `@checkstack/test-utils-backend`. See [Write a queue backend](/checkstack/developer-guide/backend/queue-system/#write-a-queue-backend).
+- **A trigger's `setup` teardown gets a `reason`.** With `"shutdown"` only this instance stops: leave shared schedules alone. With `"removed"` the automation no longer uses the trigger.
 - **`coreServices.eventBus` is bound to your plugin.** It no longer takes your plugin id, and every subscription made through it is removed when the plugin is uninstalled, like `onHook`. The unbound bus is `hostServices.eventBus` for the platform plugins that ship with the host.
 - **User-visible labels are `Text`.** `registerReadinessCheck` accepts a `label` next to its stable `name`; `PluginResourceKind.label`, `VerificationIssueResult.message` and an integration provider's `documentation.setupGuide` are `Text`, so resolve them with `resolveText` before showing them.
 - **An integration provider always declares `config`.** `IntegrationProvider` extends the shared `RegistryDefinition` with no `Omit` hack: a provider without connection settings no longer exists, and the provider list no longer carries `hasConnectionSchema`.

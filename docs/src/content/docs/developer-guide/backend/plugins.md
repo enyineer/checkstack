@@ -166,7 +166,11 @@ env.registerInit({
     return { service };
   },
   afterPluginsReady: async ({ initResult: { service }, onHook }) => {
-    onHook({ hook: someHook, listener: async (payload) => service.handle(payload) });
+    onHook({
+      hook: someHook,
+      listener: async (payload) => service.handle(payload),
+      options: { mode: "work-queue", workerGroup: "handle-something" },
+    });
   },
 });
 ```
@@ -493,7 +497,7 @@ init: async ({ logger }) => {
 },
 ```
 
-A schedule is `cron` or `intervalSeconds`. A worker's `payload` schema types the handler and `enqueue`, and a job that does not match it is moved to failed without retries (see [Payload schemas](/checkstack/developer-guide/backend/queue-system/#payload-schemas)). Queue names are persisted in the queue backend, so a job that predates the naming convention pins its old strings with `names`. See [Queue system](/checkstack/developer-guide/backend/queue-system/) for the naming rules and retry behavior.
+A schedule is `cron` or `intervalSeconds`. A worker's `payload` schema types the handler and `enqueue`, and a job that does not match it is moved to failed without retries (see [Payload schemas](/checkstack/developer-guide/backend/queue-system/#payload-schemas)). Queue names are persisted in the queue backend, so a job that predates the naming convention pins its old strings with `names`. See [Queue system](/checkstack/developer-guide/backend/queue-system/) for retries (a handler can see a job twice), deduplication and the naming rules.
 
 ## Hooks and events
 
@@ -510,7 +514,7 @@ export const itemCreatedHook = defineHook({
 });
 ```
 
-The id is persisted (queued deliveries, consumer groups and integration event ids derive from it). A hook also takes an optional `version` (the payload schema version, default `1`; bump it for a payload change that is not backward compatible), a one-sentence `description` (shown in event pickers and docs) and `legacyIds`. To rename a hook without stranding queued deliveries, keep the old id in `legacyIds`: the event bus keeps draining those queues into the same consumer groups.
+The id is persisted (queued deliveries and consumer groups derive from it). A hook also takes an optional `version` (the payload schema version, default `1`; bump it for a payload change that is not backward compatible), a one-sentence `description` (shown in event pickers and docs) and `legacyIds`. To rename a hook without stranding queued deliveries, keep the old id in `legacyIds`: the event bus keeps draining those queues into the same consumer groups. List old ids oldest first, and append when you rename again: the queue keeps the name of the first entry.
 
 ```ts
 export const itemDeletedHook = defineHook({
@@ -526,16 +530,17 @@ export const itemDeletedHook = defineHook({
 
 Payloads travel over a durable queue, so a payload schema must be serializable: use plain zod object, array and primitive schemas, never `z.custom` over a class or a function.
 
-Emit from a handler with `context.emitHook({ hook, payload })`, or from `afterPluginsReady` with `emitHook({ hook, payload })`. Subscribe in `afterPluginsReady` with `onHook({ hook, listener, options? })`:
+Emit from a handler with `context.emitHook({ hook, payload })`, or from `afterPluginsReady` with `emitHook({ hook, payload })`. Subscribe in `afterPluginsReady` with `onHook({ hook, listener, options })`:
 
 ```ts
 afterPluginsReady: async ({ onHook }) => {
-  // broadcast (default): every instance receives it
+  // broadcast: every instance receives it
   onHook({
     hook: itemCreatedHook,
     listener: async ({ itemId }, meta) => {
-      /* meta?.actor: who caused it */
+      /* meta?.actor: who caused it, meta?.eventId: the same on every delivery */
     },
+    options: { mode: "broadcast" },
   });
 
   // work-queue: one instance handles it, with retries
@@ -556,9 +561,14 @@ afterPluginsReady: async ({ onHook }) => {
 
 | Mode | Delivery | Use for |
 |------|----------|---------|
-| `broadcast` (default) | Every instance | UI updates, cache invalidation, config changes |
-| `work-queue` | One instance, load-balanced, retried; `workerGroup` is required and namespaced by plugin id | Database writes, external API calls |
+| `work-queue` | One instance per event, retried when the listener throws; `workerGroup` is required and namespaced by plugin id | Database writes, external API calls |
+| `broadcast` | Every running instance, not retried | State of the process: a local cache, open sockets |
 | `instance-local` | In memory on this instance | Cleanup, shutdown |
+
+The mode is required. A work-queue listener can see an event twice, so make it idempotent. See [Subscribe and choose a mode](/checkstack/developer-guide/backend/hooks/#subscribe-and-choose-a-mode) for the guarantees.
+
+> [!WARNING]
+> Use a different `workerGroup` for every subscription of your plugin, also across hooks. A duplicate stops the boot. The name is persisted: renaming it strands queued deliveries.
 
 ### Subscribing outside `afterPluginsReady`
 
@@ -597,7 +607,7 @@ Every emitted hook carries the actor that caused it (`user`, `application`, `ser
 | `pluginDeregistered` | `{ packageName, metadataPluginId?, hasFrontendRemote? }` | A package is fully removed. `metadataPluginId` is the `metadata.pluginId` its access rules (`<id>.*`), schema (`plugin_<id>`) and settings are keyed by, absent for a package without a backend part. `hasFrontendRemote` is read from the shared `plugins` row before teardown |
 | `platformShutdown` | `{ reason }` | The platform is shutting down |
 
-Two of these (`pluginInitialized`, `accessRulesRegistered`) are emitted inside the plugin loader during boot, with a deliberate failure policy: see [Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/).
+`pluginInitialized` and `accessRulesRegistered` are emitted during boot, before `afterPluginsReady`. A subscription made there sees only plugins installed later.
 
 ### Cleaning up when a user is deleted
 

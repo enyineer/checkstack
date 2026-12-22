@@ -128,7 +128,7 @@ graph TD
 | `afterPluginsReady` | After every plugin's `init` | Cross-plugin RPC through `clients`, `onHook`, `emitHook` |
 | `pluginsReady` hook | After every `afterPluginsReady` | Instance-local work that needs the whole platform up |
 
-A plugin that depends on one the host skipped is dropped from the load set before the migration pass, so nothing is migrated into a platform it cannot run on. See [Backend plugin development](/checkstack/developer-guide/backend/plugins/#what-runs-when) for the registration API and [Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/) for how failures during boot are handled.
+A plugin that depends on one the host skipped is dropped from the load set before the migration pass, so nothing is migrated into a platform it cannot run on. See [Backend plugin development](/checkstack/developer-guide/backend/plugins/#what-runs-when) for the registration API.
 
 ### Frontend
 

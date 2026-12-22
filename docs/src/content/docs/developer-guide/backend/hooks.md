@@ -27,9 +27,60 @@ export const incidentResolvedHook = defineHook({
 });
 ```
 
-Renaming a hook keeps its old id in `legacyIds`; the event bus keeps draining the old queue into the same consumer groups, so deliveries queued across an upgrade are not lost. No hook id is stored in a database table.
+Renaming a hook keeps its old id in `legacyIds`; the event bus keeps draining the old queue into the same consumer groups, so deliveries queued across an upgrade are not lost. List the old ids oldest first, and append when you rename again: the queue keeps the name of the first entry. Only undelivered rows of `hook_outbox` hold a hook id in the database.
 
 `scripts/hook-contract.test.ts` enforces the pattern, the version and description, the home package and uniqueness.
+
+## Subscribe and choose a mode
+
+```ts
+afterPluginsReady: async ({ onHook }) => {
+  // Once per cluster, retried: anything that writes or calls out.
+  onHook({
+    hook: incidentResolvedHook,
+    listener: async ({ incidentId }, meta) => {
+      await closeTicket({ incidentId, idempotencyKey: meta?.eventId });
+    },
+    options: { mode: "work-queue", workerGroup: "ticket-close" },
+  });
+
+  // On every instance, not retried: state of this process.
+  onHook({
+    hook: scriptPackagesChangedHook,
+    listener: async () => reloadPackages(),
+    options: { mode: "broadcast" },
+  });
+},
+```
+
+`options.mode` is required. With one instance all modes look the same; the wrong one breaks with several.
+
+| Mode | Who runs the listener | When it throws |
+|---|---|---|
+| `work-queue` | One instance per event | Delivered again after 2, 4, 8, ... seconds, `maxRetries` times (3 by default) |
+| `broadcast` | Every running instance | Logged, not delivered again |
+| `instance-local` | This process, for hooks emitted with `emitLocal` | Logged |
+
+- **A work-queue listener must be idempotent.** It can see an event twice: it failed half way, or its instance died. `meta.eventId` is the same for every delivery of one event and for every subscriber.
+- **An event waits for its worker group** while no instance runs, up to a week. A broadcast reaches the instances that run now.
+- **A payload that does not match the hook's schema** is logged and dropped without retries.
+- **Events can arrive out of order**, and a retried one arrives late. Re-read the current state instead of trusting the event to be the newest.
+- `onHook` returns a function that ends the subscription. The platform ends all of them when your plugin is uninstalled, and then also discards the events that wait for your worker groups.
+
+> [!WARNING]
+> Use a different `workerGroup` for every subscription of your plugin, also across hooks. A duplicate stops the boot. The name is persisted: renaming it strands the events that wait for the old one.
+
+`pluginInitialized` and `accessRulesRegistered` are emitted during boot, before `afterPluginsReady`. A subscription made there sees only plugins that are installed later.
+
+To test a listener, boot the plugin with `createTestPlugin` and fire the hook:
+
+```ts
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+
+const t = createTestPlugin({ plugin });
+await t.boot();
+await t.fireHook({ hook: incidentResolvedHook, payload: { incidentId: "i1", systemIds: [] } });
+```
 
 ## Transactional outbox
 
@@ -58,13 +109,17 @@ Every team-scoped resource type announces `created`, `updated` and `deleted` thr
 import { coreHooks, emitResourceLifecycle } from "@checkstack/backend-api";
 import { incidentResourceTypes } from "@checkstack/incident-common";
 
-// Owner, after the write committed:
-await emitResourceLifecycle({
-  emitHook: context.emitHook,
-  event: "updated",
-  resourceType: incidentResourceTypes.incident,
-  ids: [incident.id],
-  changedFields: ["status"],
+// Owner, in the transaction of the write:
+await db.transaction(async (tx) => {
+  await updateIncident({ tx, incident });
+  await emitResourceLifecycle({
+    emitHook: context.emitHook,
+    tx,
+    event: "updated",
+    resourceType: incidentResourceTypes.incident,
+    ids: [incident.id],
+    changedFields: ["status"],
+  });
 });
 
 // Consumer, durable and once per cluster:
@@ -80,8 +135,8 @@ onHook({
 
 - Payload: `{ resourceType, ids }` (`resourceType` is the plugin-qualified type the team grants use, such as `catalog.system`; `ids` holds 1 to 1000 ids). `core.resource.updated` adds the optional `changedFields`: top-level field names, absent when unknown.
 - Ids only, never record data. A listener re-reads through the owning plugin's API with its own access, so nothing leaks past authorization and fields can be added later without breaking anyone.
-- The owner emits from EVERY write path: RPC handlers, bulk operations, GitOps sync, imports, AI and automation actions, background deletions. It emits after the transaction committed, never for a rolled-back write, and nothing when nothing changed.
-- All three events are OUTBOX hooks (`defineHook({ outbox: true })`): `emitHook` records the event in the platform's `hook_outbox` table and a relay hands it to the bus with at-least-once retry. An emitter never throws after its write committed, a bus outage never loses an event, and a write that rolls back emits nothing when you pass its transaction (`emitResourceLifecycle({ tx, ... })`). Without `tx` the event is recorded in its own statement right after the write; only a process crash between those two statements can lose it.
+- The owner emits from EVERY write path: RPC handlers, bulk operations, GitOps sync, imports, AI and automation actions, background deletions. It emits from the write's own transaction (`tx`), so a rolled-back write announces nothing, and nothing when nothing changed.
+- All three events are OUTBOX hooks (`defineHook({ outbox: true })`): `emitHook` records the event in the platform's `hook_outbox` table and a relay hands it to the bus with at-least-once retry. With `tx` an emitter never throws after its write committed, a bus outage never loses an event, and a write that rolls back emits nothing when you pass its transaction (`emitResourceLifecycle({ tx, ... })`). Without `tx` the event is recorded in its own statement right after the write; only a process crash between those two statements can lose it.
 - Delivery is at least once and asynchronous (the relay runs every couple of seconds and right after a write). Subscribe in `work-queue` mode so the work runs once per cluster and is retried, and write every listener idempotently: a redelivered id must leave the same result (a search index upsert, a sync that checks the external state first). Ordering across events is not guaranteed; because payloads carry ids only, a listener re-reads the current state, which makes order irrelevant. A plugin that keeps derived state relies on this, so a missed event never silently drifts it.
 - Embed widgets are code-registered, so their lifecycle follows the plugin: installing the plugin that registers a widget announces `created`, a change of the widget's surface toggles announces `updated` and uninstalling the plugin announces `deleted` (`resourceType` is the embed widget type).
 - `emitResourceLifecycle` collapses duplicate ids, ignores an empty list and splits batches over 1000 ids.
@@ -96,16 +151,18 @@ onHook({
 | `core.platform.shutdown-started` | `@checkstack/backend-api` | 1 | durable | `reason` | The platform started shutting down. Legacy id: `core.platform.shutdown`. |
 | `core.plugin.deregistered` | `@checkstack/backend-api` | 1 | durable | `packageName`, `metadataPluginId`, `hasFrontendRemote` | A plugin was fully removed. |
 | `core.plugin.deregistration-requested` | `@checkstack/backend-api` | 1 | durable | `packageName`, `deleteSchema` | A plugin deregistration was requested; every instance cleans up locally. |
-| `core.plugin.deregistration-started` | `@checkstack/backend-api` | 1 | durable | `packageName`, `metadataPluginId`, `reason` | A plugin started shutting down on this instance (instance-local). Legacy id: `core.plugin.deregistering`. |
+| `core.plugin.deregistration-started` | `@checkstack/backend-api` | 1 | instance-local | `packageName`, `metadataPluginId`, `reason` | A plugin started shutting down on this instance (instance-local). Legacy id: `core.plugin.deregistering`. |
 | `core.plugin.initialized` | `@checkstack/backend-api` | 1 | durable | `pluginId` | A plugin completed initialization. |
 | `core.plugin.installation-requested` | `@checkstack/backend-api` | 1 | durable | `packageName`, `pluginPath` | A plugin installation was requested; every instance loads it. |
-| `core.plugin.installation-started` | `@checkstack/backend-api` | 1 | durable | `packageName` | A plugin started loading on this instance (instance-local). Legacy id: `core.plugin.installing`. |
+| `core.plugin.installation-started` | `@checkstack/backend-api` | 1 | instance-local | `packageName` | A plugin started loading on this instance (instance-local). Legacy id: `core.plugin.installing`. |
 | `core.plugin.installed` | `@checkstack/backend-api` | 1 | durable | `packageName`, `version`, `hasFrontendRemote` | A plugin was fully installed and loaded. |
-| `core.plugins.settled` | `@checkstack/backend-api` | 1 | durable | none | Every plugin finished its post-init setup on this instance (instance-local). Legacy id: `core.plugins.ready`. |
+| `core.plugins.settled` | `@checkstack/backend-api` | 1 | instance-local | none | Every plugin finished its post-init setup on this instance (instance-local). Legacy id: `core.plugins.ready`. |
 | `core.resource.created` | `@checkstack/backend-api` | 1 | durable (outbox) | `resourceType`, `ids` | A resource was created; ids only, re-read it through the owning plugin. |
 | `core.resource.deleted` | `@checkstack/backend-api` | 1 | durable (outbox) | `resourceType`, `ids` | A resource was deleted; remove data that references it by id. |
 | `core.resource.updated` | `@checkstack/backend-api` | 1 | durable (outbox) | `resourceType`, `ids`, `changedFields` | A resource was updated; ids (and optionally the changed field names) only. |
 | `core.user.deleted` | `@checkstack/backend-api` | 1 | durable | `userId` | A user was deleted; remove data that references the user. Legacy id: `auth.user.deleted`. |
+
+Subscribe to an instance-local hook with `options: { mode: "instance-local" }`. With any other mode the listener never runs.
 
 ## Domain hooks
 

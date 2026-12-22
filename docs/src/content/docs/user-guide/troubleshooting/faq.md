@@ -31,7 +31,7 @@ Any reachable Postgres 14+ instance works. The reference `docker-compose.yml` sh
 
 To run more than one replica:
 
-1. Use the BullMQ queue plugin instead of the default in-memory queue. The in-memory queue is per-process and won't coordinate work across replicas.
+1. Select the BullMQ queue (it needs a Redis server) instead of the default in-memory queue, which is per process and does not coordinate work across replicas. Waiting jobs and schedules move over when you save, and the other replicas follow within seconds. Keep Redis' `maxmemory-policy` at `noeviction` (its default), or it may drop jobs.
 2. Use a multi-instance cache plugin (e.g. Redis) for the same reason.
 3. Set `INTERNAL_URL` on each replica to a cluster-internal address so internal RPC skips the external load balancer. See [Configuration reference](/checkstack/user-guide/reference/configuration/#core).
 4. Make sure all replicas read from the same Postgres database and use the same `ENCRYPTION_MASTER_KEY` and `BETTER_AUTH_SECRET`.

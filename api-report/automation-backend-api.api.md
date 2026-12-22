@@ -337,7 +337,7 @@ type OnEntityChanged = (input: OnEntityChangedInput) => EntityChangedUnsubscribe
 
 ### OnEntityChangedInput
 ```ts
-interface OnEntityChangedInput { kind: string; handler: EntityChangedHandler; delivery?: { mode?: "broadcast"; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; }; }
+interface OnEntityChangedInput { kind: string; handler: EntityChangedHandler; delivery: { mode: "broadcast"; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; }; }
 ```
 
 ### OutcomeAnchor
@@ -462,7 +462,7 @@ type TriggerSetupFn<TPayload, TConfig> = (params: { config: TConfig; identity: {
 
 ### TriggerTeardown
 ```ts
-type TriggerTeardown = () => Promise<void>;
+type TriggerTeardown = (args: { reason: "removed" | "shutdown"; }) => Promise<void>;
 ```
 
 ### actionErrorMessage

@@ -17,7 +17,7 @@ interface AdvisoryLockService { tryAcquire(key: string): Promise<AdvisoryLockHan
 
 ### AfterPluginsReadyContext
 ```ts
-type AfterPluginsReadyContext = { onHook: <T>(args: { hook: Hook<T>; listener: (payload: T, meta?: HookEventMeta) => Promise<void>; options?: HookSubscribeOptions; }) => HookUnsubscribe; emitHook: <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; }) => Promise<void>; };
+type AfterPluginsReadyContext = { onHook: <T>(args: { hook: Hook<T>; listener: (payload: T, meta?: HookEventMeta) => Promise<void>; options: HookSubscribeOptions; }) => HookUnsubscribe; emitHook: <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; }) => Promise<void>; };
 ```
 
 ### ApplicationUser
@@ -232,7 +232,7 @@ interface ErasedWorker { id: string; run: (args: { job: QueueJob<unknown>; logge
 
 ### EventBus
 ```ts
-interface EventBus { subscribe<T>(args: { hook: Hook<T>; listener: HookListener<T>; options?: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; tx?: OutboxExecutor; }): Promise<void>; emitLocal<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; }): Promise<void>; }
+interface EventBus { subscribe<T>(args: { hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; tx?: OutboxExecutor; }): Promise<void>; emitLocal<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; }): Promise<void>; }
 ```
 
 ### ExtensionPoint
@@ -302,7 +302,7 @@ interface Hook<T = unknown> { readonly id: string; readonly payload: z.ZodType<T
 
 ### HookEventMeta
 ```ts
-interface HookEventMeta { actor: Actor; }
+interface HookEventMeta { actor: Actor; eventId?: string; }
 ```
 
 ### HookListener
@@ -312,12 +312,12 @@ type HookListener<T> = (payload: T, meta?: HookEventMeta) => Promise<void>;
 
 ### HookSubscribeOptions
 ```ts
-type HookSubscribeOptions = { mode?: "broadcast"; workerGroup?: never; maxRetries?: number; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; } | { mode: "instance-local"; workerGroup?: never; maxRetries?: never; };
+type HookSubscribeOptions = { mode: "broadcast"; workerGroup?: never; maxRetries?: never; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; } | { mode: "instance-local"; workerGroup?: never; maxRetries?: never; };
 ```
 
 ### HookUnsubscribe
 ```ts
-interface HookUnsubscribe { (): Promise<void>; }
+interface HookUnsubscribe { (args?: { deleteGroup?: boolean; }): Promise<void>; }
 ```
 
 ### InitResultContext
@@ -1601,7 +1601,7 @@ interface FetchedTarball { tarball: Uint8Array; packageJson: InstallPackageMetad
 
 ### HostEventBus
 ```ts
-interface HostEventBus { subscribe<T>(args: { pluginId: string; hook: Hook<T>; listener: HookListener<T>; options?: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit: EventBus["emit"]; emitLocal: EventBus["emitLocal"]; startOutboxRelay?(): void; shutdown(): Promise<void>; }
+interface HostEventBus { subscribe<T>(args: { pluginId: string; hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit: EventBus["emit"]; emitLocal: EventBus["emitLocal"]; startOutboxRelay?(): void; shutdown(): Promise<void>; }
 ```
 
 ### InheritanceLinksListener

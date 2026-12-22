@@ -239,7 +239,8 @@ Call `deleteForSubject({ queueId })` when the subject is deleted. Problems of a 
 ```ts
 onHook({
   hook: coreHooks.resourceDeleted,
-  listener: async ({ ids }) => {
+  listener: async ({ resourceType, ids }) => {
+    if (resourceType !== catalogResourceTypes.system) return;
     for (const systemId of ids) await removeRowsOf({ systemId });
   },
   options: { mode: "work-queue", workerGroup: "my-plugin-system-deleted" },
