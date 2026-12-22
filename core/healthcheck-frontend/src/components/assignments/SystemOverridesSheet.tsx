@@ -18,6 +18,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  Subheading,
   Toggle,
   Label,
 } from "@checkstack/ui";
@@ -141,7 +142,7 @@ export function SystemOverridesSheet({
     return (
       <section key={field} className="space-y-2 border-t border-border pt-4 first:border-t-0 first:pt-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">{INHERITABLE_FIELD_LABELS[field]}</h3>
+          <Subheading>{INHERITABLE_FIELD_LABELS[field]}</Subheading>
           <SegmentedControl
             ariaLabel={`${INHERITABLE_FIELD_LABELS[field]}: check default or override`}
             size="sm"
@@ -299,7 +300,7 @@ function SatelliteScopes({
   if (assigned.length === 0 || environments.length < 2) return null;
   return (
     <section className="space-y-2 border-t border-border pt-4">
-      <h3 className="text-sm font-semibold">Satellite environments</h3>
+      <Subheading>Satellite environments</Subheading>
       <p className="text-xs text-muted-foreground">Limit a satellite to the environments it can reach.</p>
       {assigned.map((satellite) => {
         const scope = row.satelliteEnvironmentIds[satellite.id];

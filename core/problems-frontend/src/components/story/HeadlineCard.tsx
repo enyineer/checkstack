@@ -1,6 +1,9 @@
 import React from "react";
 import { useText } from "@checkstack/frontend-api";
-import { StatusPill } from "@checkstack/ui";
+import {
+  StatusPill,
+  Panel,
+} from "@checkstack/ui";
 import type { ProblemStory, StoryDiff } from "@checkstack/problems-common";
 import {
   factChangeAria,
@@ -22,10 +25,11 @@ export const HeadlineCard: React.FC<{
   const facts = diff ? headlineFacts({ diff }) : [];
   const trend = diff?.trend;
   return (
-    <section
+    <Panel
+      as="section"
+      padding="lg"
       aria-label="What is wrong"
       data-testid="problem-headline"
-      className="rounded-lg border border-border bg-card p-4"
     >
       <h2 className="text-base font-semibold leading-snug text-foreground sm:text-lg">
         {t(story.headline)}
@@ -56,6 +60,6 @@ export const HeadlineCard: React.FC<{
           ))}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 };

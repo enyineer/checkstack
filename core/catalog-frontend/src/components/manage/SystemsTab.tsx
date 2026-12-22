@@ -335,9 +335,8 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
             }}
           />
           <Button
-            variant="ghost"
+            variant="destructive"
             size="sm"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
             onClick={() => {
               onBulkDeleteSystems(selectedVisible);
               clearSelection();

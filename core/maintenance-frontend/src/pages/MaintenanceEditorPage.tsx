@@ -47,6 +47,7 @@ import {
   useUnsavedChangesGuard,
   FormGrid,
   FormRow,
+  Panel,
 } from "@checkstack/ui";
 import {
   ScopedResourcePicker,
@@ -528,8 +529,10 @@ function MaintenanceEditorForm({
             </FormRow>
           </FormGrid>
           {windowText && (
-            <div
-              className="rounded-md border border-border bg-surface-inset px-3 py-2 text-sm"
+            <Panel
+              tone="inset"
+              padding="sm"
+              className="px-3 text-sm"
               aria-live="polite"
               data-testid="maintenance-window-preview"
             >
@@ -545,7 +548,7 @@ function MaintenanceEditorForm({
                   This window is already over.
                 </p>
               )}
-            </div>
+            </Panel>
           )}
         </EditorSection>
 

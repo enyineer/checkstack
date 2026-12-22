@@ -11,6 +11,9 @@ import {
   TabPanel,
   Tabs,
   useConfirm,
+  Panel,
+  Spinner,
+  Subheading,
 } from "@checkstack/ui";
 import { trimTrailingSlashes } from "@checkstack/common";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
@@ -132,7 +135,7 @@ function PushEndpoints({
   if (list.state === "denied") return <></>;
 
   return (
-    <section aria-label="Ping URL" className="space-y-4 rounded-lg border bg-card p-4">
+    <Panel as="section" padding="lg" aria-label="Ping URL" className="space-y-4">
       <SectionHeader
         className="mb-0"
         icon={<Webhook className="h-5 w-5" />}
@@ -166,9 +169,9 @@ function PushEndpoints({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">Loading the ping URL...</p>
+        <Spinner label="Loading the ping URL..." />
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -199,10 +202,10 @@ function EndpointCard({
   const state = describeEndpointState({ state: endpoint.state });
   const nextDeadline = describeNextDeadline({ endpoint, now });
   return (
-    <li className="space-y-3 rounded-md border border-border bg-surface-inset p-3">
+    <Panel as="li" tone="inset" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
-          <h3 className="text-sm font-semibold">{sliceLabel({ endpoint })}</h3>
+          <Subheading>{sliceLabel({ endpoint })}</Subheading>
           <StatusBadge status={state.status} label={state.label} size="sm" />
         </div>
         {!readOnly && (
@@ -229,10 +232,10 @@ function EndpointCard({
       </div>
 
       {endpoint.hasToken && (
-        <dl className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+        <div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
           <div>{describeLastPing({ endpoint })}</div>
           {nextDeadline && <div>{nextDeadline}</div>}
-        </dl>
+        </div>
       )}
 
       {revealedToken ? (
@@ -253,7 +256,7 @@ function EndpointCard({
           Create the URL, then add it to your job. Checkstack starts expecting calls as soon as it exists.
         </p>
       )}
-    </li>
+    </Panel>
   );
 }
 

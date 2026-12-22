@@ -1,8 +1,7 @@
 import React from "react";
 import type { ResultVerdict } from "@checkstack/common";
 import { countLabel } from "@checkstack/common";
-import { cn, statusKindStyles } from "@checkstack/ui";
-import { format } from "date-fns";
+import { cn, Panel, statusKindStyles, useDateFormatters } from "@checkstack/ui";
 import type { StripRow } from "./run-viewer.logic";
 
 const VERDICT_FILL: Record<ResultVerdict, string> = {
@@ -40,9 +39,10 @@ export const LocationTimeStrip: React.FC<LocationTimeStripProps> = ({
   selectedRunId,
   onSelectRun,
 }) => {
+  const formatters = useDateFormatters();
   if (rows.length < 2) return null;
   return (
-    <section className="rounded-md border border-border bg-card p-3" aria-label="Runs by location">
+    <Panel as="section" aria-label="Runs by location">
       <p className="mb-2 text-xs text-muted-foreground">
         {failingLocations === 0
           ? `All ${countLabel({ count: rows.length, singular: "location" })} passing now`
@@ -56,11 +56,12 @@ export const LocationTimeStrip: React.FC<LocationTimeStripProps> = ({
             </span>
             <div className="flex min-w-0 flex-1 gap-px overflow-hidden">
               {row.cells.map((cell) => (
+                // ui-kit-allow: raw-button 8x16px heat-strip data cell, a chart mark that selects a run rather than a button affordance
                 <button
                   key={cell.runId}
                   type="button"
                   onClick={() => onSelectRun({ runId: cell.runId })}
-                  aria-label={`${row.label}, ${format(cell.timestamp, "PPpp")}: ${VERDICT_LABEL[cell.verdict]}`}
+                  aria-label={`${row.label}, ${formatters.dateTimeSeconds(cell.timestamp)}: ${VERDICT_LABEL[cell.verdict]}`}
                   aria-pressed={cell.runId === selectedRunId}
                   className={cn(
                     "h-4 w-2 shrink-0 rounded-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -75,6 +76,6 @@ export const LocationTimeStrip: React.FC<LocationTimeStripProps> = ({
           </div>
         ))}
       </div>
-    </section>
+    </Panel>
   );
 };

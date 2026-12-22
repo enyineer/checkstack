@@ -3,6 +3,7 @@ import {
   Button,
   cn,
   Input,
+  Panel,
   RowAction,
   SegmentedControl,
   Select,
@@ -381,9 +382,11 @@ export function RuleRow({
       )}
 
       {frame.moreOpen && (
-        <div
+        <Panel
+          tone="inset"
           id={`${frame.domId}-more`}
-          className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded border border-border bg-surface-inset px-3 py-2 text-sm"
+          padding="none"
+          className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2 text-sm"
         >
           {!isMember && (
             <span className="flex items-center gap-2">
@@ -468,7 +471,7 @@ export function RuleRow({
               </span>
             )
           )}
-        </div>
+        </Panel>
       )}
     </div>
   );

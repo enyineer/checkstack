@@ -1,6 +1,10 @@
 import React from "react";
 import { CalendarCheck, Wrench } from "lucide-react";
-import { StatusPill, statusKindStyles } from "@checkstack/ui";
+import {
+  StatusPill,
+  statusKindStyles,
+  Subheading,
+} from "@checkstack/ui";
 import {
   type StatusWidgetRendererProps,
   type MaintenanceDto,
@@ -58,7 +62,7 @@ export const MaintenanceRenderer: React.FC<RendererProps<MaintenanceDto>> = ({
                   href={hrefFor(m.id)}
                   className="font-semibold hover:text-link hover:underline"
                 >
-                  <h4 className="font-semibold">{m.title}</h4>
+                  <Subheading level={4}>{m.title}</Subheading>
                 </MaybeLink>
                 {/* Maintenance carries no severity, so its LIFECYCLE gets the
                     hue - one coloured dimension per row (see `StatusPill`). */}

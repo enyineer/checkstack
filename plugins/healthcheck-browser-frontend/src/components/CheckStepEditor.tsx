@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
   Toggle,
+  Disclosure,
 } from "@checkstack/ui";
 import { isPageMatcher, type CheckStep, type Matcher } from "@checkstack/healthcheck-browser-common";
 import {
@@ -193,8 +194,7 @@ export const CheckStepEditor: React.FC<{
               onChange={(event) => onText(event.target.value)}
             />
           </Field>
-          <details className="text-xs text-muted-foreground">
-            <summary className="cursor-pointer select-none">What can I write?</summary>
+          <Disclosure label="What can I write?" className="text-xs text-muted-foreground">
             <ul className="mt-1 list-disc space-y-0.5 pl-5">
               <li>
                 Locators: <code>page.getByRole(...)</code>, <code>getByLabel</code>, <code>getByText</code>,{" "}
@@ -208,7 +208,7 @@ export const CheckStepEditor: React.FC<{
                 <code>toHaveURL</code> or <code>toHaveTitle</code> on <code>page</code>; add <code>.not</code> to negate
               </li>
             </ul>
-          </details>
+          </Disclosure>
         </div>
       ) : (
         <div className="space-y-3">

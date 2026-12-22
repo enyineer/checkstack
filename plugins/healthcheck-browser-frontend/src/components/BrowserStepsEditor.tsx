@@ -15,6 +15,7 @@ import {
   describeStepBadge,
   useIsMobile,
   useStepList,
+  FormError,
 } from "@checkstack/ui";
 import type { FieldCompletionProvider, FieldIssue } from "@checkstack/frontend-api";
 import {
@@ -315,9 +316,9 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
           Export as a Chrome recording
         </Button>
         {test?.error && !test.running && (
-          <span className="w-full text-sm text-status-down-text" role="alert" data-testid="test-error">
+          <FormError className="w-full" data-testid="test-error">
             The test could not run: {test.error}
-          </span>
+          </FormError>
         )}
         {hasRun && (
           <span className="text-xs text-muted-foreground" role="status" data-testid="test-summary">

@@ -1,7 +1,9 @@
 import React from "react";
-import { FlaskConical, Loader } from "lucide-react";
+import { FlaskConical } from "lucide-react";
 import {
   Button,
+  Panel,
+  Spinner,
   StepBadge,
   StepList,
   StepPanelLayout,
@@ -9,7 +11,6 @@ import {
   StepTestDrawer,
   StepVariablesPanel,
   createFlowCompletionProvider,
-  usePerformance,
   useOpenStepHere,
   useStepList,
 } from "@checkstack/ui";
@@ -67,7 +68,6 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
   completionProvider: hostCompletion,
   reportIssues,
 }) => {
-  const { isLowPower } = usePerformance();
   const host = useCollectorEditorHost();
   const steps = React.useMemo(() => asRequests(value), [value]);
   const secretEnv = formValues.secretEnv as SecretEnv | undefined;
@@ -183,7 +183,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
     <FlowEditorProvider value={flowContext}>
       <div className="space-y-3" data-testid={`${id}-http-steps`}>
         {test && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card px-3 py-2">
+          <Panel padding="sm" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3">
             <Button
               type="button"
               variant="secondary"
@@ -193,10 +193,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
               onClick={() => void test.run()}
             >
               {running ? (
-                <Loader
-                  className={isLowPower ? "mr-1.5 h-3.5 w-3.5" : "mr-1.5 h-3.5 w-3.5 animate-spin"}
-                  aria-hidden
-                />
+                <Spinner className="mr-1.5 h-3.5 w-3.5" />
               ) : (
                 <FlaskConical className="mr-1.5 h-3.5 w-3.5" aria-hidden />
               )}
@@ -210,7 +207,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
                     ? `${outcome}${stale ? " (out of date: the flow changed since)" : ""}`
                     : "Runs every step once, without saving.")}
             </p>
-          </div>
+          </Panel>
         )}
 
         {flowIssues.length > 0 && showIssues && (
@@ -227,7 +224,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
           list={list}
           disabled={disabled}
           emptyState={
-            <div className="rounded-md border border-dashed border-border bg-card p-4 text-sm">
+            <Panel padding="lg" className="border-dashed text-sm">
               <p className="font-medium">This flow has no steps yet.</p>
               <p className="mt-1 text-muted-foreground">
                 Add the first request, for example a login, then use what it returns in the next step.
@@ -242,7 +239,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
                   onAddImported={addStep}
                 />
               </div>
-            </div>
+            </Panel>
           }
           renderStep={(render) => {
             const step = render.step;

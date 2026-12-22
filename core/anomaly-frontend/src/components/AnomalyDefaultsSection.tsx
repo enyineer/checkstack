@@ -4,6 +4,8 @@ import {
   QueryErrorState,
   SectionHeader,
   useEditorForm,
+  Panel,
+  Spinner,
 } from "@checkstack/ui";
 import { Activity } from "lucide-react";
 import {
@@ -96,9 +98,11 @@ export function AnomalyDefaultsSection({
   if (configRead.state === "denied") return <></>;
 
   return (
-    <section
+    <Panel
+      as="section"
+      padding="lg"
       aria-label="Anomaly defaults"
-      className="space-y-4 rounded-lg border bg-card p-4"
+      className="space-y-4"
     >
       <SectionHeader
         className="mb-0"
@@ -114,7 +118,7 @@ export function AnomalyDefaultsSection({
           onRetry={() => void configRead.refetch()}
         />
       ) : configRead.state === "loading" ? (
-        <p className="text-sm text-muted-foreground">Loading anomaly settings...</p>
+        <Spinner label="Loading anomaly settings..." />
       ) : (
         <AnomalySettingsForm
           values={editor.form}
@@ -128,6 +132,6 @@ export function AnomalyDefaultsSection({
         />
       )}
       <FormError>{problems?.formError}</FormError>
-    </section>
+    </Panel>
   );
 }

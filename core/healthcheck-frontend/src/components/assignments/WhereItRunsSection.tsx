@@ -9,7 +9,7 @@ import {
   type RegisterEditorPart,
 } from "@checkstack/healthcheck-common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
-import { DynamicForm, type JsonSchema } from "@checkstack/ui";
+import { DynamicForm, Panel, Subheading, type JsonSchema } from "@checkstack/ui";
 import { describeRunCost } from "../editor/editor-draft.logic";
 import { KeptMounted } from "./KeptMounted";
 import { EnvironmentsEditor, LocationsEditor, type SatelliteOption } from "./SettingEditors";
@@ -131,7 +131,7 @@ export function WhereItRunsSection({
       <div id="hc-systems" className="scroll-mt-20 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold">Systems</h3>
+            <Subheading>Systems</Subheading>
             <p className="text-xs text-muted-foreground">The check runs on every system listed here.</p>
           </div>
           {canAddSystems && (
@@ -163,16 +163,16 @@ export function WhereItRunsSection({
         />
       </div>
 
-      <div className="space-y-4 rounded-md border border-border bg-surface-inset p-4">
+      <Panel tone="inset" padding="lg" className="space-y-4">
         <div>
-          <h3 className="text-sm font-semibold">For all systems</h3>
+          <Subheading>For all systems</Subheading>
           <p className="text-xs text-muted-foreground">
             Every system uses these unless its own settings override them.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="space-y-2">
-            <h4 className="text-sm font-medium">Locations</h4>
+            <Subheading level={4}>Locations</Subheading>
             {push ? (
               <p className="text-sm text-muted-foreground">{PUSH_LOCATIONS_NOTE}</p>
             ) : (
@@ -188,7 +188,7 @@ export function WhereItRunsSection({
             )}
           </div>
           <div className="space-y-2">
-            <h4 className="text-sm font-medium">Environments</h4>
+            <Subheading level={4}>Environments</Subheading>
             <EnvironmentsEditor
               idPrefix="hc-defaults-environments"
               value={defaults.environmentIds ?? null}
@@ -198,7 +198,7 @@ export function WhereItRunsSection({
             />
           </div>
         </div>
-      </div>
+      </Panel>
 
       {push ? (
         <p className="text-xs text-muted-foreground">

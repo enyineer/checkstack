@@ -12,6 +12,7 @@ import {
   Textarea,
   type StepTypeOption,
   DialogCancel,
+  FormError,
 } from "@checkstack/ui";
 import type { RequestStep } from "@checkstack/healthcheck-http-common";
 import { importCurl } from "./curl.logic";
@@ -115,9 +116,7 @@ export const AddStep: React.FC<{
                 )}
               </div>
             ) : (
-              <p className="text-sm text-destructive" role="alert">
-                {parsed.error}
-              </p>
+              <FormError>{parsed.error}</FormError>
             ))}
           <DialogFooter>
             <DialogCancel onClick={() => setCurlOpen(false)}>Cancel</DialogCancel>

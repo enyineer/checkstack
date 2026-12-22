@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { formatPercent, StatusGlyph, statusKindStyles } from "@checkstack/ui";
+import { Button, formatPercent, Panel, StatusGlyph, statusKindStyles } from "@checkstack/ui";
 import { countLabel } from "@checkstack/common";
 import {
   publicStatusToKind,
@@ -25,14 +25,14 @@ type RendererProps<TDto> = StatusWidgetRendererProps<TDto>;
 export const BannerRenderer: React.FC<RendererProps<BannerDto>> = ({ data }) => {
   const kind = publicStatusToKind({ status: data.status });
   return (
-    <div className="flex items-center gap-4 rounded-lg border border-border bg-surface px-6 py-5">
+    <Panel padding="none" className="flex items-center gap-4 px-6 py-5">
       <StatusGlyph status={kind} size={16} />
       <span
         className={`text-lg font-semibold sm:text-xl ${statusKindStyles[kind].text}`}
       >
         {data.title}
       </span>
-    </div>
+    </Panel>
   );
 };
 
@@ -98,14 +98,15 @@ export const GroupStatusRenderer: React.FC<RendererProps<GroupStatusDto>> = ({ d
       action={
         <div className="flex items-center gap-2">
           {collapsible && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="inline"
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
-              className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
+              className="text-[11px] text-muted-foreground hover:text-foreground"
             >
               {expanded ? "Hide" : "Show"} systems
-            </button>
+            </Button>
           )}
           <PublicStatusPill status={data.status} />
         </div>

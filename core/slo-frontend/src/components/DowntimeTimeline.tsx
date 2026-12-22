@@ -1,7 +1,6 @@
 import React from "react";
-import { Badge, formatDateTime, usePerformance } from "@checkstack/ui";
+import { Badge, DateTimeText, formatDateTime, usePerformance } from "@checkstack/ui";
 import { Clock } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { formatDowntimeDuration, upstreamSystemLabel } from "./sloDisplay.logic";
 
 interface DowntimeEvent {
@@ -90,9 +89,7 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
                   </span>
                   <span className="text-muted-foreground/50">·</span>
                   <span>
-                    {formatDistanceToNow(new Date(event.startTime), {
-                      addSuffix: true,
-                    })}
+                    <DateTimeText value={event.startTime} />
                   </span>
                 </div>
               </div>

@@ -8,7 +8,10 @@ import {
 } from "@checkstack/catalog-common";
 import { incidentRoutes } from "@checkstack/incident-common";
 import { IncidentApi } from "../api";
-import { QueryErrorState } from "@checkstack/ui";
+import {
+  QueryErrorState,
+  Subheading,
+} from "@checkstack/ui";
 import { getIncidentSeverityBadge, getIncidentStatusBadge } from "../utils/badges";
 
 type Props = SlotContext<typeof SystemOverviewCardsSlot>;
@@ -37,7 +40,7 @@ export const SystemOpenIncidentsCard: React.FC<Props> = ({
         data-testid="system-open-incidents-card"
       >
         <header className="border-b border-border px-4 py-2.5">
-          <h3 className="text-sm font-semibold text-foreground">Open incidents</h3>
+          <Subheading>Open incidents</Subheading>
         </header>
         <QueryErrorState
           error={read.error}
@@ -58,9 +61,7 @@ export const SystemOpenIncidentsCard: React.FC<Props> = ({
       data-testid="system-open-incidents-card"
     >
       <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
-        <h3 className="text-sm font-semibold text-foreground">
-          Open incidents
-        </h3>
+        <Subheading>Open incidents</Subheading>
         <Link to={tabHref} className="text-xs text-muted-foreground hover:text-foreground">
           View all
         </Link>
@@ -72,7 +73,7 @@ export const SystemOpenIncidentsCard: React.FC<Props> = ({
               to={`${resolveRoute(incidentRoutes.routes.detail, {
                 incidentId: incident.id,
               })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(system.id)}`}
-              className="flex items-center gap-2 px-4 py-2 no-underline hover:bg-muted"
+              className="flex items-center gap-2 px-4 py-2 no-underline hover:bg-hover"
             >
               <span className="min-w-0 flex-1 truncate text-sm text-foreground">
                 {incident.title}

@@ -1,6 +1,10 @@
 import React from "react";
 import { Plus, Trash } from "lucide-react";
-import { Button, SuggestInput } from "@checkstack/ui";
+import {
+  Button,
+  SuggestInput,
+  FormError,
+} from "@checkstack/ui";
 import type { FieldIssue } from "@checkstack/frontend-api";
 import { isSensitiveHeaderName } from "@checkstack/healthcheck-common";
 import type { RequestStep } from "@checkstack/healthcheck-http-common";
@@ -86,9 +90,7 @@ export const HeadersEditor: React.FC<{
                 </p>
               )}
               {own.map((issue) => (
-                <p key={issue.message} className="text-xs text-destructive" role="alert">
-                  {issue.message}
-                </p>
+                <FormError key={issue.message} className="text-xs">{issue.message}</FormError>
               ))}
             </li>
           );

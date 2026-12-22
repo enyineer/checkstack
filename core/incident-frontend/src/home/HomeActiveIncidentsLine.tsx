@@ -7,7 +7,12 @@ import {
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { incidentRoutes } from "@checkstack/incident-common";
-import { Button, cn, useNow } from "@checkstack/ui";
+import {
+  Button,
+  cn,
+  useNow,
+  Panel,
+} from "@checkstack/ui";
 import { IncidentApi } from "../api";
 import { getIncidentSeverityBadge } from "../utils/badges";
 import {
@@ -62,16 +67,17 @@ export const HomeActiveIncidentsLine: React.FC = () => {
 
   if (read.state === "error") {
     return (
-      <div
+      <Panel
         role="alert"
-        className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2 text-sm text-muted-foreground"
+        padding="sm"
+        className="flex items-center gap-2 px-3.5 text-sm text-muted-foreground"
       >
         <span>{"Couldn't load incidents"}</span>
         <span aria-hidden>·</span>
         <Button variant="link" size="sm" onClick={() => void read.refetch()}>
           Retry
         </Button>
-      </div>
+      </Panel>
     );
   }
   if (!picked || picked.shown.length === 0) return null;

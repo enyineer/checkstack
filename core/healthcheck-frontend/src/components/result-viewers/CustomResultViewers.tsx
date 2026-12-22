@@ -1,6 +1,19 @@
 import React from "react";
 import type { ResultViewerSlotContext } from "@checkstack/healthcheck-common";
-import { Badge, cn, TableScroller, usePerformance } from "@checkstack/ui";
+import {
+  Badge,
+  Button,
+  cn,
+  FactList,
+  Subheading,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  usePerformance,
+} from "@checkstack/ui";
 import { Lock, ShieldExclamationPoint, ShieldCheck } from "lucide-react";
 import {
   buildDnsRecordsModel,
@@ -39,19 +52,17 @@ const Pickable: React.FC<{
   const className = cn(
     "rounded-sm px-1 font-mono",
     failing &&
-      "bg-status-down/10 text-status-down-text ring-1 ring-status-down",
+      "bg-surface-inset text-status-down-text ring-1 ring-status-down",
   );
   if (context.mode !== "pick" || !context.onPick) {
     return <span className={className}>{children}</span>;
   }
   const onPick = context.onPick;
   return (
-    <button
-      type="button"
-      className={cn(
-        className,
-        "underline decoration-dotted hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      )}
+    <Button
+      variant="ghost"
+      size="inline"
+      className={cn(className, "font-mono underline decoration-dotted")}
       onClick={() =>
         onPick({
           sectionId: context.entryId,
@@ -63,7 +74,7 @@ const Pickable: React.FC<{
       aria-label={`Add a rule on ${label ?? field}`}
     >
       {children}
-    </button>
+    </Button>
   );
 };
 
@@ -83,7 +94,7 @@ export const TlsCertificateChainViewer: React.FC<ResultViewerSlotContext> = (
         ) : (
           <ShieldCheck className="h-4 w-4 text-status-up-text" aria-hidden />
         )}
-        <h3 className="text-sm font-medium">{context.label}</h3>
+        <Subheading>{context.label}</Subheading>
         {model.daysRemaining !== undefined && (
           <span className={cn("text-sm tabular-nums", toneClass[model.tone])}>
             <Pickable
@@ -120,67 +131,56 @@ export const TlsCertificateChainViewer: React.FC<ResultViewerSlotContext> = (
               <Lock className="h-3 w-3" aria-hidden />
               {entry.role}
             </div>
-            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-              {entry.subject !== undefined && (
-                <>
-                  <dt className="text-muted-foreground">Subject</dt>
-                  <dd className="break-all">
-                    {index === 0 ? (
-                      <Pickable
-                        context={context}
-                        field="subject"
-                        value={entry.subject}
-                        label="Subject"
-                      >
-                        {entry.subject}
-                      </Pickable>
-                    ) : (
-                      entry.subject
-                    )}
-                  </dd>
-                </>
-              )}
-              {entry.issuer !== undefined && (
-                <>
-                  <dt className="text-muted-foreground">Issuer</dt>
-                  <dd className="break-all">
-                    {index === 0 ? (
-                      <Pickable
-                        context={context}
-                        field="issuer"
-                        value={entry.issuer}
-                        label="Issuer"
-                      >
-                        {entry.issuer}
-                      </Pickable>
-                    ) : (
-                      entry.issuer
-                    )}
-                  </dd>
-                </>
-              )}
-              {(entry.validFrom !== undefined ||
-                entry.validTo !== undefined) && (
-                <>
-                  <dt className="text-muted-foreground">Valid</dt>
-                  <dd className="tabular-nums">
-                    {entry.validFrom ?? "?"} to {entry.validTo ?? "?"}
-                  </dd>
-                </>
-              )}
-              {entry.fingerprint !== undefined && (
-                <>
-                  <dt className="text-muted-foreground">Fingerprint</dt>
-                  <dd className="break-all font-mono">{entry.fingerprint}</dd>
-                </>
-              )}
-              {entry.altNames !== undefined && (
-                <>
-                  <dt className="text-muted-foreground">Names</dt>
-                  <dd className="break-all">{entry.altNames}</dd>
-                </>
-              )}
-            </dl>
+            <FactList
+              className="mt-1"
+              size="sm"
+              facts={[
+                entry.subject !== undefined && {
+                  label: "Subject",
+                  value: (
+                    <span className="break-all">
+                      {index === 0 ? (
+                        <Pickable context={context} field="subject" value={entry.subject} label="Subject">
+                          {entry.subject}
+                        </Pickable>
+                      ) : (
+                        entry.subject
+                      )}
+                    </span>
+                  ),
+                },
+                entry.issuer !== undefined && {
+                  label: "Issuer",
+                  value: (
+                    <span className="break-all">
+                      {index === 0 ? (
+                        <Pickable context={context} field="issuer" value={entry.issuer} label="Issuer">
+                          {entry.issuer}
+                        </Pickable>
+                      ) : (
+                        entry.issuer
+                      )}
+                    </span>
+                  ),
+                },
+                (entry.validFrom !== undefined || entry.validTo !== undefined) && {
+                  label: "Valid",
+                  value: (
+                    <span className="tabular-nums">
+                      {entry.validFrom ?? "?"} to {entry.validTo ?? "?"}
+                    </span>
+                  ),
+                },
+                entry.fingerprint !== undefined && {
+                  label: "Fingerprint",
+                  value: <span className="break-all font-mono">{entry.fingerprint}</span>,
+                },
+                entry.altNames !== undefined && {
+                  label: "Names",
+                  value: <span className="break-all">{entry.altNames}</span>,
+                },
+              ]}
+            />
           </li>
         ))}
       </ol>
@@ -199,7 +199,7 @@ export const DnsRecordsViewer: React.FC<ResultViewerSlotContext> = (
       aria-label={`${context.label}: DNS records`}
     >
       <header className="mb-2 flex flex-wrap items-baseline gap-2">
-        <h3 className="text-sm font-medium">{context.label}</h3>
+        <Subheading>{context.label}</Subheading>
         <span className="text-xs text-muted-foreground tabular-nums">
           <Pickable
             context={context}
@@ -218,38 +218,28 @@ export const DnsRecordsViewer: React.FC<ResultViewerSlotContext> = (
       {model.values.length === 0 ? (
         <p className="text-sm text-muted-foreground">No records returned.</p>
       ) : (
-        <TableScroller label="DNS records">
-          <table className="w-full text-sm">
-            <thead className="sr-only">
-              <tr>
-                <th>Type</th>
-                <th>Value</th>
-              </tr>
-            </thead>
-            <tbody>
-              {model.values.map((value, index) => (
-                <tr
-                  key={`${index}-${value}`}
-                  className="border-t border-border/50 first:border-t-0"
-                >
-                  <td className="w-16 py-1 pr-2 text-xs text-muted-foreground">
-                    {model.recordType ?? ""}
-                  </td>
-                  <td className="break-all py-1">
-                    <Pickable
-                      context={context}
-                      field="values"
-                      value={value}
-                      label="Records"
-                    >
-                      {value}
-                    </Pickable>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroller>
+        <Table density="compact" scrollLabel="DNS records">
+          <TableHeader className="sr-only">
+            <TableRow>
+              <TableHead>Type</TableHead>
+              <TableHead>Value</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {model.values.map((value, index) => (
+              <TableRow key={`${index}-${value}`}>
+                <TableCell className="w-16 text-xs text-muted-foreground">
+                  {model.recordType ?? ""}
+                </TableCell>
+                <TableCell className="break-all">
+                  <Pickable context={context} field="values" value={value} label="Records">
+                    {value}
+                  </Pickable>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
     </section>
   );
@@ -270,7 +260,7 @@ export const SqlResultGridViewer: React.FC<ResultViewerSlotContext> = (
       aria-label={`${context.label}: query result`}
     >
       <header className="flex flex-wrap items-baseline gap-2 border-b border-border px-3 py-2">
-        <h3 className="text-sm font-medium">{context.label}</h3>
+        <Subheading>{context.label}</Subheading>
         <span className="text-xs text-muted-foreground tabular-nums">
           <Pickable
             context={context}
@@ -291,40 +281,36 @@ export const SqlResultGridViewer: React.FC<ResultViewerSlotContext> = (
         </p>
       ) : (
         <div className="max-h-96 overflow-auto bg-card">
-          <table className="w-full border-collapse text-xs">
+          <Table density="compact" bare className="border-collapse text-xs">
             {/* shell-sticky-ok: pins to the table's own overflow-auto scrollport */}
-            <thead className="sticky top-0 bg-surface-inset">
-              <tr>
+            <TableHeader className="sticky top-0 bg-surface-inset">
+              <TableRow>
                 {model.columns.map((column) => (
-                  <th
-                    key={column}
-                    scope="col"
-                    className="px-3 py-1.5 text-left font-medium"
-                  >
+                  <TableHead key={column} scope="col" className="font-medium">
                     {column}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {model.rows.map((row, rowIndex) => (
-                <tr key={rowIndex} className="border-t border-border/50">
+                <TableRow key={rowIndex}>
                   {model.columns.map((column) => (
-                    <td
+                    <TableCell
                       key={column}
                       className={cn(
-                        "max-w-[24rem] truncate px-3 py-1 font-mono",
+                        "max-w-[24rem] truncate font-mono",
                         row[column] === null && "text-muted-foreground italic",
                       )}
                       title={sqlCellText(row[column])}
                     >
                       {sqlCellText(row[column])}
-                    </td>
+                    </TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           {model.hiddenRows > 0 && (
             <p className="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
               {model.hiddenRows} more {model.hiddenRows === 1 ? "row" : "rows"}{" "}

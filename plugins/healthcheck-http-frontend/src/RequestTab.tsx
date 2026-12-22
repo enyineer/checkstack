@@ -18,6 +18,8 @@ import {
   type StepVariableGroup,
   FormGrid,
   FormRow,
+  FormError,
+  Subheading,
 } from "@checkstack/ui";
 import type { FieldIssue } from "@checkstack/frontend-api";
 import {
@@ -85,9 +87,7 @@ export const RequestTab: React.FC<{
           onChange={(event) => onRename(event.target.value)}
         />
         {messagesAt(issues, "name").map((message) => (
-          <p key={message} className="text-xs text-destructive" role="alert">
-            {message}
-          </p>
+          <FormError key={message} className="text-xs">{message}</FormError>
         ))}
       </div>
 
@@ -129,9 +129,7 @@ export const RequestTab: React.FC<{
           />
         </div>
         {urlMessages.map((message) => (
-          <p key={message} className="text-xs text-destructive" role="alert">
-            {message}
-          </p>
+          <FormError key={message} className="text-xs">{message}</FormError>
         ))}
         <p className="text-xs text-muted-foreground">
           Type <code className="font-mono">{"${{"}</code> to use a value from an earlier step or a secret.
@@ -172,7 +170,7 @@ export const RequestTab: React.FC<{
       )}
 
       <section className="space-y-2" aria-label="Headers">
-        <h4 className="text-sm font-medium">Headers</h4>
+        <Subheading level={4}>Headers</Subheading>
         <HeadersEditor
           idPrefix={idPrefix}
           stepIndex={index}
@@ -186,7 +184,7 @@ export const RequestTab: React.FC<{
       </section>
 
       <section className="space-y-2" aria-label="Body">
-        <h4 className="text-sm font-medium">Body</h4>
+        <Subheading level={4}>Body</Subheading>
         <BodyEditor
           id={fieldIds.body}
           step={step}
@@ -212,9 +210,7 @@ export const RequestTab: React.FC<{
           }}
         />
         {messagesAt(issues, "delayBeforeMs").map((message) => (
-          <p key={message} className="text-xs text-destructive" role="alert">
-            {message}
-          </p>
+          <FormError key={message} className="text-xs">{message}</FormError>
         ))}
       </div>
 

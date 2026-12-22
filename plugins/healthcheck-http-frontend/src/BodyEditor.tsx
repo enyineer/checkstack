@@ -8,6 +8,7 @@ import {
   SegmentedControl,
   Textarea,
   type StepVariableGroup,
+  FormError,
 } from "@checkstack/ui";
 import { templateRefFor } from "@checkstack/ui";
 import type { RequestStep } from "@checkstack/healthcheck-http-common";
@@ -64,13 +65,15 @@ const InsertMenu: React.FC<{
           <ul className="max-h-40 space-y-0.5 overflow-y-auto" aria-label="Variables">
             {variables.map((variable) => (
               <li key={variable.text}>
-                <button
+                <Button
                   type="button"
-                  className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start"
                   onClick={() => pick(variable.text)}
                 >
                   {variable.label}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -82,14 +85,16 @@ const InsertMenu: React.FC<{
           <ul className="max-h-40 space-y-0.5 overflow-y-auto" aria-label="Secrets">
             {secretNames.map((name) => (
               <li key={name}>
-                <button
+                <Button
                   type="button"
-                  className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start gap-2"
                   onClick={() => pick(referenceSecret({ secretName: name }))}
                 >
                   <KeyRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="truncate font-mono text-xs">{name}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -185,9 +190,7 @@ export const BodyEditor: React.FC<{
         </p>
       )}
       {issueMessages.map((message) => (
-        <p key={message} className="text-xs text-destructive" role="alert">
-          {message}
-        </p>
+        <FormError key={message} className="text-xs">{message}</FormError>
       ))}
     </div>
   );

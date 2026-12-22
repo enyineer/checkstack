@@ -3,6 +3,7 @@ import {
   Button,
   cn,
   Input,
+  Panel,
   SegmentedControl,
   Select,
   SelectContent,
@@ -113,9 +114,10 @@ export function GroupBlock({
       </div>
 
       {frame.moreOpen && !frame.readOnly && (
-        <div
+        <Panel
           id={`${frame.domId}-more`}
-          className="mt-2 flex flex-wrap items-center gap-2 rounded border border-border bg-card px-3 py-2 text-sm"
+          padding="none"
+          className="mt-2 flex flex-wrap items-center gap-2 px-3 py-2 text-sm"
         >
           <span className="text-muted-foreground">When this group fails, the run is</span>
           <SegmentedControl
@@ -126,7 +128,7 @@ export function GroupBlock({
             onValueChange={(severity: RuleSeverity) => onChange({ severity })}
           />
           <span className="text-xs text-muted-foreground">Rules in the group use this.</span>
-        </div>
+        </Panel>
       )}
 
       <ol className="mt-2 divide-y divide-border overflow-hidden rounded border border-border bg-card">{children}</ol>

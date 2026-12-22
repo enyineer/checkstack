@@ -10,6 +10,7 @@ import { resolveRoute } from "@checkstack/common";
 import {
   DataTable,
   EmptyState,
+  Panel,
   type DataTableColumn,
 } from "@checkstack/ui";
 
@@ -133,7 +134,7 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
       columns={columns}
       getRowId={(rule) => rule.configurationId}
       renderMobileCard={(rule) => (
-        <div className="rounded-md border border-border bg-card p-3">
+        <Panel>
           <div className="font-medium text-foreground">
             {checkNames.get(rule.configurationId) ?? "Health check"}
           </div>
@@ -151,7 +152,7 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
           >
             Edit settings
           </Link>
-        </div>
+        </Panel>
       )}
     />
   );

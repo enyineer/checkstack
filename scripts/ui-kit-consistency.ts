@@ -89,7 +89,8 @@ export function readBaselines(): Record<string, Baseline> {
 export function writeBaselines({ next }: { next: Record<string, Baseline> }): void {
   mkdirSync(ALLOWLIST_DIR, { recursive: true });
   for (const name of readdirSync(ALLOWLIST_DIR)) {
-    if (name.endsWith(".json") && !(name.replace(/\.json$/, "") in next)) {
+    const pkg = name.replace(/\.json$/, "");
+    if (name.endsWith(".json") && (!(pkg in next) || Object.keys(next[pkg] ?? {}).length === 0)) {
       rmSync(path.join(ALLOWLIST_DIR, name));
     }
   }

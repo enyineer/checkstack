@@ -9,10 +9,12 @@ import {
   DialogTitle,
   DynamicIcon,
   Input,
-  cn,
+  OptionCard,
+  OptionCardGroup,
+  Subheading,
 } from "@checkstack/ui";
 import { Activity, LayoutGrid, Search } from "lucide-react";
-import { featuredChoices, groupedChoices, rovingChipIndex, type TypeChoice } from "./type-choices.logic";
+import { featuredChoices, groupedChoices, type TypeChoice } from "./type-choices.logic";
 
 function ChoiceIcon({ icon }: { icon: PluginIcon | undefined }): React.ReactElement {
   const parsed = pluginIconSchema.safeParse(icon);
@@ -44,61 +46,27 @@ export function TypeChips({ choices, selectedKey, onPick, disabled }: TypeChipsP
   // A picked type that is not featured still shows as a chip.
   const picked = choices.find((choice) => choice.key === selectedKey);
   const chips = picked && !featured.some((choice) => choice.key === picked.key) ? [...featured, picked] : featured;
-  // Roving tabindex: ONE tab stop (the picked chip, else the first); arrows move.
-  const selectedIndex = chips.findIndex((choice) => choice.key === selectedKey);
-  const [focusIndex, setFocusIndex] = React.useState(Math.max(0, selectedIndex));
-  const tabStop = Math.min(focusIndex, Math.max(0, chips.length - 1));
-  const chipRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
-  const idPrefix = React.useId();
-  const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const next = rovingChipIndex({ key: event.key, current: index, count: chips.length });
-    if (next === undefined) return;
-    event.preventDefault();
-    setFocusIndex(next);
-    chipRefs.current[next]?.focus();
-  };
   return (
     <div className="space-y-2">
-      <div role="radiogroup" aria-label="Check type" className="flex flex-wrap items-center gap-2">
-        {chips.map((choice, index) => {
-          const selected = choice.key === selectedKey;
-          const descriptionId = `${idPrefix}-${index}-description`;
-          return (
-            <button
-              key={choice.key}
-              ref={(element) => {
-                chipRefs.current[index] = element;
-              }}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              // The accessible name is the visible label; the description describes it.
-              aria-label={choice.label}
-              {...(choice.description ? { "aria-describedby": descriptionId } : {})}
-              tabIndex={index === tabStop ? 0 : -1}
-              disabled={disabled}
-              title={choice.description}
-              onKeyDown={(event) => onKeyDown(event, index)}
-              onFocus={() => setFocusIndex(index)}
-              onClick={() => onPick(choice)}
-              className={cn(
-                "flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors disabled:opacity-50",
-                selected
-                  ? "border-primary bg-surface-inset text-foreground"
-                  : "border-border bg-card text-foreground hover:bg-hover",
-              )}
-            >
-              <ChoiceIcon icon={choice.icon} />
-              {choice.label}
-              {choice.description && (
-                <span id={descriptionId} hidden>
-                  {choice.description}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <OptionCardGroup
+        ariaLabel="Check type"
+        columns={3}
+        value={selectedKey}
+        onValueChange={(key) => {
+          const choice = chips.find((entry) => entry.key === key);
+          if (choice) onPick(choice);
+        }}
+      >
+        {chips.map((choice) => (
+          <OptionCard
+            key={choice.key}
+            value={choice.key}
+            title={choice.label}
+            icon={<ChoiceIcon icon={choice.icon} />}
+            disabled={disabled}
+          />
+        ))}
+      </OptionCardGroup>
       {/* What the picked type checks, in a line (hovering a chip shows the same). */}
       {picked?.description && <p className="text-sm text-muted-foreground">{picked.description}</p>}
       {/* Quiet, outside the radio group: the featured types come first. */}
@@ -159,28 +127,28 @@ function MoreTypesDialog({
           )}
           {groups.map((group) => (
             <section key={group.category} className="space-y-2">
-              <h3 className="text-xs font-medium text-muted-foreground">{group.label}</h3>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Subheading tone="label">{group.label}</Subheading>
+              <OptionCardGroup
+                ariaLabel={group.label}
+                columns={2}
+                value={selectedKey}
+                onValueChange={(key) => {
+                  const choice = group.choices.find((entry) => entry.key === key);
+                  if (choice) onPick(choice);
+                }}
+              >
                 {group.choices.map((choice) => (
-                  <button
+                  <OptionCard
                     key={choice.key}
-                    type="button"
-                    onClick={() => onPick(choice)}
-                    className={cn(
-                      "flex items-start gap-3 rounded-md border bg-card p-3 text-left hover:bg-hover",
-                      choice.key === selectedKey ? "border-primary" : "border-border",
-                    )}
-                  >
-                    <ChoiceIcon icon={choice.icon} />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium">{choice.label}</span>
-                      {choice.description && (
-                        <span className="line-clamp-2 block text-xs text-muted-foreground">{choice.description}</span>
-                      )}
-                    </span>
-                  </button>
+                    value={choice.key}
+                    title={choice.label}
+                    icon={<ChoiceIcon icon={choice.icon} />}
+                    description={
+                      choice.description ? <span className="line-clamp-2">{choice.description}</span> : undefined
+                    }
+                  />
                 ))}
-              </div>
+              </OptionCardGroup>
             </section>
           ))}
         </div>

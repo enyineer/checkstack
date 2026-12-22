@@ -9,8 +9,8 @@ import {
   type DataTableFilterState,
   useKeptPrevious,
   cn,
+  useDateFormatters,
 } from "@checkstack/ui";
-import { formatDistanceToNow, format } from "date-fns";
 import { Link } from "react-router";
 import { ExternalLink, Satellite, Server, Layers } from "lucide-react";
 import { resolveRoute } from "@checkstack/common";
@@ -35,18 +35,18 @@ export const RunTimestamp: React.FC<{
   timestamp: Date;
   align?: "start" | "end";
 }> = ({ timestamp, align = "start" }) => {
-  const date = new Date(timestamp);
+  const formatters = useDateFormatters();
   return (
     <span
       className={cn(
         "flex flex-col leading-tight",
         align === "end" ? "items-end" : "items-start",
       )}
-      title={format(date, "PPpp")}
+      title={formatters.dateTimeSeconds(timestamp)}
     >
-      <span className="tabular-nums text-foreground">{format(date, "PPp")}</span>
+      <span className="tabular-nums text-foreground">{formatters.dateTime(timestamp)}</span>
       <span className="text-xs text-muted-foreground">
-        {formatDistanceToNow(date, { addSuffix: true })}
+        {formatters.relative(timestamp)}
       </span>
     </span>
   );
@@ -57,7 +57,7 @@ export const RunTimestamp: React.FC<{
 const NEUTRAL_CHIP =
   "inline-flex items-center gap-1 rounded-sm border border-border/60 bg-surface-inset px-1.5 py-0.5 text-xs text-muted-foreground";
 const SIGNAL_CHIP =
-  "inline-flex items-center gap-1 rounded-sm bg-status-warn/10 px-1.5 py-0.5 text-xs text-status-warn";
+  "inline-flex items-center gap-1 rounded-sm border border-border/60 bg-surface-inset px-1.5 py-0.5 text-xs text-status-degraded-text";
 
 export const RunEnvironmentChip: React.FC<{
   environmentId?: string;

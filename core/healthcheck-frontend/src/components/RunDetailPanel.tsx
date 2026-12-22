@@ -12,11 +12,12 @@ import type { ResultEnvelope } from "@checkstack/common";
 import {
   Button,
   ErrorState,
+  FormError,
   QueryErrorState,
   ResultViewer,
   Skeleton,
+  useDateFormatters,
 } from "@checkstack/ui";
-import { format } from "date-fns";
 import { ChevronDown, ChevronUp, GitCompare, SearchX, X } from "lucide-react";
 import { useCollectors } from "../hooks/useCollectors";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
@@ -101,6 +102,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
   compareEnabled: compareEnabledProp,
   onCompareEnabledChange,
 }) => {
+  const formatters = useDateFormatters();
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const [localCompare, setLocalCompare] = useState(true);
   const compareEnabled = compareEnabledProp ?? localCompare;
@@ -202,7 +204,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
   }
 
   const compareLabel = rerun
-    ? `this run (${format(new Date(run.timestamp), "PPpp")})`
+    ? `this run (${formatters.dateTimeSeconds(run.timestamp)})`
     : compareRunId
       ? "the marked run"
       : "the last healthy run";
@@ -211,7 +213,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">
-          {rerun ? "Run again result" : format(new Date(run.timestamp), "PPpp")}
+          {rerun ? "Run again result" : formatters.dateTimeSeconds(run.timestamp)}
         </span>
         {/* Cross-plugin per-run actions (e.g. tracestream's "View trace" jump).
             Fillers self-hide when the run carries nothing for them. */}
@@ -296,9 +298,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
           : {})}
       />
       {testNow.error && (
-        <p className="text-sm text-status-down-text" role="alert">
-          Run again failed: {testNow.error.message}
-        </p>
+        <FormError>Run again failed: {testNow.error.message}</FormError>
       )}
 
     </div>

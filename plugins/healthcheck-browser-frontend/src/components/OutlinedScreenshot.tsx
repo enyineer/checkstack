@@ -48,10 +48,12 @@ export const OutlinedScreenshot: React.FC<{
         className={cn(
           "pointer-events-none absolute rounded-sm border-2",
           outline.tone === "danger"
-            ? "border-status-down bg-status-down/10"
+            ? // ui-kit-allow: tinted-status-fill translucent outline over a screenshot; the image must show through
+              "border-status-down bg-status-down/10"
             : outline.tone === "hover"
               ? "border-ring ring-2 ring-card"
-              : "border-status-degraded bg-status-degraded/10",
+              : // ui-kit-allow: tinted-status-fill translucent outline over a screenshot; the image must show through
+                "border-status-degraded bg-status-degraded/10",
         )}
         style={boxStyle({ box: outline.box, viewport })}
       />

@@ -1,6 +1,10 @@
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
-import { StatusPill } from "@checkstack/ui";
+import {
+  StatusPill,
+  EmptyHint,
+  Subheading,
+} from "@checkstack/ui";
 import {
   type StatusWidgetRendererProps,
   type IncidentsDto,
@@ -44,10 +48,7 @@ export const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({
     <Section label={label ?? "Incidents"}>
       <div className="space-y-5">
         {active.length === 0 ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CheckCircle2 className="size-4 text-status-ok" />
-            No active incidents.
-          </p>
+          <EmptyHint icon={<CheckCircle2 className="text-status-up-text" />}>No active incidents.</EmptyHint>
         ) : (
           active.map((inc) => (
             <ActiveEventCard key={inc.id}>
@@ -56,7 +57,7 @@ export const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({
                   href={hrefFor(inc.id)}
                   className="font-semibold hover:text-link hover:underline"
                 >
-                  <h4 className="font-semibold">{inc.title}</h4>
+                  <Subheading level={4}>{inc.title}</Subheading>
                 </MaybeLink>
                 {/* Severity carries the hue; the lifecycle is neutral - one
                     coloured dimension per row (see `StatusPill`). */}

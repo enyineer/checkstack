@@ -20,6 +20,7 @@ import {
   AccordionTrigger,
   AccordionContent,
   DetailCard,
+  Subheading,
 } from "@checkstack/ui";
 import { Heart, Archive } from "lucide-react";
 import {
@@ -253,7 +254,7 @@ export function HealthCheckSystemOverview(props: SlotProps) {
                         aria-label={group.name}
                         data-testid="check-group"
                       >
-                        <h3 className="bg-surface-inset px-5 py-2 text-sm font-medium text-foreground">
+                        <Subheading className="bg-surface-inset px-5 py-2">
                           {group.name}
                           <span className="ml-2 text-xs font-normal text-muted-foreground">
                             {countLabel({
@@ -261,7 +262,7 @@ export function HealthCheckSystemOverview(props: SlotProps) {
                               singular: "environment",
                             })}
                           </span>
-                        </h3>
+                        </Subheading>
                         <div className="divide-y divide-border/60">
                           {group.rows.map((item) => (
                             <HealthCheckOverviewRow

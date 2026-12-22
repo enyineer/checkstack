@@ -10,6 +10,8 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import { countLabel } from "@checkstack/common";
 import { describeStep, type BrowserStep, type RecorderImportResult } from "@checkstack/healthcheck-browser-common";
@@ -96,11 +98,10 @@ export const ImportReviewSheet: React.FC<{
         </SheetHeader>
         <SheetBody className="space-y-5">
           {result.needsSecret.length > 0 && (
-            <section className="space-y-2 rounded-md border border-status-degraded bg-card p-3" aria-labelledby="import-secrets">
-              <h3 id="import-secrets" className="flex items-center gap-2 text-sm font-semibold">
-                <KeyRound className="h-4 w-4" aria-hidden />
+            <Panel as="section" className="space-y-2 border-status-degraded" aria-label={`Bind ${result.needsSecret.length === 1 ? "a secret" : "secrets"}`}>
+              <Subheading icon={<KeyRound />}>
                 Bind {result.needsSecret.length === 1 ? "a secret" : "secrets"} (required)
-              </h3>
+              </Subheading>
               <p className="text-sm text-muted-foreground">
                 What you typed into {result.needsSecret.length === 1 ? "this field" : "these fields"} was not imported,
                 so a password never ends up in the check. Choose the stored secret that holds it.
@@ -110,7 +111,7 @@ export const ImportReviewSheet: React.FC<{
                 const binding = bindings[need.stepId];
                 if (!step || !binding) return null;
                 return (
-                  <div key={need.stepId} className="space-y-1.5 rounded-md border border-border bg-surface p-2" data-testid="bind-secret-row">
+                  <Panel key={need.stepId} padding="sm" className="space-y-1.5 bg-surface" data-testid="bind-secret-row">
                     <p className="text-sm font-medium">{describeStep({ step })}</p>
                     <SecretBindRow
                       idPrefix={`bind-${need.stepId}`}
@@ -119,17 +120,16 @@ export const ImportReviewSheet: React.FC<{
                       onChange={(next) => setBindings((current) => ({ ...current, [need.stepId]: next }))}
                       {...(problems[need.stepId] ? { error: problems[need.stepId] } : {})}
                     />
-                  </div>
+                  </Panel>
                 );
               })}
-            </section>
+            </Panel>
           )}
 
-          <section className="space-y-2" aria-labelledby="import-steps">
-            <h3 id="import-steps" className="flex items-center gap-2 text-sm font-semibold">
-              <ListChecks className="h-4 w-4" aria-hidden />
+          <section className="space-y-2" aria-label="Steps">
+            <Subheading icon={<ListChecks />}>
               Steps
-            </h3>
+            </Subheading>
             <ol className="space-y-1" data-testid="import-steps">
               {result.steps.map((step, index) => (
                 <li key={step.id} className="flex gap-2 rounded-md border border-border bg-card px-2 py-1.5 text-sm">
@@ -147,11 +147,10 @@ export const ImportReviewSheet: React.FC<{
           </section>
 
           {result.warnings.length > 0 && (
-            <section className="space-y-1" aria-labelledby="import-warnings">
-              <h3 id="import-warnings" className="flex items-center gap-2 text-sm font-semibold">
-                <AlertTriangle className="h-4 w-4 text-status-degraded-text" aria-hidden />
+            <section className="space-y-1" aria-label="Things to know">
+              <Subheading icon={<AlertTriangle className="text-status-degraded-text" />}>
                 {countLabel({ count: result.warnings.length, singular: "thing", plural: "things" })} to know
-              </h3>
+              </Subheading>
               <ul className="list-disc space-y-0.5 pl-5 text-sm" data-testid="import-warnings">
                 {result.warnings.map((warning, index) => (
                   <li key={index}>
@@ -164,10 +163,8 @@ export const ImportReviewSheet: React.FC<{
           )}
 
           {result.suggestedAssertions.length > 0 && (
-            <section className="space-y-2" aria-labelledby="import-checks">
-              <h3 id="import-checks" className="text-sm font-semibold">
-                Add checks for the last page
-              </h3>
+            <section className="space-y-2" aria-label="Add checks for the last page">
+              <Subheading>Add checks for the last page</Subheading>
               <p className="text-sm text-muted-foreground">
                 A flow that only clicks passes even when the last page is wrong. Tick what the check should confirm.
               </p>
@@ -193,7 +190,7 @@ export const ImportReviewSheet: React.FC<{
 
           {hasExisting && (
             <section className="space-y-1">
-              <h3 className="text-sm font-semibold">Your current steps</h3>
+              <Subheading>Your current steps</Subheading>
               <SegmentedControl<ImportMode>
                 ariaLabel="What to do with the current steps"
                 value={mode}

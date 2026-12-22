@@ -28,6 +28,8 @@ import {
   SelectTrigger,
   SelectValue,
   DialogCancel,
+  QueryErrorState,
+  FormError,
 } from "@checkstack/ui";
 import { IncidentApi } from "../api";
 import { incidentCreateHref } from "../pages/incidentEditor.logic";
@@ -173,21 +175,15 @@ function LinkIncidentDialog({
             </SelectContent>
           </Select>
           {read.state === "error" && (
-            <p className="text-sm text-destructive">
-              Incidents could not be loaded.{" "}
-              <button
-                type="button"
-                className="underline"
-                onClick={() => void read.refetch()}
-              >
-                Retry
-              </button>
-            </p>
+            <QueryErrorState
+              compact
+              error={read.error}
+              resource="incidents"
+              onRetry={() => void read.refetch()}
+            />
           )}
           {chosen && !link.accessLoading && !link.allowed && (
-            <p className="text-sm text-destructive">
-              You cannot change this incident. Choose another one.
-            </p>
+            <FormError>You cannot change this incident. Choose another one.</FormError>
           )}
         </div>
         <DialogFooter>

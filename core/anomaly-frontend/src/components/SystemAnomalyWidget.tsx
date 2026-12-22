@@ -23,6 +23,8 @@ import {
   Button,
   QueryErrorState,
   cn,
+  DateTimeText,
+  Spinner,
 } from "@checkstack/ui";
 import {
   Activity,
@@ -37,7 +39,6 @@ import {
   EyeOff,
   Layers,
 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { Link } from "react-router";
 import {
   anomalyToneStyles,
@@ -165,10 +166,9 @@ function AnomalyRow({
           <span className="opacity-40">·</span>
           <span>
             {isSuspicious ? "Detected" : "Confirmed"}{" "}
-            {formatDistanceToNow(
-              new Date(isSuspicious ? anomaly.startedAt : (anomaly.confirmedAt ?? anomaly.startedAt)),
-              { addSuffix: true },
-            )}
+            <DateTimeText
+              value={isSuspicious ? anomaly.startedAt : (anomaly.confirmedAt ?? anomaly.startedAt)}
+            />
           </span>
         </div>
       </div>
@@ -377,8 +377,8 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex h-16 items-center justify-center text-sm text-muted-foreground">
-            Loading anomalies...
+          <div className="flex h-16 items-center justify-center">
+            <Spinner label="Loading anomalies..." />
           </div>
         </CardContent>
       </DetailCard>
@@ -419,7 +419,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
             </span>
             <div className="min-w-0">
               <CardTitle className="flex items-center gap-1.5 text-base">
-                <Activity className="h-4 w-4 text-status-warn" />
+                <Activity className="h-4 w-4 text-status-warn-text" />
                 System anomalies
               </CardTitle>
               <p className="mt-0.5 text-xs text-muted-foreground">

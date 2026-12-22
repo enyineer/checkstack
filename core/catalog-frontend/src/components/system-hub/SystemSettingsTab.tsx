@@ -18,13 +18,15 @@ import {
 import { GitOpsLockBanner } from "@checkstack/gitops-frontend";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
-  Button,
+  DangerZone,
+  DateTimeText,
   EditorSaveBar,
-  formatDateTime,
+  FactList,
+  SettingsSection,
+  Subheading,
   QueryBoundary,
   scrollToEditorAnchor,
   Skeleton,
-  useConfirm,
   useSaveShortcut,
   useUnsavedChangesGuard,
   type EditorSaveResult,
@@ -47,35 +49,6 @@ import {
 import { SystemAccessSection } from "./SystemAccessSection";
 import { railContacts } from "./systemRail.logic";
 import { useHubReadAccess } from "./hubReadGate";
-
-/** One settings section: an opaque card with a heading. */
-const SettingsSection: React.FC<{
-  title: string;
-  description?: string;
-  action?: React.ReactNode;
-  tone?: "danger";
-  children: React.ReactNode;
-}> = ({ title, description, action, tone, children }) => (
-  <section
-    aria-label={title}
-    className={
-      tone === "danger"
-        ? "space-y-3 rounded-md border border-status-down bg-card p-4"
-        : "space-y-3 rounded-md border border-border bg-card p-4"
-    }
-  >
-    <div className="flex flex-wrap items-start justify-between gap-2">
-      <div>
-        <h2 className="text-base font-semibold text-foreground">{title}</h2>
-        {description && (
-          <p className="text-sm text-muted-foreground">{description}</p>
-        )}
-      </div>
-      {action}
-    </div>
-    {children}
-  </section>
-);
 
 /** A `SystemSettingsSectionsSlot` section behind its read gate. */
 const GatedSettingsSection: React.FC<{
@@ -103,7 +76,7 @@ const ContributedSections: React.FC<{ context: SystemSettingsSectionContext }> =
     <>
       {ordered.map((extension) => {
         const section = (
-          <SettingsSection key={extension.id} title={resolveText(extension.metadata?.title ?? "")}>
+          <SettingsSection key={extension.id} id={extension.id} title={resolveText(extension.metadata?.title ?? "")}>
             <ExtensionComponent extension={extension} context={context} />
           </SettingsSection>
         );
@@ -132,20 +105,17 @@ const SystemDates: React.FC<{ system: System; withMetadata: boolean }> = ({
 }) => {
   const metadata = withMetadata ? normalizeMetadata(system.metadata) : [];
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-      <dt className="text-muted-foreground">Created</dt>
-      <dd className="numeric">{formatDateTime(system.createdAt)}</dd>
-      <dt className="text-muted-foreground">Updated</dt>
-      <dd className="numeric">{formatDateTime(system.updatedAt)}</dd>
-      {metadata.map(({ key, displayValue }) => (
-        <React.Fragment key={key}>
-          <dt className="text-muted-foreground">{key}</dt>
-          <dd className="min-w-0 truncate font-mono text-xs leading-5">
-            {displayValue}
-          </dd>
-        </React.Fragment>
-      ))}
-    </dl>
+    <FactList
+      facts={[
+        { label: "Created", value: <DateTimeText value={system.createdAt} mode="datetime" /> },
+        { label: "Updated", value: <DateTimeText value={system.updatedAt} mode="datetime" /> },
+        ...metadata.map(({ key, displayValue }) => ({
+          key: `metadata-${key}`,
+          label: key,
+          value: displayValue,
+        })),
+      ]}
+    />
   );
 };
 
@@ -257,7 +227,7 @@ const SystemAboutFields: React.FC<{ about: SystemAboutEditor }> = ({ about }) =>
         descriptionPlaceholder="Describe what this system does..."
       />
       <div className="space-y-2">
-        <h3 className="text-sm font-medium text-foreground">Custom fields</h3>
+        <Subheading level={3}>Custom fields</Subheading>
         <p className="text-xs text-muted-foreground">
           Optional details such as an owner or a base URL. Use them in
           health-check settings so one check works for many systems.
@@ -292,7 +262,6 @@ export const SystemSettingsTab: React.FC<{
   const authApi = useApi(authApiRef);
   const { data: session } = authApi.useSession();
   const navigate = useNavigate();
-  const confirm = useConfirm();
   const canEdit = canManageSystem && !isGitOpsLocked;
   const about = useSystemAboutEditor({ system });
   const canEditAbout = about.allowed && !isGitOpsLocked;
@@ -304,15 +273,6 @@ export const SystemSettingsTab: React.FC<{
       void navigate(resolveRoute(catalogRoutes.routes.home));
     },
   });
-  const requestDelete = async () => {
-    const confirmed = await confirm({
-      title: "Delete system",
-      description: `Delete "${system.name}"? It is removed from every group and environment.`,
-      confirmLabel: "Delete",
-      variant: "danger",
-    });
-    if (confirmed) deleteSystem.mutate({ id: system.id });
-  };
 
   // Gate-fused: contacts need a signed-in caller (`authenticated`), so a
   // guest never calls it and sees no Contacts section. Each section renders
@@ -335,6 +295,7 @@ export const SystemSettingsTab: React.FC<{
       )}
 
       <SettingsSection
+        id="about"
         title="About"
         description={
           canEditAbout
@@ -358,7 +319,7 @@ export const SystemSettingsTab: React.FC<{
       </SettingsSection>
 
       {contactsRead.state !== "denied" && (
-      <SettingsSection title="Contacts" description="People and mailboxes to reach about this system.">
+      <SettingsSection id="contacts" title="Contacts" description="People and mailboxes to reach about this system.">
         {canEdit ? (
           <ContactsEditor systemId={system.id} />
         ) : (
@@ -394,7 +355,7 @@ export const SystemSettingsTab: React.FC<{
       )}
 
       {linksRead.state !== "denied" && (
-      <SettingsSection title="Links" description="Runbooks, boards and dashboards for this system.">
+      <SettingsSection id="links" title="Links" description="Runbooks, boards and dashboards for this system.">
         {canEdit ? (
           <SystemLinksEditor systemId={system.id} />
         ) : (
@@ -426,7 +387,7 @@ export const SystemSettingsTab: React.FC<{
       )}
 
       {groupsRead.state !== "denied" && (
-      <SettingsSection title="Groups">
+      <SettingsSection id="groups" title="Groups">
         <QueryBoundary
           query={groupsRead}
           resource="groups"
@@ -454,6 +415,7 @@ export const SystemSettingsTab: React.FC<{
 
       {session && (
         <SettingsSection
+          id="access"
           title="Access"
           description="Which teams look after this system, and what they can do."
         >
@@ -467,18 +429,17 @@ export const SystemSettingsTab: React.FC<{
       <ContributedSections context={sectionContext} />
 
       {deleteSystem.allowed && !isGitOpsLocked && (
-        <SettingsSection
-          title="Danger zone"
-          tone="danger"
+        <DangerZone
           description="Deleting a system removes it from every group and environment. This cannot be undone."
-          action={
-            <Button variant="destructive" size="sm" onClick={() => void requestDelete()}>
-              Delete system
-            </Button>
-          }
-        >
-          {null}
-        </SettingsSection>
+          actionLabel="Delete system"
+          confirm={{
+            title: "Delete system",
+            description: `Delete "${system.name}"? It is removed from every group and environment.`,
+            confirmLabel: "Delete",
+          }}
+          onConfirm={() => deleteSystem.mutate({ id: system.id })}
+          pending={deleteSystem.isPending}
+        />
       )}
 
       {canEditAbout && (about.dirty || about.results.length > 0) && (

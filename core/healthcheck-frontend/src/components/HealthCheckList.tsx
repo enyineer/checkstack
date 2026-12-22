@@ -34,6 +34,7 @@ import {
   RowActionMenu,
   type RowActionMenuItem,
   Card,
+  Panel,
   StatusGlyph,
 } from "@checkstack/ui";
 import { Trash, Edit, Pause, Play } from "lucide-react";
@@ -361,7 +362,7 @@ const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
   canManage,
   canOperate,
 }) => (
-  <div className="rounded-md border border-border bg-card p-3">
+  <Panel>
     <div className="flex items-start justify-between gap-2">
       <span className="truncate font-medium text-foreground">
         {config.name}
@@ -387,7 +388,7 @@ const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
         canOperate={canOperate}
       />
     </div>
-  </div>
+  </Panel>
 );
 
 interface HealthCheckActionButtonsProps {

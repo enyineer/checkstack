@@ -1,7 +1,11 @@
 import React from "react";
 import { Link } from "react-router";
 import { useText } from "@checkstack/frontend-api";
-import { Skeleton } from "@checkstack/ui";
+import {
+  Skeleton,
+  Panel,
+  Subheading,
+} from "@checkstack/ui";
 import type { ResolvedStoryLink } from "@checkstack/problems-common";
 
 /**
@@ -21,14 +25,10 @@ export const WhereToLook: React.FC<{
   const hasAny = links.length > 0;
   if (state === "ready" && !hasAny && !incomplete) return null;
   return (
-    <section
-      aria-labelledby="problem-where-title"
-      className="rounded-lg border border-border bg-card p-3"
-      data-testid="problem-where-to-look"
-    >
-      <h2 id="problem-where-title" className="mb-2 text-sm font-semibold text-foreground">
+    <Panel as="section" aria-label="Where to look" data-testid="problem-where-to-look">
+      <Subheading level={2} className="mb-2">
         Where to look
-      </h2>
+      </Subheading>
       {state === "loading" && <Skeleton variant="text" className="h-5 w-40" />}
       {hasAny && (
         <ul className="space-y-1.5 text-sm">
@@ -47,6 +47,6 @@ export const WhereToLook: React.FC<{
           Some links could not be loaded.
         </p>
       )}
-    </section>
+    </Panel>
   );
 };

@@ -1,5 +1,19 @@
 import React from "react";
-import { Button, TableScroller, Toggle, cn, useIsMobile } from "@checkstack/ui";
+import {
+  Button,
+  EmptyHint,
+  FactList,
+  Panel,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Toggle,
+  cn,
+  useIsMobile,
+} from "@checkstack/ui";
 import { Lock, Trash } from "lucide-react";
 import { overrideLabel, type AssignmentRow, type SystemRowView } from "./staged-systems.logic";
 
@@ -64,9 +78,7 @@ export function SystemsTable({
   const isMobile = useIsMobile();
   if (rows.length === 0) {
     return (
-      <p className="rounded-md border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">
-        No systems yet. A check runs only on the systems you add here.
-      </p>
+      <EmptyHint>No systems yet. A check runs only on the systems you add here.</EmptyHint>
     );
   }
   if (isMobile) {
@@ -76,7 +88,7 @@ export function SystemsTable({
         {rows.map(({ row, raw, unsaved, overrides }) => {
           const reason = readOnlyReason(row.systemId);
           return (
-            <li key={row.systemId} className="rounded-md border border-border bg-card p-3">
+            <Panel as="li" key={row.systemId}>
               <div className="flex items-center gap-3">
                 <Toggle
                   checked={row.enabled}
@@ -84,9 +96,10 @@ export function SystemsTable({
                   aria-label={`Run on ${row.systemName}`}
                   onCheckedChange={(enabled) => onChange({ ...raw, enabled })}
                 />
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left font-medium hover:underline"
+                <Button
+                  variant="ghost"
+                  size="inline"
+                  className="flex min-w-0 flex-1 items-center justify-start gap-2 text-left font-medium hover:bg-transparent hover:underline"
                   onClick={() => onOpen(row.systemId)}
                 >
                   {reason !== undefined && <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={reason} />}
@@ -94,7 +107,7 @@ export function SystemsTable({
                   {unsaved && (
                     <span className="h-2 w-2 shrink-0 rounded-sm bg-foreground" role="img" aria-label="Unsaved" title="Unsaved" />
                   )}
-                </button>
+                </Button>
                 {reason === undefined && (
                   <Button
                     variant="ghost"
@@ -107,76 +120,83 @@ export function SystemsTable({
                   </Button>
                 )}
               </div>
-              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                <dt className="text-muted-foreground">Environments</dt>
-                <dd>
-                  {describeEnvironments({
-                    row,
-                    systemEnvironmentIds: systemEnvironmentIds(row.systemId),
-                    environmentName,
-                  })}
-                </dd>
-                <dt className="text-muted-foreground">Locations</dt>
-                <dd>{describeLocations({ row, satelliteName })}</dd>
-                <dt className="text-muted-foreground">Settings</dt>
-                <dd className={overrides.length > 0 ? "text-foreground" : "text-muted-foreground"}>
-                  {overrideLabel(overrides)}
-                </dd>
-              </dl>
-            </li>
+              <FactList
+                className="mt-2"
+                facts={[
+                  {
+                    label: "Environments",
+                    value: describeEnvironments({
+                      row,
+                      systemEnvironmentIds: systemEnvironmentIds(row.systemId),
+                      environmentName,
+                    }),
+                  },
+                  { label: "Locations", value: describeLocations({ row, satelliteName }) },
+                  {
+                    label: "Settings",
+                    value: (
+                      <span className={overrides.length > 0 ? "text-foreground" : "text-muted-foreground"}>
+                        {overrideLabel(overrides)}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            </Panel>
           );
         })}
       </ul>
     );
   }
   return (
-    <TableScroller label="Systems this check runs on" className="rounded-md border border-border bg-card">
-      <table className="w-full text-sm">
-        <thead className="border-b border-border bg-surface-inset text-left text-xs text-muted-foreground">
-          <tr>
-            <th scope="col" className="w-16 px-3 py-2 font-medium">
+    <Panel padding="none" className="overflow-hidden">
+      <Table scrollLabel="Systems this check runs on">
+        <TableHeader className="bg-surface-inset">
+          <TableRow className="hover:bg-transparent">
+            <TableHead scope="col" className="w-16 font-medium">
               Runs
-            </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            </TableHead>
+            <TableHead scope="col" className="font-medium">
               System
-            </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            </TableHead>
+            <TableHead scope="col" className="font-medium">
               Environments
-            </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            </TableHead>
+            <TableHead scope="col" className="font-medium">
               Locations
-            </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            </TableHead>
+            <TableHead scope="col" className="font-medium">
               Settings
-            </th>
-            <th scope="col" className="w-12 px-3 py-2">
+            </TableHead>
+            <TableHead scope="col" className="w-12">
               <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map(({ row, raw, unsaved, overrides }) => {
             const reason = readOnlyReason(row.systemId);
             return (
               // clickable-ok: pointer shortcut for the row; the keyboard path is the system-name button in the second cell
-              <tr
+              <TableRow
                 key={row.systemId}
-                className="cursor-pointer border-b border-border last:border-b-0 hover:bg-hover"
+                className="cursor-pointer"
                 onClick={() => onOpen(row.systemId)}
               >
                 {/* clickable-ok: stop-propagation wrapper so the toggle does not open the row; it adds no action */}
-                <td className="px-3 py-2" onClick={(event) => event.stopPropagation()}>
+                <TableCell onClick={(event) => event.stopPropagation()}>
                   <Toggle
                     checked={row.enabled}
                     disabled={reason !== undefined}
                     aria-label={`Run on ${row.systemName}`}
                     onCheckedChange={(enabled) => onChange({ ...raw, enabled })}
                   />
-                </td>
-                <td className="px-3 py-2">
-                  <button
-                    type="button"
-                    className="flex items-center gap-2 text-left font-medium hover:underline"
+                </TableCell>
+                <TableCell>
+                  <Button
+                    variant="ghost"
+                    size="inline"
+                    className="flex items-center justify-start gap-2 text-left font-medium hover:bg-transparent hover:underline"
                     onClick={(event) => {
                       event.stopPropagation();
                       onOpen(row.systemId);
@@ -192,21 +212,21 @@ export function SystemsTable({
                         title="Unsaved"
                       />
                     )}
-                  </button>
-                </td>
-                <td className="px-3 py-2 text-muted-foreground">
+                  </Button>
+                </TableCell>
+                <TableCell className="text-muted-foreground">
                   {describeEnvironments({
                     row,
                     systemEnvironmentIds: systemEnvironmentIds(row.systemId),
                     environmentName,
                   })}
-                </td>
-                <td className="px-3 py-2 text-muted-foreground">{describeLocations({ row, satelliteName })}</td>
-                <td className={cn("px-3 py-2", overrides.length > 0 ? "text-foreground" : "text-muted-foreground")}>
+                </TableCell>
+                <TableCell className="text-muted-foreground">{describeLocations({ row, satelliteName })}</TableCell>
+                <TableCell className={cn(overrides.length > 0 ? "text-foreground" : "text-muted-foreground")}>
                   {overrideLabel(overrides)}
-                </td>
+                </TableCell>
                 {/* clickable-ok: stop-propagation wrapper so Remove does not open the row; it adds no action */}
-                <td className="px-3 py-2 text-right" onClick={(event) => event.stopPropagation()}>
+                <TableCell className="text-right" onClick={(event) => event.stopPropagation()}>
                   {reason === undefined && (
                     <Button
                       variant="ghost"
@@ -218,12 +238,12 @@ export function SystemsTable({
                       <Trash className="h-4 w-4" />
                     </Button>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
-      </table>
-    </TableScroller>
+        </TableBody>
+      </Table>
+    </Panel>
   );
 }

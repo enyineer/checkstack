@@ -1,6 +1,5 @@
 import React from "react";
 import { Link } from "react-router";
-import { formatDistanceToNow } from "date-fns";
 import {
   usePluginClient,
   type SlotContext,
@@ -8,7 +7,7 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
-import { LoadingSpinner, QueryBoundary } from "@checkstack/ui";
+import { DateTimeText, LoadingSpinner, QueryBoundary } from "@checkstack/ui";
 import { RunStatusPill, runElapsed } from "@checkstack/automation-frontend";
 import {
   summarizeSystemRuns,
@@ -76,11 +75,11 @@ export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {
                     automationId: group.id,
                     runId: run.id,
                   })}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm hover:bg-muted/50"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm hover:bg-hover"
                 >
                   <RunStatusPill status={run.status} />
                   <span className="text-muted-foreground numeric">
-                    {formatDistanceToNow(run.startedAt, { addSuffix: true })}
+                    <DateTimeText value={run.startedAt} />
                   </span>
                   <span className="text-muted-foreground numeric">
                     {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}

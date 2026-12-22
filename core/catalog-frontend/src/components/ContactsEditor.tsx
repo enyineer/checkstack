@@ -5,6 +5,7 @@ import {
   Input,
   Label,
   LoadingSpinner,
+  Panel,
   QueryErrorState,
   ResourcePicker,
   Tabs,
@@ -228,7 +229,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
       )}
 
       {/* Add Contact Section */}
-      <div className="border rounded-lg p-4 space-y-4 bg-card">
+      <Panel padding="lg" className="space-y-4">
         <Tabs
           items={tabItems}
           activeTab={activeTab}
@@ -310,7 +311,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
           </Button>
         </TabPanel>
         <FormError>{addError}</FormError>
-      </div>
+      </Panel>
     </div>
   );
 };

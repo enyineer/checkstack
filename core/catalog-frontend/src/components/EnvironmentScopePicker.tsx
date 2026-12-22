@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronDown, Layers } from "lucide-react";
+import { ChevronDown, Layers } from "lucide-react";
 import {
   readyData,
   useApi,
@@ -15,11 +15,11 @@ import {
 } from "@checkstack/navigation-common";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
+  Button,
+  DropdownMenuItem,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  cn,
-  focusRing,
 } from "@checkstack/ui";
 import { environmentPickerLabel } from "./environment-scope.logic";
 
@@ -84,13 +84,10 @@ export function EnvironmentScopePicker() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
           aria-label={`Environment: ${label}`}
-          className={cn(
-            "inline-flex h-8 max-w-[12rem] shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface px-2 text-sm text-foreground hover:bg-muted",
-            focusRing,
-          )}
+          className="max-w-[12rem] shrink-0 px-2"
         >
           <Layers
             className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
@@ -101,60 +98,44 @@ export function EnvironmentScopePicker() {
             className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground sm:block"
             aria-hidden
           />
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-2">
         <div className="px-2 pb-1 pt-1 text-xs font-medium text-muted-foreground">
           Environment
         </div>
-        <ul role="listbox" aria-label="Environment" className="space-y-0.5">
+        <div role="group" aria-label="Environment" className="space-y-0.5">
           {[{ id: undefined, name: "All environments" }, ...environments].map(
-            (env) => {
-              const selected = env.id === scope.environmentId;
-              return (
-                <li key={env.id ?? "all"}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    onClick={() => select(env.id)}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted",
-                      selected && "bg-inset font-bold text-link",
-                      focusRing,
-                    )}
-                  >
-                    <span className="flex-1 truncate">{env.name}</span>
-                    {env.id !== undefined &&
-                      env.id === scope.defaultEnvironmentId && (
-                        <span className="text-xs font-normal text-muted-foreground">
-                          default
-                        </span>
-                      )}
-                    {selected && <Check className="h-3.5 w-3.5" aria-hidden />}
-                  </button>
-                </li>
-              );
-            },
+            (env) => (
+              <DropdownMenuItem
+                key={env.id ?? "all"}
+                dense
+                selected={env.id === scope.environmentId}
+                onClick={() => select(env.id)}
+              >
+                {env.name}
+                {env.id !== undefined &&
+                  env.id === scope.defaultEnvironmentId &&
+                  " (default)"}
+              </DropdownMenuItem>
+            ),
           )}
-        </ul>
+        </div>
         {canSetDefault && (
           <div className="mt-2 border-t border-border pt-2">
-            <button
-              type="button"
+            <Button
+              variant="link"
+              size="sm"
+              className="w-full justify-start"
               disabled={setPreferences.isPending}
               onClick={() =>
                 setPreferences.mutate({
                   defaultEnvironmentId: scope.environmentId ?? null,
                 })
               }
-              className={cn(
-                "w-full rounded px-2 py-1.5 text-left text-sm text-link hover:bg-muted disabled:opacity-60",
-                focusRing,
-              )}
             >
               Make this my default
-            </button>
+            </Button>
           </div>
         )}
       </PopoverContent>

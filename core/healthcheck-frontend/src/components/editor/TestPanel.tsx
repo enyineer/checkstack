@@ -3,6 +3,9 @@ import type { ResultEnvelope } from "@checkstack/common";
 import {
   Button,
   cn,
+  FormError,
+  IconButton,
+  Panel,
   ResultViewer,
   Select,
   SelectContent,
@@ -222,13 +225,9 @@ export function TestPanel({
             <>
               <span className="min-w-0 truncate">{pickMessage}</span>
               {onShowRule && (
-                <button
-                  type="button"
-                  className="shrink-0 font-medium text-primary underline-offset-2 hover:underline"
-                  onClick={onShowRule}
-                >
+                <Button variant="link" size="inline" className="shrink-0 font-medium" onClick={onShowRule}>
                   Show rule
-                </button>
+                </Button>
               )}
             </>
           ) : hintDismissed ? undefined : (
@@ -237,22 +236,18 @@ export function TestPanel({
               <span className="min-w-0 truncate" title="Rules are graded live against this sample. It is a hint, not a schema: later runs can return other values.">
                 Pick a value to add a rule. Rules are graded live against this sample.
               </span>
-              <button
-                type="button"
-                className="shrink-0 rounded-sm p-0.5 hover:bg-hover"
-                aria-label="Dismiss hint"
+              <IconButton
+                label="Dismiss hint"
+                size="xs"
+                icon={<X aria-hidden />}
                 onClick={dismissHint}
-              >
-                <X className="h-3 w-3" aria-hidden />
-              </button>
+              />
             </>
           )}
         </div>
       )}
       {error && (
-        <p className="text-sm text-status-down-text" role="alert">
-          {error}
-        </p>
+        <FormError>{error}</FormError>
       )}
       {running && !result && <Skeleton variant="card" />}
       {!result && !running && !error && (
@@ -329,16 +324,18 @@ export function DockedTestPanel({ children }: { children: React.ReactNode }): Re
     return () => observer.disconnect();
   }, []);
   return (
-    <aside
+    <Panel
+      as="aside"
+      padding="lg"
       ref={ref}
       aria-label="Test"
       data-nav-ok="test panel, not navigation"
       style={maxHeight === undefined ? undefined : { maxHeight }}
       // shell-sticky-ok: shown from 2xl only, where <main> scrolls (offset 0)
-      className="sticky top-4 hidden w-[28rem] shrink-0 flex-col self-start overflow-hidden rounded-lg border border-border bg-card p-4 2xl:flex"
+      className="sticky top-4 hidden w-[28rem] shrink-0 flex-col self-start overflow-hidden rounded-lg 2xl:flex"
     >
       {children}
-    </aside>
+    </Panel>
   );
 }
 
@@ -472,7 +469,7 @@ export function TestDrawer({
         }}
         className="group -mx-4 flex h-3 shrink-0 cursor-row-resize items-center justify-center focus-visible:outline-none"
       >
-        <span className="h-1 w-10 rounded bg-border group-hover:bg-muted-foreground group-focus-visible:bg-ring" aria-hidden />
+        <span className="h-1 w-10 rounded bg-border group-hover:bg-border-strong group-focus-visible:bg-ring" aria-hidden />
       </div>
       <div className="flex shrink-0 items-center justify-between gap-2 pb-2">
         <h2 className="text-sm font-semibold">Test</h2>

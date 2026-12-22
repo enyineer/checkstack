@@ -1,6 +1,14 @@
 import { useMemo, useState } from "react";
-import { Input, Popover, PopoverTrigger, PopoverContent } from "@checkstack/ui";
-import { ChevronDown, X, Plus, Search } from "lucide-react";
+import {
+  Button,
+  Chip,
+  DropdownMenuItem,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  SearchInput,
+} from "@checkstack/ui";
+import { ChevronDown, Plus } from "lucide-react";
 
 export interface MembershipItem {
   id: string;
@@ -102,8 +110,8 @@ export function MembershipChips({
   // Popover-mounted variants look identical.
   const triggerClassName =
     count === 0
-      ? "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-dashed border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      : "inline-flex items-center gap-1 whitespace-nowrap rounded border border-border bg-card px-2 py-0.5 text-xs text-foreground transition-colors hover:bg-hover";
+      ? "h-6 gap-1 border-dashed border-border px-2 font-normal text-muted-foreground"
+      : "h-6 gap-1 px-2 font-normal";
   const triggerInner =
     count === 0 ? (
       <>
@@ -120,8 +128,9 @@ export function MembershipChips({
 
   if (!mounted) {
     return (
-      <button
-        type="button"
+      <Button
+        variant="secondary"
+        size="sm"
         aria-label={triggerAriaLabel}
         className={triggerClassName}
         onClick={() => {
@@ -130,7 +139,7 @@ export function MembershipChips({
         }}
       >
         {triggerInner}
-      </button>
+      </Button>
     );
   }
 
@@ -143,13 +152,14 @@ export function MembershipChips({
       }}
     >
       <PopoverTrigger asChild>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           aria-label={triggerAriaLabel}
           className={triggerClassName}
         >
           {triggerInner}
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-2">
         {count > 0 && (
@@ -166,23 +176,13 @@ export function MembershipChips({
               {sortedAssigned.map((item) => {
                 const removable = !isLocked && canRemove(item);
                 return (
-                  <span
+                  <Chip
                     key={item.id}
-                    className="inline-flex max-w-full items-center gap-1 rounded bg-surface-inset px-2 py-0.5 text-xs text-foreground"
+                    onRemove={removable ? () => onRemove(item.id) : undefined}
+                    removeLabel={removeLabel(item)}
                   >
-                    <span className="truncate">{item.label}</span>
-                    {removable && (
-                      <button
-                        type="button"
-                        title={removeLabel(item)}
-                        aria-label={removeLabel(item)}
-                        onClick={() => onRemove(item.id)}
-                        className="shrink-0 text-muted-foreground hover:text-foreground"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    )}
-                  </span>
+                    {item.label}
+                  </Chip>
                 );
               })}
             </div>
@@ -202,20 +202,14 @@ export function MembershipChips({
             ) : (
               <>
                 {showSearch && (
-                  <div className="relative mb-1">
-                    <Search
-                      aria-hidden
-                      className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <Input
-                      type="search"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder={`Search ${noun.many}...`}
-                      aria-label={`Search ${noun.many} to add`}
-                      className="pl-7 text-sm"
-                    />
-                  </div>
+                  <SearchInput
+                    className="mb-1"
+                    value={query}
+                    onValueChange={setQuery}
+                    placeholder={`Search ${noun.many}...`}
+                    ariaLabel={`Search ${noun.many} to add`}
+                    controlSize="sm"
+                  />
                 )}
                 {filteredAvailable.length === 0 ? (
                   <p className="px-1 py-0.5 text-xs text-muted-foreground">
@@ -224,18 +218,15 @@ export function MembershipChips({
                 ) : (
                   <div className="max-h-48 overflow-y-auto">
                     {filteredAvailable.map((item) => (
-                      <button
+                      <DropdownMenuItem
                         key={item.id}
-                        type="button"
+                        dense
+                        icon={<Plus className="h-3 w-3" aria-hidden />}
                         onClick={() => onAdd(item.id)}
-                        className="flex w-full items-center gap-1.5 truncate rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"
+                        closeOnClick={false}
                       >
-                        <Plus
-                          className="h-3 w-3 shrink-0 opacity-70"
-                          aria-hidden
-                        />
-                        <span className="truncate">{item.label}</span>
-                      </button>
+                        {item.label}
+                      </DropdownMenuItem>
                     ))}
                   </div>
                 )}

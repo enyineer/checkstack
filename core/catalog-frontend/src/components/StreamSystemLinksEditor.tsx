@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { Label, Button } from "@checkstack/ui";
+import { Label, Button, Panel } from "@checkstack/ui";
 import { Plus } from "lucide-react";
 import {
   CatalogApi,
@@ -134,7 +134,7 @@ export function StreamSystemLinksEditor({
       </div>
 
       {matched.length > 0 && (
-        <div className="space-y-2 rounded-md border bg-surface-inset p-3">
+        <Panel tone="inset" className="space-y-2">
           <p className="text-xs text-muted-foreground">
             Suggested from observed service names
           </p>
@@ -153,15 +153,15 @@ export function StreamSystemLinksEditor({
               </Button>
             ))}
           </div>
-        </div>
+        </Panel>
       )}
 
       {suggestionsLoading && (
-        <div className="rounded-md border bg-surface-inset p-3">
+        <Panel tone="inset">
           <p className="text-xs text-muted-foreground">
             Looking for observed service names&hellip;
           </p>
-        </div>
+        </Panel>
       )}
     </fieldset>
   );

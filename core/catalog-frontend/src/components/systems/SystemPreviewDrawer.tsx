@@ -27,8 +27,10 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  Panel,
   Skeleton,
   StatusBadge,
+  Subheading,
   StatusGlyph,
   useNow,
 } from "@checkstack/ui";
@@ -124,7 +126,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
       )}
 
       {banner && (
-        <div className="space-y-1 rounded-md border border-border bg-surface-inset p-3 text-sm">
+        <Panel tone="inset" className="space-y-1 text-sm">
           {banner.facts.map((fact) => (
             <p
               key={fact.id}
@@ -137,12 +139,12 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
               {bannerFactLine({ fact })}
             </p>
           ))}
-        </div>
+        </Panel>
       )}
 
       {situation && situation.failing.length > 0 && (
         <section className="space-y-1.5" aria-label="Failing">
-          <h3 className="text-sm font-semibold text-foreground">Failing</h3>
+          <Subheading level={3}>Failing</Subheading>
           <ul className="space-y-1">
             {situation.failing.slice(0, 3).map((item) => (
               <li

@@ -10,6 +10,8 @@ import {
   SelectValue,
   Toggle,
   Label,
+  FormError,
+  Panel,
 } from "@checkstack/ui";
 import type { FieldIssue } from "@checkstack/frontend-api";
 import {
@@ -64,9 +66,11 @@ export const ExtractTab: React.FC<{
           const masked = isExtractSensitive({ extract });
           const base = `${idPrefix}-extract-${index}`;
           return (
-            <li
+            <Panel
+              as="li"
+              tone="inset"
               key={index}
-              className="space-y-2 rounded-md border border-border bg-surface-inset p-3"
+              className="space-y-2"
               aria-label={`Extract ${index + 1}`}
             >
               <div className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
@@ -157,11 +161,9 @@ export const ExtractTab: React.FC<{
                 </div>
               </div>
               {own.map((issue) => (
-                <p key={issue.message} className="text-xs text-destructive" role="alert">
-                  {issue.message}
-                </p>
+                <FormError key={issue.message} className="text-xs">{issue.message}</FormError>
               ))}
-            </li>
+            </Panel>
           );
         })}
       </ul>

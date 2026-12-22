@@ -43,6 +43,13 @@ import {
   Label,
   LoadingSpinner,
   QueryErrorState,
+  Alert,
+  AlertIcon,
+  AlertContent,
+  AlertTitle,
+  AlertDescription,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import { ImpactBadge } from "./ImpactBadge";
 import { useNeighbourStatuses } from "./useNeighbourStatuses";
@@ -289,7 +296,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
 
       {/* Add dependency form */}
       {isAdding && !sourceLocked && (
-        <div className="p-3 rounded-lg border border-border bg-surface-inset space-y-3">
+        <Panel tone="inset" className="space-y-3">
           <div className="space-y-2">
             <Label htmlFor="dependency-target" required>
               Depends on (upstream)
@@ -339,17 +346,21 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
               {createMutation.isPending ? "Creating..." : "Create"}
             </Button>
           </div>
-        </div>
+        </Panel>
       )}
 
       {/* Upstream dependencies */}
       {upstreamDeps.length > 0 && (
         <div>
-          <h4 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
-            <ArrowUpRight className="h-4 w-4" />
-            <span>Depends on</span>
-            <CountPill total={upstreamDeps.length} />
-          </h4>
+          <Subheading
+            level={4}
+            tone="label"
+            icon={<ArrowUpRight />}
+            actions={<CountPill total={upstreamDeps.length} />}
+            className="mb-2"
+          >
+            Depends on
+          </Subheading>
           <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
             {upstreamDeps.map((dep) => (
               <DependencyRow
@@ -379,11 +390,15 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
       {/* Downstream dependencies */}
       {downstreamDeps.length > 0 && (
         <div>
-          <h4 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
-            <ArrowDownRight className="h-4 w-4" />
-            <span>Used by</span>
-            <CountPill total={downstreamDeps.length} />
-          </h4>
+          <Subheading
+            level={4}
+            tone="label"
+            icon={<ArrowDownRight />}
+            actions={<CountPill total={downstreamDeps.length} />}
+            className="mb-2"
+          >
+            Used by
+          </Subheading>
           <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
             {downstreamDeps.map((dep) => {
               // The "source" of a downstream edge is *another* system —
@@ -528,7 +543,7 @@ function DependencyRow({
 
   if (isEditing && !isLocked && !isReadOnly) {
     return (
-      <div className="p-3 rounded-lg border border-primary/30 bg-surface-inset space-y-3">
+      <Panel tone="inset" className="space-y-3">
         <div className="flex items-center gap-2">
           {direction === "upstream" ? (
             <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
@@ -577,7 +592,7 @@ function DependencyRow({
             {isUpdating ? "Saving..." : "Save"}
           </Button>
         </div>
-      </div>
+      </Panel>
     );
   }
 
@@ -689,14 +704,12 @@ function CycleErrorDisplay({ error }: { error: Error }) {
   if (!chainMatch) {
     // Not a cycle error — render as plain text
     return (
-      <p role="alert" className="text-sm text-status-down-text">
-        {message}
-      </p>
+      <FormError>{message}</FormError>
     );
   }
 
   if (chainIds.length === 0) {
-    return <p className="text-sm text-status-down-text">{message}</p>;
+    return <FormError>{message}</FormError>;
   }
 
   const chainNames = chainIds.map(
@@ -704,17 +717,16 @@ function CycleErrorDisplay({ error }: { error: Error }) {
   );
 
   return (
-    <div className="rounded-lg border border-status-down/30 bg-status-down/5 p-3 space-y-2.5">
-      <div className="flex items-center gap-2">
-        <AlertTriangle className="h-4 w-4 text-status-down-text shrink-0" />
-        <p className="text-sm font-medium text-status-down-text">
-          Circular dependency detected
-        </p>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        This dependency would create a cycle. Systems cannot transitively depend
-        on themselves.
-      </p>
+    <Alert variant="error">
+      <AlertIcon>
+        <AlertTriangle className="h-4 w-4" />
+      </AlertIcon>
+      <AlertContent>
+        <AlertTitle>Circular dependency detected</AlertTitle>
+        <AlertDescription>
+          This dependency would create a cycle. Systems cannot transitively
+          depend on themselves.
+        </AlertDescription>
       <div className="flex items-center gap-1.5 flex-wrap py-1">
         {chainNames.map((name, i) => {
           const isFirst = i === 0;
@@ -724,16 +736,13 @@ function CycleErrorDisplay({ error }: { error: Error }) {
 
           return (
             <React.Fragment key={`${name}-${String(i)}`}>
-              <span
-                className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border ${
-                  isCycleNode
-                    ? "border-status-down/40 bg-status-down/10 text-status-down-text"
-                    : "border-border bg-surface-inset text-foreground"
-                }`}
+              <Badge
+                as="span"
+                variant={isCycleNode ? "destructive" : "outline"}
               >
                 {isCycleNode && <RotateCcw className="h-3 w-3 mr-1 shrink-0" />}
                 {name}
-              </span>
+              </Badge>
               {!isLast && (
                 <span className="text-muted-foreground text-xs">→</span>
               )}
@@ -741,6 +750,7 @@ function CycleErrorDisplay({ error }: { error: Error }) {
           );
         })}
       </div>
-    </div>
+      </AlertContent>
+    </Alert>
   );
 }

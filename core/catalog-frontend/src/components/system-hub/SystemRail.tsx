@@ -19,6 +19,7 @@ import {
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
   cn,
+  Panel,
   StatusRow,
   Skeleton,
   formatCompactSpan,
@@ -340,15 +341,17 @@ export const SystemRail: React.FC<{
   situationRead: GatedRead<SystemSituation>;
   now: Date;
 }> = ({ system, situationRead, now }) => (
-  <aside
+  <Panel
+    as="aside"
+    padding="lg"
     aria-label="System context"
     data-nav-ok="context panel (owner, downstream, changes), not a navigation column"
-    className="h-fit space-y-3 rounded-md border border-border bg-card p-4"
+    className="h-fit space-y-3"
   >
     <OwnerSection system={system} />
     <RailExtensions system={system} situation={readyData(situationRead)} />
     <DownstreamSection situationRead={situationRead} now={now} />
     <ContributedSections situation={readyData(situationRead)} now={now} />
     <RecentChangesSection systemId={system.id} now={now} />
-  </aside>
+  </Panel>
 );

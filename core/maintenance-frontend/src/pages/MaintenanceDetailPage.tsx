@@ -54,6 +54,7 @@ import {
   VisibilityBadge,
   QueryErrorState,
   formatDateTime,
+  Subheading,
 } from "@checkstack/ui";
 import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -334,9 +335,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
             />
             {maintenance.description && (
               <div>
-                <h4 className="text-xs font-medium text-muted-foreground mb-1">
-                  Description
-                </h4>
+                <Subheading level={4} tone="label" className="mb-1">Description</Subheading>
                 <MarkdownBlock
                   size="sm"
                   className="text-foreground"
@@ -372,18 +371,14 @@ const MaintenanceDetailPageContent: React.FC = () => {
             <div className="grid grid-cols-2 gap-4">
               {/* Label above the value, like the incident page. */}
               <div>
-                <h4 className="mb-1 text-xs font-medium text-muted-foreground">
-                  Start time
-                </h4>
+                <Subheading level={4} tone="label" className="mb-1">Start time</Subheading>
                 <div className="flex items-center gap-2 text-sm text-foreground">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   <span>{formatDateTime(maintenance.startAt)}</span>
                 </div>
               </div>
               <div>
-                <h4 className="mb-1 text-xs font-medium text-muted-foreground">
-                  End time
-                </h4>
+                <Subheading level={4} tone="label" className="mb-1">End time</Subheading>
                 <div className="flex items-center gap-2 text-sm text-foreground">
                   <Clock className="h-4 w-4 text-muted-foreground" />
                   <span>{formatDateTime(maintenance.endAt)}</span>
@@ -392,9 +387,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
             </div>
 
             <div>
-              <h4 className="text-xs font-medium text-muted-foreground mb-2">
-                Affected systems
-              </h4>
+              <Subheading level={4} tone="label" className="mb-2">Affected systems</Subheading>
               <div className="flex flex-wrap gap-2">
                 {maintenance.systemIds.map((systemId) => (
                   <Link
@@ -405,7 +398,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                   >
                     <Badge
                       variant="outline"
-                      className="cursor-pointer hover:bg-muted"
+                      className="cursor-pointer hover:bg-hover"
                     >
                       <Server className="h-3 w-3 mr-1" />
                       {getSystemName(systemId)}
@@ -419,9 +412,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                 the self-persisting LinksEditor card below instead. */}
             {!canManage && maintenance.links.length > 0 && (
               <div>
-                <h4 className="text-xs font-medium text-muted-foreground mb-2">
-                  Links
-                </h4>
+                <Subheading level={4} tone="label" className="mb-2">Links</Subheading>
                 <div className="flex flex-wrap gap-2">
                   {maintenance.links.map((link) => (
                     <a
@@ -429,7 +420,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                       href={safeLinkHref(link.url)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-primary hover:bg-muted"
+                      className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-primary hover:bg-hover"
                     >
                       <ExternalLink className="h-3 w-3" />
                       <span>{link.label ?? link.url}</span>

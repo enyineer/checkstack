@@ -8,7 +8,15 @@ import {
   type ProblemDetail,
   type ProblemEvidenceMoment,
 } from "@checkstack/problems-common";
-import { CopyableValue, Disclosure, IdText } from "@checkstack/ui";
+import {
+  CopyableValue,
+  Disclosure,
+  IdText,
+  FactList,
+  Panel,
+  Subheading,
+  CodeBlock,
+} from "@checkstack/ui";
 import { humanizeKey } from "../../logic/problem-story.logic";
 import { flattenEvidence } from "../../logic/problem-display.logic";
 
@@ -16,19 +24,16 @@ import { flattenEvidence } from "../../logic/problem-display.logic";
 export const EvidenceTable: React.FC<{ evidence: Record<string, unknown> }> = ({ evidence }) => {
   const rows = flattenEvidence({ evidence });
   return (
-    <dl className="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-      {rows.map((row) => (
-        <React.Fragment key={row.key}>
-          <dt className="text-muted-foreground">
-            {row.key
-              .split(".")
-              .map((part) => humanizeKey({ key: part }))
-              .join(" / ")}
-          </dt>
-          <dd className="[overflow-wrap:anywhere]">{row.value}</dd>
-        </React.Fragment>
-      ))}
-    </dl>
+    <FactList
+      facts={rows.map((row) => ({
+        key: row.key,
+        label: row.key
+          .split(".")
+          .map((part) => humanizeKey({ key: part }))
+          .join(" / "),
+        value: <span className="[overflow-wrap:anywhere]">{row.value}</span>,
+      }))}
+    />
   );
 };
 
@@ -43,8 +48,8 @@ export const EvidencePanel: React.FC<{
     (extension) => extension.metadata.kindId === kindId,
   );
   return (
-    <section className="rounded border border-border bg-surface p-3" data-testid={`evidence-${moment}`}>
-      <h3 className="mb-2 text-xs font-medium text-muted-foreground">{title}</h3>
+    <Panel as="section" className="bg-surface" data-testid={`evidence-${moment}`}>
+      <Subheading tone="label" className="mb-2">{title}</Subheading>
       {evidence === null ? (
         <p className="text-sm text-muted-foreground">Nothing recorded.</p>
       ) : renderers.length > 0 ? (
@@ -58,7 +63,7 @@ export const EvidencePanel: React.FC<{
       ) : (
         <EvidenceTable evidence={evidence} />
       )}
-    </section>
+    </Panel>
   );
 };
 
@@ -77,23 +82,25 @@ export const TechnicalDetails: React.FC<{
   const closed = problem.state === "closed";
   const later = closed ? problem.evidenceAtClose : problem.evidenceLatest;
   return (
-    <section className="rounded-lg border border-border bg-card p-3" data-testid="problem-technical">
+    <Panel as="section" data-testid="problem-technical">
       <Disclosure label="Technical details" summary="ids, evidence, recovery rule">
         <div className="mt-3 space-y-4">
-          <dl className="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-muted-foreground">Problem</dt>
-            <dd>
-              <CopyableValue value={problem.id} label="Problem id" />
-            </dd>
-            <dt className="text-muted-foreground">Kind</dt>
-            <dd className="[overflow-wrap:anywhere]">
-              {problem.kindLabel}{" "}
-              {/* id-display: technical details, the stable kind key quoted in bug reports */}
-              <IdText value={problem.kindId} />
-            </dd>
-            <dt className="text-muted-foreground">Recovery rule</dt>
-            <dd>{recoveryLine}</dd>
-          </dl>
+          <FactList
+            facts={[
+              { label: "Problem", value: <CopyableValue value={problem.id} label="Problem id" /> },
+              {
+                label: "Kind",
+                value: (
+                  <span className="[overflow-wrap:anywhere]">
+                    {problem.kindLabel}{" "}
+                    {/* id-display: technical details, the stable kind key quoted in bug reports */}
+                    <IdText value={problem.kindId} />
+                  </span>
+                ),
+              },
+              { label: "Recovery rule", value: recoveryLine },
+            ]}
+          />
           {withRenderers && (
             <div className="grid gap-3 md:grid-cols-2">
               <EvidencePanel
@@ -111,20 +118,20 @@ export const TechnicalDetails: React.FC<{
             </div>
           )}
           <Disclosure label="Raw evidence (JSON)">
-            <pre
-              className="mt-2 max-h-80 overflow-auto rounded bg-inset p-3 text-xs"
-              data-testid="problem-raw-json"
-              data-id-display
-            >
-              {JSON.stringify(
-                { key: problem.key, atOpen: problem.evidenceAtOpen, latest: later },
-                null,
-                2,
-              )}
-            </pre>
+            <div className="mt-2" data-testid="problem-raw-json" data-id-display>
+              <CodeBlock
+                ariaLabel="Raw evidence"
+                maxHeight="lg"
+                code={JSON.stringify(
+                  { key: problem.key, atOpen: problem.evidenceAtOpen, latest: later },
+                  null,
+                  2,
+                )}
+              />
+            </div>
           </Disclosure>
         </div>
       </Disclosure>
-    </section>
+    </Panel>
   );
 };

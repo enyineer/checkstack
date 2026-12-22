@@ -11,6 +11,7 @@ import {
   Checkbox,
   DurationInput,
   DynamicForm,
+  FormError,
   Label,
   NumberInput,
   ResourcePicker,
@@ -85,7 +86,7 @@ export function ThresholdsEditor({
         <span className="text-sm text-muted-foreground">
           {describeRunCount({ runs, intervalSeconds, mode: thresholds.mode, windowSize })}
         </span>
-        {error && <span className="w-full text-xs text-destructive">{error}</span>}
+        <FormError className="w-full text-xs">{error}</FormError>
       </div>
     );
   };
@@ -264,9 +265,9 @@ export function LocationsEditor({
           ))}
         </ul>
       )}
-      {!includeLocal && satelliteIds.length === 0 && (
-        <p className="text-xs text-destructive">Choose at least one location.</p>
-      )}
+      <FormError className="text-xs">
+        {!includeLocal && satelliteIds.length === 0 ? "Choose at least one location." : undefined}
+      </FormError>
     </div>
   );
 }
