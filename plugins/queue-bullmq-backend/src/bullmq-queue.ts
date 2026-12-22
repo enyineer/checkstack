@@ -459,6 +459,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
 
   private createGroupWorker({ group }: { group: string }): TrackedWorker {
     const tracked = new TrackedWorker({
+      backend: this.redis.workerBackend,
       name: groupQueueName({ group }),
       process: (job, token) => this.deliver({ group, job, token }),
       logger: this.logger,
@@ -616,6 +617,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
       return;
     }
     this.router = new TrackedWorker({
+      backend: this.redis.workerBackend,
       name: this.name,
       process: (job, token) => this.route({ job, token }),
       logger: this.logger,
@@ -829,39 +831,53 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
       (await this.inbox.getJobState(`repeat:${jobId}:${existing.next}`)) !==
         "unknown"
     ) {
-      this.later({
-        ms: RESCHEDULE_RETRY_MS,
-        run: () => {
-          if (this.stopped || this.stopping) return;
-          this.inBackground({
-            what: `updating the schedule '${jobId}'`,
-            work: this.scheduleRecurring({ data, options }).then(() => {}),
-          });
-        },
-      });
+      this.updateScheduleLater({ data, options });
       return jobId;
     }
     // An upsert that keeps the interval keeps the time of the next run, so N
     // pods scheduling at boot neither add runs nor move them. `startDate` pins
     // the FIRST run, and with it the phase of the whole schedule: callers
     // spread many equal intervals by a different `startDelay` each.
-    await this.inbox.upsertJobScheduler(
-      jobId,
-      cronPattern === undefined
-        ? {
-            every: Math.round((intervalSeconds ?? 0) * SECOND),
-            ...(startDelay
-              ? { startDate: Date.now() + Math.round(startDelay * SECOND) }
-              : {}),
-          }
-        : { pattern: cronPattern },
-      {
-        name: INBOX_JOB_NAME,
-        data,
-        opts: { ...INBOX_JOB_OPTIONS, priority: toBullPriority({ priority }) },
-      },
-    );
+    try {
+      await this.inbox.upsertJobScheduler(
+        jobId,
+        cronPattern === undefined
+          ? {
+              every: Math.round((intervalSeconds ?? 0) * SECOND),
+              ...(startDelay
+                ? { startDate: Date.now() + Math.round(startDelay * SECOND) }
+                : {}),
+            }
+          : { pattern: cronPattern },
+        {
+          name: INBOX_JOB_NAME,
+          data,
+          opts: { ...INBOX_JOB_OPTIONS, priority: toBullPriority({ priority }) },
+        },
+      );
+    } catch (error) {
+      // The due run left for the consumers between the check and here, and still
+      // holds the id BullMQ wants for the next one.
+      if (!/job ID already exists/i.test(extractErrorMessage(error))) throw error;
+      this.updateScheduleLater({ data, options });
+    }
     return jobId;
+  }
+
+  private updateScheduleLater(args: {
+    data: T;
+    options: ScheduleRecurringOptions;
+  }): void {
+    this.later({
+      ms: RESCHEDULE_RETRY_MS,
+      run: () => {
+        if (this.stopped || this.stopping) return;
+        this.inBackground({
+          what: `updating the schedule '${args.options.jobId}'`,
+          work: this.scheduleRecurring(args).then(() => {}),
+        });
+      },
+    });
   }
 
   async cancelRecurring({ jobId }: { jobId: string }): Promise<void> {
@@ -1010,7 +1026,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
       connection: this.redis.worker,
       prefix,
       lockDuration: this.timings.lockDurationMs,
-    });
+    }, this.redis.workerBackend);
     claimer.on("error", (error) => this.logBullError({ error }));
     try {
       const token = crypto.randomUUID();

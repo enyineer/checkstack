@@ -114,3 +114,8 @@ export function fromBullPriority({
   const priority = jobName === INBOX_JOB_NAME ? QUEUE_MAX_PRIORITY + 1 - raw : raw;
   return Math.min(QUEUE_MAX_PRIORITY, Math.max(0, priority));
 }
+
+/** Ends the running blocking read of one process, see `MarkerReader`. */
+export function wakeKey({ keyPrefix }: { keyPrefix: string }): string {
+  return `${keyPrefix}:wake:${crypto.randomUUID()}`;
+}

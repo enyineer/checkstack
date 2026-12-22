@@ -1,6 +1,9 @@
 import Redis, { type RedisOptions } from "ioredis";
 import type { Logger } from "@checkstack/common";
+import type { BackendFactory, RedisQueueBackend } from "bullmq";
 import type { BullMQConfig } from "./plugin";
+import { MarkerReader, sharedReaderBackend } from "./marker-reader";
+import { wakeKey } from "./keys";
 
 /**
  * How long a lost connection may take to come back before operations fail. The
@@ -20,6 +23,8 @@ export interface RedisConnections {
   producer: Redis;
   /** For the workers' background commands: retries for as long as it takes. */
   worker: Redis;
+  /** For every BullMQ `Worker`: waits for jobs on the one shared connection. */
+  workerBackend: BackendFactory<RedisQueueBackend>;
   /** Resolves when `producer` is usable; rejects quickly when it is not. */
   ensureReady: () => Promise<void>;
   /** Give the connections back; the last user closes them. */
@@ -33,6 +38,7 @@ interface PoolEntry {
   lastError: Error | undefined;
   producer: Redis;
   worker: Redis;
+  reader: MarkerReader;
 }
 
 function reconnectDelayMs(attempt: number): number {
@@ -41,10 +47,14 @@ function reconnectDelayMs(attempt: number): number {
 
 function connectionOptions({
   config,
+  role,
 }: {
   config: BullMQConfig;
+  role: "commands" | "jobs" | "wait";
 }): RedisOptions {
   return {
+    // Shown by `CLIENT LIST`.
+    connectionName: `checkstack-queue:${role}`,
     host: config.host,
     port: config.port,
     password: config.password,
@@ -77,10 +87,16 @@ async function waitUntilReady({ entry }: { entry: PoolEntry }): Promise<void> {
 }
 
 /**
- * Shares two Redis connections between all queues of one backend instance (a
- * platform has well over a hundred BullMQ queues; each worker still opens its
- * own blocking connection). Both reconnect on their own, so a Redis restart
- * never needs a restart of the platform.
+ * How many Redis connections a pod holds for all of its queues, however many
+ * plugins it runs: commands, the workers' commands, and the blocking read.
+ */
+export const CONNECTIONS_PER_POD = 3;
+
+/**
+ * Shares {@link CONNECTIONS_PER_POD} Redis connections between all queues of one
+ * backend instance (a platform has well over a hundred BullMQ queues). They
+ * reconnect on their own, so a Redis restart never needs a restart of the
+ * platform.
  */
 export class RedisConnectionPool {
   private readonly entries = new Map<string, PoolEntry>();
@@ -109,6 +125,7 @@ export class RedisConnectionPool {
     return {
       producer: open.producer,
       worker: open.worker,
+      workerBackend: sharedReaderBackend({ reader: open.reader }),
       ensureReady: () => waitUntilReady({ entry: open }),
       release: async () => {
         if (released) return;
@@ -116,6 +133,7 @@ export class RedisConnectionPool {
         open.users--;
         if (open.users > 0) return;
         if (this.entries.get(key) === open) this.entries.delete(key);
+        open.reader.close();
         for (const redis of [open.producer, open.worker]) {
           await (redis.status === "ready"
             ? redis.quit().catch(() => redis.disconnect())
@@ -132,17 +150,31 @@ export class RedisConnectionPool {
     config: BullMQConfig;
     logger: Logger;
   }): PoolEntry {
-    const options = connectionOptions({ config });
-    const producer = new Redis({ ...options, maxRetriesPerRequest: 1 });
-    // BullMQ requires `null` for workers, and duplicates this connection for
-    // their blocking reads.
-    const worker = new Redis({ ...options, maxRetriesPerRequest: null });
+    const producer = new Redis({
+      ...connectionOptions({ config, role: "commands" }),
+      maxRetriesPerRequest: 1,
+    });
+    const worker = new Redis({
+      ...connectionOptions({ config, role: "jobs" }),
+      maxRetriesPerRequest: null,
+    });
+    // A lost connection fails the read, which the reader repeats itself.
+    const blocking = new Redis({
+      ...connectionOptions({ config, role: "wait" }),
+      maxRetriesPerRequest: 0,
+      autoResendUnfulfilledCommands: false,
+    });
     const entry: PoolEntry = {
       users: 0,
       downSince: Date.now(),
       lastError: undefined,
       producer,
       worker,
+      reader: new MarkerReader({
+        blocking,
+        commands: producer,
+        wakeKey: wakeKey({ keyPrefix: config.keyPrefix }),
+      }),
     };
     let loggedAt = 0;
     const onError = (error: Error) => {
@@ -153,9 +185,9 @@ export class RedisConnectionPool {
         `Queue: no connection to Redis at ${config.host}:${config.port}: ${error.message}. Retrying.`,
       );
     };
-    for (const redis of [producer, worker]) {
+    for (const redis of [producer, worker, blocking]) {
       redis.on("error", onError);
-      // Every queue, worker and pending wait adds listeners to these two.
+      // Every queue, worker and pending wait adds listeners to these.
       redis.setMaxListeners(10_000);
     }
     producer.on("error", (error: Error) => {

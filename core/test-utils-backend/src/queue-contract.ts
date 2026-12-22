@@ -863,7 +863,10 @@ export function describeQueueContract<Config>({
         });
         // "retried" and "waiting" of the shared group, and "delayed".
         expect(moved).toBe(3);
-        expect((await statOf({ queue: to, field: "delayed" }))).toBe(2);
+        // The retry may have come due on the way.
+        const arrived = await to.getStats();
+        expect(arrived.pending + arrived.delayed).toBe(3);
+        expect(arrived.delayed).toBeGreaterThanOrEqual(1);
 
         // The group has no consumer there yet; its jobs wait for it, and the
         // caller's id still deduplicates.

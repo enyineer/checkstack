@@ -1,4 +1,10 @@
-import { Worker, type Processor, type WorkerOptions } from "bullmq";
+import {
+  Worker,
+  type BackendFactory,
+  type Processor,
+  type RedisQueueBackend,
+  type WorkerOptions,
+} from "bullmq";
 import type { Logger } from "@checkstack/common";
 import { SECOND } from "./timings";
 
@@ -23,11 +29,14 @@ export class TrackedWorker {
     name,
     process,
     options,
+    backend,
     logger,
   }: {
     name: string;
     process: Processor<unknown, void>;
     options: WorkerOptions;
+    /** `RedisConnections.workerBackend`. */
+    backend: BackendFactory<RedisQueueBackend>;
     logger: Logger;
   }) {
     this.logger = logger;
@@ -42,6 +51,7 @@ export class TrackedWorker {
         }
       },
       options,
+      backend,
     );
     // Connection problems are reported once per connection, by the pool.
     this.worker.on("error", (error) =>
