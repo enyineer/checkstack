@@ -6,7 +6,13 @@ import {
   type ArtifactDataEntry,
 } from "../pages/artifacts.logic";
 import { useEntityLinks } from "../pages/use-entity-links";
-import { ResultValue } from "@checkstack/ui";
+import {
+  ResultValue,
+  Disclosure,
+  EmptyHint,
+  FactList,
+  Panel,
+} from "@checkstack/ui";
 
 /** One field's value, with entity ids shown by name and linked when known. */
 const EntryValue: React.FC<{ entry: ArtifactDataEntry }> = ({ entry }) => {
@@ -56,27 +62,24 @@ export const ArtifactDataView: React.FC<{
     [data, schema],
   );
   return (
-    <div className="space-y-2 rounded-md border border-border bg-surface-inset p-3">
+    <Panel tone="inset" className="space-y-2">
       {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">This artifact has no data.</p>
+        <EmptyHint>This artifact has no data.</EmptyHint>
       ) : (
-        <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(8rem,auto)_1fr]">
-          {entries.map((entry) => (
-            <React.Fragment key={entry.path}>
-              <dt className="text-muted-foreground">{entry.label}</dt>
-              <dd className="min-w-0 break-words font-mono text-xs leading-5 text-foreground">
-                <EntryValue entry={entry} />
-              </dd>
-            </React.Fragment>
-          ))}
-        </dl>
+        <FactList
+          size="sm"
+          mono
+          labelWidth="8rem"
+          facts={entries.map((entry) => ({
+            key: entry.path,
+            label: entry.label,
+            value: <EntryValue entry={entry} />,
+          }))}
+        />
       )}
-      <details>
-        <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-          Raw JSON
-        </summary>
+      <Disclosure label="Raw JSON">
         <ResultValue value={data} label="Raw JSON" hideLabel defaultRaw className="mt-2" />
-      </details>
-    </div>
+      </Disclosure>
+    </Panel>
   );
 };

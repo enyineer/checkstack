@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Input } from "@checkstack/ui";
+import { Button, Input, Panel } from "@checkstack/ui";
 import type { QuestionCard } from "../lib/stream-parser";
 
 /**
@@ -30,7 +30,7 @@ export function QuestionCardView({
   };
 
   return (
-    <div className="space-y-2.5 rounded-lg border border-border/60 bg-surface p-3">
+    <Panel className="space-y-2.5">
       <p className="text-sm font-medium">{card.question}</p>
       <div className="flex flex-wrap gap-2">
         {card.options.map((option) => (
@@ -70,6 +70,6 @@ export function QuestionCardView({
           </Button>
         </form>
       ) : null}
-    </div>
+    </Panel>
   );
 }

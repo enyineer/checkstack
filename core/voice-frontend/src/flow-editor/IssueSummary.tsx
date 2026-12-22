@@ -1,5 +1,6 @@
 import React from "react";
 import type { FlowIssue } from "@checkstack/voice-common";
+import { Button, Panel } from "@checkstack/ui";
 
 /**
  * Every problem of the flow in one list. A problem that belongs to a node is a
@@ -13,7 +14,12 @@ export function IssueSummary({
   onFocusNode: (args: { nodeId: string }) => void;
 }): React.ReactElement {
   return (
-    <ul className="space-y-1 rounded-md border border-border bg-card px-3 py-2" aria-label="Problems in this flow">
+    <Panel
+      as="ul"
+      padding="none"
+      className="space-y-1 px-3 py-2"
+      aria-label="Problems in this flow"
+    >
       {issues.map((issue, index) => (
         <li
           key={`${issue.code}-${issue.nodeId ?? ""}-${issue.port ?? ""}-${index}`}
@@ -23,19 +29,21 @@ export function IssueSummary({
           {issue.nodeId === undefined ? (
             issue.message
           ) : (
-            <button
+            <Button
               type="button"
-              className="text-left underline-offset-2 hover:underline focus-visible:underline"
+              variant="link"
+              size="inline"
+              className="text-left text-destructive"
               onClick={() => onFocusNode({ nodeId: issue.nodeId! })}
             >
               {issue.message}
-            </button>
+            </Button>
           )}
         </li>
       ))}
       {issues.length === 0 && (
         <li className="text-sm text-muted-foreground">No problems found.</li>
       )}
-    </ul>
+    </Panel>
   );
 }

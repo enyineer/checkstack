@@ -7,6 +7,8 @@ import {
   PopoverContent,
   comboboxAnchorProps,
   isAnchorInteraction,
+  Button,
+  IconButton,
 } from "@checkstack/ui";
 
 export interface AutomationGroupComboboxProps {
@@ -86,18 +88,17 @@ export const AutomationGroupCombobox: React.FC<AutomationGroupComboboxProps> = (
             {...comboboxAnchorProps}
           />
           {value.length > 0 && !disabled && (
-            <button
-              type="button"
-              aria-label="Clear group"
+            <IconButton
+              label="Clear group"
+              icon={<X />}
+              size="xs"
               onClick={() => {
                 onValueChange("");
                 setOpen(false);
                 inputRef.current?.focus();
               }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+              className="absolute right-1.5 top-1/2 -translate-y-1/2"
+            />
           )}
         </div>
       </PopoverAnchor>
@@ -115,16 +116,17 @@ export const AutomationGroupCombobox: React.FC<AutomationGroupComboboxProps> = (
       >
         <div className="max-h-60 overflow-y-auto py-1">
           {filtered.map((group) => (
-            <button
+            <Button
               key={group}
               type="button"
+              variant="ghost"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => handlePick(group)}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+              className="h-auto w-full justify-start gap-2 rounded-none px-3 py-1.5 text-left font-normal"
             >
               <Tag className="h-3 w-3 shrink-0 text-muted-foreground" />
               <span className="flex-1 truncate">{group}</span>
-            </button>
+            </Button>
           ))}
         </div>
       </PopoverContent>

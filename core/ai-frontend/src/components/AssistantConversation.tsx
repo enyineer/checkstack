@@ -28,6 +28,11 @@ import {
   usePerformance,
   useInitOnceForKey,
   Spinner,
+  CopyButton,
+  IconButton,
+  OptionCard,
+  OptionCardGroup,
+  Panel,
   cn,
 } from "@checkstack/ui";
 import { Link, useNavigate } from "react-router";
@@ -54,7 +59,6 @@ import {
   AlertCircle,
   RefreshCw,
   X,
-  Copy,
   Check,
   Wrench,
 } from "lucide-react";
@@ -118,12 +122,11 @@ function ToolStatusLine({
 }) {
   const isError = part.status === "error";
   return (
-    <div
+    <Badge
+      variant={isError ? "destructive" : "outline"}
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded border px-2 py-0.5 text-xs",
-        isError
-          ? "border-status-down/30 bg-surface text-status-down-text"
-          : "border-border bg-surface-inset text-muted-foreground",
+        "max-w-full gap-1.5 px-2 py-0.5 font-normal",
+        !isError && "text-muted-foreground",
       )}
     >
       {part.status === "running" ? (
@@ -135,7 +138,7 @@ function ToolStatusLine({
       ) : isError ? (
         <AlertCircle className="h-3 w-3 shrink-0" />
       ) : (
-        <Check className="h-3 w-3 shrink-0 text-status-ok" />
+        <Check className="h-3 w-3 shrink-0 text-status-up-text" />
       )}
       {/* Raw tool id kept in the tooltip for operators who want it. */}
       <span className="font-medium" title={part.toolName}>
@@ -147,7 +150,7 @@ function ToolStatusLine({
           - {part.errorText}
         </span>
       ) : null}
-    </div>
+    </Badge>
   );
 }
 
@@ -189,14 +192,13 @@ function MessageRow({
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div
-          className={cn(
-            maxWidth,
-            "whitespace-pre-wrap rounded-md border border-border bg-surface-inset px-3 py-2 text-sm text-foreground",
-          )}
+        <Panel
+          tone="inset"
+          padding="none"
+          className={cn(maxWidth, "whitespace-pre-wrap px-3 py-2 text-sm")}
         >
           {message.text}
-        </div>
+        </Panel>
       </div>
     );
   }
@@ -225,12 +227,10 @@ function MessageRow({
         <Sparkles className="h-3.5 w-3.5" />
       </div>
       {/* clickable-ok: delegated handler for in-app links inside the rendered markdown; the links are the controls */}
-      <div
+      <Panel
+        padding="none"
         onClick={followInAppLink}
-        className={cn(
-          maxWidth,
-          "min-w-0 space-y-2 rounded-md border border-border bg-surface px-3 py-2 text-sm",
-        )}
+        className={cn(maxWidth, "min-w-0 space-y-2 px-3 py-2 text-sm")}
       >
         {message.parts.map((part, index) => {
           if (part.kind === "text") {
@@ -290,7 +290,7 @@ function MessageRow({
             <span>{thinkingLabel}</span>
           </div>
         ) : null}
-      </div>
+      </Panel>
     </div>
   );
 }
@@ -352,7 +352,6 @@ export function AssistantConversation({
     setInput(prefill.text);
   }, [prefill]);
   // Transient "Copied" feedback for the error banner's copy button.
-  const [copiedError, setCopiedError] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Report the open conversation to the host (URL / panel memory) when it
@@ -656,19 +655,6 @@ export function AssistantConversation({
     if (update) void updateConversation.mutateAsync(update);
   };
 
-  // Copy the FULL error text (the provider's HTTP body) to the clipboard, even
-  // though the banner only shows a one-line digest.
-  const copyError = async () => {
-    if (!error) return;
-    try {
-      await navigator.clipboard.writeText(error);
-      setCopiedError(true);
-      setTimeout(() => setCopiedError(false), 1500);
-    } catch {
-      // Clipboard API unavailable (non-secure context); silently no-op.
-    }
-  };
-
   // The connection's defaultModel (first) followed by its allowlist.
   const modelOptions = useMemo(
     () =>
@@ -847,14 +833,12 @@ export function AssistantConversation({
               >
                 Resume
               </Button>
-              <button
-                type="button"
-                aria-label="Dismiss"
+              <IconButton
+                label="Dismiss"
+                icon={<X />}
+                size="sm"
                 onClick={clearError}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              />
             </div>
           </Alert>
         </div>
@@ -878,27 +862,20 @@ export function AssistantConversation({
               </AlertDescription>
             </AlertContent>
             <div className="ml-auto flex shrink-0 items-center gap-1">
-              <Button
-                size="sm"
+              {/* Copies the FULL error text (the provider's HTTP body); the banner only shows a one-line digest. */}
+              <CopyButton
+                value={error}
+                label="error"
+                text="Copy"
                 variant="ghost"
                 className="h-7 gap-1 px-2 text-destructive hover:text-destructive"
-                onClick={() => void copyError()}
-              >
-                {copiedError ? (
-                  <Check className="h-3.5 w-3.5" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                {copiedError ? "Copied" : "Copy"}
-              </Button>
-              <button
-                type="button"
-                aria-label="Dismiss error"
+              />
+              <IconButton
+                label="Dismiss error"
+                icon={<X />}
+                size="sm"
                 onClick={clearError}
-                className="text-destructive/70 hover:text-destructive"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              />
             </div>
           </Alert>
         </div>
@@ -1083,25 +1060,24 @@ export function AssistantConversation({
                         aria-hidden
                       />
                     ) : null}
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       onClick={() => openConversation(c.id)}
                       aria-current={active ? "true" : undefined}
-                      className="flex-1 truncate text-left text-sm"
+                      className="h-auto min-w-0 flex-1 justify-start truncate px-0 py-0 text-left text-sm font-[inherit] hover:bg-transparent"
                     >
-                      {c.title ?? "Untitled chat"}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Delete chat"
-                      title="Delete"
+                      <span className="truncate">{c.title ?? "Untitled chat"}</span>
+                    </Button>
+                    <IconButton
+                      label="Delete chat"
+                      icon={<Trash />}
+                      size="sm"
                       onClick={() =>
                         void requestDelete({ id: c.id, title: c.title })
                       }
-                      className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:bg-surface-inset hover:text-destructive focus:opacity-100 group-hover:opacity-100"
-                    >
-                      <Trash className="h-3.5 w-3.5" />
-                    </button>
+                      className="opacity-0 hover:text-destructive focus:opacity-100 group-hover:opacity-100"
+                    />
                   </div>
                 );
               })}
@@ -1134,33 +1110,26 @@ export function AssistantConversation({
                 Turn off the active skill
               </Button>
             )}
-            {chatSkills.map((skill) => {
-              const isActive = skill.id === skillId;
-              return (
-                <button
+            <OptionCardGroup
+              ariaLabel="Chat skills"
+              value={skillId}
+              onValueChange={(next) => applySkill(next)}
+            >
+              {chatSkills.map((skill) => (
+                <OptionCard
                   key={skill.id}
-                  type="button"
-                  onClick={() => applySkill(skill.id)}
-                  className={cn(
-                    "flex w-full flex-col gap-1 rounded-md border border-border bg-surface p-3 text-left hover:border-link",
-                    isActive && "border-link bg-surface-inset",
-                  )}
-                >
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 shrink-0 text-link" />
-                    <span className="font-medium">{skill.name}</span>
-                    {isActive && (
-                      <Badge variant="secondary" className="ml-auto">
-                        Active
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    {skill.description}
-                  </p>
-                </button>
-              );
-            })}
+                  value={skill.id}
+                  icon={<Sparkles className="text-link" />}
+                  title={skill.name}
+                  description={skill.description}
+                  badge={
+                    skill.id === skillId ? (
+                      <Badge variant="secondary">Active</Badge>
+                    ) : undefined
+                  }
+                />
+              ))}
+            </OptionCardGroup>
           </div>
         </DialogContent>
       </Dialog>

@@ -12,11 +12,15 @@ import { incidentRoutes } from "@checkstack/incident-common";
 import { problemsRoutes } from "@checkstack/problems-common";
 import { oncallRoutes, type Page } from "@checkstack/oncall-common";
 import {
+  Card,
   EmptyState,
+  FactList,
   LoadingSpinner,
   PageLayout,
   QueryBoundary,
+  SectionCard,
   formatRelativeTime,
+  useDateFormatters,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { PageActions } from "../components/PageActions";
@@ -30,85 +34,82 @@ import {
   positionLabel,
 } from "../pages.logic";
 
-const stamp = (at: Date): string =>
-  new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(at);
-
-const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({
-  label,
-  children,
-}) => (
-  <div>
-    <dt className="text-xs text-muted-foreground">{label}</dt>
-    <dd className="text-sm">{children}</dd>
-  </div>
-);
-
 const Facts: React.FC<{ page: Page }> = ({ page }) => {
   const now = useNow();
+  const { dateTime: stamp } = useDateFormatters();
   const countdown = escalationCountdown({ page, now });
   const ack = acknowledgementLine({ page });
   return (
-    <dl className="grid gap-4 rounded-md border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Fact label="System">
-        <Link
-          to={resolveRoute(catalogRoutes.routes.systemDetail, {
-            systemId: page.systemId,
-          })}
-          className="text-link hover:underline"
-        >
-          {page.systemName ?? "Unknown system"}
-        </Link>
-      </Fact>
-      {page.problemId && (
-        <Fact label="Problem">
-          <Link
-            to={resolveRoute(problemsRoutes.routes.detail, {
-              problemId: page.problemId,
-            })}
-            className="text-link hover:underline"
-          >
-            Open the problem
-          </Link>
-        </Fact>
-      )}
-      {page.incidentId && (
-        <Fact label="Incident">
-          <Link
-            to={resolveRoute(incidentRoutes.routes.detail, {
-              incidentId: page.incidentId,
-            })}
-            className="text-link hover:underline"
-          >
-            Open the incident
-          </Link>
-        </Fact>
-      )}
-      <Fact label="Escalation policy">
-        {page.policyName ?? "Schedule only"}
-      </Fact>
-      <Fact label="Where it is">
-        {positionLabel({ page })}
-        {countdown ? `. ${countdown}` : ""}
-      </Fact>
-      <Fact label="Opened">
-        {stamp(page.openedAt)} ({formatRelativeTime(page.openedAt)})
-        {page.openedBy
-          ? ` by ${page.openedBy.name ?? "an unknown person"}`
-          : ""}
-      </Fact>
-      {ack && page.acknowledgedAt && (
-        <Fact label="Acknowledged">
-          {ack}, {stamp(page.acknowledgedAt)}
-        </Fact>
-      )}
-      {page.resolvedAt && (
-        <Fact label="Resolved">{stamp(page.resolvedAt)}</Fact>
-      )}
-      {page.expiredAt && <Fact label="Expired">{stamp(page.expiredAt)}</Fact>}
-    </dl>
+    <Card className="p-4">
+      <FactList
+        layout="stacked"
+        columns={3}
+        facts={[
+          {
+            label: "System",
+            value: (
+              <Link
+                to={resolveRoute(catalogRoutes.routes.systemDetail, {
+                  systemId: page.systemId,
+                })}
+                className="text-link hover:underline"
+              >
+                {page.systemName ?? "Unknown system"}
+              </Link>
+            ),
+          },
+          !!page.problemId && {
+            label: "Problem",
+            value: (
+              <Link
+                to={resolveRoute(problemsRoutes.routes.detail, {
+                  problemId: page.problemId,
+                })}
+                className="text-link hover:underline"
+              >
+                Open the problem
+              </Link>
+            ),
+          },
+          !!page.incidentId && {
+            label: "Incident",
+            value: (
+              <Link
+                to={resolveRoute(incidentRoutes.routes.detail, {
+                  incidentId: page.incidentId,
+                })}
+                className="text-link hover:underline"
+              >
+                Open the incident
+              </Link>
+            ),
+          },
+          {
+            label: "Escalation policy",
+            value: page.policyName ?? "Schedule only",
+          },
+          {
+            label: "Where it is",
+            value: `${positionLabel({ page })}${countdown ? `. ${countdown}` : ""}`,
+          },
+          {
+            label: "Opened",
+            value: `${stamp(page.openedAt)} (${formatRelativeTime(page.openedAt)})${
+              page.openedBy
+                ? ` by ${page.openedBy.name ?? "an unknown person"}`
+                : ""
+            }`,
+          },
+          !!ack &&
+            !!page.acknowledgedAt && {
+              label: "Acknowledged",
+              value: `${ack}, ${stamp(page.acknowledgedAt)}`,
+            },
+          !!page.resolvedAt && { label: "Resolved", value: stamp(page.resolvedAt) },
+          !!page.expiredAt && { label: "Expired", value: stamp(page.expiredAt) },
+        ]}
+      />
+    </Card>
   );
 };
 
@@ -149,17 +150,8 @@ const PageDetailPageContent: React.FC = () => {
             <div className="space-y-6">
               <Facts page={data.page} />
               {data.syncLinks.length > 0 && (
-                <section
-                  aria-labelledby="page-sync-heading"
-                  className="space-y-3"
-                >
-                  <h2
-                    id="page-sync-heading"
-                    className="text-base font-semibold"
-                  >
-                    Mirrored to
-                  </h2>
-                  <ul className="divide-y divide-border rounded-md border border-border bg-card">
+                <SectionCard title="Mirrored to">
+                  <ul className="divide-y divide-border">
                     {data.syncLinks.map((link) => (
                       <li
                         key={link.targetId}
@@ -190,22 +182,13 @@ const PageDetailPageContent: React.FC = () => {
                       </li>
                     ))}
                   </ul>
-                </section>
+                </SectionCard>
               )}
-              <section
-                aria-labelledby="page-timeline-heading"
-                className="space-y-3"
-              >
-                <h2
-                  id="page-timeline-heading"
-                  className="text-base font-semibold"
-                >
-                  Timeline
-                </h2>
-                <div className="rounded-md border border-border bg-card p-4">
+              <SectionCard title="Timeline">
+                <div className="p-4">
                   <PageTimeline events={data.events} />
                 </div>
-              </section>
+              </SectionCard>
             </div>
           ) : (
             <EmptyState

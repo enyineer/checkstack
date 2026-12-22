@@ -42,8 +42,11 @@ import {
   QueryBoundary,
   DefinitionName,
   IdText,
+  DateTimeText,
+  Disclosure,
+  FormError,
+  Panel,
 } from "@checkstack/ui";
-import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
 import { runElapsed } from "./run-duration";
 import { RunExplanationCard } from "../components/RunExplanationCard";
@@ -70,10 +73,10 @@ const STEP_STATUS_ICON: Record<StepStatus, React.ComponentType<{ className?: str
 const STEP_STATUS_COLOR: Record<StepStatus, string> = {
   pending: "text-muted-foreground",
   running: "text-primary",
-  success: "text-status-ok",
+  success: "text-status-up-text",
   failed: "text-status-down-text",
   skipped: "text-muted-foreground",
-  waiting: "text-status-warn",
+  waiting: "text-status-degraded-text",
 };
 
 // Left status-accent for each step, mirroring STEP_STATUS_COLOR's tone intent
@@ -291,29 +294,32 @@ const RunDetailContent: React.FC = () => {
                   </p>
                 ) : (
                   data.artifacts.map((artifact) => (
-                    <details
-                      key={artifact.id}
-                      className="rounded border border-border bg-surface-inset"
-                    >
-                      <summary className="flex cursor-pointer items-center justify-between px-2 py-1 text-xs">
-                        <Badge variant="outline">
-                          <DefinitionName
-                            namespace="artifactType"
-                            id={artifact.artifactType}
-                          />
-                        </Badge>
-                        {artifact.actionId && (
-                          // id-display: the author-chosen step id (user-authored), not a plugin definition id
-                          <IdText value={artifact.actionId} className="text-muted-foreground" />
-                        )}
-                      </summary>
-                      <ResultValue
-                        value={artifact.data}
-                        label={artifact.artifactType}
-                        hideLabel
-                        className="m-2"
-                      />
-                    </details>
+                    <Panel key={artifact.id} tone="inset" padding="none">
+                      <Disclosure
+                        variant="row"
+                        label={
+                          <Badge variant="outline">
+                            <DefinitionName
+                              namespace="artifactType"
+                              id={artifact.artifactType}
+                            />
+                          </Badge>
+                        }
+                        trailing={
+                          artifact.actionId ? (
+                            // id-display: the author-chosen step id (user-authored), not a plugin definition id
+                            <IdText value={artifact.actionId} className="text-muted-foreground" />
+                          ) : undefined
+                        }
+                      >
+                        <ResultValue
+                          value={artifact.data}
+                          label={artifact.artifactType}
+                          hideLabel
+                          className="m-2"
+                        />
+                      </Disclosure>
+                    </Panel>
                   ))
                 )}
               </CardContent>
@@ -332,7 +338,7 @@ const RunHeader: React.FC<{
   const duration = runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt });
 
   return (
-    <div className="relative overflow-hidden rounded-md border border-border bg-surface p-4">
+    <Card className="relative overflow-hidden p-4">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-3xl font-bold leading-none tabular-nums text-foreground">
@@ -345,16 +351,16 @@ const RunHeader: React.FC<{
       <div className="mt-4 flex flex-col gap-0.5 text-xs text-muted-foreground">
         <span>
           Started{" "}
-          {formatDistanceToNow(new Date(run.startedAt), { addSuffix: true })}
+          <DateTimeText value={run.startedAt} />
         </span>
         {run.finishedAt && (
           <span>
             Finished{" "}
-            {formatDistanceToNow(new Date(run.finishedAt), { addSuffix: true })}
+            <DateTimeText value={run.finishedAt} />
           </span>
         )}
       </div>
-    </div>
+    </Card>
   );
 };
 
@@ -402,19 +408,19 @@ const StepRow: React.FC<{
             )}
           </div>
           {step.errorMessage && (
-            <p className="mt-1 whitespace-pre-wrap font-mono text-xs text-destructive">
+            <FormError className="mt-1 whitespace-pre-wrap font-mono text-xs">
               {step.errorMessage}
-            </p>
+            </FormError>
           )}
         </div>
       </div>
       {step.resultPayload && Object.keys(step.resultPayload).length > 0 && (
-        <details className="border-t border-border/70">
-          <summary className="cursor-pointer px-2 py-1 pl-4 text-[10px] text-muted-foreground">
-            Result payload
-          </summary>
+        <Disclosure
+          label="Result payload"
+          className="border-t border-border/70 px-2 py-1 pl-4 text-muted-foreground"
+        >
           <ResultValue value={step.resultPayload} label="Result payload" hideLabel className="m-2" />
-        </details>
+        </Disclosure>
       )}
     </div>
   );

@@ -14,6 +14,7 @@ import {
   EmptyState,
   Button,
   QueryErrorState,
+  FormError,
 } from "@checkstack/ui";
 
 /**
@@ -110,9 +111,7 @@ export const RunAsServiceAccountPicker: React.FC<
           </SelectContent>
         </Select>
         {showError && !hasNoApplications && !unavailable && (
-          <p className="text-xs text-destructive">
-            A service account is required.
-          </p>
+          <FormError className="text-xs">A service account is required.</FormError>
         )}
       </div>
 

@@ -646,7 +646,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
     await openLibrary(page);
     const card = page.getByTestId(`entry-${FIXTURE_AIRGAP_ID}`);
     await card
-      .locator("summary", { hasText: "Install without internet access" })
+      .getByRole("button", { name: /Install without internet access/ })
       .click();
     await expect(card.getByTestId("upload-needs-storage")).toBeVisible();
     await expect(card.getByRole("link", { name: /Storage/ })).toBeVisible();
@@ -681,7 +681,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
     const card = page.getByTestId(`entry-${FIXTURE_AIRGAP_ID}`);
     await expect(card).toBeVisible({ timeout: NAV });
     await card
-      .locator("summary", { hasText: "Install without internet access" })
+      .getByRole("button", { name: /Install without internet access/ })
       .click();
     await expect(card.getByTestId("upload-needs-storage")).toHaveCount(0);
     const file = card.locator('input[type="file"]').first();
@@ -751,7 +751,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
       .getByRole("radio", { name: /Whisper base, English only/ })
       .check({ force: true });
     await card
-      .locator("summary", { hasText: "Install without internet access" })
+      .getByRole("button", { name: /Install without internet access/ })
       .click();
     // Large-file storage is configured by the previous test: the three model files can be uploaded.
     await expect(card.locator('[data-testid^="file-"]')).toHaveCount(3);

@@ -21,6 +21,8 @@ import {
   VariablePicker,
   type TemplateCompletionProvider,
   type VariableNode,
+  IconButton,
+  SegmentedControl,
 } from "@checkstack/ui";
 import type {
   ConditionInput,
@@ -379,13 +381,6 @@ const TimeBody: React.FC<{
     onChange({ time: { ...t, ...next } });
   const weekdays = t.weekday ?? [];
 
-  const toggleDay = (day: number) => {
-    const next = weekdays.includes(day)
-      ? weekdays.filter((d) => d !== day)
-      : [...weekdays, day].toSorted((a, b) => a - b);
-    patch({ weekday: next.length > 0 ? next : undefined });
-  };
-
   return (
     <div className="space-y-3 border-l border-border pl-3">
       <div className="flex flex-wrap items-end gap-3">
@@ -408,24 +403,21 @@ const TimeBody: React.FC<{
       </div>
       <div className="space-y-1">
         <Label className="text-xs">Weekdays (any when none selected)</Label>
-        <div className="flex flex-wrap gap-1">
-          {WEEKDAYS.map((d) => {
-            const active = weekdays.includes(d.value);
-            return (
-              <Button
-                key={d.value}
-                type="button"
-                variant={active ? "primary" : "secondary"}
-                size="sm"
-                className="h-7 w-11 text-xs"
-                onClick={() => toggleDay(d.value)}
-                aria-pressed={active}
-              >
-                {d.label}
-              </Button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          multiple
+          wrap
+          size="sm"
+          ariaLabel="Weekdays"
+          options={WEEKDAYS.map((d) => ({
+            value: String(d.value),
+            label: d.label,
+          }))}
+          value={weekdays.map(String)}
+          onValueChange={(next) => {
+            const days = next.map(Number).toSorted((a, b) => a - b);
+            patch({ weekday: days.length > 0 ? days : undefined });
+          }}
+        />
       </div>
       <div className="space-y-1">
         <Label className="text-xs">Timezone (IANA, defaults to UTC)</Label>
@@ -530,16 +522,13 @@ const CombinatorList: React.FC<{
             depth={depth}
           />
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 text-destructive hover:bg-destructive/10"
+        <IconButton
+          label="Remove condition"
+          icon={<Trash />}
+          size="sm"
+          className="text-destructive hover:text-destructive"
           onClick={() => onChange(items.filter((_, i) => i !== index))}
-          aria-label="Remove condition"
-        >
-          <Trash className="h-3 w-3" />
-        </Button>
+        />
       </div>
     ))}
     <Button

@@ -1,12 +1,13 @@
 import React from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   Button,
-  Input,
+  SearchInput,
   Popover,
   PopoverContent,
   PopoverTrigger,
   IdText,
+  cn,
 } from "@checkstack/ui";
 
 export interface PickerItem {
@@ -88,16 +89,14 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
       </PopoverTrigger>
       <PopoverContent className="w-96 p-0" align="start">
         <div className="border-b border-border p-2">
-          <div className="relative">
-            <Search className="absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-            <Input controlSize="sm"
-              autoFocus
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter…"
-              className="pl-7 text-xs"
-            />
-          </div>
+          <SearchInput
+            controlSize="sm"
+            autoFocus
+            value={query}
+            onValueChange={setQuery}
+            ariaLabel="Filter"
+            placeholder="Filter…"
+          />
         </div>
         <div className="max-h-80 overflow-y-auto py-1">
           {filtered.length === 0 ? (
@@ -113,17 +112,20 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
                   </p>
                 )}
                 {list.map((item) => (
-                  <button
+                  <Button
                     key={item.id}
                     type="button"
+                    variant="ghost"
+                    aria-current={item.id === value ? "true" : undefined}
                     onClick={() => {
                       onSelect(item.id);
                       setOpen(false);
                       setQuery("");
                     }}
-                    className={`flex w-full flex-col gap-0.5 px-3 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground ${
-                      item.id === value ? "bg-accent/50" : ""
-                    }`}
+                    className={cn(
+                      "h-auto w-full flex-col items-start justify-start gap-0.5 whitespace-normal rounded-none px-3 py-1.5 text-left text-xs font-normal",
+                      item.id === value && "bg-selection",
+                    )}
                   >
                     <span className="flex items-center gap-2">
                       <span className="font-medium">{item.label}</span>
@@ -134,7 +136,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
                         {item.description}
                       </span>
                     )}
-                  </button>
+                  </Button>
                 ))}
               </div>
             ))

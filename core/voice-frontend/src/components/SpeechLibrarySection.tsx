@@ -41,11 +41,18 @@ import {
   AlertTitle,
   Badge,
   Button,
+  Card,
   Checkbox,
+  Disclosure,
+  FactList,
   Input,
   Label,
   LoadingSpinner,
+  Panel,
   QueryErrorState,
+  RadioGroup,
+  RadioGroupItem,
+  Subheading,
   Select,
   SelectContent,
   SelectItem,
@@ -208,45 +215,35 @@ function Facts({
         ? "None on your servers"
         : `GPU ${requirements.gpu} on the speech server`;
   return (
-    <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[8rem_1fr]">
-      <dt className="text-muted-foreground">Requirements</dt>
-      <dd className="break-words">{requirementText}</dd>
-      <dt className="text-muted-foreground">Languages</dt>
-      <dd className="break-words">
-        {languagesSummary({ languages: meta.languages })}
-      </dd>
-      {entry.voices.length > 0 && (
-        <>
-          <dt className="text-muted-foreground">Voices</dt>
-          <dd className="break-words">
-            {entry.voices.map((voice) => voice.label).join(", ")}
-          </dd>
-        </>
-      )}
-      <dt className="text-muted-foreground">Cost</dt>
-      <dd className="break-words">{meta.cost}</dd>
-      <dt className="text-muted-foreground">Privacy</dt>
-      <dd className="break-words">{meta.privacy}</dd>
-      <dt className="text-muted-foreground">Strengths</dt>
-      <dd>
-        <BulletList items={meta.pros} />
-      </dd>
-      <dt className="text-muted-foreground">Limitations</dt>
-      <dd>
-        <BulletList items={meta.cons} />
-      </dd>
-      {entry.downloadBytes > 0 && (
-        <>
-          <dt className="text-muted-foreground">Download</dt>
-          <dd>{sizeText({ bytes: entry.downloadBytes })} per server</dd>
-        </>
-      )}
-      <dt className="text-muted-foreground">More</dt>
-      <dd>
-        <details data-testid={`details-${meta.id}`}>
-          <summary className="cursor-pointer font-medium">
-            Speed and licenses
-          </summary>
+    <FactList
+      size="sm"
+      labelWidth="8rem"
+      facts={[
+        { label: "Requirements", value: requirementText },
+        {
+          label: "Languages",
+          value: languagesSummary({ languages: meta.languages }),
+        },
+        entry.voices.length > 0 && {
+          label: "Voices",
+          value: entry.voices.map((voice) => voice.label).join(", "),
+        },
+        { label: "Cost", value: meta.cost },
+        { label: "Privacy", value: meta.privacy },
+        { label: "Strengths", value: <BulletList items={meta.pros} /> },
+        { label: "Limitations", value: <BulletList items={meta.cons} /> },
+        entry.downloadBytes > 0 && {
+          label: "Download",
+          value: `${sizeText({ bytes: entry.downloadBytes })} per server`,
+        },
+        {
+          label: "More",
+          value: (
+            <Disclosure
+              data-testid={`details-${meta.id}`}
+              label="Speed and licenses"
+              keepMounted
+            >
           <div className="mt-2 space-y-2">
             <p>
               <span className="text-muted-foreground">Speed: </span>
@@ -268,9 +265,11 @@ function Facts({
               </ul>
             </div>
           </div>
-        </details>
-      </dd>
-    </dl>
+            </Disclosure>
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -341,7 +340,7 @@ export function InstallControl({
     );
   }
   return (
-    <div className="w-full space-y-3 rounded-md border border-border bg-surface-inset p-3">
+    <Panel tone="inset" className="w-full space-y-3">
       <Alert variant="warning">
         <AlertTitle>License notice</AlertTitle>
         <AlertDescription>{notice}</AlertDescription>
@@ -374,7 +373,7 @@ export function InstallControl({
           Cancel
         </Button>
       </div>
-    </div>
+    </Panel>
   );
 }
 
@@ -559,64 +558,67 @@ export function VariantPicker({
         Pick one. Every server downloads and keeps its own copy, and Checkstack
         verifies it before use.
       </p>
-      <ul className="divide-y divide-border rounded-md border border-border bg-surface-inset">
-        {entry.variants.map((variant) => {
-          const inputId = `vc-variant-${entry.meta.id}-${variant.id}`;
-          return (
-            <li
-              key={variant.id}
-              className="flex flex-wrap items-start gap-3 p-3"
-            >
-              <input
-                id={inputId}
-                type="radio"
-                name={`vc-variant-${entry.meta.id}`}
-                className="mt-1"
-                checked={choice === variant.id}
-                onChange={() => onChoose(variant.id)}
+      <Panel tone="inset" padding="none">
+        <RadioGroup
+          ariaLabel={
+            entry.meta.kind === "stt" ? "Speech model" : "Languages and voices"
+          }
+          value={choice}
+          onValueChange={onChoose}
+          disabled={disabled}
+          className="gap-0 divide-y divide-border"
+        >
+          {entry.variants.map((variant) => (
+            <div key={variant.id} className="flex flex-wrap items-start gap-3 p-3">
+              <RadioGroupItem
+                value={variant.id}
+                className="min-w-0 flex-1 text-sm"
+                label={
+                  <>
+                    <span className="font-medium">{variant.label}</span> (
+                    {formatBytes({ bytes: variant.sizeBytes }) ?? "size unknown"})
+                    {variant.recommended && (
+                      <Badge variant="outline" className="ml-2">
+                        Recommended for this server
+                      </Badge>
+                    )}
+                  </>
+                }
+                description={
+                  <>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {variant.description}
+                    </span>
+                    {variant.languages && (
+                      <span
+                        className="mt-0.5 block break-words text-xs"
+                        data-testid={`variant-languages-${variant.id}`}
+                      >
+                        Languages:{" "}
+                        {languagesSummary({ languages: variant.languages })}
+                      </span>
+                    )}
+                    {variant.notice && (
+                      <span
+                        className="mt-0.5 block break-words text-xs text-warning"
+                        data-testid={`variant-notice-${variant.id}`}
+                      >
+                        {variant.notice}
+                      </span>
+                    )}
+                    {variant.requires.length > 0 && (
+                      <span className="mt-0.5 block break-words text-xs text-muted-foreground">
+                        Also installs: {variant.requires.join(", ")}
+                      </span>
+                    )}
+                  </>
+                }
               />
-              <Label
-                htmlFor={inputId}
-                className="font-normal leading-normal min-w-0 flex-1 text-sm"
-              >
-                <span className="font-medium">{variant.label}</span> (
-                {formatBytes({ bytes: variant.sizeBytes }) ?? "size unknown"})
-                {variant.recommended && (
-                  <Badge variant="outline" className="ml-2">
-                    Recommended for this server
-                  </Badge>
-                )}
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {variant.description}
-                </span>
-                {variant.languages && (
-                  <span
-                    className="mt-0.5 block break-words text-xs"
-                    data-testid={`variant-languages-${variant.id}`}
-                  >
-                    Languages:{" "}
-                    {languagesSummary({ languages: variant.languages })}
-                  </span>
-                )}
-                {variant.notice && (
-                  <span
-                    className="mt-0.5 block break-words text-xs text-warning"
-                    data-testid={`variant-notice-${variant.id}`}
-                  >
-                    {variant.notice}
-                  </span>
-                )}
-                {variant.requires.length > 0 && (
-                  <span className="mt-0.5 block break-words text-xs text-muted-foreground">
-                    Also installs: {variant.requires.join(", ")}
-                  </span>
-                )}
-              </Label>
               {variant.selected && <Badge>In use</Badge>}
-            </li>
-          );
-        })}
-      </ul>
+            </div>
+          ))}
+        </RadioGroup>
+      </Panel>
     </fieldset>
   );
 }
@@ -655,45 +657,46 @@ export function VoicePicker({
         Calls speak with the chosen voice. Preview speaks a sample sentence on
         the server that answers, as a caller hears it on the phone.
       </p>
-      {groups.map((group) => (
-        <div
-          key={group.language ?? "other"}
-          role="group"
-          aria-label={group.name}
-          data-testid={`voice-group-${entry.meta.id}-${group.language ?? "other"}`}
-        >
-          {showHeadings && (
-            <h4 className="mb-1 text-xs font-semibold text-muted-foreground">
-              {group.name}
-            </h4>
-          )}
-          <ul className="divide-y divide-border rounded-md border border-border bg-surface-inset">
-            {group.voices.map((voice) => {
-              const inputId = `vc-voice-${entry.meta.id}-${voice.id}`;
-              return (
-                <li
+      <RadioGroup
+        ariaLabel="Voice"
+        value={entry.voices.find((voice) => voice.selected)?.id}
+        onValueChange={onChoose}
+        disabled={disabled}
+        className="gap-2"
+      >
+        {groups.map((group) => (
+          <div
+            key={group.language ?? "other"}
+            role="group"
+            aria-label={group.name}
+            data-testid={`voice-group-${entry.meta.id}-${group.language ?? "other"}`}
+          >
+            {showHeadings && (
+              <Subheading level={4} tone="label" className="mb-1">
+                {group.name}
+              </Subheading>
+            )}
+            <Panel tone="inset" padding="none" className="divide-y divide-border">
+              {group.voices.map((voice) => (
+                <div
                   key={voice.id}
                   className="flex flex-wrap items-start gap-3 p-3"
                 >
-                  <input
-                    id={inputId}
-                    type="radio"
-                    name={`vc-voice-${entry.meta.id}`}
-                    className="mt-1"
-                    checked={voice.selected}
-                    disabled={disabled}
-                    onChange={() => onChoose(voice.id)}
+                  <RadioGroupItem
+                    value={voice.id}
+                    className="min-w-0 flex-1 text-sm"
+                    label={
+                      <>
+                        <span className="font-medium">{voice.label}</span>
+                        {voice.selected && <Badge className="ml-2">In use</Badge>}
+                      </>
+                    }
+                    description={
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {voice.description}
+                      </span>
+                    }
                   />
-                  <Label
-                    htmlFor={inputId}
-                    className="min-w-0 flex-1 text-sm font-normal leading-normal"
-                  >
-                    <span className="font-medium">{voice.label}</span>
-                    {voice.selected && <Badge className="ml-2">In use</Badge>}
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {voice.description}
-                    </span>
-                  </Label>
                   <SpeechPreviewButton
                     size="sm"
                     label="Preview"
@@ -703,12 +706,12 @@ export function VoicePicker({
                       onPreview({ entryId: entry.meta.id, voiceId: voice.id })
                     }
                   />
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+                </div>
+              ))}
+            </Panel>
+          </div>
+        ))}
+      </RadioGroup>
     </fieldset>
   );
 }
@@ -738,14 +741,16 @@ export function UploadFiles({
   >({});
   const ready = storage.state === "ready";
   return (
-    <details
-      className="rounded-md border border-border bg-surface-inset p-3"
-      data-testid={`upload-${entry.meta.id}`}
-    >
-      <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-        <Upload className="size-4" aria-hidden /> Install without internet
-        access
-      </summary>
+    <Panel tone="inset" data-testid={`upload-${entry.meta.id}`}>
+      <Disclosure
+        label={
+          <>
+            <Upload className="size-4" aria-hidden /> Install without internet
+            access
+          </>
+        }
+        keepMounted
+      >
       <div className="mt-3 space-y-3">
         <p className="text-xs text-muted-foreground">
           Download each file below on a computer that has internet access (the
@@ -859,7 +864,8 @@ export function UploadFiles({
           })}
         </ul>
       </div>
-    </details>
+      </Disclosure>
+    </Panel>
   );
 }
 
@@ -938,16 +944,13 @@ export function EntryCard({
   return (
     <article
       className="space-y-3 rounded-lg border border-border bg-card p-4"
-      aria-labelledby={`vc-card-${meta.id}`}
+      aria-label={meta.name}
       data-testid={`entry-${meta.id}`}
     >
       <header className="space-y-2">
-        <h4
-          id={`vc-card-${meta.id}`}
-          className="text-base font-semibold [overflow-wrap:anywhere]"
-        >
+        <Subheading level={4} className="text-base [overflow-wrap:anywhere]">
           {meta.name}
-        </h4>
+        </Subheading>
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="outline">{KIND_LABEL[meta.kind]}</Badge>
           <Badge variant="outline">{SETUP_LABEL[meta.setup]}</Badge>
@@ -1051,10 +1054,14 @@ export function EntryCard({
             </Button>
           )}
           {failing && !installing && (
-            <span className="inline-flex items-center gap-1 text-xs text-destructive">
+            <Badge
+              as="span"
+              variant="destructive"
+              className="gap-1 font-normal"
+            >
               <AlertTriangle className="size-3.5" aria-hidden /> Retried
               automatically every minute.
-            </span>
+            </Badge>
           )}
         </div>
       )}
@@ -1323,9 +1330,10 @@ export function SpeechLibraryView({
           <AlertDescription>{library.storage.message}</AlertDescription>
         </Alert>
       )}
-      <section
+      <Card
+        role="region"
         aria-label="Defaults"
-        className="grid gap-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-2"
+        className="grid gap-4 p-4 sm:grid-cols-2"
       >
         <DefaultPicker
           label="Default text to speech"
@@ -1343,7 +1351,7 @@ export function SpeechLibraryView({
           canManage={handlers.canManage}
           onChange={(stt) => onDefaults({ stt })}
         />
-      </section>
+      </Card>
       {options.length > 1 && (
         <div className="max-w-xs space-y-1">
           <Label id="vc-language-filter-label">Language</Label>
@@ -1376,12 +1384,10 @@ export function SpeechLibraryView({
       {groups.map((group) => (
         <section
           key={group.id}
-          aria-labelledby={`vc-group-${group.id}`}
+          aria-label={group.title}
           className="space-y-3"
         >
-          <h3 id={`vc-group-${group.id}`} className="text-sm font-semibold">
-            {group.title}
-          </h3>
+          <Subheading>{group.title}</Subheading>
           <div className="space-y-3">
             {group.entries.map((entry) => (
               <EntryCard

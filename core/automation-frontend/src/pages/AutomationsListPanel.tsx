@@ -45,6 +45,7 @@ import {
   Button,
   QueryBoundary,
   ClickableCard,
+  DateTimeText,
 } from "@checkstack/ui";
 import {
   readSystemFilter,
@@ -52,7 +53,6 @@ import {
   resolveRoute,
   withoutSystemFilter,
 } from "@checkstack/common";
-import { formatDistanceToNow } from "date-fns";
 import {
   filterAutomationsByQuery,
   groupAutomations,
@@ -373,11 +373,7 @@ const AutomationListContent: React.FC = () => {
       header: "Updated",
       sortValue: (automation) => new Date(automation.updatedAt).getTime(),
       cell: (automation) => (
-        <span className="text-xs text-muted-foreground">
-          {formatDistanceToNow(new Date(automation.updatedAt), {
-            addSuffix: true,
-          })}
-        </span>
+        <DateTimeText value={automation.updatedAt} className="text-xs text-muted-foreground" />
       ),
     },
     {
@@ -497,9 +493,7 @@ const AutomationListContent: React.FC = () => {
       </div>
       <div className="mt-1 pl-2 text-xs text-muted-foreground">
         Updated{" "}
-        {formatDistanceToNow(new Date(automation.updatedAt), {
-          addSuffix: true,
-        })}
+        <DateTimeText value={automation.updatedAt} />
       </div>
       <div className="mt-3 pl-2">
         <RowActions>
@@ -664,9 +658,7 @@ const LastRunCell: React.FC<{ lastRun: Automation["lastRun"] }> = ({ lastRun }) 
   return (
     <div className="flex items-center gap-2" title={lastRun.errorMessage}>
       <RunStatusPill status={lastRun.status} />
-      <span className="text-xs text-muted-foreground">
-        {formatDistanceToNow(new Date(lastRun.startedAt), { addSuffix: true })}
-      </span>
+      <DateTimeText value={lastRun.startedAt} className="text-xs text-muted-foreground" />
     </div>
   );
 };

@@ -135,7 +135,9 @@ describe("TargetPickerView", () => {
     const option = [...document.querySelectorAll('[role="option"]')].find((o) =>
       o.textContent?.includes("payments-api"),
     ) as HTMLElement;
-    act(() => option.click());
+    act(() => {
+      fireEvent.mouseDown(option);
+    });
     expect(changes.at(-1)).toEqual({ groups: ["g1"], exclude: { systems: ["s1"] } });
     act(() => (document.querySelector('[aria-label="Remove payments"]') as HTMLElement).click());
     expect(changes.at(-1)).toEqual({ exclude: { systems: ["s1"] } });

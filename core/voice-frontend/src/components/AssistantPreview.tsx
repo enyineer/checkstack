@@ -15,6 +15,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import { variablesFromProblem } from "../builder.logic";
 
@@ -62,12 +64,14 @@ export function AssistantPreviewView({
   notReadyReason: string | undefined;
 }): React.ReactElement {
   return (
-    <section
+    <Panel
+      as="section"
+      tone="inset"
       aria-label="Preview with a recent problem"
-      className="space-y-3 rounded-md border border-border bg-surface-inset p-3"
+      className="space-y-3"
     >
       <div>
-        <h3 className="text-sm font-medium">Preview with a recent problem</h3>
+        <Subheading>Preview with a recent problem</Subheading>
         <p className="mt-1 text-xs text-muted-foreground">
           Runs the assistant now, as you, on a real problem. It can only read
           what you may read, and nothing is called or changed.
@@ -133,7 +137,7 @@ export function AssistantPreviewView({
           )}
         </div>
       )}
-    </section>
+    </Panel>
   );
 }
 

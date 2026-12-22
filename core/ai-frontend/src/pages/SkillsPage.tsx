@@ -36,6 +36,9 @@ import {
   cn,
   QueryBoundary,
   DialogCancel,
+  ClickableCard,
+  CodeBlock,
+  Panel,
 } from "@checkstack/ui";
 
 const TARGETS: { value: AiSkillTarget; label: string }[] = [
@@ -217,47 +220,43 @@ const SkillsContent: React.FC = () => {
             {data.skills.map((skill) => {
               const builtin = skill.source === "builtin";
               return (
-                <div key={skill.id} className="group h-full">
-                  <button
-                    type="button"
-                    onClick={() => setViewing(skill)}
-                    className="relative flex h-full w-full flex-col gap-3 overflow-hidden rounded-md border border-border bg-surface p-4 text-left group-hover:border-border-strong"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-foreground">
-                          <Lightbulb className="h-4 w-4" />
-                        </span>
-                        <span className="truncate text-base font-semibold leading-snug">
-                          {skill.name}
-                        </span>
-                      </div>
-                      <span
-                        className={cn(
-                          "inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-xs font-medium",
-                          builtin
-                            ? "border-border bg-surface-inset text-muted-foreground"
-                            : "border-border bg-surface text-foreground",
-                        )}
-                      >
-                        {builtin ? "Built-in" : "Yours"}
+                <ClickableCard
+                  key={skill.id}
+                  label={`Open ${skill.name}`}
+                  onActivate={() => setViewing(skill)}
+                  className="flex h-full flex-col gap-3 rounded-lg border border-border bg-card p-4 hover:border-border-strong"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-foreground">
+                        <Lightbulb className="h-4 w-4" />
+                      </span>
+                      <span className="truncate text-base font-semibold leading-snug">
+                        {skill.name}
                       </span>
                     </div>
-                    <p className="line-clamp-2 text-sm text-muted-foreground">
-                      {skill.description}
-                    </p>
-                    <div className="mt-auto flex flex-wrap gap-1.5">
-                      {skill.targets.map((t) => (
-                        <span
-                          key={t}
-                          className="inline-flex items-center rounded bg-surface-inset px-2 py-0.5 text-xs text-muted-foreground"
-                        >
-                          {t === "chat" ? "Used in chat" : "Used by the AI analyze step"}
-                        </span>
-                      ))}
-                    </div>
-                  </button>
-                </div>
+                    <Badge
+                      variant={builtin ? "secondary" : "outline"}
+                      className={cn("shrink-0", builtin && "text-muted-foreground")}
+                    >
+                      {builtin ? "Built-in" : "Yours"}
+                    </Badge>
+                  </div>
+                  <p className="line-clamp-2 text-sm text-muted-foreground">
+                    {skill.description}
+                  </p>
+                  <div className="mt-auto flex flex-wrap gap-1.5">
+                    {skill.targets.map((t) => (
+                      <Badge
+                        key={t}
+                        variant="secondary"
+                        className="font-normal text-muted-foreground"
+                      >
+                        {t === "chat" ? "Used in chat" : "Used by the AI analyze step"}
+                      </Badge>
+                    ))}
+                  </div>
+                </ClickableCard>
               );
             })}
           </div>)}
@@ -432,17 +431,23 @@ const SkillsContent: React.FC = () => {
                 {viewing.systemPrompt && (
                   <div className="space-y-1">
                     <Label>System prompt</Label>
-                    <pre className="whitespace-pre-wrap rounded-md bg-surface-inset p-3 text-xs">
-                      {viewing.systemPrompt}
-                    </pre>
+                    <CodeBlock
+                      code={viewing.systemPrompt}
+                      ariaLabel="System prompt"
+                      maxHeight="none"
+                      wrap
+                    />
                   </div>
                 )}
                 {viewing.promptTemplate && (
                   <div className="space-y-1">
                     <Label>Starter prompt</Label>
-                    <pre className="whitespace-pre-wrap rounded-md bg-surface-inset p-3 text-xs">
-                      {viewing.promptTemplate}
-                    </pre>
+                    <CodeBlock
+                      code={viewing.promptTemplate}
+                      ariaLabel="Starter prompt"
+                      maxHeight="none"
+                      wrap
+                    />
                   </div>
                 )}
                 {viewing.suggestedOutputFields &&
@@ -451,9 +456,12 @@ const SkillsContent: React.FC = () => {
                       <Label>Suggested output fields (AI analyze step)</Label>
                       <ul className="space-y-1">
                         {viewing.suggestedOutputFields.map((f) => (
-                          <li
+                          <Panel
+                            as="li"
                             key={f.key}
-                            className="rounded-md border border-border/70 bg-surface-inset px-3 py-2"
+                            tone="inset"
+                            padding="none"
+                            className="px-3 py-2"
                           >
                             <span className="font-mono">{f.key}</span>{" "}
                             <Badge variant="outline" className="font-normal">
@@ -462,7 +470,7 @@ const SkillsContent: React.FC = () => {
                             <p className="text-muted-foreground">
                               {f.description}
                             </p>
-                          </li>
+                          </Panel>
                         ))}
                       </ul>
                     </div>

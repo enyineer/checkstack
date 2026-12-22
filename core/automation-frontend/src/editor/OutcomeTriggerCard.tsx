@@ -1,5 +1,4 @@
 import React from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
 import type {
   Trigger,
   TriggerBehavior,
@@ -11,6 +10,8 @@ import {
   Label,
   SegmentedControl,
   type OptionsResolver,
+  Card,
+  Disclosure,
 } from "@checkstack/ui";
 import { TargetPicker } from "./target/TargetPicker";
 import { behaviorOptions, type BehaviorOption } from "./outcomes.logic";
@@ -126,22 +127,15 @@ export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
           />
         </fieldset>
       )}
-      <div className="rounded-lg border border-border bg-card">
-        <button
-          type="button"
-          aria-expanded={moreOpen}
-          aria-controls={`${baseId}-more`}
-          onClick={() => setMoreOpen((open) => !open)}
-          className="flex w-full items-center gap-1 px-3 py-2 text-left text-xs font-medium"
+      <Card>
+        <Disclosure
+          variant="row"
+          label="More options"
+          summary={!moreOpen && hasMore ? "(in use)" : undefined}
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
         >
-          {moreOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-          More options
-          {!moreOpen && hasMore && (
-            <span className="ml-1 font-normal text-muted-foreground">(in use)</span>
-          )}
-        </button>
-        {moreOpen && (
-          <div id={`${baseId}-more`} className="space-y-3 border-t border-border p-3">
+          <div className="space-y-3 border-t border-border p-3">
             <p className="text-xs text-muted-foreground">
               The filter runs after the target and outcome checks, on the
               event of the member that changed. Its sample test and Check an
@@ -149,8 +143,8 @@ export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
             </p>
             {moreOptions}
           </div>
-        )}
-      </div>
+        </Disclosure>
+      </Card>
     </div>
   );
 };

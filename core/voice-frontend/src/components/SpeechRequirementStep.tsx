@@ -17,6 +17,7 @@ import {
   Badge,
   LoadingSpinner,
   QueryErrorState,
+  SectionCard,
 } from "@checkstack/ui";
 import { anyInstalling, InstallControl, PodLine } from "./SpeechLibrarySection";
 
@@ -66,27 +67,22 @@ export function SpeechRequirementStepView({
   const pods = subject?.pods ?? [];
 
   return (
-    <section
-      aria-labelledby="install-voice-title"
+    <SectionCard
+      title="Step 1: Install a voice"
+      icon={
+        ready ? (
+          <CheckCircle2 className="text-success" aria-hidden />
+        ) : (
+          <Mic aria-hidden />
+        )
+      }
+      badge={
+        ready ? <Badge>Ready</Badge> : <Badge variant="outline">Required</Badge>
+      }
       data-testid="install-voice-step"
       data-state={readiness.state}
-      className="space-y-3 rounded-md border border-border bg-card p-4"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        {ready ? (
-          <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden />
-        ) : (
-          <Mic className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-        )}
-        <h3 id="install-voice-title" className="text-sm font-semibold">
-          Step 1: Install a voice
-        </h3>
-        {ready ? (
-          <Badge>Ready</Badge>
-        ) : (
-          <Badge variant="outline">Required</Badge>
-        )}
-      </div>
+      <div className="space-y-3 p-4">
 
       {ready && (
         <p
@@ -163,7 +159,8 @@ export function SpeechRequirementStepView({
         </a>{" "}
         for other engines, your own speech server or a cloud option.
       </p>
-    </section>
+      </div>
+    </SectionCard>
   );
 }
 

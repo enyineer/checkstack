@@ -17,6 +17,8 @@ import {
   Input,
   Label,
   type JsonSchema,
+  FormError,
+  Subheading,
 } from "@checkstack/ui";
 import { OutputRows } from "./OutputRows";
 import { nodeLabelOf, type DestinationChoice } from "./flow-editor.logic";
@@ -93,9 +95,9 @@ export function NodeInspector({
     <div className="space-y-5" data-testid="node-inspector">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold">
+          <Subheading className="text-base">
             {nodeTitle({ node, catalog: nodeTypes.catalog })}
-          </h3>
+          </Subheading>
           {isEntry && (
             <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
               <Flag className="h-3 w-3" aria-hidden />
@@ -155,10 +157,10 @@ export function NodeInspector({
       )}
 
       {info === undefined ? (
-        <p role="alert" className="text-sm text-destructive">
+        <FormError>
           The node type {node.type} is not installed. Delete the node, or
           install the plugin that provides it.
-        </p>
+        </FormError>
       ) : Editor ? (
         <Editor
           node={node}
@@ -173,7 +175,7 @@ export function NodeInspector({
 
       {ports.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Where each output goes</h3>
+          <Subheading>Where each output goes</Subheading>
           <OutputRows
             graph={graph}
             node={node}

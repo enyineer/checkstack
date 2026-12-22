@@ -8,6 +8,7 @@ import {
   Button,
   StatusPill,
   formatDate,
+  Panel,
 } from "@checkstack/ui";
 
 const ENDED = new Set(["completed", "no_answer", "busy", "failed"]);
@@ -106,10 +107,7 @@ export function TestCallPanel({
         </Alert>
       )}
       {record && (
-        <div
-          className="space-y-2 rounded-md border border-border bg-surface-inset p-3"
-          aria-live="polite"
-        >
+        <Panel tone="inset" className="space-y-2" aria-live="polite">
           <div className="flex items-center gap-2 text-sm">
             <span className="font-medium">Last test call</span>
             <StatusPill
@@ -138,7 +136,7 @@ export function TestCallPanel({
               </li>
             ))}
           </ol>
-        </div>
+        </Panel>
       )}
     </div>
   );

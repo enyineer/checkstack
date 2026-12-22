@@ -13,7 +13,7 @@ import {
   nodeTitle,
   outputPortsOf,
 } from "@checkstack/voice-common";
-import { DynamicIcon, cn, usePerformance } from "@checkstack/ui";
+import { Badge, Button, DynamicIcon, cn, usePerformance } from "@checkstack/ui";
 import { useFocusedEdge } from "./EdgeFocusContext";
 import { useFlowEditor } from "./FlowEditorContext";
 import { destinationLabelOf, nodeLabelOf } from "./flow-editor.logic";
@@ -93,19 +93,21 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm font-medium">{title}</span>
             {isEntry && (
-              <span className="inline-flex items-center gap-0.5 rounded border border-border bg-surface-inset px-1 text-xs">
+              <Badge as="span" variant="secondary" className="gap-0.5 px-1">
                 <Flag className="h-3 w-3" aria-hidden />
                 Start
-              </span>
+              </Badge>
             )}
             {nodeIssues.length > 0 && (
-              <span
-                className="inline-flex items-center gap-0.5 rounded border border-destructive px-1 text-xs text-destructive"
+              <Badge
+                as="span"
+                variant="destructive"
+                className="gap-0.5 border-destructive px-1"
                 data-testid={`flow-node-issues-${node.id}`}
               >
                 <AlertTriangle className="h-3 w-3" aria-hidden />
                 {nodeIssues.length}
-              </span>
+              </Badge>
             )}
           </div>
           <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
@@ -115,9 +117,11 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
       </div>
       {connecting && (
         <div className="px-3 pb-2">
-          <button
+          <Button
             type="button"
-            className="nodrag nopan w-full rounded border border-border-strong bg-surface-inset px-2 py-1 text-xs font-medium hover:bg-muted"
+            variant="secondary"
+            size="sm"
+            className="nodrag nopan w-full"
             aria-label={`Connect here: send the selected output to ${label}`}
             onClick={(event) => {
               event.stopPropagation();
@@ -125,7 +129,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
             }}
           >
             Connect here
-          </button>
+          </Button>
         </div>
       )}
       {ports.length > 0 && (
@@ -170,6 +174,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
                     </span>
                   </div>
                 ) : (
+                  // ui-kit-allow: raw-button xyflow port row: a full-bleed positioned list row inside a canvas node, not a Button
                   <button
                     type="button"
                     aria-pressed={isPending}
@@ -180,7 +185,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
                       onTapPort({ nodeId: node.id, port: port.port });
                     }}
                     className={cn(
-                      "nodrag nopan flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1.5 pr-5 text-left text-xs hover:bg-muted",
+                      "nodrag nopan flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1.5 pr-5 text-left text-xs hover:bg-hover",
                       isPending && "bg-muted font-medium",
                       issue && "text-destructive",
                     )}

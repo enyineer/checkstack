@@ -1,8 +1,7 @@
 import React from "react";
 import { HelpButton, HelpLabel } from "./HelpLabel";
-import { Check, Plus, Trash, X } from "lucide-react";
+import { Check, Plus, Trash } from "lucide-react";
 import {
-  Badge,
   Button,
   Input,
   Label,
@@ -16,6 +15,10 @@ import {
   type TemplateCompletionProvider,
   createFieldCompletionProvider,
   type CompletionField,
+  Chip,
+  FormError,
+  SegmentedControl,
+  cn,
 } from "@checkstack/ui";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
@@ -248,39 +251,23 @@ export const TriggerFilterEditor: React.FC<TriggerFilterEditorProps> = ({
         <HelpLabel helpId="trigger.filter" htmlFor={`${id}-expression`}>
           Filter
         </HelpLabel>
-        <div
-          role="group"
-          aria-label="Filter editor mode"
-          className="flex items-center gap-1"
-        >
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "builder" ? "secondary" : "ghost"}
-            className="h-7 px-2 text-xs"
-            aria-pressed={mode === "builder"}
-            disabled={disabled || !builderAvailable}
-            title={
-              builderAvailable
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Filter editor mode"
+          value={mode}
+          onValueChange={switchMode}
+          options={[
+            {
+              value: "builder",
+              label: "Conditions",
+              disabled: disabled || !builderAvailable,
+              title: builderAvailable
                 ? "Build the filter from conditions"
-                : "This expression can't be shown as conditions"
-            }
-            onClick={() => switchMode("builder")}
-          >
-            Conditions
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "expression" ? "secondary" : "ghost"}
-            className="h-7 px-2 text-xs"
-            aria-pressed={mode === "expression"}
-            disabled={disabled}
-            onClick={() => switchMode("expression")}
-          >
-            Expression
-          </Button>
-        </div>
+                : "This expression can't be shown as conditions",
+            },
+            { value: "expression", label: "Expression", disabled },
+          ]}
+        />
       </div>
 
       {mode === "builder" ? (
@@ -389,20 +376,30 @@ const FilterSamplePreview: React.FC<{
             className="min-h-32 font-mono text-xs"
           />
           {result && (
-            <p
-              role="status"
-              data-testid="filter-sample-result"
-              data-result={result.kind}
-              className={
-                result.kind === "match"
-                  ? "text-xs text-success"
-                  : result.kind === "no-match" || result.kind === "empty"
-                    ? "text-xs text-muted-foreground"
-                    : "text-xs text-destructive"
-              }
-            >
-              {describePreviewResult(result)}
-            </p>
+            result.kind === "match" ||
+            result.kind === "no-match" ||
+            result.kind === "empty" ? (
+              <p
+                role="status"
+                data-testid="filter-sample-result"
+                data-result={result.kind}
+                className={cn(
+                  "text-xs",
+                  result.kind === "match" ? "text-success" : "text-muted-foreground",
+                )}
+              >
+                {describePreviewResult(result)}
+              </p>
+            ) : (
+              <FormError
+                role="status"
+                data-testid="filter-sample-result"
+                data-result={result.kind}
+                className="text-xs"
+              >
+                {describePreviewResult(result)}
+              </FormError>
+            )
           )}
         </div>
       )}
@@ -782,23 +779,15 @@ const MultiValueInput: React.FC<{
       {values.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {values.map((v) => (
-            <Badge
+            <Chip
               key={literalKey(v)}
-              variant="outline"
-              className="gap-1 font-mono text-[11px]"
+              onRemove={
+                disabled ? undefined : () => onChange(values.filter((x) => x !== v))
+              }
+              removeLabel={`Remove ${literalLabel(v)}`}
             >
               {literalLabel(v)}
-              {!disabled && (
-                <button
-                  type="button"
-                  aria-label={`Remove ${literalLabel(v)}`}
-                  className="rounded-sm hover:text-destructive"
-                  onClick={() => onChange(values.filter((x) => x !== v))}
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </Badge>
+            </Chip>
           ))}
         </div>
       )}

@@ -72,13 +72,14 @@ export const SaveBlockersSummary: React.FC<SaveBlockersSummaryProps> = ({
         <ul className="max-h-64 overflow-y-auto py-1">
           {blockers.map((blocker, index) => (
             <li key={`${blocker.message}-${index}`}>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 onClick={() => {
                   setOpen(false);
                   onResolve(blocker);
                 }}
-                className="flex w-full items-start gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-muted/50"
+                className="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none px-3 py-1.5 text-left font-normal"
               >
                 <AlertCircle
                   className={
@@ -88,7 +89,7 @@ export const SaveBlockersSummary: React.FC<SaveBlockersSummaryProps> = ({
                   }
                 />
                 <span className="break-words">{blocker.message}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

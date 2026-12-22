@@ -22,6 +22,7 @@ import {
   SegmentedControl,
   formatRelativeTime,
   type DataTableColumn,
+  Panel,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { PageActions } from "../components/PageActions";
@@ -202,7 +203,7 @@ const PagesPageContent: React.FC = () => {
               />
             }
             renderMobileCard={(p) => (
-              <div className="space-y-2 rounded-md border border-border bg-card p-3">
+              <Panel className="space-y-2">
                 <Link
                   to={pageHref(p.id)}
                   className="font-medium hover:underline"
@@ -223,7 +224,7 @@ const PagesPageContent: React.FC = () => {
                   </div>
                 )}
                 <PageActions page={p} />
-              </div>
+              </Panel>
             )}
           />
         )}

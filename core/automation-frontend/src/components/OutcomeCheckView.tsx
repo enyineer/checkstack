@@ -1,4 +1,11 @@
-import { TableScroller } from "@checkstack/ui";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@checkstack/ui";
 import React from "react";
 import { CheckCircle2, Circle, XCircle } from "lucide-react";
 import type { OutcomeCheck } from "@checkstack/automation-common";
@@ -41,29 +48,27 @@ export const OutcomeCheckView: React.FC<{ check: OutcomeCheck }> = ({ check }) =
         })}
       </ol>
       {members.length > 0 && (
-        <TableScroller label="Targeted members">
-          <table className="w-full text-left text-xs">
-            <caption className="sr-only">Targeted members</caption>
-            <thead className="text-muted-foreground">
-              <tr>
-                <th scope="col" className="font-medium">Member</th>
-                <th scope="col" className="font-medium">Holds</th>
-                <th scope="col" className="font-medium">Why</th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((member) => (
-                <tr key={member.instanceId} className="border-t border-border">
-                  <td className="py-0.5 pr-2">{member.name ?? "Unknown member"}</td>
-                  <td className="py-0.5 pr-2">
-                    {member.holds === undefined ? "?" : member.holds ? "yes" : "no"}
-                  </td>
-                  <td className="py-0.5 text-muted-foreground">{member.reason}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroller>
+        <Table density="compact" scrollLabel="Targeted members">
+          <caption className="sr-only">Targeted members</caption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Member</TableHead>
+              <TableHead>Holds</TableHead>
+              <TableHead>Why</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {members.map((member) => (
+              <TableRow key={member.instanceId}>
+                <TableCell>{member.name ?? "Unknown member"}</TableCell>
+                <TableCell>
+                  {member.holds === undefined ? "?" : member.holds ? "yes" : "no"}
+                </TableCell>
+                <TableCell className="text-muted-foreground">{member.reason}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
     </div>
   );

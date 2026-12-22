@@ -1,7 +1,7 @@
 import { TargetNamesProvider } from "./target/TargetNamesContext";
 import React from "react";
 import { HelpButton } from "./HelpLabel";
-import { Card, CardContent, CardHeader, CardTitle, QueryErrorState } from "@checkstack/ui";
+import { Card, CardContent, CardHeader, CardTitle, QueryErrorState, Spinner } from "@checkstack/ui";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import {
   AutomationDefinitionProvider,
@@ -120,9 +120,7 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
       {loading && (
         <Card className="border-dashed">
           <CardContent className="p-3">
-            <p className="text-xs italic text-muted-foreground">
-              Loading registry…
-            </p>
+            <Spinner label="Loading registry…" />
           </CardContent>
         </Card>
       )}
