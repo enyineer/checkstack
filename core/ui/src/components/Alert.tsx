@@ -49,6 +49,37 @@ export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
 }
 
+/**
+ * The alert lays its children out in a row (icon, body, action). Text placed
+ * directly inside `Alert` would become one flex item PER text node and inline
+ * element, so a sentence with a link breaks into narrow columns. Every run of
+ * direct text and inline elements is therefore gathered into one
+ * `AlertContent`; element-only children keep their own layout.
+ */
+function layoutAlertChildren(children: React.ReactNode): React.ReactNode {
+  const items = React.Children.toArray(children);
+  const isText = (node: React.ReactNode) =>
+    (typeof node === "string" && node.trim() !== "") || typeof node === "number";
+  if (!items.some((node) => isText(node))) return children;
+  // Leading icons stay outside the body so they keep their own column.
+  const isIcon = (node: React.ReactNode) =>
+    React.isValidElement(node) &&
+    typeof node.type !== "string" &&
+    node.type !== React.Fragment;
+  const firstText = items.findIndex((node) => isText(node));
+  const firstBody = items
+    .slice(0, firstText)
+    .every((node) => isIcon(node))
+    ? firstText
+    : 0;
+  return (
+    <>
+      {items.slice(0, firstBody)}
+      <AlertContent className="text-sm">{items.slice(firstBody)}</AlertContent>
+    </>
+  );
+}
+
 export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
   ({ className, variant = "default", children, ...props }, ref) => {
     const tone = toneByVariant[variant];
@@ -69,7 +100,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
               the icon horizontally when the body text is long, squishing it.
               Icons wrapped in `AlertIcon` are already `shrink-0` and unaffected. */}
           <div className="flex items-start gap-3 [&>svg]:shrink-0">
-            {children}
+            {layoutAlertChildren(children)}
           </div>
         </div>
       </AlertVariantContext.Provider>
