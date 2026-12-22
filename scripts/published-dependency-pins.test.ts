@@ -45,7 +45,27 @@ const PEERS = ["react", "react-dom", "react-router", "@tanstack/react-query"];
 /** The host application itself: it brings the copies the peers use. */
 const HOST = "@checkstack/frontend";
 
+/**
+ * Packages are published as TypeScript, so an author's compiler reads their
+ * sources: the types those need have to come with the package.
+ */
+const TYPED_BY: Record<string, string> = {
+  react: "@types/react",
+  "react-dom": "@types/react-dom",
+};
+
 describe("dependencies of the published packages", () => {
+  it("bring the types of the browser libraries every plugin page is built on", () => {
+    const missing = published
+      .filter(({ name }) => name === "@checkstack/ui" || name === "@checkstack/frontend-api")
+      .flatMap(({ name, dependencies, peerDependencies }) =>
+        Object.entries(TYPED_BY)
+          .filter(([library]) => peerDependencies[library] && !dependencies[TYPED_BY[library]!])
+          .map(([, types]) => `${name}: ${types}`),
+      );
+    expect(missing).toEqual([]);
+  });
+
   for (const [family, matches] of Object.entries(FAMILIES)) {
     it(`pin ${family} to one exact version`, () => {
       const versions = new Map<string, string[]>();

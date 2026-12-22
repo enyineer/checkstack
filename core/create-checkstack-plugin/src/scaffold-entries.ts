@@ -78,7 +78,6 @@ const REVEAL: Partial<Record<FamilyId, (args: { page: Page }) => Promise<void>>>
     await page.getByLabel(/^Title/).fill("Matrix");
     await openSelect(page, /System/);
     await page.getByRole("option", { name: /No system/ }).click();
-    await click(page, /^Blank/);
     await click(page, "Create dashboard");
     await click(page, /Add panel/);
   },
