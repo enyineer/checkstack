@@ -25,6 +25,8 @@ interface Manifest {
   types?: string;
   bin?: string | Record<string, string>;
   exports?: unknown;
+  description?: string;
+  checkstack?: { type?: string; publicApi?: boolean };
 }
 
 interface PublishedPackage {
@@ -96,6 +98,33 @@ const packages = publishedPackages();
 describe("published packages", () => {
   it("covers the packages of the repository", () => {
     expect(packages.length).toBeGreaterThan(250);
+  });
+
+  it("say whether plugin authors compile against them, when that is possible", () => {
+    // Runtime plugins and the host are never imported; everything else has to
+    // decide, so the API report cannot miss a package nobody thought of.
+    const undecided = packages
+      .filter(({ manifest }) =>
+        ["common", "backend-api", "tooling"].includes(manifest.checkstack?.type ?? ""),
+      )
+      .filter(({ manifest }) => typeof manifest.checkstack?.publicApi !== "boolean")
+      .map(({ manifest }) => manifest.name);
+    expect(undecided).toEqual([]);
+
+    // What a scaffold or a contribution imports is public by definition.
+    const closed = packages
+      .filter(({ manifest }) => /-(?:common|backend-api)$|^@checkstack\/(?:test-utils|queue-api|cache-api)/.test(manifest.name))
+      .filter(({ manifest }) => manifest.checkstack?.publicApi !== true)
+      .map(({ manifest }) => manifest.name);
+    expect(closed).toEqual([]);
+  });
+
+  it("have a README and a description on npm", () => {
+    const silent = packages
+      .filter(({ manifest }) => manifest.checkstack?.publicApi !== undefined)
+      .filter(({ manifest, packed }) => !packed.has("README.md") || !manifest.description)
+      .map(({ manifest }) => manifest.name);
+    expect(silent).toEqual([]);
   });
 
   it("ship every file their manifest points at", () => {

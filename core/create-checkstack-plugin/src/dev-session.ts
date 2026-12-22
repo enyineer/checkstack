@@ -1,11 +1,9 @@
 /**
  * A running `bun run dev` of a plugin, driven the way an author uses it: start
- * it, open the page, save a file. Shared by the scaffold matrix.
+ * it, open the page, save a file. Shared by the scaffold matrices.
  */
 import { spawn } from "node:child_process";
 import net from "node:net";
-import type { Page } from "@playwright/test";
-import type { FamilyId } from "@checkstack/scripts/scaffold";
 
 export interface DevSession {
   /** The page an author opens. */
@@ -94,36 +92,3 @@ export async function startDevSession({
   }
   return session;
 }
-
-/** Open the list of a select and leave it open. */
-const openSelect = (page: Page, name: RegExp) => page.getByRole("combobox", { name }).click();
-const click = (page: Page, name: string | RegExp) =>
-  page.getByRole("button", { name }).first().click();
-
-/**
- * How to reach a family's contribution on its host's page, after opening
- * `family.seeIt.path`. A family without an entry is on the page itself.
- */
-export const REVEAL: Partial<Record<FamilyId, (args: { page: Page }) => Promise<void>>> = {
-  "healthcheck-strategy": ({ page }) => click(page, "More types"),
-  "automation-action": async ({ page }) => {
-    await click(page, "Add step");
-    await click(page, /^Actions/);
-  },
-  "cache-backend": ({ page }) => openSelect(page, /Cache provider/),
-  "queue-backend": ({ page }) => openSelect(page, /Queue provider/),
-  "status-widget": async ({ page }) => {
-    await page.getByLabel("Title").first().fill("Matrix");
-    await click(page, "Create status page");
-    await openSelect(page, /Add a block/);
-  },
-  "dashboard-widget": async ({ page }) => {
-    await click(page, "New dashboard");
-    await page.getByLabel(/^Title/).fill("Matrix");
-    await openSelect(page, /System/);
-    await page.getByRole("option", { name: /No system/ }).click();
-    await click(page, /^Blank/);
-    await click(page, "Create dashboard");
-    await click(page, /Add panel/);
-  },
-};

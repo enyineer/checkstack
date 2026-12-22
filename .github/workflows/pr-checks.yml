@@ -223,10 +223,10 @@ jobs:
         run: bun run generate:package-readmes:check 2>&1 | tee -a "$OUT"
 
       # Base compare of the same report against the target branch: a removed or
-      # changed plugin-facing export is printed. ADVISORY until 1.0 is tagged;
-      # to enforce, add `-- --enforce` to the command below (or set
-      # API_REPORT_ENFORCE=1) and the step fails on any removed or changed export.
-      - name: Plugin API base compare (advisory until 1.0)
+      # changed export of a package plugin authors use is printed, and fails once
+      # the target branch has released 1.0.0, unless a changeset releases that
+      # package as a major.
+      - name: Plugin API base compare
         if: success() || failure()
         env:
           BASE_REF: ${{ github.base_ref }}

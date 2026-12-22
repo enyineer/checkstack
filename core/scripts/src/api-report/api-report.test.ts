@@ -2,10 +2,10 @@ import { afterAll, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { compareApi } from "./compare";
+import { compareApi, packagesReleasedAsMajor } from "./compare";
 import { extractApiReports } from "./extract";
 import { parseApiReport, serializeApiReport } from "./format";
-import { isPluginFacingPackage, reportFileName } from "./generate";
+import { isPublicApiPackage, reportFileName } from "./generate";
 
 const dirs: string[] = [];
 afterAll(() => {
@@ -113,21 +113,29 @@ describe("api report base compare", () => {
   });
 });
 
-describe("which packages are plugin-facing", () => {
-  it("covers the foundation packages, every *-common and every *-backend-api", () => {
-    for (const name of [
-      "@checkstack/frontend-api",
-      "@checkstack/backend-api",
-      "@checkstack/common",
-      "@checkstack/ui",
-      "@checkstack/catalog-common",
-      "@checkstack/healthcheck-backend-api",
-    ]) {
-      expect(isPluginFacingPackage({ name })).toBe(true);
-    }
-    for (const name of ["@checkstack/catalog-backend", "@checkstack/scripts"]) {
-      expect(isPluginFacingPackage({ name })).toBe(false);
-    }
+describe("which packages are reported", () => {
+  it("the ones that say plugin authors compile against them", () => {
+    const pkg = (publicApi?: boolean) => ({
+      name: "@checkstack/anything",
+      checkstack: publicApi === undefined ? {} : { publicApi },
+    });
+    expect(isPublicApiPackage({ pkg: pkg(true) })).toBe(true);
+    expect(isPublicApiPackage({ pkg: pkg(false) })).toBe(false);
+    expect(isPublicApiPackage({ pkg: pkg() })).toBe(false);
+    expect(isPublicApiPackage({ pkg: { name: "@checkstack/catalog-common" } })).toBe(false);
     expect(reportFileName({ packageName: "@checkstack/catalog-common" })).toBe("catalog-common.api.md");
+  });
+});
+
+describe("packagesReleasedAsMajor", () => {
+  it("reads the packages a pending changeset announces a break of", () => {
+    expect([
+      ...packagesReleasedAsMajor({
+        changesets: [
+          '---\n"@checkstack/ui": major\n"@checkstack/common": patch\n---\n\nText with "@checkstack/x": major',
+          "---\n'@checkstack/queue-api': major\n---\n",
+        ],
+      }),
+    ]).toEqual(["@checkstack/ui", "@checkstack/queue-api"]);
   });
 });

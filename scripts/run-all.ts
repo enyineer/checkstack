@@ -69,9 +69,17 @@ async function runScript({ script }: { script: string }): Promise<boolean> {
   return (await proc.exited) === 0;
 }
 
+/** `--skip <script>` leaves a script out, for a caller that has its own step for it. */
+const skipped = new Set(
+  process.argv.flatMap((arg, index) =>
+    process.argv[index - 1] === "--skip" ? [arg] : [],
+  ),
+);
+
 const group = GroupSchema.parse(process.argv[2]);
 const failed: string[] = [];
 for (const script of GROUPS[group]) {
+  if (skipped.has(script)) continue;
   if (!(await runScript({ script }))) failed.push(script);
 }
 

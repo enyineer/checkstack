@@ -807,7 +807,7 @@ type SayConfig = z.infer<typeof SayConfigSchema>;
 
 ### SayConfigSchema
 ```ts
-const SayConfigSchema: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ assistant: "assistant"; fixed: "fixed"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+const SayConfigSchema: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ fixed: "fixed"; assistant: "assistant"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### ScriptLine
@@ -1027,7 +1027,7 @@ const UpdateCallFlowInputSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptio
 
 ### VOICE_NODE_CONFIG_SCHEMAS
 ```ts
-const VOICE_NODE_CONFIG_SCHEMAS: { readonly say: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ assistant: "assistant"; fixed: "fixed"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z. ...[len=1523 sha1=01cf23e0a7e2]
+const VOICE_NODE_CONFIG_SCHEMAS: { readonly say: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ fixed: "fixed"; assistant: "assistant"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z. ...[len=1523 sha1=8e7a9c3abc2a]
 ```
 
 ### VOICE_NODE_PORTS

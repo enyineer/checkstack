@@ -15,17 +15,23 @@
  * Base compare: `--base <git-ref>` compares the CURRENT sources against the
  * reports committed at <ref> (so a PR cannot hide a break by editing the
  * report). A removed entry point, a removed export or a changed declaration is
- * a finding. It is ADVISORY (prints, exits 0) until 1.0 is tagged; pass
- * `--enforce` (or set API_REPORT_ENFORCE=1) to make findings fail. To turn it
- * on for good, add `--enforce` to the `check:api-report` call in
- * `.github/workflows/pr-checks.yml` and drop the `continue-on-error` there.
- * A deliberate change after 1.0 is a major release; run with `--enforce
- * --accept <package>` locally to see what you are accepting.
+ * a finding, unless a pending changeset releases that package as a major.
+ *
+ * Findings are printed only while the base branch is before 1.0, and fail from
+ * 1.0.0 on: the version of `@checkstack/release` at the base decides, so nobody
+ * has to remember to switch it on. `--enforce` (or API_REPORT_ENFORCE=1) makes
+ * them fail now, to see what a change would break.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { compareApi, describeChange, type ApiChange } from "../core/scripts/src/api-report/compare";
+import semver from "semver";
+import {
+  compareApi,
+  describeChange,
+  packagesReleasedAsMajor,
+  type ApiChange,
+} from "../core/scripts/src/api-report/compare";
 import { generateApiReports } from "../core/scripts/src/api-report/generate";
 import { parseApiReport } from "../core/scripts/src/api-report/format";
 import { discoverWorkspacePackages } from "./workspace-packages";
@@ -33,7 +39,7 @@ import { discoverWorkspacePackages } from "./workspace-packages";
 const ROOT = process.cwd();
 const REPORT_DIR = "api-report";
 const CHECK = process.argv.includes("--check");
-const ENFORCE =
+const FORCED =
   process.argv.includes("--enforce") || process.env.API_REPORT_ENFORCE === "1";
 const baseIndex = process.argv.lastIndexOf("--base");
 const BASE_REF = baseIndex === -1 ? undefined : process.argv[baseIndex + 1];
@@ -59,6 +65,17 @@ function committedAtBase({ ref, fileName }: { ref: string; fileName: string }): 
   return result.status === 0 ? result.stdout : undefined;
 }
 
+/** Whether the base branch promises a stable API: its release is 1.0.0 or later. */
+function isStableAt({ ref }: { ref: string }): boolean {
+  const result = spawnSync("git", ["show", `${ref}:core/release/package.json`], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  if (result.status !== 0) return false;
+  const { version } = JSON.parse(result.stdout) as { version: string };
+  return semver.gte(version, "1.0.0");
+}
+
 const expected = new Set(reports.map((report) => report.fileName));
 const stale = existsSync(reportDir)
   ? readdirSync(reportDir).filter((file) => file.endsWith(".api.md") && !expected.has(file))
@@ -66,12 +83,18 @@ const stale = existsSync(reportDir)
 
 if (BASE_REF !== undefined) {
   // Compare the sources as they are NOW against the reports at the base.
+  const majors = packagesReleasedAsMajor({
+    changesets: readdirSync(path.join(ROOT, ".changeset"))
+      .filter((file) => file.endsWith(".md") && file !== "README.md")
+      .map((file) => readFileSync(path.join(ROOT, ".changeset", file), "utf8")),
+  });
   const changes: ApiChange[] = [];
   let baseFiles = 0;
   for (const report of reports) {
     const baseText = committedAtBase({ ref: BASE_REF, fileName: report.fileName });
     if (baseText === undefined) continue; // a new package: additive
     baseFiles++;
+    if (majors.has(report.packageName)) continue; // announced
     changes.push(
       ...compareApi({
         packageName: report.packageName,
@@ -88,16 +111,17 @@ if (BASE_REF !== undefined) {
     console.log(`API report base compare vs ${BASE_REF}: no removed or changed exports (${baseFiles} packages).`);
     process.exit(0);
   }
-  const label = ENFORCE ? "BREAKING" : "advisory";
+  const enforce = FORCED || isStableAt({ ref: BASE_REF });
+  const label = enforce ? "BREAKING" : "advisory";
   console.error(`API report base compare vs ${BASE_REF}: ${changes.length} removed or changed export(s) [${label}]:`);
   for (const change of changes) console.error(`   - ${describeChange({ change })}`);
-  if (ENFORCE) {
+  if (enforce) {
     console.error(
       "\nAfter 1.0 a removed or changed plugin-facing export is a breaking change: keep the old shape, or ship it as a new major with a BREAKING CHANGES changeset.",
     );
     process.exit(1);
   }
-  console.error("\nAdvisory only until 1.0 is tagged (pass --enforce to fail on these).");
+  console.error("\nAdvisory while the base is before 1.0 (pass --enforce to fail on these).");
   process.exit(0);
 }
 
