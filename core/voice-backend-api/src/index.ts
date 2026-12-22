@@ -203,6 +203,7 @@ export interface TtsEngineExtensionPoint {
 export const ttsEngineExtensionPoint =
   createExtensionPoint<TtsEngineExtensionPoint>({
     id: "voice.ttsEngine",
+    contributions: { register: { ids: "local" } },
     description:
       "Contribute a text-to-speech engine that turns call prompts into telephony audio.",
     since: "1.0.0",
@@ -325,6 +326,7 @@ export interface VoiceProviderExtensionPoint {
 export const voiceProviderExtensionPoint =
   createExtensionPoint<VoiceProviderExtensionPoint>({
     id: "voice.provider",
+    contributions: { register: { ids: "local" } },
     description:
       "Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.",
     since: "1.0.0",
@@ -398,6 +400,7 @@ export interface SpeechToTextEngineExtensionPoint {
 export const speechToTextEngineExtensionPoint =
   createExtensionPoint<SpeechToTextEngineExtensionPoint>({
     id: "voice.speechToText",
+    contributions: { register: { ids: "local" } },
     description:
       "Contribute a speech-to-text engine that turns a caller's spoken answer into text.",
     since: "1.0.0",
@@ -487,6 +490,7 @@ export interface CallConversationEngineExtensionPoint {
 export const callConversationEngineExtensionPoint =
   createExtensionPoint<CallConversationEngineExtensionPoint>({
     id: "voice.callConversation",
+    contributions: { register: { ids: "local" } },
     description:
       "Contribute the assistant that writes assistant-composed call texts and understands spoken replies.",
     since: "1.0.0",

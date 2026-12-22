@@ -98,17 +98,14 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
   "every scaffold works the first time (published packages, empty environment)",
   () => {
     let registry: TestRegistry;
-    let browser: Browser;
     let env: NodeJS.ProcessEnv;
 
     beforeAll(async () => {
       registry = await startTestRegistry({ prefix: "scaffold-matrix-" });
       env = bareEnv({ tmpRoot: registry.tmpRoot, extra: registry.env });
-      browser = await chromium.launch();
     }, 900_000);
 
     afterAll(async () => {
-      await browser?.close();
       await registry?.stop();
     });
 
@@ -170,6 +167,10 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
             "drizzle-orm",
             "@checkstack/common",
             "@checkstack/frontend-api",
+            "@orpc/contract",
+            "@orpc/server",
+            "better-auth",
+            "@types/node",
           ]) {
             expect([...new Set(versions(name))], name).toHaveLength(1);
           }
@@ -214,6 +215,7 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
 
         it("bun run dev shows the contribution to a signed-in administrator", async () => {
           session = await startDevSession({ cwd: packageDir(), env });
+          const browser = await chromium.launch();
           const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
           try {
             await page.goto(session.appUrl);
@@ -227,7 +229,7 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
               { cause: error },
             );
           } finally {
-            await page.close();
+            await browser.close();
           }
         }, 600_000);
 
@@ -292,7 +294,7 @@ async function showsPlugin({
   await page.getByRole("button", { name: "New item" }).click();
   await page.getByLabel(/^Name/).fill("First item");
   await page.getByRole("button", { name: "Create item" }).click();
-  await expect(page.getByRole("cell", { name: "First item" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "First item", exact: true })).toBeVisible();
   // A `defaultNow()` column and the browser agree on what time it is.
   await expect(page.getByText(/less than a minute ago|just now|now/i).first()).toBeVisible();
   await page.getByRole("button", { name: "Delete First item" }).click();

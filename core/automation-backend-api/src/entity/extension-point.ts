@@ -33,6 +33,7 @@ export interface EntityExtensionPoint {
  */
 export const entityExtensionPoint = createExtensionPoint<EntityExtensionPoint>({
   id: "automation.entity",
+    contributions: { defineEntity: { ids: "given", idAt: "kind" }, declareNonReactiveState: "call", onEntityChanged: "call" },
   description: "Define reactive entity kinds and subscribe to entity changes, the typed path to the automation engine's reactive state.",
   since: "1.0.0",
 });

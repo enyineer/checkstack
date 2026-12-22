@@ -20,6 +20,7 @@ export interface TourChapterExtensionPoint {
 export const tourChapterExtensionPoint =
 createExtensionPoint<TourChapterExtensionPoint>({
     id: "tips.tourChapters",
+    contributions: { register: "call" },
     description: "Contribute welcome-tour chapters so the assistant can list and explain them.",
     since: "1.0.0",
   });

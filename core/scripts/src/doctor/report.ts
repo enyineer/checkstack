@@ -1,3 +1,4 @@
+import type { PluginPart } from "@checkstack/common";
 import type { CompatCheck } from "./compat";
 import type { ManifestCheck } from "./manifest";
 
@@ -9,11 +10,13 @@ export type DoctorCheck =
   | "ai-exposure"
   | "api-docs"
   | "input-bounds"
+  | "procedures"
   | "ia-placement"
   | "manage-capabilities"
   | "settings"
   | "capabilities"
   | "config-bounds"
+  | "contributions"
   | "dependency-direction";
 
 export interface DoctorFinding {
@@ -23,17 +26,25 @@ export interface DoctorFinding {
   message: string;
 }
 
-export interface DoctorPackage {
+export type DoctorPackage = {
   name: string;
   dir: string;
-  /** The part of the plugin this target audits. */
-  type: "common" | "backend-api" | "backend" | "frontend";
-  /**
-   * Set when the package is a single-package plugin: its three parts are three
-   * targets of one directory, each with its own source directory and entry.
-   */
-  single?: boolean;
-}
+} & (
+  | {
+      /** The kind of package this target audits. */
+      type: "common" | "backend-api" | "backend" | "frontend";
+      single?: false;
+    }
+  | {
+      /** The part of a single-package plugin this target audits. */
+      type: PluginPart;
+      /**
+       * A single-package plugin: its three parts are three targets of one
+       * directory, each with its own source directory and entry.
+       */
+      single: true;
+    }
+);
 
 export interface DoctorReport {
   /** The directory doctor was pointed at. */
@@ -56,11 +67,15 @@ export const DOCTOR_CHECK_DESCRIPTIONS: Record<DoctorCheck, string> = {
   "ai-exposure": "every user-facing procedure declares meta.ai",
   "api-docs": "every procedure has valid meta.docs",
   "input-bounds": "every string and array in a procedure input is bounded",
+  procedures:
+    "an update fills in no defaults, and a delete of a team-scoped resource declares it",
   "ia-placement": "every route has an information-architecture placement",
   "manage-capabilities": "route gates cover the team capability of the types they manage",
   settings: "settings sections are gated on a change-level rule",
   capabilities: "the capability registry is consistent",
   "config-bounds": "strategy, collector and action configs are described and bounded",
+  contributions:
+    "every definition handed to an extension point has an id of this plugin, once, and calls a method the point has",
   "dependency-direction":
     "a *-backend-api contract package depends on no *-backend, and a backend or frontend depends on no other plugin's backend or frontend",
 };

@@ -108,6 +108,7 @@ export interface UsageMetricsExtensionPoint {
 export const usageMetricsExtensionPoint =
   createExtensionPoint<UsageMetricsExtensionPoint>({
     id: "usage-reporting.metric",
+    contributions: { register: "call" },
     description: "Contribute usage metrics (sizes, gauges, counters) to opt-in usage reporting.",
     since: "1.0.0",
   });

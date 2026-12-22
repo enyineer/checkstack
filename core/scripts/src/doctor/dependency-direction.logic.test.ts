@@ -162,7 +162,7 @@ describe("formatDependencyViolations", () => {
       violations: [{ from: "@checkstack/a-backend", to: "@checkstack/b-common" }],
     });
     expect(text).toContain("@checkstack/a-backend -> @checkstack/b-common");
-    expect(text).toContain("dependencies.md");
+    expect(text).toContain("architecture/dependency-direction/");
   });
 
   it("reports OK when clean", () => {

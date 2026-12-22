@@ -29,6 +29,7 @@ export interface StorageAdapterExtensionPoint {
 export const storageAdapterExtensionPoint =
 createExtensionPoint<StorageAdapterExtensionPoint>({
     id: "storage.adapter",
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a storage adapter (S3-compatible storage, a local folder, Postgres, ...).",
     since: "1.0.0",
   });

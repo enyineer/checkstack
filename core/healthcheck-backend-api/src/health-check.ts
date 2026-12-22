@@ -364,6 +364,7 @@ export interface HealthCheckTemplateExtensionPoint {
 export const healthCheckTemplateExtensionPoint =
   createExtensionPoint<HealthCheckTemplateExtensionPoint>({
     id: "healthcheck.template",
+    contributions: { registerTemplates: "call" },
     description:
       "Contribute ready-made templates (a preset config plus starting rules) to a health-check strategy owned by another plugin.",
     since: "1.0.0",
@@ -412,6 +413,7 @@ export interface HealthCheckStrategyExtensionPoint {
 export const healthCheckStrategyExtensionPoint =
   createExtensionPoint<HealthCheckStrategyExtensionPoint>({
     id: "healthcheck.strategy",
+    contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description:
       "Contribute a kind of health check (HTTP, TCP, SQL, ...): its config schema, transport client and result aggregation.",
     since: "1.0.0",

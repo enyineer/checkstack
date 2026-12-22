@@ -26,6 +26,7 @@ export interface QueueBackendExtensionPoint {
 export const queueBackendExtensionPoint =
   createExtensionPoint<QueueBackendExtensionPoint>({
     id: "queue.backend",
+    contributions: { register: { ids: "legacy", boundedConfigs: ["config"] } },
     description: "Register a queue backend (in-memory, BullMQ, ...) that the queue manager can select.",
     since: "1.0.0",
     initBeforeConsumersOf: [coreServices.queueManager],
@@ -48,6 +49,7 @@ export interface CacheBackendExtensionPoint {
 export const cacheBackendExtensionPoint =
   createExtensionPoint<CacheBackendExtensionPoint>({
     id: "cache.backend",
+    contributions: { register: { ids: "legacy", boundedConfigs: ["config"] } },
     description: "Register a cache backend (in-memory, Redis, ...) that the cache manager can select.",
     since: "1.0.0",
     initBeforeConsumersOf: [coreServices.cacheManager],

@@ -31,8 +31,8 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@orpc/client": "1.15.0",
-    "@orpc/contract": "^1.15.7",
-    "@orpc/tanstack-query": "^1.14.4"
+    "@orpc/contract": "1.15.0",
+    "@orpc/tanstack-query": "1.15.0"
   },
   "peerDependencies": {
     "@module-federation/vite": "1.16.15",

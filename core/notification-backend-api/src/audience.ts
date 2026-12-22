@@ -123,6 +123,7 @@ export interface NotificationAudienceExtensionPoint {
 export const notificationAudienceExtensionPoint =
   createExtensionPoint<NotificationAudienceExtensionPoint>({
     id: "notification.audience",
+    contributions: { register: { ids: "local" } },
     description: "Register an audience sink that receives the resolved audience of a notification.",
     since: "1.0.0",
   });

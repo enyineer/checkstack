@@ -146,6 +146,7 @@ export interface SearchProviderExtensionPoint {
 export const searchProviderExtensionPoint =
   createExtensionPoint<SearchProviderExtensionPoint>({
     id: "command.searchProvider",
+    contributions: { register: "call" },
     description: "Contribute command palette search results (entities, pages, settings) that the palette and the `command.findSettings` agent tool query.",
     since: "1.0.0",
   });

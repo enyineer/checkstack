@@ -1,4 +1,5 @@
 import type { PluginMetadata } from "@checkstack/common";
+import type { ContributionRule, ContributionRules } from "./contribution";
 import type { ServiceRef } from "./service-ref";
 
 /**
@@ -28,6 +29,11 @@ export interface ExtensionPoint<T> {
    * queue manager needs the queue backends registered).
    */
   initBeforeConsumersOf?: ServiceRef<unknown>[];
+  /**
+   * What each handle method takes (see {@link ContributionRules}), so
+   * `createTestPlugin` and `doctor` reject what the owner's registry rejects.
+   */
+  contributions?: Readonly<Record<string, ContributionRule>>;
   T: T; // phantom type for type safety
 }
 
@@ -39,19 +45,25 @@ export interface ExtensionPoint<T> {
 export type ExtensionPointFactory<T> = (args: { plugin: PluginMetadata }) => T;
 
 /** What `createExtensionPoint` takes beyond the handle type. */
-export interface ExtensionPointOptions {
+export interface ExtensionPointOptions<T = unknown> {
   /** The point's id, qualified by the owning plugin (`"gitops.providerType"`). */
   id: string;
   description?: string;
   since?: string;
   initBeforeConsumersOf?: ServiceRef<unknown>[];
+  /**
+   * What each method of the handle takes, one entry per method. With it, a
+   * contributing plugin's unit test fails on an empty, foreign or repeated id,
+   * an unbounded config and a misspelled method, as the host would at boot.
+   */
+  contributions?: ContributionRules<T>;
 }
 
 /**
  * Creates a reference to an extension point.
  */
 export function createExtensionPoint<T>(
-  options: ExtensionPointOptions,
+  options: ExtensionPointOptions<T>,
 ): ExtensionPoint<T> {
   return { ...options } as ExtensionPoint<T>;
 }
@@ -64,7 +76,7 @@ export function createExtensionPoint<T>(
  * that many plugins add to.
  */
 export function createSingleOwnerExtensionPoint<T>(
-  options: Omit<ExtensionPointOptions, "initBeforeConsumersOf">,
+  options: Omit<ExtensionPointOptions<T>, "initBeforeConsumersOf">,
 ): ExtensionPoint<T> {
   return { ...options, singleContributor: true } as ExtensionPoint<T>;
 }

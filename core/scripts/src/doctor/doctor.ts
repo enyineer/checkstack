@@ -53,6 +53,11 @@ import {
   type LoadedModule,
 } from "./contracts";
 import { auditDependencyDirection, readPackageManifest } from "./dependencies";
+import {
+  auditDuplicateSingletons,
+  auditOwnership,
+  auditThirdPartyId,
+} from "./identity";
 import { auditLayering, readSourceFiles } from "./layering";
 import {
   auditManifest,
@@ -62,6 +67,7 @@ import {
   pluginPartEntries,
   pluginTitlesInModule,
 } from "./manifest";
+import { auditTeamScopedDeletes, auditUpdateDefaults } from "./procedures";
 import type { DoctorFinding, DoctorPackage, DoctorReport } from "./report";
 
 interface PackageJson {
@@ -150,7 +156,7 @@ export function resolveTargets({ dir }: { dir: string }): {
     );
   }
   const partOrder = (type: DoctorPackage["type"]): number =>
-    PLUGIN_PARTS.indexOf(type);
+    (PLUGIN_PARTS as readonly string[]).indexOf(type);
   return {
     packages: packages.toSorted(
       (a, b) =>
@@ -273,6 +279,8 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
   // A single-package plugin is several targets of one directory: its manifest
   // and layering are audited once.
   const manifestsAudited = new Set<string>();
+  // The packages of one plugin share its id: it is reported once.
+  const idsAudited = new Set<string>();
 
   // Frontend remote names must be unique across the audited packages and the
   // workspace (the derivation from the package name is not injective).
@@ -290,7 +298,9 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
   }
 
   for (const target of packages) {
-    const pkgJson = readJson<PackageJson>(path.join(target.dir, "package.json"));
+    const pkgJson = readJson<PackageJson & Record<string, unknown>>(
+      path.join(target.dir, "package.json"),
+    );
     const exists = (relative: string): boolean =>
       fs.existsSync(path.join(target.dir, relative));
 
@@ -312,6 +322,8 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
           pkg: pkgJson,
           hostRelease: readHostRelease({ dir: target.dir }),
         }),
+        ...auditOwnership({ pkg: pkgJson }),
+        ...auditDuplicateSingletons({ dir: target.dir, pkg: pkgJson }),
         ...auditHostSharedDeps({ pkg: pkgJson }),
         ...auditSharedDeps({
           pkg: pkgJson,
@@ -353,6 +365,13 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
       })) {
         add({ check: finding.check, pkg: target.name, messages: [finding.message] });
       }
+      for (const pluginId of pluginIdsInModule({ module: entry })) {
+        if (idsAudited.has(pluginId)) continue;
+        idsAudited.add(pluginId);
+        for (const finding of auditThirdPartyId({ packageName: target.name, pluginId })) {
+          add({ check: finding.check, pkg: target.name, messages: [finding.message] });
+        }
+      }
       if (target.type === "common") {
         commonEntries.push(entry);
         const titles = pluginTitlesInModule({ module: entry });
@@ -378,6 +397,14 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
       });
       if (contract) {
         contractModules.push(contract);
+        add({
+          check: "procedures",
+          pkg: target.name,
+          messages: [
+            ...auditUpdateDefaults({ module: contract }),
+            ...auditTeamScopedDeletes({ module: contract }),
+          ],
+        });
         const procedures = collectContractProcedures({ module: contract });
         add({
           check: "ai-exposure",
@@ -511,6 +538,13 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
     try {
       const captured = await captureRegistrations({
         dirs: backendDirs.map((target) => target.dir),
+        // Contributions are made in `init`, some in `afterPluginsReady`.
+        afterPluginsReady: true,
+      });
+      add({
+        check: "contributions",
+        pkg: backendDirs[0]!.name,
+        messages: captured.contributionProblems.map(({ message }) => message),
       });
       for (const { pluginId, id, definition } of captured.definitions) {
         const config = (definition as { config?: { schema?: unknown } }).config;

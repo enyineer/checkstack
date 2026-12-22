@@ -9,6 +9,7 @@
 // zod is NOT re-exported: import it from "zod" like any other library.
 
 export { createServiceRef, type ServiceRef } from "./service-ref";
+export * from "./contribution";
 export * from "./extension-point";
 export * from "./owned-registry";
 export * from "./config-registry-validator";
@@ -17,6 +18,7 @@ export * from "./infrastructure-extension-points";
 export * from "./plugin-system";
 export * from "./run-once";
 export * from "./jobs";
+export * from "./job-claims";
 export * from "./errors";
 export * from "./clients";
 export * from "./scoped-transaction";

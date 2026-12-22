@@ -23,6 +23,7 @@ export interface AuthStrategyExtensionPoint {
 export const authStrategyExtensionPoint =
 createExtensionPoint<AuthStrategyExtensionPoint>({
     id: "auth.strategy",
+    contributions: { register: { ids: "legacy", boundedConfigs: ["config"], startsEmptyConfigs: ["config"] } },
     description: "Contribute a sign-in method (email and password, an OAuth / OIDC provider, LDAP, SAML, a custom protocol).",
     since: "1.0.0",
   });
@@ -34,6 +35,7 @@ createExtensionPoint<AuthStrategyExtensionPoint>({
 export const linkCodeChannelExtensionPoint =
   createExtensionPoint<LinkCodeChannelExtensionPoint>({
     id: "auth.linkCodeChannel",
+    contributions: { register: { ids: "local" } },
     description: "Contribute the \"deliver a link code to a user's confirmed channel\" implementation (notification-backend does).",
     since: "1.0.0",
   });

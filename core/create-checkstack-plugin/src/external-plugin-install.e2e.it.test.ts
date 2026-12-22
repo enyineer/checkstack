@@ -284,6 +284,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         baseName: BASE_NAME,
         description: "Widget e2e plugin",
         packageScope: PACKAGE_SCOPE,
+        ownership: { author: "Ada", license: "MIT" },
         layout: "packages",
         resolveVersion,
       });

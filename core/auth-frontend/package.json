@@ -20,13 +20,13 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "^1.7.7",
+    "@better-auth/oauth-provider": "1.7.29",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "better-auth": "^1.7.7",
+    "better-auth": "1.7.29",
     "lucide-react": "^1.91.0",
     "zod": "^4.0.0"
   },

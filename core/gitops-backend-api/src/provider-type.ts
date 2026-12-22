@@ -107,6 +107,7 @@ export interface GitOpsProviderTypeExtensionPoint {
 export const gitopsProviderTypeExtensionPoint =
   createExtensionPoint<GitOpsProviderTypeExtensionPoint>({
     id: "gitops.providerType",
+    contributions: { register: { ids: "local" } },
     description:
       "Add a repository host (config form, scraper, source links) GitOps can sync from.",
     since: "1.0.0",

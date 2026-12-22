@@ -2,7 +2,9 @@ import { resetSandboxPolicyProvider } from "@checkstack/backend-api/sandbox";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  checkContribution,
   type BackendPlugin,
+  type ExtensionPoint,
 } from "@checkstack/backend-api";
 import {
   createRecordingProxy as deepProxy,
@@ -12,6 +14,7 @@ import {
   PLUGIN_PART_SOURCES,
   backendEntryFile,
   extractErrorMessage,
+  isFirstPartyPackage,
 } from "@checkstack/common";
 
 /**
@@ -45,6 +48,11 @@ export interface CapturedRegistrations {
    * carries as an id (GitOps kinds carry `kind`, entities carry `kind`).
    */
   calls: Array<{ pluginId: string; method: string; arg: unknown }>;
+  /**
+   * Calls on an extension point handle that break what the point declares
+   * (`createExtensionPoint({ contributions })`): the message of each.
+   */
+  contributionProblems: Array<{ pluginId: string; message: string }>;
   /** Plugins whose init threw inside the harness (message only). */
   initFailures: Record<string, string>;
 }
@@ -174,6 +182,7 @@ async function captureRegistrationsUnguarded(
     namespaces: {},
     definitions: [],
     calls: [],
+    contributionProblems: [],
     initFailures: {},
   };
   // A few plugins read required environment variables at init.
@@ -190,6 +199,9 @@ async function captureRegistrationsUnguarded(
     const plugin = module.default;
     if (!plugin || typeof plugin.register !== "function") continue;
     const pluginId = plugin.metadata.pluginId;
+    const packageName = (
+      JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { name: string }
+    ).name;
 
     const ids = new Set<string>();
     const versions: Record<string, number> = {};
@@ -232,6 +244,39 @@ async function captureRegistrationsUnguarded(
       afterPluginsReady?: (deps: Record<string, unknown>) => Promise<unknown>;
     }> = [];
 
+    const contributed = new Set<string>();
+    const checkedHandle = ({
+      ref,
+      recorder,
+    }: {
+      ref: ExtensionPoint<unknown>;
+      recorder: unknown;
+    }): unknown =>
+      new Proxy(recorder as object, {
+        get: (target, method) => {
+          const call = Reflect.get(target, method) as unknown;
+          if (typeof method === "symbol" || typeof call !== "function") return call;
+          return (...args: unknown[]) => {
+            try {
+              checkContribution({
+                point: ref,
+                method,
+                definition: args[0],
+                plugin: plugin.metadata,
+                firstParty: isFirstPartyPackage({ name: packageName }),
+                seen: contributed,
+              });
+            } catch (error) {
+              result.contributionProblems.push({
+                pluginId,
+                message: extractErrorMessage(error),
+              });
+            }
+            return (call as (...a: unknown[]) => unknown)(...args);
+          };
+        },
+      });
+
     let registering = true;
     const env = new Proxy(
       {},
@@ -243,7 +288,7 @@ async function captureRegistrationsUnguarded(
             };
           }
           if (prop === "getExtensionPoint") {
-            return (ref: { id?: string } | undefined) => {
+            return (ref: ExtensionPoint<unknown> | undefined) => {
               // Mirror the plugin loader: register() only declares, so a
               // contribution made there would fail at boot. Fail here too.
               if (registering) {
@@ -251,7 +296,8 @@ async function captureRegistrationsUnguarded(
                   `Plugin ${pluginId} called env.getExtensionPoint('${ref?.id ?? "?"}') from register(); contribute from init.`,
                 );
               }
-              return deepProxy({ record });
+              const recorder = deepProxy({ record });
+              return ref ? checkedHandle({ ref, recorder }) : recorder;
             };
           }
           if (prop === "registerExtensionPoint") return () => {};

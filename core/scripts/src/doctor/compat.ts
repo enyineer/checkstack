@@ -19,6 +19,7 @@ import {
   findRemoteNameCollisions,
   PLUGIN_API_VERSION,
   hasFrontendPart,
+  hostEnginesRange,
   isFirstPartyPackage,
   pluginCheckstackBlockSchema,
   pluginPackageTypeSchema,
@@ -114,7 +115,7 @@ export function auditCompatibility({
   const block = isRecord(pkg.checkstack) ? pkg.checkstack : {};
   const engines = block.engines;
   const example = hostRelease
-    ? `^${releaseCore({ version: hostRelease })?.split(".")[0] ?? "1"}.0.0`
+    ? hostEnginesRange({ hostVersion: hostRelease })
     : "^1.0.0";
   const finding = (message: string): CompatFinding[] => [
     { check: "compatibility", message },
@@ -162,7 +163,7 @@ export function auditCompatibility({
   if (engines === undefined) {
     if (isFirstPartyPackage({ name })) return [];
     return withApi(finding(
-      `package.json checkstack.engines is missing. The host refuses a plugin that does not say which Checkstack versions it supports. Add \`"checkstack": { "engines": "${example}" }\` (the host release major your @checkstack/* dependencies come from).`,
+      `package.json checkstack.engines is missing. The host refuses a plugin that does not say which Checkstack versions it supports. Add \`"checkstack": { "engines": "${example}" }\` (the host release line your @checkstack/* dependencies come from).`,
     ));
   }
   if (typeof engines !== "string" || semver.validRange(engines) === null) {

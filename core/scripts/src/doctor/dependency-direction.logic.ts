@@ -531,6 +531,10 @@ export function findClassificationConflicts({
   return platform.filter((name) => domainSet.has(name));
 }
 
+/** Where the rules are explained for people without this repository. */
+const DEPENDENCY_DOCS =
+  "https://enyineer.github.io/checkstack/developer-guide/architecture/dependency-direction/";
+
 export function formatDependencyViolations({
   violations,
 }: {
@@ -544,7 +548,7 @@ export function formatDependencyViolations({
     "",
     "A platform package must never depend on a domain package. Invert it: define an",
     "extension point / slot in the platform package and let the domain plugin fill it.",
-    "See .claude/rules/dependencies.md.",
+    `See ${DEPENDENCY_DOCS}.`,
   ].join("\n");
 }
 
@@ -562,7 +566,7 @@ export function formatDomainFrontendViolations({
     "A domain plugin's *-frontend must not depend on another domain plugin's *-frontend.",
     "Move what it needs into the owning plugin's *-common (a slot definition, a pure",
     "helper, a hook over its contract), or have the other plugin fill a slot the first",
-    "one renders. See .claude/rules/dependencies.md.",
+    `one renders. See ${DEPENDENCY_DOCS}.`,
   ].join("\n");
 }
 
@@ -579,8 +583,8 @@ export function formatDomainBackendViolations({
     "",
     "A domain plugin's *-backend must not depend on another domain plugin's *-backend.",
     "Move what it needs (an extension point, a hook, a contributor interface, an entity",
-    "kind id) into the owner's *-backend-api contract package and depend on that. See",
-    ".claude/rules/dependencies.md.",
+    "kind id) into the owner's *-backend-api contract package and depend on that.",
+    `See ${DEPENDENCY_DOCS}.`,
   ].join("\n");
 }
 
@@ -597,7 +601,7 @@ export function formatFoundationViolations({
     "",
     "backend-api, frontend-api, common and ui sit below every plugin and must not depend",
     "on a domain package. Move the domain contract into the owning plugin's *-backend-api",
-    "or *-common and import it from there. See .claude/rules/dependencies.md.",
+    `or *-common and import it from there. See ${DEPENDENCY_DOCS}.`,
   ].join("\n");
 }
 
@@ -614,6 +618,6 @@ export function formatContractViolations({
     "",
     "A *-backend-api contract package must stay implementation-free: it may depend on",
     "backend-api, common and *-common packages, never on a *-backend or *-frontend.",
-    "See .claude/rules/dependencies.md.",
+    `See ${DEPENDENCY_DOCS}.`,
   ].join("\n");
 }

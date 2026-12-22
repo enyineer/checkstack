@@ -44,6 +44,8 @@ export type FamilyPackageJson = {
   name: string;
   dependencies: DependencyMap;
   devDependencies: DependencyMap;
+  checkstack: Record<string, unknown>;
+  scripts: Record<string, string>;
 } & Record<string, unknown>;
 
 function sorted(map: DependencyMap): DependencyMap {

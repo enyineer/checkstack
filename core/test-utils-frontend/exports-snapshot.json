@@ -50,6 +50,7 @@
       "renderProblemEvidence": "function",
       "screen": "const",
       "teamPersona": "function",
+      "typeInto": "function",
       "userPersona": "function",
       "waitFor": "function"
     },

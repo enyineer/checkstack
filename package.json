@@ -110,7 +110,7 @@
     "zod": "^4.6.7"
   },
   "dependencies": {
-    "@orpc/contract": "^1.15.7"
+    "@orpc/contract": "1.15.0"
   },
   "overrides": {
     "css-what": "^8.1.0",
@@ -131,7 +131,7 @@
     "adm-zip": "^0.6.1",
     "undici": "^7.29.0",
     "@orpc/client": "1.15.0",
-    "@orpc/contract": "^1.15.7",
+    "@orpc/contract": "1.15.0",
     "@orpc/server": "1.15.0",
     "@orpc/shared": "1.15.0",
     "@orpc/standard-server": "1.15.0",
@@ -158,7 +158,7 @@
     "adm-zip": "^0.6.1",
     "undici": "^7.29.0",
     "@orpc/client": "1.15.0",
-    "@orpc/contract": "^1.15.7",
+    "@orpc/contract": "1.15.0",
     "@orpc/server": "1.15.0",
     "@orpc/shared": "1.15.0",
     "@orpc/standard-server": "1.15.0",

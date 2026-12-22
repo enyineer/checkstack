@@ -24,7 +24,7 @@
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
-    "@orpc/contract": "^1.15.7",
+    "@orpc/contract": "1.15.0",
     "zod": "^4.2.1"
   },
   "peerDependencies": {

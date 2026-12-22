@@ -434,6 +434,7 @@ export interface StatusWidgetTypeExtensionPoint {
 export const statusWidgetTypeExtensionPoint =
   createExtensionPoint<StatusWidgetTypeExtensionPoint>({
     id: "statuspage.widgetType",
+    contributions: { register: { ids: "local" } },
     description: "Register a status page widget type owned by a domain plugin.",
     since: "1.0.0",
   });

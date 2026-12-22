@@ -307,6 +307,7 @@ export interface ProblemMuteSourceExtensionPoint {
 export const problemKindExtensionPoint =
   createExtensionPoint<ProblemKindExtensionPoint>({
     id: "problems.kind",
+    contributions: { register: { ids: "qualified", idAt: "kind.kindId" } },
     description: "Register problem kinds.",
     since: "1.0.0",
   });
@@ -315,6 +316,7 @@ export const problemKindExtensionPoint =
 export const problemLinkTypeExtensionPoint =
   createExtensionPoint<ProblemLinkTypeExtensionPoint>({
     id: "problems.linkType",
+    contributions: { register: { ids: "qualified", idAt: "linkType.linkTypeId" } },
     description: "Register problem link types.",
     since: "1.0.0",
   });
@@ -323,6 +325,7 @@ export const problemLinkTypeExtensionPoint =
 export const problemMuteSourceExtensionPoint =
   createExtensionPoint<ProblemMuteSourceExtensionPoint>({
     id: "problems.muteSource",
+    contributions: { register: { ids: "local", idAt: "source.id" } },
     description: "Register problem mute sources.",
     since: "1.0.0",
   });

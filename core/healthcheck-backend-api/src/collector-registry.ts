@@ -61,6 +61,7 @@ export interface HealthCheckCollectorExtensionPoint {
 export const healthCheckCollectorExtensionPoint =
   createExtensionPoint<HealthCheckCollectorExtensionPoint>({
     id: "healthcheck.collector",
+    contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description:
       "Contribute a collector: an extra metric probe that runs inside a health check's transport.",
     since: "1.0.0",

@@ -71,7 +71,7 @@
     "@checkstack/usage-reporting-common": "workspace:*",
     "@checkstack/voice-common": "workspace:*",
     "@orpc/client": "1.15.0",
-    "@orpc/openapi-client": "^1.14.3"
+    "@orpc/openapi-client": "1.15.0"
   },
   "devDependencies": {
     "typescript": "^5.7.2",
