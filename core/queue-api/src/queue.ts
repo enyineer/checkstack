@@ -1,12 +1,19 @@
 import type { ConnectionTestOutcome } from "@checkstack/common";
 
 export interface QueueJob<T = unknown> {
+  /**
+   * The id `enqueue` returned (the caller's `jobId` when it passed one). For a
+   * run of a recurring schedule it is an id of that one run.
+   */
   id: string;
   data: T;
+  /** {@link EnqueueOptions.priority}; higher runs first. */
   priority?: number;
+  /** When the job was enqueued; for a recurring run, when it was due. */
   timestamp: Date;
   /**
-   * Number of processing attempts (for retry logic)
+   * How many earlier attempts of this consumer group failed: 0 on the first
+   * run, 1 on the first retry.
    */
   attempts?: number;
 }
@@ -28,43 +35,106 @@ export type RecurringJobDetails<T = unknown> = {
   nextRunAt?: Date;
 } & RecurringSchedule;
 
+/**
+ * A job that has not started, on its way from one queue backend to another when
+ * an administrator switches the backend.
+ */
+export interface PendingJob<T = unknown> {
+  /** The public job id. */
+  id: string;
+  /** The id is the caller's `jobId`, so the job keeps deduplicating by it. */
+  deduplicate: boolean;
+  data: T;
+  priority: number;
+  timestamp: Date;
+  /** When the job is due; absent when it can run now. */
+  availableAt?: Date;
+  /** Failed attempts so far. */
+  attempts: number;
+  /** Set when only this group still has to run the job; absent for all groups. */
+  consumerGroup?: string;
+}
+
+/** Processes one job. Throwing makes the backend retry it for this group. */
 export interface QueueConsumer<T = unknown> {
   (job: QueueJob<T>): Promise<void>;
 }
 
 export interface ConsumeOptions {
   /**
-   * Consumer group ID for load balancing.
+   * The consumer group. EVERY group receives a copy of every job; within one
+   * group a job goes to exactly one consumer, wherever in the cluster it runs.
    *
-   * Messages are distributed across consumers in the same group (competing consumers).
-   * Each consumer group receives a copy of each message (broadcast).
+   * - The same group on every pod = a work queue: one pod does the work.
+   * - A group per pod (with `groupLifetime: "instance"`) = a broadcast: every
+   *   pod gets the job.
    *
-   * Example:
-   * - Same group ID = work queue (only one consumer per group gets the message)
-   * - Unique group ID per instance = broadcast (all instances get the message)
+   * The name is persisted by a distributed backend. Renaming a group strands
+   * the jobs waiting for the old name.
    */
   consumerGroup: string;
 
   /**
-   * Maximum retry attempts on failure
+   * How long the group outlives its consumers.
+   *
+   * - `"shared"` (default): the group is a durable registration. Jobs enqueued
+   *   while no pod is consuming wait for it, across restarts.
+   * - `"instance"`: the group belongs to this process. It ends when the queue
+   *   stops, and expires on its own when the process dies, so nothing piles up
+   *   for a pod that is gone. Needs a group name unique to the process.
+   *
+   * @default "shared"
+   */
+  groupLifetime?: "shared" | "instance";
+
+  /**
+   * How often a failed job is run again for this group (so `3` means up to
+   * four runs), waiting 2, 4, 8, ... seconds in between. An
+   * `UnrecoverableJobError` skips the retries.
    * @default 3
    */
   maxRetries?: number;
+}
+
+/** What {@link Queue.consume} resolves to: the handle of one consumer. */
+export interface QueueSubscription {
+  /**
+   * Stop handing jobs to this consumer. Resolves without waiting for a handler
+   * that is still running, so a handler may close its own subscription.
+   *
+   * The group stays registered when it is `"shared"`: other pods keep consuming
+   * it, and jobs wait for it when there are none. Pass `deleteGroup: true` when
+   * nobody will consume the group again (the plugin was uninstalled): the
+   * registration and the jobs waiting for it are discarded, cluster-wide.
+   */
+  close(args?: { deleteGroup?: boolean }): Promise<void>;
 }
 
 /**
  * Options of {@link Queue.enqueue}.
  */
 export interface EnqueueOptions {
-  priority?: number;
   /**
-   * Delay in seconds before the job becomes available for processing
-   * Queue backends should not make this job available until the delay expires
+   * An integer from 0 to 1000 ({@link QUEUE_MAX_PRIORITY}). Among the jobs that
+   * are ready, higher runs first; equal priorities run in enqueue order.
+   * @default 0
    */
+  priority?: number;
+  /** Seconds before the job becomes available for processing. */
   startDelay?: number;
   /**
-   * Optional unique job ID for deduplication
-   * If provided and a job with this ID already exists, behavior depends on queue implementation
+   * Deduplication id, any non-empty string. `enqueue` returns it.
+   *
+   * - While a job with this id is delayed, waiting or waiting for a retry, a
+   *   second enqueue is ignored: the job has yet to run.
+   * - While it is RUNNING, the second enqueue runs once more when the job is
+   *   done, because the running handler may already have read the old state.
+   *   However many arrive, one follow-up runs, with the data of one of them:
+   *   put ids into `data` and read the current state in the handler.
+   * - Once it finished (or failed for good) the id is free.
+   *
+   * Each consumer group deduplicates on its own. The id merges enqueues; it does
+   * not make a handler run only once ever.
    */
   jobId?: string;
 }
@@ -79,41 +149,69 @@ export type ScheduleRecurringOptions = {
    * Calling scheduleRecurring with the same jobId updates the existing job.
    */
   jobId: string;
-  /** Optional delay before first execution (for delta-based scheduling) */
+  /**
+   * Seconds before the first run of a NEW interval schedule. Ignored for a cron
+   * pattern, which carries its own times, and for a schedule that already runs
+   * with the same interval.
+   */
   startDelay?: number;
-  /** Optional priority */
+  /** See {@link EnqueueOptions.priority}. */
   priority?: number;
 } & RecurringSchedule;
 
+/**
+ * A named queue. The delivery guarantees every backend must give (and that
+ * `describeQueueContract` in `@checkstack/test-utils-backend` checks):
+ *
+ * - AT LEAST ONCE: a group can see a job twice (its pod died while the handler
+ *   ran, or a handler failed after doing part of its work and is retried).
+ *   Handlers must be idempotent.
+ * - Every consumer group gets every job that is enqueued after the group
+ *   registered. A delayed job goes to the groups that exist when it becomes
+ *   due.
+ * - A job enqueued while the queue has no group at all is held and handed to
+ *   the first group that registers.
+ */
 export interface Queue<T = unknown> {
   /**
-   * Enqueue a job for processing. Resolves to the job id.
+   * Enqueue a job for processing. Resolves to the job id once the job is
+   * stored: it then reaches every consumer group, or none if this rejects.
+   *
+   * `data` is stored as JSON, whatever the backend: consumers get a string for
+   * a `Date` and nothing for `undefined`, so a payload schema that needs a date
+   * uses `z.coerce.date()`.
    */
   enqueue(args: { data: T; options?: EnqueueOptions }): Promise<string>;
 
   /**
    * Register a consumer to process jobs.
    * `options.consumerGroup` is required: it decides whether consumers compete
-   * (same group) or each receive a copy (distinct groups).
+   * (same group) or each receive a copy (distinct groups). A second consumer
+   * of the same group shares the group's jobs with the first.
    */
   consume(args: {
     consumer: QueueConsumer<T>;
     options: ConsumeOptions;
-  }): Promise<void>;
+  }): Promise<QueueSubscription>;
 
   /**
    * Schedule a recurring job that executes at regular intervals or on a cron schedule.
    *
-   * Accepts EITHER `intervalSeconds` (fixed interval) OR `cronPattern` (cron expression).
+   * Accepts EITHER `intervalSeconds` (fixed interval) OR `cronPattern` (cron
+   * expression, in the server's time zone). Each run is
+   * one job: every consumer group gets it once, however many pods scheduled it.
    *
-   * UPDATE SEMANTICS: Calling this method with an existing jobId will UPDATE
-   * the recurring job configuration (interval, payload, priority, etc.).
-   * The queue implementation MUST:
-   * 1. Cancel any pending scheduled execution of the old job
-   * 2. Apply the new configuration
-   * 3. Schedule the next execution with the new startDelay (or immediately if not provided)
+   * A new interval schedule runs immediately (or after `startDelay`) and then
+   * every interval; a cron schedule runs at the next matching time.
    *
-   * Resolves to the job id.
+   * Calling this with the id of an existing schedule UPDATES it, and must be
+   * safe to repeat (every pod does it at boot):
+   * - Same interval or pattern: `data` and `priority` change, the next run
+   *   keeps its time. No extra run happens.
+   * - Different interval or pattern: the old next run is dropped and the new
+   *   schedule starts like a new one.
+   *
+   * Resolves to the job id; rejects a cron pattern that does not parse.
    */
   scheduleRecurring(args: {
     data: T;
@@ -121,7 +219,8 @@ export interface Queue<T = unknown> {
   }): Promise<string>;
 
   /**
-   * Cancel a recurring job.
+   * Cancel a recurring job. A no-op when it does not exist. A run that was
+   * already handed to a consumer group can still execute.
    */
   cancelRecurring(args: { jobId: string }): Promise<void>;
 
@@ -141,6 +240,23 @@ export interface Queue<T = unknown> {
   }): Promise<RecurringJobDetails<T> | undefined>;
 
   /**
+   * Hand every job that has not started to `receive`, and remove it here once
+   * `receive` resolved. Stops this process's consumers first (waiting for the
+   * running handlers); the caller calls {@link stop} afterwards. Recurring
+   * schedules and the jobs of `"instance"` groups are not included.
+   *
+   * The platform calls this when another backend takes over, on every pod, so
+   * two pods must be able to run it at the same time without either of them
+   * missing a job or handing one out twice. Resolves to the number of jobs.
+   */
+  movePending(args: {
+    receive: (job: PendingJob<T>) => Promise<void>;
+  }): Promise<number>;
+
+  /** Store a job another backend handed over by {@link movePending}. */
+  importPending(args: { job: PendingJob<T> }): Promise<void>;
+
+  /**
    * Get the number of jobs currently being processed
    * Used to warn users before switching backends
    */
@@ -155,7 +271,10 @@ export interface Queue<T = unknown> {
   testConnection(): Promise<ConnectionTestOutcome>;
 
   /**
-   * Stop consuming jobs and cleanup
+   * Stop consuming: waits for running handlers, ends this process's
+   * `"instance"` groups and releases every resource. Jobs of `"shared"` groups
+   * stay stored for the other pods and the next start (as far as the backend is
+   * `persistent`).
    */
   stop(): Promise<void>;
 
@@ -184,12 +303,24 @@ export interface Queue<T = unknown> {
 }
 
 export interface QueueStats {
+  /**
+   * Deliveries that could run now but have not started: THE lag signal. Counted
+   * per consumer group (one job waiting for two groups is 2), like
+   * `processing`, `completed` and `failed`. Excludes `delayed`.
+   */
   pending: number;
+  /**
+   * Deliveries that are not due yet: a start delay, the wait before a retry,
+   * or the next run of a recurring schedule. Not lag.
+   */
+  delayed: number;
   processing: number;
+  /** Finished deliveries the backend still remembers. */
   completed: number;
+  /** Deliveries that failed for good and that the backend still remembers. */
   failed: number;
   /**
-   * Number of active consumer groups
+   * Number of registered consumer groups
    */
   consumerGroups: number;
   /**
@@ -206,9 +337,8 @@ export interface QueueStats {
 /**
  * Lifecycle states a job can be in. Mirrors BullMQ for consistency, with
  * one virtual addition: `"pending"` is the union of `"waiting"` and
- * `"delayed"`. Most operators think of "pending work" as both — the
- * Infrastructure UI exposes it as a single tab, and the existing
- * `QueueStats.pending` already aggregates both counts.
+ * `"delayed"` (`QueueStats` counts the two apart). Most operators think of
+ * "pending work" as both, and the settings page shows it as a single tab.
  */
 export type JobState =
   | "pending"
@@ -228,6 +358,12 @@ export interface JobSummary {
   id: string;
   /** Optional job/queue name for display. */
   name?: string;
+  /**
+   * The consumer group this row is about: a job has one row per group it was
+   * delivered to. Absent while the job is not assigned to a group yet (a start
+   * delay, a recurring schedule).
+   */
+  consumerGroup?: string;
   state: JobState;
   /** Time the job was first enqueued. */
   enqueuedAt: Date;

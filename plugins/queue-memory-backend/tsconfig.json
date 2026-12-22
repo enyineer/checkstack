@@ -14,6 +14,9 @@
       "path": "../../core/queue-api"
     },
     {
+      "path": "../../core/test-utils-backend"
+    },
+    {
       "path": "../queue-memory-common"
     }
   ]

@@ -81,6 +81,15 @@ export function createMockQueueManager(): QueueManager {
           handler: async (job: QueueJob<T>) => await handler(job),
           maxRetries: options.maxRetries ?? 3,
         });
+        return {
+          close: async () => {
+            consumers.delete(options.consumerGroup);
+          },
+        };
+      },
+      movePending: async () => 0,
+      importPending: async ({ job }) => {
+        await mockQueue.enqueue({ data: job.data });
       },
       scheduleRecurring: async ({ data, options }) => {
         recurringJobs.set(options.jobId, {
@@ -119,6 +128,7 @@ export function createMockQueueManager(): QueueManager {
       },
       getStats: async () => ({
         pending: jobs.length,
+        delayed: 0,
         processing: 0,
         completed: 0,
         failed: 0,
@@ -146,22 +156,28 @@ export function createMockQueueManager(): QueueManager {
     getPlugins: () => [],
     getPlugin: () => {},
     getActiveConfig: () => ({}),
+    getRedactedConfig: async () => ({}),
     setActiveBackend: async ({
       pluginId,
     }: {
       pluginId: string;
     }): Promise<SwitchResult> => {
       activePluginId = pluginId;
-      return { success: true, migratedRecurringJobs: 0, warnings: [] };
+      return {
+        success: true,
+        migratedRecurringJobs: 0,
+        movedJobs: 0,
+        warnings: [],
+      };
     },
     testBackend: async () => ({
       ok: true,
       message: "The mock queue is ready.",
     }),
     getActiveState: () => ({ status: "active", pluginId: activePluginId }),
-    getInFlightJobCount: async () => 0,
     getAggregatedStats: async () => ({
       pending: 0,
+      delayed: 0,
       processing: 0,
       completed: 0,
       failed: 0,
