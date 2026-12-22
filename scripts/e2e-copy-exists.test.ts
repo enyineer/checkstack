@@ -27,8 +27,9 @@ const ROOT = join(import.meta.dir, "..");
 
 const SPEC_GLOBS = [
   "core/e2e/tests/**/*.ts",
-  "core/e2e/*.e2e.it.test.ts",
-  "core/create-checkstack-plugin/src/*.e2e.it.test.ts",
+  // Browser-driven integration tests outside the Playwright project.
+  "core/**/*.e2e.it.test.ts",
+  "plugins/**/*.e2e.it.test.ts",
 ];
 const SOURCE_GLOBS = [
   "core/**/src/**/*.{ts,tsx}",
