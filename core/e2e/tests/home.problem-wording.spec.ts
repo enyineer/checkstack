@@ -128,8 +128,8 @@ test.describe("Home problem wording", () => {
       await expect(
         page.getByRole("heading", { name: "System health" }),
       ).toBeVisible({ timeout: NAV_TIMEOUT });
-      // The system's card carries its STATUS badge ("Degraded"), never "Critical".
-      await expect(page.getByText("Degraded", { exact: true }).first()).toBeVisible({
+      // The system's row carries its STATUS word ("Degraded"), never "Critical".
+      await expect(page.getByText(/^Degraded · \d+ signals?$/).first()).toBeVisible({
         timeout: NAV_TIMEOUT,
       });
       await expect(page.locator("body")).not.toContainText("Critical issues active");

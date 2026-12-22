@@ -18,7 +18,7 @@ import {
  */
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
 
-const WRITE_LEVEL_RADIOS = 'input[name="mcp-write-level"]';
+const WRITE_LEVEL_RADIOS = '[role="radiogroup"][aria-label="What may this connection change?"] input[type="radio"]';
 
 /** Screenshot the current page into SHOTS_DIR when it is set (no-op in CI). */
 async function shoot(page: Page, name: string): Promise<void> {

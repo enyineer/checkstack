@@ -336,7 +336,7 @@ export function SegmentedControl<TValue extends string>(
             className={segmentClasses({ size, selected, first: index === 0, wrap })}
           >
             {option.icon && (
-              <span aria-hidden className="mr-1.5 inline-flex align-middle [&>svg]:size-3.5">
+              <span aria-hidden className="mr-1.5 inline-flex align-middle [&>svg.lucide]:size-3.5">
                 {option.icon}
               </span>
             )}

@@ -42,7 +42,9 @@ export function CodeBlock({
   className,
 }: CodeBlockProps): React.ReactElement {
   return (
-    <div className={cn("relative", className)}>
+    // `min-w-0`: as a grid or flex child the block scrolls a long line itself
+    // instead of widening its parent (a dialog would overflow sideways).
+    <div className={cn("relative min-w-0", className)}>
       <pre
         // A scrollable region must be focusable, or a keyboard user cannot scroll it.
         tabIndex={0}

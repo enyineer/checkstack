@@ -440,8 +440,10 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       // The list names a plugin by its readable title (a plugin that declares
       // none gets a sentence-case name from its id: "widget" -> "Widget"); the
       // package name sits behind the row's collapsed "Details" disclosure.
-      await expect(page.getByRole("cell", { name: /^Widget/ })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText(primaryName).first()).toBeAttached({ timeout: 15_000 });
+      const pluginRow = page.getByRole("row", { name: /^Widget/ });
+      await expect(pluginRow).toBeVisible({ timeout: 15_000 });
+      await pluginRow.getByRole("button", { name: /Details/ }).click();
+      await expect(page.getByText(primaryName).first()).toBeVisible({ timeout: 15_000 });
 
       // --- (backend) the plugin's API responds ---
       // `listItems` is access-gated (widgetAccess.read), so call it through the
