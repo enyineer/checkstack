@@ -4042,7 +4042,7 @@ function preloadMarkdownHtml(): void
 
 ### prepareConfigSubmit
 ```ts
-function prepareConfigSubmit({ schema, value, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; keepExistingSecretFields?: string[]; }): { ok: true; config: Record<string, unknown>; } | { ok: false; errors: FieldErrorMap; loading?: true; }
+function prepareConfigSubmit({ schema, value, stored, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; stored?: Record<string, unknown>; keepExistingSecretFields?: string[]; }): { ok: true; config: Record<string, unknown>; } | { ok: false; errors: FieldErrorMap; loading?: true; }
 ```
 
 ### progressPercent
@@ -4132,7 +4132,7 @@ function schemaFieldAnchor({ idPrefix, path }: { idPrefix: string; path: string;
 
 ### schemaSectionIssues
 ```ts
-function schemaSectionIssues({ sections, value, keptSecrets, idPrefix, }: { sections: readonly SchemaFormSection[]; value: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; }): EditorIssue[]
+function schemaSectionIssues({ sections, value, stored, keptSecrets, idPrefix, }: { sections: readonly SchemaFormSection[]; value: Record<string, unknown>; stored?: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; }): EditorIssue[]
 ```
 
 ### schemaSectionSummary
@@ -4457,7 +4457,7 @@ const useConfirm: () => ConfirmFn
 
 ### useConnectorSetup
 ```ts
-function useConnectorSetup({ prefix, mode, schema, value, keptSecrets, idPrefix, typeId, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; leadSections?: ReadonlyArray<EditorSectionDef>; extraSection ...[len=1284 sha1=1c4edc6ddd76]
+function useConnectorSetup({ prefix, mode, schema, value, stored, keptSecrets, idPrefix, typeId, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; stored?: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; leadSections?: Rea ...[len=1326 sha1=c184e88ddb38]
 ```
 
 ### useCopyToClipboard
@@ -4592,7 +4592,7 @@ function useSaveShortcut({ onSave, enabled, }: { onSave: () => void; enabled?: b
 
 ### useSchemaFormSections
 ```ts
-function useSchemaFormSections({ schema, value, keptSecrets, idPrefix, }: { schema: JsonSchema | undefined; value: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; }): { sections: SchemaFormSection[]; sectionDefs: EditorSectionDef<string>[]; issues: EditorIssue<string>[]; }
+function useSchemaFormSections({ schema, value, stored, keptSecrets, idPrefix, }: { schema: JsonSchema | undefined; value: Record<string, unknown>; stored?: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; }): { sections: SchemaFormSection[]; sectionDefs: EditorSectionDef<string>[]; issues: EditorIssue<string>[]; }
 ```
 
 ### useSeedFormOnOpen
@@ -4667,7 +4667,7 @@ function usesTwelveHourClock(): boolean
 
 ### validateAgainstJsonSchema
 ```ts
-function validateAgainstJsonSchema({ schema, value, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; keepExistingSecretFields?: readonly string[]; }): FieldProblem[]
+function validateAgainstJsonSchema({ schema, value, stored, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; stored?: Record<string, unknown>; keepExistingSecretFields?: readonly string[]; }): FieldProblem[]
 ```
 
 ### validateTypeScriptSources

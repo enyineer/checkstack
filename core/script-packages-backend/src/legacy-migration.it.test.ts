@@ -43,11 +43,14 @@ import {
   createLegacyPostgresReader,
   importLegacyBlobs,
 } from "./legacy-blob-import";
+import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import * as schema from "./schema";
 import { createBlobIndexStore } from "./stores";
 
 const FULL_FOLDER = path.resolve(import.meta.dir, "..", "drizzle");
-const LEGACY_SCHEMA = "plugin_script_packages_store_postgres";
+// The schema the RELEASED plugin created, derived like the platform derives it
+// (hyphens included), never copied from the code under test.
+const LEGACY_SCHEMA = getPluginSchemaName("script-packages-store-postgres");
 
 describe.skipIf(!isIntegrationEnabled())(
   "upgrade with existing package archives (real Postgres)",
@@ -220,7 +223,7 @@ describe.skipIf(!isIntegrationEnabled())(
         markImported: (args) => index.markImported(args),
         logger: { debug() {}, warn: (message) => void warnings.push(message) },
       });
-      expect(first).toEqual({ imported: 2, unreadable: 1 });
+      expect(first).toEqual({ imported: 2, unreadable: 1, failed: 0 });
 
       const rows = await testDb.pool.query(
         `SELECT integrity, sha256, backend, size_bytes FROM "script_package_blob" ORDER BY integrity`,
@@ -257,7 +260,7 @@ describe.skipIf(!isIntegrationEnabled())(
         markImported: (args) => index.markImported(args),
         logger: { debug() {}, warn() {} },
       });
-      expect(second).toEqual({ imported: 0, unreadable: 1 });
+      expect(second).toEqual({ imported: 0, unreadable: 1, failed: 0 });
     });
 
     it("copes with an instance that never had the old Postgres store table", async () => {

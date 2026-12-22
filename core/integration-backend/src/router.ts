@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { z } from "zod";
 import {
   type Logger,
   type SafeDatabase,
@@ -235,14 +236,18 @@ export function createIntegrationRouter(deps: RouterDeps) {
         }
         const provider = providerRegistry.getProvider(existing.providerId);
         if (provider) {
-          const parseResult = provider.config.safeValidate({
-            ...existing.config,
-            ...updates.config,
-          });
-          if (!parseResult.success) {
+          try {
+            // A field that still holds its stored value may exceed a limit
+            // tightened since it was saved; only the edit is judged.
+            provider.config.validateUpdate({
+              data: { ...existing.config, ...updates.config },
+              stored: existing.config,
+            });
+          } catch (error) {
+            if (!(error instanceof z.ZodError)) throw error;
             throw new ORPCError("BAD_REQUEST", {
-              message: `Invalid connection config: ${parseResult.error.message}`,
-              data: buildConfigValidationErrorData(parseResult.error),
+              message: `Invalid connection config: ${error.message}`,
+              data: buildConfigValidationErrorData(error),
             });
           }
         }

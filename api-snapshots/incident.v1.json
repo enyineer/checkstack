@@ -333,6 +333,10 @@
     "createIncident": {
       "input": {
         "properties": {
+          "description": {
+            "maxLength": 10000,
+            "type": "string"
+          },
           "fromProblemIds": {
             "items": {
               "maxLength": 255,
@@ -385,6 +389,11 @@
             "maxLength": 255,
             "minLength": 1,
             "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
@@ -399,6 +408,9 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {},
+          "description": {
+            "type": "string"
+          },
           "healthOverride": {
             "anyOf": [
               {
@@ -450,6 +462,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "title": {
+            "type": "string"
           },
           "updatedAt": {}
         },
@@ -907,6 +922,9 @@
                 "additionalProperties": false,
                 "properties": {
                   "createdAt": {},
+                  "description": {
+                    "type": "string"
+                  },
                   "healthOverride": {
                     "anyOf": [
                       {
@@ -958,6 +976,9 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  "title": {
+                    "type": "string"
                   },
                   "updatedAt": {}
                 },
@@ -1011,6 +1032,9 @@
             "additionalProperties": false,
             "properties": {
               "createdAt": {},
+              "description": {
+                "type": "string"
+              },
               "healthOverride": {
                 "anyOf": [
                   {
@@ -1103,6 +1127,9 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "title": {
+                "type": "string"
               },
               "updatedAt": {},
               "updates": {
@@ -1253,6 +1280,9 @@
           "additionalProperties": false,
           "properties": {
             "createdAt": {},
+            "description": {
+              "type": "string"
+            },
             "healthOverride": {
               "anyOf": [
                 {
@@ -1304,6 +1334,9 @@
                 "type": "string"
               },
               "type": "array"
+            },
+            "title": {
+              "type": "string"
             },
             "updatedAt": {}
           },
@@ -1442,6 +1475,9 @@
               "additionalProperties": false,
               "properties": {
                 "createdAt": {},
+                "description": {
+                  "type": "string"
+                },
                 "healthOverride": {
                   "anyOf": [
                     {
@@ -1493,6 +1529,9 @@
                     "type": "string"
                   },
                   "type": "array"
+                },
+                "title": {
+                  "type": "string"
                 },
                 "updatedAt": {}
               },
@@ -1595,6 +1634,9 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {},
+          "description": {
+            "type": "string"
+          },
           "healthOverride": {
             "anyOf": [
               {
@@ -1646,6 +1688,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "title": {
+            "type": "string"
           },
           "updatedAt": {}
         },
@@ -1746,6 +1791,17 @@
     "updateIncident": {
       "input": {
         "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "healthOverride": {
             "anyOf": [
               {
@@ -1785,6 +1841,11 @@
             "maxItems": 200,
             "minItems": 1,
             "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
@@ -1797,6 +1858,9 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {},
+          "description": {
+            "type": "string"
+          },
           "healthOverride": {
             "anyOf": [
               {
@@ -1848,6 +1912,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "title": {
+            "type": "string"
           },
           "updatedAt": {}
         },

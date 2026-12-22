@@ -103,6 +103,11 @@
                 "home"
               ],
               "type": "string"
+            },
+            "title": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
             }
           },
           "required": [
@@ -362,6 +367,16 @@
                       "compact",
                       "comfortable"
                     ],
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 200,
+                    "minLength": 1,
                     "type": "string"
                   },
                   "type": {
@@ -1951,6 +1966,11 @@
               },
               "type": "object"
             },
+            "description": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
             "environment": {
               "maxLength": 200,
               "minLength": 1,
@@ -1969,6 +1989,11 @@
                   "properties": {
                     "text": {
                       "maxLength": 2000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 200,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -1993,6 +2018,11 @@
                       "minLength": 1,
                       "type": "string"
                     },
+                    "title": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
                     "tone": {
                       "enum": [
                         "neutral",
@@ -2011,6 +2041,11 @@
                   "properties": {
                     "text": {
                       "maxLength": 2000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 200,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -2054,6 +2089,11 @@
                 "entity-card",
                 "home"
               ],
+              "type": "string"
+            },
+            "title": {
+              "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             }
           },

@@ -17,7 +17,7 @@ const logger: Logger = {
 };
 
 /** A db whose select chain resolves to one stored row. */
-function dbWithRow(row: { data: unknown } | undefined) {
+function dbWithRow(row: { data: unknown } | undefined, writes: unknown[] = []) {
   const chain = {
     from() {
       return this;
@@ -30,7 +30,8 @@ function dbWithRow(row: { data: unknown } | undefined) {
     },
   };
   const insertChain = {
-    values() {
+    values(value: unknown) {
+      writes.push(value);
       return this;
     },
     onConflictDoUpdate() {
@@ -71,7 +72,8 @@ describe("stored rows written before the unified secret() / object-signature for
     const row = {
       data: { version: 1, pluginId: "p1", data: { url: "https://x" } },
     };
-    const service = new ConfigServiceImpl("p1", dbWithRow(row), logger);
+    const writes: unknown[] = [];
+    const service = new ConfigServiceImpl("p1", dbWithRow(row, writes), logger);
     const result = await service.get({
       id: "migrating",
       config: new Versioned({
@@ -86,6 +88,8 @@ describe("stored rows written before the unified secret() / object-signature for
       }),
     });
     expect(result).toEqual({ baseUrl: "https://x" });
+    // A pod of the previous release still reads the row during an upgrade.
+    expect(writes).toEqual([]);
   });
 
   it("getRedacted drops secret keys from an old row", async () => {

@@ -148,15 +148,29 @@ export function createAutomationWrites({
   // The removed `trigger.eventId` scope alias can never be stored again: an
   // API / SDK / MCP write is rejected here, and GitOps upgrades it to
   // `trigger.event` before it reaches this point.
-  const actionConfigIssues = async (
-    definition: AutomationDefinition,
-  ): Promise<DefinitionIssue[]> => [
+  const actionConfigIssues = async ({
+    definition,
+    stored,
+  }: {
+    definition: AutomationDefinition;
+    stored?: AutomationDefinition;
+  }): Promise<DefinitionIssue[]> => [
     ...collectTriggerEventIdAliasIssues(definition),
-    ...(await collectActionConfigIssues({ actions: definition.actions, actionRegistry })),
+    ...(await collectActionConfigIssues({
+      actions: definition.actions,
+      storedActions: stored?.actions,
+      actionRegistry,
+    })),
   ];
 
-  const assertActionConfigsValid = async (definition: AutomationDefinition) => {
-    const issues = await actionConfigIssues(definition);
+  const assertActionConfigsValid = async ({
+    definition,
+    stored,
+  }: {
+    definition: AutomationDefinition;
+    stored?: AutomationDefinition;
+  }) => {
+    const issues = await actionConfigIssues({ definition, stored });
     if (issues.length > 0) {
       throw new AutomationWriteError({
         message: `Invalid automation definition: ${formatDefinitionIssues(issues)}`,
@@ -183,7 +197,9 @@ export function createAutomationWrites({
         : undefined;
       const definitionChanged =
         !existing || !definitionsEqual({ a: definition, b: existing.definition });
-      const issues = definitionChanged ? await actionConfigIssues(definition) : [];
+      const issues = definitionChanged
+        ? await actionConfigIssues({ definition, stored: existing?.definition })
+        : [];
       if (runAs !== null && !(await findRunAs(runAs))) {
         issues.push({ path: ["runAs"], message: missingRunAsMessage(runAs) });
       }
@@ -191,7 +207,7 @@ export function createAutomationWrites({
     },
 
     async create({ input, authorize }) {
-      await assertActionConfigsValid(input.definition);
+      await assertActionConfigsValid({ definition: input.definition });
       const runAsApplication =
         input.runAs === null ? undefined : await requireRunAs(input.runAs);
       await authorize?.({ runAsApplication });
@@ -222,7 +238,10 @@ export function createAutomationWrites({
       // Only a changed definition is re-checked: a stored config that went
       // stale must not block a rename or a run-as change.
       if (input.definition !== undefined && definitionChanged) {
-        await assertActionConfigsValid(input.definition);
+        await assertActionConfigsValid({
+          definition: input.definition,
+          stored: existing.definition,
+        });
       }
       const runAsApplication =
         typeof input.runAs === "string" ? await requireRunAs(input.runAs) : undefined;

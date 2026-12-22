@@ -51,21 +51,25 @@ describe("createAutomationTemplateRegistry", () => {
     );
   });
 
-  it("drops an uninstalled plugin's templates (raw and validated), leaving others", () => {
+  it("drops an uninstalled plugin's templates (raw and validated), leaving others", async () => {
     const registry = createAutomationTemplateRegistry();
     registry.register(template(), { pluginId: "template-uninstalled" } as PluginMetadata);
     registry.register(template(), plugin);
-    registry.setValidated(registry.list());
+    registry.setValidator(async ({ templates }) => templates);
     unregisterAllRegistriesByOwner({ pluginId: "template-uninstalled" });
     expect(registry.list().map((t) => t.id)).toEqual(["demo.example"]);
-    expect(registry.listValidated().map((t) => t.id)).toEqual(["demo.example"]);
+    const validated = await registry.listValidated();
+    expect(validated.map((t) => t.id)).toEqual(["demo.example"]);
   });
 
-  it("listValidated returns only what setValidated was given", () => {
+  it("listValidated follows the live registries: an action registered later brings its template", async () => {
     const registry = createAutomationTemplateRegistry();
     registry.register(template(), plugin);
-    expect(registry.listValidated()).toEqual([]);
-    registry.setValidated(registry.list());
-    expect(registry.listValidated()).toHaveLength(1);
+    expect(await registry.listValidated()).toEqual([]);
+    let actionRegistered = false;
+    registry.setValidator(async ({ templates }) => (actionRegistered ? templates : []));
+    expect(await registry.listValidated()).toEqual([]);
+    actionRegistered = true;
+    expect(await registry.listValidated()).toHaveLength(1);
   });
 });

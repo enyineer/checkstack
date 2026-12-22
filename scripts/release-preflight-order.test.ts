@@ -178,6 +178,27 @@ describe("release workflows run the preflight first", () => {
     }
   });
 
+  it("the preflight upgrades a filled instance of the last 0.x release, all paths, and a failure stops the release", () => {
+    // Nobody who runs Checkstack reads a migration guide, so no release may ship
+    // without having upgraded a real old instance.
+    const upgrades = Object.values(load({ file: "release-preflight.yml" }).jobs).flatMap((job) =>
+      (job.steps ?? []).flatMap((step) =>
+        step.run?.includes("core/e2e/upgrade/run.ts") ? [{ job, step, run: step.run }] : [],
+      ),
+    );
+    expect(upgrades).toHaveLength(1);
+    const [{ job, step, run }] = upgrades as [(typeof upgrades)[number]];
+    // The browser and satellite images are under test as well.
+    expect(run).toContain("--to preflight/checkstack:amd64");
+    expect(run).toContain("--to-browser preflight/checkstack-browser:amd64");
+    expect(run).toContain("--satellite preflight/checkstack-satellite:amd64");
+    expect(run).not.toMatch(/--paths|--no-browser|\|\| true/);
+    for (const part of [job, step]) {
+      expect(Object.keys(part)).not.toContain("continue-on-error");
+      expect(Object.keys(part)).not.toContain("if");
+    }
+  });
+
   it("the jobs that tag images cover every image the preflight builds", () => {
     const built = new Set(
       (load({ file: "release-preflight.yml" }).jobs["build"]?.strategy?.matrix?.include ?? []).flatMap((entry) =>

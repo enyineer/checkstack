@@ -27,11 +27,14 @@ export function connectionEditorIssues({
   name,
   schema,
   value,
+  stored,
   keepExistingSecretFields,
 }: {
   name: string;
   schema: JsonSchema | undefined;
   value: Record<string, unknown>;
+  /** The saved config of an edited connection (see `prepareConfigSubmit`). */
+  stored?: Record<string, unknown>;
   keepExistingSecretFields: string[];
 }): EditorIssue<ConnectionSectionId>[] {
   const issues: EditorIssue<ConnectionSectionId>[] = [];
@@ -39,7 +42,7 @@ export function connectionEditorIssues({
     issues.push({ section: "connection", anchor: CONNECTION_NAME_ANCHOR, message: "Enter a connection name" });
   }
   if (!schema) return issues;
-  const prepared = prepareConfigSubmit({ schema, value, keepExistingSecretFields });
+  const prepared = prepareConfigSubmit({ schema, value, stored, keepExistingSecretFields });
   if (prepared.ok) return issues;
   for (const [path, message] of Object.entries(prepared.errors)) {
     const key = path.split(".")[0] ?? path;

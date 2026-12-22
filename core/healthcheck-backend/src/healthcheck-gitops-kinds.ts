@@ -47,7 +47,11 @@ import {
   healthcheckKindDocs,
   systemHealthchecksExtensionDocs,
 } from "./healthcheck-gitops-docs";
-import { collectConfigurationIssues } from "./validate-configuration";
+import {
+  collectConfigurationIssues,
+  storedCollectorConfig,
+  type StoredConfigurationConfigs,
+} from "./validate-configuration";
 
 interface HealthcheckGitOpsKindsDeps {
   createService: () => HealthCheckService;
@@ -78,6 +82,23 @@ interface HealthcheckGitOpsKindsDeps {
   recomputeSystemRollupHealth?: (systemId: string) => Promise<void>;
   /** What satellites report they can run; refuses an assignment they cannot run. */
   readSatellites?: SatelliteReadinessReader;
+}
+
+/**
+ * What is stored for the check a manifest manages. Its values may stay above a
+ * limit tightened since they were applied, so a manifest nobody touched keeps
+ * syncing after an upgrade.
+ */
+async function storedConfigurationOf({
+  deps,
+  existingEntityId,
+}: {
+  deps: HealthcheckGitOpsKindsDeps;
+  existingEntityId: string | undefined;
+}): Promise<StoredConfigurationConfigs | undefined> {
+  return existingEntityId === undefined || existingEntityId.startsWith("pending-")
+    ? undefined
+    : deps.createService().getConfiguration(existingEntityId);
 }
 
 /** The change-log actor of every GitOps write. */
@@ -354,6 +375,7 @@ export function buildHealthcheckKind(
           })),
           existingConfigurationId: existingEntityId,
         },
+        stored: await storedConfigurationOf({ deps, existingEntityId }),
         registry: deps.getHealthCheckRegistry(),
         collectorRegistry: deps.getCollectorRegistry(),
       });
@@ -404,6 +426,10 @@ export function buildHealthcheckKind(
         schema: strategy.config.schema,
       });
 
+      // A manifest written before a limit was tightened keeps applying: a value
+      // that equals what is stored may stay above the new limit.
+      const storedConfiguration = await storedConfigurationOf({ deps, existingEntityId });
+
       // Migrate-then-validate-strict: authored gitops YAML may be in an OLD
       // config shape, so run the migration chain (assume-v1-on-read) before
       // strict validation. Old-shape YAML still applies; genuine typos
@@ -416,6 +442,7 @@ export function buildHealthcheckKind(
       const strategyResult = await validateVersionedConfigStrict({
         config: strategy.config,
         value: spec.config,
+        stored: storedConfiguration?.config,
         basePath: ["config"],
       });
       if (!strategyResult.ok) {
@@ -465,6 +492,7 @@ export function buildHealthcheckKind(
               const collectorResult = await validateVersionedConfigStrict({
                 config: registered.collector.config,
                 value: c.config,
+                stored: storedCollectorConfig({ stored: storedConfiguration, entry: c }),
                 basePath: ["config"],
               });
               if (!collectorResult.ok) {

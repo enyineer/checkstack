@@ -13,7 +13,7 @@ must follow.
 | Workflow | Trigger | What it does |
 |----------|---------|--------------|
 | `pr-checks.yml` | Pull request into `main` | Every gate a PR must pass, aggregated into one `Report` check |
-| `release-preflight.yml` | Called first by `release.yml` and `release-candidate.yml`, or manual (`gh workflow run release-preflight.yml --ref <branch>`) | Builds all four images on both platforms, pushes them untagged by digest, then boots and tests the amd64 images (core ready, satellite start, Chromium launch, the browser image end-to-end specs). Releases nothing |
+| `release-preflight.yml` | Called first by `release.yml` and `release-candidate.yml`, or manual (`gh workflow run release-preflight.yml --ref <branch>`) | Builds all four images on both platforms, pushes them untagged by digest, then boots and tests the amd64 images (core ready, satellite start, Chromium launch, the browser image end-to-end specs, the upgrade of filled 0.149.0 and candidate instances). Releases nothing |
 | `release.yml` | Push to `main` | The `version` job opens or updates the Version Packages PR without an approval. Once that PR is merged and a package version is missing from npm, the `preflight` job tests the images of that exact commit. Only when it is green does the `release` job (in the `npm-publish` environment) publish to npm and push the git tags, then the tested images are tagged and the GitHub release is created |
 | `release-candidate.yml` | Manual (`workflow_dispatch`) | Picks the next `v<version>-rc.<n>`, runs the preflight on the commit, tags the tested images with the candidate version only (never `latest`), creates the git tag, publishes the npm packages under the `rc` dist-tag and creates a GitHub pre-release, so a branch can be deployed and tried before it is merged. The npm job runs in the `npm-publish` environment |
 | `deploy-docs.yml` | Push to `main` touching `docs/` or `core/ui/` | Builds the docs and Storybook, then deploys them to GitHub Pages |
@@ -88,6 +88,7 @@ The preflight runs these jobs:
 2. `build`: eight native builds (four images, amd64 on `ubuntu-latest`, arm64 on `ubuntu-24.04-arm`), each pushed **untagged by digest**.
 3. `test-images`: pulls the amd64 digests, boots `checkstack` against Postgres and waits for `/.checkstack/ready`, starts `checkstack-satellite`, and launches the Chromium of both `-browser` images (the installed version goes into the job summary).
 4. `test-browser-images`: runs `core/e2e/satellite-browser-image.e2e.it.test.ts` and `core/e2e/browser-editor-image.e2e.it.test.ts` against the pushed `-browser` digests.
+5. `test-upgrade`: `core/e2e/upgrade/run.ts` starts the released 0.149.0 image and the last release candidate, fills them through their own APIs, and starts the images under test on that data. Everything must read the same and keep working with no manual step. It also covers a boot that dies halfway, two pods starting at once, an old and a new pod side by side, a large history, and the new satellite on the old core. Extend a seed (`seed-0.149.ts`, `seed-candidate.ts`) and its `verify` file when you change something that is stored.
 
 The shipped bytes are the tested bytes: the publish stage (the `publish-image-tags` composite action) only assembles those same digests into a manifest and tags it, it never rebuilds. An untagged digest is not a release.
 

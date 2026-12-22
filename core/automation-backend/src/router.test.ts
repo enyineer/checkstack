@@ -347,7 +347,7 @@ function makeRouter({
     },
     testPlugin,
   );
-  templateRegistry.setValidated(templateRegistry.list());
+  templateRegistry.setValidator(async ({ templates }) => templates);
 
   const { deps: dispatchDeps } = makeDispatchDeps({
     actions: actionRegistry,

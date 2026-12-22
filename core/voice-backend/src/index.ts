@@ -5,6 +5,7 @@ import {
 } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
 import {
+  runUpgradeStep,
   createBackendPlugin,
   coreServices,
   DEFAULT_MAX_REQUEST_BODY_BYTES,
@@ -18,7 +19,7 @@ import {
   pinnedArtifactExtensionPoint,
 } from "@checkstack/outbound-proxy-backend-api";
 import { storageServiceRef } from "@checkstack/storage-backend-api";
-import { extractErrorMessage, resolveText } from "@checkstack/common";
+import { resolveText } from "@checkstack/common";
 import {
   SpeechLibraryEntrySchema,
   currentSpeechPlatform,
@@ -744,18 +745,18 @@ export default createBackendPlugin({
         emitHookRef = emitHook;
         // Provider settings saved before ids were qualified name a provider by
         // its bare id; rename them now that every provider plugin registered.
-        try {
-          const migrated = await providerConfigRef?.migrateLegacyIds();
-          if (migrated && migrated.renamed.length > 0) {
-            logger.info(
-              `Qualified ${migrated.renamed.length} saved voice provider setting(s).`,
-            );
-          }
-        } catch (error) {
-          logger.warn(
-            `Could not qualify saved voice provider settings: ${extractErrorMessage(error)}`,
-          );
-        }
+        await runUpgradeStep({
+          name: "Renaming voice providers in saved settings",
+          logger,
+          run: async () => {
+            const migrated = await providerConfigRef?.migrateLegacyIds();
+            if (migrated && migrated.renamed.length > 0) {
+              logger.info(
+                `Qualified ${migrated.renamed.length} saved voice provider setting(s).`,
+              );
+            }
+          },
+        });
         // Every app pod reconciles its own data volume when the library changes.
         onHook({
           hook: voiceHooks.speechLibraryChanged,

@@ -840,6 +840,9 @@
                       "systemId": {
                         "type": "string"
                       },
+                      "title": {
+                        "type": "string"
+                      },
                       "tone": {
                         "enum": [
                           "error",
@@ -1290,6 +1293,9 @@
                 },
                 "systemId": {
                   "type": "string"
+                },
+                "title": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -1536,6 +1542,9 @@
             },
             "type": "array"
           },
+          "title": {
+            "type": "string"
+          },
           "truncated": {
             "type": "boolean"
           },
@@ -1735,6 +1744,9 @@
                     },
                     "type": "array"
                   },
+                  "title": {
+                    "type": "string"
+                  },
                   "truncated": {
                     "type": "boolean"
                   },
@@ -1802,6 +1814,9 @@
                       "type": "string"
                     },
                     "type": "object"
+                  },
+                  "title": {
+                    "type": "string"
                   },
                   "view": {
                     "maxLength": 100,

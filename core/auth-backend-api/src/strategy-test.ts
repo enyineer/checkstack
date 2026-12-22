@@ -78,16 +78,18 @@ export async function runStrategyTest({
       durationMs: elapsed(),
     };
   }
-  const parsed = strategy.config.safeValidate(candidate);
-  if (!parsed.success) {
+  let config: unknown;
+  try {
+    config = strategy.config.validateUpdate({ data: candidate, stored });
+  } catch (error) {
+    if (!(error instanceof z.ZodError)) throw error;
     return {
       ok: false,
       message: "The settings are not complete or not valid, so nothing was tried.",
-      details: describeIssues({ error: parsed.error }),
+      details: describeIssues({ error }),
       durationMs: elapsed(),
     };
   }
-  const { data: config } = parsed;
   return runConnectionTest({
     now,
     test: async () => {

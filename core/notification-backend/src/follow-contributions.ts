@@ -4,6 +4,7 @@ import {
   type Logger,
   type SafeDatabase,
 } from "@checkstack/backend-api";
+import { extractErrorMessage } from "@checkstack/common";
 import {
   alertTypeToRecord,
   targetToRegistration,
@@ -114,24 +115,30 @@ export function createFollowContributions() {
 
   return {
     extensionPoint,
-    /** Persist everything contributed so far (targets first) and later. */
+    /**
+     * Persist everything contributed so far (targets first) and later. What
+     * fails stays waiting, and the call throws, so it can be repeated.
+     */
     async flush({ persist, logger: log }: { persist: FollowPersisters; logger: Logger }) {
       persisters = persist;
       logger = log;
       const batch = waiting.splice(0);
       const targets = batch.filter((c) => c.kind === "target");
       const types = batch.filter((c) => c.kind === "alertType");
-      await Promise.all(targets.map((c) => write(c, persist)));
-      const results = await Promise.allSettled(types.map((c) => write(c, persist)));
-      for (const [i, result] of results.entries()) {
-        if (result.status === "rejected") {
-          const c = types[i];
-          log.error(
-            `Failed to persist alert type ${c && c.kind === "alertType" ? c.record.alertTypeId : "?"}:`,
-            result.reason,
+      let left = 0;
+      for (const group of [targets, types]) {
+        const results = await Promise.allSettled(group.map((c) => write(c, persist)));
+        for (const [i, result] of results.entries()) {
+          const c = group[i];
+          if (result.status === "fulfilled" || !c) continue;
+          left += 1;
+          waiting.push(c);
+          log.warn(
+            `Could not persist follow ${c.kind} ${c.kind === "target" ? c.record.targetTypeId : c.record.alertTypeId}: ${extractErrorMessage(result.reason)}`,
           );
         }
       }
+      if (left > 0) throw new Error(`${left} follow target(s) and alert type(s) are left`);
     },
   };
 }

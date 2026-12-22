@@ -114,6 +114,7 @@ export function createLogstreamSatelliteCapabilityHandler({
 
   return {
     kind: LOGSTREAM_CAPABILITY_KIND,
+    preVersioningKind: "logstream",
     advertises: [
       {
         id: "telemetry",

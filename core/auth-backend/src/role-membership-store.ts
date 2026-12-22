@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, lt, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
   ScopedQueryRunner,
@@ -67,6 +67,9 @@ function capabilityRows({
  * `coreHooks.anonymousAccessRulesInvalidated` hooks were removed). The cache TTL
  * is only a natural-refresh safety net.
  */
+/** Long after the last pod of the old release stopped. */
+const OLD_POD_LIFETIME_MS = 24 * 60 * 60 * 1000;
+
 export class RoleMembershipStore {
   constructor(
     private readonly db: SafeDatabase<typeof schema>,
@@ -329,6 +332,22 @@ export class RoleMembershipStore {
    * when the conversion had already run. Every role / membership cache is
    * evicted after the commit.
    */
+  /** Whether an account is older than the conversion `markerKey` stands for. */
+  async hasPeopleFromBefore({ markerKey }: { markerKey: string }): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: schema.user.id })
+      .from(schema.user)
+      .innerJoin(
+        schema.accessModelMigration,
+        and(
+          eq(schema.accessModelMigration.key, markerKey),
+          lt(schema.user.createdAt, schema.accessModelMigration.appliedAt),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   async convertRolesOnce({
     markerKey,
     lockKey,
@@ -366,23 +385,33 @@ export class RoleMembershipStore {
             })),
           );
         }
+        // Kept for pods of the old release, which know only these rows: people
+        // keep their access and their messages until the last old pod is gone.
         await tx
-          .delete(schema.roleAccessRule)
+          .update(schema.roleAccessRule)
+          .set({ superseded: true })
           .where(eq(schema.roleAccessRule.roleId, conversion.roleId));
         if (conversion.extraRules.length > 0) {
-          await tx.insert(schema.roleAccessRule).values(
-            conversion.extraRules.map((accessRuleId) => ({
-              roleId: conversion.roleId,
-              accessRuleId,
-            })),
-          );
+          await tx
+            .insert(schema.roleAccessRule)
+            .values(
+              conversion.extraRules.map((accessRuleId) => ({
+                roleId: conversion.roleId,
+                accessRuleId,
+              })),
+            )
+            .onConflictDoUpdate({
+              target: [schema.roleAccessRule.roleId, schema.roleAccessRule.accessRuleId],
+              set: { superseded: false },
+            });
         }
       }
 
       if (plan.clearAdminRules) {
-        // Admin is the preset `*`; its per-rule rows are meaningless.
+        // Admin is the preset `*`; its per-rule rows only matter to old pods.
         await tx
-          .delete(schema.roleAccessRule)
+          .update(schema.roleAccessRule)
+          .set({ superseded: true })
           .where(eq(schema.roleAccessRule.roleId, "admin"));
       }
 
@@ -398,6 +427,12 @@ export class RoleMembershipStore {
         await tx.execute(sql`
           INSERT INTO "user_role" ("user_id", "role_id")
           SELECT "user_id", ${VIEWER_ROLE_ID}::text FROM "user_role"
+          WHERE "role_id" = ${LEGACY_USERS_ROLE_ID}
+          ON CONFLICT DO NOTHING
+        `);
+        await tx.execute(sql`
+          INSERT INTO "role_access_rule" ("role_id", "access_rule_id", "superseded")
+          SELECT ${VIEWER_ROLE_ID}::text, "access_rule_id", true FROM "role_access_rule"
           WHERE "role_id" = ${LEGACY_USERS_ROLE_ID}
           ON CONFLICT DO NOTHING
         `);
@@ -440,5 +475,24 @@ export class RoleMembershipStore {
       await this.authCache.invalidateAnonymousAccessRules();
     }
     return applied;
+  }
+
+  /**
+   * Delete the grants kept for pods of the old release, once those are long
+   * gone. They grant nothing, so when exactly this happens does not matter.
+   */
+  async dropSupersededRules({ markerKey }: { markerKey: string }): Promise<void> {
+    const old = this.db
+      .select({ key: schema.accessModelMigration.key })
+      .from(schema.accessModelMigration)
+      .where(
+        and(
+          eq(schema.accessModelMigration.key, markerKey),
+          lt(schema.accessModelMigration.appliedAt, new Date(Date.now() - OLD_POD_LIFETIME_MS)),
+        ),
+      );
+    await this.db
+      .delete(schema.roleAccessRule)
+      .where(and(eq(schema.roleAccessRule.superseded, true), exists(old)));
   }
 }

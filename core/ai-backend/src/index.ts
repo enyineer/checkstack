@@ -1,3 +1,4 @@
+import { legacyApi } from "./legacy-api";
 import { hostServices } from "@checkstack/backend-api/host";
 import {
   createBackendPlugin,
@@ -427,6 +428,7 @@ export default createBackendPlugin({
             internalUrl,
           }),
           contract: aiContract,
+          legacyApi,
         }
         );
 

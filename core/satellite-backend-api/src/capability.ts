@@ -47,6 +47,13 @@ export interface SatelliteCapabilityHandler {
    */
   kind: string;
   /**
+   * The unqualified kind agents released before 1.0 speak for this capability
+   * (`logstream`). The platform accepts it on inbound messages and uses it for
+   * the config it pushes to such an agent, so satellites can be updated after
+   * the core, in any order. Leave it out for a capability added in 1.0 or later.
+   */
+  preVersioningKind?: string;
+  /**
    * The agent capability ids this handler serves, with their labels. Optional:
    * a handler whose agent capability needs no badge declares none.
    */

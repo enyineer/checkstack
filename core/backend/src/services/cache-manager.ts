@@ -323,7 +323,11 @@ export class CacheManagerImpl implements CacheManager {
     if (!plugin) {
       throw new Error(`Cache plugin '${pluginId}' not found`);
     }
-    const validated = plugin.config.validate(config);
+    // Judges the edit only: a stored value may stay above a tightened limit.
+    const validated = plugin.config.validateUpdate({
+      data: config,
+      stored: await this.loadConfigOf({ plugin }),
+    });
 
     return runConnectionTest({
       test: async () => {
@@ -359,7 +363,10 @@ export class CacheManagerImpl implements CacheManager {
       throw new Error(`Cache plugin '${pluginId}' not found`);
     }
 
-    const validated = newPlugin.config.validate(config);
+    const validated = newPlugin.config.validateUpdate({
+      data: config,
+      stored: await this.loadConfigOf({ plugin: newPlugin }),
+    });
 
     this.logger.info("🔍 Testing new cache provider...");
     const result = await this.testBackend({ pluginId, config: validated });

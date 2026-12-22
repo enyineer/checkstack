@@ -720,6 +720,9 @@
   "updates": {
     "about.sections": [
       "updates.about.update-available"
+    ],
+    "core.shell.banner": [
+      "updates.upgrade-notice"
     ]
   },
   "usage-reporting": {

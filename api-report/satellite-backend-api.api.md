@@ -12,7 +12,7 @@ interface AdvertisedCapability { id: string; label: Text; description: Text; ord
 
 ### SatelliteCapabilityHandler
 ```ts
-interface SatelliteCapabilityHandler { kind: string; advertises?: readonly AdvertisedCapability[]; payloadVersion: number; payloadSchema?: z.ZodType<unknown>; handleTelemetryBatch?(ctx: { satelliteId: string; version: number; payload: unknown; droppedByGroup?: Record<string, number>; }): Promise<{ accepted: number; rejected: number; retryable?: boolean; }>; buildCapabilityConfig?(ctx: { satelliteId: string; }): Promise<unknown | null>; handleCapabilityStatus?(ctx: { satelliteId: string; version: number; payload: unknown; }): Promise<void>; resolveSecret?(ctx: { satelliteId: string; version: number; payload: unknown; }): Promise<{ payload?: unknown; error?: string; }>; }
+interface SatelliteCapabilityHandler { kind: string; preVersioningKind?: string; advertises?: readonly AdvertisedCapability[]; payloadVersion: number; payloadSchema?: z.ZodType<unknown>; handleTelemetryBatch?(ctx: { satelliteId: string; version: number; payload: unknown; droppedByGroup?: Record<string, number>; }): Promise<{ accepted: number; rejected: number; retryable?: boolean; }>; buildCapabilityConfig?(ctx: { satelliteId: string; }): Promise<unknown | null>; handleCapabilityStatus?(ctx: { satelliteId: string; version: number; payload: unknown; }): Promise<void>; resolveSecret?(ctx: { satelliteId: string; version: number; payload: unknown; }): Promise<{ payload?: unknown; error?: string; }>; }
 ```
 
 ### SatelliteCapabilityRegistry

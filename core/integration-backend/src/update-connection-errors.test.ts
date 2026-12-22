@@ -1,4 +1,5 @@
 import { describe, it, expect } from "bun:test";
+import { Versioned } from "@checkstack/common";
 import { call } from "@orpc/server";
 import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -11,10 +12,10 @@ import {
 } from "./connection-store";
 import type * as schema from "./schema";
 
-const connectionSchema = {
-  safeValidate: (value: unknown) =>
-    z.object({ baseUrl: z.string().url() }).safeParse(value),
-};
+const connectionConfig = new Versioned({
+  version: 1,
+  schema: z.object({ baseUrl: z.string().url() }),
+});
 
 function build({
   updateConnection,
@@ -24,7 +25,7 @@ function build({
   existing?: boolean;
 }) {
   const registry = {
-    getProvider: () => ({ qualifiedId: "demo.provider", config: connectionSchema }),
+    getProvider: () => ({ qualifiedId: "demo.provider", config: connectionConfig }),
   } as unknown as IntegrationProviderRegistry;
   const store = {
     getConnectionWithCredentials: async () =>

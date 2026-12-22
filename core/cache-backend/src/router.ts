@@ -1,16 +1,16 @@
 import {
   notFound,
   toJsonSchema,
-  ConfigService,
   implementContract,
+  parseStoredConfig,
 } from "@checkstack/backend-api";
 import { cacheContract } from "@checkstack/cache-common";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage, toRegistryMetaDto } from "@checkstack/common";
+import { extractErrorMessage, redactSchema, toRecord, toRegistryMetaDto } from "@checkstack/common";
 
 const os = implementContract(cacheContract);
 
-export const createCacheRouter = (configService: ConfigService) => {
+export const createCacheRouter = () => {
   return os.router({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
       const plugins = context.cacheManager.getPlugins().map((p) => ({
@@ -42,15 +42,16 @@ export const createCacheRouter = (configService: ConfigService) => {
         };
       }
 
-      // Get redacted config from ConfigService using plugin's schema
-      const config = await configService.getRedacted({
-        id: activePluginId,
-        config: plugin.config,
+      // The manager holds the config it loaded for the active backend (the row
+      // belongs to the host, not to this plugin). Secrets are never returned.
+      const config = parseStoredConfig({
+        schema: redactSchema(plugin.config.schema),
+        data: context.cacheManager.getActiveConfig() ?? {},
       });
 
       return {
         pluginId: activePluginId,
-        config: config || {},
+        config: toRecord(config as object),
         status: state.status,
         ...(state.status === "unavailable"
           ? { unavailableReason: state.reason }

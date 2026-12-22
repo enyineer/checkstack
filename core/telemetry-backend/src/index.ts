@@ -1,6 +1,7 @@
 import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
-import { createBackendPlugin, coreServices, runOnce, type SafeDatabase, containsPattern, configRegistryValidatorExtensionPoint } from "@checkstack/backend-api";
+import {
+  runUpgradeStep, createBackendPlugin, coreServices, runOnce, type SafeDatabase, containsPattern, configRegistryValidatorExtensionPoint } from "@checkstack/backend-api";
 import { createTelemetryConfigValidator } from "./config-registry-validator";
 import {
   secretReferenceExtensionPoint,
@@ -372,8 +373,11 @@ export default createBackendPlugin({
         // migrated in WITHOUT grants (see grant-backfill.ts). Runs here so every
         // signal owner's sink (and its `streamResourceType`) is registered and
         // auth-backend is ready. Advisory-locked + marker-gated + fail-open.
-        try {
-          await backfillPromotedSourceGrants({
+        await runUpgradeStep({
+          name: "Copying team access from streams to their telemetry sources",
+          logger,
+          run: () =>
+            backfillPromotedSourceGrants({
             db: database as SafeDatabase<typeof schema>,
             sinkRegistry,
             rpcClient,
@@ -381,12 +385,8 @@ export default createBackendPlugin({
             advisoryLock,
             logger,
             inheritance,
-          });
-        } catch (error) {
-          logger.warn(
-            `telemetry: promoted-grants backfill failed; continuing: ${String(error)}`,
-          );
-        }
+            }),
+        });
       },
     });
   },

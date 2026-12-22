@@ -13,7 +13,12 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { isIntegrationEnabled } from "@checkstack/test-utils-backend";
-import { AssertionSetSchema, evaluateAssertionSet, readAssertionSet } from "@checkstack/common";
+import {
+  AssertionSetSchema,
+  evaluateAssertionSet,
+  needsLegacyComparison,
+  readAssertionSet,
+} from "@checkstack/common";
 
 const migrationsFolder = resolve(dirname(fileURLToPath(import.meta.url)), "..", "drizzle");
 const PG_URL =
@@ -102,6 +107,38 @@ describe.skipIf(!isIntegrationEnabled())("migration 0026: assertion model v2 (re
     await pool?.end();
     await admin?.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await admin?.end();
+  });
+
+  it("0029 keeps the comparison of every converted rule, and only of those", async () => {
+    const file = readFileSync(resolve(migrationsFolder, "0029_legacy_rule_comparison.sql"), "utf8");
+    const before = await collectorsOf(LEGACY_ID);
+    // One converted rule a release-candidate user has edited since.
+    const edited = structuredClone(before)!;
+    (edited[0]!.assertions as Array<Record<string, unknown>>)[4]!.optional = true;
+    await pool.query(`UPDATE "health_check_configurations" SET collectors = $1 WHERE id = $2`, [
+      JSON.stringify(edited),
+      LEGACY_ID,
+    ]);
+    const v2Before = await collectorsOf(V2_ID);
+    await pool.query(file);
+    const once = await collectorsOf(LEGACY_ID);
+    await pool.query(file);
+    expect(await collectorsOf(LEGACY_ID)).toEqual(once);
+    const rules = once?.[0]?.assertions as Array<Record<string, unknown>>;
+    expect(rules.map((rule) => rule.legacyComparison === true)).toEqual([true, true, true, true, false, true]);
+    // The SQL and the code agree on which rules need it.
+    for (const [index, rule] of legacyCollectors[0]!.assertions!.entries()) {
+      if (index !== 4) expect(needsLegacyComparison({ rule })).toBe(true);
+    }
+    expect(await collectorsOf(V2_ID)).toEqual(v2Before);
+    expect(await collectorsOf(NONE_ID)).toBeNull();
+    // A response without the field: "is" still fails, as before.
+    const evaluation = evaluateAssertionSet({ set: readAssertionSet(rules), result: { statusCode: 200 } });
+    expect(evaluation.verdict).toBe("unhealthy");
+    await pool.query(`UPDATE "health_check_configurations" SET collectors = $1 WHERE id = $2`, [
+      JSON.stringify(before),
+      LEGACY_ID,
+    ]);
   });
 
   it("stamps every legacy rule with the v2 defaults", async () => {

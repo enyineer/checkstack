@@ -1,8 +1,10 @@
+import { legacyApi } from "./legacy-api";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import { removeDashboardsOfDeletedSystem, rewriteReplacedRoles } from "./boot-lifecycle";
 import {
+  runUpgradeStep,
   coreServices,
   createBackendPlugin,
   type SafeDatabase,
@@ -204,6 +206,7 @@ dashboardRegistration.linksChanged();
             getCapabilities: () => capabilities.getAll(),
           }),
           contract: dashboardsContract,
+          legacyApi,
         }
         );
         registerDashboardsEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
@@ -315,9 +318,12 @@ dashboardRegistration.linksChanged();
           },
         );
         // The 1.0 role conversion replaced the uncustomized "users" role by
-        // Viewer: dashboards that listed it follow. Idempotent on every boot; a
-        // failed read is retried on the next boot, never fatal.
-        await rewriteReplacedRoles({ service, auth: clients.auth, emitHook, logger });
+        // Viewer: dashboards that listed it follow. Idempotent on every boot.
+        await runUpgradeStep({
+          name: "Pointing dashboards to the roles that replaced theirs",
+          logger,
+          run: () => rewriteReplacedRoles({ service, auth: clients.auth, emitHook, logger }),
+        });
         // A deleted user's Home pins go with them, so a recycled user id never
         // inherits another user's pins.
         env.onUserDeleted({

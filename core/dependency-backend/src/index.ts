@@ -1,3 +1,4 @@
+import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import { dependencyAlertType, dependencyHooks } from "@checkstack/dependency-common";
 import * as schema from "./schema";
@@ -205,7 +206,7 @@ export default createBackendPlugin({
           healthCheckClient,
           logger,
         });
-        rpc.registerRouter({ router, contract: dependencyContract });
+        rpc.registerRouter({ router, contract: dependencyContract, legacyApi });
 
         // Contribute dependency warnings to triage (Home + the AI
         // `system.issues` tool): one issue per affected upstream, evaluated

@@ -1889,6 +1889,16 @@ export const authContract = {
     )
     .output(z.array(z.string())),
 
+  hasPeopleFromBeforeAccessModel: proc({
+    docs: {
+      summary: "Tell whether anybody used this instance before the 1.0 access model (service only)",
+      description: "True when the oldest account is older than the conversion to the 1.0 access model, so the instance once ran a 0.x release. False for an instance that was installed on 1.0 or one of its candidates.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  }).output(z.boolean()),
+
   /**
    * Roles the 1.0 conversion replaced by another role (the uncustomized "users"
    * role became Viewer). Plugins that store role ids in their own tables (a

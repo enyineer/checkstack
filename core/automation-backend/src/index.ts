@@ -6,7 +6,8 @@ import {
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend-api";
 import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
-import { createBackendPlugin, coreServices, runOnce, type EmitHookFn, type SafeDatabase, containsPattern, namesToResources } from "@checkstack/backend-api";
+import {
+  runUpgradeStep, createBackendPlugin, coreServices, runOnce, type EmitHookFn, type SafeDatabase, containsPattern, namesToResources } from "@checkstack/backend-api";
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
   automationAccess,
@@ -20,7 +21,6 @@ import {
 import {
   EMPTY_READ_SCOPE,
   resolveRoute,
-  extractErrorMessage,
 } from "@checkstack/common";
 import { eq, inArray, ilike } from "drizzle-orm";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
@@ -1057,40 +1057,39 @@ export default createBackendPlugin({
               ? ` (${outcomeValidation.dropped.length} dropped)`
               : ""),
         );
-        // Validate every registered example-automation template against the
-        // now fully-populated live registries. Templates whose capabilities
-        // aren't installed are skipped silently; templates that reference a
-        // DRIFTED action/trigger/artifact interface are logged loudly and
-        // withheld, so a stale template can never reach an operator.
-        const templateValidation = await validateTemplates({
-          templates: templateRegistry.list(),
-          triggerRegistry,
-          actionRegistry,
-          artifactTypes: artifactTypeRegistry,
-          outcomes: { outcomes: outcomeRegistry, targets: targetProviderRegistry },
+        // Every example-automation template is validated against the live
+        // registries when it is asked for: catalog, health check and maintenance
+        // register their actions only after this callback. A withheld template
+        // is reported once: a missing capability (an optional integration is
+        // not installed) WARNS, a drifted template (capabilities present but the
+        // definition no longer validates) is an ERROR.
+        const reportedTemplates = new Set<string>();
+        templateRegistry.setValidator(async ({ templates }) => {
+          const { valid, unavailable, invalid } = await validateTemplates({
+            templates,
+            triggerRegistry,
+            actionRegistry,
+            artifactTypes: artifactTypeRegistry,
+            outcomes: { outcomes: outcomeRegistry, targets: targetProviderRegistry },
+          });
+          for (const { template, missing } of unavailable) {
+            if (reportedTemplates.has(template.id)) continue;
+            reportedTemplates.add(template.id);
+            logger.warn(
+              `⚠️  Automation template "${template.id}" withheld — requires capabilities not installed on this instance: ${missing.join(", ")}`,
+            );
+          }
+          for (const { template, issues } of invalid) {
+            if (reportedTemplates.has(template.id)) continue;
+            reportedTemplates.add(template.id);
+            logger.error(
+              `❌ Automation template "${template.id}" is INVALID against the current capability registries (interface drift?). It will be withheld from the catalog. Issues: ${issues
+                .map((i) => `${i.path.join(".")}: ${i.message}`)
+                .join("; ")}`,
+            );
+          }
+          return valid;
         });
-        // A withheld template is never silent: a missing-capability template
-        // (an optional integration is not installed) WARNS so an operator can
-        // see why it is absent, and a drifted template (capabilities present
-        // but the definition no longer validates) is an ERROR.
-        for (const { template, missing } of templateValidation.unavailable) {
-          logger.warn(
-            `⚠️  Automation template "${template.id}" withheld — requires capabilities not installed on this instance: ${missing.join(", ")}`,
-          );
-        }
-        for (const { template, issues } of templateValidation.invalid) {
-          logger.error(
-            `❌ Automation template "${template.id}" is INVALID against the current capability registries (interface drift?). It will be withheld from the catalog. Issues: ${issues
-              .map((i) => `${i.path.join(".")}: ${i.message}`)
-              .join("; ")}`,
-          );
-        }
-        templateRegistry.setValidated(templateValidation.valid);
-
-        logger.debug(
-          `⚙️  ${templateValidation.valid.length} automation template(s) available` +
-            ` (${templateValidation.unavailable.length} unavailable, ${templateValidation.invalid.length} invalid)`,
-        );
 
         // Trigger fan-in: subscribe to every registered hook-backed
         // trigger in work-queue mode; instantiate setup-backed triggers
@@ -1201,47 +1200,38 @@ export default createBackendPlugin({
         // `managed_by`) are skipped, so this is safe to run on every
         // boot. Failures are recorded for admin review via the
         // `listMigrationFailures` RPC.
-        try {
-          await runWebhookSubscriptionMigration({
-            db: database,
-            rpcClient,
-            logger,
-            emitHook,
-          });
-        } catch (error) {
-          logger.error(
-            `Subscription migration failed unexpectedly: ${extractErrorMessage(error, "unknown error")}`,
-          );
-        }
+        await runUpgradeStep({
+          name: "Turning webhook subscriptions into automations",
+          logger,
+          run: () =>
+            runWebhookSubscriptionMigration({ db: database, rpcClient, logger, emitHook }),
+        });
 
         // Definition upgrades (legacy flapping trigger -> windowed
         // system_health_changed, clear_system `.window` -> `.cleared_windows`,
         // ...): every stored automation is brought to the current shape. The
         // GitOps reconcile applies the same registry to imported specs.
         // Idempotent, so it is safe to run on every boot.
-        try {
-          await runDefinitionUpgradeMigration({ db: database, logger, emitHook });
-        } catch (error) {
-          logger.error(
-            `Automation definition upgrade failed unexpectedly: ${extractErrorMessage(error, "unknown error")}`,
-          );
-        }
+        await runUpgradeStep({
+          name: "Bringing stored automations to the current format",
+          logger,
+          run: () => runDefinitionUpgradeMigration({ db: database, logger, emitHook }),
+        });
 
         // Move inline action-config secrets written before the extraction
         // channel (and by the webhook-subscription migration above) into the
         // internal secret store. Idempotent, advisory-locked, fail-open.
-        try {
-          await backfillActionConfigSecrets({
-            db: database,
-            secrets: initResult.actionConfigSecrets,
-            advisoryLock: initResult.advisoryLock,
-            logger,
-          });
-        } catch (error) {
-          logger.error(
-            `Action-config secrets backfill failed unexpectedly: ${extractErrorMessage(error, "unknown error")}`,
-          );
-        }
+        await runUpgradeStep({
+          name: "Moving inline secrets of automations into the secret store",
+          logger,
+          run: () =>
+            backfillActionConfigSecrets({
+              db: database,
+              secrets: initResult.actionConfigSecrets,
+              advisoryLock: initResult.advisoryLock,
+              logger,
+            }),
+        });
 
         logger.debug("✅ Automation Backend afterPluginsReady complete.");
       },

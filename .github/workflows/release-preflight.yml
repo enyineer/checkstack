@@ -74,7 +74,7 @@ jobs:
       # license rules are broken: seconds, before 8 image builds start.
       - name: Check the image Dockerfiles
         run: |
-          bun test scripts/dockerfile-no-chromium-pin.test.ts scripts/browser-images-license.test.ts scripts/ci-image-builds-pull-lfs.test.ts
+          bun test scripts/dockerfile-no-chromium-pin.test.ts scripts/dockerfile-writable-data-dir.test.ts scripts/verify-installed-dependencies.test.ts scripts/browser-images-license.test.ts scripts/ci-image-builds-pull-lfs.test.ts
           docker build --check -f Dockerfile .
           docker build --check -f Dockerfile.satellite .
           docker build --check -f Dockerfile.browser .
@@ -275,6 +275,86 @@ jobs:
             GITHUB_OUTPUT="${out}" scripts/smoke-image.sh chromium "preflight/${image}:amd64"
             echo "- \`${image}\`: Chromium $(sed -n 's/^chromium=//p' "${out}")" >> "$GITHUB_STEP_SUMMARY"
           done
+
+  # An instance of the last 0.x release, filled through its own API, is upgraded
+  # to the image that would ship: every row, setting, secret, grant, old API
+  # client, old satellite and Git manifest must keep working with zero manual
+  # steps (core/e2e/upgrade/run.ts). Covers a boot that dies halfway, two pods
+  # starting at once, an old and a new pod side by side, a large history, the
+  # new satellite on the real old core, and the last release candidate filled
+  # with everything the candidates introduced (upgraded from 0.x and installed
+  # fresh, on the browser image). No release ships without it.
+  test-upgrade:
+    name: Upgrade from the last 0.x release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      # Seven Checkstack images and their databases do not fit next to the SDKs
+      # the runner comes with.
+      - name: Make room for the images
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+
+      # Script checks run in the containers' own sandbox (see
+      # test-browser-images above for why this is needed on Ubuntu 24.04).
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download the tested digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: /tmp/digests
+          pattern: digests-checkstack*__linux-amd64
+
+      - name: Pull the exact built images
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          for image in checkstack checkstack-satellite checkstack-browser; do
+            digest="$(ls "/tmp/digests/digests-${image}__linux-amd64")"
+            docker pull "ghcr.io/${OWNER}/${image}@sha256:${digest}"
+            docker tag "ghcr.io/${OWNER}/${image}@sha256:${digest}" "preflight/${image}:amd64"
+          done
+
+      - name: Install Playwright browsers
+        run: bun run playwright:install --with-deps
+
+      - name: Upgrade filled instances of 0.149.0 and of the last candidate
+        run: >-
+          bun core/e2e/upgrade/run.ts
+          --to preflight/checkstack:amd64
+          --to-browser preflight/checkstack-browser:amd64
+          --satellite preflight/checkstack-satellite:amd64
+          --logs /tmp/upgrade-logs
+
+      - name: Keep the container logs of a failed upgrade
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upgrade-logs
+          path: /tmp/upgrade-logs
+          retention-days: 7
 
   # The two image e2e lanes of pr-checks.yml's `browser_image` job, run against
   # the images the build stage pushed instead of images built here.

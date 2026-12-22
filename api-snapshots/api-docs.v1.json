@@ -60,6 +60,27 @@
             ],
             "type": "object"
           },
+          "deprecated": {
+            "additionalProperties": false,
+            "properties": {
+              "removeIn": {
+                "type": "string"
+              },
+              "since": {
+                "type": "string"
+              },
+              "use": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "since"
+            ],
+            "type": "object"
+          },
+          "description": {
+            "type": "string"
+          },
           "effect": {
             "enum": [
               "read",
@@ -89,6 +110,23 @@
           },
           "exampleInput": {},
           "exampleOutput": {},
+          "examples": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "input": {},
+                "output": {},
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "externallyAccessible": {
             "type": "boolean"
           },
@@ -369,6 +407,9 @@
                 "id": {
                   "type": "string"
                 },
+                "title": {
+                  "type": "string"
+                },
                 "version": {
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
@@ -398,6 +439,9 @@
                 },
                 "id": {
                   "type": "string"
+                },
+                "title": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -409,9 +453,17 @@
             },
             "type": "array"
           },
+          "title": {
+            "type": "string"
+          },
           "totals": {
             "additionalProperties": false,
             "properties": {
+              "deprecated": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
               "endpoints": {
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
@@ -493,6 +545,24 @@
                     "type": "string"
                   },
                   "type": "array"
+                },
+                "deprecated": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "removeIn": {
+                      "type": "string"
+                    },
+                    "since": {
+                      "type": "string"
+                    },
+                    "use": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "since"
+                  ],
+                  "type": "object"
                 },
                 "effect": {
                   "enum": [

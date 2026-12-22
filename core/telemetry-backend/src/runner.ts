@@ -146,8 +146,8 @@ export function createPullRunner({
         config = await type.config.parseStoredAssumingV1({
           rawData: resolved,
           onBoundViolation: ({ paths }) =>
-            logger.warn(
-              `telemetry: source ${row.id} config exceeds the 1.0 limit at: ${paths.join(", ")}. Running with stored values; save the source to fix.`,
+            logger.debug(
+              `telemetry: source ${row.id} config is above a newer limit at: ${paths.join(", ")}. Its values keep working as stored.`,
             ),
         });
       } catch (error) {

@@ -1,3 +1,5 @@
+import { signRequest } from "../sigv4";
+
 /**
  * A small in-process S3 (path-style) for unit tests: PUT, HEAD, ranged GET,
  * DELETE, ListObjectsV2 and multipart upload with abort. It records what was
@@ -14,7 +16,54 @@ export interface FakeS3 {
   stop(): void;
 }
 
-export function startFakeS3({ bucket }: { bucket: string }): FakeS3 {
+/** Whether the request carries the signature these credentials produce. */
+function signedWith({
+  request,
+  accessKeyId,
+  secretAccessKey,
+}: {
+  request: Request;
+  accessKeyId: string;
+  secretAccessKey: string;
+}): boolean {
+  const authorization = request.headers.get("authorization") ?? "";
+  const names = /SignedHeaders=([^,]+)/.exec(authorization)?.[1]?.split(";") ?? [];
+  const region = /Credential=[^/]+\/\d{8}\/([^/]+)\//.exec(authorization)?.[1] ?? "";
+  const stamp = request.headers.get("x-amz-date") ?? "";
+  const now = new Date(
+    stamp.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, "$1-$2-$3T$4:$5:$6Z"),
+  );
+  if (Number.isNaN(now.getTime())) return false;
+  const url = new URL(request.url);
+  url.host = request.headers.get("host") ?? url.host;
+  const expected = signRequest({
+    method: request.method,
+    url,
+    headers: Object.fromEntries(
+      names
+        .filter((name) => name !== "host" && !name.startsWith("x-amz-"))
+        .map((name) => [name, request.headers.get(name) ?? ""]),
+    ),
+    payloadHash: request.headers.get("x-amz-content-sha256") ?? "",
+    accessKeyId,
+    secretAccessKey,
+    region,
+    now,
+  });
+  const sent = Object.entries(expected).find(([name]) => name.toLowerCase() === "authorization")?.[1];
+  return sent === authorization;
+}
+
+export function startFakeS3({
+  bucket,
+  hostname = "127.0.0.1",
+  credentials,
+}: {
+  bucket: string;
+  hostname?: string;
+  /** Refuse requests that these credentials did not sign (default: any signature). */
+  credentials?: { accessKeyId: string; secretAccessKey: string };
+}): FakeS3 {
   const objects = new Map<string, Uint8Array>();
   const openUploads = new Map<string, Map<number, Uint8Array>>();
   const log: FakeS3["log"] = [];
@@ -22,6 +71,7 @@ export function startFakeS3({ bucket }: { bucket: string }): FakeS3 {
 
   const server = Bun.serve({
     port: 0,
+    hostname,
     async fetch(request) {
       const url = new URL(request.url);
       log.push({
@@ -34,6 +84,12 @@ export function startFakeS3({ bucket }: { bucket: string }): FakeS3 {
       ) {
         return new Response(
           "<Error><Code>AccessDenied</Code><Message>no signature</Message></Error>",
+          { status: 403 },
+        );
+      }
+      if (credentials && !signedWith({ request, ...credentials })) {
+        return new Response(
+          "<Error><Code>SignatureDoesNotMatch</Code><Message>wrong secret</Message></Error>",
           { status: 403 },
         );
       }

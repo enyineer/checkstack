@@ -160,15 +160,19 @@ export async function syncPluginsToDatabase({
       .limit(1);
 
     if (existing.length === 0) {
-      // Insert new plugin
-      await db.insert(plugins).values({
-        name: plugin.packageName,
-        path: plugin.pluginPath,
-        type: plugin.type,
-        enabled: plugin.enabled,
-        isUninstallable: false, // Local plugins are part of monorepo
-        version: plugin.version,
-      });
+      // Pods of an upgrade start at the same moment and all find the plugin
+      // missing; the first one inserts it.
+      await db
+        .insert(plugins)
+        .values({
+          name: plugin.packageName,
+          path: plugin.pluginPath,
+          type: plugin.type,
+          enabled: plugin.enabled,
+          isUninstallable: false, // Local plugins are part of monorepo
+          version: plugin.version,
+        })
+        .onConflictDoNothing();
     } else {
       // Update existing plugin ONLY if it's a local plugin (not remotely installed)
       // This handles the case where a plugin directory was renamed AND keeps

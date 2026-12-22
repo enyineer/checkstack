@@ -21,6 +21,8 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/outbound-proxy-common": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
+    "@checkstack/tips-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "@checkstack/updates-common": "workspace:*",
     "@orpc/client": "1.15.0",

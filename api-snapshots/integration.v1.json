@@ -191,6 +191,9 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "description": {
+              "type": "string"
+            },
             "label": {
               "type": "string"
             },
@@ -311,6 +314,9 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "description": {
+              "type": "string"
+            },
             "enabled": {
               "type": "boolean"
             },
@@ -373,6 +379,9 @@
               },
               "type": "object"
             },
+            "description": {
+              "type": "string"
+            },
             "displayName": {
               "type": "string"
             },
@@ -390,6 +399,9 @@
                   "items": {
                     "additionalProperties": false,
                     "properties": {
+                      "description": {
+                        "type": "string"
+                      },
                       "name": {
                         "type": "string"
                       }
@@ -497,6 +509,9 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "description": {
+              "type": "string"
+            },
             "label": {
               "type": "string"
             },

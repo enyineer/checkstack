@@ -251,14 +251,10 @@ export class ConfigServiceImpl implements ConfigService {
       .record(z.string(), z.unknown())
       .parse(migrated.data);
 
-    // Decrypt secrets
-    const decryptedData = this.decryptSecrets(config.schema, migratedData);
-
-    // Auto-save if migrated
-    if (config.needsMigration(storedRecord)) {
-      await this.set({ id: configId, config, data: decryptedData as T });
-    }
-    return decryptedData;
+    // The row keeps its version until somebody saves it. A read that wrote the
+    // newer version back would break pods of the previous release, which still
+    // read this row while an upgrade is rolled out.
+    return this.decryptSecrets(config.schema, migratedData);
   }
 
   async get<T>({
@@ -271,17 +267,17 @@ export class ConfigServiceImpl implements ConfigService {
     const decryptedData = await this.load({ id: configId, config });
     if (decryptedData === undefined) return undefined;
 
-    // Validate with schema. Bounds enforce on WRITE; a stored config that only
-    // exceeds a limit tightened since it was saved still loads (with ONE
-    // warning) so an upgrade never locks an operator out. Any other validation
-    // issue still throws.
+    // Validate with schema. A limit applies to NEW values: a stored config that
+    // only exceeds a limit tightened since it was saved loads, works and can be
+    // saved again as it is, so there is nothing for an operator to do (hence
+    // debug). Any other validation issue still throws.
     return parseStoredConfig({
       schema: config.schema,
       data: decryptedData,
       onBoundViolation: ({ paths }) => {
-        this.logger.warn(
-          `Stored config "${configId}" of plugin "${this.pluginId}" exceeds the 1.0 limit ` +
-            `at: ${paths.join(", ") || "(root)"}. Loaded as stored; save the config to fix.`,
+        this.logger.debug(
+          `Stored config "${configId}" of plugin "${this.pluginId}" is above a newer limit ` +
+            `at: ${paths.join(", ") || "(root)"}. Its values keep working as stored.`,
           { pluginId: this.pluginId, configId, paths }
         );
       },

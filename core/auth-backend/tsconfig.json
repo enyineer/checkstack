@@ -41,6 +41,9 @@
       "path": "../test-utils-backend"
     },
     {
+      "path": "../updates-backend-api"
+    },
+    {
       "path": "../usage-reporting-backend-api"
     }
   ]

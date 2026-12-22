@@ -1,6 +1,8 @@
 import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
+import { extractErrorMessage } from "@checkstack/common";
+import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
 import { outboundNetworkRef } from "@checkstack/outbound-proxy-backend-api";
 import { NotificationApi } from "@checkstack/notification-common";
 import {
@@ -22,6 +24,11 @@ import { createUpdatesNotificationAccessResolver } from "./notification-access";
 import { createUpdatesRouter } from "./router";
 import { createUpdatesService } from "./service";
 import { updatesStateSettings } from "./state-settings";
+import {
+  createUpgradeNoticeRegistry,
+  createUpgradeNotices,
+  upgradeHistorySettings,
+} from "./upgrade-notices";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -35,6 +42,14 @@ export default createBackendPlugin({
     // internet through its service.
     env.registerSettings({ definition: updatesSettings });
     env.registerSettings({ definition: updatesStateSettings });
+    env.registerSettings({ definition: upgradeHistorySettings });
+
+    // "What changed in this upgrade": plugins contribute, administrators read.
+    const upgradeNotices = createUpgradeNoticeRegistry();
+    env.registerExtensionPoint({
+      ref: upgradeNoticeExtensionPoint,
+      create: ({ plugin }) => upgradeNotices.forOwner({ plugin }),
+    });
 
     env.registerInit({
       clients: { notification: NotificationApi, auth: AuthApi },
@@ -116,7 +131,27 @@ export default createBackendPlugin({
           },
         });
 
-        rpc.registerRouter({ router: createUpdatesRouter({ service }), contract: updatesContract });
+        const upgrades = createUpgradeNotices({
+          settings,
+          releaseVersion: platformInfo.releaseVersion,
+          hasAdministrators: async () => {
+            const administrators = await auth.listUsersWithAccessRule({
+              accessRule: UPDATES_MANAGE_RULE_ID,
+              limit: 1,
+            });
+            return administrators.length > 0;
+          },
+          ranBefore1: () => auth.hasPeopleFromBeforeAccessModel(),
+          logger,
+        });
+
+        rpc.registerRouter({
+          router: createUpdatesRouter({
+            service,
+            getUpgradeSummary: () => upgrades.getSummary({ notices: upgradeNotices.list() }),
+          }),
+          contract: updatesContract,
+        });
 
         // One check per cluster per day. A failure is logged and retried by
         // the queue before the next day's run.
@@ -127,6 +162,16 @@ export default createBackendPlugin({
             jobLogger.debug(`Updates daily check: ${outcome}`);
           },
         });
+        return { upgrades };
+      },
+      // Once every plugin is ready: telling a new installation from an existing
+      // one asks the auth plugin whether anybody is there yet.
+      afterPluginsReady: async ({ initResult, logger }) => {
+        try {
+          await initResult.upgrades.recordStart();
+        } catch (error) {
+          logger.warn(`Could not record the running release: ${extractErrorMessage(error)}`);
+        }
       },
     });
   },

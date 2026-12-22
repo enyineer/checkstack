@@ -84,8 +84,13 @@ import {
 import { PostgresPluginArtifactStore } from "./services/plugin-artifact-store";
 import { DefaultPluginInstallerRegistry } from "./services/plugin-installers/installer-registry";
 import { PluginEventRecorder } from "./services/plugin-event-recorder";
+import { authenticationUnavailableResponse } from "./plugin-manager/request-authentication";
 import { createPluginJobs } from "./plugin-manager/plugin-jobs";
 import { verificationSweepJob } from "./services/verification";
+import { legacyRename } from "@checkstack/backend-api";
+import { setPluginLegacyApi } from "./plugin-manager/legacy-api-dispatch";
+import { incompatiblePluginsNotice } from "./plugin-manager/upgrade-notice";
+import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
 import { createPluginManagerRouter } from "./services/plugin-manager-router";
 import {
   pluginmanagerCapabilities,
@@ -103,6 +108,7 @@ import {
   type WebSocketData,
 } from "@checkstack/signal-backend";
 import type {
+  AuthUser,
   BackendPlugin,
 } from "@checkstack/backend-api";
 import { createDevAuthService } from "./services/dev-auth";
@@ -1267,6 +1273,14 @@ const init = async () => {
     Object.values(pluginmanagerCapabilities),
   );
 
+  pluginManager
+    .getExtensionPoint({ ref: upgradeNoticeExtensionPoint, plugin: pluginManagerMetadata })
+    .register(
+      incompatiblePluginsNotice({
+        hasIncompatiblePlugins: () => pluginManager.hasIncompatiblePlugins(),
+      }),
+    );
+
   await pluginManager.loadPlugins(app, manualPlugins, {
     skipDiscovery: !!devPluginPath,
     manualPluginPaths,
@@ -1304,6 +1318,10 @@ const init = async () => {
     pluginManagerMetadata.pluginId,
     pluginManagerRouter,
   );
+  setPluginLegacyApi({
+    pluginId: pluginManagerMetadata.pluginId,
+    legacyApi: { events: legacyRename({ to: "listEvents" }) },
+  });
 
   // 5. Setup lifecycle listeners for multi-instance coordination
   await pluginManager.setupLifecycleListeners();
@@ -1585,7 +1603,16 @@ const fetch = async (
     let userId: string | undefined;
 
     if (authService) {
-      const user = await authService.authenticate(req);
+      let user: AuthUser | undefined;
+      try {
+        user = await authService.authenticate(req);
+      } catch (error) {
+        // Refused, so the browser tries again. Connected as a guest it would
+        // miss its private signals until the next page load.
+        const response = authenticationUnavailableResponse({ error, pathname: url.pathname });
+        if (response) return response;
+        throw error;
+      }
       // Only RealUser (type: 'user') can have a private channel
       if (user?.type === "user") {
         userId = user.id;

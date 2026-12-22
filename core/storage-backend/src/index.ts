@@ -1,4 +1,5 @@
-import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import {
+  runUpgradeStep, coreServices, createBackendPlugin } from "@checkstack/backend-api";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import {
@@ -274,8 +275,11 @@ export default createBackendPlugin({
         // bare id; rename them now that every adapter plugin has registered. The
         // SQL migration covers this plugin's own tables, but a plugin migration
         // cannot reach the platform config table these rows live in.
-        try {
-          const migrated = await configStore?.migrateLegacyIds();
+        await runUpgradeStep({
+          name: "Renaming storage adapters in saved settings",
+          logger,
+          run: async () => {
+            const migrated = await configStore?.migrateLegacyIds();
           if (
             migrated &&
             (migrated.renamedSettings.length > 0 ||
@@ -285,12 +289,8 @@ export default createBackendPlugin({
               `[storage] Qualified adapter ids in saved settings: ${migrated.renamedSettings.length} settings row(s), ${migrated.rewrittenSelections.length} class selection(s).`,
             );
           }
-        } catch (error) {
-          // Idempotent: the next start tries again. Storage keeps serving what it can read.
-          logger.error(
-            `[storage] Could not qualify adapter ids in saved settings: ${extractErrorMessage(error)}`,
-          );
-        }
+          },
+        });
       },
     });
   },

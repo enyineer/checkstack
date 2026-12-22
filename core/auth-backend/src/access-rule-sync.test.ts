@@ -45,7 +45,7 @@ function makeRecordingAuthCache() {
  * A chainable mock DB whose SELECTs resolve, in call order, from `selectResults`;
  * inserts/updates/deletes are no-op awaitables (and `.onConflictDoNothing()` is
  * supported). The function's query order for a fullSync of a single public rule:
- *   1. accessRule existence  2. all accessRule (orphans)
+ *   1. all accessRule (orphans; the rules themselves are upserted)
  *   3. disabledPublicDefaultAccessRule
  *   4-6. the anonymous role's definition: role row, role_capability rows,
  *        role_access_rule rows (issued in parallel, in that order)
@@ -67,6 +67,7 @@ function createSeqMockDb(selectResults: unknown[][]): SafeDatabase<typeof schema
     insert: () => ({
       values: () => ({
         onConflictDoNothing: async () => undefined,
+        onConflictDoUpdate: async () => undefined,
         // eslint-disable-next-line unicorn/no-thenable
         then: (resolve: (value: unknown) => void) => resolve(undefined),
       }),
@@ -97,7 +98,6 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
   it("invalidates the anonymous entry when a new public default is granted", async () => {
     // New rule (not in DB), no orphans, anonymous holds nothing yet.
     const db = createSeqMockDb([
-      [], // 1. accessRule existence -> new
       [{ id: "x.pub.read" }], // 2. all accessRule -> no orphans
       [], // 3. disabledPublicDefaultAccessRule
       [{ id: "anonymous", basePreset: "none" }], // 4. anonymous role row
@@ -123,7 +123,6 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
 
   it("evicts nothing on an idempotent fullSync (everything already granted)", async () => {
     const db = createSeqMockDb([
-      [{ id: "x.pub.read" }], // 1. accessRule exists -> update path
       [{ id: "x.pub.read" }], // 2. all accessRule -> no orphans
       [], // 3. disabledPublicDefaultAccessRule
       [{ id: "anonymous", basePreset: "none" }], // 4. anonymous role row
@@ -145,7 +144,6 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
 
   it("does not grant a public default the Anonymous role already holds through a capability", async () => {
     const db = createSeqMockDb([
-      [{ id: "x.pub.read" }],
       [{ id: "x.pub.read" }],
       [],
       [{ id: "anonymous", basePreset: "none" }],

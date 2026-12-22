@@ -19,6 +19,7 @@ import {
   RpcClient,
   implementContract,
   type HookUnsubscribe,
+  type LegacyApi,
 } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { ServiceRegistry } from "../services/service-registry";
@@ -26,6 +27,7 @@ import { registerVersionedRouter } from "./versioned-router";
 import { rootLogger } from "../logger";
 import { db, lockPool } from "../db";
 import { jwtService } from "../services/jwt";
+import { authenticateRequest } from "./request-authentication";
 import { createRpcClientAsUser, resolveUserPrincipal } from "./user-principal";
 import { EventBus } from "../services/event-bus.js";
 import { createPluginEventBus } from "./plugin-event-bus";
@@ -248,18 +250,11 @@ export function registerCoreServices({
         }
 
         // Strategy B: User Token (via registered strategy)
-        try {
-          const authenticator = await registry.get(
-            hostServices.requestAuthenticator,
-            metadata,
-          );
-          if (authenticator) {
-            // validate() returns the authenticated principal, or undefined
-            return await authenticator.validate(request);
-          }
-        } catch {
-          // No strategy registered yet
-        }
+        const authenticator = await registry
+          .get(hostServices.requestAuthenticator, metadata)
+          // No strategy registered yet.
+          .catch((): undefined => undefined);
+        return authenticateRequest({ request, authenticator, logger: rootLogger });
       },
 
       getCredentials: async () => {
@@ -628,10 +623,12 @@ export function registerCoreServices({
         router,
         contract,
         version: requestedVersion,
+        legacyApi,
       }: {
         router: unknown;
         contract: unknown;
         version?: number;
+        legacyApi?: LegacyApi;
       }): void => {
         const version = registerVersionedRouter({
           routers: pluginRpcRouters,
@@ -640,6 +637,7 @@ export function registerCoreServices({
           router,
           contract,
           version: requestedVersion,
+          legacyApi,
         });
         registerContractAccessRules?.({
           pluginId,

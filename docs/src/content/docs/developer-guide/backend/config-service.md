@@ -129,7 +129,7 @@ const githubStrategyConfig = new Versioned({
 
 ### Schema versioning
 
-The `Versioned` carries the migrations (see [Versioned configurations](/checkstack/developer-guide/backend/versioned-configs/)). A row stored at an older version is migrated when it is read and saved back:
+The `Versioned` carries the migrations (see [Versioned configurations](/checkstack/developer-guide/backend/versioned-configs/)). A row stored at an older version is migrated each time it is read, and the row keeps its version until somebody saves it. Pods of the previous release can so keep reading it while an upgrade is rolled out. A migration must therefore be a pure function:
 
 ```typescript
 const githubStrategyConfig = new Versioned({
@@ -146,11 +146,12 @@ const githubStrategyConfig = new Versioned({
 
 ### Tightened bounds and stored configs
 
-Releases tighten config bounds (`.max`, `.min`, ranges, string formats). A config stored by an older release can exceed a new bound, and a hard `schema.parse` on read would then throw after an upgrade, for example an LDAP strategy that fails to load and locks users out. So **bounds enforce on write; reads tolerate pre-existing data**:
+Releases tighten config bounds (`.max`, `.min`, ranges, string formats). A config stored by an older release can exceed a new bound, and a hard `schema.parse` on read would then throw after an upgrade, for example an LDAP strategy that fails to load and locks users out. A bound therefore applies to **new values**. A stored value keeps loading and working, and can be saved again unchanged, so nobody has to edit a setting because of an upgrade:
 
-- `config.get` validates the stored row with `parseStoredConfig` (exported from `@checkstack/backend-api`). When EVERY issue is a bound-type issue (`too_big`, `too_small`, a string format or regex), the stored value is returned as stored, defaults and transforms still apply to the rest of the config, and ONE warning is logged per read naming the plugin, the config id and the field paths ("exceeds the 1.0 limit; save the config to fix").
+- `config.get` validates the stored row with `parseStoredConfig` (exported from `@checkstack/backend-api`). When EVERY issue is a bound-type issue (`too_big`, `too_small`, a string format or regex), the stored value is returned as stored, defaults and transforms still apply to the rest of the config, and the field paths are logged at debug level.
 - Any other issue (wrong type, missing required field, unknown enum value, a failed cross-field refinement) still throws exactly as before.
-- Writes are unchanged: the contract input schema rejects an over-bound value, so saving the config in the UI or API fixes it.
+- A save judges the edit only. `parseConfigUpdate` (or `Versioned.validateUpdate({ data, stored })`) accepts a field that still holds its stored value, also when a list item moved, and rejects a NEW value above the bound with just that field's issue. Forms apply the same rule when you pass them the saved config (`prepareConfigSubmit({ schema, value, stored })`).
+- A plugin that validates a config right before it uses it (a client, a connection) calls `Versioned.validateStored({ data })`, never `validate`: failing there would break what the read just tolerated. `HealthCheckStrategyBase` does this for you.
 - `getRedacted` does not validate and is unaffected.
 
 Code that reads a stored config WITHOUT `ConfigService` (for example the health-check run executor, which keeps a strategy config in its own table) uses the same helper through `Versioned.parseStoredAssumingV1`:
@@ -159,7 +160,7 @@ Code that reads a stored config WITHOUT `ConfigService` (for example the health-
 const config = await strategy.config.parseStoredAssumingV1({
   rawData: row.config,
   onBoundViolation: ({ paths }) =>
-    logger.warn(`Config ${row.id} exceeds the 1.0 limit at: ${paths.join(", ")}.`),
+    logger.debug(`Config ${row.id} is above a newer limit at: ${paths.join(", ")}.`),
 });
 ```
 

@@ -98,8 +98,12 @@ export class SatelliteCapabilityRegistryImpl
     this.emitConfigChanged = emit;
   }
 
+  /** By its kind, or by the kind agents released before 1.0 use for it. */
   getHandler(kind: string): SatelliteCapabilityHandler | undefined {
-    return this.handlers.get(kind);
+    return (
+      this.handlers.get(kind) ??
+      this.handlers.list().find((handler) => handler.preVersioningKind === kind)
+    );
   }
 
   listHandlers(): SatelliteCapabilityHandler[] {

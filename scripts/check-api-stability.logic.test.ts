@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import {
+  canonicalize,
   compareAllSnapshots,
   findBreakingChanges,
   findDeprecatedInFirstRelease,
@@ -250,5 +251,22 @@ describe("findDeprecatedInFirstRelease", () => {
     expect(findDeprecatedInFirstRelease({ snapshots, releaseVersion: "1.1.0" })).toEqual([]);
     expect(isPreOneOneRelease({ releaseVersion: "2.0.0" })).toBe(false);
     expect(isPreOneOneRelease({ releaseVersion: "garbage" })).toBe(false);
+  });
+});
+
+describe("canonicalize", () => {
+  test("drops annotations but keeps fields that are named like one", () => {
+    const json = schema(
+      z.object({
+        title: z.string().describe("The title").default("x"),
+        description: z.string().optional(),
+        default: z.object({ title: z.string() }),
+      }),
+      "input",
+    );
+    const kept = JSON.parse(canonicalize(json)) as { properties: Record<string, unknown> };
+    expect(Object.keys(kept.properties)).toEqual(["default", "description", "title"]);
+    expect(kept.properties.title).toEqual({ type: "string" });
+    expect(kept.properties.default).toMatchObject({ properties: { title: { type: "string" } } });
   });
 });

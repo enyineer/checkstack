@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { parseStoredConfig } from "./stored-config";
+import { parseConfigUpdate, parseStoredConfig } from "./stored-config";
 import { Versioned } from "./config-versioning";
 
 const schema = z.object({
@@ -90,5 +90,57 @@ describe("parseStoredConfig", () => {
         nested: { note: "x" },
       }),
     ).toThrow();
+  });
+});
+
+describe("parseConfigUpdate", () => {
+  const schema = z.object({
+    timeout: z.number().int().max(100).default(10),
+    host: z.string().min(1).max(5),
+    mappings: z.array(z.object({ group: z.string().max(3) })).max(2).default([]),
+  });
+
+  it("accepts an unchanged value above a newer limit next to an edited field", () => {
+    const stored = { timeout: 700, host: "db", mappings: [] };
+    expect(parseConfigUpdate({ schema, data: { ...stored, host: "db2" }, stored })).toEqual({
+      timeout: 700,
+      host: "db2",
+      mappings: [],
+    });
+  });
+
+  it("rejects a NEW value above the limit and names only that field", () => {
+    const stored = { timeout: 700, host: "db", mappings: [] };
+    let issues: string[] = [];
+    try {
+      parseConfigUpdate({ schema, data: { ...stored, host: "too-long" }, stored });
+    } catch (error) {
+      issues = error instanceof z.ZodError ? error.issues.map((issue) => issue.path.join(".")) : [];
+    }
+    expect(issues).toEqual(["host"]);
+    expect(() => parseConfigUpdate({ schema, data: { ...stored, timeout: 800 }, stored })).toThrow();
+    expect(() => parseConfigUpdate({ schema, data: stored, stored: undefined })).toThrow();
+  });
+
+  it("follows a list item that moved, and lets an oversized list shrink but not grow", () => {
+    const stored = { host: "db", mappings: [{ group: "a" }, { group: "admins" }, { group: "b" }] };
+    const moved = { host: "db", mappings: [{ group: "admins" }, { group: "a" }, { group: "b" }] };
+    expect(parseConfigUpdate({ schema, data: moved, stored }).mappings).toEqual(moved.mappings);
+    expect(() =>
+      parseConfigUpdate({
+        schema,
+        data: { host: "db", mappings: [...stored.mappings, { group: "c" }] },
+        stored,
+      }),
+    ).toThrow();
+  });
+
+  it("still refuses a wrong type, even when it is stored", () => {
+    const stored = { host: 5 };
+    expect(() => parseConfigUpdate({ schema, data: stored, stored })).toThrow();
+  });
+
+  it("reads a stored fraction of a field that is an integer now", () => {
+    expect(parseStoredConfig({ schema, data: { host: "db", timeout: 1.5 } }).timeout).toBe(1.5);
   });
 });

@@ -30,6 +30,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Key-order independent identity of a block's type and config. */
+function blockFingerprint({ type, config }: LayoutBlockInput): string {
+  return JSON.stringify([type, config ?? {}], (_key, value: unknown) =>
+    isRecord(value)
+      ? Object.fromEntries(
+          Object.keys(value)
+            .toSorted()
+            .map((key) => [key, value[key]]),
+        )
+      : value,
+  );
+}
+
 function listOf(values: readonly string[]): string {
   return values.length === 0 ? "none are registered" : values.map((v) => `"${v}"`).join(", ");
 }
@@ -42,13 +55,22 @@ function listOf(values: readonly string[]): string {
  */
 export function validateLayoutConfigs({
   layout,
+  stored = [],
   registry,
 }: {
   layout: readonly LayoutBlockInput[];
+  /**
+   * The layout stored now. A block whose type and config are unchanged is not
+   * judged again: a page built before a widget's rules were tightened stays
+   * editable.
+   */
+  stored?: readonly LayoutBlockInput[];
   registry: Pick<WidgetTypeRegistry, "get" | "list">;
 }): LayoutIssue[] {
   const issues: LayoutIssue[] = [];
+  const storedBlocks = new Set(stored.map((block) => blockFingerprint(block)));
   for (const [index, block] of layout.entries()) {
+    if (storedBlocks.has(blockFingerprint(block))) continue;
     const widget = registry.get(block.type);
     if (!widget) {
       issues.push({

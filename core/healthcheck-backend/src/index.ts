@@ -1,3 +1,6 @@
+import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
+import { healthcheckUpgradeNotices } from "./upgrade-notices";
+import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import { setLinksChangedHook } from "./links-changed";
 import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
@@ -74,6 +77,7 @@ import { registerHealthcheckStatusWidgets } from "./status-page/widgets";
 import { registerHealthcheckEmbedWidgets } from "./embed-widget";
 import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 import {
+  runUpgradeStep,
   createBackendPlugin,
   coreServices,
   type EmitHookFn,
@@ -265,6 +269,10 @@ export default createBackendPlugin({
         const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
         follows.registerTarget(healthCheckTarget);
         follows.registerAlertType(healthStatusAlertType);
+        const upgradeNotices = env.getExtensionPoint(upgradeNoticeExtensionPoint);
+        for (const notice of healthcheckUpgradeNotices({ db: database })) {
+          upgradeNotices.register(notice);
+        }
 
         usageMetrics.register({ kind: "size",
             name: "health_checks",
@@ -734,7 +742,7 @@ export default createBackendPlugin({
         // The platform notification defaults get / update procedures are
         // served by the platform.
         env.registerSettings({ definition: notificationDefaultsSettings });
-        rpc.registerRouter({ router: healthCheckRouter, contract: healthCheckContract });
+        rpc.registerRouter({ router: healthCheckRouter, contract: healthCheckContract, legacyApi });
 
         // Contribute the satellite check bridge.
         const satelliteBridge = createSatelliteCheckBridge({
@@ -843,8 +851,11 @@ export default createBackendPlugin({
         // contributed by other plugins during their init (e.g. logstream's
         // health strategy), and only afterPluginsReady guarantees the registry
         // is complete; running in init raced contributor init order.
-        try {
-          await backfillConfigSecrets({
+        await runUpgradeStep({
+          name: "Moving inline secrets of health checks into the secret store",
+          logger,
+          run: () =>
+            backfillConfigSecrets({
             db: database,
             registry: healthCheckRegistry,
             collectorRegistry,
@@ -853,13 +864,8 @@ export default createBackendPlugin({
             // Each rewritten row is announced in its own write transaction.
             emitHook,
             logger,
-          });
-        } catch (error) {
-          logger.warn(
-            "Config-secrets backfill failed; continuing boot",
-            error,
-          );
-        }
+            }),
+        });
 
         // No cross-pod status-cache broadcast: the status cache runs on the
         // platform CacheManager, so a distributed backend (Redis) makes every

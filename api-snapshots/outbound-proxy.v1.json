@@ -401,6 +401,10 @@
               "maximum": 9007199254740991,
               "type": "integer"
             },
+            "title": {
+              "maxLength": 200,
+              "type": "string"
+            },
             "url": {
               "maxLength": 2048,
               "pattern": "^https?:\\/\\/\\S+$",

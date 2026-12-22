@@ -204,6 +204,13 @@
       "when": 1797700733481,
       "tag": "0028_nice_wind_dancer",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797939079028,
+      "tag": "0029_legacy_rule_comparison",
+      "breakpoints": true
     }
   ]
 }

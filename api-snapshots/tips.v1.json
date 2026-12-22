@@ -184,6 +184,9 @@
                     "properties": {
                       "text": {
                         "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -193,6 +196,9 @@
                     "type": "object"
                   },
                   "type": "array"
+                },
+                "title": {
+                  "type": "string"
                 },
                 "version": {
                   "maximum": 9007199254740991,

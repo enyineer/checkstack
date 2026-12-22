@@ -4,7 +4,9 @@ import type {
   HealthCheckRegistry,
 } from "@checkstack/healthcheck-backend-api";
 import {
+  storedCollectorConfig,
   validateVersionedConfigStrict,
+  type StoredConfigurationConfigs,
   type ConfigurationIssue,
 } from "./validate-configuration";
 
@@ -161,6 +163,9 @@ export function assertUpdateReferencesRegistered({
  * whose plugin was uninstalled must stay maintainable; a NEWLY referenced
  * unregistered id is already refused by {@link assertUpdateReferencesRegistered}).
  *
+ * A field that still holds its stored value may exceed a limit a newer release
+ * tightened, so editing one field of an old check never fails on another.
+ *
  * `restoreSecrets` puts the stored secrets back into the incoming slice first:
  * reads are redacted, so a kept secret arrives blank/absent and would otherwise
  * fail a required-secret check even though the write preserves it. The restored
@@ -176,20 +181,18 @@ export async function assertUpdatedConfigurationValid({
   body: {
     strategyId?: string;
     config?: Record<string, unknown>;
-    collectors?: ReadonlyArray<{ collectorId: string; config: Record<string, unknown> }>;
+    collectors?: ReadonlyArray<{ id?: string; collectorId: string; config: Record<string, unknown> }>;
   };
-  stored:
-    | { strategyId: string; config: Record<string, unknown> }
-    | undefined;
+  stored: ({ strategyId: string } & StoredConfigurationConfigs) | undefined;
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
   restoreSecrets: (props: {
     strategyId: string;
     config: Record<string, unknown>;
-    collectors: ReadonlyArray<{ collectorId: string; config: Record<string, unknown> }> | undefined;
+    collectors: ReadonlyArray<{ id?: string; collectorId: string; config: Record<string, unknown> }> | undefined;
   }) => Promise<{
     config: Record<string, unknown>;
-    collectors: ReadonlyArray<{ collectorId: string; config: Record<string, unknown> }> | undefined;
+    collectors: ReadonlyArray<{ id?: string; collectorId: string; config: Record<string, unknown> }> | undefined;
   }>;
 }): Promise<void> {
   if (!stored || (body.config === undefined && body.collectors === undefined)) {
@@ -208,6 +211,7 @@ export async function assertUpdatedConfigurationValid({
     const result = await validateVersionedConfigStrict({
       config: strategy.config,
       value: restored.config,
+      stored: strategyId === stored.strategyId ? stored.config : undefined,
       basePath: ["config"],
     });
     if (!result.ok) issues.push(...result.issues);
@@ -218,6 +222,7 @@ export async function assertUpdatedConfigurationValid({
     const result = await validateVersionedConfigStrict({
       config: registered.collector.config,
       value: entry.config,
+      stored: storedCollectorConfig({ stored, entry }),
       basePath: ["collectors", index, "config"],
     });
     if (!result.ok) issues.push(...result.issues);

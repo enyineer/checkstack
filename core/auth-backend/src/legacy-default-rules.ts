@@ -36,3 +36,17 @@ export const LEGACY_DEFAULT_RULE_IDS: readonly string[] = [
   "triage.issues.read",
   "triage.wall.read",
 ];
+
+/** The defaults above that only the 1.0 release candidates had: an old Users role never held them. */
+const ADDED_IN_1_0_CANDIDATES: ReadonlySet<string> = new Set([
+  "ai.chat.read",
+  "ai.memory.read",
+  "ai.skill.read",
+  "triage.issues.read",
+  "triage.wall.read",
+]);
+
+/** What an untouched Users role held on the last 0.x release. */
+export const LEGACY_0X_DEFAULT_RULE_IDS: readonly string[] = LEGACY_DEFAULT_RULE_IDS.filter(
+  (id) => !ADDED_IN_1_0_CANDIDATES.has(id),
+);

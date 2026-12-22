@@ -165,6 +165,8 @@ type TelemetryDedupeEntry =
   | { status: "done"; accepted: number; rejected: number };
 
 interface SatelliteConnection {
+  /** The agent announced no protocol version: it was released before 1.0. */
+  preVersioningAgent: boolean;
   satellite: SatelliteWithStatus;
   ws: WsConnection;
   /** Random id of this authenticated socket (see {@link SatelliteConnectionEntitySink}). */
@@ -394,6 +396,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
         // Track connection (with the seeded result-authorization cache and
         // fresh telemetry dedupe/budget state).
         this.connections.set(satellite.id, {
+          preVersioningAgent: parsed.protocolVersion === undefined,
           satellite,
           ws,
           connectionId,
@@ -1144,7 +1147,8 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       if (payload === null || payload === undefined) return;
       this.sendMessage(conn.ws, {
         type: "capability_config",
-        kind: handler.kind,
+        kind:
+          (conn.preVersioningAgent ? handler.preVersioningKind : undefined) ?? handler.kind,
         version: handler.payloadVersion,
         payload,
       });

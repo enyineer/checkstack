@@ -4,6 +4,7 @@ import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import { z } from "zod";
 import { Versioned } from "@checkstack/common";
+import { secret } from "@checkstack/backend-api";
 
 describe("Queue Router", () => {
   const mockUser = {
@@ -55,11 +56,6 @@ describe("Queue Router", () => {
     ),
   };
 
-  const mockConfigService: any = {
-    getRedacted: mock(() => Promise.resolve({ concurrency: 10 })),
-    get: mock(() => Promise.resolve(undefined)),
-    set: mock(() => Promise.resolve()),
-  };
 
   const mockSettings: any = {
     get: mock(() =>
@@ -69,8 +65,26 @@ describe("Queue Router", () => {
   };
 
   const router = createQueueRouter({
-    configService: mockConfigService,
     settings: mockSettings,
+  });
+
+  it("getConfiguration returns the active backend's settings without its secrets", async () => {
+    // The row belongs to the host, so reading it as this plugin found nothing
+    // and the settings page showed an empty form for a configured Redis.
+    const schema = z.object({
+      host: z.string().max(3),
+      password: secret().optional(),
+    });
+    const context = createMockRpcContext({
+      user: mockUser,
+      queueManager: {
+        ...mockManager,
+        getPlugin: mock(() => ({ config: new Versioned({ version: 1, schema }) })),
+        getActiveConfig: mock(() => ({ host: "redis.internal", password: "hunter2" })),
+      },
+    });
+    const result = await call(router.getConfiguration, undefined, { context });
+    expect(result.config).toEqual({ host: "redis.internal" });
   });
 
   it("getPlugins returns list of plugins", async () => {
@@ -142,21 +156,6 @@ describe("Queue Router", () => {
     await expect(
       call(router.testConnection, { pluginId: "nope", config: {} }, { context }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
-  });
-
-  it("getConfiguration returns redacted config", async () => {
-    const context = createMockRpcContext({
-      user: mockUser,
-      queueManager: mockManager,
-    });
-
-    const result = await call(router.getConfiguration, undefined, { context });
-    expect(result.pluginId).toBe("memory");
-    expect(result.config).toEqual({ concurrency: 10 });
-    expect(mockConfigService.getRedacted).toHaveBeenCalledWith({
-      id: "memory",
-      config: mockPlugins[0].config,
-    });
   });
 
   it("updateConfiguration updates active plugin", async () => {
@@ -252,7 +251,6 @@ describe("Queue Router", () => {
         ),
       };
       const customRouter = createQueueRouter({
-        configService: mockConfigService,
         settings: customSettings,
       });
       const pendingManager = {

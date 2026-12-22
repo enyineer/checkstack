@@ -4,7 +4,6 @@ import {
   type Logger,
   type OutboxExecutor,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
 import { dashboardsResourceTypes } from "@checkstack/dashboards-common";
 
 interface DashboardWrites {
@@ -18,8 +17,8 @@ interface DashboardWrites {
 
 /**
  * The 1.0 role conversion replaced the uncustomized "users" role by Viewer:
- * dashboards that listed it follow. Idempotent on every boot; a failed read is
- * retried on the next boot, never fatal. Each rewrite announces `updated`.
+ * dashboards that listed it follow. Idempotent on every boot, and
+ * throws when it could not finish (`runUpgradeStep` repeats it). Each rewrite announces `updated`.
  */
 export async function rewriteReplacedRoles({
   service,
@@ -30,16 +29,9 @@ export async function rewriteReplacedRoles({
   service: Pick<DashboardWrites, "replaceVisibleRole" | "inTransaction">;
   auth: { getReplacedRoles(): Promise<{ fromRoleId: string; toRoleId: string }[]> };
   emitHook: EmitHookFn;
-  logger: Pick<Logger, "info" | "warn">;
+  logger: Pick<Logger, "info">;
 }): Promise<void> {
-  let replaced: { fromRoleId: string; toRoleId: string }[];
-  try {
-    replaced = await auth.getReplacedRoles();
-  } catch (error) {
-    logger.warn(`Could not read replaced roles: ${extractErrorMessage(error)}`);
-    return;
-  }
-  for (const { fromRoleId, toRoleId } of replaced) {
+  for (const { fromRoleId, toRoleId } of await auth.getReplacedRoles()) {
     // One transaction per role pair: the rewrite and its outbox event commit
     // together, so a crash never leaves rewritten dashboards unannounced.
     const rewritten = await service.inTransaction({

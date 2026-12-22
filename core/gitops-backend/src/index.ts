@@ -1,3 +1,4 @@
+import { legacyApi } from "./legacy-api";
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import { configRegistryValidatorExtensionPoint, createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
@@ -210,7 +211,7 @@ export default createBackendPlugin({
             await syncProblems.deleteForSubject({ providerId });
           },
         });
-        rpc.registerRouter({ router, contract: gitopsContract });
+        rpc.registerRouter({ router, contract: gitopsContract, legacyApi });
         // JSON Schemas of the kinds at a stable URL, for editor validation
         // (`/api/gitops/v1/schemas/<Kind>.json`). A plain HTTP route: never versioned.
         rpc.registerHttpHandler({ handler: createSchemasHandler({ kindRegistry }), path: "/v1/schemas" }

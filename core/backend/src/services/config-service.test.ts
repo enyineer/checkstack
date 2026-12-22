@@ -203,7 +203,7 @@ describe("ConfigService tolerates pre-existing over-bound stored configs", () =>
     data: { version: 1, pluginId: "p1", data },
   });
 
-  it("loads an over-bound stored config with ONE warning naming plugin, id and paths", async () => {
+  it("loads an over-bound stored config without asking anybody to save it", async () => {
     const logs: CapturedLog[] = [];
     const service = new ConfigServiceImpl(
       "p1",
@@ -220,13 +220,10 @@ describe("ConfigService tolerates pre-existing over-bound stored configs", () =>
       port: 389,
       label: "ldap",
     });
-    const warnings = logs.filter((l) => l.level === "warn");
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0].message).toContain('"p1"');
-    expect(warnings[0].message).toContain('"ldap"');
-    expect(warnings[0].message).toContain("host");
-    expect(warnings[0].message).toContain("retries");
-    expect(warnings[0].message).toContain("save the config to fix");
+    // Nothing to do for an operator, so only a debug line names the fields.
+    expect(logs.filter((l) => l.level === "warn" || l.level === "error")).toEqual([]);
+    const [entry] = logs.filter((l) => l.level === "debug");
+    for (const part of ['"p1"', '"ldap"', "host", "retries"]) expect(entry?.message).toContain(part);
   });
 
   it("still throws for type-invalid stored data", async () => {

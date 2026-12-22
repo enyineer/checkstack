@@ -1299,10 +1299,11 @@ async function executeProviderAction(
   // unversioned, so the runtime migration chain runs before validation —
   // a config that picked up a now-removed key (e.g. `sandbox`) is migrated
   // away rather than failing the run. Validation is lenient here (unknown
-  // keys stripped); the editor path uses the strict variant.
+  // keys stripped, and a value above a limit tightened since the automation was
+  // saved still runs); the editor path uses the strict variant.
   let parsedConfig: Awaited<ReturnType<typeof registered.config.parse>>;
   try {
-    parsedConfig = await registered.config.parseAssumingV1(renderedConfig);
+    parsedConfig = await registered.config.parseStoredAssumingV1({ rawData: renderedConfig });
   } catch (error) {
     const message = `Config validation failed: ${extractErrorMessage(error)}`;
     await ctx.deps.runStore.updateStep(stepId, {

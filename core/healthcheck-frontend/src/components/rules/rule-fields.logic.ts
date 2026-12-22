@@ -170,11 +170,21 @@ export function changeRuleField<R extends AnyRuleInput>({
 }): R {
   const operators = operatorsForKind(field.kind);
   const operator = operators.includes(rule.operator) ? rule.operator : operators[0]!;
-  const { jsonPath: _jsonPath, value: _value, match: _match, index: _index, ...rest } = rule;
+  const {
+    jsonPath: _jsonPath,
+    value: _value,
+    match: _match,
+    index: _index,
+    legacyComparison: _legacy,
+    ...rest
+  } = rule;
   return { ...rest, field: field.field, operator } as R;
 }
 
-/** The rule after picking another operator (a value-less one drops the value). */
+/**
+ * The rule after picking another operator (a value-less one drops the value).
+ * A rule kept from before 1.0 becomes a current one: what it compares changed.
+ */
 export function changeRuleOperator<R extends AnyRuleInput>({
   rule,
   operator,
@@ -182,11 +192,12 @@ export function changeRuleOperator<R extends AnyRuleInput>({
   rule: R;
   operator: RuleOperator;
 }): R {
+  const current = withCurrentComparison({ rule });
   if (isValuelessOperator(operator)) {
-    const { value: _value, ...rest } = rule;
+    const { value: _value, ...rest } = current;
     return { ...rest, operator } as R;
   }
-  return { ...rule, operator };
+  return { ...current, operator };
 }
 
 /**
@@ -203,7 +214,7 @@ export function changeRuleJsonPath<R extends AnyRuleInput>({
   jsonPath: string;
   field: AssertableFieldDto | undefined;
 }): R {
-  const { jsonPath: _previous, ...rest } = rule;
+  const { jsonPath: _previous, legacyComparison: _legacy, ...rest } = rule;
   const base = (jsonPath === "" ? rest : { ...rest, jsonPath }) as R;
   const trimmed = jsonPath.trim();
   const many = trimmed !== "" && isIndefiniteJsonPath(trimmed);
@@ -213,6 +224,12 @@ export function changeRuleJsonPath<R extends AnyRuleInput>({
     return withoutMatch as R;
   }
   return base;
+}
+
+/** The rule compared the 1.0 way, for a rule kept from before 1.0. */
+export function withCurrentComparison<R extends AnyRuleInput>({ rule }: { rule: R }): R {
+  const { legacyComparison: _legacy, ...rest } = rule;
+  return rest as R;
 }
 
 /** The rule after choosing a match mode (`index` keeps / seeds the index). */

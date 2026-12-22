@@ -108,7 +108,7 @@ export interface RoleConversionInput {
   roles: ConversionRoleInput[];
   /** `disabled_default_access_rule`: defaults an admin removed from the old Users role. */
   disabledDefaultRuleIds: string[];
-  /** Registered rules that were defaults of the old Users role (`LEGACY_DEFAULT_RULE_IDS`). */
+  /** The defaults of the old Users role (`LEGACY_DEFAULT_RULE_IDS`), registered or not. */
   defaultRuleIds: string[];
   /** The rules the Viewer preset grants on this instance (computed from the registry). */
   viewerRuleIds: string[];
@@ -156,11 +156,18 @@ export interface RoleConversionPlan {
 export function isUsersRoleUncustomized({
   usersRules,
   defaultRuleIds,
+  registeredRuleIds,
   viewerRuleIds,
   disabledDefaultRuleIds,
 }: {
   usersRules: readonly string[];
   defaultRuleIds: readonly string[];
+  /**
+   * The rules this release still has. A default whose feature is gone (saved
+   * catalog views) is still a default the role held, so it never counts as a
+   * customization; having removed it is no choice worth keeping either.
+   */
+  registeredRuleIds: readonly string[];
   viewerRuleIds: readonly string[];
   disabledDefaultRuleIds: readonly string[];
 }): { uncustomized: boolean; reason: string } {
@@ -174,7 +181,9 @@ export function isUsersRoleUncustomized({
       reason: `holds rules beyond the Viewer preset (${extras.toSorted().join(", ")})`,
     };
   }
-  const defaults = new Set(defaultRuleIds);
+  const defaults = new Set(
+    defaultRuleIds.filter((rule) => registeredRuleIds.includes(rule)),
+  );
   const removedDefaults = disabledDefaultRuleIds.filter((rule) => defaults.has(rule));
   if (removedDefaults.length > 0) {
     return {
@@ -198,6 +207,7 @@ export function planRoleConversion(input: RoleConversionInput): RoleConversionPl
     const verdict = isUsersRoleUncustomized({
       usersRules: usersInput.rules,
       defaultRuleIds: input.defaultRuleIds,
+      registeredRuleIds: input.registeredRuleIds,
       viewerRuleIds: input.viewerRuleIds,
       disabledDefaultRuleIds: input.disabledDefaultRuleIds,
     });
@@ -271,6 +281,9 @@ export function planRoleConversion(input: RoleConversionInput): RoleConversionPl
 
 /** Marker key of this conversion in `access_model_migration`. */
 export const ROLE_MODEL_CONVERSION_KEY = "roles-to-capabilities-1.0";
+
+/** Marker key of the repair of an untouched Users role the release candidates kept. */
+export const USERS_ROLE_REPAIR_KEY = "users-role-untouched-1.0";
 
 /** Fixed advisory-lock key scoped to this conversion (arbitrary constant). */
 export const ROLE_MODEL_CONVERSION_LOCK_KEY = 4_242_117;

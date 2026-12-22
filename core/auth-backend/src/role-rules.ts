@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
 import {
   presetForLevel,
@@ -124,7 +124,12 @@ export async function loadRoleGrantRows({
         schema.accessRule,
         eq(schema.accessRule.id, schema.roleAccessRule.accessRuleId),
       )
-      .where(inArray(schema.roleAccessRule.roleId, ids)),
+      .where(
+        and(
+          inArray(schema.roleAccessRule.roleId, ids),
+          eq(schema.roleAccessRule.superseded, false),
+        ),
+      ),
   ]);
   return { capabilities, rules };
 }

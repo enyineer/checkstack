@@ -287,7 +287,11 @@ export class QueueManagerImpl implements QueueManager {
     if (!plugin) {
       throw new Error(`Plugin '${pluginId}' not found`);
     }
-    const validated = plugin.config.validate(config);
+    // Judges the edit only: a stored value may stay above a tightened limit.
+    const validated = plugin.config.validateUpdate({
+      data: config,
+      stored: await this.loadConfigOf({ plugin }),
+    });
 
     return runConnectionTest({
       test: async () => {
@@ -325,8 +329,11 @@ export class QueueManagerImpl implements QueueManager {
       throw new Error(`Plugin '${pluginId}' not found`);
     }
 
-    // 2. Validate config against schema
-    newPlugin.config.validate(config);
+    // 2. Validate the edit against the schema
+    newPlugin.config.validateUpdate({
+      data: config,
+      stored: await this.loadConfigOf({ plugin: newPlugin }),
+    });
 
     // 3. Test connection
     this.logger.info("🔍 Testing queue connection...");

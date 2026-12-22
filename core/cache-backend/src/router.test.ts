@@ -24,7 +24,7 @@ function plugin({
     description: `The ${id} cache`,
     isDefault: id === "memory",
     capabilities: { distributed, persistent: false, stats, listEntries },
-    config: new Versioned({ version: 1, schema: z.object({}) }),
+    config: new Versioned({ version: 1, schema: z.object({ maxEntries: z.number().optional() }) }),
   };
 }
 
@@ -58,12 +58,8 @@ function manager({ active }: { active: ReturnType<typeof plugin> }) {
   };
 }
 
-const configService = {
-  getRedacted: mock(async () => ({})),
-} as never;
-
 describe("Cache router", () => {
-  const router = createCacheRouter(configService);
+  const router = createCacheRouter();
 
   it("getPlugins serves the registry metadata and the declared capabilities", async () => {
     const m = manager({
@@ -88,6 +84,18 @@ describe("Cache router", () => {
         listEntries: true,
       },
     });
+  });
+
+  it("getConfiguration returns the settings the running backend uses", async () => {
+    const m = manager({
+      active: plugin({ id: "memory", stats: true, listEntries: true, distributed: false }),
+    });
+    const context = createMockRpcContext({
+      user,
+      cacheManager: { ...m, getActiveConfig: mock(() => ({ maxEntries: 5 })) } as never,
+    });
+    const { config } = await call(router.getConfiguration, undefined, { context });
+    expect(config).toEqual({ maxEntries: 5 });
   });
 
   it("getRuntimeStats reads the provider only when stats is DECLARED", async () => {

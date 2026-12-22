@@ -17,7 +17,11 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import { isIntegrationEnabled } from "@checkstack/test-utils-backend";
 import * as schema from "./schema";
 import { createNoopAuthCache } from "./auth-cache";
+import { seedSystemRoles, syncAccessRulesToDb } from "./access-rule-sync";
 import { RoleMembershipStore } from "./role-membership-store";
+import { LEGACY_0X_DEFAULT_RULE_IDS } from "./legacy-default-rules";
+import { loadRoleGrantRows } from "./role-rules";
+import { ROLE_MODEL_CONVERSION_KEY, USERS_ROLE_REPAIR_KEY } from "./role-conversion";
 import { runRoleModelConversion } from "./role-conversion-runner";
 
 const migrationsFolder = resolve(
@@ -65,12 +69,59 @@ const PRE_0017_DDL = [
   `CREATE TABLE "disabled_public_default_access_rule" (access_rule_id text PRIMARY KEY REFERENCES "access_rule"(id), disabled_at timestamp NOT NULL)`,
 ];
 
+/** Pods of an upgrade start at the same moment: none of them may fail. */
+describe.skipIf(!isIntegrationEnabled())("several pods seed the roles at once (real Postgres)", () => {
+  const raceSchema = `${SCHEMA}_race`;
+  const logger = { debug: () => {}, info: () => {} };
+
+  it("creates every system role and access rule exactly once", async () => {
+    const admin = new Pool({ connectionString: PG_URL });
+    await admin.query(`CREATE SCHEMA "${raceSchema}"`);
+    const pool = new Pool({ connectionString: PG_URL, max: 8, options: `-c search_path=${raceSchema}` });
+    try {
+      for (const file of [...new Bun.Glob("*.sql").scanSync(migrationsFolder)].toSorted()) {
+        const sql = readFileSync(resolve(migrationsFolder, file), "utf8").replaceAll('"public".', "");
+        for (const statement of sql.split("--> statement-breakpoint")) {
+          if (statement.trim() !== "") await pool.query(statement);
+        }
+      }
+      const database = drizzle(pool, { schema }) as unknown as SafeDatabase<typeof schema>;
+      const pods = [1, 2, 3, 4, 5, 6];
+      await Promise.all(pods.map(() => seedSystemRoles({ database, logger })));
+      const accessRules = [{ id: "blog.post.read", description: "Read", isPublic: true }];
+      await Promise.all(
+        pods.map(() => syncAccessRulesToDb({ database, logger, accessRules, fullSync: true })),
+      );
+      const roles = await database.select().from(schema.role);
+      expect(new Set(roles.map((role) => role.id)).size).toBe(roles.length);
+      expect(roles.map((role) => role.id)).toContain("editor");
+      expect(await database.select().from(schema.accessRule)).toHaveLength(1);
+
+      // A pod of the old release registers somebody after "users" became Viewer.
+      await pool.query(`INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at)
+        VALUES ('late', 'Late', 'late@example.com', true, now(), now())`);
+      await pool.query(`INSERT INTO "user_role" (user_id, role_id) VALUES ('late', 'users')`);
+      const given = await database.select().from(schema.userRole);
+      expect(given.map((row) => row.roleId)).toEqual(["viewer"]);
+    } finally {
+      await pool.end();
+      await admin.query(`DROP SCHEMA "${raceSchema}" CASCADE`);
+      await admin.end();
+    }
+  });
+});
+
 describe.skipIf(!isIntegrationEnabled())("access model migration (real Postgres)", () => {
   let admin: Pool;
   let pool: Pool;
   let db: SafeDatabase<typeof schema>;
 
   const rulesOf = async ({ roleId }: { roleId: string }): Promise<string[]> => {
+    const { rules } = await loadRoleGrantRows({ runner: db, roleIds: [roleId] });
+    return rules.map((row) => row.accessRuleId).toSorted();
+  };
+  /** What a pod of the old release reads: every row, whatever the new column says. */
+  const oldPodRulesOf = async ({ roleId }: { roleId: string }): Promise<string[]> => {
     const rows = await db
       .select({ id: schema.roleAccessRule.accessRuleId })
       .from(schema.roleAccessRule)
@@ -106,7 +157,13 @@ describe.skipIf(!isIntegrationEnabled())("access model migration (real Postgres)
       "utf8",
     );
     // The plugin migration runner strips `"public".` references (see strip-public-schema).
-    for (const statement of file.replaceAll('"public".', "").split("--> statement-breakpoint")) {
+    const superseded = readFileSync(
+      resolve(migrationsFolder, "0024_dusty_shiver_man.sql"),
+      "utf8",
+    );
+    for (const statement of `${file}--> statement-breakpoint${superseded}`
+      .replaceAll('"public".', "")
+      .split("--> statement-breakpoint")) {
       if (statement.trim() !== "") await pool.query(statement);
     }
   });
@@ -154,11 +211,70 @@ describe.skipIf(!isIntegrationEnabled())("access model migration (real Postgres)
     expect(members.map((m) => m.roleId)).toEqual(["viewer"]);
     expect(await db.select().from(schema.role).where(eq(schema.role.id, "users"))).toEqual([]);
 
+    // A pod of the old release that still runs keeps everybody's access.
+    expect(await oldPodRulesOf({ roleId: "ops" })).toEqual([
+      "auth.roles.manage", "blog.post.manage", "blog.post.read", "other.thing.read",
+    ]);
+    expect(await oldPodRulesOf({ roleId: "viewer" })).toEqual(["blog.post.read"]);
+    expect(await oldPodRulesOf({ roleId: "admin" })).toEqual(["blog.post.manage"]);
+    expect(await rulesOf({ roleId: "viewer" })).toEqual([]);
+
     // Second run: the marker makes it a no-op.
     const second = await runRoleModelConversion({ store, registry, logger });
     expect(second).toBeUndefined();
     const markers = await db.select().from(schema.accessModelMigration);
-    expect(markers).toHaveLength(1);
+    // The conversion and the repair of the candidates' untouched Users role.
+    expect(markers).toHaveLength(2);
+
+    // u1 is older than the conversion, so this instance once ran 0.x. One whose
+    // people all came later was installed on 1.0 or a candidate.
+    const origin = () => store.hasPeopleFromBefore({ markerKey: ROLE_MODEL_CONVERSION_KEY });
+    expect(await origin()).toBe(true);
+    await db.update(schema.user).set({ createdAt: new Date(Date.now() + 86_400_000) });
+    expect(await origin()).toBe(false);
+
+    // A later start deletes what only the old pods needed.
+    await db.update(schema.accessModelMigration).set({ appliedAt: new Date(Date.now() - 2 * 86_400_000) });
+    await runRoleModelConversion({ store, registry, logger });
+    expect(await oldPodRulesOf({ roleId: "viewer" })).toEqual([]);
+    expect(await oldPodRulesOf({ roleId: "ops" })).toEqual(["auth.roles.manage", "other.thing.read"]);
+  });
+
+  it("moves an untouched Users role a release candidate kept, and leaves a changed one", async () => {
+    const store = new RoleMembershipStore(db, createNoopAuthCache());
+    const logger = { info: () => {}, debug: () => {} };
+    const defaults = LEGACY_0X_DEFAULT_RULE_IDS.filter((id) => id !== "catalog.view.read");
+    const withDefaults = {
+      capabilities: registry.capabilities,
+      accessRules: [...registry.accessRules, ...defaults.map((id) => ({ id }))],
+    };
+    // As rc.18 left it: a custom role holding exactly the old defaults.
+    const seedUsersRole = async ({ extra }: { extra: string[] }) => {
+      const rules = [...defaults, ...extra];
+      await db.insert(schema.role).values({ id: "users", name: "Users", isSystem: false });
+      await db.insert(schema.accessRule).values(rules.map((id) => ({ id }))).onConflictDoNothing();
+      await db.insert(schema.roleAccessRule).values(
+        rules.map((accessRuleId) => ({ roleId: "users", accessRuleId })),
+      );
+      await db.delete(schema.disabledDefaultAccessRule);
+      await db
+        .delete(schema.accessModelMigration)
+        .where(eq(schema.accessModelMigration.key, USERS_ROLE_REPAIR_KEY));
+    };
+
+    await seedUsersRole({ extra: ["other.thing.read"] });
+    await runRoleModelConversion({ store, registry: withDefaults, logger });
+    expect(await rulesOf({ roleId: "users" })).toContain("other.thing.read");
+    await db.delete(schema.roleAccessRule).where(eq(schema.roleAccessRule.roleId, "users"));
+    await db.delete(schema.role).where(eq(schema.role.id, "users"));
+
+    await seedUsersRole({ extra: [] });
+    await db.delete(schema.userRole).where(eq(schema.userRole.userId, "u1"));
+    await db.insert(schema.userRole).values({ userId: "u1", roleId: "users" });
+    await runRoleModelConversion({ store, registry: withDefaults, logger });
+    expect(await db.select().from(schema.role).where(eq(schema.role.id, "users"))).toEqual([]);
+    const members = await db.select().from(schema.userRole).where(eq(schema.userRole.userId, "u1"));
+    expect(members.map((m) => m.roleId)).toEqual(["viewer"]);
   });
 
   it("serializes concurrent conversions: exactly one pod applies", async () => {

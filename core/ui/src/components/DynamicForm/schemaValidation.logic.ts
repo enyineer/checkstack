@@ -1,6 +1,11 @@
 import type { ErrorObject, ValidateFunction } from "ajv";
 import type { z } from "zod";
-import { formatDuration, storedDurationToMs, type FieldDurationHint } from "@checkstack/common";
+import {
+  formatDuration,
+  isUnchangedStoredValue,
+  storedDurationToMs,
+  type FieldDurationHint,
+} from "@checkstack/common";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
 import { fieldLabel, isFieldHiddenByCondition } from "./utils";
@@ -190,15 +195,20 @@ function prune(value: unknown): unknown {
  * Validate a form value against its JSON Schema (every bound, format and
  * required field), returning problems with people-readable messages. The
  * FIRST problem per path wins. Fields hidden by `x-hidden-when` / `x-hidden`
- * and keep-existing secrets are never reported.
+ * and keep-existing secrets are never reported. Neither is a range or format
+ * problem of a field that still holds its `stored` value: a limit applies to
+ * new values, and the server accepts the unchanged one.
  */
 export function validateAgainstJsonSchema({
   schema,
   value,
+  stored,
   keepExistingSecretFields = [],
 }: {
   schema: JsonSchema;
   value: Record<string, unknown>;
+  /** The saved value being edited; leave out for a new config. */
+  stored?: Record<string, unknown>;
   keepExistingSecretFields?: readonly string[];
 }): FieldProblem[] {
   const validate = compile(schema);
@@ -207,7 +217,14 @@ export function validateAgainstJsonSchema({
   const problems: FieldProblem[] = [];
   for (const error of validate.errors ?? []) {
     const problem = problemFromAjv(schema, error);
-    if (problem) problems.push(problem);
+    if (!problem) continue;
+    if (
+      (problem.kind === "range" || problem.kind === "format") &&
+      isUnchangedStoredValue({ data: value, stored, path: problem.path.split(".") })
+    ) {
+      continue;
+    }
+    problems.push(problem);
   }
   return filterProblems({ schema, value, problems, keepExistingSecretFields });
 }

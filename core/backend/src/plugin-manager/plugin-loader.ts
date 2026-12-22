@@ -12,6 +12,7 @@ import type {
   ExtensionPoint,
   SafeDatabase,
   ShutdownHook,
+  LegacyApi,
 } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import {
@@ -412,10 +413,12 @@ export async function registerPlugin({
       router,
       contract,
       version: requestedVersion,
+      legacyApi,
     }: {
       router: Router<AnyContractRouter, RpcContext>;
       contract: AnyContractRouter;
       version?: number;
+      legacyApi?: LegacyApi;
     }) => {
       const version = registerVersionedRouter({
         routers: deps.pluginRpcRouters,
@@ -424,6 +427,7 @@ export async function registerPlugin({
         router,
         contract,
         version: requestedVersion,
+        legacyApi,
       });
       deps.registerContractAccessRules({ pluginId, contract });
       rootLogger.debug(

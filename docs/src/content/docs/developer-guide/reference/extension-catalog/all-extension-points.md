@@ -131,6 +131,10 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 - `triage.timeline` (`@checkstack/triage-backend-api`): Contribute per-system status strips (run history, maintenance windows) to the triage wall screen.
 - `triage.wallView` (`@checkstack/triage-backend-api`): Contribute a wall-screen view that triage can render and share through a wall link.
 
+### [updates-backend-api](/checkstack/developer-guide/reference/extension-catalog/updates-backend-api/)
+
+- `updates.upgradeNotice` (`@checkstack/updates-backend-api`): Tell administrators what an upgrade changed.
+
 ### [usage-reporting-backend-api](/checkstack/developer-guide/reference/extension-catalog/usage-reporting-backend-api/)
 
 - `usage-reporting.metric` (`@checkstack/usage-reporting-backend-api`): Contribute usage metrics (sizes, gauges, counters) to opt-in usage reporting.

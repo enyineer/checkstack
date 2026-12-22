@@ -14,6 +14,7 @@ import {
 import { metricSnapshotReader } from "./dashboard-snapshot-readers";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import {
+  runUpgradeStep,
   coreHooks,
   createBackendPlugin,
   coreServices,
@@ -301,11 +302,16 @@ export default createBackendPlugin({
             );
             return;
           }
-          await rekeyMigratedScrapeBearers({
+          await runUpgradeStep({
+            name: "Moving bearer tokens of Prometheus sources to telemetry",
+            logger,
+            run: () =>
+              rekeyMigratedScrapeBearers({
             rpcClient,
             internalSecrets,
             advisoryLock,
             logger,
+              }),
           });
         };
 

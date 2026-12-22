@@ -1323,6 +1323,9 @@ export const ValidateDefinitionInputSchema = z.object({
   definition: z
     .unknown()
     .describe("The drafted automation definition to validate."),
+  automationId: ResourceIdSchema.optional().describe(
+    "The automation being edited. A step field that still holds its stored value may exceed a limit that was tightened after it was saved.",
+  ),
 });
 
 const DefinitionIssueSchema = z.object({

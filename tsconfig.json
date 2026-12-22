@@ -499,6 +499,9 @@
       "path": "./core/updates-backend"
     },
     {
+      "path": "./core/updates-backend-api"
+    },
+    {
       "path": "./core/updates-common"
     },
     {

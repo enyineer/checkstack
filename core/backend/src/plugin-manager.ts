@@ -36,6 +36,7 @@ import {
   HookUnsubscribe,
   type ShutdownHook,
   unregisterAllRegistriesByOwner,
+  type LegacyApi,
 } from "@checkstack/backend-api";
 import { systemClock, type ShutdownClock } from "./shutdown/run-with-timeout";
 import {
@@ -437,6 +438,11 @@ export class PluginManager {
         isPluginId: (id) => this.pluginMetadataRegistry.has(id),
       }) ?? bodyLimitFor({ handlers: this.pluginHttpHandlers, pathname })
     );
+  }
+
+  /** Whether any installed plugin was skipped as incompatible with this host. */
+  hasIncompatiblePlugins(): boolean {
+    return this.incompatiblePlugins.size > 0;
   }
 
   /** Whether the plugin package was skipped as incompatible with this host. */
@@ -1591,10 +1597,12 @@ export class PluginManager {
           router,
           contract,
           version,
+          legacyApi,
         }: {
           router: unknown;
           contract: AnyContractRouter;
           version?: number;
+          legacyApi?: LegacyApi;
         }) => {
           registerVersionedRouter({
             routers: this.pluginRpcRouters,
@@ -1603,6 +1611,7 @@ export class PluginManager {
             router,
             contract,
             version,
+            legacyApi,
           });
           this.registerContractAccessRules({
             pluginId: metaPluginId,

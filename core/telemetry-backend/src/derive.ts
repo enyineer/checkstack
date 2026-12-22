@@ -241,8 +241,8 @@ export function createDeriveDispatcher({
         const parsed = await type.config.parseStoredAssumingV1({
           rawData: row.config,
           onBoundViolation: ({ paths }) =>
-            logger.warn(
-              `telemetry derive: source ${row.id} config exceeds the 1.0 limit at: ${paths.join(", ")}. Using stored values; save the source to fix.`,
+            logger.debug(
+              `telemetry derive: source ${row.id} config is above a newer limit at: ${paths.join(", ")}. Its values keep working as stored.`,
             ),
         });
         inputStreamId = type.derive.getInputStreamId(parsed);

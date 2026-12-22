@@ -83,7 +83,11 @@ export function createStatusPageRouter({
       if (input.draftLayout !== undefined) {
         // Every block config must fit its widget's schema (the same rule the
         // builder shows inline and the AI dry run applies). All issues at once.
-        const issues = service.validateLayout(input.draftLayout);
+        const existing = await service.get(input.id);
+        const issues = service.validateLayout({
+          layout: input.draftLayout,
+          stored: existing?.draftLayout,
+        });
         if (issues.length > 0) {
           throw new ORPCError("BAD_REQUEST", {
             message: describeLayoutIssues(issues),
@@ -99,7 +103,6 @@ export function createStatusPageRouter({
         // A page inherits access through EVERY system its widgets show, so a
         // caller without the global manage rule may only ADD systems they can
         // manage (otherwise they lock themselves out of the page they edit).
-        const existing = await service.get(input.id);
         const systemIdsOf = (layout: Parameters<typeof service.collectBoundResources>[0]) =>
           service
             .collectBoundResources(layout)

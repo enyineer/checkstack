@@ -1,3 +1,4 @@
+import type { LegacyApi } from "./legacy-api";
 import {
   implement,
   os as baseOs,
@@ -1820,6 +1821,11 @@ export interface RegisterRouterOptions {
    * unversioned `/api/<pluginId>/...` path is always an alias of v1.
    */
   version?: number;
+  /**
+   * How the unversioned path answers calls written for Checkstack 0.x (see
+   * `LegacyApi`). Only plugins that existed before 1.0 have one.
+   */
+  legacyApi?: LegacyApi;
 }
 
 /**

@@ -1067,8 +1067,8 @@ async function executeHealthCheckJob(props: {
       await strategy.config.parseStoredAssumingV1({
         rawData: rawStrategyConfig,
         onBoundViolation: ({ paths }) =>
-          logger.warn(
-            `Health check ${configId} (strategy ${configRow.strategyId}) config exceeds the 1.0 limit at: ${paths.join(", ")}. Run with stored values; save the check to fix.`,
+          logger.debug(
+            `Health check ${configId} (strategy ${configRow.strategyId}) config is above a newer limit at: ${paths.join(", ")}. Its values keep working as stored.`,
           ),
       });
     const executionTimeout = strategyConfig.timeout ?? 60_000;
@@ -1611,10 +1611,17 @@ async function executeHealthCheckJob(props: {
     // Try to fetch names for the enriched signal (best-effort)
     let systemName = systemId;
     let configName = configId;
+    let failedEnvironmentName = payload.environmentId ?? null;
     try {
       const system = await catalogClient.getSystem({ systemId });
       if (system) {
         systemName = system.name;
+      }
+      if (payload.environmentId) {
+        const environments = await catalogClient.resolveSystemEnvironments({ systemId });
+        failedEnvironmentName =
+          environments.find((environment) => environment.id === payload.environmentId)?.name ??
+          payload.environmentId;
       }
       const [config] = await db
         .select({ name: healthCheckConfigurations.name })
@@ -1710,7 +1717,7 @@ async function executeHealthCheckJob(props: {
       checkStatus: checkStatusIn({ state: newState, configurationId: configId }),
       checkName: configName,
       systemName,
-      environmentName: payload.environmentId ?? null,
+      environmentName: failedEnvironmentName,
       runStatus: "unhealthy",
       runAt: new Date(),
       sourceLabel: "Local",

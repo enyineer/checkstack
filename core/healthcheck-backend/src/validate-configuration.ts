@@ -1,4 +1,4 @@
-import { collectAssertionSetIssues } from "./assertion-sets";
+import { carryLegacyRules, collectAssertionSetIssues } from "./assertion-sets";
 /**
  * Deep validation of a proposed health-check configuration.
  *
@@ -29,6 +29,7 @@ import type {
 } from "@checkstack/healthcheck-backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import type { ValidateConfigurationInput } from "@checkstack/healthcheck-common";
+import type { EntryWithAssertions } from "./ai/assertion-validation";
 
 export interface ConfigurationIssue {
   path: Array<string | number>;
@@ -46,16 +47,23 @@ export interface ConfigurationIssue {
 export async function validateVersionedConfigStrict({
   config,
   value,
+  stored,
   basePath,
 }: {
   config: Versioned<unknown>;
   value: unknown;
+  /**
+   * The config stored for this entry now, when it is an edit. A field that
+   * still holds its stored value may exceed a limit tightened since it was
+   * saved (`parseConfigUpdate`), so an old check stays editable.
+   */
+  stored?: unknown;
   basePath: Array<string | number>;
 }): Promise<
   { ok: true; value: unknown } | { ok: false; issues: ConfigurationIssue[] }
 > {
   try {
-    const validated = await config.parseStrictAssumingV1(value);
+    const validated = await config.parseStrictUpdateAssumingV1({ rawData: value, storedData: stored });
     return { ok: true, value: validated };
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -83,11 +91,38 @@ export async function validateVersionedConfigStrict({
  * valid. Strategy/collector lookup is by fully-qualified id, matching the
  * GitOps reconcile path and the create path's stored `strategyId`.
  */
+export interface StoredConfigurationConfigs {
+  config: Record<string, unknown>;
+  collectors?: ReadonlyArray<{
+    id?: string;
+    collectorId: string;
+    config: Record<string, unknown>;
+    assertions?: EntryWithAssertions["assertions"];
+  }> | null;
+}
+
+/** The stored config of the collector entry an edited one replaces: same id, else same collector. */
+export function storedCollectorConfig({
+  stored,
+  entry,
+}: {
+  stored: StoredConfigurationConfigs | undefined;
+  entry: { id?: string; collectorId: string };
+}): Record<string, unknown> | undefined {
+  const candidates = (stored?.collectors ?? []).filter(
+    (candidate) => candidate.collectorId === entry.collectorId,
+  );
+  return (candidates.find((candidate) => candidate.id === entry.id) ?? candidates[0])?.config;
+}
+
 export async function collectConfigurationIssues({
   input,
+  stored,
   registry,
   collectorRegistry,
 }: {
+  /** The stored configuration, when validating an edit of it. */
+  stored?: StoredConfigurationConfigs;
   /** `existingConfigurationId` is set when validating an edit of a stored check. */
   input: ValidateConfigurationInput & { existingConfigurationId?: string };
   registry: HealthCheckRegistry;
@@ -115,6 +150,7 @@ export async function collectConfigurationIssues({
   const strategyResult = await validateVersionedConfigStrict({
     config: matchedStrategy.strategy.config,
     value: input.config,
+    stored: stored?.config,
     basePath: ["config"],
   });
   if (!strategyResult.ok) {
@@ -139,6 +175,7 @@ export async function collectConfigurationIssues({
     const collectorResult = await validateVersionedConfigStrict({
       config: matchedCollector.collector.config,
       value: entry.config,
+      stored: storedCollectorConfig({ stored, entry }),
       basePath: ["collectors", index, "config"],
     });
     if (!collectorResult.ok) {
@@ -181,7 +218,10 @@ export async function collectConfigurationIssues({
   // ── Rules (assertion model v2) against each result contract ─────────────
   issues.push(
     ...collectAssertionSetIssues({
-      collectors: input.collectors,
+      collectors: carryLegacyRules({
+        collectors: input.collectors,
+        stored: stored?.collectors,
+      }),
       collectorRegistry,
     }),
   );

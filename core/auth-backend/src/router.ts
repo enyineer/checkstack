@@ -1530,6 +1530,10 @@ export const createAuthRouter = (
     },
   );
 
+  const hasPeopleFromBeforeAccessModel = os.hasPeopleFromBeforeAccessModel.handler(() =>
+    roleMembershipStore.hasPeopleFromBefore({ markerKey: ROLE_MODEL_CONVERSION_KEY }),
+  );
+
   // ==========================================================================
   // SERVICE-TO-SERVICE ENDPOINTS (for external auth providers like LDAP)
   // ==========================================================================
@@ -4404,6 +4408,7 @@ export const createAuthRouter = (
     listUserIdentityFacts,
     filterUsersByAccessRule,
     listUsersWithAccessRule,
+    hasPeopleFromBeforeAccessModel,
     findUserByEmail,
     upsertExternalUser,
     bindLinkIntent,

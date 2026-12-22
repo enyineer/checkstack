@@ -543,7 +543,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       // registries (set in `afterPluginsReady`), each with the requirements
       // derived from its actions/triggers and checked against this instance.
       const items = await resolveTemplateInfos({
-        templates: templateRegistry.listValidated(),
+        templates: await templateRegistry.listValidated(),
         needsOf: (template) =>
           deriveTemplateNeeds({ template, triggerRegistry, actionRegistry }),
         directory: connectionDirectory,
@@ -553,7 +553,7 @@ export function createAutomationRouter(deps: RouterDeps) {
 
     getAutomationTemplate: os.getAutomationTemplate.handler(async ({ input }) => {
       const template = findAutomationTemplate({
-        templates: templateRegistry.listValidated(),
+        templates: await templateRegistry.listValidated(),
         id: input.id,
       });
       if (!template) {
@@ -687,7 +687,11 @@ export function createAutomationRouter(deps: RouterDeps) {
       // config against its registered schema, trigger configs, and
       // unknown trigger/action ids — so the editor surfaces invalid
       // values / keys, not just malformed structure.
+      const stored = input.automationId
+        ? await automationStore.getById(input.automationId)
+        : undefined;
       const issues = await collectDefinitionIssues(input.definition, {
+        storedActions: stored?.definition.actions,
         triggerRegistry,
         actionRegistry,
         artifactTypes: artifactTypeRegistry,

@@ -17,9 +17,12 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "devDependencies": {
+    "@checkstack/common": "workspace:*",
+    "@checkstack/healthcheck-browser-backend": "workspace:*",
     "@checkstack/ingest-utils": "workspace:*",
     "@checkstack/logstream-common": "workspace:*",
     "@checkstack/scripts": "workspace:*",
+    "@checkstack/storage-s3-backend": "workspace:*",
     "@checkstack/test-utils-frontend": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",

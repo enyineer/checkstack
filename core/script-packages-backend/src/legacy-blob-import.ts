@@ -32,8 +32,12 @@ export type LegacyReader = (args: {
   integrity: string;
 }) => Promise<Uint8Array | undefined>;
 
-const LEGACY_PG_TABLE =
-  "plugin_script_packages_store_postgres.script_package_blob_data";
+/**
+ * The removed plugin's table. Its schema is `plugin_<pluginId>` with the
+ * hyphens of the plugin id, so both names must be quoted in SQL.
+ */
+export const LEGACY_PG_SCHEMA = "plugin_script-packages-store-postgres";
+const LEGACY_PG_TABLE = sql`${sql.identifier(LEGACY_PG_SCHEMA)}.${sql.identifier("script_package_blob_data")}`;
 
 /** Legacy Postgres store: base64 `text` in the removed store plugin's table. */
 export function createLegacyPostgresReader({
@@ -43,11 +47,11 @@ export function createLegacyPostgresReader({
 }): LegacyReader {
   return async ({ integrity }) => {
     const present = await db.execute(
-      sql`select to_regclass(${LEGACY_PG_TABLE}) is not null as present`,
+      sql`select to_regclass(${`"${LEGACY_PG_SCHEMA}".script_package_blob_data`}) is not null as present`,
     );
     if (present.rows[0]?.present !== true) return;
     const result = await db.execute(
-      sql`select data from plugin_script_packages_store_postgres.script_package_blob_data where integrity = ${integrity} limit 1`,
+      sql`select data from ${LEGACY_PG_TABLE} where integrity = ${integrity} limit 1`,
     );
     const data = result.rows[0]?.data;
     return typeof data === "string"
@@ -90,16 +94,61 @@ export function createLegacyS3Reader({
   };
 }
 
+/**
+ * Import the legacy archives once per cluster, and return only when they are
+ * in storage: the pod that gets the lock imports, the others wait for it. A pod
+ * that went on without them would find its packages missing, try to download
+ * them and then run without any. Throws when an archive could not be imported,
+ * so `runUpgradeStep` repeats it.
+ */
+export async function importLegacyBlobsOnce({
+  listLegacy,
+  tryLock,
+  importRows,
+  timeoutMs = 120_000,
+  pollMs = 500,
+}: {
+  listLegacy(): Promise<IndexedBlob[]>;
+  tryLock(): Promise<{ release(): Promise<void> } | null>;
+  importRows(args: { rows: readonly IndexedBlob[] }): Promise<{ failed: number }>;
+  timeoutMs?: number;
+  pollMs?: number;
+}): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const pending = await listLegacy();
+    if (pending.length === 0) return;
+    const lock = await tryLock();
+    if (lock) {
+      try {
+        // Read again under the lock: another pod may just have finished.
+        const rows = await listLegacy();
+        if (rows.length > 0) {
+          const { failed } = await importRows({ rows });
+          if (failed > 0) throw new Error(`${failed} package archive(s) are left`);
+        }
+      } finally {
+        await lock.release();
+      }
+      return;
+    }
+    if (Date.now() >= deadline) return;
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
+}
+
 export interface LegacyImportResult {
   imported: number;
   /** Rows whose bytes no legacy store could provide (left for the self-heal). */
   unreadable: number;
+  /** Rows whose import failed; trying again may work. */
+  failed: number;
 }
 
 /**
  * Import every index row that still has no SHA-256. Idempotent and resumable:
  * a row is only marked imported after its archive is verified in storage, so a
- * crash leaves it for the next start.
+ * crash or a failure leaves it for the next attempt.
  */
 export async function importLegacyBlobs({
   rows,
@@ -121,6 +170,7 @@ export async function importLegacyBlobs({
 }): Promise<LegacyImportResult> {
   let imported = 0;
   let unreadable = 0;
+  let failed = 0;
   for (const row of rows) {
     try {
       const reader = row.legacyBackend ? readers[row.legacyBackend] : undefined;
@@ -156,9 +206,9 @@ export async function importLegacyBlobs({
       });
       imported += 1;
     } catch (error) {
-      unreadable += 1;
+      failed += 1;
       logger.warn(
-        `Script package ${row.name}@${row.version}: importing its archive failed (${extractErrorMessage(error)}); it is retried on the next start.`,
+        `Script package ${row.name}@${row.version}: importing its archive failed (${extractErrorMessage(error)}).`,
       );
     }
   }
@@ -167,5 +217,5 @@ export async function importLegacyBlobs({
       `Imported ${imported} package archive(s) into the Storage platform.`,
     );
   }
-  return { imported, unreadable };
+  return { imported, unreadable, failed };
 }

@@ -464,8 +464,15 @@ export function summarizeAlertTypes({
 }
 
 export async function loadAlertTypeSummaries({ db }: { db: Db }): Promise<AlertTypeSummary[]> {
-  const [types, targets] = await Promise.all([
+  const [types, replaced, targets] = await Promise.all([
     db.select().from(schema.alertTypes),
+    // Which 0.x subscription specs each alert type took over (`<plugin>.<local id>`).
+    db
+      .select({
+        legacySpecId: schema.followMigrations.legacySpecId,
+        alertTypeId: schema.followMigrations.alertTypeId,
+      })
+      .from(schema.followMigrations),
     db
       .select({
         targetTypeId: schema.notificationTargets.targetTypeId,
@@ -473,8 +480,17 @@ export async function loadAlertTypeSummaries({ db }: { db: Db }): Promise<AlertT
       })
       .from(schema.notificationTargets),
   ]);
+  const replacedBy = new Map<string, string[]>();
+  for (const { legacySpecId, alertTypeId } of replaced) {
+    const locals = replacedBy.get(alertTypeId) ?? [];
+    locals.push(legacySpecId.slice(legacySpecId.indexOf(".") + 1));
+    replacedBy.set(alertTypeId, locals.toSorted());
+  }
   return summarizeAlertTypes({
     alertTypes: types.map((t) => ({
+      ...(replacedBy.has(t.alertTypeId)
+        ? { replacesSpecLocalIds: replacedBy.get(t.alertTypeId) }
+        : {}),
       alertTypeId: t.alertTypeId,
       ownerPlugin: t.ownerPlugin,
       localId: t.localId,
@@ -779,6 +795,13 @@ async function convertLegacySpec({
   return withScopedTransaction({
     db,
     run: async (tx) => {
+      // Every alert type converts into the SAME follow rows. Without a lock two
+      // types (or two starting pods) lock those rows in opposite orders and
+      // Postgres aborts one conversion, which loses that type's follows until
+      // the next start. Held until commit.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended('checkstack.notification.follow-conversion', 0))`,
+      );
       const claimed = await tx
         .insert(schema.followMigrations)
         .values({ legacySpecId, alertTypeId, migratedFollows: 0 })
@@ -793,52 +816,34 @@ async function convertLegacySpec({
         .limit(1);
       if (!spec) return 0;
 
+      // One statement, so an instance with many subscribers converts at once and
+      // rows are locked in one order. The group id is `<spec>.<resource key>`; an
+      // exact prefix compare, because LIKE would treat `_` / `%` in a spec id as
+      // wildcards and convert another spec's subscribers.
       const prefix = `${legacySpecId}.`;
-      const subs = await tx
-        .select({
-          userId: schema.notificationSubscriptions.userId,
-          groupId: schema.notificationSubscriptions.groupId,
-        })
-        .from(schema.notificationSubscriptions)
-        // An exact prefix compare: LIKE would treat `_` / `%` in a spec id as
-        // wildcards and convert another spec's subscribers.
-        .where(
-          sql`left(${schema.notificationSubscriptions.groupId}, ${prefix.length}) = ${prefix}`,
-        );
-
-      let count = 0;
-      for (const sub of subs) {
-        const resourceKey = sub.groupId.slice(prefix.length);
-        if (!resourceKey) continue;
-        await tx
-          .insert(schema.notificationFollows)
-          .values({
-            userId: sub.userId,
-            targetTypeId: spec.targetTypeId,
-            resourceKey,
-            mode: "follow",
-            alertTypeIds: [alertTypeId],
-            minImportance: "info",
-          })
-          .onConflictDoUpdate({
-            target: [
-              schema.notificationFollows.userId,
-              schema.notificationFollows.targetTypeId,
-              schema.notificationFollows.resourceKey,
-            ],
-            // Merge: NULL (all) stays all; otherwise add this alert type once.
-            set: {
-              alertTypeIds: sql`
-                CASE WHEN ${schema.notificationFollows.alertTypeIds} IS NULL THEN NULL
-                     WHEN ${alertTypeId}::text = ANY(${schema.notificationFollows.alertTypeIds}) THEN ${schema.notificationFollows.alertTypeIds}
-                     ELSE array_append(${schema.notificationFollows.alertTypeIds}, ${alertTypeId}::text) END
-              `,
-            },
-            // A mute the user already set wins: never widen it.
-            setWhere: eq(schema.notificationFollows.mode, "follow"),
-          });
-        count++;
-      }
+      const follows = schema.notificationFollows;
+      const subscriptions = schema.notificationSubscriptions;
+      const converted = await tx.execute(sql`
+        INSERT INTO ${follows}
+          ("user_id", "target_type_id", "resource_key", "mode", "alert_type_ids", "min_importance")
+        SELECT DISTINCT ${subscriptions.userId}, ${spec.targetTypeId}::text,
+          substr(${subscriptions.groupId}, ${prefix.length + 1}::int), 'follow',
+          ARRAY[${alertTypeId}::text], 'info'
+        FROM ${subscriptions}
+        WHERE left(${subscriptions.groupId}, ${prefix.length}::int) = ${prefix}
+          AND length(${subscriptions.groupId}) > ${prefix.length}::int
+        ORDER BY 1, 2, 3
+        ON CONFLICT ("user_id", "target_type_id", "resource_key") DO UPDATE SET
+          -- Merge: NULL (all) stays all; otherwise add this alert type once.
+          "alert_type_ids" = CASE
+            WHEN ${follows}."alert_type_ids" IS NULL THEN NULL
+            WHEN ${alertTypeId}::text = ANY(${follows}."alert_type_ids") THEN ${follows}."alert_type_ids"
+            ELSE array_append(${follows}."alert_type_ids", ${alertTypeId}::text) END
+        -- A mute the user already set wins: never widen it.
+        WHERE ${follows}."mode" = 'follow'
+        RETURNING 1
+      `);
+      const count = converted.rows.length;
       await tx
         .update(schema.followMigrations)
         .set({ migratedFollows: count })

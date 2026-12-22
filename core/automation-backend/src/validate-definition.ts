@@ -73,6 +73,12 @@ export interface ValidateDefinitionDeps {
    * after the plugin id).
    */
   artifactTypes?: Pick<ArtifactTypeRegistry, "getArtifactType">;
+  /**
+   * The steps stored now, when an existing automation is edited. A step field
+   * that still holds a stored value may exceed a limit tightened since it was
+   * saved, so an old automation stays editable.
+   */
+  storedActions?: ActionInput[];
 }
 
 /**
@@ -970,6 +976,7 @@ async function validateAction(
     await collectVersionedIssues({
       config: registered.config,
       value: action.config,
+      stored: storedConfigsOf({ actions: deps.storedActions, actionId: action.action }),
       basePath: [...path, "config"],
       issues,
     });
@@ -1082,14 +1089,25 @@ export function waitForTriggerIssues({
 async function collectVersionedIssues({
   config,
   value,
+  stored = [],
   basePath,
   issues,
 }: {
   config: Versioned<unknown>;
   value: unknown;
+  /** Stored configs of the same step kind (see `ValidateDefinitionDeps.storedActions`). */
+  stored?: unknown[];
   basePath: Array<string | number>;
   issues: DefinitionIssue[];
 }): Promise<void> {
+  for (const candidate of stored) {
+    try {
+      await config.parseStrictUpdateAssumingV1({ rawData: value, storedData: candidate });
+      return;
+    } catch {
+      // Not covered by this stored step; the plain check below reports why.
+    }
+  }
   try {
     await config.parseStrictAssumingV1(value);
   } catch (error) {
@@ -1140,23 +1158,47 @@ function toPathSegment(segment: PropertyKey): string | number {
  */
 export async function collectActionConfigIssues({
   actions,
+  storedActions,
   actionRegistry,
 }: {
   actions: ActionInput[];
+  /** See {@link ValidateDefinitionDeps.storedActions}. */
+  storedActions?: ActionInput[];
   actionRegistry: Pick<ActionRegistry, "getAction">;
 }): Promise<DefinitionIssue[]> {
   const issues: DefinitionIssue[] = [];
-  await walkActionConfigs({ actions, path: ["actions"], actionRegistry, issues });
+  await walkActionConfigs({ actions, storedActions, path: ["actions"], actionRegistry, issues });
   return issues;
+}
+
+/** The stored configs of every step that runs `actionId`, at any nesting depth. */
+function storedConfigsOf({
+  actions,
+  actionId,
+}: {
+  actions: ActionInput[] | undefined;
+  actionId: string;
+}): unknown[] {
+  return (actions ?? []).flatMap((action): unknown[] =>
+    "action" in action
+      ? action.action === actionId
+        ? [action.config]
+        : []
+      : childActionLists(action).flatMap((child) =>
+          storedConfigsOf({ actions: child.actions, actionId }),
+        ),
+  );
 }
 
 async function walkActionConfigs({
   actions,
+  storedActions,
   path,
   actionRegistry,
   issues,
 }: {
   actions: ActionInput[];
+  storedActions?: ActionInput[];
   path: Array<string | number>;
   actionRegistry: Pick<ActionRegistry, "getAction">;
   issues: DefinitionIssue[];
@@ -1169,6 +1211,7 @@ async function walkActionConfigs({
         await collectVersionedIssues({
           config: registered.config,
           value: action.config,
+          stored: storedConfigsOf({ actions: storedActions, actionId: action.action }),
           basePath: [...at, "config"],
           issues,
         });
@@ -1177,6 +1220,7 @@ async function walkActionConfigs({
       for (const child of childActionLists(action)) {
         await walkActionConfigs({
           actions: child.actions,
+          storedActions,
           path: [...at, ...child.suffix],
           actionRegistry,
           issues,

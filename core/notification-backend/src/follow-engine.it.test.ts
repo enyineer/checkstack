@@ -326,6 +326,46 @@ describe.skipIf(!isIntegrationEnabled())("follow engine (real Postgres)", () => 
       ]);
     });
 
+    it("converts every alert type when all of them start at once, on several pods", async () => {
+      // The boot persists all alert types in parallel, and each converts into
+      // the SAME follow rows. In opposite row order that deadlocked, and the
+      // alert type Postgres aborted lost its followers.
+      const names = ["health", "anomalies", "maintenance", "incidents"];
+      const users = Array.from({ length: 40 }, (_, i) => `par-u${i}`);
+      for (const [index, name] of names.entries()) {
+        const subscriptions = users.flatMap((userId) =>
+          ["s1", "s2", "s3"].map((resourceKey) => ({ userId, resourceKey })),
+        );
+        await seedSpec({
+          specId: `par${name}.system`,
+          targetTypeId: SYSTEM,
+          subscriptions: index % 2 === 0 ? subscriptions : subscriptions.toReversed(),
+        });
+      }
+      const start = () =>
+        names.map((name) =>
+          persistAlertType({
+            db: testDb.db,
+            record: record({
+              alertTypeId: `par${name}.alerts`,
+              ownerPlugin: `par${name}`,
+              localId: "alerts",
+              aboutTargetTypeIds: [SYSTEM],
+              replacesSpecLocalIds: ["system"],
+            }),
+          }),
+        );
+      const results = await Promise.all([...start(), ...start()]);
+      expect(results.map((r) => r.migratedFollows).toSorted((a, b) => a - b)).toEqual([
+        0, 0, 0, 0, 120, 120, 120, 120,
+      ]);
+      const follows = await followsOf("par-u7");
+      expect(follows.map((f) => f.resourceKey)).toEqual(["s1", "s2", "s3"]);
+      for (const follow of follows) {
+        expect(follow.alertTypeIds?.toSorted()).toEqual(names.map((name) => `par${name}.alerts`).toSorted());
+      }
+    });
+
     it("merges alert types from several replaced specs into one follow row", async () => {
       await seedSpec({
         specId: "merge.down",

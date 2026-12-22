@@ -56,7 +56,10 @@ type Relations = {
 };
 
 /** A recording auth client; `relations` is keyed by `objectType:objectId`. */
-function recordingAuth(relations: Record<string, Relations>) {
+function recordingAuth(
+  relations: Record<string, Relations>,
+  { down = [] }: { down?: string[] } = {},
+) {
   const calls = {
     list: [] as { objectType: string; objectId: string }[],
     writeRelation: [] as {
@@ -76,6 +79,7 @@ function recordingAuth(relations: Record<string, Relations>) {
   const client: GrantBackfillAuthClient = {
     listObjectRelations: async ({ objectType, objectId }) => {
       calls.list.push({ objectType, objectId });
+      if (down.includes(objectId)) throw new Error("connection timeout");
       return relations[`${objectType}:${objectId}`] ?? { teams: [], isPublic: false };
     },
     writeRelation: async (input) => void calls.writeRelation.push(input),
@@ -270,6 +274,36 @@ describe.skipIf(!isIntegrationEnabled())("backfillPromotedSourceGrants (integrat
     });
     expect(second.calls.list).toEqual([]);
     expect(second.calls.writeRelation).toEqual([]);
+  });
+
+  it("remembers the sources a failed attempt left and tries only those again", async () => {
+    await insertSource({ id: "s1", sourceTypeId: "metricstream.push", streamId: "stream-A" });
+    await insertSource({ id: "s2", sourceTypeId: "metricstream.push", streamId: "stream-A" });
+    const relations = {
+      [`${LOGS_STREAM_TYPE}:stream-A`]: {
+        teams: [{ teamId: "t", teamName: "T", relation: "editor" as const }],
+        isPublic: false,
+      },
+    };
+    const internalSecrets = memInternalSecrets();
+    const attempt = async ({ down }: { down: string[] }) => {
+      const auth = recordingAuth(relations, { down });
+      const run = backfillPromotedSourceGrants({
+        db: testDb.db,
+        sinkRegistry: sinkRegistry(),
+        rpcClient: auth.rpcClient,
+        internalSecrets,
+        advisoryLock: fakeLock(),
+        logger: createMockLogger(),
+      });
+      const failed = await run.then(() => false).catch(() => true);
+      return { failed, written: auth.calls.writeRelation.map(({ objectId }) => objectId) };
+    };
+    expect(await attempt({ down: ["s2"] })).toEqual({ failed: true, written: ["s1"] });
+    // Created without grants on purpose, after the first attempt.
+    await insertSource({ id: "s3", sourceTypeId: "metricstream.push", streamId: "stream-A" });
+    expect(await attempt({ down: [] })).toEqual({ failed: false, written: ["s2"] });
+    expect(await attempt({ down: [] })).toEqual({ failed: false, written: [] });
   });
 
   it("skips a binding whose signal has no registered sink, with a warn", async () => {

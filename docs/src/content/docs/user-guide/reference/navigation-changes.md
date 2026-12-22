@@ -167,7 +167,7 @@ See [Settings pages](/checkstack/user-guide/reference/settings/) for what each p
 
 - Sign-in pages (`/auth/login`, `/auth/register`, `/auth/forgot-password`, `/auth/reset-password`) keep their addresses, so emailed reset links still work.
 - Public status pages and public dashboards keep their addresses.
-- Page addresses redirect to their new place. API paths are a separate matter: every plugin contract is now versioned (`/api/<plugin>/v1/...` and `/rest/<plugin>/v1/...`), and the unversioned `/api/<plugin>/...` and `/rest/<plugin>/...` paths keep working as an alias of v1. Some procedures were renamed in 1.0 (for example `catalog.getSystems` is now `catalog.listSystems`), which changes their REST paths. See [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/) and [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/) for the rename list, and the release notes for the per-package changelog.
+- Page addresses redirect to their new place. API paths are a separate matter: every plugin contract is now versioned (`/api/<plugin>/v1/...` and `/rest/<plugin>/v1/...`), and the unversioned `/api/<plugin>/...` and `/rest/<plugin>/...` paths keep working as an alias of v1. The unversioned paths also still answer to the names procedures had before 1.0, so scripts need no change. See [API changes in 1.0](/checkstack/developer-guide/reference/api-changes-1-0/) for the current names.
 
 ## Find a page quickly
 

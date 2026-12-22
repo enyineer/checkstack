@@ -1,3 +1,7 @@
+import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
+import { authRoutes } from "@checkstack/auth-common";
+import { resolveRoute } from "@checkstack/common";
+import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import {
   createBackendPlugin,
@@ -268,7 +272,19 @@ export const plugin = createBackendPlugin({
             });
           },
         });
-        rpc.registerRouter({ router, contract: anomalyContract });
+        env.getExtensionPoint(upgradeNoticeExtensionPoint).register({
+          id: "alerts-need-view-anomalies",
+          since: "1.0.0",
+          kind: "changed",
+          title: "Anomaly alerts reach only people who may view anomalies",
+          body:
+            "Following a system is not enough any more. The Viewer role includes View anomalies; add it to a custom role whose members should keep getting anomaly alerts.",
+          link: {
+            label: "Roles",
+            href: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),
+          },
+        });
+        rpc.registerRouter({ router, contract: anomalyContract, legacyApi });
 
         logger.debug("Anomaly Detection Backend initialized.");
         return { routerCache: cacheForRouter, entityWriter, anomalyProblems };

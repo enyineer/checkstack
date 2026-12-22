@@ -22,11 +22,14 @@ import {
 export function useSchemaFormSections({
   schema,
   value,
+  stored,
   keptSecrets,
   idPrefix,
 }: {
   schema: JsonSchema | undefined;
   value: Record<string, unknown>;
+  /** The saved config being edited (see `prepareConfigSubmit`). */
+  stored?: Record<string, unknown>;
   /** Secret keys whose stored value a blank input keeps (edit mode). */
   keptSecrets?: readonly string[];
   /** The `idPrefix` the section forms get (field ids are `<idPrefix>-<key>`). */
@@ -39,7 +42,7 @@ export function useSchemaFormSections({
     () => sections.map((section) => ({ id: section.id, title: section.title })),
     [sections],
   );
-  const issues = schemaSectionIssues({ sections, value, idPrefix, ...(keptSecrets ? { keptSecrets } : {}) });
+  const issues = schemaSectionIssues({ sections, value, stored, idPrefix, ...(keptSecrets ? { keptSecrets } : {}) });
   return { sections, sectionDefs, issues };
 }
 

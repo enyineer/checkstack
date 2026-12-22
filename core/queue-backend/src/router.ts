@@ -1,26 +1,24 @@
 import {
   notFound,
   toJsonSchema,
-  ConfigService,
   SettingsService,
   implementContract,
+  parseStoredConfig,
 } from "@checkstack/backend-api";
 import {
   queueContract,
   queueLagThresholds,
 } from "@checkstack/queue-common";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage, toRegistryMetaDto } from "@checkstack/common";
+import { extractErrorMessage, redactSchema, toRecord, toRegistryMetaDto } from "@checkstack/common";
 
 import { calculateLagSeverity } from "./problems";
 
 const os = implementContract(queueContract);
 
 export const createQueueRouter = ({
-  configService,
   settings,
 }: {
-  configService: ConfigService;
   settings: SettingsService;
 }) => {
   return os.router({
@@ -54,15 +52,16 @@ export const createQueueRouter = ({
         };
       }
 
-      // Get redacted config from ConfigService using plugin's schema
-      const config = await configService.getRedacted({
-        id: activePluginId,
-        config: plugin.config,
+      // The manager holds the config it loaded for the active backend (the row
+      // belongs to the host, not to this plugin). Secrets are never returned.
+      const config = parseStoredConfig({
+        schema: redactSchema(plugin.config.schema),
+        data: context.queueManager.getActiveConfig() ?? {},
       });
 
       return {
         pluginId: activePluginId,
-        config: config || {},
+        config: toRecord(config as object),
         status: state.status,
         ...(state.status === "unavailable"
           ? { unavailableReason: state.reason }

@@ -171,6 +171,12 @@ export const roleAccessRule = pgTable(
     accessRuleId: text("access_rule_id")
       .notNull()
       .references(() => accessRule.id),
+    /**
+     * A 0.x grant that capabilities replaced. It grants nothing here; only pods
+     * of the old release, still running during the upgrade, read it. Deleted
+     * at a later start.
+     */
+    superseded: boolean("superseded").notNull().default(false),
   },
   (t) => ({
     pk: primaryKey({ columns: [t.roleId, t.accessRuleId] }),

@@ -399,6 +399,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "description": {
+                  "type": "string"
+                },
                 "id": {
                   "enum": [
                     "basic",
@@ -419,6 +422,9 @@
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
+                },
+                "title": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -436,6 +442,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "description": {
+                  "type": "string"
+                },
                 "key": {
                   "type": "string"
                 },
@@ -1071,6 +1080,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "description": {
+                  "type": "string"
+                },
                 "id": {
                   "enum": [
                     "basic",
@@ -1091,6 +1103,9 @@
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
+                },
+                "title": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -1108,6 +1123,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "description": {
+                  "type": "string"
+                },
                 "key": {
                   "type": "string"
                 },

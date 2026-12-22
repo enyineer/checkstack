@@ -79,4 +79,27 @@ describe("createFollowContributions", () => {
       "kept-owner.thing",
     ]);
   });
+
+  it("keeps what could not be saved, so the next attempt saves it", async () => {
+    const follows = createFollowContributions();
+    const target = makeTarget("late-owner");
+    follows.extensionPoint({ plugin: meta("late-owner") }).registerTarget(target);
+    const persisted: string[] = [];
+    let down = true;
+    const attempt = () =>
+      follows.flush({
+        logger,
+        persist: {
+          target: async (record) => {
+            if (down) throw new Error("connection timeout");
+            persisted.push(record.targetTypeId);
+          },
+          alertType: async () => {},
+        },
+      });
+    await expect(attempt()).rejects.toThrow("1 follow target(s) and alert type(s) are left");
+    down = false;
+    await attempt();
+    expect(persisted).toEqual([target.targetTypeId]);
+  });
 });

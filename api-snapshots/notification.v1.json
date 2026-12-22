@@ -1007,6 +1007,9 @@
               ],
               "type": "object"
             },
+            "description": {
+              "type": "string"
+            },
             "displayName": {
               "type": "string"
             },
@@ -1719,6 +1722,9 @@
                         },
                         "type": "array"
                       },
+                      "title": {
+                        "type": "string"
+                      },
                       "userId": {
                         "type": "string"
                       }
@@ -1818,6 +1824,9 @@
                         "type": "object"
                       },
                       "type": "array"
+                    },
+                    "title": {
+                      "type": "string"
                     },
                     "userId": {
                       "type": "string"
@@ -1982,6 +1991,9 @@
                     "type": "object"
                   },
                   "type": "array"
+                },
+                "title": {
+                  "type": "string"
                 },
                 "userId": {
                   "type": "string"
@@ -2404,6 +2416,9 @@
               ],
               "type": "object"
             },
+            "description": {
+              "type": "string"
+            },
             "displayName": {
               "type": "string"
             },
@@ -2532,6 +2547,10 @@
               "minLength": 1,
               "type": "string"
             },
+            "description": {
+              "maxLength": 1000,
+              "type": "string"
+            },
             "followableOn": {
               "items": {
                 "type": "string"
@@ -2569,6 +2588,11 @@
               },
               "maxItems": 50,
               "type": "array"
+            },
+            "title": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
             }
           },
           "required": [
@@ -2857,6 +2881,9 @@
                 "type": "string"
               },
               "type": "object"
+            },
+            "description": {
+              "type": "string"
             },
             "displayName": {
               "type": "string"
@@ -3420,6 +3447,11 @@
               "event"
             ],
             "type": "object"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
@@ -3583,6 +3615,11 @@
             "minItems": 1,
             "type": "array"
           },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
           "urgency": {
             "enum": [
               "normal",
@@ -3691,6 +3728,10 @@
             "minLength": 1,
             "type": "string"
           },
+          "description": {
+            "maxLength": 1000,
+            "type": "string"
+          },
           "iconName": {
             "maxLength": 100,
             "type": "string"
@@ -3722,6 +3763,11 @@
             },
             "maxItems": 50,
             "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
@@ -3904,6 +3950,9 @@
                 "type": "string"
               },
               "type": "object"
+            },
+            "description": {
+              "type": "string"
             },
             "label": {
               "type": "string"
@@ -4135,6 +4184,11 @@
                   "warning",
                   "critical"
                 ],
+                "type": "string"
+              },
+              "title": {
+                "maxLength": 300,
+                "minLength": 1,
                 "type": "string"
               }
             },

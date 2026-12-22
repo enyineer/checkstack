@@ -155,6 +155,54 @@
                 },
                 "type": "array"
               },
+              "deprecated": {
+                "additionalProperties": false,
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  },
+                  "since": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "use": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "since"
+                ],
+                "type": "object"
+              },
+              "description": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "examples": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "yaml": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "yaml"
+                  ],
+                  "type": "object"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
               "minimalExample": {
                 "minLength": 1,
                 "type": "string"
@@ -184,6 +232,9 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "description": {
+                      "type": "string"
+                    },
                     "field": {
                       "minLength": 1,
                       "type": "string"
@@ -238,6 +289,33 @@
                 "docs": {
                   "additionalProperties": false,
                   "properties": {
+                    "deprecated": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "since": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "use": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "since"
+                      ],
+                      "type": "object"
+                    },
+                    "description": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "example": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
                     "notes": {
                       "items": {
                         "type": "string"
@@ -248,6 +326,9 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "description": {
+                            "type": "string"
+                          },
                           "field": {
                             "minLength": 1,
                             "type": "string"
@@ -285,6 +366,9 @@
                   "additionalProperties": false,
                   "properties": {
                     "id": {
+                      "type": "string"
+                    },
+                    "title": {
                       "type": "string"
                     }
                   },
@@ -369,6 +453,9 @@
             "properties": {
               "id": {
                 "type": "string"
+              },
+              "title": {
+                "type": "string"
               }
             },
             "required": [
@@ -412,6 +499,9 @@
                     "type": "object"
                   },
                   "type": "array"
+                },
+                "description": {
+                  "type": "string"
                 },
                 "fieldPath": {
                   "type": "string"
@@ -506,6 +596,9 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "description": {
+            "type": "string"
           },
           "fieldPath": {
             "type": "string"
@@ -734,6 +827,54 @@
                   },
                   "type": "array"
                 },
+                "deprecated": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "since": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "use": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "since"
+                  ],
+                  "type": "object"
+                },
+                "description": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "examples": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "description": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "yaml": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "yaml"
+                    ],
+                    "type": "object"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
                 "minimalExample": {
                   "minLength": 1,
                   "type": "string"
@@ -763,6 +904,9 @@
                   "items": {
                     "additionalProperties": false,
                     "properties": {
+                      "description": {
+                        "type": "string"
+                      },
                       "field": {
                         "minLength": 1,
                         "type": "string"
@@ -817,6 +961,33 @@
                   "docs": {
                     "additionalProperties": false,
                     "properties": {
+                      "deprecated": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "message": {
+                            "type": "string"
+                          },
+                          "since": {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "use": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "since"
+                        ],
+                        "type": "object"
+                      },
+                      "description": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "example": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
                       "notes": {
                         "items": {
                           "type": "string"
@@ -827,6 +998,9 @@
                         "items": {
                           "additionalProperties": false,
                           "properties": {
+                            "description": {
+                              "type": "string"
+                            },
                             "field": {
                               "minLength": 1,
                               "type": "string"
@@ -864,6 +1038,9 @@
                     "additionalProperties": false,
                     "properties": {
                       "id": {
+                        "type": "string"
+                      },
+                      "title": {
                         "type": "string"
                       }
                     },
@@ -948,6 +1125,9 @@
               "properties": {
                 "id": {
                   "type": "string"
+                },
+                "title": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -991,6 +1171,9 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "description": {
+                    "type": "string"
                   },
                   "fieldPath": {
                     "type": "string"
@@ -1318,6 +1501,10 @@
                 "type": "string"
               },
               "type": "object"
+            },
+            "description": {
+              "maxLength": 2000,
+              "type": "string"
             },
             "icon": {
               "anyOf": [

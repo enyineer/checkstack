@@ -1,3 +1,4 @@
+import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { incidentsOpenedCounter } from "./usage-counter";
@@ -282,7 +283,7 @@ export default createBackendPlugin({
           getIncidentEntity: () => incidentEntity,
           problemLinks,
         });
-        rpc.registerRouter({ router, contract: incidentContract });
+        rpc.registerRouter({ router, contract: incidentContract, legacyApi });
 
         // Register incident actions with the Automation platform. We
         // capture the service in closure here (rather than via a

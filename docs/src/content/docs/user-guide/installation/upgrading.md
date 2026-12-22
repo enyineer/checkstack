@@ -3,7 +3,7 @@ title: Upgrading
 description: How to pin image tags, plan a safe upgrade, and how Checkstack versions its packages and APIs.
 ---
 
-Checkstack ships a new Docker image on every release. Upgrades are usually one image tag bump away. This page covers the policy, the practical steps, and the one footgun (`:latest`) you must avoid.
+Checkstack ships a new Docker image on every release. Upgrades are usually one image tag bump away. Your data and settings are migrated automatically when the new version starts; you never run a migration, save a setting again or follow an order. This page covers the version policy, how to roll out the new tag, and how to roll back.
 
 ## The current version policy
 
@@ -11,7 +11,7 @@ From 1.0 on, Checkstack follows standard SemVer:
 
 - A breaking change to a package is a **major** bump, and the release notes list it under a "Breaking changes" heading.
 - New features are minor bumps; fixes are patch bumps. Patch versions never include breaking changes, so you can pick them up once you have a green run on a representative pre-prod environment.
-- A breaking change to an RPC contract ships as a new contract version served next to the old one (see [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/)). The 1.0 release itself is the one big step: read [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/) before you move from a 0.x version.
+- A breaking change to an RPC contract ships as a new contract version served next to the old one (see [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/)). What 1.0 looks like after an upgrade from 0.x: [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/).
 
 ## Pin your image tag
 
@@ -43,10 +43,9 @@ Replace `<version>` with the exact tag you want to run (for example, the latest 
 
 The two-minute pre-flight check:
 
-1. **Read the release notes.** GitHub releases at [https://github.com/enyineer/checkstack/releases](https://github.com/enyineer/checkstack/releases) list breaking changes, new features, and bug fixes for each version.
-2. **Have a recent database backup.** Checkstack stores plugin artifacts and encrypted secrets in Postgres. A backup is your only rollback path if a migration fails. See the backup notes in [Docker Compose](/checkstack/user-guide/installation/docker-compose/) or your Kubernetes Postgres operator docs.
-3. **Note your `ENCRYPTION_MASTER_KEY`.** You will need it after restore. Losing it means losing every encrypted secret.
-4. **Plan downtime.** Single-replica deployments take a brief outage during the restart. Schedule the window.
+1. **Have a recent database backup.** Checkstack stores plugin artifacts and encrypted secrets in Postgres. A backup is your only rollback path if a migration fails. See the backup notes in [Docker Compose](/checkstack/user-guide/installation/docker-compose/) or your Kubernetes Postgres operator docs.
+2. **Note your `ENCRYPTION_MASTER_KEY`.** You will need it after restore. Losing it means losing every encrypted secret.
+3. **Plan downtime.** Single-replica deployments take a brief outage during the restart. With several replicas you can roll them one by one: old and new versions run side by side on the same database. Until the last old replica stops, a health check run that it picks up can be skipped; a new replica does the next one.
 
 ## Large tables and new indexes
 
@@ -87,6 +86,10 @@ With `strategy.type: Recreate` (recommended for single-replica deployments), Kub
 > [!NOTE]
 > Migrations run automatically on startup. There is no separate migration step you need to schedule. Each plugin owns its own Postgres schema and applies its own migrations on boot.
 
+## Satellites
+
+Update satellites whenever it suits you, before or after the core. A satellite on an older version keeps running its checks and forwarding telemetry to a newer core, and the other way round.
+
 ## Runtime-installed plugins after a restart
 
 Plugins installed at runtime (from **Settings > Platform > Plugins** via npm, GitHub, or uploaded tarballs) are persisted in Postgres as `bytea` blobs in the `plugin_artifacts` table. On boot, the platform loads every plugin from that table.
@@ -108,37 +111,7 @@ A quick post-flight check:
 2. **Log in.** Open `BASE_URL` and confirm the UI loads. New features from the release notes should be visible.
 3. **Verify health checks still run.** Open a system's **Checks** tab (`/systems/<id>/checks`) and confirm the latest run timestamp is recent.
 4. **Verify external delivery still works.** Send a test notification, or check **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) for recent successful entries.
-5. **Watch the logs for an hour.** Some misconfigurations only surface under traffic.
-
-## Upgrading to the redesigned navigation
-
-The release that introduces the redesigned navigation moves most pages to a new place and a new address. Nothing is lost and no data changes; only where you find things changes:
-
-- The sidebar has six areas (**Home**, **Systems**, **Monitors**, **Incidents**, **Explore**, **Automations**) and **Settings** at the bottom, split into **Personal**, **Organization** and **Platform**.
-- The landing page is **Home**, a triage list of what needs attention. Your home dashboard becomes your first pinned dashboard on Home (see [Pin dashboards to Home](/checkstack/user-guide/concepts/system-dashboards/#pin-dashboards-to-home)).
-- Every old URL redirects to its new address and keeps its query string. Bookmarks, links in stored notifications and emails, and links from other tools keep working. You do not need to change anything for them.
-- Public status pages, public dashboards and sign-in pages keep their addresses. API paths are versioned (`/api/<plugin>/v1/...`) with the unversioned paths as an alias of v1, and some procedures were renamed in 1.0: see [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/).
-
-The most common moves:
-
-```text
-Dashboard           /                       ->  Home                                   /
-Catalog             /catalog                ->  Systems                                /systems
-Catalog management  /catalog/config         ->  Systems, Configure mode                /systems?configure=1
-System detail       /catalog/system/<id>    ->  System page                            /systems/<id>
-Dependency map      /dependency/map         ->  Systems > Dependency map               /systems/map
-Health checks       /healthcheck/config     ->  Monitors > Health checks               /health-checks
-SLOs                /slo                    ->  Monitors > SLOs                        /slos
-Incidents           /incident               ->  Incidents                              /incidents
-Status pages        /statuspage             ->  Incidents > Status pages               /status-pages
-Log streams         /logstream              ->  Settings > Organization > Telemetry    /settings/telemetry/log-streams
-AI chat             /ai/chat                ->  Assistant                              /assistant
-Auth settings       /auth/settings          ->  Settings > Teams and access, Sign-in   /settings/access
-Plugin manager      /pluginmanager          ->  Settings > Platform > Plugins          /settings/plugins
-Infrastructure      /infrastructure/config  ->  Settings > Platform > Queue and cache  /settings/queue-and-cache
-```
-
-The full list is on [Navigation changes](/checkstack/user-guide/reference/navigation-changes/), and [Glossary](/checkstack/user-guide/reference/glossary/) lists the name each object has now. If you link to Checkstack pages from runbooks or wikis, update those links at your own pace; the redirects stay in place.
+5. **Read the notice.** If the upgrade changed how something works on your instance, administrators see it once in the app, and later under **Settings > Platform > Updates**, section **What changed**.
 
 ## Rolling back
 
@@ -148,15 +121,6 @@ Rollback is the same flow in reverse: change the image tag back, restart the con
 - **Runtime plugins built against the new core may not load against the old core.** If you upgraded plugin versions on **Settings > Platform > Plugins** during the same window, downgrade them as well or be ready to remove the incompatible ones from the UI.
 
 For anything more complex than a quick patch-version revert, restoring from your Postgres backup is the cleanest path.
-
-## Special-case: changes that touch encryption
-
-When a release explicitly calls out an encryption-related change (a new key derivation, a re-encryption pass, ...) you may need extra steps beyond a tag bump. The release notes will spell out the procedure. Common patterns:
-
-- **Background re-encryption job.** New code re-encrypts existing rows in the background on boot. You can keep using the system; just wait for the job to finish before rotating the master key.
-- **Manual rotation step.** The notes give a CLI command or admin UI action. Run it once after upgrading and before deleting any old key material.
-
-See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/) for the underlying model.
 
 ## Long-running deployments
 

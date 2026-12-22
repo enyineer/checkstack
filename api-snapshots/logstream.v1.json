@@ -398,6 +398,10 @@
             },
             "type": "object"
           },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
           "environmentId": {
             "maxLength": 255,
             "minLength": 1,
@@ -581,6 +585,12 @@
             "type": "object"
           },
           "createdAt": {},
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "environmentId": {
             "anyOf": [
               {
@@ -1245,6 +1255,12 @@
             "type": "object"
           },
           "createdAt": {},
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "environmentId": {
             "anyOf": [
               {
@@ -1573,6 +1589,12 @@
                 "type": "object"
               },
               "createdAt": {},
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "environmentId": {
                 "anyOf": [
                   {
@@ -1825,6 +1847,9 @@
                   ]
                 },
                 "streamId": {
+                  "type": "string"
+                },
+                "title": {
                   "type": "string"
                 },
                 "ts": {},
@@ -2731,6 +2756,12 @@
                   "type": "object"
                 },
                 "createdAt": {},
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "environmentId": {
                   "anyOf": [
                     {
@@ -3858,6 +3889,17 @@
                 },
                 "type": "object"
               },
+              "description": {
+                "anyOf": [
+                  {
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "environmentId": {
                 "anyOf": [
                   {
@@ -4052,6 +4094,12 @@
             "type": "object"
           },
           "createdAt": {},
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "environmentId": {
             "anyOf": [
               {

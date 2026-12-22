@@ -41,6 +41,7 @@ import {
 } from "./assignment-inheritance";
 import {
   assertValidAssertionSets,
+  carryLegacyRules,
   normalizedEntries,
 } from "./assertion-sets";
 import { gradeSatelliteResult } from "./satellite-grading";
@@ -628,13 +629,23 @@ export class HealthCheckService {
    */
   async updateConfigurationDetailed(
     id: string,
-    input: UpdateHealthCheckConfiguration,
+    requested: UpdateHealthCheckConfiguration,
     options?: UpdateConfigurationOptions,
   ): Promise<
     | { configuration: HealthCheckConfiguration; propagation: AssignmentDefaultsPropagation }
     | undefined
   > {
     const mergeSecrets = options?.mergeSecrets ?? true;
+    const stored = requested.collectors ? await this.getConfiguration(id) : undefined;
+    const input: UpdateHealthCheckConfiguration = requested.collectors
+      ? {
+          ...requested,
+          collectors: carryLegacyRules({
+            collectors: requested.collectors,
+            stored: stored?.collectors,
+          }),
+        }
+      : requested;
     assertValidAssertionSets({
       collectors: input.collectors,
       collectorRegistry: this.collectorRegistry,
@@ -3493,7 +3504,7 @@ export class HealthCheckService {
     const strategy = this.registry?.getStrategy(strategyId);
     if (!strategy) return rawConfig;
     try {
-      const migrated = await strategy.config.parseAssumingV1(rawConfig);
+      const migrated = await strategy.config.parseStoredAssumingV1({ rawData: rawConfig });
       return { ...migrated };
     } catch {
       return rawConfig;
@@ -3516,9 +3527,9 @@ export class HealthCheckService {
         );
         if (!registered) return entry;
         try {
-          const migrated = await registered.collector.config.parseAssumingV1(
-            entry.config,
-          );
+          const migrated = await registered.collector.config.parseStoredAssumingV1({
+            rawData: entry.config,
+          });
           // A registered collector's config schema is always an object, so a
           // successful migrate yields a record; fall back to the raw entry if
           // the validated value is somehow not object-shaped.

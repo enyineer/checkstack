@@ -7,8 +7,10 @@ import { z } from "zod";
  * between releases (the 1.0 sweep added many). A config saved by an older
  * release may violate a new bound, and a hard `schema.parse` on read would
  * then throw and take the feature down (e.g. an LDAP strategy that fails to
- * load locks users out). Bounds therefore enforce on WRITE; a READ keeps the
- * stored value and reports the violation once so the operator can re-save.
+ * load locks users out). A bound therefore applies to NEW values only: a READ
+ * keeps the stored value, and a SAVE accepts a value that is still the stored
+ * one ({@link parseConfigUpdate}). Nobody has to edit a setting because of an
+ * upgrade.
  *
  * Only bound-type issues are tolerated. Any other issue (wrong type, missing
  * required field, unknown enum value, failed cross-field refinement) is a real
@@ -116,6 +118,9 @@ function boundedStandIn({
   value: unknown;
   issue: z.core.$ZodIssue;
 }): { ok: true; value: unknown } | { ok: false } {
+  if (isIntegerIssue(issue) && typeof value === "number") {
+    return { ok: true, value: Math.round(value) };
+  }
   if (issue.code === "too_big") {
     const maximum = Number(issue.maximum);
     if (!Number.isFinite(maximum)) return { ok: false };
@@ -139,12 +144,21 @@ function boundedStandIn({
   return { ok: false };
 }
 
+/** A number field that became an integer: the stored fraction is a bound issue too. */
+function isIntegerIssue(issue: z.core.$ZodIssue): boolean {
+  return issue.code === "invalid_type" && issue.expected === "int";
+}
+
+function isBoundIssue(issue: z.core.$ZodIssue): boolean {
+  return BOUND_ISSUE_CODES.has(issue.code) || isIntegerIssue(issue);
+}
+
 function allBounds({
   issues,
 }: {
   issues: readonly z.core.$ZodIssue[];
 }): boolean {
-  return issues.every((issue) => BOUND_ISSUE_CODES.has(issue.code));
+  return issues.every((issue) => isBoundIssue(issue));
 }
 
 /**
@@ -214,4 +228,87 @@ export function parseStoredConfig<T>({
   // value is still usable as-is.
   onBoundViolation?.({ paths: [...violations.keys()] });
   return data as T;
+}
+
+/** Structural equality of two JSON values. */
+function isSameJson(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!isContainer(a) || !isContainer(b) || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keysOfA = Object.keys(a).filter((key) => a[key] !== undefined);
+  const keysOfB = Object.keys(b).filter((key) => b[key] !== undefined);
+  return (
+    keysOfA.length === keysOfB.length && keysOfA.every((key) => isSameJson(a[key], b[key]))
+  );
+}
+
+/** Every stored value at `path`, where a list index matches ANY item (lists get reordered). */
+function storedCandidates({
+  stored,
+  path,
+}: {
+  stored: unknown;
+  path: readonly PathKey[];
+}): unknown[] {
+  let current: unknown[] = [stored];
+  for (const key of path) {
+    current = current.flatMap((node): unknown[] => {
+      if (Array.isArray(node)) return node;
+      return isContainer(node) && key in node ? [node[key]] : [];
+    });
+  }
+  return current;
+}
+
+/**
+ * Whether the value at `path` of an edited config is what is already stored
+ * there: the same value, or a list that did not grow. Such a value may stay
+ * above a limit that was tightened after it was saved.
+ */
+export function isUnchangedStoredValue({
+  data,
+  stored,
+  path,
+}: {
+  data: unknown;
+  stored: unknown;
+  path: readonly PathKey[];
+}): boolean {
+  if (stored === undefined || stored === null) return false;
+  const { found, value } = getAt({ root: data, path });
+  if (!found) return false;
+  return storedCandidates({ stored, path }).some(
+    (candidate) =>
+      isSameJson(candidate, value) ||
+      (Array.isArray(candidate) && Array.isArray(value) && value.length <= candidate.length),
+  );
+}
+
+/**
+ * Validate an EDIT of a stored config. Identical to `schema.parse`, except that
+ * a field which still holds its stored value may exceed a limit (see
+ * {@link parseStoredConfig}): saving an old config with one changed field must
+ * not be refused because of another field nobody touched. A NEW value above a
+ * limit is rejected, and only those problems are reported.
+ *
+ * @throws ZodError with the issues the edit introduced.
+ */
+export function parseConfigUpdate<T>({
+  schema,
+  data,
+  stored,
+}: {
+  schema: z.ZodType<T>;
+  /** The config to save. */
+  data: unknown;
+  /** What is stored now (already migrated); undefined for a new config. */
+  stored: unknown;
+}): T {
+  const first = schema.safeParse(data);
+  if (first.success) return first.data;
+  const introduced = first.error.issues.filter(
+    (issue) =>
+      !isBoundIssue(issue) || !isUnchangedStoredValue({ data, stored, path: issue.path }),
+  );
+  if (introduced.length > 0) throw new z.ZodError(introduced);
+  return parseStoredConfig({ schema, data });
 }

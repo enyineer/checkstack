@@ -282,7 +282,7 @@ interface TransportTimings { dnsMs?: number; connectMs?: number; tlsMs?: number;
 
 ### VersionedAggregated
 ```ts
-class VersionedAggregated<T> { constructor(options: VersionedAggregatedOptions<T>); create(data: Record<string, unknown>): VersionedRecord<Record<string, unknown>>; createForPlugin({ data, pluginId, }: { data: Record<string, unknown>; pluginId: string; }): VersionedPluginRecord<Record<string, unknown>>; mergeAggregatedStates({ a, b, }: { a: Record<string, unknown> | undefined; b: Record<string, un ...[len=1576 sha1=a2478ce41536]
+class VersionedAggregated<T> { constructor(options: VersionedAggregatedOptions<T>); create(data: Record<string, unknown>): VersionedRecord<Record<string, unknown>>; createForPlugin({ data, pluginId, }: { data: Record<string, unknown>; pluginId: string; }): VersionedPluginRecord<Record<string, unknown>>; mergeAggregatedStates({ a, b, }: { a: Record<string, unknown> | undefined; b: Record<string, un ...[len=1876 sha1=d1d30634ef1e]
 ```
 
 ### VersionedAggregatedOptions

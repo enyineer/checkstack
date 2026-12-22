@@ -163,6 +163,10 @@
               {
                 "additionalProperties": false,
                 "properties": {
+                  "default": {
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
                   "key": {
                     "maxLength": 200,
                     "minLength": 1,
@@ -367,6 +371,10 @@
                     {
                       "additionalProperties": false,
                       "properties": {
+                        "default": {
+                          "maxLength": 1000,
+                          "type": "string"
+                        },
                         "key": {
                           "maxLength": 200,
                           "minLength": 1,
@@ -505,6 +513,9 @@
                     "null"
                   ]
                 },
+                "title": {
+                  "type": "string"
+                },
                 "trend": {
                   "anyOf": [
                     {
@@ -613,6 +624,10 @@
                           "context": {
                             "additionalProperties": false,
                             "properties": {
+                              "default": {
+                                "maxLength": 1000,
+                                "type": "string"
+                              },
                               "key": {
                                 "maxLength": 200,
                                 "minLength": 1,
@@ -654,6 +669,10 @@
                                 "field": {
                                   "additionalProperties": false,
                                   "properties": {
+                                    "default": {
+                                      "maxLength": 1000,
+                                      "type": "string"
+                                    },
                                     "key": {
                                       "maxLength": 200,
                                       "minLength": 1,
@@ -706,6 +725,10 @@
                           "label": {
                             "additionalProperties": false,
                             "properties": {
+                              "default": {
+                                "maxLength": 1000,
+                                "type": "string"
+                              },
                               "key": {
                                 "maxLength": 200,
                                 "minLength": 1,
@@ -758,6 +781,10 @@
                     "symptom": {
                       "additionalProperties": false,
                       "properties": {
+                        "default": {
+                          "maxLength": 1000,
+                          "type": "string"
+                        },
                         "key": {
                           "maxLength": 200,
                           "minLength": 1,
@@ -802,6 +829,10 @@
               "headline": {
                 "additionalProperties": false,
                 "properties": {
+                  "default": {
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
                   "key": {
                     "maxLength": 200,
                     "minLength": 1,
@@ -844,6 +875,10 @@
                     "label": {
                       "additionalProperties": false,
                       "properties": {
+                        "default": {
+                          "maxLength": 1000,
+                          "type": "string"
+                        },
                         "key": {
                           "maxLength": 200,
                           "minLength": 1,
@@ -948,6 +983,10 @@
                               "context": {
                                 "additionalProperties": false,
                                 "properties": {
+                                  "default": {
+                                    "maxLength": 1000,
+                                    "type": "string"
+                                  },
                                   "key": {
                                     "maxLength": 200,
                                     "minLength": 1,
@@ -989,6 +1028,10 @@
                                     "field": {
                                       "additionalProperties": false,
                                       "properties": {
+                                        "default": {
+                                          "maxLength": 1000,
+                                          "type": "string"
+                                        },
                                         "key": {
                                           "maxLength": 200,
                                           "minLength": 1,
@@ -1041,6 +1084,10 @@
                               "label": {
                                 "additionalProperties": false,
                                 "properties": {
+                                  "default": {
+                                    "maxLength": 1000,
+                                    "type": "string"
+                                  },
                                   "key": {
                                     "maxLength": 200,
                                     "minLength": 1,
@@ -1093,6 +1140,10 @@
                         "symptom": {
                           "additionalProperties": false,
                           "properties": {
+                            "default": {
+                              "maxLength": 1000,
+                              "type": "string"
+                            },
                             "key": {
                               "maxLength": 200,
                               "minLength": 1,
@@ -1137,6 +1188,10 @@
                   "headline": {
                     "additionalProperties": false,
                     "properties": {
+                      "default": {
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
                       "key": {
                         "maxLength": 200,
                         "minLength": 1,
@@ -1179,6 +1234,10 @@
                         "label": {
                           "additionalProperties": false,
                           "properties": {
+                            "default": {
+                              "maxLength": 1000,
+                              "type": "string"
+                            },
                             "key": {
                               "maxLength": 200,
                               "minLength": 1,
@@ -1278,6 +1337,9 @@
               "string",
               "null"
             ]
+          },
+          "title": {
+            "type": "string"
           },
           "trend": {
             "anyOf": [
@@ -1484,6 +1546,10 @@
                     {
                       "additionalProperties": false,
                       "properties": {
+                        "default": {
+                          "maxLength": 1000,
+                          "type": "string"
+                        },
                         "key": {
                           "maxLength": 200,
                           "minLength": 1,
@@ -1622,6 +1688,9 @@
                     "null"
                   ]
                 },
+                "title": {
+                  "type": "string"
+                },
                 "trend": {
                   "anyOf": [
                     {
@@ -1688,6 +1757,9 @@
                 "edge",
                 "quiet"
               ],
+              "type": "string"
+            },
+            "description": {
               "type": "string"
             },
             "icon": {
@@ -1872,6 +1944,10 @@
                     {
                       "additionalProperties": false,
                       "properties": {
+                        "default": {
+                          "maxLength": 1000,
+                          "type": "string"
+                        },
                         "key": {
                           "maxLength": 200,
                           "minLength": 1,
@@ -2010,6 +2086,9 @@
                     "null"
                   ]
                 },
+                "title": {
+                  "type": "string"
+                },
                 "trend": {
                   "anyOf": [
                     {
@@ -2114,6 +2193,9 @@
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
+                },
+                "title": {
+                  "type": "string"
                 }
               },
               "required": [

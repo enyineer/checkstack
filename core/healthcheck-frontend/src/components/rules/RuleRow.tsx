@@ -37,6 +37,7 @@ import {
   showsMatchMode,
   takesJsonPath,
   withValue,
+  withCurrentComparison,
 } from "./rule-fields.logic";
 import type { RuleControl } from "./rule-issues.logic";
 import type { PathSuggestion } from "./path-suggestions.logic";
@@ -400,11 +401,21 @@ export function RuleRow({
               />
             </span>
           )}
+          {rule.legacyComparison && (
+            <span className="flex basis-full flex-wrap items-center gap-2 text-muted-foreground">
+              Made before Checkstack 1.0 and compares as it did then: a missing field counts as empty.
+              <Button size="sm" variant="ghost" onClick={() => onChange(withCurrentComparison({ rule }))}>
+                Use the current comparison
+              </Button>
+            </span>
+          )}
           <span className="flex items-center gap-2">
             <Toggle
               id={`${frame.domId}-optional`}
               checked={rule.optional ?? false}
-              onCheckedChange={(checked) => onChange({ ...rule, optional: checked })}
+              onCheckedChange={(checked) =>
+                onChange({ ...withCurrentComparison({ rule }), optional: checked })
+              }
             />
             <Label htmlFor={`${frame.domId}-optional`} className="font-normal leading-normal text-muted-foreground">
               Optional: skip when the field is missing
@@ -418,7 +429,7 @@ export function RuleRow({
               value={rule.expectedType ?? "any"}
               onValueChange={(value) => {
                 const parsed = RuleExpectedTypeSchema.safeParse(value);
-                if (parsed.success) onChange({ ...rule, expectedType: parsed.data });
+                if (parsed.success) onChange({ ...withCurrentComparison({ rule }), expectedType: parsed.data });
               }}
               onOpenChange={(open) => {
                 if (!open) typeA11y.onBlur();

@@ -35,6 +35,9 @@
                 "breadcrumb": {
                   "type": "string"
                 },
+                "description": {
+                  "type": "string"
+                },
                 "group": {
                   "enum": [
                     "personal",
@@ -56,6 +59,9 @@
                   "items": {
                     "additionalProperties": false,
                     "properties": {
+                      "description": {
+                        "type": "string"
+                      },
                       "fields": {
                         "items": {
                           "type": "string"
@@ -160,6 +166,9 @@
               "type": "array"
             },
             "subtitle": {
+              "type": "string"
+            },
+            "title": {
               "type": "string"
             },
             "type": {
@@ -281,6 +290,9 @@
               "type": "array"
             },
             "subtitle": {
+              "type": "string"
+            },
+            "title": {
               "type": "string"
             },
             "type": {

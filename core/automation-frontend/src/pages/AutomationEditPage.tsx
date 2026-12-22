@@ -469,7 +469,7 @@ const AutomationEditContent: React.FC = () => {
       } else {
         candidate = definition;
       }
-      void runLiveValidation({ definition: candidate })
+      void runLiveValidation({ definition: candidate, automationId: isNew ? undefined : automationId })
         .then((result) => {
           if (generation !== liveValidateGenerationRef.current) return;
           setValidationErrors(result.valid ? [] : result.errors);
@@ -480,7 +480,7 @@ const AutomationEditContent: React.FC = () => {
         });
     }, 400);
     return () => clearTimeout(handle);
-  }, [tab, yamlText, definition, runLiveValidation]);
+  }, [tab, yamlText, definition, runLiveValidation, isNew, automationId]);
 
   // Gate-fused create: `createMutation.allowed` is the create capability derived
   // from `createAutomation`'s own contract - you cannot get `mutate` without it.
@@ -601,6 +601,7 @@ const AutomationEditContent: React.FC = () => {
 
     const validation = await validateMutation.mutateAsync({
       definition: merged,
+      automationId: isNew ? undefined : automationId,
     });
     if (!validation.valid) {
       // The errors are now in `validationErrors` (the onSuccess above), so the

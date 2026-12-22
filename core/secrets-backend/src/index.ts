@@ -1,3 +1,4 @@
+import { legacyApi } from "./legacy-api";
 import {
   configRegistryValidatorExtensionPoint,
   createBackendPlugin,
@@ -281,7 +282,7 @@ export default createBackendPlugin({
             },
           },
         });
-        rpc.registerRouter({ router, contract: secretsContract });
+        rpc.registerRouter({ router, contract: secretsContract, legacyApi });
 
         // Settings > Organization > Secrets: palette results + the
         // `command.findSettings` agent tool, gated by the descriptor's gates.

@@ -441,7 +441,7 @@ export const healthcheckServices = {
  * The registry and the executor only know the erased strategy, so
  * `createClient` necessarily receives the config as `unknown`. This base owns
  * that boundary ONCE: `createClient` validates the raw value with the
- * strategy's own `config` (`Versioned.validate`) and passes the typed result to
+ * strategy's own `config` (`Versioned.validateStored`) and passes the typed result to
  * the subclass's {@link HealthCheckStrategyBase.connect}. A strategy therefore
  * never sees an unvalidated config and never repeats `this.config.validate`.
  *
@@ -500,13 +500,15 @@ export abstract class HealthCheckStrategyBase<
   /**
    * Validate the stored (already migrated and rendered) config against
    * `config`, then connect. Do not override: implement {@link connect}. An
-   * invalid config rejects the returned promise.
+   * invalid config rejects the returned promise. A config saved before a limit
+   * was tightened still connects with its stored values (`validateStored`):
+   * limits are enforced when a config is saved, never by failing a check.
    */
   async createClient({
     config,
     signal,
   }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>> {
-    return this.connect({ config: this.config.validate(config), signal });
+    return this.connect({ config: this.config.validateStored({ data: config }), signal });
   }
 
   /** Establish the connection from a VALIDATED config. */
