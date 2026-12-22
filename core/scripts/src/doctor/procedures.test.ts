@@ -21,7 +21,7 @@ const base = {
   operationType: "mutation" as const,
   userType: "authenticated" as const,
   access: [widget.rules.manage],
-  instanceAccess: { by: "id" as const, param: "id" },
+  instanceAccess: { by: "id" as const, idParam: "id" },
   docs: { summary: "Test" },
   ai: { exclude: "test" },
 };
@@ -70,7 +70,7 @@ describe("auditTeamScopedDeletes", () => {
 
   it("names the procedure and the id field to declare", () => {
     const [message] = audit({
-      removeWidget: proc({ ...base, instanceAccess: { by: "id", param: "widgetId" } })
+      removeWidget: proc({ ...base, instanceAccess: { by: "id", idParam: "widgetId" } })
         .input(z.object({ widgetId: z.string().max(5) }))
         .output(z.object({})),
     });
@@ -107,7 +107,7 @@ describe("auditTeamScopedDeletes", () => {
   it("leaves a delete of something inside the object alone, whatever its id is called", () => {
     expect(
       audit({
-        deleteUpdate: proc({ ...base, instanceAccess: { by: "id", param: "widgetId" } })
+        deleteUpdate: proc({ ...base, instanceAccess: { by: "id", idParam: "widgetId" } })
           .input(z.object({ widgetId: z.string().max(5), updateId: z.string().max(5) }))
           .output(z.object({})),
       }),

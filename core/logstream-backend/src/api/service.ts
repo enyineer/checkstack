@@ -1,3 +1,4 @@
+import { mergePartialUpdate } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 import { and, or, eq, ilike, inArray, lt, gte, lte, desc, sql } from "drizzle-orm";
 import type {
@@ -368,7 +369,13 @@ export function createLogstreamService({
       const existing = await getStreamRowOrThrow(id);
       await validateEnvironment({ environmentId: body.environmentId });
       const nextConfig = body.config
-        ? LogStreamConfigSchema.parse({ ...existing.config, ...body.config })
+        ? LogStreamConfigSchema.parse(
+            mergePartialUpdate({
+              schema: LogStreamConfigSchema,
+              current: existing.config,
+              update: body.config,
+            }),
+          )
         : existing.config;
       const row = await withScopedTransaction({
         db,

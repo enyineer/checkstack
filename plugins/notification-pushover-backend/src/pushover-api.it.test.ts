@@ -122,7 +122,7 @@ describeItInProcess("notification-pushover: Pushover Message API contract (stub)
     stub.setHandler(() =>
       json({ user: "invalid", errors: ["user identifier is invalid"], status: 0, request: "req-x" }, 400),
     );
-    expect(await send({ userKey: "bad" })).toEqual({ success: false, error: "Failed to send Pushover message: 400" });
+    expect(await send({ userKey: "bad" })).toEqual({ success: false, failure: "permanent", error: "Failed to send Pushover message: 400" });
   });
 
   it("fails when Pushover answers 200 with status 0", async () => {
@@ -133,7 +133,7 @@ describeItInProcess("notification-pushover: Pushover Message API contract (stub)
   it("reports 429 (monthly limit) as a failure with the default retry hint (Pushover sends none)", async () => {
     stub.setHandler(() => json({ errors: ["application is over its monthly limit"], status: 0 }, 429));
     const result = await send();
-    expect(result).toEqual({ success: false, error: "Failed to send Pushover message: 429", retryAfterMs: 60_000 });
+    expect(result).toEqual({ success: false, failure: "retryable", error: "Failed to send Pushover message: 429", retryAfterMs: 60_000 });
   });
 
   it("reports a transport failure when Pushover is unreachable", async () => {

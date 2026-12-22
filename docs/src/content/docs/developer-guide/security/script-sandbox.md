@@ -599,7 +599,7 @@ satellite WebSocket channel:
   durable backstop: a satellite that missed a change push picks up the current
   policy on its next (re)connect.
 - **On change.** When an admin saves a new policy, the core emits a cluster-wide
-  `script-sandbox.policy-changed` hook; every core pod's broadcast subscriber
+  `script-packages.sandbox-policy.changed` hook; every core pod's broadcast subscriber
   pushes a `sandbox_policy` message to its own connected satellites, which
   replace their cached policy immediately.
 

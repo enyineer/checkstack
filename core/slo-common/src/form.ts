@@ -4,6 +4,7 @@ import {
   field,
   renderPreviewSummary,
   ResourceIdSchema,
+  partialUpdate,
 } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
@@ -178,10 +179,12 @@ export const CreateSloObjectiveInputSchema = sloObjectiveFormSchema.extend({
 export type CreateSloObjectiveInput = z.infer<typeof CreateSloObjectiveInputSchema>;
 
 /** The form fields an update may change (the scope is fixed at create). */
-const updatable = sloObjectiveFormSchema.omit({
-  systemId: true,
-  healthCheckConfigurationId: true,
-}).shape;
+const updates = partialUpdate(
+  sloObjectiveFormSchema.omit({
+    systemId: true,
+    healthCheckConfigurationId: true,
+  }),
+);
 
 /**
  * Input for updating an existing SLO objective: every editable form field,
@@ -189,11 +192,11 @@ const updatable = sloObjectiveFormSchema.omit({
  */
 export const UpdateSloObjectiveInputSchema = z.object({
   id: ResourceIdSchema.describe("Id of the objective to change."),
-  target: updatable.target.optional(),
-  windowDays: updatable.windowDays.optional(),
-  dependencyExclusion: updatable.dependencyExclusion.unwrap().optional(),
-  excludedDependencyIds: updatable.excludedDependencyIds.unwrap().optional(),
-  excludeMaintenanceWindows: updatable.excludeMaintenanceWindows.unwrap().optional(),
-  burnRateThresholds: updatable.burnRateThresholds.unwrap().optional(),
+  target: updates.shape.target,
+  windowDays: updates.shape.windowDays,
+  dependencyExclusion: updates.shape.dependencyExclusion,
+  excludedDependencyIds: updates.shape.excludedDependencyIds,
+  excludeMaintenanceWindows: updates.shape.excludeMaintenanceWindows,
+  burnRateThresholds: updates.shape.burnRateThresholds,
 });
 export type UpdateSloObjectiveInput = z.infer<typeof UpdateSloObjectiveInputSchema>;

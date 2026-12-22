@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { useState, type ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AppQueryClient } from "@checkstack/frontend-api";
+import { QueryClientProvider } from "@tanstack/react-query";
 
 /**
  * A throwaway `QueryClientProvider` for component tests that render a part of
@@ -9,7 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
  */
 export function TestQueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    () => new AppQueryClient({ defaultOptions: { queries: { retry: false } } }),
   );
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }

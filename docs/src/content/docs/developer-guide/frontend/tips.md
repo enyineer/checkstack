@@ -57,7 +57,7 @@ underlying element is rendered.
 ```tsx
 import { Tip } from "@checkstack/tips-frontend";
 import { Button } from "@checkstack/ui";
-import { pluginMetadata } from "@checkstack/catalog-common";
+import { catalogContract, pluginMetadata } from "@checkstack/catalog-common";
 
 <Tip
   plugin={pluginMetadata}
@@ -66,6 +66,7 @@ import { pluginMetadata } from "@checkstack/catalog-common";
   description="Systems are the things you monitor — services, hosts, jobs."
   side="bottom"
   align="end"
+  gate={{ procedure: catalogContract.createSystem }}
 >
   <Button>Create system</Button>
 </Tip>
@@ -91,6 +92,7 @@ import { pluginMetadata } from "@checkstack/healthcheck-common";
   id="results.filter"
   title="Filter results by status"
   description="Use the status pills above the table to narrow down to failing checks."
+  gate={{ open: "explains a filter, asks for nothing" }}
 />
 ```
 

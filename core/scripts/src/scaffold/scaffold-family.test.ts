@@ -115,7 +115,7 @@ describe("buildFamilyPackageJson", () => {
     expect(frontend.dependencies["@acme/status-widget-acme-common"]).toBe("workspace:*");
     expect(frontend.dependencies["@checkstack/status-page-common"]).toBe("workspace:*");
     expect(frontend.dependencies.react).toBeDefined();
-    expect(frontend.scripts.build).toContain("vite build");
+    expect(frontend.scripts.build).toBe("checkstack-scripts plugin-build");
   });
 
   it("gives every package of every family the same runnable scripts", () => {

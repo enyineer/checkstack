@@ -67,10 +67,14 @@ async function resetE2eDatabase(dbUrl: URL): Promise<string> {
 }
 
 const dbUrl = requireDatabaseUrl();
-const e2eDatabaseUrl = await resetE2eDatabase(dbUrl);
+/** Set by a test that restarts the instance: keep what the last run stored. */
+const keepDatabase = process.env.CHECKSTACK_E2E_KEEP_DB === "1";
+const e2eDatabaseUrl = keepDatabase
+  ? new URL(`/${E2E_DB_NAME}`, dbUrl).toString()
+  : await resetE2eDatabase(dbUrl);
 
 console.log(
-  `[e2e] reset database "${E2E_DB_NAME}", booting backend on ${BASE}`,
+  `[e2e] ${keepDatabase ? "kept" : "reset"} database "${E2E_DB_NAME}", booting backend on ${BASE}`,
 );
 
 // Start the backend as its own entrypoint so Bun's default-export server opens

@@ -79,12 +79,19 @@ export function createInMemoryRunStore(opts?: {
   const waitLocks = new Map<string, LoadedWaitLock>();
   const wakeRefs = new Map<string, Set<string>>();
   const onCancel = opts?.onCancel;
+  const dispatchKeys = new Set<string>();
   let runCounter = 0;
   let stepCounter = 0;
   let lockCounter = 0;
 
   const store: RunStore = {
+    async hasRunFor({ automationId, dispatchKey }) {
+      return dispatchKeys.has(`${automationId}:${dispatchKey}`);
+    },
     async createRun(input: CreateRunInput): Promise<string> {
+      if (input.dispatchKey !== undefined) {
+        dispatchKeys.add(`${input.automationId}:${input.dispatchKey}`);
+      }
       const id = `run-${++runCounter}`;
       runs.set(id, {
         id,
@@ -598,6 +605,7 @@ export function createInMemoryWindowStore(): {
     triggerId: string;
     eventId: string;
     contextKey: string | null;
+    dispatchKey?: string;
     occurredAt: Date;
   }>;
 } {
@@ -606,6 +614,7 @@ export function createInMemoryWindowStore(): {
     triggerId: string;
     eventId: string;
     contextKey: string | null;
+    dispatchKey?: string;
     occurredAt: Date;
   }> = [];
 
@@ -616,19 +625,37 @@ export function createInMemoryWindowStore(): {
         triggerId,
         eventId,
         contextKey,
-        occurredAt,
+        dispatchKey,
         windowMinutes,
         threshold,
         refire,
       } = input;
-      events.push({ automationId, triggerId, eventId, contextKey, occurredAt });
+      const recorded =
+        dispatchKey === undefined
+          ? undefined
+          : events.find(
+              (e) =>
+                e.automationId === automationId && e.dispatchKey === dispatchKey,
+            );
+      const occurredAt = recorded?.occurredAt ?? input.occurredAt;
+      if (!recorded) {
+        events.push({
+          automationId,
+          triggerId,
+          eventId,
+          contextKey,
+          ...(dispatchKey === undefined ? {} : { dispatchKey }),
+          occurredAt,
+        });
+      }
       const windowStart = occurredAt.getTime() - windowMinutes * 60_000;
       const newCount = events.filter(
         (e) =>
           e.automationId === automationId &&
           e.triggerId === triggerId &&
           e.contextKey === contextKey &&
-          e.occurredAt.getTime() >= windowStart,
+          e.occurredAt.getTime() >= windowStart &&
+          (!recorded || e.occurredAt.getTime() <= occurredAt.getTime()),
       ).length;
       if (refire === "once") return newCount === threshold;
       return newCount >= threshold;
@@ -740,12 +767,12 @@ function createFakeQueueManager(opts?: {
     getQueue: queueFor,
     getActivePlugin: () => "memory",
     getActiveConfig: () => ({}),
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async () => ({
       previousPlugin: "memory",
       newPlugin: "memory",
       migratedJobs: 0,
     }),
-    getInFlightJobCount: async () => 0,
     getAggregatedStats: async () => ({
       pending: 0,
       processing: 0,

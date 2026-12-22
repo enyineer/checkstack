@@ -88,7 +88,7 @@ function setup() {
       id: "jira_issue",
       label: "Jira issue",
       payloadSchema: z.object({ issueKey: z.string() }),
-      hook: defineHook({ id: "test.jira_issue", payload: z.object({ issueKey: z.string() }) }),
+      hook: defineHook({ id: "test.jira-issue", payload: z.object({ issueKey: z.string() }) }),
     }),
     testPlugin,
   );
@@ -97,7 +97,7 @@ function setup() {
       id: "system_changed",
       label: "System changed",
       payloadSchema: z.object({ systemId: entityRef("catalog.system") }),
-      hook: defineHook({ id: "test.system_changed", payload: z.object({ systemId: entityRef("catalog.system") }) }),
+      hook: defineHook({ id: "test.system-changed", payload: z.object({ systemId: entityRef("catalog.system") }) }),
     }),
     testPlugin,
   );

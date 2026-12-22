@@ -29,7 +29,13 @@ export const telemetrySettingsPage = defineSettingsPage({
       description:
         "Push endpoints, pollers, webhooks and listeners that ingest telemetry into your streams.",
       keywords: ["scrape", "webhook", "push token", "poller"],
-      gate: { procedure: telemetryContract.createSource },
+      // Lists the sources: open to whoever may create or change one.
+      gate: {
+        any: [
+          { procedure: telemetryContract.createSource },
+          { procedure: telemetryContract.updateSource },
+        ],
+      },
       aiTools: [
         "telemetry.listSourceTypes",
         "telemetry.listSources",

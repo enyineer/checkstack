@@ -1,4 +1,4 @@
-import { corePluginMetadata } from "@checkstack/common";
+import { corePluginMetadata, type PluginMetadata } from "@checkstack/common";
 import {
   createAdvisoryLockService,
   ResourceResolverRegistry,
@@ -12,6 +12,7 @@ import { setHandlerBodyLimit } from "./http-body-limits";
 import type { AnyContractRouter } from "@orpc/contract";
 import { wellKnownHandlerKey } from "./well-known";
 import { declareTopLevelMount } from "./top-level-handlers";
+import type { PluginHttpHandlers } from "./plugin-http-handlers";
 import {
   coreServices,
   AuthService,
@@ -78,14 +79,17 @@ export function registerCoreServices({
   pluginHttpHandlers,
   pluginContractRegistry,
   getPluginTitle,
+  getPluginMetadata,
   registerContractAccessRules,
   trackHookSubscription,
 }: {
   registry: ServiceRegistry;
   pluginRpcRouters: Map<string, unknown>;
-  pluginHttpHandlers: Map<string, (req: Request) => Promise<Response>>;
+  pluginHttpHandlers: PluginHttpHandlers;
   pluginContractRegistry: Map<string, unknown>;
   getPluginTitle?: (pluginId: string) => string | undefined;
+  /** The metadata a loaded plugin registered under, as the host amended it. */
+  getPluginMetadata?: (pluginId: string) => PluginMetadata | undefined;
   /**
    * Registers the access rules a freshly registered contract uses (the
    * plugin-owned ones), so `rpc.registerRouter` is the only call a plugin makes
@@ -372,22 +376,14 @@ export function registerCoreServices({
           },
         }),
 
+      // A failed lookup THROWS. This answer authorizes calls (the type-scoped
+      // gate, the command palette, who may acknowledge a page), so "the auth
+      // service did not answer" must never read as "a grant exists". The one
+      // caller that only refines an empty list into a 403 catches the error
+      // itself (`isCategoricallyDenied` in backend-api's rpc.ts).
       hasAnyTypeGrant: async (params) => {
-        try {
-          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
-          const authClient = rpcClient.forPlugin(AuthApi);
-          return await authClient.hasAnyTypeGrant(params);
-        } catch (error) {
-          // Fail OPEN here: this gates an ADDITIONAL 403 on already-filtered
-          // (empty) results. A transient auth failure should degrade to a
-          // 200-empty response, never escalate to a hard 403. Reporting
-          // hasGrant:true makes the caller look "scoped to empty", not
-          // "categorically unauthorized".
-          rootLogger.error(
-            `[auth] hasAnyTypeGrant: S2S call failed for type ${params.objectType}. Assuming a grant exists to avoid a spurious 403. Error: ${error}`,
-          );
-          return { hasGrant: true };
-        }
+        const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
+        return rpcClient.forPlugin(AuthApi).hasAnyTypeGrant(params);
       },
 
       hasCreateCapability: async (params) => {
@@ -613,6 +609,8 @@ export function registerCoreServices({
       }): void => {
         if (mount) {
           declareTopLevelMount({
+            owner: pluginId,
+            firstParty: getPluginMetadata?.(pluginId)?.firstParty !== false,
             segment: mount.segment,
             handler,
             secretPathSegments: mount.secretPathSegments ?? 0,
@@ -625,7 +623,7 @@ export function registerCoreServices({
         }
         const fullPath = `/api/${pluginId}${path === "/" ? "" : path}`;
         setHandlerBodyLimit({ handler, maxBodyBytes });
-        pluginHttpHandlers.set(fullPath, handler);
+        pluginHttpHandlers.add({ path: fullPath, handler, owner: pluginId });
         rootLogger.debug(
           `   -> Registered HTTP handler for '${pluginId}' at '${fullPath}'`,
         );
@@ -638,7 +636,7 @@ export function registerCoreServices({
         path: string;
       }): void => {
         const fullPath = wellKnownHandlerKey({ path });
-        pluginHttpHandlers.set(fullPath, handler);
+        pluginHttpHandlers.add({ path: fullPath, handler, owner: pluginId });
         rootLogger.debug(
           `   -> Registered well-known handler for '${pluginId}' at '${fullPath}'`,
         );
@@ -686,7 +684,9 @@ export function registerCoreServices({
   registry.registerFactory(coreServices.eventBus, async (metadata) =>
     createPluginEventBus({
       bus: await getHostEventBus(),
-      pluginId: metadata.pluginId,
+      // The metadata the host decided on; a consumer named by id alone is the
+      // platform acting for a plugin.
+      plugin: getPluginMetadata?.(metadata.pluginId) ?? metadata,
       track: (unsubscribe) =>
         trackHookSubscription?.({ pluginId: metadata.pluginId, unsubscribe }),
     }),

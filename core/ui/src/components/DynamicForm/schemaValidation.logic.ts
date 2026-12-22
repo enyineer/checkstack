@@ -22,6 +22,7 @@ export interface FieldProblem {
   kind: FieldProblemKind;
 }
 
+/** @perCopy a cache of compiled schemas. */
 const compiled = new WeakMap<object, ValidateFunction | null>();
 
 function compile(schema: JsonSchema): ValidateFunction | null {

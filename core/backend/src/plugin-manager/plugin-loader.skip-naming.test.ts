@@ -1,13 +1,10 @@
 import { testPluginMetadata } from "@checkstack/common";
-import type { CleanupHandler } from "@checkstack/backend-api";
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { createBackendPlugin } from "@checkstack/backend-api";
-import type { AccessRule, PluginMetadata } from "@checkstack/common";
 import { ServiceRegistry } from "../services/service-registry";
-import { createExtensionPointManager } from "./extension-points";
 import { registerPlugin, type PluginLoaderDeps } from "./plugin-loader";
+import { createTestHostState } from "./testing";
 import type { PendingInit } from "./types";
-import type { AnyContractRouter } from "@orpc/contract";
 import { rootLogger } from "../logger";
 
 /**
@@ -27,25 +24,7 @@ import { rootLogger } from "../logger";
  */
 
 function makeDeps(registry: ServiceRegistry): PluginLoaderDeps {
-  return {
-    registry,
-    pluginRpcRouters: new Map<string, unknown>(),
-    pluginHttpHandlers: new Map<string, (req: Request) => Promise<Response>>(),
-    extensionPointManager: createExtensionPointManager(),
-    registeredAccessRules: [] as (AccessRule & { pluginId: string })[],
-    getAllAccessRules: () => [],
-    registerContractAccessRules: () => {},
-    registerReadinessCheck: () => {},
-    registeredCapabilities: [],
-    shutdownHooks: new Map(),
-    getAllCapabilities: () => [],
-    getResourceKinds: () => [],
-    getAnonymousUsableAccessRuleIds: () => [],
-    db: {} as PluginLoaderDeps["db"],
-    pluginMetadataRegistry: new Map<string, PluginMetadata>(),
-    cleanupHandlers: new Map<string, CleanupHandler[]>(),
-    pluginContractRegistry: new Map<string, AnyContractRouter>(),
-  };
+  return createTestHostState({ registry });
 }
 
 // A module whose `default` export is missing models a package mis-typed as a
@@ -78,9 +57,12 @@ describe("registerPlugin skip diagnostic", () => {
     });
 
     expect(pendingInits).toHaveLength(0);
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    const message = String(warnSpy.mock.calls[0]?.[0]);
-    expect(message).toContain("@checkstack/signal-backend");
+    // Another file of the same process may still log: look at this package's line.
+    const messages = warnSpy.mock.calls
+      .map((call: unknown[]) => String(call[0]))
+      .filter((message: string) => message.includes("@checkstack/signal-backend"));
+    expect(messages).toHaveLength(1);
+    const [message] = messages;
     expect(message).not.toContain("unknown");
   });
 
@@ -95,9 +77,11 @@ describe("registerPlugin skip diagnostic", () => {
       deps: makeDeps(new ServiceRegistry()),
     });
 
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    const message = String(warnSpy.mock.calls[0]?.[0]);
-    expect(message).toContain("/workspace/core/mystery-backend");
+    const messages = warnSpy.mock.calls
+      .map((call: unknown[]) => String(call[0]))
+      .filter((message: string) => message.includes("/workspace/core/mystery-backend"));
+    expect(messages).toHaveLength(1);
+    const [message] = messages;
     expect(message).not.toContain("unknown");
   });
 

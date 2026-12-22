@@ -17,13 +17,19 @@
  *  - `admin`: signed in with the `*` wildcard.
  */
 
+import {
+  NO_TEAM_GRANTS,
+  teamGrantTypes,
+  type TeamGrantTypes,
+} from "../../core/common/src/index";
+
 export interface MatrixPrincipal {
   name: string;
   isAuthenticated: boolean;
   accessRules: readonly string[];
   isInAnyTeam: boolean;
   managesAnyTeam: boolean;
-  manageableTypes: ReadonlySet<string>;
+  teamGrants: TeamGrantTypes;
 }
 
 function principal({
@@ -32,14 +38,14 @@ function principal({
   accessRules = [],
   isInAnyTeam = false,
   managesAnyTeam = false,
-  manageableTypes = [],
+  teamGrants = NO_TEAM_GRANTS,
 }: {
   name: string;
   isAuthenticated: boolean;
   accessRules?: readonly string[];
   isInAnyTeam?: boolean;
   managesAnyTeam?: boolean;
-  manageableTypes?: readonly string[];
+  teamGrants?: TeamGrantTypes;
 }): MatrixPrincipal {
   return {
     name,
@@ -47,7 +53,7 @@ function principal({
     accessRules,
     isInAnyTeam,
     managesAnyTeam,
-    manageableTypes: new Set(manageableTypes),
+    teamGrants,
   };
 }
 
@@ -87,7 +93,7 @@ export function buildMatrixPrincipals({
         name: `team+${type}`,
         isAuthenticated: true,
         isInAnyTeam: true,
-        manageableTypes: [type],
+        teamGrants: teamGrantTypes({ manage: [type], create: [type] }),
       }),
     ),
     principal({ name: "admin", isAuthenticated: true, accessRules: ["*"] }),

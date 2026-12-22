@@ -1,5 +1,7 @@
 import { parseRetryAfter, type Logger } from "@checkstack/backend-api";
+import { failureOfStatus } from "./delivery-failure";
 import { describeDeliveryError } from "./egress";
+import type { NotificationFailureKind } from "./strategy";
 
 /**
  * Outcome of a [[postJson]] call. Discriminated on `ok`:
@@ -13,6 +15,8 @@ export type PostJsonResult =
   | {
       ok: false;
       error: string;
+      /** Whether another try can help; forward it as `NotificationDeliveryResult.failure`. */
+      failure: NotificationFailureKind;
       /**
        * Set on HTTP 429 only: how long to wait before retrying, read from the
        * vendor's hint (`Retry-After`, Discord `retry_after`, ...) with a 60s
@@ -99,6 +103,7 @@ export async function postJson(
       return {
         ok: false,
         error: `Failed to send ${serviceName} message: ${response.status}`,
+        failure: failureOfStatus({ status: response.status }),
         ...(response.status === 429
           ? {
               retryAfterMs: parseRetryAfter({
@@ -117,6 +122,7 @@ export async function postJson(
     logger.error(`${serviceName} request error`, { error: message });
     return {
       ok: false,
+      failure: "retryable",
       error: `Failed to send ${serviceName} notification: ${message}`,
     };
   }

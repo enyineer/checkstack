@@ -86,13 +86,14 @@ describe.skipIf(!isIntegrationEnabled())("a renamed plugin (Postgres)", () => {
     pool: Pool;
     installed?: ReadonlySet<string>;
   }): Promise<void> {
-    await adoptPreviousPluginData({ pool, metadata, installedPluginIds: installed, logger });
     const runtime = prepareRuntimeMigrationsFolder({ migrationsFolder: TIPS_MIGRATIONS });
     try {
       await runPluginMigrations({
         pool,
         migrationsFolder: runtime.folder,
         migrationsSchema: "plugin_tips",
+        settleOwnership: ({ client }) =>
+          adoptPreviousPluginData({ client, metadata, installedPluginIds: installed, logger }),
       });
     } finally {
       runtime.cleanup();
@@ -228,6 +229,29 @@ describe.skipIf(!isIntegrationEnabled())("a renamed plugin (Postgres)", () => {
       });
     });
   }
+
+  it("hides a conflict once another package was installed with the old id", async () => {
+    const pool = await database("v1.0.0-rc.18");
+    await pool.query(
+      "INSERT INTO plugin_tips.user_tip_dismissal (user_id, tip_id) VALUES ('user-1', 'new-tip')",
+    );
+    await start({ pool });
+    expect(await listPluginDataConflicts({ pool })).toHaveLength(1);
+    await pool.query(
+      "INSERT INTO plugins (name, path, type, metadata_plugin_id) VALUES ('@acme/x', '/x', 'backend', 'tips-old')",
+    );
+    expect(await listPluginDataConflicts({ pool })).toEqual([]);
+    const resolved = await resolvePluginDataConflict({
+      pool,
+      pluginId: "tips",
+      previousPluginId: "tips-old",
+      choice: "previous",
+      migrationsFolder: TIPS_MIGRATIONS,
+      logger,
+    });
+    expect(resolved).toBe(false);
+    expect(await tips(pool, "plugin_tips-old")).toEqual(["old-tip"]);
+  });
 
   it("is safe when several pods start at once", async () => {
     const pool = await database("v0.149.0");

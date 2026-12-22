@@ -83,17 +83,17 @@ The built-in `numeric_state` trigger fires off `healthcheck.check.completed` whe
 
 ```yaml
 triggers:
-  - event: automation.numeric_state
+  - event: healthcheck.numeric_state
     config:
-      field: p95LatencyMs      # or latencyMs, or collectors.<id>.<field>
+      field: latencyMs         # or collectors.<id>.<field>
       above: 500
     for: { minutes: 10 }
 actions:
   - action: notification.send
-    config: { title: "p95 latency high", body: "{{ trigger.payload.systemId }}" }
+    config: { title: "Latency high", body: "{{ trigger.payload.systemId }}" }
 ```
 
-- `field` supports `latencyMs` (top-level), `p95LatencyMs`, and dotted collector paths like `collectors.http.responseTimeMs` (resolved under `result.metadata`).
+- `field` is `latencyMs`, or a collector path such as `collectors.http.responseTimeMs` (the value is at `trigger.payload.result.<id>.<field>`). Any other name is refused when you save. For an average or percentile use a `numeric_state` condition, for example on `health.system.p95_latency_ms`.
 - `above` / `below` are strict bounds; at least one is required. With both, the value must fall in the open band between them.
 - The threshold is enforced per-automation by a structured config gate that runs before the operator's template `filter` - so the trigger only fires for automations whose `above` / `below` the completed check actually crossed.
 

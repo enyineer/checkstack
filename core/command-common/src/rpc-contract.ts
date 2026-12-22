@@ -33,17 +33,6 @@ export const SearchResultSchema = z.object({
   route: z.string().optional(),
   /** For commands: keyboard shortcuts */
   shortcuts: z.array(z.string()).optional(),
-  /** Access rule IDs required to see this result */
-  requiredAccessRules: z.array(z.string()).optional(),
-  /**
-   * Team-capability gate. When present, a caller who lacks the global
-   * `requiredAccessRules` is STILL shown this item if a team of theirs can
-   * create/manage `objectType` (or its `parentType`). Keeps team-scoped users
-   * from losing commands they are authorized to run - see `filterByAccessRules`.
-   */
-  manageCapability: z
-    .object({ objectType: z.string(), parentType: z.string().optional() })
-    .optional(),
 });
 
 export type SearchResult = z.infer<typeof SearchResultSchema>;
@@ -82,6 +71,18 @@ export type FoundSettingsPage = z.infer<typeof FoundSettingsPageSchema>;
 // =============================================================================
 
 /**
+ * A result as the v1 procedures declare it. The two extra fields are part of the
+ * frozen v1 output and are never filled: the server decides who sees a result
+ * and does not tell the client why. They go with the next contract version.
+ */
+const SearchResultWireSchema = SearchResultSchema.extend({
+  requiredAccessRules: z.array(z.string()).optional(),
+  manageCapability: z
+    .object({ objectType: z.string(), parentType: z.string().optional() })
+    .optional(),
+});
+
+/**
  * Command palette RPC contract.
  * Provides search functionality across all registered providers.
  */
@@ -111,7 +112,7 @@ export const commandContract = {
           .describe("Text typed into the command palette."),
       }),
     )
-    .output(z.array(SearchResultSchema)),
+    .output(z.array(SearchResultWireSchema)),
 
   /**
    * Get all registered commands (for browsing without a query).
@@ -129,7 +130,7 @@ export const commandContract = {
     operationType: "query",
     userType: "public",
     access: [],
-  }).output(z.array(SearchResultSchema)),
+  }).output(z.array(SearchResultWireSchema)),
 
   /**
    * Find where a setting lives. Lists the settings pages (and their sections)

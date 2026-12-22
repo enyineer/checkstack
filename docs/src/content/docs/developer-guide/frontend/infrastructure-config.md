@@ -39,7 +39,7 @@ A section body stacks a Runtime part on top (read-only live state, typically a p
 
 Both Queue and Cache expose a runtime endpoint:
 
-- **Queue** - `getStats` returns `{ pending, processing, completed, failed, scope }`.
+- **Queue** - `getStats` returns `{ pending, delayed, processing, completed, failed, scope }`.
   `listJobs({ state, offset, limit })` returns
   `{ items: JobSummary[], total, hasMore }` for the Active / Recent failed /
   Recent completed tables. Pagination is offset-based; `total` is `null`

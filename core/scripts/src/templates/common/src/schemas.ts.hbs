@@ -1,4 +1,4 @@
-import { defineForm, field } from "@checkstack/common";
+import { defineForm, field, partialUpdate } from "@checkstack/common";
 import { z } from "zod";
 
 // Example schema - customize for your domain
@@ -30,15 +30,16 @@ export type Create{{pluginNamePascal}}Item = z.infer<typeof Create{{pluginNamePa
 export const create{{pluginNamePascal}}ItemForm = defineForm(Create{{pluginNamePascal}}ItemSchema);
 
 // Input schema for updating items: a field that is left out keeps its value.
-// Written out instead of `Create...Schema.partial()`: `.partial()` keeps every
-// `.default()`, so an update that leaves such a field out would reset it.
-export const Update{{pluginNamePascal}}ItemSchema = z.object({
-  name: z.string().min(1).max(255).optional().describe("New display name."),
-  description: z
-    .string()
-    .max(2000)
-    .nullish()
-    .describe("New description; null removes it."),
-});
+// `partialUpdate`, not `.partial()`: that keeps every `.default()`, so an update
+// that leaves such a field out would reset it.
+export const Update{{pluginNamePascal}}ItemSchema = partialUpdate(
+  Create{{pluginNamePascal}}ItemSchema.extend({
+    description: z
+      .string()
+      .max(2000)
+      .nullable()
+      .describe("New description; null removes it."),
+  }),
+);
 
 export type Update{{pluginNamePascal}}Item = z.infer<typeof Update{{pluginNamePascal}}ItemSchema>;

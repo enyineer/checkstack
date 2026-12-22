@@ -89,7 +89,7 @@ const testContracts = {
           manage: { description: "Manage systems" },
         } }).rules.read,
     ],
-    instanceAccess: { by: "id", param: "systemId" },
+    instanceAccess: { by: "id", idParam: "systemId" },
   })
     .input(z.object({ systemId: z.string() }))
     .output(z.object({ system: z.object({ id: z.string() }).nullable() })),

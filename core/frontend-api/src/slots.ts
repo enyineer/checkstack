@@ -1,3 +1,4 @@
+import { assertDottedId } from "@checkstack/common";
 import type React from "react";
 import type { Signal } from "@checkstack/signal-common";
 import type {
@@ -90,6 +91,7 @@ export function createSlot<TContext, TMetadata>(
   id: string,
   options: CreateSlotOptions<TContext> = {},
 ): SlotDefinition<TContext, TMetadata> {
+  assertDottedId({ id, what: "createSlot" });
   return {
     id,
     ...(options.contextKey ? { contextKey: options.contextKey } : {}),
@@ -186,9 +188,10 @@ export interface CreateSlotOptions<TContext> {
 }
 
 /**
- * Core layout slots - no context required
+ * A section of the dashboards plugin's widget picker and the stacked fallback
+ * of Home. `title` and `description` in the metadata name it.
  *
- * `DashboardSlot` extensions declare an `order` in their metadata; the slot
+ * Extensions declare an `order` in their metadata; the slot
  * renders them sorted ascending (lower = first). Unspecified order
  * defaults to 0. This lets plugins position their dashboard contributions
  * relative to the platform-owned sections without a fixed slot per position.

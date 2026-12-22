@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { HealthResultMeta } from "@checkstack/common";
+import { sharedState, type HealthResultMeta } from "@checkstack/common";
 
 // ============================================================================
 // HEALTH RESULT REGISTRY - Typed metadata for chart annotations
@@ -9,7 +9,10 @@ import type { HealthResultMeta } from "@checkstack/common";
  * Registry for health result schema metadata.
  * Used by auto-chart components for visualization inference.
  */
-export const healthResultRegistry = z.registry<HealthResultMeta>();
+export const healthResultRegistry = sharedState({
+  key: "healthcheck-common.healthResultRegistry",
+  create: () => z.registry<HealthResultMeta>(),
+});
 
 // ============================================================================
 // BRANDED TYPES FOR COMPILE-TIME ENFORCEMENT

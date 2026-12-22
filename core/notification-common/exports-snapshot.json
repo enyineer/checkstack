@@ -60,6 +60,7 @@
       "IdentityCoverageSchema": "const",
       "IdentityDiscovery": "type",
       "IdentityDiscoverySchema": "const",
+      "IdentityDiscoveryUpdate": "type",
       "IdentityLoginStatusSchema": "const",
       "IdentitySource": "type",
       "IdentitySourceSchema": "const",

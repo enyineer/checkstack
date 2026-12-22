@@ -163,6 +163,7 @@ export function storedPathsNow({
     .filter((path): path is string => path !== undefined);
 }
 
+/** @perCopy remembers what it computed from the schema itself. */
 const relaxedSchemas = new WeakMap<object, Map<string, JsonSchema>>();
 
 /**

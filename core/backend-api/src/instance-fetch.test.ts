@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { withCorrelationId } from "./correlation-context";
 import { createInstanceFetch } from "./instance-fetch";
 import { createUserScopedRpcClient, createVersionedRpcClient } from "./user-rpc-client";
-import { createClientDefinition, definePluginMetadata, testPluginMetadata } from "@checkstack/common";
+import { CORRELATION_ID_HEADER, createClientDefinition, definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
@@ -40,6 +41,20 @@ describe("a fetch that carries a Checkstack credential", () => {
   afterAll(() => {
     void instance.stop(true);
     void foreign.stop(true);
+  });
+
+  it("carries the id of the request that caused it, and none outside a request", async () => {
+    const seen: Array<string | null> = [];
+    const fetchInstance = createInstanceFetch({
+      baseUrl,
+      send: async (request) => {
+        seen.push(request.headers.get(CORRELATION_ID_HEADER));
+        return new Response("{}");
+      },
+    });
+    await withCorrelationId({ correlationId: "req-1", run: () => fetchInstance("/here") });
+    await fetchInstance("/here");
+    expect(seen).toEqual(["req-1", null]);
   });
 
   const client = () =>

@@ -20,7 +20,7 @@ export class WebSocketRouteStoreImpl implements WebSocketRouteStore {
     handler: WebSocketRouteHandler;
   }>({
     name: "core.wsRoute",
-    idMode: "global",
+    idMode: "global", notNamespaced: "the id is a URL path, prefixed with the plugin id by the scoped registry",
     idOf: (entry) => entry.fullPath,
   });
 

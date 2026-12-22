@@ -23,6 +23,7 @@ import {
   buildVersionedApiPath,
   clientDefinitionVersion,
 } from "@checkstack/common";
+import { correlationHeaders } from "./correlation-context";
 import { createInstanceFetch } from "./instance-fetch";
 import type { RpcClient } from "./types";
 
@@ -56,6 +57,7 @@ export function createVersionedRpcClient({
         const link = new RPCLink({
           url: `${baseUrl}${buildVersionedApiPath({ prefix: "/api", pluginId: def.pluginId, version })}`,
           fetch: instanceFetch,
+          headers: () => correlationHeaders(),
         });
         cache.set(key, createORPCClient(link));
       }

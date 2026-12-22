@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { z } from "zod";
 
 interface JsonNode {
@@ -123,9 +124,7 @@ export function enforceConfigBounds({
   if (process.env.NODE_ENV === "production") return;
   const issues = auditConfigBounds({ schema });
   if (issues.length > 0) {
-    throw new Error(
-      `Config schema of ${label} breaks the 1.0 bounds contract:\n` +
-        issues.map((issue) => `  - ${issue}`).join("\n"),
-    );
+    throw pluginError({ code: "CSP307", message: `Config schema of ${label} breaks the 1.0 bounds contract:\n` +
+        issues.map((issue) => `  - ${issue}`).join("\n") });
   }
 }

@@ -440,7 +440,7 @@ describe("deriveTeamGate", () => {
 
   test("an idParam procedure is reachable by a team grant on its type", () => {
     expect(
-      deriveTeamGate({ procedure: make({ instanceAccess: { by: "id", param: "id" } }) }),
+      deriveTeamGate({ procedure: make({ instanceAccess: { by: "id", idParam: "id" } }) }),
     ).toEqual({
       ruleId: "healthcheck.healthcheck.manage",
       objectType: "healthcheck.healthcheck",
@@ -472,7 +472,7 @@ describe("deriveTeamGate", () => {
       docs: { summary: "Test procedure" },
       access: [incOperate],
       ai: exposure({ effect: "mutate" }),
-      instanceAccess: { by: "id", param: "id" },
+      instanceAccess: { by: "id", idParam: "id" },
     }).input(z.object({ id: z.string() })) as unknown as AnyContractProcedure;
     expect(deriveTeamGate({ procedure })).toEqual({
       ruleId: "incident.incident.operate",

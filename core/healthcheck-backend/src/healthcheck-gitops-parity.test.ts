@@ -187,7 +187,7 @@ function createWorld({
           link.systemId === props.systemId &&
           link.configurationId === props.configurationId,
       );
-      if (existing) existing.enabled = props.enabled ?? true;
+      if (existing) existing.enabled = props.enabled ?? existing.enabled;
       else
         links.push({
           systemId: props.systemId,
@@ -195,6 +195,7 @@ function createWorld({
           enabled: props.enabled ?? true,
         });
       await runHook(options, {});
+      return { enabled: props.enabled ?? existing?.enabled ?? true };
     },
     disassociateSystem: async (
       systemId: string,

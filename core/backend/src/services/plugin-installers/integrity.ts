@@ -88,7 +88,7 @@ export function parseSriSha512ToHex(sri: string): string | undefined {
     // silently comparing against a truncated value.
     if (buf.byteLength !== 64) {
       throw new PluginInstallError(
-        "VALIDATION_FAILED",
+        "INTEGRITY_FAILED",
         `Malformed sha512 SRI integrity value (decoded ${countLabel({ count: buf.byteLength, singular: "byte" })}, expected 64).`,
       );
     }
@@ -113,7 +113,7 @@ export function parseGithubSha256Digest(
   if (alg !== "sha256") return undefined;
   if (!/^[0-9a-f]{64}$/.test(hex)) {
     throw new PluginInstallError(
-      "VALIDATION_FAILED",
+      "INTEGRITY_FAILED",
       `Malformed GitHub asset sha256 digest '${digest}'.`,
     );
   }
@@ -148,7 +148,7 @@ export function verifyNpmTarballIntegrity({
       const actual = computeSha512Hex(tarball);
       if (actual !== expected) {
         throw new PluginInstallError(
-          "VALIDATION_FAILED",
+          "INTEGRITY_FAILED",
           `Integrity check FAILED for '${packageRef}': the downloaded tarball's ` +
             `SHA-512 does not match the registry's dist.integrity. The bytes may ` +
             `have been tampered with in transit or by a compromised mirror. Refusing to install.`,
@@ -163,14 +163,14 @@ export function verifyNpmTarballIntegrity({
   if (shasum) {
     if (!/^[0-9a-f]{40}$/i.test(shasum)) {
       throw new PluginInstallError(
-        "VALIDATION_FAILED",
+        "INTEGRITY_FAILED",
         `Malformed dist.shasum '${shasum}' for '${packageRef}'.`,
       );
     }
     const actual = computeSha1Hex(tarball);
     if (actual !== shasum.toLowerCase()) {
       throw new PluginInstallError(
-        "VALIDATION_FAILED",
+        "INTEGRITY_FAILED",
         `Integrity check FAILED for '${packageRef}': the downloaded tarball's ` +
           `SHA-1 does not match the registry's dist.shasum. Refusing to install.`,
       );
@@ -183,7 +183,7 @@ export function verifyNpmTarballIntegrity({
   }
 
   throw new PluginInstallError(
-    "VALIDATION_FAILED",
+    "INTEGRITY_FAILED",
     `Registry metadata for '${packageRef}' carries no integrity material ` +
       `(neither dist.integrity nor dist.shasum). Refusing to install unverifiable bytes.`,
   );
@@ -212,7 +212,7 @@ export function verifyGithubTarballIntegrity({
   }
   if (sha256 !== expected) {
     throw new PluginInstallError(
-      "VALIDATION_FAILED",
+      "INTEGRITY_FAILED",
       `Integrity check FAILED for release asset '${assetName}': the downloaded ` +
         `bytes' SHA-256 does not match the asset's published digest. Refusing to install.`,
     );
@@ -246,7 +246,7 @@ export function verifyRecordedDigest({
   }
   if (sha256 !== recorded.toLowerCase()) {
     throw new PluginInstallError(
-      "VALIDATION_FAILED",
+      "INTEGRITY_FAILED",
       `Tamper detected for plugin '${pluginRef}': the stored artifact's SHA-256 ` +
         `(${sha256}) does not match the digest pinned at install time (${recorded}). ` +
         `Refusing to load this plugin.`,

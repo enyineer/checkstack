@@ -1,4 +1,4 @@
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, pluginError } from "@checkstack/common";
 import parser from "cron-parser";
 import {
   resolveJobNames,
@@ -27,9 +27,8 @@ export interface JobClaims {
  * used once, a worker has a queue to itself, jobs that share a queue agree on
  * their retries and have schedules of their own, and a cron pattern parses.
  *
- * `createTestPlugin` uses it so a unit test fails where a real instance would
- * refuse to start (`core/backend/src/plugin-manager/job-claims-parity.test.ts`
- * holds the two together).
+ * The host and `createTestPlugin` both use it, so a unit test fails where a real
+ * instance refuses to start.
  */
 export function createJobClaims({ pluginId }: { pluginId: string }): JobClaims {
   const ids = new Set<string>();
@@ -37,12 +36,16 @@ export function createJobClaims({ pluginId }: { pluginId: string }): JobClaims {
 
   const claimId = ({ kind, id }: { kind: string; id: string }): void => {
     if (id.length === 0) {
-      throw new Error(`Plugin '${pluginId}': a ${kind} needs a non-empty id.`);
+      throw pluginError({
+        code: "CSP503",
+        message: `Plugin '${pluginId}': a ${kind} needs a non-empty id.`,
+      });
     }
     if (ids.has(id)) {
-      throw new Error(
-        `Plugin '${pluginId}' registered the job or worker id '${id}' twice.`,
-      );
+      throw pluginError({
+        code: "CSP503",
+        message: `Plugin '${pluginId}' registered the job or worker id '${id}' twice.`,
+      });
     }
     ids.add(id);
   };
@@ -55,10 +58,11 @@ export function createJobClaims({ pluginId }: { pluginId: string }): JobClaims {
         try {
           parser.parseExpression(definition.cron);
         } catch (error) {
-          throw new Error(
-            `Plugin '${pluginId}' job '${id}' has the invalid cron pattern "${definition.cron}": ${extractErrorMessage(error)}`,
-            { cause: error },
-          );
+          throw pluginError({
+            code: "CSP503",
+            message: `Plugin '${pluginId}' job '${id}' has the invalid cron pattern "${definition.cron}": ${extractErrorMessage(error)}`,
+            cause: error,
+          });
         }
       }
       const names = resolveJobNames({ pluginId, id, names: definition.names });
@@ -66,20 +70,23 @@ export function createJobClaims({ pluginId }: { pluginId: string }): JobClaims {
       const retries = definition.retries ?? 0;
       const queue: ClaimedQueue = queues.get(key) ?? { retries, jobs: new Map() };
       if (queue.worker !== undefined) {
-        throw new Error(
-          `Plugin '${pluginId}': queue '${names.queue}' already belongs to worker '${queue.worker}'; a job cannot share it.`,
-        );
+        throw pluginError({
+          code: "CSP504",
+          message: `Plugin '${pluginId}': queue '${names.queue}' already belongs to worker '${queue.worker}'; a job cannot share it.`,
+        });
       }
       if (queue.retries !== retries) {
-        throw new Error(
-          `Plugin '${pluginId}': jobs sharing queue '${names.queue}' and group '${names.group}' must declare the same retries (found ${queue.retries ?? "default"} and ${retries}).`,
-        );
+        throw pluginError({
+          code: "CSP504",
+          message: `Plugin '${pluginId}': jobs sharing queue '${names.queue}' and group '${names.group}' must declare the same retries (found ${queue.retries ?? "default"} and ${retries}).`,
+        });
       }
       const other = queue.jobs.get(names.jobId);
       if (other !== undefined) {
-        throw new Error(
-          `Plugin '${pluginId}': jobs '${other}' and '${id}' resolve to the same recurring-job key '${names.jobId}'.`,
-        );
+        throw pluginError({
+          code: "CSP504",
+          message: `Plugin '${pluginId}': jobs '${other}' and '${id}' resolve to the same recurring-job key '${names.jobId}'.`,
+        });
       }
       queue.jobs.set(names.jobId, id);
       queues.set(key, queue);
@@ -91,9 +98,10 @@ export function createJobClaims({ pluginId }: { pluginId: string }): JobClaims {
       const names = resolveJobNames({ pluginId, id, names: definition.names });
       const key = `${names.queue}\u0000${names.group}`;
       if (queues.has(key)) {
-        throw new Error(
-          `Plugin '${pluginId}': queue '${names.queue}' (group '${names.group}') is already in use; a worker needs its own queue.`,
-        );
+        throw pluginError({
+          code: "CSP504",
+          message: `Plugin '${pluginId}': queue '${names.queue}' (group '${names.group}') is already in use; a worker needs its own queue.`,
+        });
       }
       queues.set(key, { retries: definition.retries, jobs: new Map(), worker: id });
       return names;

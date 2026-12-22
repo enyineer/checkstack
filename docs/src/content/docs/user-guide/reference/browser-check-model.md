@@ -222,4 +222,4 @@ This is the stored shape (what GitOps and the API use). Locators, fallbacks and 
 }
 ```
 
-The steps field carries the schema hint `x-field-kind: "browserSteps"`, which tells the UI to show the step editor instead of a generic form. The JSON Schema for the model is non-recursive and is published through the API for GitOps validation and the AI tools.
+The steps field carries the schema hint `x-field-kind: "healthcheck-browser.steps"`, which tells the UI to show the step editor instead of a generic form. The JSON Schema for the model is non-recursive and is published through the API for GitOps validation and the AI tools.

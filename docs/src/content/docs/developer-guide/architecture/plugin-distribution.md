@@ -107,7 +107,7 @@ widget/
   "files": ["src", "dist", "drizzle", "!src/**/*.test.ts", "!src/**/*.test.tsx"],
   "checkstack": { "type": "plugin", "engines": "^1.0.0", "apiVersion": 1 },
   "scripts": {
-    "build": "vite build --configLoader runner",
+    "build": "checkstack-scripts plugin-build",
     "pack": "checkstack-scripts plugin-pack"
   }
 }
@@ -382,10 +382,15 @@ therefore runs first:
   bundle are skipped together.
 
 At boot an incompatible plugin never crashes the host. It is logged as an error
-and recorded as a failed `in-process-load` event on the plugin manager's Events
-page, and its frontend remote is left out of the plugins the browser loads. A
+and recorded as a failed `in-process-load` event, the Plugins page shows the
+reason, and its frontend remote is left out of the plugins the browser loads. A
 plugin installed before `engines` existed and still without it keeps loading;
 only a declared range that excludes the host stops one.
+
+The same holds for every other failure. An installed plugin that cannot be
+restored, imported, registered, migrated or initialized is left out together
+with the plugins that need it, and everything else runs. Every reason has a code
+that the [boot rules page](/checkstack/developer-guide/reference/boot-rules/) explains.
 
 ### Dependency ranges
 
@@ -402,6 +407,14 @@ loaded core packages.
   }
 }
 ```
+
+An installed plugin never runs on its own copy of these packages. The platform
+links `@checkstack/*`, `zod`, `drizzle-orm`, `@orpc/contract` and `@orpc/server`
+in the plugin's `node_modules` to the copies it runs on itself. That is what
+makes a `secret()` field, a resource or an extension point defined by your plugin
+visible to the platform. A package that would load another copy is refused
+([CSP104](/checkstack/developer-guide/reference/boot-rules/#csp104)), so never
+pack a `node_modules` folder.
 
 If the platform has `@checkstack/backend-api@2.0.0` loaded but your plugin
 declared `^1.0.0`, install fails with a `BAD_REQUEST` and the message
@@ -538,15 +551,75 @@ stops it before the next:
    the platform release, and the `@checkstack/*` dependency ranges against the
    loaded packages. The operator sees the result, plus source, author and
    license, in the confirmation modal and types the plugin name to confirm.
-3. **Store.** The tarball goes to the artifact store and the `plugins` row is
+3. **Load here.** The instance that handles the request puts the package on its
+   disk, runs the plugin's migrations and starts it. If that fails, the install
+   fails with the reason and nothing is recorded.
+4. **Record.** The tarball goes to the artifact store and the `plugins` row is
    written, with the digest pinned.
-4. **Broadcast and load.** Every instance installs the artifact, loads the
-   plugin and runs its migrations. This is the first point where the database
-   changes, which is why the compatibility checks above come first.
+5. **Load everywhere.** Every other instance notices the change, does the same and
+   reports how it went. The response, the notification in the UI and the Plugins
+   page say how many instances run the plugin and why any does not.
+
+One install, upgrade or uninstall runs at a time across all instances. An instance
+that was down catches up when it is back: each one compares what it runs with the
+`plugins` table every 30 seconds.
 
 Every instance repeats the host-range check when it boots. See
 [Ordering: the check runs before any migration](#ordering-the-check-runs-before-any-migration)
 and the [Security model](#security-model).
+
+## Upgrading and downgrading
+
+Installing a version of a package that is installed already upgrades it (or
+downgrades it) in place. The preview says so: "Upgrade @my-org/widget from 1.0.0
+to 1.1.0". There is no separate command.
+
+1. The instance that handles the request loads the new version's files next to the
+   old ones, stops the old version (`registerCleanup` runs with
+   `reason: "upgrade"`) and starts the new one, with its migrations. Plugins that
+   need it are restarted too.
+2. If the new version does not start, the old version is started again, the
+   request fails with the reason
+   ([CSP714](/checkstack/developer-guide/reference/boot-rules/#csp714)) and no other
+   instance is touched.
+3. If it starts, the new version is recorded and every other instance follows.
+
+An upgrade never deletes data. What it needs from you as the author:
+
+- **Migrations are append-only, and each version's schema works with the version
+  before it.** During an upgrade, instances on the old and the new version share
+  the database, and after a failed one the old version runs on the migrated
+  schema. Add a column in one version and drop the old one in a later version.
+- **Keep the plugin id.** It names the database schema and the settings. A new
+  version under another id is refused unless it lists the old id in
+  `previousPluginIds`; the platform then renames the schema.
+- **Clean up on `"upgrade"` as on `"uninstall"`** what lives in this process
+  (timers, listeners, connections), but keep shared data and queues.
+
+```ts
+env.registerCleanup({
+  name: "stop-listener",
+  run: async ({ reason }) => {
+    await listener.stop();
+    if (reason === "uninstall") await removeExternalWebhooks();
+  },
+});
+```
+
+A downgrade works the same way. Migrations are never undone, so the older version
+must tolerate the newer schema. The UI warns about this.
+
+## Plugin ids belong to one package
+
+A plugin id is the API path, the prefix of every id the plugin contributes and the
+name of its database schema. An install is refused
+([CSP106](/checkstack/developer-guide/reference/boot-rules/#csp106)) when a built-in
+plugin or another installed package has the id. `create-checkstack-plugin` and
+`doctor` check it against the built-in ids too. Prefix yours with your
+organization (`acme-weather`): a later platform release may bring a built-in
+plugin called `weather`. If that happens, the built-in plugin runs, the data of
+yours is moved to a schema of its own, and the Plugins page says what to do
+([CSP718](/checkstack/developer-guide/reference/boot-rules/#csp718)).
 
 ## Install sources
 

@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import type { PluginMetadata } from "./plugin-metadata";
 
 /**
@@ -50,9 +51,7 @@ export function defineMessages<const T extends Record<string, string>>(
   const out: Record<string, MessageRef> = {};
   for (const [key, text] of Object.entries(messages)) {
     if (key.includes(".")) {
-      throw new Error(
-        `defineMessages(${metadata.pluginId}): message key "${key}" must not contain a dot`,
-      );
+      throw pluginError({ code: "CSP310", message: `defineMessages(${metadata.pluginId}): message key "${key}" must not contain a dot` });
     }
     const ref = { key: `${metadata.pluginId}.${key}`, default: text };
     // Safety net: a ref interpolated into a template string or concatenated

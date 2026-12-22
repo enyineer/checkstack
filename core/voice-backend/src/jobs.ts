@@ -9,8 +9,13 @@ import type { WorkerSpec } from "@checkstack/backend-api";
  */
 export const placeCallWorker = {
   id: "place-call",
+  // A late call is recorded as not placed, see `CALL_STALE_AFTER_SECONDS`.
+  staleAfterSeconds: "never",
   retries: 0,
 } satisfies WorkerSpec;
+
+/** Nobody wants the phone call of a quarter of an hour ago. */
+export const CALL_STALE_AFTER_SECONDS = 15 * 60;
 
 export const PlaceCallPayloadSchema = z.object({
   callId: z.string().min(1).max(64),
@@ -25,6 +30,7 @@ export const PlaceCallPayloadSchema = z.object({
  */
 export const prerenderWorker = {
   id: "prerender-clips",
+  staleAfterSeconds: "never",
   retries: 5,
 } satisfies WorkerSpec;
 

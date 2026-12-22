@@ -26,7 +26,6 @@ import {
 } from "@checkstack/triage-backend-api";
 import {
   DASHBOARD_WALL_VIEW,
-  dashboardsAccess,
   dashboardsResource,
   dashboardsCapabilities,
   dashboardsContract,
@@ -294,7 +293,12 @@ dashboardRegistration.linksChanged();
               subtitle: "Browse system dashboards",
               iconName: "LayoutDashboard",
               route: resolveRoute(dashboardsRoutes.routes.list),
-              requiredAccessRules: [dashboardsAccess.dashboard.read],
+              gate: {
+                any: [
+                  { procedure: dashboardsContract.listDashboards },
+                  { procedure: dashboardsContract.createDashboard },
+                ],
+              },
             },
           ],
         });
@@ -337,6 +341,7 @@ dashboardRegistration.linksChanged();
           delivery: {
             mode: "work-queue",
             workerGroup: "dashboards-system-cleanup",
+            staleAfterSeconds: "never",
           },
         });
       },

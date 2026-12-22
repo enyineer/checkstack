@@ -1,6 +1,7 @@
 import { resolveText } from "@checkstack/common";
 import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { extractErrorMessage } from "@checkstack/common";
+import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
 import {
   gateRules,
   problemTriggerEventOf,
@@ -24,6 +25,46 @@ export interface ClaimedOutboxRow {
   eventType: ProblemEventType;
   message: ProblemMessage | null;
   attempts: number;
+  /** When the event happened. */
+  createdAt: Date;
+}
+
+/** How long "it is over" is still worth saying: people were told it was not. */
+const RECOVERED_STALE_AFTER_SECONDS = 24 * 60 * 60;
+/** How often an old row of an open problem waits for fresh evidence. */
+const MAX_DEFERRALS = 6;
+const DEFER_MS = 5 * 60_000;
+
+/**
+ * What to do with a row that waited (no instance ran, or an old release left it
+ * behind). Nobody is told about something that is long over. But a problem that
+ * is STILL there is current news, however old its row: it is sent as soon as its
+ * source reported it again, which proves it is.
+ */
+export function fateOfRow({
+  row,
+  problem,
+  now,
+}: {
+  row: Pick<ClaimedOutboxRow, "message" | "createdAt" | "attempts">;
+  problem: { state: string; lastBadAt: Date };
+  now: Date;
+}): "send" | "defer" | "drop" {
+  const fresh = (since: Date, staleAfterSeconds: number) =>
+    !isStale({ since, staleAfterSeconds, now });
+  if (
+    fresh(
+      row.createdAt,
+      row.message === "recovered"
+        ? RECOVERED_STALE_AFTER_SECONDS
+        : OUTWARD_STALE_AFTER_SECONDS,
+    )
+  ) {
+    return "send";
+  }
+  if (problem.state === "closed" || row.message === "recovered") return "drop";
+  if (fresh(problem.lastBadAt, OUTWARD_STALE_AFTER_SECONDS)) return "send";
+  return row.attempts <= MAX_DEFERRALS ? "defer" : "drop";
 }
 
 /** After this many failed attempts a row is given up (stamped with its error). */
@@ -90,6 +131,7 @@ export function createOutboxStore({ db }: { db: ProblemsDb }) {
           eventType: row.eventType,
           message: row.message,
           attempts: row.attempts,
+          createdAt: row.createdAt,
         }))
         .toSorted((a, b) => a.id - b.id);
     },
@@ -99,6 +141,11 @@ export function createOutboxStore({ db }: { db: ProblemsDb }) {
         .update(o)
         .set({ dispatchedAt: now, claimedUntil: null, lastError: null })
         .where(eq(o.id, id));
+    },
+
+    /** Look at a row again later. */
+    async defer({ id, until }: { id: number; until: Date }): Promise<void> {
+      await db.update(o).set({ claimedUntil: until }).where(eq(o.id, id));
     },
 
     /** Release a failed row for a later retry (or give it up after too many attempts). */
@@ -141,6 +188,8 @@ export type DefaultFollowerResolver = (args: { ruleIds: string[] }) => Promise<s
 export type ProblemTriggerEmitter = (args: {
   event: ProblemTriggerEvent;
   payload: ProblemTriggerPayload;
+  /** Set when it is old: automations and paging ignore it then. */
+  occurredAt?: Date;
 }) => Promise<void>;
 
 /** The `trigger.payload` an automation sees for one outbox row. */
@@ -215,7 +264,23 @@ export async function dispatchOutbox({
     if (claimed.length === 0) break;
     for (const row of claimed) {
       try {
-        await deliverRow({ db, row, registry, defaultFollowers, emitTrigger });
+        const outcome = await deliverRow({
+          db,
+          row,
+          registry,
+          defaultFollowers,
+          emitTrigger,
+          now: now(),
+        });
+        if (outcome === "defer") {
+          await outbox.defer({ id: row.id, until: new Date(now().getTime() + DEFER_MS) });
+          continue;
+        }
+        if (outcome === "dropped") {
+          logger.warn(
+            `[problems] did not send the "${row.message}" message of problem ${row.problemId}: it is from ${row.createdAt.toISOString()}`,
+          );
+        }
         await outbox.markDispatched({ id: row.id, now: now() });
         dispatched++;
       } catch (error) {
@@ -237,23 +302,27 @@ async function deliverRow({
   registry,
   defaultFollowers,
   emitTrigger,
+  now,
 }: {
   db: ProblemsDb;
   row: ClaimedOutboxRow;
   registry: ProblemsRegistry;
   defaultFollowers: DefaultFollowerResolver;
   emitTrigger?: ProblemTriggerEmitter;
-}): Promise<void> {
+  now: Date;
+}): Promise<"done" | "dropped" | "defer"> {
   const [problem] = await db
     .select()
     .from(schema.problems)
     .where(eq(schema.problems.id, row.problemId));
-  if (!problem) return; // deleted meanwhile: nothing to send
+  if (!problem) return "done"; // deleted meanwhile: nothing to send
+  const fate = fateOfRow({ row, problem, now });
+  if (fate === "defer") return "defer";
   const snapshot = rowToSnapshot(problem);
   const idempotencyKey = outboxIdempotencyKey({ problemId: row.problemId, seq: row.seq });
 
   const registered = registry.kind(problem.kindId);
-  if (row.message !== null && registered?.notify) {
+  if (fate === "send" && row.message !== null && registered?.notify) {
     const ruleIds =
       registered.kind.defaultFollowers === "gate-rule-holders"
         ? gateRules({ gate: registered.kind.gate }).map((rule) => rule.qualifiedId)
@@ -312,6 +381,9 @@ async function deliverRow({
         kindLabel: registered ? resolveText(registered.kind.label) : problem.kindId,
         note: event?.note ?? null,
       }),
+      // Paging still ends the pages of a problem that closed long ago.
+      ...(fate === "drop" ? { occurredAt: row.createdAt } : {}),
     });
   }
+  return fate === "drop" && row.message !== null ? "dropped" : "done";
 }

@@ -169,7 +169,7 @@ export function createTriageRegistry(): TriageRegistry {
   const directories = createOwnedRegistry<{
     id: string;
     directory: TriageSystemDirectory;
-  }>({ name: "triage.directory", idMode: "global" });
+  }>({ name: "triage.directory", idMode: "global", notNamespaced: "one slot" });
   // Responder providers have no id of their own.
   const responders = createOwnedList<TriageResponderProvider>({
     name: "triage.responder",

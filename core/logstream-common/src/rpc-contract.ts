@@ -110,7 +110,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(z.object({ id: LogStreamIdSchema, body: UpdateLogStreamSchema }))
@@ -125,7 +125,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: logstreamResourceTypes.stream, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -177,7 +177,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: LogStreamIdSchema }))
     .output(LogStreamSchema),
@@ -223,7 +223,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(ListSystemLinksSchema)
     .output(ListSystemLinksResultSchema),
@@ -245,7 +245,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.manage],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
     accessNote: {
       summary:
         "beyond MANAGE on the stream, every system you ADD to the links must be " +
@@ -311,7 +311,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(ListServiceNamesSchema)
     .output(ListServiceNamesResultSchema),
@@ -332,7 +332,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(SearchEventsSchema)
     .output(SearchEventsResultSchema),
@@ -370,7 +370,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(GetBucketsSchema)
     .output(SeverityBucketsResultSchema),
@@ -385,7 +385,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(GetBucketsSchema)
     .output(PatternBucketsResultSchema),
@@ -401,7 +401,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(ListPatternsSchema)
     .output(z.array(LogPatternSchema)),
@@ -421,7 +421,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
     accessNote: {
       summary:
         "only health checks the caller may read are listed: the lookup runs as the caller against health-check read access.",
@@ -526,7 +526,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.manage],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(CreatePatternSchema)
     .output(LogPatternSchema),
@@ -545,7 +545,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.manage],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .route({ method: "DELETE" })
     .input(DeletePatternSchema)
@@ -566,7 +566,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.manage],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(SetPatternHiddenSchema)
     .output(LogPatternSchema),
@@ -598,7 +598,7 @@ export const logstreamContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [logstreamAccess.operate],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(SetPatternMutedSchema)
     .output(SetPatternMutedResultSchema),
@@ -617,7 +617,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(TestPatternSchema)
     .output(TestPatternResultSchema),
@@ -638,7 +638,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(MaskLineSchema)
     .output(MaskLineResultSchema),
@@ -659,7 +659,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(ListPatternVariablesSchema)
     .output(ListPatternVariablesResultSchema),
@@ -674,7 +674,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(ListImportantEventsSchema)
     .output(ListImportantEventsResultSchema),
@@ -689,7 +689,7 @@ export const logstreamContract = {
     },
     userType: "authenticated",
     access: [logstreamAccess.read],
-    instanceAccess: { by: "id", param: "streamId" },
+    instanceAccess: { by: "id", idParam: "streamId" },
   })
     .input(z.object({ streamId: LogStreamIdSchema }))
     .output(StreamOverviewSchema),

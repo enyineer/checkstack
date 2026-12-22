@@ -278,7 +278,7 @@ export interface SpeechLibraryExtensionPoint {
 export const speechLibraryExtensionPoint =
   createExtensionPoint<SpeechLibraryExtensionPoint>({
     id: "voice.speechLibrary",
-    contributions: { register: { ids: "given", idAt: "entry.meta.id" } },
+    contributions: { register: { ids: "legacy", idAt: "entry.meta.id" } },
     description:
       "Contribute a text-to-speech or speech-to-text engine to the speech library.",
     since: "1.0.0",

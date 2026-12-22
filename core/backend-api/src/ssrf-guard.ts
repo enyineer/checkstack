@@ -28,6 +28,7 @@
  * @module
  */
 
+import { isBrandedInstance } from "@checkstack/common";
 import { isIP } from "node:net";
 import { lookup } from "node:dns/promises";
 import { ALWAYS_BLOCKED_CIDRS } from "./script-sandbox/network";
@@ -39,8 +40,22 @@ import { ALWAYS_BLOCKED_CIDRS } from "./script-sandbox/network";
  */
 export const DEFAULT_EGRESS_DENY_CIDRS: readonly string[] = ALWAYS_BLOCKED_CIDRS;
 
+const SSRF_BLOCKED_ERROR_BRAND = Symbol.for("checkstack.backend-api.SsrfBlockedError");
+
 /** Error thrown when a target resolves to a denied egress destination. */
 export class SsrfBlockedError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [SSRF_BLOCKED_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: SsrfBlockedError,
+      brand: SSRF_BLOCKED_ERROR_BRAND,
+      value,
+    });
+  }
+
   readonly host: string;
   readonly blockedIp: string;
   readonly cidr: string;

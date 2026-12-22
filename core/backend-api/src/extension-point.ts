@@ -1,3 +1,4 @@
+import { assertDottedId } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import type { ContributionRule, ContributionRules } from "./contribution";
 import type { ServiceRef } from "./service-ref";
@@ -65,6 +66,7 @@ export interface ExtensionPointOptions<T = unknown> {
 export function createExtensionPoint<T>(
   options: ExtensionPointOptions<T>,
 ): ExtensionPoint<T> {
+  assertDottedId({ id: options.id, what: "createExtensionPoint" });
   return { ...options } as ExtensionPoint<T>;
 }
 
@@ -78,6 +80,7 @@ export function createExtensionPoint<T>(
 export function createSingleOwnerExtensionPoint<T>(
   options: Omit<ExtensionPointOptions<T>, "initBeforeConsumersOf">,
 ): ExtensionPoint<T> {
+  assertDottedId({ id: options.id, what: "createSingleOwnerExtensionPoint" });
   return { ...options, singleContributor: true } as ExtensionPoint<T>;
 }
 

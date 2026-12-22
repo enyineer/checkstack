@@ -25,7 +25,7 @@ export function testRuleIds({
     if (typeof rule !== "string") return rule.qualifiedId;
     if (rule === "*" || QUALIFIED.test(rule)) return rule;
     throw new Error(
-      `"${rule}" is not a qualified access rule id (<pluginId>.<resource>.<level>), so it grants nothing. Pass the rule itself, for example rules: [widgetAccess.read].`,
+      `"${rule}" is not a qualified access rule id such as "acme.item.read", so it grants nothing. Pass the rule itself, for example rules: [widgetAccess.read].`,
     );
   });
 }

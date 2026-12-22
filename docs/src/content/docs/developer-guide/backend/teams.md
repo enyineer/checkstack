@@ -136,7 +136,7 @@ child with linked systems:
 
 Everything is computed on read, from the shared database: `auth.check`,
 `listAccessibleObjectIds` (the list post-filters), `hasAnyTypeGrant`,
-`myAccessibleTypes`, `myManageableTypes` and `listMyAccessibleResources` all
+`myTeamGrantTypes`, `myAccessibleTypes`, `myManageableTypes` and `listMyAccessibleResources` all
 honor edges, so no plugin repeats the logic. There is deliberately **no
 pod-local cache** of any decision. The one cached derivative is the anonymous
 privacy filter's per-type private-id set (shared cache, key per type); it
@@ -639,7 +639,7 @@ for every caller (users, applications and other plugins) and for bulk deletes:
 deleteIncident: proc({
   userType: "user",
   access: [incidentAccess.incident.manage],
-  instanceAccess: { by: "id", param: "id" },
+  instanceAccess: { by: "id", idParam: "id" },
   deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
 });
 
@@ -674,27 +674,29 @@ The RLAC system uses metadata on RPC procedures to declare how each one is scope
 
 ```typescript
 // In contract definition (e.g., catalog-common/src/rpc-contract.ts)
+import { proc, ResourceIdSchema } from "@checkstack/common";
 import { catalogAccess } from "./access";
 
 export const catalogContract = {
   // Single resource: the caller needs a grant on THIS system id
-  getSystem: _base
-    .meta({
-      userType: "public",
-      access: [catalogAccess.system.read],
-      instanceAccess: { by: "id", param: "systemId" },
-    })
-    .input(z.object({ systemId: z.string() }))
+  getSystem: proc({
+    userType: "public",
+    access: [catalogAccess.system.read],
+    instanceAccess: { by: "id", idParam: "systemId" },
+    docs: { summary: "Get one system." },
+    ai: { title: "Get system", effect: "read", description: "Get one system." },
+  })
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(SystemSchema.nullable()),
 
-  // List with automatic filtering: the response is { systems: [...] },
-  // each item has an `id`
-  listSystems: _base
-    .meta({
-      userType: "public",
-      access: [catalogAccess.system.read],
-      instanceAccess: { by: "listFilter" },
-    })
+  // List: the handler filters in SQL with the caller's read scope
+  listSystems: proc({
+    userType: "public",
+    access: [catalogAccess.system.read],
+    instanceAccess: { by: "listFilter" },
+    docs: { summary: "List systems." },
+    ai: { title: "List systems", effect: "read", description: "List systems." },
+  })
     .output(z.object({ systems: z.array(SystemSchema) })),
 };
 ```
@@ -711,7 +713,7 @@ a platform package that cannot import the owning `*-common` uses
 
 | `by` | Fields | Description | Implementation |
 |------|--------|-------------|----------------|
-| `id` | `param` | Pre-handler check for one resource | Validates the caller's grant on `input[param]` before the handler runs, 403 if denied |
+| `id` | `idParam` | Pre-handler check for one resource | Validates the caller's grant on `input[idParam]` before the handler runs, 403 if denied |
 | `listFilter` | none | The owner turns the caller's grants into a DB filter | The middleware resolves a `ReadScope`; the handler applies it in SQL (`readScopeOf` + `readScopeSql`), so filtering happens BEFORE limit/offset and totals are exact |
 | `record` | `key` | Post-handler filter for a record keyed by the rule's OWN resource ids | Filters `Record<resourceId, data>` to the keys the caller may read |
 | `create` | `teamIdParam?`, `idField?`, `parent?`, `alsoAcceptCreatorOf?` | Pre-handler authorize + post-handler ownership write | Lets a team member with a create-capability grant create a resource owned by their team; writes the owning-team grant for the created id |
@@ -897,10 +899,10 @@ consistent. Return a per-id result so the frontend can report partial success
 
 A grant row is `(resourceType, resourceId, teamId, ...)` where `resourceType` is the qualified
 `{pluginId}.{resource}` and `resourceId` is the value the frontend `TeamAccessEditor` writes (the
-resource's own id). Your `param` (`id`), each scoped row's id (`listFilter`), and each record key
+resource's own id). Your `idParam` (`id`), each scoped row's id (`listFilter`), and each record key
 (`record`) MUST resolve to that same id, or scoping silently never matches. A common mistake (fixed
 across the core plugins) is keying a mutation on `systemId` when grants are stored per-object-id:
-give such mutations `instanceAccess: { by: "id", param: "id" }`.
+give such mutations `instanceAccess: { by: "id", idParam: "id" }`.
 
 #### Bulk record endpoints (`record`, `parentRecord`)
 
@@ -1039,7 +1041,7 @@ Each rule carries an `accessNote` on its procedure and is pinned by behavioral t
 
 ### Meaningful authorization errors (not silent empties)
 
-List and record endpoints post-filter their output. The middleware distinguishes a caller who is
+Record endpoints post-filter their output; list endpoints filter in the query. The middleware distinguishes a caller who is
 **categorically unauthorized** (no global access rule AND no team grant of the required level for the
 resource type) from one who is **legitimately scoped to an empty set**:
 
@@ -1135,7 +1137,7 @@ function check(userTeamIds, tuples, action, hasGlobalAccess) {
 > *different* parent type.
 >
 > Concretely: a system's sub-resources (health-check history, contacts, links)
-> are read-gated on `catalog.system` (`by: "id"`, `param: "systemId"`), so they inherit
+> are read-gated on `catalog.system` (`by: "id"`, `idParam: "systemId"`), so they inherit
 > the *system's* `teamOnly`, not their own. Marking the sub-resource's own type
 > `teamOnly` has no effect on those parent-scoped reads. To make a sub-resource
 > private, either (a) mark its **parent system** `teamOnly` (the parent-scoped
@@ -1166,38 +1168,38 @@ export const myPluginResourceTypes = { item: itemResource.type };
 
 // plugins/myplugin-common/src/rpc-contract.ts
 export const myPluginContract = {
-  getItem: _base
-    .meta({
-      userType: "user",
-      access: [myPluginAccess.item.read],
-      instanceAccess: { by: "id", param: "id" },
-    })
-    .input(z.object({ id: z.string() }))
+  getItem: proc({
+    userType: "user",
+    access: [myPluginAccess.item.read],
+    instanceAccess: { by: "id", idParam: "id" },
+    docs: { summary: "Get one item." },
+    ai: { title: "Get item", effect: "read", description: "Get one item." },
+  })
+    .input(z.object({ id: ResourceIdSchema }))
     .output(ItemSchema),
 
-  listItems: _base
-    .meta({
-      userType: "user",
-      access: [myPluginAccess.item.read],
-      instanceAccess: { by: "listFilter" },
-    })
+  listItems: proc({
+    userType: "user",
+    access: [myPluginAccess.item.read],
+    instanceAccess: { by: "listFilter" },
+    docs: { summary: "List items." },
+    ai: { title: "List items", effect: "read", description: "List items." },
+  })
     .output(z.object({ items: z.array(ItemSchema) })),
 };
 ```
 
-#### Step 2: Update List Endpoint Response Format
+#### Step 2: Filter the list in SQL
 
-List endpoints must return an object with the array under a named key:
+`listFilter` does not filter your output. Read the scope and apply it before `LIMIT`; a handler that forgets gets a 500, never an unfiltered list:
 
-```typescript
-// ❌ Before (array directly)
-return items;
-
-// ✅ After (object with named key)
-return { items };
+```ts
+listItems: os.listItems.handler(async ({ input, context }) => {
+  const scope = readScopeOf({ context });
+  const where = readScopeSql({ scope, column: items.id });
+  // use `where` in BOTH the page query and the count
+}),
 ```
-
-This is required for the middleware to identify and filter the correct array.
 
 #### Step 3: Add TeamAccessEditor to Frontend
 
@@ -1373,9 +1375,8 @@ Check that:
 ### List endpoints not filtering
 
 Verify:
-1. Response format is `{ keyName: [...] }`, not an array directly
-2. `by: "listFilter"` on the procedure and the handler applies `readScopeOf({ context })` in its query
-3. Items in the array have an `id` field
+1. `by: "listFilter"` is on the procedure
+2. The handler applies `readScopeOf({ context })` in its page query and its count
 
 ### Team not appearing in grants
 

@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { resolveText, type StoredText, type Text } from "@checkstack/common";
 import type { PluginClientFactory } from "./orpc-query";
 
@@ -45,6 +46,29 @@ function registry(): Map<string, Entry> {
   return created;
 }
 
+/** Throw unless `pluginId` may own the namespace. */
+export function assertDisplayNameNamespaceFree({
+  namespace,
+  pluginId,
+}: {
+  namespace: string;
+  pluginId: string;
+}): void {
+  if (namespace.length === 0) {
+    throw pluginError({
+      code: "CSP608",
+      message: `Plugin "${pluginId}" declares a display-name namespace with an empty name.`,
+    });
+  }
+  const existing = registry().get(namespace);
+  if (existing && existing.pluginId !== pluginId) {
+    throw pluginError({
+      code: "CSP608",
+      message: `Display-name namespace "${namespace}" is declared by both plugin "${existing.pluginId}" and plugin "${pluginId}".`,
+    });
+  }
+}
+
 /** Installed by the plugin registry when a plugin that declares `displayNames` registers. */
 export function registerDisplayNameNamespace({
   def,
@@ -53,15 +77,7 @@ export function registerDisplayNameNamespace({
   def: DisplayNameNamespace;
   pluginId: string;
 }): void {
-  if (def.namespace.length === 0) {
-    throw new Error(`Plugin "${pluginId}" declares a display-name namespace with an empty name.`);
-  }
-  const existing = registry().get(def.namespace);
-  if (existing && existing.pluginId !== pluginId) {
-    throw new Error(
-      `Display-name namespace "${def.namespace}" is declared by both plugin "${existing.pluginId}" and plugin "${pluginId}".`,
-    );
-  }
+  assertDisplayNameNamespaceFree({ namespace: def.namespace, pluginId });
   registry().set(def.namespace, { def, pluginId });
 }
 

@@ -116,6 +116,10 @@ export const IdentityDiscoverySchema = z.object({
   vouch: z.boolean().default(false),
 });
 export type IdentityDiscovery = z.infer<typeof IdentityDiscoverySchema>;
+/** A discovery update: an omitted `vouch` is kept while the rule stays the same. */
+export type IdentityDiscoveryUpdate = Omit<IdentityDiscovery, "vouch"> & {
+  vouch?: boolean;
+};
 
 export const IdentityLoginStatusSchema = z.object({
   /**
@@ -332,7 +336,16 @@ export const identityProcedures = {
     .input(
       z.object({
         strategyId: StrategyIdInput,
-        discovery: IdentityDiscoverySchema,
+        // The matching rule is ONE choice, replaced as a whole. `vouch` waives
+        // the confirmation code, so it is only ever kept for the SAME rule.
+        discovery: IdentityDiscoverySchema.extend({
+          vouch: IdentityDiscoverySchema.shape.vouch
+            .unwrap()
+            .optional()
+            .describe(
+              "account mode only: people turn a suggestion on without a code. Omitted, it stays as it is while mode, providerId and directoryField stay the same, and is off for a changed rule.",
+            ),
+        }),
       }),
     )
     .output(z.void()),

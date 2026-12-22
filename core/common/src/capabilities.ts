@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import { type AccessRule } from "./access-utils";
 import { resolveText, type Text } from "./text";
 import type { PluginMetadata } from "./plugin-metadata";
@@ -148,9 +149,7 @@ export function defineCapabilities<LocalKey extends string>(
   const result = {} as Record<LocalKey, CapabilityDefinition>;
   for (const key of Object.keys(definitions) as LocalKey[]) {
     if (!CAPABILITY_KEY_PATTERN.test(key)) {
-      throw new Error(
-        `Invalid capability key "${key}" in plugin "${pluginId}": use letters, digits and hyphens, starting with a lowercase letter (no dots).`,
-      );
+      throw pluginError({ code: "CSP301", message: `Invalid capability key "${key}" in plugin "${pluginId}": use letters, digits and hyphens, starting with a lowercase letter (no dots).` });
     }
     const input = definitions[key];
     const id = `${pluginId}.${key}` as CapabilityId;

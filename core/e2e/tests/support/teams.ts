@@ -26,21 +26,32 @@ export async function createTeamAndOpen({
   // it proves the POST completed (a reload below must not cancel it).
   await expect(createDialog).toBeHidden({ timeout: NAV });
 
-  // The teams list can lag the create; reload if the row has not appeared
-  // rather than waiting on a refetch that may already have settled elsewhere.
-  await expect(async () => {
-    const row = page.getByRole("row", { name: new RegExp(teamName) });
-    if (!(await row.isVisible().catch(() => false))) {
-      await page.reload();
-    }
-    await row.getByRole("button", { name: teamName, exact: true }).click();
-    // SHORT: inside a `toPass` loop, so it must fail fast enough to retry.
-    await expect(
-      // The team opens inside the "Teams and access" page (its one h1), titled
-      // at level 2.
-      page.getByRole("heading", { name: teamName, level: 2 }),
-    ).toBeVisible({ timeout: 5000 });
-  }).toPass({ timeout: NAV });
+  // The create refreshes the list.
+  await openTeam({ page, teamName });
+}
+
+/**
+ * Open a team from the list on Settings > Teams.
+ *
+ * No reload and no second attempt: an open team replaces the list, so a retry
+ * would wait for a row that is gone.
+ */
+export async function openTeam({
+  page,
+  teamName,
+}: {
+  page: Page;
+  teamName: string;
+}): Promise<void> {
+  await page
+    .getByRole("row", { name: new RegExp(teamName) })
+    .getByRole("button", { name: teamName, exact: true })
+    .click({ timeout: NAV });
+  // The team opens inside the "Teams and access" page (its one h1), titled at
+  // level 2.
+  await expect(
+    page.getByRole("heading", { name: teamName, level: 2 }),
+  ).toBeVisible({ timeout: NAV });
 }
 
 /** Add a user to the open team page by email (combobox results are listbox options). */

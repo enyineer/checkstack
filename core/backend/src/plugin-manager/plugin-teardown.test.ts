@@ -3,35 +3,11 @@ import type { HookUnsubscribe } from "@checkstack/backend-api";
 import {
   isAccessRuleOwnedBy,
   metadataPluginIdsForPackages,
-  resolveMetadataPluginId,
   selectPluginAccessRules,
   teardownPluginInProcess,
   uninstallDataTargets,
   type PluginTeardownState,
 } from "./plugin-teardown";
-
-describe("resolveMetadataPluginId", () => {
-  it("prefers the id recorded on the shared plugins row", () => {
-    expect(
-      resolveMetadataPluginId({ recordedId: "widget", loadedId: "stale" }),
-    ).toBe("widget");
-  });
-
-  it("falls back to what this pod loaded", () => {
-    expect(
-      resolveMetadataPluginId({ recordedId: null, loadedId: "widget" }),
-    ).toBe("widget");
-  });
-
-  it("is undefined for a package that registered nothing", () => {
-    expect(
-      resolveMetadataPluginId({ recordedId: undefined, loadedId: undefined }),
-    ).toBeUndefined();
-    expect(
-      resolveMetadataPluginId({ recordedId: "", loadedId: undefined }),
-    ).toBeUndefined();
-  });
-});
 
 describe("metadataPluginIdsForPackages", () => {
   it("single-package plugin: one row, one id", () => {
@@ -117,24 +93,83 @@ describe("uninstallDataTargets", () => {
           { name: "@acme/widget-backend", type: "backend", metadataPluginId: "widget" },
           { name: "@acme/widget-frontend", type: "frontend", metadataPluginId: null },
         ],
+        remaining: [],
       }),
-    ).toEqual({ pluginIds: ["widget"], schemasToDrop: ["plugin_widget"] });
+    ).toEqual({
+      pluginIds: ["widget"],
+      schemasToDrop: ["plugin_widget"],
+      schemasKept: [],
+      unresolved: [],
+    });
   });
 
   it("names the schema of a single-package plugin", () => {
     expect(
       uninstallDataTargets({
         rows: [{ name: "@acme/widget", type: "plugin", metadataPluginId: "widget" }],
+        remaining: [],
       }),
-    ).toEqual({ pluginIds: ["widget"], schemasToDrop: ["plugin_widget"] });
+    ).toMatchObject({ pluginIds: ["widget"], schemasToDrop: ["plugin_widget"] });
   });
 
   it("names nothing for a package that never loaded", () => {
     expect(
       uninstallDataTargets({
         rows: [{ name: "@acme/widget", type: "plugin", metadataPluginId: null }],
+        remaining: [],
       }),
-    ).toEqual({ pluginIds: [], schemasToDrop: [] });
+    ).toEqual({
+      pluginIds: [],
+      schemasToDrop: [],
+      schemasKept: [],
+      unresolved: ["@acme/widget"],
+    });
+  });
+
+  it("never names the schema of a built-in plugin, whatever took its id", () => {
+    expect(
+      uninstallDataTargets({
+        rows: [
+          { name: "@acme/healthcheck", type: "plugin", metadataPluginId: "healthcheck" },
+        ],
+        remaining: [],
+      }),
+    ).toMatchObject({
+      pluginIds: [],
+      schemasToDrop: [],
+      schemasKept: [{ schema: "plugin_healthcheck", ownedBy: undefined }],
+    });
+  });
+
+  it("leaves a schema another installed package uses", () => {
+    expect(
+      uninstallDataTargets({
+        rows: [{ name: "@acme/widget", type: "plugin", metadataPluginId: "widget" }],
+        remaining: [
+          { name: "@other/widget", type: "plugin", metadataPluginId: "widget" },
+        ],
+      }),
+    ).toMatchObject({
+      pluginIds: [],
+      schemasToDrop: [],
+      schemasKept: [{ schema: "plugin_widget", ownedBy: "@other/widget" }],
+    });
+  });
+
+  it("drops the schema that was moved aside for a built-in plugin", () => {
+    expect(
+      uninstallDataTargets({
+        rows: [
+          {
+            name: "@acme/nats",
+            type: "plugin",
+            metadataPluginId: "healthcheck",
+            dataSchema: "plugin_healthcheck__acme_nats",
+          },
+        ],
+        remaining: [],
+      }).schemasToDrop,
+    ).toEqual(["plugin_healthcheck__acme_nats"]);
   });
 });
 
@@ -188,7 +223,6 @@ function createState({ calls }: { calls: string[] }): PluginTeardownState {
     ]),
     shutdownHooks: new Map([["widget", [{}]]]),
     hookSubscriptions: new Map([["widget", [unsubscribe]]]),
-    pluginHttpHandlers: new Map([["widget", {}]]),
     pluginMetadataRegistry: new Map<string, unknown>([
       ["widget", {}],
       ["catalog", {}],
@@ -207,6 +241,8 @@ function createState({ calls }: { calls: string[] }): PluginTeardownState {
     removeAccessRules: ({ pluginId }) => calls.push(`access:${pluginId}`),
     removeExtensionPoints: ({ pluginId }) =>
       calls.push(`extension-points:${pluginId}`),
+    removeHttpHandlers: ({ pluginId }) => calls.push(`http:${pluginId}`),
+    removeServices: ({ pluginId }) => calls.push(`services:${pluginId}`),
     logger: { error: () => {} },
   };
 }
@@ -216,7 +252,11 @@ describe("teardownPluginInProcess", () => {
     const calls: string[] = [];
     const state = createState({ calls });
 
-    await teardownPluginInProcess({ pluginId: "widget", state });
+    await teardownPluginInProcess({
+      pluginId: "widget",
+      reason: "uninstall",
+      state,
+    });
 
     expect(calls).toEqual([
       "cleanup-2",
@@ -224,16 +264,37 @@ describe("teardownPluginInProcess", () => {
       "unsubscribe",
       "jobs",
       "routers:widget",
+      "http:widget",
       "extension-points:widget",
+      "services:widget",
       "access:widget",
     ]);
     expect(state.cleanupHandlers.has("widget")).toBe(false);
     expect(state.shutdownHooks.has("widget")).toBe(false);
     expect(state.hookSubscriptions.has("widget")).toBe(false);
-    expect(state.pluginHttpHandlers.has("widget")).toBe(false);
     expect(state.pluginMetadataRegistry.has("widget")).toBe(false);
     expect(state.pluginMetadataRegistry.has("catalog")).toBe(true);
     expect(state.pluginJobs.has("widget")).toBe(false);
+  });
+
+  it("tells cleanups and jobs that another version takes over", async () => {
+    const reasons: unknown[] = [];
+    const state = createState({ calls: [] });
+    state.cleanupHandlers.set("widget", [
+      { name: "a", run: ({ reason }) => void reasons.push(reason) },
+    ]);
+    state.pluginJobs.set("widget", {
+      deactivate: async (args) => void reasons.push(args?.reason),
+    });
+    const given: unknown[] = [];
+    const unsubscribe: HookUnsubscribe = async (args) => void given.push(args);
+    for (const reason of ["upgrade", "uninstall"] as const) {
+      state.hookSubscriptions.set("widget", [unsubscribe]);
+      await teardownPluginInProcess({ pluginId: "widget", reason, state });
+    }
+    expect(reasons).toEqual(["upgrade", "upgrade"]);
+    // Only an uninstall gives up the events that wait for the plugin.
+    expect(given).toEqual([{ deleteGroup: false }, { deleteGroup: true }]);
   });
 
   it("keeps going when a cleanup, unsubscribe or job stop fails", async () => {
@@ -250,7 +311,11 @@ describe("teardownPluginInProcess", () => {
       },
     });
 
-    await teardownPluginInProcess({ pluginId: "widget", state });
+    await teardownPluginInProcess({
+      pluginId: "widget",
+      reason: "uninstall",
+      state,
+    });
 
     expect(calls).toContain("access:widget");
     expect(state.pluginJobs.has("widget")).toBe(false);

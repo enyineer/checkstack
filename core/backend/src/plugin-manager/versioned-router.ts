@@ -1,4 +1,6 @@
+import { pluginError } from "@checkstack/common";
 import type { AnyContractRouter } from "@orpc/contract";
+import { assertRouterGuarded } from "@checkstack/backend-api/host";
 import {
   apiRouterKey,
   parseApiRouterKey,
@@ -39,9 +41,17 @@ export function registerVersionedRouter({
 }): number {
   const resolved = version ?? resolveApiVersion({ metadata });
   if (!Number.isInteger(resolved) || resolved < 1) {
-    throw new Error(
-      `Invalid API version ${String(resolved)} for plugin '${metadata.pluginId}'`,
-    );
+    throw pluginError({ code: "CSP412", message: `Invalid API version ${String(resolved)} for plugin '${metadata.pluginId}'` });
+  }
+  assertRouterGuarded({ pluginId: metadata.pluginId, router });
+  const key = apiRouterKey({ pluginId: metadata.pluginId, version: resolved });
+  if (routers.has(key)) {
+    throw pluginError({
+      code: "CSP411",
+      message:
+        `Plugin '${metadata.pluginId}' registered a second router for API version ${resolved}. ` +
+        `Register one router per version: merge the two, or pass another \`version\`.`,
+    });
   }
   // The procedures `defineSettings` emitted are implemented by the host
   // (`env.registerSettings`); merge them into the plugin's own router.
@@ -51,10 +61,7 @@ export function registerVersionedRouter({
     Object.keys(settingsFragment).length > 0
       ? { ...(router as Record<string, unknown>), ...settingsFragment }
       : router;
-  routers.set(
-    apiRouterKey({ pluginId: metadata.pluginId, version: resolved }),
-    merged,
-  );
+  routers.set(key, merged);
   if (contracts instanceof ObservableContractMap) {
     contracts.setVersion({
       pluginId: metadata.pluginId,

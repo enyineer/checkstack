@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { parseRetryAfter, type Logger } from "@checkstack/backend-api";
-import { describeDeliveryError } from "@checkstack/notification-backend-api";
+import {
+  describeDeliveryError,
+  failureOfStatus,
+  type NotificationFailureKind,
+} from "@checkstack/notification-backend-api";
 
 const slackApiResponseSchema = z.object({
   ok: z.boolean(),
@@ -9,9 +13,25 @@ const slackApiResponseSchema = z.object({
   error: z.string().optional(),
 });
 
+/** Slack's own error codes that a later call can get past; the rest name a wrong setup. */
+const SLACK_TRANSIENT_ERRORS: ReadonlySet<string> = new Set([
+  "ratelimited",
+  "internal_error",
+  "fatal_error",
+  "service_unavailable",
+  "request_timeout",
+  "team_added_to_org",
+  "",
+]);
+
 export type SlackApiResult =
   | { ok: true; ts?: string; channel?: string }
-  | { ok: false; error: string; retryAfterMs?: number };
+  | {
+      ok: false;
+      error: string;
+      failure: NotificationFailureKind;
+      retryAfterMs?: number;
+    };
 
 /**
  * Call a Slack Web API method (`chat.postMessage`, `reactions.add`) with a bot
@@ -46,6 +66,7 @@ export async function callSlackApi({
       return {
         ok: false,
         error: `Slack API ${method} failed: HTTP ${response.status}`,
+        failure: failureOfStatus({ status: response.status }),
         ...(response.status === 429
           ? { retryAfterMs: parseRetryAfter({ headers: response.headers, nowMs: Date.now() }) }
           : {}),
@@ -53,13 +74,16 @@ export async function callSlackApi({
     }
     const parsed = slackApiResponseSchema.safeParse(await response.json());
     if (!parsed.success) {
-      return { ok: false, error: `Slack API ${method} returned an unexpected response` };
+      return { ok: false, failure: "retryable", error: `Slack API ${method} returned an unexpected response` };
     }
     return parsed.data.ok
       ? { ok: true, ts: parsed.data.ts, channel: parsed.data.channel }
       : {
           ok: false,
           error: parsed.data.error ?? "unknown_error",
+          failure: SLACK_TRANSIENT_ERRORS.has(parsed.data.error ?? "")
+            ? "retryable"
+            : "permanent",
           // Slack can also report the limit as `ratelimited` in a 200 body.
           ...(parsed.data.error === "ratelimited"
             ? { retryAfterMs: parseRetryAfter({ headers: response.headers, nowMs: Date.now() }) }
@@ -68,7 +92,7 @@ export async function callSlackApi({
   } catch (error) {
     const message = describeDeliveryError({ error });
     logger.error(`Slack API ${method} request error`, { error: message });
-    return { ok: false, error: `Slack API ${method} failed: ${message}` };
+    return { ok: false, failure: "retryable", error: `Slack API ${method} failed: ${message}` };
   }
 }
 

@@ -160,7 +160,7 @@ async function inTransaction<T>({
 }
 
 /** Run `fn` on one connection that holds the plugin's migration lock. */
-async function withPluginLock<T>({
+export async function withPluginLock<T>({
   pool,
   pluginId,
   fn,
@@ -229,19 +229,22 @@ async function adoptConfigs({
 /**
  * Adopt the data of the ids a plugin was known by. Runs at every start and at
  * every runtime install, for every plugin, before its migrations; a plugin that
- * was never renamed returns at once. Idempotent, safe on every pod at once (the
- * plugin's migration lock) and safe to interrupt (one transaction).
+ * was never renamed returns at once. Idempotent, safe on every pod at once and
+ * safe to interrupt (one transaction).
+ *
+ * `client` holds the plugin's migration lock ({@link withPluginLock}, or the
+ * `settleOwnership` step of `runPluginMigrations`).
  */
 export async function adoptPreviousPluginData({
-  pool,
+  client,
   metadata,
   installedPluginIds,
   logger,
   now = () => new Date(),
 }: {
-  pool: Pick<Pool, "connect">;
+  client: PoolClient;
   metadata: PluginIdentity;
-  /** Ids of the other plugins on this instance: their data is never taken. */
+  /** Ids of the other plugins on this installation: their data is never taken. */
   installedPluginIds: ReadonlySet<string>;
   logger: Pick<Logger, "info" | "warn" | "error">;
   now?: () => Date;
@@ -259,83 +262,78 @@ export async function adoptPreviousPluginData({
   );
   if (previousIds.length === 0) return;
 
-  await withPluginLock({
-    pool,
-    pluginId,
-    fn: (client) =>
-      inTransaction({
-        client,
-        run: async () => {
-          const previous = [];
-          for (const id of previousIds) {
-            previous.push({
-              pluginId: id,
-              ...(await readState({ client, pluginId: id })),
-            });
-          }
-          const plan = planAdoption({
-            // Locked: an old pod must not write into a schema that is judged
-            // empty and set aside.
-            current: await readState({ client, pluginId, lock: true }),
-            previous,
-          });
-          const ownSchema = getPluginSchemaName(pluginId);
-          if (plan.setAsideCurrent) {
-            const aside = asideName({ schema: ownSchema, at: now() });
-            await renameSchema({ client, from: ownSchema, to: aside });
-            logger.info(
-              `Plugin '${pluginId}': its empty schema ${ownSchema} was renamed to ${aside} to make room for the data of '${plan.adopt}'.`,
-            );
-          }
-          if (plan.adopt !== undefined) {
-            const oldSchema = getPluginSchemaName(plan.adopt);
-            await renameSchema({ client, from: oldSchema, to: ownSchema });
-            logger.info(
-              `Plugin '${pluginId}' was '${plan.adopt}' before: renamed the schema ${oldSchema} to ${ownSchema}. All data was kept.`,
-            );
-          }
+  await inTransaction({
+    client,
+    run: async () => {
+      const previous = [];
+      for (const id of previousIds) {
+        previous.push({
+          pluginId: id,
+          ...(await readState({ client, pluginId: id })),
+        });
+      }
+      const plan = planAdoption({
+        // Locked: an old pod must not write into a schema that is judged
+        // empty and set aside.
+        current: await readState({ client, pluginId, lock: true }),
+        previous,
+      });
+      const ownSchema = getPluginSchemaName(pluginId);
+      if (plan.setAsideCurrent) {
+        const aside = asideName({ schema: ownSchema, at: now() });
+        await renameSchema({ client, from: ownSchema, to: aside });
+        logger.info(
+          `Plugin '${pluginId}': its empty schema ${ownSchema} was renamed to ${aside} to make room for the data of '${plan.adopt}'.`,
+        );
+      }
+      if (plan.adopt !== undefined) {
+        const oldSchema = getPluginSchemaName(plan.adopt);
+        await renameSchema({ client, from: oldSchema, to: ownSchema });
+        logger.info(
+          `Plugin '${pluginId}' was '${plan.adopt}' before: renamed the schema ${oldSchema} to ${ownSchema}. All data was kept.`,
+        );
+      }
 
-          const conflicts = new Set(plan.conflicts);
-          // Newest first, so the most recent value of a setting wins.
-          for (const previousPluginId of previousIds.toReversed()) {
-            if (conflicts.has(previousPluginId)) continue;
-            const { moved, differing } = await adoptConfigs({
-              client,
-              pluginId,
-              previousPluginId,
-            });
-            if (moved > 0) {
-              logger.info(
-                `Plugin '${pluginId}': took over ${moved} stored setting(s) of '${previousPluginId}'.`,
-              );
-            }
-            if (differing > 0) conflicts.add(previousPluginId);
-          }
-
-          await client.query(
-            `DELETE FROM public.plugin_data_conflicts
-              WHERE plugin_id = $1 AND choice IS NULL
-                AND NOT (previous_plugin_id = ANY($2::text[]))`,
-            [pluginId, [...conflicts]],
+      const conflicts = new Set(plan.conflicts);
+      // Newest first, so the most recent value of a setting wins.
+      for (const previousPluginId of previousIds.toReversed()) {
+        if (conflicts.has(previousPluginId)) continue;
+        const { moved, differing } = await adoptConfigs({
+          client,
+          pluginId,
+          previousPluginId,
+        });
+        if (moved > 0) {
+          logger.info(
+            `Plugin '${pluginId}': took over ${moved} stored setting(s) of '${previousPluginId}'.`,
           );
-          for (const previousPluginId of conflicts) {
-            const inserted = await client.query(
-              `INSERT INTO public.plugin_data_conflicts (plugin_id, previous_plugin_id)
-               VALUES ($1, $2)
-               ON CONFLICT (plugin_id, previous_plugin_id) DO UPDATE
-                 SET choice = NULL, resolved_at = NULL, detected_at = now()
-                 -- The old data was taken over, and there is data again.
-                 WHERE plugin_data_conflicts.choice = 'previous'`,
-              [pluginId, previousPluginId],
-            );
-            if ((inserted.rowCount ?? 0) > 0) {
-              logger.warn(
-                `Plugin '${pluginId}' was '${previousPluginId}' before, and both ids hold data. Nothing was changed and the plugin runs with its current data. An administrator chooses in the app which data to keep using.`,
-              );
-            }
-          }
-        },
-      }),
+        }
+        if (differing > 0) conflicts.add(previousPluginId);
+      }
+
+      await client.query(
+        `DELETE FROM public.plugin_data_conflicts
+          WHERE plugin_id = $1 AND choice IS NULL
+            AND NOT (previous_plugin_id = ANY($2::text[]))`,
+        [pluginId, [...conflicts]],
+      );
+      for (const previousPluginId of conflicts) {
+        const inserted = await client.query(
+          `INSERT INTO public.plugin_data_conflicts (plugin_id, previous_plugin_id)
+           VALUES ($1, $2)
+           ON CONFLICT (plugin_id, previous_plugin_id) DO UPDATE
+             SET choice = NULL, resolved_at = NULL, detected_at = now()
+             -- The old data was taken over, and there is data again.
+             WHERE plugin_data_conflicts.choice = 'previous'`,
+          [pluginId, previousPluginId],
+        );
+        if ((inserted.rowCount ?? 0) > 0) {
+          logger.warn(
+            `Plugin '${pluginId}' was '${previousPluginId}' before, and both ids hold data. Nothing was changed and the plugin runs with its current data. An administrator chooses in the app which data to keep using.`,
+          );
+        }
+      }
+    },
   });
 }
 
@@ -344,6 +342,11 @@ export interface PluginDataConflict {
   previousPluginId: string;
   detectedAt: Date;
 }
+
+/** Somebody else may have installed a plugin with the old id: its data is theirs. */
+const PREVIOUS_ID_IS_FREE = `NOT EXISTS (
+  SELECT 1 FROM public.plugins AS other
+   WHERE other.metadata_plugin_id = previous_plugin_id)`;
 
 /** The conflicts nobody has decided yet. */
 export async function listPluginDataConflicts({
@@ -358,7 +361,7 @@ export async function listPluginDataConflicts({
   }>(
     `SELECT plugin_id, previous_plugin_id, detected_at
        FROM public.plugin_data_conflicts
-      WHERE choice IS NULL
+      WHERE choice IS NULL AND ${PREVIOUS_ID_IS_FREE}
       ORDER BY detected_at, plugin_id`,
   );
   return rows.map((row) => ({
@@ -401,7 +404,8 @@ export async function resolvePluginDataConflict({
     fn: async (client) => {
       const pending = await client.query(
         `SELECT 1 FROM public.plugin_data_conflicts
-          WHERE plugin_id = $1 AND previous_plugin_id = $2 AND choice IS NULL`,
+          WHERE plugin_id = $1 AND previous_plugin_id = $2 AND choice IS NULL
+            AND ${PREVIOUS_ID_IS_FREE}`,
         [pluginId, previousPluginId],
       );
       if (pending.rows.length === 0) return false;

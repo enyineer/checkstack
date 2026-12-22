@@ -62,7 +62,7 @@ interface ParsedCondition { readonly version: 1; readonly root: import("./ast").
 
 ### ParsedTemplate
 ```ts
-interface ParsedTemplate { readonly version: 1; readonly nodes: ReadonlyArray<unknown>; readonly source: string; }
+interface ParsedTemplate { readonly version: 1; readonly nodes: ReadonlyArray<import("./ast").TemplateNode>; readonly source: string; }
 ```
 
 ### PipeExpr
@@ -92,7 +92,7 @@ type TemplateContext = Record<string, unknown>;
 
 ### TemplateError
 ```ts
-class TemplateError { cause?: unknown; constructor(args: { message: string; source: string; range: SourceRange; }); message: string; name: string; readonly range: SourceRange; readonly source: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class TemplateError { cause?: unknown; constructor(args: { message: string; source: string; range: SourceRange; }); message: string; name: string; readonly [TEMPLATE_ERROR_BRAND]: true; readonly range: SourceRange; readonly source: string; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### TemplateNode
@@ -102,12 +102,12 @@ type TemplateNode = TextNode | ExpressionNode;
 
 ### TemplateParseError
 ```ts
-class TemplateParseError { cause?: unknown; constructor(args: { message: string; source: string; range: SourceRange; }); message: string; name: string; readonly range: SourceRange; readonly source: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class TemplateParseError { cause?: unknown; constructor(args: { message: string; source: string; range: SourceRange; }); message: string; name: string; readonly [TEMPLATE_ERROR_BRAND]: true; readonly range: SourceRange; readonly source: string; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### TemplateRenderError
 ```ts
-class TemplateRenderError { cause?: unknown; constructor(args: { message: string; source: string; range: SourceRange; path?: string; }); message: string; name: string; readonly path?: string | undefined; readonly range: SourceRange; readonly source: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class TemplateRenderError { cause?: unknown; constructor(args: { message: string; source: string; range: SourceRange; path?: string; }); message: string; name: string; readonly [TEMPLATE_ERROR_BRAND]: true; readonly path?: string | undefined; readonly range: SourceRange; readonly source: string; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### TernaryExpr
@@ -127,7 +127,7 @@ interface UnaryExpr { kind: "unary"; op: "!"; operand: Expr; range: SourceRange;
 
 ### UnknownFilterError
 ```ts
-class UnknownFilterError { cause?: unknown; constructor(args: { filterName: string; source: string; range: SourceRange; }); message: string; name: string; readonly filterName: string; readonly path?: string | undefined; readonly range: SourceRange; readonly source: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class UnknownFilterError { cause?: unknown; constructor(args: { filterName: string; source: string; range: SourceRange; }); message: string; name: string; readonly [TEMPLATE_ERROR_BRAND]: true; readonly filterName: string; readonly path?: string | undefined; readonly range: SourceRange; readonly source: string; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### createDefaultFilterRegistry

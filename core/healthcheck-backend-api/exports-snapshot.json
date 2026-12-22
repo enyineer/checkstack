@@ -16,6 +16,7 @@
       "CollectorAggregate": "type",
       "CollectorConfigIssue": "interface",
       "CollectorError": "type",
+      "CollectorExecuteParams": "type",
       "CollectorFailure": "interface",
       "CollectorFailureKind": "type",
       "CollectorInstanceNoun": "interface",

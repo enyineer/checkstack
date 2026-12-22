@@ -102,7 +102,7 @@ class ScriptContextExtractionError { cause?: unknown; constructor(message: strin
 
 ### ToolValidationError
 ```ts
-class ToolValidationError { cause?: unknown; constructor(__0: { message: string; issues: ToolValidationIssue[]; }); message: string; name: string; readonly issues: ToolValidationIssue[]; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class ToolValidationError { cause?: unknown; constructor(__0: { message: string; issues: ToolValidationIssue[]; }); message: string; name: string; readonly [TOOL_VALIDATION_ERROR_BRAND]: true; readonly issues: ToolValidationIssue[]; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### ToolValidationIssue

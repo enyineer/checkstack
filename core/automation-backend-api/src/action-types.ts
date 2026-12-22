@@ -247,8 +247,11 @@ export interface RegisteredArtifactType<
  * (queue scheduled jobs, intervals, etc.) and calls `fire` when it should
  * emit an event into the dispatch engine.
  *
- * Returns a cleanup function that must tear the listener down when the
- * automation is disabled or deleted.
+ * It runs on EVERY instance for every enabled automation that uses the trigger:
+ * at boot, and again when the automation changes. Make it idempotent, and start
+ * a schedule with a fixed `jobId`, so N instances share one.
+ *
+ * Returns a cleanup function, see {@link TriggerTeardown}.
  */
 export type TriggerSetupFn<TPayload, TConfig> = (params: {
   /** Per-automation trigger config (e.g. cron pattern). */
@@ -259,7 +262,8 @@ export type TriggerSetupFn<TPayload, TConfig> = (params: {
     triggerId: string;
   };
   /**
-   * Fire the trigger. Dispatch engine will route the payload. (Declared as a
+   * Fire the trigger for THIS automation (others that use the same trigger do
+   * not run), if it is still enabled. (Declared as a
    * method so a typed setup stays assignable to the registry's erased form.)
    */
   fire(payload: TPayload): Promise<void>;
@@ -267,10 +271,17 @@ export type TriggerSetupFn<TPayload, TConfig> = (params: {
 }) => Promise<TriggerTeardown>;
 
 /**
- * Cleanup callback returned by `setup`. Called when the automation that
- * subscribed is disabled, deleted, or its definition changes.
+ * Cleanup callback returned by `setup`.
+ *
+ * - `"removed"`: the automation was disabled, deleted, or its trigger changed (a
+ *   new `setup` follows then). Runs on every instance; release everything.
+ * - `"shutdown"`: only this instance stops. Release what belongs to the process
+ *   (timers, sockets) and leave shared state alone: canceling a recurring job
+ *   here would stop it for the whole cluster.
  */
-export type TriggerTeardown = () => Promise<void>;
+export type TriggerTeardown = (args: {
+  reason: "removed" | "shutdown";
+}) => Promise<void>;
 
 /**
  * Trigger definition. A plugin describes an event the platform can react
@@ -402,6 +413,17 @@ export interface TriggerDefinition<
   }): MaybePromise<boolean>;
 
   /**
+   * Optional rules on this trigger's `config` that its schema cannot express.
+   * Runs when an automation is SAVED (editor, API, AI, GitOps), after the
+   * schema passed; every issue refuses the save with its path inside `config`.
+   * Return one for a config that would never fire. Pure + synchronous.
+   */
+  validateConfig?(args: { config: TConfig }): ReadonlyArray<{
+    path: ReadonlyArray<string | number>;
+    message: string;
+  }>;
+
+  /**
    * Optional per-automation payload projection for hook-backed triggers.
    * Runs right after `evaluateConfig` passed, with the same payload + this
    * automation's trigger `config`, and its result becomes the run's
@@ -431,9 +453,7 @@ export interface TriggerDefinition<
  * so every trigger is type-checked with its full payload and config generics
  * before it is erased for storage.
  */
-export const DEFINED_TRIGGER: unique symbol = Symbol.for(
-  "checkstack.automation.definedTrigger",
-);
+export const DEFINED_TRIGGER = "use defineTrigger()";
 
 /** A trigger definition checked by {@link defineTrigger}, generics kept. */
 export type DefinedTriggerOf<TPayload, TConfig> = TriggerDefinition<
@@ -826,9 +846,7 @@ export interface ActionDefinition<
  * so every action is type-checked with its full config and artifact generics
  * before it is erased for storage.
  */
-export const DEFINED_ACTION: unique symbol = Symbol.for(
-  "checkstack.automation.definedAction",
-);
+export const DEFINED_ACTION = "use defineAction()";
 
 /** An action definition checked by {@link defineAction}, generics kept. */
 export type DefinedActionOf<TConfig, TArtifact> = ActionDefinition<

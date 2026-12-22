@@ -47,8 +47,10 @@ import {
   dryRunPlan,
   dryRunProblems,
   defineEntityTrigger,
+  type AnyEntityTriggerSpec,
+  type EntityChangePayloadMapper,
 } from "@checkstack/automation-backend-api";
-import { extractNumericField } from "./numeric-field";
+import { extractNumericField, numericFieldProblem } from "./numeric-field";
 import {
   healthCheckResourceTypes,
   HealthCheckStatusSchema,
@@ -108,7 +110,16 @@ const systemHealthChangedPayloadSchema = z.object({
 
 const checkFailedPayloadSchema = z.object({
   systemId: entityRef("catalog.system"),
+  systemName: z.string().optional().describe("Display name of the system."),
+  environmentId: entityRef("catalog.environment")
+    .nullable()
+    .optional()
+    .describe("Environment the run was for; null when the system has none."),
   configurationId: z.string(),
+  configurationName: z
+    .string()
+    .optional()
+    .describe("Display name of the health check."),
   status: HealthCheckStatusSchema,
   latencyMs: z.number().optional(),
   result: z.record(z.string(), z.unknown()).optional(),
@@ -178,6 +189,55 @@ export function healthTransitionPayload(changed: HealthChange) {
     ...healthChangeToPayload(changed),
     previousStatus: changed.prev?.status ?? "unknown",
     newStatus: changed.next?.status ?? "unknown",
+  };
+}
+
+/** Looks up the display name of a system; `undefined` when it has none. */
+export type ResolveSystemName = (args: {
+  systemId: string;
+}) => Promise<string | undefined>;
+
+/**
+ * `systemName` for a health payload. A health change carries ids only (the name
+ * lives in the catalog), so it is looked up when the trigger fires. Best-effort:
+ * an unreachable catalog leaves the optional field out, it never costs a run.
+ */
+async function withSystemName<T extends { systemId: string }>({
+  payload,
+  resolveSystemName,
+}: {
+  payload: T;
+  resolveSystemName: ResolveSystemName;
+}): Promise<T & { systemName?: string }> {
+  try {
+    const systemName = await resolveSystemName({ systemId: payload.systemId });
+    return systemName === undefined ? payload : { ...payload, systemName };
+  } catch {
+    return payload;
+  }
+}
+
+/** The health triggers and domain payload with `systemName` filled in. */
+export function namedHealthPayloads({
+  resolveSystemName,
+}: {
+  resolveSystemName: ResolveSystemName;
+}): {
+  triggers: AnyEntityTriggerSpec<HealthEntityState>[];
+  toPayload: EntityChangePayloadMapper<HealthEntityState>;
+} {
+  const toPayload = (changed: HealthChange) =>
+    withSystemName({
+      payload: healthTransitionPayload(changed),
+      resolveSystemName,
+    });
+  return {
+    triggers: healthEntityTriggers.map((trigger) => ({ ...trigger, toPayload })),
+    toPayload: (changed: HealthChange) =>
+      withSystemName({
+        payload: healthChangeToPayload(changed),
+        resolveSystemName,
+      }),
   };
 }
 
@@ -260,6 +320,7 @@ export const numericStateTrigger = defineNumericStateTrigger({
   hook: healthCheckHooks.checkCompleted,
   payloadSchema: numericStatePayloadSchema,
   readField: ({ payload, field }) => extractNumericField(payload, field),
+  describeInvalidField: ({ field }) => numericFieldProblem({ field }),
   contextKey: ({ payload: p }) => p.systemId,
   contextKeyLabel: "system",
   aliases: ["automation.numeric_state"],

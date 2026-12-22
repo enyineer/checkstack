@@ -22,6 +22,7 @@ import {
   resumeRun,
   type DelayResumeJob,
 } from "./engine";
+import { isTooLate } from "./staleness";
 import type { DispatchDeps } from "./types";
 
 export interface DelayQueueConsumerArgs {
@@ -37,7 +38,7 @@ export function createDelayQueueWorker(
     ...delayResumeWorker,
     // Parsed before the handler runs; typed against `DelayResumeJob`.
     payload: z.object({ runId: z.string(), waitLockId: z.string() }),
-    handler: async ({ data }) => {
+    handler: async ({ data, job }) => {
       const { runId, waitLockId } = data;
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);
       if (!lock) {
@@ -64,8 +65,10 @@ export function createDelayQueueWorker(
       }
 
       await args.deps.runStore.deleteWaitLock(waitLockId);
+      const dueAt = lock.timeoutAt ?? job.dueAt;
       await resumeRun(args.deps, {
         runId,
+        dueAt,
         automation: {
           id: automation.id,
           name: automation.name,
@@ -75,6 +78,7 @@ export function createDelayQueueWorker(
         },
         waitedAtPath: lock.actionPath,
       });
+      return isTooLate({ since: dueAt }) ? "stale" : undefined;
     },
   };
 }

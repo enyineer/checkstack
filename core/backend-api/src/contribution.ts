@@ -1,4 +1,4 @@
-import { assertQualifiedBy, type PluginMetadata } from "@checkstack/common";
+import { assertQualifiedBy, pluginError, type PluginMetadata } from "@checkstack/common";
 import { z } from "zod";
 import { auditConfigBounds } from "./config-audit";
 import type { ExtensionPoint } from "./extension-point";
@@ -95,9 +95,10 @@ export function checkContribution({
   const { pluginId } = plugin;
   const rule = Object.hasOwn(rules, method) ? rules[method] : undefined;
   if (rule === undefined) {
-    throw new Error(
-      `Plugin '${pluginId}' called '${method}' on the extension point '${point.id}', which has no such method. Available: ${Object.keys(rules).join(", ")}.`,
-    );
+    throw pluginError({
+      code: "CSP206",
+      message: `Plugin '${pluginId}' called '${method}' on the extension point '${point.id}', which has no such method. Available: ${Object.keys(rules).join(", ")}.`,
+    });
   }
   if (rule === "call") return;
 
@@ -107,9 +108,10 @@ export function checkContribution({
     .map((path) => at({ value: definition, path }))
     .find((value) => value !== undefined);
   if (typeof id !== "string" || id.length === 0) {
-    throw new Error(
-      `Plugin '${pluginId}' registered a definition without an id on '${point.id}' (\`${idPaths.join("` or `")}\` is ${id === "" ? "empty" : "missing"}).`,
-    );
+    throw pluginError({
+      code: "CSP304",
+      message: `Plugin '${pluginId}' registered a definition without an id on '${point.id}' (\`${idPaths.join("` or `")}\` is ${id === "" ? "empty" : "missing"}).`,
+    });
   }
   const qualified =
     rule.ids === "qualified" ||
@@ -128,9 +130,10 @@ export function checkContribution({
 
   const key = `${point.id}:${method}:${id}`;
   if (seen.has(key)) {
-    throw new Error(
-      `Duplicate ${point.id} "${id}": plugin '${pluginId}' registered it twice.`,
-    );
+    throw pluginError({
+      code: "CSP303",
+      message: `Duplicate ${point.id} "${id}": plugin '${pluginId}' registered it twice.`,
+    });
   }
   seen.add(key);
 
@@ -139,9 +142,10 @@ export function checkContribution({
     if (!(schema instanceof z.ZodType)) continue;
     const issues = auditConfigBounds({ schema });
     if (issues.length > 0) {
-      throw new Error(
-        `The ${path} schema of ${point.id} "${id}" (plugin '${pluginId}') breaks the bounds contract:\n${issues.map((issue) => `  - ${issue}`).join("\n")}`,
-      );
+      throw pluginError({
+        code: "CSP307",
+        message: `The ${path} schema of ${point.id} "${id}" (plugin '${pluginId}') breaks the bounds contract:\n${issues.map((issue) => `  - ${issue}`).join("\n")}`,
+      });
     }
   }
   for (const path of rule.startsEmptyConfigs ?? []) {
@@ -151,9 +155,10 @@ export function checkContribution({
       .filter((issue) => issue.code === "invalid_type")
       .map((issue) => issue.path.join("."));
     if (required.length > 0) {
-      throw new Error(
-        `The ${path} schema of ${point.id} "${id}" (plugin '${pluginId}') has required fields without a default: ${required.join(", ")}. The host reads it before anybody configured it: make every field optional or give it a default.`,
-      );
+      throw pluginError({
+        code: "CSP207",
+        message: `The ${path} schema of ${point.id} "${id}" (plugin '${pluginId}') has required fields without a default: ${required.join(", ")}. The host reads it before anybody configured it: make every field optional or give it a default.`,
+      });
     }
   }
 }

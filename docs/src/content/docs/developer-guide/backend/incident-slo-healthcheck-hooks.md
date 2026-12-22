@@ -19,7 +19,7 @@ onHook({
     if (resourceType !== incidentResourceTypes.incident) return;
     // clean up what you keep for these incident ids
   },
-  options: { mode: "work-queue", workerGroup: "my-incident-cleanup" },
+  options: { mode: "work-queue", workerGroup: "my-incident-cleanup", staleAfterSeconds: "never" },
 });
 ```
 
@@ -59,7 +59,7 @@ onHook({
   listener: async ({ incidentId, systemIds }) => {
     // reconcile whatever depends on these systems
   },
-  options: { mode: "work-queue", workerGroup: "my-incident-resolved" },
+  options: { mode: "work-queue", workerGroup: "my-incident-resolved", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
 });
 ```
 

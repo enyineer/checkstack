@@ -103,6 +103,12 @@ export const automationRuns = pgTable(
     /** Durable key linking the run to a domain entity. Nullable. */
     contextKey: text("context_key"),
     /**
+     * The delivery that started this run, unique per automation: an event the
+     * queue delivers again (a retry, a pod that died) must not start a second
+     * run. Null for manual runs and for runs from before this column.
+     */
+    dispatchKey: text("dispatch_key"),
+    /**
      * The run's subject: the systems the run is about ("This run's system"),
      * resolved at run start from the outcome trigger's anchor or the
      * trigger's system, widened later from an artifact's entity refs. Null for
@@ -121,6 +127,10 @@ export const automationRuns = pgTable(
       t.startedAt,
     ),
     statusIdx: index("automation_runs_status_idx").on(t.status),
+    dispatchKeyUnique: uniqueIndex("automation_runs_dispatch_key_unique").on(
+      t.automationId,
+      t.dispatchKey,
+    ),
     contextKeyIdx: index("automation_runs_context_key_idx").on(
       t.automationId,
       t.contextKey,
@@ -499,8 +509,8 @@ export const automationDwellTimers = pgTable(
  * any trigger can use it (generic mechanism).
  *
  * State-and-scale: the row is durable Postgres; the COUNT read is pure SQL,
- * so every pod computes the same answer. The single INSERT happens on the
- * work-queue-claiming pod, so there is no double-count. Pruned by the
+ * so every pod computes the same answer. An event that is delivered twice is
+ * inserted once (`dispatch_key`), so there is no double-count. Pruned by the
  * stalled-sweeper (rows older than the 24h schema cap are dead). The FK
  * cascade is the entire delete-lifecycle (exactly like `automation_dwell_timers`).
  */
@@ -519,6 +529,11 @@ export const automationWindowEvents = pgTable(
     eventId: text("event_id").notNull(),
     /** Durable context key (typically the systemId). Nullable. */
     contextKey: text("context_key"),
+    /**
+     * The delivery this occurrence came with: one that is delivered again counts
+     * once. Null when the source has no delivery id.
+     */
+    dispatchKey: text("dispatch_key"),
     /** When the qualifying occurrence happened. */
     occurredAt: timestamp("occurred_at").defaultNow().notNull(),
   },
@@ -534,6 +549,9 @@ export const automationWindowEvents = pgTable(
       t.contextKey,
       t.occurredAt,
     ),
+    dispatchKeyUnique: uniqueIndex(
+      "automation_window_events_dispatch_key_unique",
+    ).on(t.automationId, t.dispatchKey),
     /** Powers the sweeper's TTL prune scan (delete rows older than the cap). */
     pruneIdx: index("automation_window_events_prune_idx").on(t.occurredAt),
   }),

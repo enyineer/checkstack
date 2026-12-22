@@ -1,3 +1,4 @@
+import { NO_TEAM_GRANTS } from "../core/common/src/index";
 /**
  * Guard (UX critic M6, re-check M6): the command palette lists one row per
  * thing. "theme" returned Theme twice: a page row and a settings row whose
@@ -40,7 +41,7 @@ const admin: GatePrincipal = {
   accessRules: ["*"],
   isInAnyTeam: true,
   managesAnyTeam: true,
-  manageableTypes: new Set<string>(),
+  teamGrants: NO_TEAM_GRANTS,
 };
 
 let pages: ResolvedSettingsPage[] = [];

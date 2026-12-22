@@ -215,7 +215,7 @@ export function buildFamilyPackageJson({
     files: ["src", "dist", "!src/**/*.test.ts", "!src/**/*.test.tsx"],
     scripts: {
       dev: "checkstack-dev",
-      build: "vite build --configLoader runner",
+      build: "checkstack-scripts plugin-build",
       pack: "checkstack-scripts plugin-pack",
       typecheck: "tsgo -b",
       lint: "bun run lint:code",

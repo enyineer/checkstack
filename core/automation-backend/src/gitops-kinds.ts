@@ -181,8 +181,11 @@ export async function reconcileAutomation(
       },
     });
     if (updated) {
-      logger.info(`GitOps: updated Automation "${name}" (id: ${updated.id})`);
-      return { entityId: updated.id };
+      for (const { path, message } of updated.warnings) {
+        args.addWarning?.(`${path.join(".")}: ${message}`);
+      }
+      logger.info(`GitOps: updated Automation "${name}" (id: ${updated.automation.id})`);
+      return { entityId: updated.automation.id };
     }
     // Row vanished (manual delete between syncs) - fall through to create.
   }
@@ -198,8 +201,11 @@ export async function reconcileAutomation(
       managedBy: GITOPS_MANAGED_BY,
     },
   });
-  logger.info(`GitOps: created Automation "${name}" (id: ${created.id})`);
-  return { entityId: created.id };
+  for (const { path, message } of created.warnings) {
+    args.addWarning?.(`${path.join(".")}: ${message}`);
+  }
+  logger.info(`GitOps: created Automation "${name}" (id: ${created.automation.id})`);
+  return { entityId: created.automation.id };
 }
 
 /**

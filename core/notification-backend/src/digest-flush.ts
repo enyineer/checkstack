@@ -1,4 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
+import { isStale, type Logger } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import type { DigestDeliveryOutcome } from "./external-delivery";
 import type { DigestStore, HeldItem } from "./delivery-stores";
@@ -10,6 +10,9 @@ export const DIGEST_CLAIM_LIMIT = 500;
 export const DIGEST_CLAIM_LEASE_MS = 5 * 60_000;
 /** Failed deliveries are retried this many times in all, then given up on. */
 export const DIGEST_MAX_ATTEMPTS = 3;
+
+/** A held message this much later than it was to be released is not sent any more. */
+export const DIGEST_STALE_AFTER_SECONDS = 24 * 60 * 60;
 
 export interface DigestFlushResult {
   claimed: number;
@@ -75,8 +78,24 @@ export async function flushDueDigests({
   result.claimed = claimed.length;
   if (claimed.length === 0) return result;
 
+  // No instance ran when these were due. Yesterday's news stays in the inbox.
+  const late = claimed.filter((item) =>
+    isStale({
+      since: item.releaseAt,
+      staleAfterSeconds: DIGEST_STALE_AFTER_SECONDS,
+      now,
+    }),
+  );
+  if (late.length > 0) {
+    logger.warn(
+      `[digest] Did not send ${late.length} held item(s) that should have gone out more than a day ago.`,
+    );
+    await store.finish({ ids: late.map((item) => item.id), claimToken, now });
+  }
+
   const groups = new Map<string, HeldItem[]>();
   for (const item of claimed) {
+    if (late.includes(item)) continue;
     const list = groups.get(groupKey(item)) ?? [];
     list.push(item);
     groups.set(groupKey(item), list);
@@ -108,21 +127,27 @@ export async function flushDueDigests({
       await store.finish({ ids, claimToken, now });
     } else {
       result.digestsFailed += 1;
-      // Retry items that still have attempts left; give up on the rest.
-      const retry = items.filter((i) => i.attempts + 1 < maxAttempts);
-      const giveUp = items.filter((i) => i.attempts + 1 >= maxAttempts);
+      // Retry items that still have attempts left; give up on the rest, and on
+      // all of them when the channel said a retry cannot help.
+      const retryable = (outcome.failure ?? "retryable") === "retryable";
+      const retry = items.filter((i) => retryable && i.attempts + 1 < maxAttempts);
+      const giveUp = items.filter((i) => !retry.includes(i));
       const maxSoFar = Math.max(...items.map((i) => i.attempts));
       await store.releaseForRetry({
         ids: retry.map((i) => i.id),
         claimToken,
         retryAt: new Date(
-          now.getTime() + digestRetryDelayMs({ attempts: maxSoFar }),
+          now.getTime() +
+            Math.max(
+              digestRetryDelayMs({ attempts: maxSoFar }),
+              outcome.retryAfterMs ?? 0,
+            ),
         ),
       });
       if (giveUp.length > 0) {
         result.itemsGivenUp += giveUp.length;
         logger.warn(
-          `[digest] Giving up on ${giveUp.length} held item(s) of ${first.userId} on ${first.strategyQualifiedId} after ${maxAttempts} attempts: ${outcome.error}`,
+          `[digest] Giving up on ${giveUp.length} held item(s) of ${first.userId} on ${first.strategyQualifiedId} after ${retryable ? `${maxAttempts} attempts` : `a ${outcome.failure} failure`}: ${outcome.error}`,
         );
         await store.finish({
           ids: giveUp.map((i) => i.id),

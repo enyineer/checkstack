@@ -48,6 +48,27 @@ async function hold({
 }
 
 describe("flushDueDigests", () => {
+  it("does not send what should have gone out days ago, but does after a short downtime", async () => {
+    const store = createMemoryDigestStore();
+    await hold({ store, releaseAt: new Date(T0.getTime() - 3 * 86_400_000) });
+    await hold({ store, releaseAt: new Date(T0.getTime() - 3 * 3_600_000) });
+    const delivered: number[] = [];
+    const flush = () =>
+      flushDueDigests({
+        store,
+        logger,
+        now: T0,
+        claimToken: crypto.randomUUID(),
+        deliver: async ({ items }) => {
+          delivered.push(items.length);
+          return { outcome: "delivered" };
+        },
+      });
+    await flush();
+    await flush();
+    expect(delivered).toEqual([1]);
+  });
+
   it("delivers ONE digest per (user, channel) and marks the items delivered", async () => {
     const store = createMemoryDigestStore();
     await hold({ store, count: 3 });
@@ -146,6 +167,33 @@ describe("flushDueDigests", () => {
     const last = await flushDueDigests({ store, logger, now, claimToken: "3", deliver: fail });
     expect(last.itemsGivenUp).toBe(1);
     expect(store.rows[0]?.deliveredAt).not.toBeNull();
+  });
+
+  it("a permanent failure is given up at once, and a channel's wait is honored", async () => {
+    const deliverOnce = async (outcome: DigestDeliveryOutcome) => {
+      const store = createMemoryDigestStore();
+      await hold({ store });
+      const result = await flushDueDigests({
+        store,
+        logger,
+        now: T0,
+        claimToken: "t",
+        deliver: async () => outcome,
+      });
+      return { store, result };
+    };
+    const gone = await deliverOnce({ outcome: "failed", error: "no", failure: "permanent" });
+    expect(gone.result.itemsGivenUp).toBe(1);
+    expect(gone.store.rows[0]?.deliveredAt).not.toBeNull();
+
+    const limited = await deliverOnce({
+      outcome: "failed",
+      error: "429",
+      failure: "retryable",
+      retryAfterMs: 20 * 60_000,
+    });
+    expect(limited.result.itemsGivenUp).toBe(0);
+    expect(limited.store.rows[0]?.releaseAt).toEqual(new Date(T0.getTime() + 20 * 60_000));
   });
 
   it("a thrown delivery counts as a failure instead of crashing the tick", async () => {

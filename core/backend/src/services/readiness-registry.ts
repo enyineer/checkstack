@@ -42,7 +42,7 @@ export class CoreReadinessRegistry {
   // so ids are taken as given.
   private readonly checks = createOwnedRegistry<ReadinessCheck>({
     name: "core.readiness",
-    idMode: "global",
+    idMode: "global", notNamespaced: "a probe name is shown to operators and never stored",
     idOf: (check) => check.name,
   });
 
@@ -124,22 +124,25 @@ export function createScopedReadinessRegistry({
   };
 }
 
-/** The time a plugin readiness probe gets before its abort signal fires. */
+/** The time a plugin readiness probe gets; then its signal aborts and it fails. */
 export const PLUGIN_READINESS_TIMEOUT_MS = 5000;
 
 /**
  * Register a plugin's readiness probe (`env.registerReadinessCheck`): the probe
  * is named `<pluginId>.<name>`, owned by the plugin (so an uninstall removes
- * it) and gets an abort signal that fires after {@link PLUGIN_READINESS_TIMEOUT_MS}.
+ * it), and fails when it takes longer than {@link PLUGIN_READINESS_TIMEOUT_MS}.
  */
 export function registerPluginReadinessCheck({
   registry,
   pluginId,
   check,
+  timeoutMs = PLUGIN_READINESS_TIMEOUT_MS,
 }: {
   registry: CoreReadinessRegistry;
   pluginId: string;
   check: PluginReadinessCheck;
+  /** Tests only. */
+  timeoutMs?: number;
 }): void {
   registry.register({
     owner: { pluginId },
@@ -149,12 +152,20 @@ export function registerPluginReadinessCheck({
       critical: check.critical,
       check: async () => {
         const controller = new AbortController();
-        const timer = setTimeout(
-          () => controller.abort(),
-          PLUGIN_READINESS_TIMEOUT_MS,
-        );
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        // A probe that ignores the signal must not hang the whole endpoint, so
+        // the answer is decided here when the time is up.
+        const timedOut = new Promise<ReadinessCheckResult>((resolve) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            resolve({ ok: false, message: `timed out after ${timeoutMs / 1000} s` });
+          }, timeoutMs);
+        });
         try {
-          return await check.check({ signal: controller.signal });
+          return await Promise.race([
+            check.check({ signal: controller.signal }),
+            timedOut,
+          ]);
         } finally {
           clearTimeout(timer);
         }

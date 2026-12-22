@@ -75,6 +75,15 @@ describe("api report extraction", () => {
     expect(reports.get("@acme/x")!["."]!.MIME).toBe('const MIME: "audio/wav"');
   });
 
+  it("names a symbol-keyed member without the compiler's running number", () => {
+    const branded = `const BRAND: unique symbol = Symbol("b"); export class Coded { readonly [BRAND] = true; }`;
+    const alone = reportOf({ source: branded })["."]!.Coded;
+    const after = reportOf({ source: `const OTHER: unique symbol = Symbol("o"); ${branded}` })["."]!.Coded;
+    expect(alone).toContain("[BRAND]");
+    expect(alone).not.toMatch(/@\d/);
+    expect(after).toBe(alone);
+  });
+
   it("round-trips through the committed text format", () => {
     const api = reportOf({ source: V1 });
     const text = serializeApiReport({ packageName: "@acme/x", api });

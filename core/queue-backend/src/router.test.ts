@@ -40,9 +40,16 @@ describe("Queue Router", () => {
     setActiveBackend: mock(() =>
       Promise.resolve({ success: true, migratedRecurringJobs: 0, warnings: [] })
     ),
+    getConfigView: mock(() =>
+      Promise.resolve({
+        config: { concurrency: 10 },
+        storedSecretFields: ["password"],
+      }),
+    ),
     getAggregatedStats: mock(() =>
       Promise.resolve({
         pending: 50,
+        delayed: 4,
         processing: 5,
         completed: 100,
         failed: 2,
@@ -50,15 +57,20 @@ describe("Queue Router", () => {
         scope: "instance" as const,
       })
     ),
+    listSkippedJobs: mock(() =>
+      Promise.resolve([
+        {
+          queue: "problems",
+          consumerGroup: "oncall.oncall-problem-opened",
+          count: 3,
+          oldestDueAt: new Date(0),
+          lastSkippedAt: new Date(1),
+        },
+      ])
+    ),
     listJobs: mock(() =>
       Promise.resolve({ items: [], total: 0, hasMore: false })
     ),
-  };
-
-  const mockConfigService: any = {
-    getRedacted: mock(() => Promise.resolve({ concurrency: 10 })),
-    get: mock(() => Promise.resolve(undefined)),
-    set: mock(() => Promise.resolve()),
   };
 
   const mockSettings: any = {
@@ -69,7 +81,6 @@ describe("Queue Router", () => {
   };
 
   const router = createQueueRouter({
-    configService: mockConfigService,
     settings: mockSettings,
   });
 
@@ -153,9 +164,8 @@ describe("Queue Router", () => {
     const result = await call(router.getConfiguration, undefined, { context });
     expect(result.pluginId).toBe("memory");
     expect(result.config).toEqual({ concurrency: 10 });
-    expect(mockConfigService.getRedacted).toHaveBeenCalledWith({
-      id: "memory",
-      config: mockPlugins[0].config,
+    expect(mockManager.getConfigView).toHaveBeenCalledWith({
+      pluginId: "memory",
     });
   });
 
@@ -189,6 +199,9 @@ describe("Queue Router", () => {
       expect(result.processing).toBe(5);
       expect(result.completed).toBe(100);
       expect(result.failed).toBe(2);
+      expect(result.skipped).toMatchObject([
+        { consumerGroup: "oncall.oncall-problem-opened", count: 3 },
+      ]);
       expect(mockManager.getAggregatedStats).toHaveBeenCalled();
     });
   });
@@ -252,8 +265,7 @@ describe("Queue Router", () => {
         ),
       };
       const customRouter = createQueueRouter({
-        configService: mockConfigService,
-        settings: customSettings,
+            settings: customSettings,
       });
       const pendingManager = {
         ...mockManager,

@@ -391,6 +391,19 @@ describe("admin settings", () => {
     expect((await h.settings.get(QID)).discovery.directoryField).toBe("annotations.mail");
   });
 
+  it("keeps the vouch of the same rule when left out, never for another rule", async () => {
+    const h = harness();
+    const rule = { mode: "account", providerId: "ldap", directoryField: "annotations.uid" } as const;
+    await h.service.updateSettings({ strategyId: QID, discovery: { ...rule, vouch: true } });
+    await h.service.updateSettings({ strategyId: QID, discovery: rule });
+    expect((await h.settings.get(QID)).discovery.vouch).toBe(true);
+    await h.service.updateSettings({
+      strategyId: QID,
+      discovery: { ...rule, directoryField: "annotations.mail" },
+    });
+    expect((await h.settings.get(QID)).discovery.vouch).toBe(false);
+  });
+
   it("invites everyone who is not connected", async () => {
     const h = harness({ directory: [{ handle: "ann", email: "ann@corp.example" }], people: [person("ann"), person("bob")] });
     await h.service.syncDirectory({ strategyId: QID });

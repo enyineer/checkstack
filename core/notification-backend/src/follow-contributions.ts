@@ -52,6 +52,11 @@ export function createFollowContributions() {
   const waiting: Contribution[] = [];
   let persisters: FollowPersisters | undefined;
   let logger: Logger | undefined;
+  /**
+   * Late writes, one after the other: an alert type refers to its target, and a
+   * plugin installed while the platform runs registers both in one go.
+   */
+  let lateWrites: Promise<void> = Promise.resolve();
 
   const idOfContribution = (c: Contribution): string =>
     c.kind === "target" ? c.record.targetTypeId : c.record.alertTypeId;
@@ -84,8 +89,16 @@ export function createFollowContributions() {
       waiting.push(c);
       return;
     }
-    write(c, persisters).catch((error: unknown) => {
-      logger?.error(`Failed to persist follow ${c.kind} ${"targetTypeId" in c.record ? c.record.targetTypeId : c.record.alertTypeId}:`, error);
+    const persist = persisters;
+    lateWrites = lateWrites.then(async () => {
+      try {
+        await write(c, persist);
+      } catch (error) {
+        logger?.error(
+          `Failed to persist follow ${c.kind} ${idOfContribution(c)}:`,
+          error,
+        );
+      }
     });
   };
 

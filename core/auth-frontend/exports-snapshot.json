@@ -57,10 +57,10 @@
       "useAccessRules": "const",
       "useGatePrincipal": "const",
       "useManageableResources": "function",
-      "useManageableTypes": "const",
       "usePickResourcesSource": "function",
       "useResourceNames": "function",
       "useResourcesManagedBy": "function",
+      "useTeamGrants": "const",
       "whoToAsk": "function"
     },
     "./api": {

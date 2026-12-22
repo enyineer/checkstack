@@ -1,18 +1,24 @@
 import {
-  Queue,
-  QueueJob,
-  QueueConsumer,
-  QueueStats,
-  ConsumeOptions,
-  EnqueueOptions,
-  ScheduleRecurringOptions,
-  RecurringJobDetails,
-  RecurringSchedule,
-  JobSummary,
-  ListJobsOptions,
-  ListJobsResult,
-  JobState,
+  assertConsumeOptions,
+  assertEnqueueOptions,
+  assertRecurringOptions,
   isUnrecoverableJobError,
+  nextCronRun,
+  retryDelaySeconds,
+  type ConsumeOptions,
+  type EnqueueOptions,
+  type JobState,
+  type JobSummary,
+  type ListJobsOptions,
+  type ListJobsResult,
+  type PendingJob,
+  type Queue,
+  type QueueConsumer,
+  type QueueStats,
+  type QueueSubscription,
+  type RecurringJobDetails,
+  type RecurringSchedule,
+  type ScheduleRecurringOptions,
 } from "@checkstack/queue-api";
 import { queueEnqueuedCounter, queueProcessedCounter } from "./metrics";
 import type { Logger } from "@checkstack/backend-api";
@@ -21,162 +27,139 @@ import {
   type ConnectionTestOutcome,
 } from "@checkstack/common";
 import { InMemoryQueueConfig } from "./plugin";
-import parser from "cron-parser";
 
-/**
- * Extended queue job with availability tracking for delayed jobs
- */
-interface InternalQueueJob<T> extends QueueJob<T> {
-  availableAt: Date;
-}
-
-/**
- * Simple semaphore for concurrency control
- */
-class Semaphore {
-  private permits: number;
-  private waiting: Array<() => void> = [];
-
-  constructor(permits: number) {
-    this.permits = permits;
-  }
-
-  async acquire(): Promise<void> {
-    if (this.permits > 0) {
-      this.permits--;
-      return;
-    }
-
-    return new Promise<void>((resolve) => {
-      this.waiting.push(resolve);
-    });
-  }
-
-  release(): void {
-    this.permits++;
-    const resolve = this.waiting.shift();
-    if (resolve) {
-      this.permits--;
-      resolve();
-    }
-  }
-}
-
-/**
- * Consumer group state tracking
- */
-interface ConsumerGroupState<T> {
-  consumers: Array<{
-    id: string;
-    handler: QueueConsumer<T>;
-    maxRetries: number;
-  }>;
-  nextConsumerIndex: number; // For round-robin within group
-  processedJobIds: Set<string>; // Track which jobs this group has processed
-}
-
-/**
- * Maximum setTimeout delay (~24.8 days) to avoid overflow
- */
+/** Longest `setTimeout` (~24.8 days); a longer one fires immediately. */
 const MAX_TIMEOUT = 2_147_483_647;
-
-/**
- * Recurring job metadata - supports both interval and cron patterns
- */
-type RecurringJobMetadata<T> = {
-  jobId: string;
-  payload: T;
-  priority: number;
-  enabled: boolean;
-  timerId?: ReturnType<typeof setTimeout> | ReturnType<typeof setInterval>;
-} & RecurringSchedule;
 
 /** Maximum history entries kept per terminal state (completed/failed). */
 const HISTORY_CAP = 200;
 
-interface ActiveJobInfo {
+/** A stored job, shared by the groups that receive it. */
+interface StoredJob {
   id: string;
+  deduplicate: boolean;
+  /**
+   * JSON, like in every other backend: each group gets its own copy, and a
+   * payload that does not survive serialization shows up in development.
+   */
+  json: string | undefined;
+  priority: number;
+  timestamp: Date;
+  dueAt: Date;
+  availableAt: Date;
+  /** The schedule this is a run of. */
+  recurringId?: string;
+}
+
+/** One group's copy of a job. */
+interface Delivery {
+  job: StoredJob;
+  /** Failed attempts so far. */
+  attempts: number;
+  availableAt: Date;
+}
+
+interface ConsumerGroup<T> {
+  name: string;
+  lifetime: "shared" | "instance";
+  maxRetries: number;
+  consumers: QueueConsumer<T>[];
+  next: number;
+  /** Ready to run: highest priority first, then in order. */
+  waiting: Delivery[];
+  /** Waiting for a retry (or moved here before they were due). */
+  delayed: Set<Delivery>;
+  /**
+   * The caller-chosen ids of every unfinished delivery, with the job to run
+   * once more when one was enqueued while the first is running.
+   */
+  ids: Map<string, { running: boolean; followUp?: StoredJob }>;
+}
+
+type RecurringJob = {
+  jobId: string;
+  json: string | undefined;
+  priority: number;
+  nextRunAt: Date;
+  timer?: ReturnType<typeof setTimeout>;
+} & RecurringSchedule;
+
+interface ActiveJob {
+  id: string;
+  consumerGroup: string;
   enqueuedAt: Date;
   startedAt: Date;
   attempts: number;
 }
 
-interface TerminalJobInfo {
-  id: string;
+interface FinishedJob extends ActiveJob {
   state: "completed" | "failed";
-  enqueuedAt: Date;
-  startedAt: Date;
   finishedAt: Date;
-  attempts: number;
   failedReason?: string;
 }
 
+function decode<T>(json: string | undefined): T {
+  // Every consumer parses the data with its payload schema, see `getQueue`.
+  return (json === undefined ? undefined : JSON.parse(json)) as T;
+}
+
+/** Insert behind every delivery of the same or a higher priority. */
+function insertByPriority({
+  list,
+  delivery,
+}: {
+  list: Delivery[];
+  delivery: Delivery;
+}): void {
+  let index = list.length;
+  while (index > 0 && list[index - 1]!.job.priority < delivery.job.priority) {
+    index--;
+  }
+  list.splice(index, 0, delivery);
+}
+
 /**
- * In-memory queue implementation with consumer group support
+ * The in-process queue backend: one pod only, nothing survives a restart.
+ *
+ * It implements the same contract as the distributed backends (the shared
+ * contract tests run against both), with the same two steps: a job waits in the
+ * inbox until it is due and a group exists, then every group gets its own copy.
  */
 export class InMemoryQueue<T> implements Queue<T> {
-  private jobs: InternalQueueJob<T>[] = [];
-  private consumerGroups = new Map<string, ConsumerGroupState<T>>();
-  private recurringJobs = new Map<string, RecurringJobMetadata<T>>();
-  private semaphore: Semaphore;
+  /** Not due yet, or held because no group is registered. */
+  private readonly inbox = new Set<StoredJob>();
+  private readonly groups = new Map<string, ConsumerGroup<T>>();
+  private readonly recurringJobs = new Map<string, RecurringJob>();
+  private readonly active = new Set<ActiveJob>();
+  /** Most recent first, at most {@link HISTORY_CAP}. */
+  private readonly completed: FinishedJob[] = [];
+  private readonly failed: FinishedJob[] = [];
+  private readonly finishedCounts = { completed: 0, failed: 0 };
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly heartbeat: ReturnType<typeof setInterval> | undefined;
+  /** Rotates, so a busy group cannot starve the others. */
+  private nextGroup = 0;
   private stopped = false;
-  private processing = 0;
-  /**
-   * Jobs that have been claimed by `processNext` (and so removed from `jobs`)
-   * but are still BLOCKED on `semaphore.acquire()` waiting for a concurrency
-   * slot. Without this counter such jobs are invisible to `getStats()` - not in
-   * `jobs` (pending) and not yet counted in `processing` - so under saturation
-   * the reported backlog reads ~0 while hundreds of jobs are actually queued for
-   * a slot. They ARE pending (not executing), so `getStats().pending` adds them.
-   */
-  private awaitingSlot = 0;
-  private stats = {
-    completed: 0,
-    failed: 0,
-  };
-
-  /** Currently-processing jobs, keyed by job id. */
-  private activeJobs = new Map<string, ActiveJobInfo>();
-  /** Most-recent-first ring buffer of completed jobs (capped at {@link HISTORY_CAP}). */
-  private completedHistory: TerminalJobInfo[] = [];
-  /** Most-recent-first ring buffer of failed jobs (capped at {@link HISTORY_CAP}). */
-  private failedHistory: TerminalJobInfo[] = [];
-
-  private logger: Logger;
-  private heartbeatInterval: ReturnType<typeof setInterval> | undefined;
 
   constructor(
-    private name: string,
-    private config: InMemoryQueueConfig,
-    logger: Logger,
+    private readonly name: string,
+    private readonly config: InMemoryQueueConfig,
+    private readonly logger: Logger,
   ) {
-    this.semaphore = new Semaphore(config.concurrency);
-    this.logger = logger;
-
-    // Start heartbeat for resilient job processing (e.g., after system sleep)
+    // Timers do not fire while the machine sleeps: look for due jobs too.
     if (config.heartbeatIntervalMs > 0) {
-      this.heartbeatInterval = setInterval(() => {
-        if (
-          !this.stopped &&
-          this.jobs.length > 0 &&
-          this.consumerGroups.size > 0
-        ) {
-          void this.processNext();
-        }
-      }, config.heartbeatIntervalMs);
+      this.heartbeat = setInterval(
+        () => this.advance(),
+        config.heartbeatIntervalMs,
+      );
     }
   }
 
-  /**
-   * Schedule a callback after a delay.
-   */
-  private scheduleDelayed(ms: number, callback: () => void): void {
-    setTimeout(() => {
-      if (!this.stopped) {
-        callback();
-      }
-    }, ms);
+  private toMs(seconds: number): number {
+    return seconds * 1000 * this.config.delayMultiplier;
   }
+
+  // ─── Producing ──────────────────────────────────────────────────────────
 
   async enqueue({
     data,
@@ -185,66 +168,85 @@ export class InMemoryQueue<T> implements Queue<T> {
     data: T;
     options?: EnqueueOptions;
   }): Promise<string> {
-    if (this.jobs.length >= this.config.maxQueueSize) {
+    assertEnqueueOptions(options);
+    if (this.stopped) throw new Error("Queue has been stopped");
+    const { jobId, priority = 0, startDelay = 0 } = options ?? {};
+    if (jobId !== undefined && this.isInInbox({ id: jobId })) return jobId;
+    this.makeRoom();
+
+    const now = Date.now();
+    const id = jobId ?? crypto.randomUUID();
+    this.store({
+      job: {
+        id,
+        deduplicate: jobId !== undefined,
+        json: JSON.stringify(data),
+        priority,
+        timestamp: new Date(now),
+        dueAt: new Date(now + this.toMs(startDelay)),
+        availableAt: new Date(now + this.toMs(startDelay)),
+      },
+    });
+    return id;
+  }
+
+  private isInInbox({ id }: { id: string }): boolean {
+    for (const job of this.inbox) {
+      if (job.deduplicate && job.id === id) return true;
+    }
+    return false;
+  }
+
+  /** The inbox and the longest group: what `maxQueueSize` limits. */
+  private pendingSize(): number {
+    return (
+      this.inbox.size +
+      Math.max(
+        0,
+        ...[...this.groups.values()].map(
+          (group) => group.waiting.length + group.delayed.size,
+        ),
+      )
+    );
+  }
+
+  /** Refuse a job when the queue is full; jobs nobody can consume go first. */
+  private makeRoom(): void {
+    if (this.pendingSize() < this.config.maxQueueSize) return;
+    for (const group of this.groups.values()) {
+      if (group.consumers.length > 0) continue;
+      const dropped = group.waiting.shift();
+      if (dropped) group.ids.delete(dropped.job.id);
+    }
+    if (this.pendingSize() >= this.config.maxQueueSize) {
       throw new Error(
         `Queue '${this.name}' is full (max: ${this.config.maxQueueSize})`,
       );
     }
-
-    const now = new Date();
-    const delayMs = options?.startDelay
-      ? options.startDelay * 1000 * (this.config.delayMultiplier ?? 1)
-      : 0;
-    const availableAt = delayMs > 0 ? new Date(now.getTime() + delayMs) : now;
-
-    // Use custom jobId if provided, otherwise generate one
-    const jobId = options?.jobId ?? crypto.randomUUID();
-
-    // Check for duplicate jobId
-    if (options?.jobId && this.jobs.some((j) => j.id === options.jobId)) {
-      // Job with this ID already exists, skip silently
-      return options.jobId;
-    }
-
-    const job: InternalQueueJob<T> = {
-      id: jobId,
-      data,
-      priority: options?.priority ?? 0,
-      timestamp: now,
-      attempts: 0,
-      availableAt,
-    };
-
-    // Insert job in priority order (higher priority first)
-    const insertIndex = this.jobs.findIndex(
-      (existingJob) => existingJob.priority! < job.priority!,
-    );
-
-    if (insertIndex === -1) {
-      this.jobs.push(job);
-    } else {
-      this.jobs.splice(insertIndex, 0, job);
-    }
-
-    // Metrics (OTel no-op unless enabled).
-    queueEnqueuedCounter().add(1, { queue: this.name });
-
-    // Trigger processing for all consumer groups (or schedule for later)
-    if (!this.stopped) {
-      if (options?.startDelay) {
-        // Schedule processing when the job becomes available
-        const scheduledDelayMs =
-          options.startDelay * 1000 * (this.config.delayMultiplier ?? 1);
-        this.scheduleDelayed(scheduledDelayMs, () => {
-          void this.processNext();
-        });
-      } else {
-        void this.processNext();
-      }
-    }
-
-    return job.id;
   }
+
+  private store({ job }: { job: StoredJob }): void {
+    queueEnqueuedCounter().add(1, { queue: this.name });
+    this.inbox.add(job);
+    this.wakeAt({ date: job.availableAt });
+    this.advance();
+  }
+
+  private wakeAt({ date }: { date: Date }): void {
+    const ms = date.getTime() - Date.now();
+    if (ms <= 0) return;
+    const timer = setTimeout(
+      () => {
+        this.timers.delete(timer);
+        if (ms > MAX_TIMEOUT) this.wakeAt({ date });
+        else this.advance();
+      },
+      Math.min(ms, MAX_TIMEOUT),
+    );
+    this.timers.add(timer);
+  }
+
+  // ─── Consuming ──────────────────────────────────────────────────────────
 
   async consume({
     consumer,
@@ -252,32 +254,230 @@ export class InMemoryQueue<T> implements Queue<T> {
   }: {
     consumer: QueueConsumer<T>;
     options: ConsumeOptions;
-  }): Promise<void> {
-    const { consumerGroup, maxRetries = 3 } = options;
-
-    // Get or create consumer group
-    let groupState = this.consumerGroups.get(consumerGroup);
-    if (!groupState) {
-      groupState = {
-        consumers: [],
-        nextConsumerIndex: 0,
-        processedJobIds: new Set(),
-      };
-      this.consumerGroups.set(consumerGroup, groupState);
-    }
-
-    // Add consumer to group
-    groupState.consumers.push({
-      id: crypto.randomUUID(),
-      handler: consumer,
-      maxRetries,
+  }): Promise<QueueSubscription> {
+    assertConsumeOptions(options);
+    if (this.stopped) throw new Error("Queue has been stopped");
+    const group = this.groupOf({
+      name: options.consumerGroup,
+      lifetime: options.groupLifetime ?? "shared",
+      maxRetries: options.maxRetries ?? 3,
     });
+    group.consumers.push(consumer);
+    this.advance();
 
-    // Start processing existing jobs
-    if (!this.stopped) {
-      void this.processNext();
+    return {
+      close: async ({ deleteGroup = false } = {}) => {
+        const index = group.consumers.indexOf(consumer);
+        if (index !== -1) group.consumers.splice(index, 1);
+        if (group.consumers.length > 0) return;
+        if (
+          (deleteGroup || group.lifetime === "instance") &&
+          this.groups.get(group.name) === group
+        ) {
+          this.groups.delete(group.name);
+        }
+      },
+    };
+  }
+
+  private groupOf({
+    name,
+    lifetime,
+    maxRetries,
+  }: Pick<ConsumerGroup<T>, "name" | "lifetime" | "maxRetries">): ConsumerGroup<T> {
+    const existing = this.groups.get(name);
+    if (existing) {
+      existing.lifetime = lifetime;
+      existing.maxRetries = maxRetries;
+      return existing;
+    }
+    const group: ConsumerGroup<T> = {
+      name,
+      lifetime,
+      maxRetries,
+      consumers: [],
+      next: 0,
+      waiting: [],
+      delayed: new Set(),
+      ids: new Map(),
+    };
+    this.groups.set(name, group);
+    return group;
+  }
+
+  /** Move everything that is due one step on, and start what fits. */
+  private advance(): void {
+    if (this.stopped) return;
+    const now = Date.now();
+    if (this.groups.size > 0) {
+      for (const job of this.inbox) {
+        if (job.availableAt.getTime() > now) continue;
+        this.inbox.delete(job);
+        for (const group of this.groups.values()) {
+          this.addDelivery({
+            group,
+            delivery: { job, attempts: 0, availableAt: job.availableAt },
+          });
+        }
+      }
+    }
+    for (const group of this.groups.values()) {
+      for (const delivery of group.delayed) {
+        if (delivery.availableAt.getTime() > now) continue;
+        group.delayed.delete(delivery);
+        insertByPriority({ list: group.waiting, delivery });
+      }
+    }
+    while (this.active.size < this.config.concurrency) {
+      const next = this.takeNext();
+      if (!next) break;
+      void this.run(next);
     }
   }
+
+  private addDelivery({
+    group,
+    delivery,
+  }: {
+    group: ConsumerGroup<T>;
+    delivery: Delivery;
+  }): void {
+    const { job } = delivery;
+    if (job.deduplicate) {
+      const existing = group.ids.get(job.id);
+      if (existing) {
+        if (existing.running) existing.followUp = job;
+        return;
+      }
+      group.ids.set(job.id, { running: false });
+    }
+    if (delivery.availableAt.getTime() > Date.now()) {
+      group.delayed.add(delivery);
+      this.wakeAt({ date: delivery.availableAt });
+    } else {
+      insertByPriority({ list: group.waiting, delivery });
+    }
+  }
+
+  private takeNext():
+    | { group: ConsumerGroup<T>; consumer: QueueConsumer<T>; delivery: Delivery }
+    | undefined {
+    const groups = [...this.groups.values()];
+    for (let step = 0; step < groups.length; step++) {
+      const group = groups[(this.nextGroup + step) % groups.length]!;
+      const consumer = group.consumers[group.next % group.consumers.length];
+      if (!consumer || group.waiting.length === 0) continue;
+      group.next++;
+      this.nextGroup = (this.nextGroup + step + 1) % groups.length;
+      return { group, consumer, delivery: group.waiting.shift()! };
+    }
+    return undefined;
+  }
+
+  private async run({
+    group,
+    consumer,
+    delivery,
+  }: {
+    group: ConsumerGroup<T>;
+    consumer: QueueConsumer<T>;
+    delivery: Delivery;
+  }): Promise<void> {
+    const { job } = delivery;
+    const active: ActiveJob = {
+      id: job.id,
+      consumerGroup: group.name,
+      enqueuedAt: job.timestamp,
+      startedAt: new Date(),
+      attempts: delivery.attempts + 1,
+    };
+    this.active.add(active);
+    const known = job.deduplicate ? group.ids.get(job.id) : undefined;
+    if (known) known.running = true;
+    try {
+      await consumer({
+        id: job.id,
+        data: decode<T>(job.json),
+        priority: job.priority,
+        timestamp: job.timestamp,
+        dueAt: job.dueAt,
+        attempts: delivery.attempts,
+      });
+      this.finish({ group, job, active, state: "completed" });
+    } catch (error) {
+      this.logger.error(
+        `Job ${job.id} failed in group ${group.name} (run ${active.attempts} of ${group.maxRetries + 1}):`,
+        error,
+      );
+      // A job that can never succeed (malformed persisted data) skips its
+      // retries and goes straight to failed.
+      if (isUnrecoverableJobError(error) || active.attempts > group.maxRetries) {
+        this.finish({
+          group,
+          job,
+          active,
+          state: "failed",
+          failedReason: extractErrorMessage(error),
+        });
+      } else {
+        if (known) known.running = false;
+        const failedAttempts = active.attempts;
+        const retry: Delivery = {
+          job,
+          attempts: failedAttempts,
+          availableAt: new Date(
+            Date.now() + this.toMs(retryDelaySeconds({ failedAttempts })),
+          ),
+        };
+        group.delayed.add(retry);
+        this.wakeAt({ date: retry.availableAt });
+      }
+    } finally {
+      this.active.delete(active);
+      this.advance();
+    }
+  }
+
+  private finish({
+    group,
+    job,
+    active,
+    state,
+    failedReason,
+  }: {
+    group: ConsumerGroup<T>;
+    job: StoredJob;
+    active: ActiveJob;
+    state: "completed" | "failed";
+    failedReason?: string;
+  }): void {
+    if (job.deduplicate) {
+      const followUp = group.ids.get(job.id)?.followUp;
+      group.ids.delete(job.id);
+      if (followUp) {
+        this.addDelivery({
+          group,
+          delivery: {
+            job: followUp,
+            attempts: 0,
+            availableAt: followUp.availableAt,
+          },
+        });
+      }
+    }
+    this.finishedCounts[state]++;
+    queueProcessedCounter().add(1, { queue: this.name, status: state });
+    const history = this[state];
+    history.unshift({
+      ...active,
+      state,
+      finishedAt: new Date(),
+      ...(failedReason === undefined ? {} : { failedReason }),
+    });
+    if (history.length > HISTORY_CAP) history.length = HISTORY_CAP;
+  }
+
+  // ─── Recurring schedules ────────────────────────────────────────────────
 
   async scheduleRecurring({
     data,
@@ -286,165 +486,107 @@ export class InMemoryQueue<T> implements Queue<T> {
     data: T;
     options: ScheduleRecurringOptions;
   }): Promise<string> {
-    const { jobId, priority = 0 } = options;
+    assertRecurringOptions(options);
+    if (this.stopped) throw new Error("Queue has been stopped");
+    const { jobId, priority = 0, startDelay = 0 } = options;
+    const json = JSON.stringify(data);
 
-    // Check if this is an update to an existing recurring job
-    const existingMetadata = this.recurringJobs.get(jobId);
-    if (existingMetadata) {
-      // UPDATE CASE: Clear existing timer and pending executions
-      if (existingMetadata.timerId) {
-        if ("cronPattern" in existingMetadata) {
-          clearTimeout(existingMetadata.timerId);
-        } else {
-          clearInterval(existingMetadata.timerId);
-        }
-      }
-
-      // Find and remove any pending jobs for this recurring job
-      this.jobs = this.jobs.filter((job) => {
-        if (job.id.startsWith(jobId + ":")) {
-          for (const group of this.consumerGroups.values()) {
-            group.processedJobIds.delete(job.id);
-          }
-          return false;
-        }
-        return true;
-      });
-    }
-
-    // Handle cron-based scheduling
-    if ("cronPattern" in options && options.cronPattern) {
-      const cronPattern = options.cronPattern;
-
-      // Wall-clock cron scheduling with MAX_TIMEOUT handling
-      const scheduleNextCronRun = () => {
-        if (this.stopped) return;
-
-        const metadata = this.recurringJobs.get(jobId);
-        if (!metadata || !metadata.enabled) return;
-
-        try {
-          const interval = parser.parseExpression(cronPattern);
-          const nextRun = interval.next().toDate();
-          const delayMs = nextRun.getTime() - Date.now();
-
-          if (delayMs > MAX_TIMEOUT) {
-            // Chunk long delays - wake up periodically to recalculate
-            metadata.timerId = setTimeout(scheduleNextCronRun, MAX_TIMEOUT);
-            return;
-          }
-
-          metadata.timerId = setTimeout(
-            () => {
-              if (!this.stopped && metadata.enabled) {
-                const uniqueId = `${jobId}:${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-                void this.enqueue({ data, options: { jobId: uniqueId, priority } });
-                scheduleNextCronRun(); // Reschedule for next cron time
-              }
-            },
-            Math.max(0, delayMs),
-          );
-        } catch (error) {
-          this.logger.error(`Invalid cron pattern "${cronPattern}":`, error);
-        }
-      };
-
-      // Store recurring job metadata
-      this.recurringJobs.set(jobId, {
-        jobId,
-        cronPattern,
-        payload: data,
-        priority,
-        enabled: true,
-      });
-
-      // Start cron scheduling
-      scheduleNextCronRun();
-
+    const existing = this.recurringJobs.get(jobId);
+    if (
+      existing &&
+      existing.intervalSeconds === options.intervalSeconds &&
+      existing.cronPattern === options.cronPattern
+    ) {
+      existing.json = json;
+      existing.priority = priority;
       return jobId;
     }
+    if (existing) this.dropRecurring({ job: existing });
 
-    // Handle interval-based scheduling.
-    // TypeScript XOR pattern doesn't narrow well, but intervalSeconds is guaranteed here
-    const intervalSeconds = options.intervalSeconds!;
-    const intervalMs =
-      intervalSeconds * 1000 * (this.config.delayMultiplier ?? 1);
-    // Honor `startDelay` (queue contract: delay the FIRST execution, or run
-    // immediately when not provided). The recurrence is anchored to that first
-    // fire, so the phase offset persists for the schedule's whole life. This is
-    // what lets the health-check scheduler spread equal-interval checks across
-    // the interval (jittered startDelay) instead of every check firing on the
-    // same boot-anchored grid - the thundering-herd that inflates and destabi-
-    // lizes connection setup. Previously startDelay was silently dropped here.
-    const startDelayMs = options.startDelay
-      ? options.startDelay * 1000 * (this.config.delayMultiplier ?? 1)
-      : 0;
-
-    // Store metadata up-front so the fire/interval closures observe an enabled
-    // job (and so `stop()`/the update-case can clear whatever timer is pending).
-    const metadata: RecurringJobMetadata<T> = {
+    const schedule: RecurringSchedule =
+      options.cronPattern === undefined
+        ? { intervalSeconds: options.intervalSeconds }
+        : { cronPattern: options.cronPattern };
+    const job: RecurringJob = {
       jobId,
-      intervalSeconds,
-      payload: data,
+      json,
       priority,
-      enabled: true,
+      nextRunAt:
+        options.cronPattern === undefined
+          ? new Date(Date.now() + this.toMs(startDelay))
+          : nextCronRun({ cronPattern: options.cronPattern }),
+      ...schedule,
     };
-    this.recurringJobs.set(jobId, metadata);
-
-    const fireOnce = (): void => {
-      if (this.stopped || !metadata.enabled) return;
-      const uniqueId = `${jobId}:${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-      void this.enqueue({ data, options: { jobId: uniqueId, priority } });
-    };
-    const startInterval = (): void => {
-      if (this.stopped || !metadata.enabled) return;
-      metadata.timerId = setInterval(fireOnce, intervalMs);
-    };
-
-    if (startDelayMs > 0) {
-      // Phase-shift the whole schedule: the first fire AND the interval start
-      // wait out startDelay, so fires land at startDelay + k * interval.
-      metadata.timerId = setTimeout(() => {
-        fireOnce();
-        startInterval();
-      }, Math.min(startDelayMs, MAX_TIMEOUT));
-    } else {
-      // No delay: preserve the prior behavior of firing the first execution
-      // immediately (awaited), then every interval.
-      const firstJobId = `${jobId}:${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-      await this.enqueue({ data, options: { jobId: firstJobId, priority } });
-      startInterval();
-    }
-
+    this.recurringJobs.set(jobId, job);
+    this.armRecurring({ job });
     return jobId;
   }
 
-  async cancelRecurring({ jobId }: { jobId: string }): Promise<void> {
-    const metadata = this.recurringJobs.get(jobId);
-    if (metadata) {
-      metadata.enabled = false; // Mark as disabled
-
-      // Clear the timer (works for both setTimeout and setInterval)
-      if (metadata.timerId) {
-        if ("cronPattern" in metadata) {
-          clearTimeout(metadata.timerId);
-        } else {
-          clearInterval(metadata.timerId);
-        }
-        metadata.timerId = undefined;
-      }
-
-      // Also cancel any pending jobs
-      this.jobs = this.jobs.filter((job) => {
-        if (job.id.startsWith(jobId + ":")) {
-          for (const group of this.consumerGroups.values()) {
-            group.processedJobIds.delete(job.id);
-          }
-          return false;
-        }
-        return true;
-      });
+  private armRecurring({ job }: { job: RecurringJob }): void {
+    const ms = job.nextRunAt.getTime() - Date.now();
+    if (ms <= 0) {
+      this.fireRecurring({ job });
+      return;
     }
+    job.timer = setTimeout(
+      () => this.armRecurring({ job }),
+      Math.min(ms, MAX_TIMEOUT),
+    );
+  }
+
+  private fireRecurring({ job }: { job: RecurringJob }): void {
+    if (this.stopped || this.recurringJobs.get(job.jobId) !== job) return;
+    const dueAt = job.nextRunAt;
+    if (job.cronPattern === undefined) {
+      // Stay on the grid of the first run; runs missed while the machine slept
+      // are not made up for.
+      const intervalMs = Math.max(1, this.toMs(job.intervalSeconds));
+      const missed = Math.floor((Date.now() - dueAt.getTime()) / intervalMs);
+      job.nextRunAt = new Date(dueAt.getTime() + (missed + 1) * intervalMs);
+    } else {
+      job.nextRunAt = nextCronRun({ cronPattern: job.cronPattern });
+    }
+    job.timer = setTimeout(
+      () => this.armRecurring({ job }),
+      Math.min(job.nextRunAt.getTime() - Date.now(), MAX_TIMEOUT),
+    );
+    try {
+      this.makeRoom();
+    } catch (error) {
+      this.logger.error(`Skipped a run of '${job.jobId}':`, error);
+      return;
+    }
+    this.store({
+      job: {
+        id: `${job.jobId}:${dueAt.getTime()}`,
+        deduplicate: false,
+        json: job.json,
+        priority: job.priority,
+        timestamp: dueAt,
+        dueAt,
+        availableAt: dueAt,
+        recurringId: job.jobId,
+      },
+    });
+  }
+
+  /** Forget a schedule and its runs that have not started. */
+  private dropRecurring({ job }: { job: RecurringJob }): void {
+    if (job.timer) clearTimeout(job.timer);
+    this.recurringJobs.delete(job.jobId);
+    for (const stored of this.inbox) {
+      if (stored.recurringId === job.jobId) this.inbox.delete(stored);
+    }
+    for (const group of this.groups.values()) {
+      group.waiting = group.waiting.filter(
+        (delivery) => delivery.job.recurringId !== job.jobId,
+      );
+    }
+  }
+
+  async cancelRecurring({ jobId }: { jobId: string }): Promise<void> {
+    const job = this.recurringJobs.get(jobId);
+    if (job) this.dropRecurring({ job });
   }
 
   async listRecurringJobs(): Promise<string[]> {
@@ -456,350 +598,212 @@ export class InMemoryQueue<T> implements Queue<T> {
   }: {
     jobId: string;
   }): Promise<RecurringJobDetails<T> | undefined> {
-    const metadata = this.recurringJobs.get(jobId);
-    if (!metadata || !metadata.enabled) {
-      return undefined;
-    }
-
-    const baseDetails = {
-      jobId: metadata.jobId,
-      data: metadata.payload,
-      priority: metadata.priority,
+    const job = this.recurringJobs.get(jobId);
+    if (!job) return undefined;
+    const details = {
+      jobId,
+      data: decode<T>(job.json),
+      priority: job.priority,
+      nextRunAt: job.nextRunAt,
     };
+    return job.cronPattern === undefined
+      ? { ...details, intervalSeconds: job.intervalSeconds }
+      : { ...details, cronPattern: job.cronPattern };
+  }
 
-    if ("cronPattern" in metadata && metadata.cronPattern) {
-      return { ...baseDetails, cronPattern: metadata.cronPattern };
+  // ─── Switching to another backend ───────────────────────────────────────
+
+  async movePending({
+    receive,
+  }: {
+    receive: (job: PendingJob<T>) => Promise<void>;
+  }): Promise<number> {
+    await this.stop();
+    let moved = 0;
+    const hand = async ({
+      job,
+      attempts,
+      availableAt,
+      consumerGroup,
+    }: Delivery & { consumerGroup?: string }) => {
+      await receive({
+        id: job.id,
+        deduplicate: job.deduplicate,
+        data: decode<T>(job.json),
+        priority: job.priority,
+        timestamp: job.timestamp,
+        dueAt: job.dueAt,
+        attempts,
+        ...(availableAt.getTime() > Date.now() ? { availableAt } : {}),
+        ...(consumerGroup === undefined ? {} : { consumerGroup }),
+      });
+      moved++;
+    };
+    for (const job of this.inbox) {
+      await hand({ job, attempts: 0, availableAt: job.availableAt });
+      this.inbox.delete(job);
     }
-    return { ...baseDetails, intervalSeconds: metadata.intervalSeconds! };
+    for (const group of this.groups.values()) {
+      if (group.lifetime === "instance") continue;
+      for (const delivery of [...group.waiting, ...group.delayed]) {
+        await hand({ ...delivery, consumerGroup: group.name });
+        group.delayed.delete(delivery);
+        group.waiting = group.waiting.filter((other) => other !== delivery);
+      }
+    }
+    return moved;
   }
 
-  async getInFlightCount(): Promise<number> {
-    return this.processing;
-  }
-
-  private async processNext(): Promise<void> {
-    if (this.jobs.length === 0 || this.consumerGroups.size === 0) {
+  async importPending({ job }: { job: PendingJob<T> }): Promise<void> {
+    if (this.stopped) throw new Error("Queue has been stopped");
+    const availableAt = job.availableAt ?? new Date();
+    const stored: StoredJob = {
+      id: job.id,
+      deduplicate: job.deduplicate,
+      json: JSON.stringify(job.data),
+      priority: job.priority,
+      timestamp: job.timestamp,
+      dueAt: job.dueAt,
+      availableAt,
+    };
+    if (job.consumerGroup === undefined) {
+      if (job.deduplicate && this.isInInbox({ id: job.id })) return;
+      this.store({ job: stored });
       return;
     }
-
-    const now = new Date();
-
-    // For each consumer group, check if there's a job they haven't processed
-    for (const [groupId, groupState] of this.consumerGroups.entries()) {
-      if (groupState.consumers.length === 0) continue;
-
-      // Find next unprocessed job for this group that is available
-      const job = this.jobs.find(
-        (j) => !groupState.processedJobIds.has(j.id) && j.availableAt <= now,
-      );
-
-      if (!job) continue;
-
-      // Mark as processed by this group
-      groupState.processedJobIds.add(job.id);
-
-      // Select consumer via round-robin
-      const consumerIndex =
-        groupState.nextConsumerIndex % groupState.consumers.length;
-      const selectedConsumer = groupState.consumers[consumerIndex];
-      groupState.nextConsumerIndex++;
-
-      // Process job (don't await - process asynchronously)
-      void this.processJob(job, selectedConsumer, groupId, groupState);
-    }
-
-    // Remove fully processed jobs
-    this.jobs = this.jobs.filter((job) => {
-      // Job is done if all groups have processed it
-      return ![...this.consumerGroups.values()].every((group) =>
-        group.processedJobIds.has(job.id),
-      );
-    });
-  }
-
-  private pushHistory(buf: TerminalJobInfo[], info: TerminalJobInfo): void {
-    buf.unshift(info);
-    if (buf.length > HISTORY_CAP) {
-      buf.length = HISTORY_CAP;
-    }
-  }
-
-  private async processJob(
-    job: InternalQueueJob<T>,
-    consumer: ConsumerGroupState<T>["consumers"][0],
-    groupId: string,
-    groupState: ConsumerGroupState<T>,
-  ): Promise<void> {
-    this.awaitingSlot++;
-    await this.semaphore.acquire();
-    this.awaitingSlot--;
-    this.processing++;
-    const startedAt = new Date();
-    this.activeJobs.set(job.id, {
-      id: job.id,
-      enqueuedAt: job.timestamp,
-      startedAt,
-      attempts: (job.attempts ?? 0) + 1,
-    });
-
-    let isRetrying = false;
-
-    try {
-      await consumer.handler(job);
-      this.stats.completed++;
-      queueProcessedCounter().add(1, { queue: this.name, status: "completed" });
-      this.pushHistory(this.completedHistory, {
-        id: job.id,
-        state: "completed",
-        enqueuedAt: job.timestamp,
-        startedAt,
-        finishedAt: new Date(),
-        attempts: (job.attempts ?? 0) + 1,
+    const group =
+      this.groups.get(job.consumerGroup) ??
+      this.groupOf({
+        name: job.consumerGroup,
+        lifetime: "shared",
+        maxRetries: 3,
       });
-    } catch (error) {
-      this.logger.error(
-        `Job ${job.id} failed in group ${groupId} (attempt ${job.attempts}):`,
-        error,
-      );
-
-      // Retry logic. A job that can never succeed (malformed persisted data)
-      // skips its retries and goes straight to failed.
-      if (
-        !isUnrecoverableJobError(error) &&
-        job.attempts! < consumer.maxRetries
-      ) {
-        job.attempts!++;
-        isRetrying = true;
-
-        // Remove from processed set to allow retry
-        groupState.processedJobIds.delete(job.id);
-
-        // Re-add job to queue for retry (with priority to process soon, preserving availableAt)
-        const insertIndex = this.jobs.findIndex(
-          (existingJob) => existingJob.priority! < (job.priority ?? 0),
-        );
-        if (insertIndex === -1) {
-          this.jobs.push(job);
-        } else {
-          this.jobs.splice(insertIndex, 0, job);
-        }
-
-        // Re-trigger processing with exponential backoff
-        const delay =
-          Math.pow(2, job.attempts!) *
-          1000 *
-          (this.config.delayMultiplier ?? 1);
-        this.scheduleDelayed(delay, () => {
-          void this.processNext();
-        });
-      } else {
-        this.stats.failed++;
-        queueProcessedCounter().add(1, { queue: this.name, status: "failed" });
-        this.pushHistory(this.failedHistory, {
-          id: job.id,
-          state: "failed",
-          enqueuedAt: job.timestamp,
-          startedAt,
-          finishedAt: new Date(),
-          attempts: (job.attempts ?? 0) + 1,
-          failedReason: extractErrorMessage(error),
-        });
-      }
-    } finally {
-      this.activeJobs.delete(job.id);
-      this.processing--;
-      this.semaphore.release();
-
-      // Process next job if available (but not if we're retrying - setTimeout will handle it)
-      if (!isRetrying && this.jobs.length > 0 && !this.stopped) {
-        void this.processNext();
-      }
-    }
+    this.addDelivery({
+      group,
+      delivery: { job: stored, attempts: job.attempts, availableAt },
+    });
+    this.advance();
   }
 
-  async stop(): Promise<void> {
-    this.stopped = true;
+  // ─── Statistics ─────────────────────────────────────────────────────────
 
-    // Clear heartbeat interval
-    if (this.heartbeatInterval) {
-      clearInterval(this.heartbeatInterval);
-      this.heartbeatInterval = undefined;
-    }
-
-    // Clear all recurring job timers (both cron and interval)
-    for (const metadata of this.recurringJobs.values()) {
-      if (metadata.timerId) {
-        if ("cronPattern" in metadata) {
-          clearTimeout(metadata.timerId);
-        } else {
-          clearInterval(metadata.timerId);
-        }
-        metadata.timerId = undefined;
-      }
-      metadata.enabled = false;
-    }
-
-    // Wait for all processing jobs to complete
-    while (this.processing > 0) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+  async getInFlightCount(): Promise<number> {
+    return this.active.size;
   }
 
   async getStats(): Promise<QueueStats> {
+    const now = Date.now();
+    let pending = 0;
+    let delayed = this.recurringJobs.size;
+    for (const job of this.inbox) {
+      if (job.availableAt.getTime() > now) delayed++;
+      else pending++;
+    }
+    for (const group of this.groups.values()) {
+      pending += group.waiting.length;
+      delayed += group.delayed.size;
+    }
     return {
-      pending: this.jobs.length + this.awaitingSlot,
-      processing: this.processing,
-      completed: this.stats.completed,
-      failed: this.stats.failed,
-      consumerGroups: this.consumerGroups.size,
+      pending,
+      delayed,
+      processing: this.active.size,
+      ...this.finishedCounts,
+      consumerGroups: this.groups.size,
       scope: "instance",
     };
   }
 
-  /**
-   * Synthesise `JobSummary` rows for recurring schedules so the UI can
-   * surface them under Pending (and Delayed) between actual fires.
-   *
-   * The in-memory queue runs cron via `setTimeout` and intervals via
-   * `setInterval`; neither materialises the next execution as an entry
-   * in `this.jobs` until the timer fires. Without these synthetic rows,
-   * cron-scheduled work like healthchecks would be invisible to operators
-   * looking at the runtime panel.
-   */
-  private synthesizeRecurringSummaries(): JobSummary[] {
-    const out: JobSummary[] = [];
-    for (const meta of this.recurringJobs.values()) {
-      if (!meta.enabled) continue;
-      let nextRunAt: Date | undefined;
-      if ("cronPattern" in meta && meta.cronPattern) {
-        try {
-          nextRunAt = parser
-            .parseExpression(meta.cronPattern)
-            .next()
-            .toDate();
-        } catch {
-          nextRunAt = undefined;
-        }
-      } else if (meta.intervalSeconds) {
-        // Best-effort: assume "now + intervalMs". The exact next-tick of
-        // an active setInterval isn't observable from outside; this gives
-        // operators an upper bound on the wait.
-        const intervalMs =
-          meta.intervalSeconds * 1000 * (this.config.delayMultiplier ?? 1);
-        nextRunAt = new Date(Date.now() + intervalMs);
+  /** Jobs that have not started, plus one row per recurring schedule. */
+  private notStarted(): JobSummary[] {
+    const now = Date.now();
+    const rows: JobSummary[] = [];
+    const add = ({
+      job,
+      attempts,
+      availableAt,
+      consumerGroup,
+    }: Delivery & { consumerGroup?: string }) => {
+      const isDelayed = availableAt.getTime() > now;
+      rows.push({
+        id: job.id,
+        name: this.name,
+        state: isDelayed ? "delayed" : "waiting",
+        enqueuedAt: job.timestamp,
+        attempts,
+        ...(consumerGroup === undefined ? {} : { consumerGroup }),
+        ...(isDelayed ? { nextRunAt: availableAt } : {}),
+      });
+    };
+    for (const job of this.inbox) {
+      add({ job, attempts: 0, availableAt: job.availableAt });
+    }
+    for (const group of this.groups.values()) {
+      for (const delivery of [...group.waiting, ...group.delayed]) {
+        add({ ...delivery, consumerGroup: group.name });
       }
-      // For synthesised recurring rows, `enqueuedAt` represents "this
-      // schedule is currently active as of now" — not a future fire time.
-      // The future fire time goes in `nextRunAt`. Using a future date
-      // here would make the UI's "x ago" relative formatting report
-      // negative seconds.
-      out.push({
-        id: meta.jobId,
+    }
+    rows.sort((a, b) => a.enqueuedAt.getTime() - b.enqueuedAt.getTime());
+    for (const job of this.recurringJobs.values()) {
+      rows.push({
+        id: job.jobId,
         name: this.name,
         state: "delayed",
+        // The schedule is current as of now; the run lies in the future.
         enqueuedAt: new Date(),
         attempts: 0,
-        nextRunAt,
+        nextRunAt: job.nextRunAt,
         recurring: true,
       });
     }
-    return out;
+    return rows;
   }
 
-  async listJobs(opts: ListJobsOptions): Promise<ListJobsResult> {
-    const limit = Math.max(0, opts.limit);
-    const offset = Math.max(0, opts.offset);
-    const state: JobState = opts.state;
-    const now = Date.now();
-
-    const slice = <X>(all: X[]): { items: X[]; total: number } => ({
-      items: all.slice(offset, offset + limit),
-      total: all.length,
-    });
-
-    let result: { items: JobSummary[]; total: number };
-
-    if (state === "completed" || state === "failed") {
-      const src =
-        state === "completed" ? this.completedHistory : this.failedHistory;
-      const { items, total } = slice(src);
-      result = {
-        total,
-        items: items.map((j) => ({
-          id: j.id,
-          name: this.name,
-          state,
-          enqueuedAt: j.enqueuedAt,
-          startedAt: j.startedAt,
-          finishedAt: j.finishedAt,
-          attempts: j.attempts,
-          failedReason: j.failedReason,
-        })),
-      };
-    } else if (state === "active") {
-      const sorted = [...this.activeJobs.values()].toSorted(
-        (a, b) => a.startedAt.getTime() - b.startedAt.getTime(),
-      );
-      const { items, total } = slice(sorted);
-      result = {
-        total,
-        items: items.map((j) => ({
-          id: j.id,
-          name: this.name,
-          state: "active",
-          enqueuedAt: j.enqueuedAt,
-          startedAt: j.startedAt,
-          attempts: j.attempts,
-        })),
-      };
-    } else {
-      // pending / waiting / delayed: derived from this.jobs PLUS synthetic
-      // entries for active recurring schedules (so cron jobs are visible
-      // between fires).
-      // - waiting: availableAt <= now
-      // - delayed: availableAt > now (real jobs) + recurring schedules
-      // - pending: union, sorted by enqueuedAt (FIFO)
-      const isDelayed = (job: InternalQueueJob<T>) =>
-        job.availableAt.getTime() > now;
-
-      const baseSummaries: JobSummary[] = this.jobs
-        .filter((j) =>
-          state === "pending"
-            ? true
-            : state === "delayed"
-              ? isDelayed(j)
-              : !isDelayed(j),
-        )
-        .map((j) => ({
-          id: j.id,
-          name: this.name,
-          state:
-            state === "pending"
-              ? isDelayed(j)
-                ? ("delayed" as const)
-                : ("waiting" as const)
-              : state,
-          enqueuedAt: j.timestamp,
-          attempts: j.attempts ?? 0,
-        }));
-
-      const recurringSummaries =
-        state === "waiting" ? [] : this.synthesizeRecurringSummaries();
-
-      const all = [...baseSummaries, ...recurringSummaries];
-      const { items, total } = slice(all);
-      result = { items, total };
-    }
-
+  async listJobs({
+    state,
+    offset: requestedOffset,
+    limit: requestedLimit,
+  }: ListJobsOptions): Promise<ListJobsResult> {
+    const offset = Math.max(0, requestedOffset);
+    const limit = Math.max(0, requestedLimit);
+    const rows = this.rowsIn({ state });
+    const items = rows.slice(offset, offset + limit);
     return {
-      items: result.items,
-      total: result.total,
-      hasMore: offset + result.items.length < result.total,
+      items,
+      total: rows.length,
+      hasMore: offset + items.length < rows.length,
     };
+  }
+
+  private rowsIn({ state }: { state: JobState }): JobSummary[] {
+    if (state === "completed" || state === "failed") {
+      return this[state].map((job) => ({ ...job, name: this.name }));
+    }
+    if (state === "active") {
+      return [...this.active]
+        .toSorted((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
+        .map((job) => ({ ...job, name: this.name, state: "active" as const }));
+    }
+    return this.notStarted().filter(
+      (row) => state === "pending" || row.state === state,
+    );
   }
 
   async testConnection(): Promise<ConnectionTestOutcome> {
     // The in-memory queue lives in this process: always available.
     return { ok: true, message: "The in-memory queue is ready." };
+  }
+
+  /** Jobs that have not started stay readable for {@link movePending}. */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
+    for (const job of this.recurringJobs.values()) {
+      if (job.timer) clearTimeout(job.timer);
+    }
+    while (this.active.size > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
   }
 }

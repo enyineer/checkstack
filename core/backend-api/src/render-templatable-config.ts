@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { z } from "zod";
 import {
   renderTemplatePreview,
@@ -145,12 +146,10 @@ export function assertNoSecretTemplatableConflict({
     path: "",
   });
   if (conflict) {
-    throw new Error(
-      `Config schema "${schemaName}" field "${conflict}" is marked both ` +
+    throw pluginError({ code: "CSP309", message: `Config schema "${schemaName}" field "${conflict}" is marked both ` +
         `as a secret (x-secret / x-secret-env) and x-templatable. Secrets ` +
         `and templating are resolved in separate passes and must not be ` +
-        `combined on the same field.`,
-    );
+        `combined on the same field.` });
   }
 }
 

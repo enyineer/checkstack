@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "../utils/registered-context";
 import * as React from "react";
 import { cn, focusRing } from "../utils";
 
@@ -14,8 +15,8 @@ interface OptionCardContextValue {
   register: (value: string) => () => void;
 }
 
-const OptionCardContext = React.createContext<OptionCardContextValue | undefined>(
-  undefined,
+const OptionCardContext = createRegisteredContext<OptionCardContextValue | undefined>(
+  "ui.OptionCardContext",
 );
 
 interface OptionCardGroupBaseProps {

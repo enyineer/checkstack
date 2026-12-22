@@ -606,6 +606,10 @@ const HEALTH_STATE_DESCRIPTIONS: Record<string, string> = {
   evaluated_at: "ISO timestamp this snapshot was computed.",
 };
 
+/** The fields of `health.system` and of each `health.systems[id]`. */
+export const HEALTH_STATE_FIELDS: readonly string[] =
+  Object.keys(HEALTH_STATE_PROPERTIES);
+
 function buildHealthStateChildren(prefix: string): VariableEntry[] {
   return Object.entries(HEALTH_STATE_PROPERTIES).map(([key, jsonSchema]) => ({
     path: `${prefix}.${key}`,

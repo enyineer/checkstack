@@ -56,8 +56,11 @@ const sanitizeOnlyPlugins: RehypePlugins = [[rehypeSanitize, mentionSafeSchema]]
  * actually embeds HTML, so it is loaded on first use instead of sitting on the
  * boot path of every page that can render markdown. Once loaded it is cached
  * module-wide, so later renders are synchronous.
+ *
+ * @perCopy a lazily loaded module.
  */
 let rawPipeline: RehypePlugins | undefined;
+/** @perCopy a lazily loaded module. */
 let rawPipelineLoading: Promise<void> | undefined;
 
 function loadRawPipeline(): Promise<void> {

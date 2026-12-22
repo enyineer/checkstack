@@ -1,3 +1,4 @@
+import { DeliveryRetryPayloadSchema, deliveryRetryJobId, deliveryRetryWorker, type EnqueueDeliveryRetry } from "./delivery-retry";
 import {
   createWebhookFetch,
   defineNotificationStrategy,
@@ -370,7 +371,31 @@ export default createBackendPlugin({
         }
         );
 
+        // A retryable channel failure is sent again from the queue, on any pod.
+        const deliveryRetry = env.registerWorker({
+          ...deliveryRetryWorker,
+          payload: DeliveryRetryPayloadSchema,
+          handler: async ({ data }) => {
+            await (data.kind === "user"
+              ? externalDelivery.retryDelivery({ data })
+              : teamChannels.retryDelivery({ data }));
+          },
+        });
+        const enqueueRetry: EnqueueDeliveryRetry = async ({ data, delaySeconds }) => {
+          try {
+            await deliveryRetry.enqueue({
+              data,
+              startDelay: delaySeconds,
+              jobId: deliveryRetryJobId({ data }),
+            });
+          } catch (error) {
+            logger.error(
+              `[external-delivery] Could not queue a retry: ${extractErrorMessage(error)}`,
+            );
+          }
+        };
         const externalDelivery = createExternalDelivery({
+          enqueueRetry,
           database: db,
           logger,
           strategyRegistry,
@@ -403,6 +428,7 @@ export default createBackendPlugin({
           interactions: interactionStore,
           acknowledgeActions,
           buildDigest: (args) => externalDelivery.buildDigest(args),
+          enqueueRetry,
         });
         env
           .getExtensionPoint(aiToolExtensionPoint)
@@ -626,6 +652,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "notification-team-channel-cleanup",
+            staleAfterSeconds: "never",
           },
         });
 
@@ -653,6 +680,7 @@ export default createBackendPlugin({
               );
             }
           },
+          options: { mode: "broadcast" },
         });
 
         // Populate the late-bound dispatch hook sink. After this

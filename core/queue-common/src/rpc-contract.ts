@@ -2,6 +2,7 @@ import {
   connectionTestResultSchema,
   createClientDefinition,
   proc,
+  partialUpdate,
 } from "@checkstack/common";
 import { z } from "zod";
 import { queueAccess } from "./access";
@@ -109,7 +110,7 @@ export const queueContract = {
     access: [queueAccess.settings.manage],
   })
     .route({ method: "PATCH" })
-    .input(QueueLagThresholdsSchema)
+    .input(partialUpdate(QueueLagThresholdsSchema))
     .output(QueueLagThresholdsSchema),
 
   // List jobs in a state — read access. Payloads omitted by design.

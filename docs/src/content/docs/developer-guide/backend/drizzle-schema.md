@@ -39,7 +39,7 @@ CREATE TABLE "items" (
 );
 ```
 
-At runtime, the plugin's `search_path` ensures tables are created in the correct schema (e.g., `plugin_my_feature`).
+At runtime, the plugin's `search_path` ensures tables are created in the correct schema (e.g., `plugin_my-feature`).
 
 The loader runs each plugin's migrations on a **single pinned connection**
 checked out from the shared admin pool, with a **strict** `search_path =
@@ -149,6 +149,10 @@ This per-plugin tracking ensures:
 - Each plugin's migration history is isolated
 - Baseline regeneration for one plugin doesn't impact others
 
+## Changed migrations
+
+Drizzle decides what to run by the time stamp of each migration, so it never notices that a file it already ran was edited. The platform keeps a digest of every shipped file next to the migrations table and warns when one changed ([CSP115](/checkstack/developer-guide/reference/boot-rules/#csp115)). `bun run doctor` finds the more common mistake before you pack: a `schema.ts` that is ahead of the migrations.
+
 ## Rename a plugin
 
 The plugin id is part of the schema name, of stored settings, of access rule and capability ids in roles, and of the resource types in team grants. Avoid renaming a released plugin. If you must, list the ids it had before, oldest first:
@@ -169,10 +173,10 @@ The people who run your plugin do nothing. On the next start the host carries ov
 
 If an earlier version of your plugin already ran under the new id and created a schema there, the host uses the old data when that schema is empty, and renames the empty one to `replaced_...`. When both hold data, it changes nothing: your plugin runs with the data it has now, and an administrator sees a banner with two buttons that decide which data to use. Nothing is ever dropped.
 
-You have to migrate the ids that OTHER plugins store about yours, because only they know where those are: strategy, action, source type or widget ids (`old-name.my-strategy`) in health checks, automations, notification settings, telemetry sources and dashboards. Keep such an id stable instead of renaming it. While pods of the old and the new version run side by side, the old ones cannot reach your plugin's tables any more.
+You have to migrate the ids that OTHER plugins store about yours, because only they know where those are: strategy, action, source type or widget ids (`old-name.my-strategy`) in health checks, automations, notification settings, telemetry sources and dashboards. Keep such an id stable instead of renaming it. While instances of the old and the new version run side by side, the old ones cannot reach your plugin's tables any more. When an upgrade that renames the plugin fails on the instance where it was installed, everything moves back and the old version runs again.
 
 > [!CAUTION]
-> Never list the id of another plugin that may be installed. The host leaves its data alone and logs an error.
+> Never list the id of another plugin. An id that belongs to an installed plugin is refused ([CSP106](/checkstack/developer-guide/reference/boot-rules/#csp106)), and the data of a built-in plugin is never adopted.
 
 ## Dependencies
 
@@ -203,9 +207,9 @@ Schema names follow the pattern `plugin_{pluginId}`:
 
 - `pluginId: "catalog"` → schema `plugin_catalog`
 - `pluginId: "auth"` → schema `plugin_auth`
-- `pluginId: "my-feature"` → schema `plugin_my_feature`
+- `pluginId: "my-feature"` → schema `plugin_my-feature`
 
-> **Note**: Hyphens in plugin IDs are converted to underscores for valid PostgreSQL schema names.
+> **Note**: A dash stays a dash, so quote the name in SQL you type yourself: `SELECT * FROM "plugin_my-feature"."items"`.
 
 ## SafeDatabase Type
 

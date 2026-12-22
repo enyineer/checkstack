@@ -627,6 +627,8 @@ export interface TriageAcknowledgeExtensionPoint {
  * The handle a domain plugin uses to acknowledge on Home for a user, so it
  * needs no host-level impersonation service. Available once triage has
  * initialized (use it from a handler or `afterPluginsReady`).
+ *
+ * @calledAfterInit
  */
 export const triageAcknowledgeExtensionPoint =
   createExtensionPoint<TriageAcknowledgeExtensionPoint>({

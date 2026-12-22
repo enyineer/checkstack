@@ -72,7 +72,7 @@ describe("BrowserFlowCollector config", () => {
     const json = toJsonSchema(new BrowserFlowCollector().config.schema) as {
       properties: Record<string, Record<string, unknown>>;
     };
-    expect(json.properties.steps?.["x-field-kind"]).toBe("browserSteps");
+    expect(json.properties.steps?.["x-field-kind"]).toBe("healthcheck-browser.steps");
     expect(json.properties.steps?.["x-editor-kind"]).toBeUndefined();
   });
 

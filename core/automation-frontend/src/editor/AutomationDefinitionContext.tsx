@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "@checkstack/frontend-api";
 import React from "react";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 
@@ -12,7 +13,10 @@ interface AutomationDefinitionContextValue {
 }
 
 const AutomationDefinitionContext =
-  React.createContext<AutomationDefinitionContextValue | null>(null);
+  createRegisteredContext<AutomationDefinitionContextValue | null>(
+  "automation-frontend.AutomationDefinitionContext",
+  null,
+);
 
 export const AutomationDefinitionProvider: React.FC<{
   definition: AutomationDefinition;

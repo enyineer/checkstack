@@ -7,7 +7,7 @@
 
 ### ConsumeOptions
 ```ts
-interface ConsumeOptions { consumerGroup: string; maxRetries?: number; }
+interface ConsumeOptions { consumerGroup: string; groupLifetime?: "shared" | "instance"; maxRetries?: number; }
 ```
 
 ### CreateQueueArgs
@@ -27,7 +27,7 @@ type JobState = "pending" | "waiting" | "active" | "delayed" | "completed" | "fa
 
 ### JobSummary
 ```ts
-interface JobSummary { id: string; name?: string; state: JobState; enqueuedAt: Date; startedAt?: Date; finishedAt?: Date; attempts: number; failedReason?: string; nextRunAt?: Date; recurring?: boolean; }
+interface JobSummary { id: string; name?: string; consumerGroup?: string; state: JobState; enqueuedAt: Date; startedAt?: Date; finishedAt?: Date; attempts: number; failedReason?: string; nextRunAt?: Date; recurring?: boolean; }
 ```
 
 ### ListJobsOptions
@@ -40,9 +40,19 @@ interface ListJobsOptions { state: JobState; offset: number; limit: number; }
 interface ListJobsResult { items: JobSummary[]; total: number | null; hasMore: boolean; }
 ```
 
+### PendingJob
+```ts
+interface PendingJob<T = unknown> { id: string; deduplicate: boolean; data: T; priority: number; timestamp: Date; dueAt: Date; availableAt?: Date; attempts: number; consumerGroup?: string; }
+```
+
+### QUEUE_MAX_PRIORITY
+```ts
+const QUEUE_MAX_PRIORITY: 1000
+```
+
 ### Queue
 ```ts
-interface Queue<T = unknown> { enqueue(args: { data: T; options?: EnqueueOptions; }): Promise<string>; consume(args: { consumer: QueueConsumer<T>; options: ConsumeOptions; }): Promise<void>; scheduleRecurring(args: { data: T; options: ScheduleRecurringOptions; }): Promise<string>; cancelRecurring(args: { jobId: string; }): Promise<void>; listRecurringJobs(): Promise<string[]>; getRecurringJobDetails(args: { jobId: string; }): Promise<RecurringJobDetails<T> | undefined>; getInFlightCount(): Promise<number>; testConnection(): Promise<ConnectionTestOutcome>; stop(): Promise<void>; getStats(): Promise<QueueStats>; listJobs(opts: ListJobsOptions): Promise<ListJobsResult>; }
+interface Queue<T = unknown> { enqueue(args: { data: T; options?: EnqueueOptions; }): Promise<string>; consume(args: { consumer: QueueConsumer<T>; options: ConsumeOptions; }): Promise<QueueSubscription>; scheduleRecurring(args: { data: T; options: ScheduleRecurringOptions; }): Promise<string>; cancelRecurring(args: { jobId: string; }): Promise<void>; listRecurringJobs(): Promise<string[]>; getRecurringJobDetails(args: { jobId: string; }): Promise<RecurringJobDetails<T> | undefined>; movePending(args: { receive: (job: PendingJob<T>) => Promise<void>; }): Promise<number>; importPending(args: { job: PendingJob<T>; }): Promise<void>; getInFlightCount(): Promise<number>; testConnection(): Promise<ConnectionTestOutcome>; stop(): Promise<void>; getStats(): Promise<QueueStats>; listJobs(opts: ListJobsOptions): Promise<ListJobsResult>; }
 ```
 
 ### QueueActiveState
@@ -62,22 +72,27 @@ interface QueueConsumer<T = unknown> { (job: QueueJob<T>): Promise<void>; }
 
 ### QueueJob
 ```ts
-interface QueueJob<T = unknown> { id: string; data: T; priority?: number; timestamp: Date; attempts?: number; }
+interface QueueJob<T = unknown> { id: string; data: T; priority?: number; timestamp: Date; dueAt: Date; attempts?: number; }
 ```
 
 ### QueueManager
 ```ts
-interface QueueManager { getQueue<T>(name: string): Queue<T>; getActivePlugin(): string; getPlugins(): QueuePlugin<unknown>[]; getPlugin(id: string): QueuePlugin<unknown> | undefined; getActiveConfig(): unknown; setActiveBackend(args: { pluginId: string; config: unknown; }): Promise<SwitchResult>; testBackend(args: { pluginId: string; config: unknown; }): Promise<ConnectionTestResult>; getActiveState(): QueueActiveState; getInFlightJobCount(): Promise<number>; getAggregatedStats(): Promise<QueueStats>; listJobs(opts: ListJobsOptions): Promise<ListJobsResult>; listAllRecurringJobs(): Promise<RecurringJobInfo[]>; startPolling(intervalMs?: number): void; shutdown(): Promise<void>; }
+interface QueueManager { recordSkippedJob(args: { queue: string; consumerGroup: string; dueAt: Date; }): void; listSkippedJobs(): Promise<SkippedJobs[]>; getQueue<T>(name: string): Queue<T>; getActivePlugin(): string; getPlugins(): QueuePlugin<unknown>[]; getPlugin(id: string): QueuePlugin<unknown> | undefined; getActiveConfig(): unknown; getConfigView(args: { pluginId: string; }): Promise<{ config: Record<string, unknown>; storedSecretFields: string[]; }>; setActiveBackend(args: { pluginId: string; config: unknown; }): Promise<SwitchResult>; testBackend(args: { pluginId: string; config: unknown; }): Promise<ConnectionTestResult>; getActiveState(): QueueActiveState; getAggregatedStats(): Promise<QueueStats>; listJobs(opts: ListJobsOptions): Promise<ListJobsResult>; listAllRecurringJobs(): Promise<RecurringJobInfo[]>; startPolling(intervalMs?: number): void; shutdown(): Promise<void>; }
 ```
 
 ### QueuePlugin
 ```ts
-interface QueuePlugin<Config = unknown> extends RegistryDefinition<Config, QueueCapabilities> { capabilities: QueueCapabilities; isDefault?: boolean; createQueue<T>(args: CreateQueueArgs<Config>): Queue<T>; }
+interface QueuePlugin<Config = unknown> extends RegistryDefinition<Config, QueueCapabilities> { capabilities: QueueCapabilities; isDefault?: boolean; storageKey?(args: { config: Config; }): string; createQueue<T>(args: CreateQueueArgs<Config>): Queue<T>; }
 ```
 
 ### QueueStats
 ```ts
-interface QueueStats { pending: number; processing: number; completed: number; failed: number; consumerGroups: number; scope: "instance" | "cluster"; }
+interface QueueStats { pending: number; delayed: number; processing: number; completed: number; failed: number; consumerGroups: number; scope: "instance" | "cluster"; }
+```
+
+### QueueSubscription
+```ts
+interface QueueSubscription { close(args?: { deleteGroup?: boolean; }): Promise<void>; }
 ```
 
 ### ReconcileRecurringJobsResult
@@ -110,9 +125,14 @@ type RecurringSchedule = { intervalSeconds: number; cronPattern?: never; } | { c
 type ScheduleRecurringOptions = { jobId: string; startDelay?: number; priority?: number; } & RecurringSchedule;
 ```
 
+### SkippedJobs
+```ts
+interface SkippedJobs { queue: string; consumerGroup: string; count: number; oldestDueAt: Date; lastSkippedAt: Date; }
+```
+
 ### SwitchResult
 ```ts
-interface SwitchResult { success: boolean; migratedRecurringJobs: number; warnings: string[]; }
+interface SwitchResult { success: boolean; migratedRecurringJobs: number; movedJobs: number; warnings: string[]; }
 ```
 
 ### UnrecoverableJobError
@@ -120,13 +140,38 @@ interface SwitchResult { success: boolean; migratedRecurringJobs: number; warnin
 class UnrecoverableJobError { cause?: unknown; constructor(__0: { message: string; cause?: unknown; }); message: string; name: string; readonly __checkstackUnrecoverableJob: true; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
+### assertConsumeOptions
+```ts
+function assertConsumeOptions(options: ConsumeOptions): void
+```
+
+### assertEnqueueOptions
+```ts
+function assertEnqueueOptions(options: EnqueueOptions | undefined): void
+```
+
+### assertRecurringOptions
+```ts
+function assertRecurringOptions(options: ScheduleRecurringOptions): void
+```
+
 ### isUnrecoverableJobError
 ```ts
 function isUnrecoverableJobError(error: unknown): error is UnrecoverableJobError
 ```
 
+### nextCronRun
+```ts
+function nextCronRun({ cronPattern, after, }: { cronPattern: string; after?: Date; }): Date
+```
+
 ### reconcileRecurringJobs
 ```ts
 function reconcileRecurringJobs<T>({ queue, desired, ownsJobId, }: { queue: Queue<T>; desired: ReadonlyArray<RecurringJobSpec<T>>; ownsJobId: (jobId: string) => boolean; }): Promise<ReconcileRecurringJobsResult>
+```
+
+### retryDelaySeconds
+```ts
+function retryDelaySeconds({ failedAttempts, }: { failedAttempts: number; }): number
 ```
 

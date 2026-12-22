@@ -1,10 +1,14 @@
+import { createRegisteredContext } from "../utils/registered-context";
 import * as React from "react";
 import { cn, focusRing } from "../utils";
 import { TableScroller } from "./TableScroller";
 
 export type TableDensity = "default" | "compact";
 
-const TableDensityContext = React.createContext<TableDensity>("default");
+const TableDensityContext = createRegisteredContext<TableDensity>(
+  "ui.TableDensityContext",
+  "default",
+);
 
 /**
  * A table. It scrolls sideways inside a {@link TableScroller} when it is wider

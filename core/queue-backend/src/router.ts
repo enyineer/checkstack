@@ -1,8 +1,6 @@
 import {
   notFound,
-  readConfigView,
   toJsonSchema,
-  ConfigService,
   SettingsService,
   implementContract,
 } from "@checkstack/backend-api";
@@ -11,17 +9,19 @@ import {
   queueLagThresholds,
 } from "@checkstack/queue-common";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage, toRegistryMetaDto } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  toRegistryMetaDto,
+  mergePartialUpdate,
+} from "@checkstack/common";
 
 import { calculateLagSeverity } from "./problems";
 
 const os = implementContract(queueContract);
 
 export const createQueueRouter = ({
-  configService,
   settings,
 }: {
-  configService: ConfigService;
   settings: SettingsService;
 }) => {
   return os.router({
@@ -56,10 +56,8 @@ export const createQueueRouter = ({
         };
       }
 
-      const shown = await readConfigView({
-        configService,
-        id: activePluginId,
-        config: plugin.config,
+      const shown = await context.queueManager.getConfigView({
+        pluginId: activePluginId,
       });
 
       return {
@@ -75,8 +73,12 @@ export const createQueueRouter = ({
     updateConfiguration: os.updateConfiguration.handler(
       async ({ input, context }) => {
         const { pluginId, config } = input;
+        let warnings: string[];
         try {
-          await context.queueManager.setActiveBackend({ pluginId, config });
+          ({ warnings } = await context.queueManager.setActiveBackend({
+            pluginId,
+            config,
+          }));
         } catch (error) {
           // A refusal that names the field to fix reaches the form as it is.
           if (error instanceof ORPCError) throw error;
@@ -92,13 +94,10 @@ export const createQueueRouter = ({
         return {
           pluginId,
           ...(plugin
-            ? await readConfigView({
-                configService,
-                id: pluginId,
-                config: plugin.config,
-              })
+            ? await context.queueManager.getConfigView({ pluginId })
             : { config: {}, storedSecretFields: [] }),
           status: "active" as const,
+          ...(warnings.length > 0 ? { warnings } : {}),
         };
       }
     ),
@@ -122,8 +121,11 @@ export const createQueueRouter = ({
     }),
 
     getStats: os.getStats.handler(async ({ context }) => {
-      const stats = await context.queueManager.getAggregatedStats();
-      return stats;
+      const [stats, skipped] = await Promise.all([
+        context.queueManager.getAggregatedStats(),
+        context.queueManager.listSkippedJobs(),
+      ]);
+      return { ...stats, skipped };
     }),
 
     getLagStatus: os.getLagStatus.handler(async ({ context }) => {
@@ -148,6 +150,7 @@ export const createQueueRouter = ({
         items: result.items.map((s) => ({
           id: s.id,
           name: s.name,
+          consumerGroup: s.consumerGroup,
           state: s.state,
           enqueuedAt: s.enqueuedAt,
           startedAt: s.startedAt,
@@ -164,20 +167,24 @@ export const createQueueRouter = ({
 
     updateLagThresholds: os.updateLagThresholds.handler(
       async ({ input, context }) => {
-        // Validate that warning < critical
-        if (input.warningThreshold >= input.criticalThreshold) {
+        const next = mergePartialUpdate({
+          schema: queueLagThresholds.schema,
+          current: await settings.get(queueLagThresholds),
+          update: input,
+        });
+        if (next.warningThreshold >= next.criticalThreshold) {
           throw new ORPCError("BAD_REQUEST", {
             message: "Warning threshold must be less than critical threshold",
           });
         }
 
-        await settings.set({ def: queueLagThresholds, value: input });
+        await settings.set({ def: queueLagThresholds, value: next });
 
         context.logger.info(
-          `Queue lag thresholds updated: warning=${input.warningThreshold}, critical=${input.criticalThreshold}`
+          `Queue lag thresholds updated: warning=${next.warningThreshold}, critical=${next.criticalThreshold}`
         );
 
-        return input;
+        return next;
       }
     ),
   });

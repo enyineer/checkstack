@@ -111,6 +111,7 @@ function harness({
           },
         ],
       })),
+    problemIsOpen: async () => true,
     setResponder: async () => {},
     acknowledgeOnHome: async () => {},
     emit: async () => {},

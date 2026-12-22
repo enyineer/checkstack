@@ -141,6 +141,7 @@ export function secretSchemaPaths(schema: z.ZodTypeAny): string[][] {
   return [...paths.values()];
 }
 
+/** @perCopy remembers what it computed from the schema itself. */
 const secretBearing = new WeakMap<z.ZodTypeAny, boolean>();
 
 /** Whether a schema declares a `secret()` anywhere, at any depth. */

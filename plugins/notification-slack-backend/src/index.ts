@@ -477,7 +477,7 @@ function createSlackStrategy({
     });
     return result.ok
       ? { success: true }
-      : { success: false, error: result.error, retryAfterMs: result.retryAfterMs };
+      : { success: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
   };
 
   /**
@@ -535,6 +535,7 @@ function createSlackStrategy({
         return {
           success: false,
           error: `Slack rejected the message: ${reply.error}`,
+          failure: reply.failure,
           retryAfterMs: reply.retryAfterMs,
         };
       }
@@ -552,6 +553,7 @@ function createSlackStrategy({
       return {
         success: false,
         error: `Slack rejected the message: ${posted.error}`,
+        failure: posted.failure,
         retryAfterMs: posted.retryAfterMs,
       };
     }
@@ -661,6 +663,7 @@ function createSlackStrategy({
       if (!target.webhookUrl) {
         return {
           success: false,
+          failure: "permanent",
           error: target.channelId
             ? "This Slack channel needs the bot token in the Slack settings (or a webhook URL)"
             : "User has not configured their Slack webhook URL",
@@ -691,11 +694,13 @@ function createSlackStrategy({
           : {
               success: false,
               error: `Slack rejected the message: ${posted.error}`,
+              failure: posted.failure,
               retryAfterMs: posted.retryAfterMs,
             };
       }
       return {
         success: false,
+        failure: "permanent",
         error: target.channelId
           ? "This Slack channel needs the bot token in the Slack settings (or a webhook URL)"
           : "User has not configured their Slack webhook URL",

@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 import { proc } from "./procedure-builder";
 import type { AccessRule } from "./access-utils";
@@ -5,6 +6,7 @@ import type { Text } from "./text";
 import { Versioned } from "./config-versioning";
 import type { MigrationChain } from "./migration";
 import { redactSchema, secretsOptionalSchema } from "./secret-schema";
+import { partialUpdate } from "./partial-update";
 
 /**
  * `defineSettings`: ONE declaration per set of settings.
@@ -14,7 +16,8 @@ import { redactSchema, secretsOptionalSchema } from "./secret-schema";
  * - the stored shape: `id` (the config id inside the plugin's scope; PERSISTED,
  *   never rename it), `version` and the `migrations` that carry an old stored
  *   row forward, as a `Versioned`;
- * - the `get` and `update` contract procedures, with their `meta.ai` (so the
+ * - the `get` and `update` contract procedures (`update` changes only the
+ *   fields it is given, nested ones too: see {@link partialUpdate}), with their `meta.ai` (so the
  *   settings stay discoverable and proposable by agents), their access rule and
  *   a redacted output (secret fields never leave the backend);
  *
@@ -81,11 +84,6 @@ export interface DefineSettingsOptions<
   /** Procedure names. Persisted in API snapshots, AI skills and the SDK. */
   names?: { get: TGet; update: TUpdate };
   /**
-   * `merge` (default): `update` takes a partial and changes only the fields
-   * passed. `replace`: `update` takes the whole value.
-   */
-  update?: "merge" | "replace";
-  /**
    * The human title (REQUIRED, never derived from the procedure name) and the
    * description agents search by of the get and update tools; required whenever
    * `access` is set.
@@ -116,8 +114,6 @@ export interface SettingsDefinition<
   readonly config: Versioned<z.infer<T>>;
   readonly schema: T;
   readonly default: z.infer<T>;
-  /** How `update` applies its input. */
-  readonly updateMode: "merge" | "replace";
   /** `schema` with every secret field removed: what a read returns. */
   readonly redactedSchema: z.ZodType<RedactedOf<T>, RedactedOf<T>>;
   /** Procedure names, when procedures are emitted. */
@@ -221,7 +217,6 @@ export function defineSettings<
     schema,
     migrations,
     access,
-    update: updateMode = "merge",
     ai,
   } = options;
 
@@ -243,9 +238,7 @@ export function defineSettings<
   let procedures: Record<string, unknown> = {};
   if (access) {
     if (!ai) {
-      throw new Error(
-        `defineSettings("${id}"): "ai" (descriptions of the get and update tools) is required when "access" is set.`,
-      );
+      throw pluginError({ code: "CSP313", message: `defineSettings("${id}"): "ai" (descriptions of the get and update tools) is required when "access" is set.` });
     }
     names = options.names ?? {
       get: `get${pascal(id)}Settings` as TGet,
@@ -256,9 +249,9 @@ export function defineSettings<
     // An object maps to an object: its secrets, at any depth, become optional.
     // Rebuilt from its shape: a cross-field rule cannot be checked on a patch
     // or on a kept secret. The save validates the merged value in full.
-    const writable = z.object((secretsOptionalSchema(schema) as z.ZodObject).shape);
-    const inputSchema =
-      updateMode === "merge" ? writable.partial() : writable;
+    const inputSchema = partialUpdate(
+      z.object((secretsOptionalSchema(schema) as z.ZodObject).shape),
+    );
     procedures = {
       [names.get]: buildGetProcedure({
         access: read,
@@ -289,7 +282,6 @@ export function defineSettings<
     config,
     schema,
     default: options.default,
-    updateMode,
     redactedSchema,
     names,
     procedures: procedures as ProceduresOf<TSchema, TGet, TUpdate>,

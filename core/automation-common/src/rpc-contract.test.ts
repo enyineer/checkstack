@@ -36,7 +36,7 @@ describe("listAutomations instanceAccess", () => {
 
 describe("getAutomation instanceAccess", () => {
   test("uses idParam 'id'", () => {
-    expect(metaFor("getAutomation").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("getAutomation").instanceAccess).toEqual({ by: "id", idParam: "id" });
   });
 });
 
@@ -44,25 +44,25 @@ describe("getAutomation instanceAccess", () => {
 
 describe("updateAutomation instanceAccess", () => {
   test("uses idParam 'id' (UpdateAutomationInputSchema.id)", () => {
-    expect(metaFor("updateAutomation").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("updateAutomation").instanceAccess).toEqual({ by: "id", idParam: "id" });
   });
 });
 
 describe("deleteAutomation instanceAccess", () => {
   test("uses idParam 'id'", () => {
-    expect(metaFor("deleteAutomation").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("deleteAutomation").instanceAccess).toEqual({ by: "id", idParam: "id" });
   });
 });
 
 describe("toggleAutomation instanceAccess", () => {
   test("uses idParam 'id'", () => {
-    expect(metaFor("toggleAutomation").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("toggleAutomation").instanceAccess).toEqual({ by: "id", idParam: "id" });
   });
 });
 
 describe("manualRun instanceAccess", () => {
   test("uses idParam 'automationId' (ManualRunInputSchema field)", () => {
-    expect(metaFor("manualRun").instanceAccess).toEqual({ by: "id", param: "automationId" });
+    expect(metaFor("manualRun").instanceAccess).toEqual({ by: "id", idParam: "automationId" });
   });
 });
 

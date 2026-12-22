@@ -99,7 +99,7 @@ describe("resolveProcedureGate", () => {
 
   it("classifies idParam and resolves the resource id from the input", () => {
     const gate = ruleGate({
-      procedure: procedure(meta([automationAccess.manage], { by: "id", param: "id" })),
+      procedure: procedure(meta([automationAccess.manage], { by: "id", idParam: "id" })),
       input: { id: "auto-1" },
     });
     expect(gate.kind).toBe("idParam");
@@ -110,7 +110,7 @@ describe("resolveProcedureGate", () => {
   it("resolves a nested dot-notation idParam path", () => {
     const gate = ruleGate({
       procedure: procedure(
-        meta([automationAccess.read], { by: "id", param: "params.systemId" }),
+        meta([automationAccess.read], { by: "id", idParam: "params.systemId" }),
       ),
       input: { params: { systemId: "sys-9" } },
     });
@@ -119,7 +119,7 @@ describe("resolveProcedureGate", () => {
 
   it("leaves resourceId undefined when the input omits the id", () => {
     const gate = ruleGate({
-      procedure: procedure(meta([automationAccess.manage], { by: "id", param: "id" })),
+      procedure: procedure(meta([automationAccess.manage], { by: "id", idParam: "id" })),
       input: {},
     });
     expect(gate.kind).toBe("idParam");
@@ -128,7 +128,7 @@ describe("resolveProcedureGate", () => {
 
   it("uses the rule's own level for idParam action (read stays read)", () => {
     const gate = ruleGate({
-      procedure: procedure(meta([automationAccess.read], { by: "id", param: "id" })),
+      procedure: procedure(meta([automationAccess.read], { by: "id", idParam: "id" })),
       input: { id: "auto-1" },
     });
     expect(gate.action).toBe("read");

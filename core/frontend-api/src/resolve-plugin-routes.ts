@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import {
   settingsPageGate,
   settingsRoutes,
@@ -75,9 +76,7 @@ function requireLoader({
   pageId: string;
 }): SettingsPageLoader {
   if (loader === undefined) {
-    throw new Error(
-      `Settings page "${pageId}": ${what} has no loader. Add it to the page registration.`,
-    );
+    throw pluginError({ code: "CSP611", message: `Settings page "${pageId}": ${what} has no loader. Add it to the page registration.` });
   }
   return loader;
 }
@@ -171,9 +170,7 @@ function contributedRoute({
   );
   if (target === undefined) return undefined;
   if (registration.load === undefined) {
-    throw new Error(
-      `Settings section "${contribution.pageId}/${contribution.section.id}" has its own route but no loader.`,
-    );
+    throw pluginError({ code: "CSP611", message: `Settings section "${contribution.pageId}/${contribution.section.id}" has its own route but no loader.` });
   }
   const route: RouteDefinition = {
     ...base,

@@ -4,8 +4,7 @@ import { PluginInstallError } from "./plugin-install-error";
 
 /**
  * Narrow the open `PluginSource` envelope to an installer's own source shape.
- * The installer id is the `type`, so a mismatch is a routing bug (plain
- * Error); invalid fields are the caller's input (a `BAD_REQUEST` with the
+ * The installer id is the `type`; invalid fields are the caller's input (a `BAD_REQUEST` with the
  * field paths, shown in the install UI).
  */
 export function parseInstallerSource<T extends z.ZodType>({
@@ -18,7 +17,8 @@ export function parseInstallerSource<T extends z.ZodType>({
   schema: T;
 }): z.infer<T> {
   if (source.type !== type) {
-    throw new Error(
+    throw new PluginInstallError(
+      "BAD_REQUEST",
       `Installer '${type}' cannot handle source type '${source.type}'`,
     );
   }

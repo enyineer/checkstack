@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { createSettingsService } from "@checkstack/backend-api/host";
 import type {
   CacheActiveState,
@@ -12,6 +13,8 @@ import type { CachePluginRegistryImpl } from "./cache-plugin-registry";
 import {
   type Logger,
   type ConfigService,
+  readConfigView,
+  type ConfigView,
   type SettingsService,
 } from "@checkstack/backend-api";
 import { z } from "zod";
@@ -56,9 +59,8 @@ const nullProvider: CacheProvider = {
 };
 
 /**
- * The provider of the boot phase: no backend serves until every cache plugin
- * has registered (`loadConfiguration`, after all `init`s and before every
- * `afterPluginsReady`). It behaves like {@link nullProvider}, except that a
+ * The provider of the boot phase, until the plugin of the selected backend has
+ * registered (cache plugins initialize before the others). It behaves like {@link nullProvider}, except that a
  * DELETE is remembered and carried out on the backend once it serves. Dropping
  * it would be wrong, not just slow: a shared cache keeps its values across a
  * restart, so an invalidation made while starting (a new version changed what a
@@ -119,6 +121,10 @@ export class CacheManagerImpl implements CacheManager {
   /** The config of the active backend; `undefined` until resolved. */
   private activeConfig: unknown;
   private configVersion: number = 0;
+  /** The stored choice was read, so a registering backend can be recognized. */
+  private selectionLoaded = false;
+  /** The selected backend starting because its plugin registered during boot. */
+  private starting: Promise<void> | undefined;
   private readonly bootProvider = new BootCacheProvider();
   private activeProvider: CacheProvider = this.bootProvider;
   /** Why the active backend is not serving (`undefined` while it is). */
@@ -181,30 +187,45 @@ export class CacheManagerImpl implements CacheManager {
     return this.pointerId ?? this.registry.getDefaultPlugin()?.id ?? "";
   }
 
+  /**
+   * Read which backend is selected. The host calls this BEFORE it loads plugins:
+   * the backend then serves as soon as its plugin registered, so what the
+   * plugins after it cache in `init` lands in the selected one.
+   */
+  async loadSelection(): Promise<void> {
+    const pointer = await this.settings.find(activeCachePointerSettings);
+    if (pointer) {
+      this.pointerId = pointer.activePluginId;
+      this.configVersion = pointer.version;
+    }
+    this.selectionLoaded = true;
+  }
+
+  /** Every plugin registered: serve the selected backend, or say why not. */
   async loadConfiguration(): Promise<void> {
-    try {
-      const pointer = await this.settings.find(activeCachePointerSettings);
-
-      if (pointer) {
-        this.pointerId = pointer.activePluginId;
-        this.configVersion = pointer.version;
+    if (!this.selectionLoaded) {
+      try {
+        await this.loadSelection();
+      } catch (error) {
+        this.logger.error("Failed to load cache configuration", error);
+        this.activeProvider = nullProvider;
+        return;
       }
+    }
+    await this.starting;
+    if (this.activeProvider === this.bootProvider) await this.start();
+  }
 
+  private async start(): Promise<void> {
+    try {
       const activeId = this.resolveActiveId();
       const plugin = this.registry.getPlugin(activeId);
       if (plugin) {
         this.activeConfig = await this.loadConfigOf({ plugin });
       }
-
-      if (pointer) {
-        this.logger.info(
-          `📦 Loaded cache configuration: plugin=${activeId}, version=${this.configVersion}`,
-        );
-      } else {
-        this.logger.info(
-          `📦 No cache configuration found, using the default backend: plugin=${activeId}`,
-        );
-      }
+      this.logger.info(
+        `📦 Cache backend: ${activeId}${this.pointerId === undefined ? " (the default)" : ""}`,
+      );
 
       this.initializeProvider();
       await this.bootProvider.replay({ provider: this.activeProvider });
@@ -285,9 +306,12 @@ export class CacheManagerImpl implements CacheManager {
   }: {
     plugin: CachePlugin<unknown>;
   }): void {
-    if (this.unavailableReason === undefined || plugin.id !== this.resolveActiveId()) {
+    if (plugin.id !== this.resolveActiveId()) return;
+    if (this.selectionLoaded && this.activeProvider === this.bootProvider) {
+      this.starting ??= this.start();
       return;
     }
+    if (this.unavailableReason === undefined) return;
     void (async () => {
       try {
         this.activeConfig = await this.loadConfigOf({ plugin });
@@ -351,6 +375,16 @@ export class CacheManagerImpl implements CacheManager {
     return this.registry.getPlugin(id);
   }
 
+  async getConfigView({ pluginId }: { pluginId: string }): Promise<ConfigView> {
+    const plugin = this.registry.getPlugin(pluginId);
+    if (!plugin) return { config: {}, storedSecretFields: [] };
+    return await readConfigView({
+      configService: this.configService,
+      id: plugin.id,
+      config: plugin.config,
+    });
+  }
+
   getActiveConfig(): unknown {
     return this.activeConfig;
   }
@@ -364,7 +398,10 @@ export class CacheManagerImpl implements CacheManager {
   }): Promise<ConnectionTestResult> {
     const plugin = this.registry.getPlugin(pluginId);
     if (!plugin) {
-      throw new Error(`Cache plugin '${pluginId}' not found`);
+      throw pluginError({
+        code: "CSP716",
+        message: `Cache backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
+      });
     }
     const validated = plugin.config.validate(
       await withKeptSecrets({
@@ -416,7 +453,10 @@ export class CacheManagerImpl implements CacheManager {
   }): Promise<void> {
     const newPlugin = this.registry.getPlugin(pluginId);
     if (!newPlugin) {
-      throw new Error(`Cache plugin '${pluginId}' not found`);
+      throw pluginError({
+        code: "CSP716",
+        message: `Cache backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
+      });
     }
 
     const validated = newPlugin.config.validate(
@@ -446,29 +486,33 @@ export class CacheManagerImpl implements CacheManager {
       logger: this.logger,
     });
 
+    // Persist first: a failed save then leaves EVERY pod on the old backend,
+    // instead of this one alone on the new (and the caches out of step).
+    const version = this.configVersion + 1;
+    try {
+      await this.configService.set({
+        id: pluginId,
+        config: newPlugin.config,
+        data: validated,
+        complete: true,
+      });
+      await this.settings.set({
+        def: activeCachePointerSettings,
+        value: { activePluginId: pluginId, version },
+      });
+    } catch (error) {
+      await this.closeProvider({ provider: newProvider });
+      throw error;
+    }
+
     const oldProvider = this.activeProvider;
     const oldPluginId = this.resolveActiveId();
     this.pointerId = pluginId;
     this.activeConfig = validated;
-    this.configVersion++;
+    this.configVersion = version;
     this.activeProvider = newProvider;
     this.unavailableReason = undefined;
     await this.closeProvider({ provider: oldProvider });
-
-    await this.configService.set({
-      id: pluginId,
-      config: newPlugin.config,
-      data: validated,
-      complete: true,
-    });
-
-    await this.settings.set({
-      def: activeCachePointerSettings,
-      value: {
-        activePluginId: pluginId,
-        version: this.configVersion,
-      },
-    });
 
     this.logger.info(`✅ Cache backend switched: ${oldPluginId} → ${pluginId}`);
   }

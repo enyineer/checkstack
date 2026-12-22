@@ -1,4 +1,5 @@
-import { anomalyContract } from "@checkstack/anomaly-common";
+import { mergePartialUpdate } from "@checkstack/common";
+import { AnomalySettingsSchema, anomalyContract } from "@checkstack/anomaly-common";
 import type { AnomalyService } from "./service";
 import {
   type Logger,
@@ -164,12 +165,20 @@ export function createRouter(
     ),
 
     updateAnomalyConfig: os.updateAnomalyConfig.handler(
-      async ({ input }) =>
-        configWriter.updateTemplateConfig({
+      async ({ input }) => {
+        const stored = await service.getAnomalyConfig(input.configurationId);
+        return configWriter.updateTemplateConfig({
           configurationId: input.configurationId,
-          config: input.config,
+          config: AnomalySettingsSchema.parse(
+            mergePartialUpdate({
+              schema: AnomalySettingsSchema,
+              current: stored?.data ?? {},
+              update: input.config,
+            }),
+          ),
           caller: "rpc",
-        }),
+        });
+      },
     ),
 
     getAnomalyAssignmentConfig: os.getAnomalyAssignmentConfig.handler(

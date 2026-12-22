@@ -24,12 +24,14 @@ incident: IncidentWithSystems;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { IncidentDetailsSlot } from "@checkstack/incident-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(IncidentDetailsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(IncidentDetailsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: { incident: IncidentWithSystems; }
 });
 ```

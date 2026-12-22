@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { pluginError } from "@checkstack/common";
 import { z } from "zod";
+import { findUnsharedHostPackages } from "./host-packages";
 
 /**
  * A runtime plugin's files live in this pod's own `runtimeDir/node_modules`.
@@ -44,7 +46,10 @@ export function runtimePackageDir({
   const pkgDir = path.resolve(nodeModules, packageName);
   // A package name can never point outside node_modules (`..`, absolute).
   if (!pkgDir.startsWith(nodeModules + path.sep)) {
-    throw new Error(`Invalid package name: ${packageName}`);
+    throw pluginError({
+      code: "CSP705",
+      message: `Invalid package name: ${packageName}. Use a name npm accepts.`,
+    });
   }
   return pkgDir;
 }
@@ -64,18 +69,43 @@ export function installedPackageVersion({
 }
 
 /**
- * Whether the package must be (re)installed before loading: it is missing, or
- * the files on disk are another version than the `plugins` row records (left
- * from an earlier install this pod never removed).
+ * Whether the package must be (re)installed before loading: it is missing, the
+ * files on disk are another version than the `plugins` row records (left from
+ * an earlier install this pod never removed), or it does not share the
+ * platform's packages (installed by a release that still gave plugins their own
+ * copies, or by one whose packages were elsewhere).
  */
 export function needsRuntimeInstall({
   pkgDir,
   version,
+  digest,
 }: {
   pkgDir: string;
   version: string;
+  /** The digest the row pins: a rebuilt package can keep its version. */
+  digest?: string | null;
 }): boolean {
-  return installedPackageVersion({ pkgDir }) !== version;
+  if (installedPackageVersion({ pkgDir }) !== version) return true;
+  if (digest && readInstallDigest({ pkgDir }) !== digest) return true;
+  return findUnsharedHostPackages({ pkgDir }).length > 0;
+}
+
+const DIGEST_FILE = ".checkstack-digest";
+
+/** Remember which package file an installed directory was unpacked from. */
+export function writeInstallDigest({
+  pkgDir,
+  digest,
+}: {
+  pkgDir: string;
+  digest: string;
+}): void {
+  fs.writeFileSync(path.join(pkgDir, DIGEST_FILE), digest);
+}
+
+function readInstallDigest({ pkgDir }: { pkgDir: string }): string | undefined {
+  const file = path.join(pkgDir, DIGEST_FILE);
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
 }
 
 /** Remove a package's entry (symlink or directory) and its emptied scope. */
@@ -153,11 +183,50 @@ export function linkRuntimePackage({
   const pkgDir = runtimePackageDir({ runtimeDir, packageName });
   const target = path.join(storeRoot, "node_modules", packageName);
   if (!fs.existsSync(path.join(target, "package.json"))) {
-    throw new Error(`${packageName} is not in the install at ${storeRoot}`);
+    throw pluginError({
+      code: "CSP719",
+      message: `Plugin package '${packageName}' is missing from its install at ${storeRoot}. Install it again.`,
+    });
   }
   fs.rmSync(pkgDir, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(pkgDir), { recursive: true });
   fs.symlinkSync(path.relative(path.dirname(pkgDir), target), pkgDir, "dir");
+}
+
+/**
+ * Remember which install the packages are linked to, and keep its files while
+ * another one takes over. `restore` links them back; `release` lets the files
+ * go once nothing links to them.
+ */
+export function pinRuntimePackages({
+  runtimeDir,
+  packageNames,
+}: {
+  runtimeDir: string;
+  packageNames: readonly string[];
+}): { restore: () => void; release: () => void } {
+  const storeDir = path.join(path.resolve(runtimeDir), STORE_DIR);
+  const pinned = packageNames.flatMap((packageName) => {
+    const pkgDir = runtimePackageDir({ runtimeDir, packageName });
+    if (!fs.existsSync(pkgDir)) return [];
+    const target = fs.realpathSync(pkgDir);
+    const relative = path.relative(fs.realpathSync(storeDir), target);
+    if (relative.startsWith("..")) return [];
+    const storeRoot = path.join(storeDir, relative.split(path.sep)[0]!);
+    return [{ packageName, storeRoot }];
+  });
+  for (const { storeRoot } of pinned) inflightStoreRoots.add(storeRoot);
+  return {
+    restore: () => {
+      for (const { packageName, storeRoot } of pinned) {
+        linkRuntimePackage({ runtimeDir, packageName, storeRoot });
+      }
+    },
+    release: () => {
+      for (const { storeRoot } of pinned) inflightStoreRoots.delete(storeRoot);
+      pruneRuntimeStore({ runtimeDir });
+    },
+  };
 }
 
 /** The real paths every package link in `runtimeDir/node_modules` points to. */

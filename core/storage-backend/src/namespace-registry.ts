@@ -39,7 +39,7 @@ export function isNamespaceOwnedBy({
 export function createNamespaceRegistry(): NamespaceRegistry {
   const namespaces = createOwnedRegistry<StorageNamespaceDefinition>({
     name: "storage.namespace",
-    idMode: "global",
+    idMode: "global", notNamespaced: "a namespace is a folder name, checked against the plugin in validate",
     validate: ({ id, owner }) => {
       StorageNamespaceIdSchema.parse(id);
       if (!isNamespaceOwnedBy({ namespaceId: id, pluginId: owner.pluginId })) {

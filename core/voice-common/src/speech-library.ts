@@ -81,7 +81,11 @@ export type SpeechConnectionShape = z.infer<typeof SpeechConnectionSchema>;
 
 export const SpeechLibraryEntryMetaSchema = z.object({
   /** PERSISTED (desired-state rows reference it): never rename. */
-  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,48}$/),
+  id: z
+    .string()
+    .max(64)
+    // A folder name on disk: no dots but the one behind the plugin id.
+    .regex(/^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)?$/),
   name: z.string().min(1).max(80),
   kind: z.enum(SPEECH_KINDS),
   setup: z.enum(SPEECH_SETUP_KINDS),
@@ -307,11 +311,12 @@ export const InstallSpeechEntryInputSchema = z.object({
 
 export const ConfigureSpeechServerInputSchema = z.object({
   entryId: z.string().min(1).max(64),
-  baseUrl: z.string().url().max(300),
-  model: z.string().max(120).default(""),
-  voice: z.string().max(120).default(""),
-  /** A platform secret id holding the API key (never the key itself). */
-  apiKeySecretId: z.string().max(120).nullable().default(null),
+  /** An omitted field keeps its stored value; the first save needs a base URL. */
+  baseUrl: z.string().url().max(300).optional(),
+  model: z.string().max(120).optional(),
+  voice: z.string().max(120).optional(),
+  /** A platform secret id holding the API key (never the key itself); null removes it. */
+  apiKeySecretId: z.string().max(120).nullable().optional(),
 });
 
 // -- pronunciations -------------------------------------------------------------

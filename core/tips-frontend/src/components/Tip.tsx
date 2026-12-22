@@ -63,12 +63,11 @@ export interface TipProps {
   triggerClassName?: string;
 
   /**
-   * Who the tip is for. REQUIRED when the tip has an `action` (enforced by the
-   * tip-gate audit test) and whenever the text suggests something the reader
-   * may not be allowed to do. When the verdict is false the tip is hidden, or
-   * shows `readOnly` text when given. See {@link TipGate}.
+   * Who the tip is for: the procedure of what it suggests, or
+   * `{ open: "<why everybody may see it>" }`. When the verdict is false the tip
+   * is hidden, or shows `readOnly` text when given. See {@link TipGate}.
    */
-  gate?: TipGate;
+  gate: TipGate;
 
   /**
    * What a reader without the gate's access sees instead: same lightbulb, no

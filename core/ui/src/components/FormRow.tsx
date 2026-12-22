@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "../utils/registered-context";
 import * as React from "react";
 import { cn } from "../utils";
 import { FormError } from "./FormError";
@@ -7,7 +8,10 @@ import { FormControlIdContext } from "./form-control-id";
 /** A row spans four tracks: label line, hint, control, help / error. */
 const FORM_ROW_SPAN = "row-span-4 mt-4";
 
-const FormGridContext = React.createContext(false);
+const FormGridContext = createRegisteredContext(
+  "ui.FormGridContext",
+  false,
+);
 
 export interface FormRowProps {
   label: string;

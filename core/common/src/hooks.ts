@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { assertDottedId } from "./qualified-id";
 
 /**
  * A hook: a typed, named event plugins emit and subscribe to.
@@ -78,9 +79,22 @@ export interface Hook<T = unknown> {
   readonly internal: boolean;
 }
 
+/**
+ * A payload schema whose OUTPUT is a valid INPUT. An event is emitted as the
+ * output type and parsed again when it is delivered, so a schema that turns one
+ * type into another (`z.string().transform(Number)`) would reject every event.
+ * Defaults, bounds, refinements and `z.coerce.date()` are fine.
+ */
+export type ReparsablePayload<S extends z.ZodType> =
+  z.output<S> extends z.input<S>
+    ? S
+    : S & {
+        "A hook payload is parsed again on delivery: use a schema whose output is also a valid input": never;
+      };
+
 export interface DefineHookInput<S extends z.ZodType> {
   id: string;
-  payload: S;
+  payload: ReparsablePayload<S>;
   /** See {@link Hook.bestEffort}. */
   bestEffort?: boolean;
   /** See {@link Hook.version}. */
@@ -119,9 +133,10 @@ export function defineHook<S extends z.ZodType>({
   internal = false,
   outbox = false,
 }: DefineHookInput<S>): Hook<z.output<S>> {
+  assertDottedId({ id, what: "defineHook" });
   return {
     id,
-    payload: payload as z.ZodType<z.output<S>>,
+    payload: payload as unknown as z.ZodType<z.output<S>>,
     bestEffort,
     version,
     internal,

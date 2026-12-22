@@ -51,13 +51,10 @@ export * from "./config-versioning";
 // `autoAuthMiddleware` and `correlationMiddleware` are deliberately NOT
 // re-exported: routers get them through `implementContract` / `rpc.implement`.
 export {
-  os,
   isServiceAllowedByScope,
-  CORRELATION_ID_HEADER,
   readScopeOf,
   resolveCallerReadScope,
   DEFAULT_MAX_REQUEST_BODY_BYTES,
-  baseContractBuilder,
   implementContract,
   type EmitHookFn,
   type BroadcastSignalFn,
@@ -146,3 +143,4 @@ export {
   type PluginInstaller,
   type PluginInstallerExtensionPoint,
 } from "./plugin-source";
+export * from "./staleness";

@@ -183,7 +183,11 @@ describe("collectDefinitionIssues", () => {
       conditions: ['trigger.event == "test.fired" && mytrigger.eventId != trigger.eventIds'],
     });
     const issues = await collectDefinitionIssues(def, makeDeps());
-    expect(issues.filter((i) => i.message.includes("trigger.eventId"))).toEqual([]);
+    // Neither is the removed alias; both are names that do not exist.
+    expect(issues.map((issue) => issue.message)).toEqual([
+      expect.stringContaining('"mytrigger" does not exist'),
+      expect.stringContaining('"trigger.eventIds" does not exist'),
+    ]);
   });
 
   it("flags an invalid enum value in a provider action config", async () => {
@@ -436,13 +440,14 @@ describe("collectDefinitionIssues", () => {
     expect(issues).toEqual([]);
   });
 
-  it("does not flag built-in template roots (trigger/vars/now)", async () => {
+  it("does not flag built-in template roots (trigger/variables/now)", async () => {
     const def = baseDefinition({
       actions: [
+        { variables: { x: 1 } },
         {
           action: "test.log",
           config: {
-            message: "{{ trigger.payload.id }} at {{ now }} {{ vars.x }}",
+            message: "{{ trigger.payload.id }} at {{ now }} {{ variables.x }}",
             level: "info",
           },
           enabled: true,
@@ -646,10 +651,11 @@ describe("collectDefinitionIssues", () => {
     const deps = makeConnectionDeps();
     const def = baseDefinition({
       actions: [
+        { variables: { connId: "c1" } },
         {
           id: "open_issue",
           action: "test.create_issue",
-          config: { connectionId: "{{ vars.connId }}" },
+          config: { connectionId: "{{ variables.connId }}" },
           enabled: true,
           continue_on_error: false,
         },

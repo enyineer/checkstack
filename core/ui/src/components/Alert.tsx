@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "../utils/registered-context";
 import React from "react";
 import { cn } from "../utils";
 
@@ -42,7 +43,10 @@ const toneByVariant: Record<AlertVariant, AlertTone> = {
 };
 
 /** Carries the active variant down to `AlertIcon` so it can tint its chip. */
-const AlertVariantContext = React.createContext<AlertVariant>("default");
+const AlertVariantContext = createRegisteredContext<AlertVariant>(
+  "ui.AlertVariantContext",
+  "default",
+);
 
 export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: AlertVariant;

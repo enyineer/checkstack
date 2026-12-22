@@ -1,5 +1,8 @@
 import type { z } from "zod";
-import type { SettingsStoreDefinition } from "@checkstack/common";
+import {
+  mergePartialUpdate,
+  type SettingsStoreDefinition,
+} from "@checkstack/common";
 import { mergeConfigSecrets } from "./config-secrets";
 import type { ConfigService, SettingsService } from "./config-service";
 
@@ -10,6 +13,7 @@ import type { ConfigService, SettingsService } from "./config-service";
  * - A row that was never saved reads as the definition's `default`.
  * - A stored row older than the definition's `version` is migrated on read
  *   (and re-saved), exactly like any other stored config.
+ * - `update` changes only the fields the patch names, nested ones too.
  * - A write keeps the stored value of a blank or absent secret, then validates
  *   the WHOLE value (bounds included) before storing.
  */
@@ -80,10 +84,14 @@ export function createSettingsService({
     },
     async update({ def, patch }) {
       const current = await get(def);
-      const next = { ...current, ...patch } as z.infer<
-        typeof def.schema
-      >;
-      return save({ def, value: next });
+      return save({
+        def,
+        value: mergePartialUpdate({
+          schema: def.schema,
+          current,
+          update: patch,
+        }),
+      });
     },
     async reset(def) {
       await config.delete({ id: def.id });

@@ -329,6 +329,7 @@ export default createBackendPlugin({
           delivery: {
             mode: "work-queue",
             workerGroup: "backstage-system-cleanup",
+            staleAfterSeconds: "never",
           },
         });
 
@@ -411,7 +412,7 @@ export default createBackendPlugin({
             // refreshes links. Creating teams and moving members is an explicit
             // admin action (`applyTeamSync`, after reading the preview).
           },
-          options: { mode: "work-queue", workerGroup: "backstage-link-report" },
+          options: { mode: "work-queue", workerGroup: "backstage-link-report", staleAfterSeconds: "never" },
         });
       },
     });

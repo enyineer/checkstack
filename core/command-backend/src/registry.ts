@@ -12,9 +12,11 @@ import {
 } from "@checkstack/command-common";
 import {
   assertQualifiedBy,
+  assertValidGate,
   qualifyId,
   resolveOptionalText,
   resolveText,
+  type Gate,
   type PluginMetadata,
 } from "@checkstack/common";
 import {
@@ -31,15 +33,20 @@ export interface RegisteredSearchProvider {
   search(args: {
     query: string;
     context: SearchContext;
-  }): Promise<SearchResult[]>;
+  }): Promise<GatedSearchResult[]>;
+}
+
+/** A wire result with the gate that decides who receives it. */
+export interface GatedSearchResult {
+  result: SearchResult;
+  gate: Gate | undefined;
 }
 
 /**
  * Convert a provider result to the wire result, enforcing the namespace rule
  * (an unqualified id gets the plugin prefix, a dotted id must be the plugin's
- * own or one of the provider's declared aliases) and flattening `Text` and
- * `AccessRule` objects. Rule ids are NOT prefixed: a plugin may require
- * another plugin's rule, and a rule object already carries its qualified id.
+ * own or one of the provider's declared aliases) and flattening `Text`. The gate
+ * never crosses the wire: the router evaluates it.
  */
 export function toSearchResult({
   pluginId,
@@ -49,16 +56,19 @@ export function toSearchResult({
   pluginId: string;
   aliasNamespaces?: readonly string[];
   result: ProviderSearchResult;
-}): SearchResult {
-  const { id, title, subtitle, category, requiredAccessRules, ...rest } =
-    result;
+}): GatedSearchResult {
+  const { id, title, subtitle, category, gate, ...rest } = result;
+  const qualifiedId = qualifyResultId({ pluginId, id, aliasNamespaces });
+  if (gate) assertValidGate({ gate, where: `search result "${qualifiedId}"` });
   return {
-    ...rest,
-    id: qualifyResultId({ pluginId, id, aliasNamespaces }),
-    title: resolveText(title),
-    subtitle: resolveOptionalText(subtitle),
-    category: resolveText(category),
-    requiredAccessRules: requiredAccessRules?.map((rule) => rule.qualifiedId),
+    gate,
+    result: {
+      ...rest,
+      id: qualifiedId,
+      title: resolveText(title),
+      subtitle: resolveOptionalText(subtitle),
+      category: resolveText(category),
+    },
   };
 }
 
@@ -110,8 +120,7 @@ function commandProvider({
         category: COMMAND_CATEGORY,
         shortcuts: command.shortcuts,
         route: command.route,
-        requiredAccessRules: command.requiredAccessRules,
-        manageCapability: command.manageCapability,
+        gate: command.gate,
       },
     }),
   );
@@ -123,7 +132,7 @@ function commandProvider({
       const q = query.toLowerCase();
       if (!q) return searchable;
       return searchable.filter(
-        (command) =>
+        ({ result: command }) =>
           command.title.toLowerCase().includes(q) ||
           command.subtitle?.toLowerCase().includes(q) ||
           command.category.toLowerCase().includes(q),

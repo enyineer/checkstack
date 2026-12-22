@@ -49,6 +49,9 @@ function compareCodeUnits(a: string, b: string): number {
 
 function collapse({ text, root }: { text: string; root: string }): string {
   return text
+    // A member keyed by a symbol prints as `__@BRAND@65926`. The number counts
+    // the symbols checked so far, so unrelated code would change the report.
+    .replaceAll(/__@(\w+)@\d+/g, "[$1]")
     // Only a path prefix: a short root (e.g. "/w" in a container) must not
     // match inside string literals such as "audio/wav".
     .replaceAll(`${root.endsWith("/") ? root.slice(0, -1) : root}/`, "<repo>/")

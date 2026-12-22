@@ -118,7 +118,7 @@ export interface AiScriptContextExtensionPoint {
 export const aiScriptContextExtensionPoint =
   createExtensionPoint<AiScriptContextExtensionPoint>({
     id: "ai.scriptContext",
-    contributions: { register: { ids: "given", idAt: "context.id" } },
+    contributions: { register: { ids: "legacy", idAt: "context.id" } },
     description: "Contribute a script context (where a script lives, with its SDK module, env table and starter) so the AI assistant can ground and test scripts for it.",
     since: "1.0.0",
   });

@@ -37,7 +37,7 @@ type SearchResult = z.infer<typeof SearchResultSchema>;
 
 ### SearchResultSchema
 ```ts
-const SearchResultSchema: z.ZodObject<{ id: z.ZodString; type: z.ZodEnum<{ entity: "entity"; command: "command"; setting: "setting"; }>; title: z.ZodString; subtitle: z.ZodOptional<z.ZodString>; score: z.ZodOptional<z.ZodNumber>; iconName: z.ZodOptional<z.ZodString>; category: z.ZodString; route: z.ZodOptional<z.ZodString>; shortcuts: z.ZodOptional<z.ZodArray<z.ZodString>>; requiredAccessRules: z.ZodOptional<z.ZodArray<z.ZodString>>; manageCapability: z.ZodOptional<z.ZodObject<{ objectType: z.ZodString; parentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const SearchResultSchema: z.ZodObject<{ id: z.ZodString; type: z.ZodEnum<{ entity: "entity"; command: "command"; setting: "setting"; }>; title: z.ZodString; subtitle: z.ZodOptional<z.ZodString>; score: z.ZodOptional<z.ZodNumber>; iconName: z.ZodOptional<z.ZodString>; category: z.ZodString; route: z.ZodOptional<z.ZodString>; shortcuts: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### commandContract
@@ -48,11 +48,6 @@ const commandContract: { search: ContractProcedureBuilderWithInputOutput<z.ZodOb
 ### commandMessages
 ```ts
 const commandMessages: { readonly actions: MessageRef; }
-```
-
-### filterByAccessRules
-```ts
-function filterByAccessRules<T extends { requiredAccessRules?: string[]; manageCapability?: { objectType: string; parentType?: string; }; }>({ items, userAccessRules, manageableTypes, }: { items: T[]; userAccessRules: string[]; manageableTypes?: ReadonlySet<string>; }): T[]
 ```
 
 ### pluginMetadata

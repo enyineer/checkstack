@@ -16,6 +16,7 @@ describe("declareTopLevelMount", () => {
     for (const segment of ["", "Push", "a/b", "../x", "1push", "x".repeat(40)]) {
       expect(() =>
         declareTopLevelMount({
+          owner: "test",
           segment,
           handler: handler("x"),
           secretPathSegments: 0,
@@ -25,16 +26,16 @@ describe("declareTopLevelMount", () => {
   });
 
   test("rejects a segment that is already taken", () => {
-    declareTopLevelMount({ segment: "push", handler: handler("a"), secretPathSegments: 1 });
+    declareTopLevelMount({ owner: "test", segment: "push", handler: handler("a"), secretPathSegments: 1 });
     expect(() =>
-      declareTopLevelMount({ segment: "push", handler: handler("b"), secretPathSegments: 1 }),
+      declareTopLevelMount({ owner: "test", segment: "push", handler: handler("b"), secretPathSegments: 1 }),
     ).toThrow();
   });
 });
 
 describe("matchTopLevelHandler", () => {
   test("serves the mount and every sub-path", async () => {
-    declareTopLevelMount({ segment: "push", handler: handler("push"), secretPathSegments: 1 });
+    declareTopLevelMount({ owner: "test", segment: "push", handler: handler("push"), secretPathSegments: 1 });
     for (const pathname of ["/api/push", "/api/push/abc", "/api/push/abc/start"]) {
       const match = matchTopLevelHandler({ pathname, isPluginId: () => false });
       expect(match).toBeDefined();
@@ -43,7 +44,7 @@ describe("matchTopLevelHandler", () => {
   });
 
   test("never shadows a real plugin id", () => {
-    declareTopLevelMount({ segment: "push", handler: handler("push"), secretPathSegments: 1 });
+    declareTopLevelMount({ owner: "test", segment: "push", handler: handler("push"), secretPathSegments: 1 });
     expect(
       matchTopLevelHandler({
         pathname: "/api/push/abc",
@@ -53,7 +54,7 @@ describe("matchTopLevelHandler", () => {
   });
 
   test("does not prefix-match a plugin whose id merely starts with the segment", () => {
-    declareTopLevelMount({ segment: "push", handler: handler("push"), secretPathSegments: 1 });
+    declareTopLevelMount({ owner: "test", segment: "push", handler: handler("push"), secretPathSegments: 1 });
     expect(
       matchTopLevelHandler({ pathname: "/api/pushover/abc", isPluginId: () => true }),
     ).toBeUndefined();
@@ -63,7 +64,7 @@ describe("matchTopLevelHandler", () => {
   });
 
   test("ignores non-api paths and unmounted segments", () => {
-    declareTopLevelMount({ segment: "push", handler: handler("push"), secretPathSegments: 1 });
+    declareTopLevelMount({ owner: "test", segment: "push", handler: handler("push"), secretPathSegments: 1 });
     expect(matchTopLevelHandler({ pathname: "/push/abc", isPluginId: () => false })).toBeUndefined();
     expect(matchTopLevelHandler({ pathname: "/api/catalog/x", isPluginId: () => false })).toBeUndefined();
   });
@@ -71,7 +72,7 @@ describe("matchTopLevelHandler", () => {
 
 describe("redactTopLevelPath", () => {
   test("redacts only the declared secret segments", () => {
-    declareTopLevelMount({ segment: "push", handler: handler("push"), secretPathSegments: 1 });
+    declareTopLevelMount({ owner: "test", segment: "push", handler: handler("push"), secretPathSegments: 1 });
     expect(redactTopLevelPath({ pathname: "/api/push/abc123" })).toBe("/api/push/[redacted]");
     expect(redactTopLevelPath({ pathname: "/api/push/abc123/start" })).toBe(
       "/api/push/[redacted]/start",
@@ -80,13 +81,13 @@ describe("redactTopLevelPath", () => {
   });
 
   test("leaves every other path untouched", () => {
-    declareTopLevelMount({ segment: "push", handler: handler("push"), secretPathSegments: 1 });
+    declareTopLevelMount({ owner: "test", segment: "push", handler: handler("push"), secretPathSegments: 1 });
     expect(redactTopLevelPath({ pathname: "/api/catalog/getSystems" })).toBe("/api/catalog/getSystems");
     expect(redactTopLevelPath({ pathname: "/" })).toBe("/");
   });
 
   test("a mount without secret segments is not redacted", () => {
-    declareTopLevelMount({ segment: "open", handler: handler("o"), secretPathSegments: 0 });
+    declareTopLevelMount({ owner: "test", segment: "open", handler: handler("o"), secretPathSegments: 0 });
     expect(redactTopLevelPath({ pathname: "/api/open/abc" })).toBe("/api/open/abc");
   });
 });
@@ -94,6 +95,7 @@ describe("redactTopLevelPath", () => {
 describe("topLevelBodyLimit", () => {
   test("a mount may declare a limit lower than the platform default", () => {
     declareTopLevelMount({
+      owner: "test",
       segment: "push",
       handler: handler("push"),
       secretPathSegments: 1,
@@ -105,8 +107,9 @@ describe("topLevelBodyLimit", () => {
   });
 
   test("no limit for a mount without one, a plugin id, or another path", () => {
-    declareTopLevelMount({ segment: "open", handler: handler("o"), secretPathSegments: 0 });
+    declareTopLevelMount({ owner: "test", segment: "open", handler: handler("o"), secretPathSegments: 0 });
     declareTopLevelMount({
+      owner: "test",
       segment: "push",
       handler: handler("p"),
       secretPathSegments: 1,
@@ -120,11 +123,27 @@ describe("topLevelBodyLimit", () => {
   test("rejects a non-positive limit", () => {
     expect(() =>
       declareTopLevelMount({
+        owner: "test",
         segment: "push",
         handler: handler("p"),
         secretPathSegments: 1,
         maxBodyBytes: 0,
       }),
     ).toThrow();
+  });
+
+  test("keeps an installed plugin to segments that carry its id", () => {
+    const mount = (segment: string) =>
+      declareTopLevelMount({
+        owner: "acme",
+        firstParty: false,
+        segment,
+        handler: async () => new Response(),
+        secretPathSegments: 0,
+      });
+    expect(() => mount("webhooks")).toThrow(
+      `Plugin 'acme' cannot mount "/api/webhooks"`,
+    );
+    mount("acme-hooks");
   });
 });

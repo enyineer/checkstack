@@ -39,6 +39,31 @@ export function describeIssue({
   return field ? `${field}: ${message}` : message;
 }
 
+const TOP_LEVEL_ITEM: Record<string, string> = {
+  actions: "Step",
+  triggers: "Trigger",
+  conditions: "Condition",
+};
+
+/**
+ * An issue shown away from its card (the warnings above the editor): the
+ * sentence of {@link describeIssue} after the item it is about, "Step 2: ...".
+ */
+export function describeIssueWithPlace({
+  path,
+  message,
+}: {
+  path: ReadonlyArray<string | number>;
+  message: string;
+}): string {
+  const [list, index, ...tail] = path;
+  const item = typeof list === "string" ? TOP_LEVEL_ITEM[list] : undefined;
+  if (item === undefined || typeof index !== "number") {
+    return describeIssue({ tail: path, path, message });
+  }
+  return `${item} ${index + 1}, ${describeIssue({ tail, path, message })}`;
+}
+
 /** The human name of the innermost NAMED field in a path (indices skipped). */
 function fieldName(tail: ReadonlyArray<string | number>): string | undefined {
   // A choose branch's condition: `choose.<n>.when` -> "Branch <n+1> condition".

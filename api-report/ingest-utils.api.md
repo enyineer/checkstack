@@ -7,7 +7,7 @@
 
 ### BodyTooLargeError
 ```ts
-class BodyTooLargeError { cause?: unknown; constructor(message: string); message: string; name: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class BodyTooLargeError { cause?: unknown; constructor(message: string); message: string; name: string; readonly [BODY_TOO_LARGE_ERROR_BRAND]: true; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### BufferPushResult

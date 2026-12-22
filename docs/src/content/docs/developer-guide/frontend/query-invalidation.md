@@ -27,6 +27,11 @@ on success (see
 That marks **every** query for that plugin stale and triggers a refetch
 for any active observer.
 
+This also holds while a read is still on its first load. TanStack Query
+ignores an invalidation then and treats the answer that arrives as fresh, even
+when it is older than the change. The app's `AppQueryClient` (from
+`@checkstack/frontend-api`) shows that answer and asks once more.
+
 > [!NOTE]
 > Do **not** add `refetchX()` or `queryClient.invalidateQueries(...)`
 > calls in `onSuccess` for queries owned by the same plugin as the
@@ -110,7 +115,8 @@ with fresh data. The loader returns a `GatedRead`: only `ready` data seeds
 the form, and a failed or denied read sets `editor.isError` (a denied one
 also `editor.isDenied`), so an editor never opens on its defaults as if
 nothing were stored. Only reach for a hand-wired
-`useGatedQuery(..., { gcTime: 0 })` + `useInitOnceForKey` when an editor does
+`useGatedQuery(..., { gcTime: 0 })` + `useInitOnceForKey({ value, key, onInit })`
+(from `@checkstack/ui`) when an editor does
 not fit the hook (see
 [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).
 

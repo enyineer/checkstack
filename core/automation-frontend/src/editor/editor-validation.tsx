@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "@checkstack/frontend-api";
 import React from "react";
 import { describeIssue } from "./issue-text";
 import type { ActionPath, ActionPathStep } from "@checkstack/automation-common";
@@ -167,7 +168,10 @@ export function partitionIssues(issues: DefinitionIssue[]): PartitionedIssues {
 
 // ─── Context ─────────────────────────────────────────────────────────────
 
-const ValidationContext = React.createContext<PartitionedIssues | null>(null);
+const ValidationContext = createRegisteredContext<PartitionedIssues | null>(
+  "automation-frontend.ValidationContext",
+  null,
+);
 
 export const ValidationProvider: React.FC<{
   issues: DefinitionIssue[];

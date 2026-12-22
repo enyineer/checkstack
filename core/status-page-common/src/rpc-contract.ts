@@ -65,7 +65,7 @@ export const statusPageContract = {
     },
     userType: "authenticated",
     access: [statusPageAccess.page.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema.nullable()),
@@ -79,7 +79,7 @@ export const statusPageContract = {
     },
     userType: "authenticated",
     access: [statusPageAccess.page.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPagePreviewSchema.nullable()),
@@ -130,7 +130,7 @@ export const statusPageContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(UpdateStatusPageInputSchema)
     .output(StatusPageSchema),
@@ -193,7 +193,7 @@ export const statusPageContract = {
     },
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
@@ -214,7 +214,7 @@ export const statusPageContract = {
     },
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: statusPageResourceTypes.page, idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))

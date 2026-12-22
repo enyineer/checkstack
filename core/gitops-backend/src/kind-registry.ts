@@ -350,14 +350,14 @@ export function createEntityKindRegistry() {
   // and a collision throws naming both plugins (see GitOpsKindExtensionPoint).
   const kindEntries = createOwnedRegistry<KindEntry>({
     name: "gitops.entityKind",
-    idMode: "global",
+    idMode: "global", notNamespaced: "manifests name kinds by apiVersion and kind",
     idOf: (entry) => entry.key,
   });
   /** Third-party registrations a first-party plugin took the name of. */
   const displaced: DisplacedRegistration[] = [];
   const extensionEntries = createOwnedRegistry<ExtensionEntry>({
     name: "gitops.entityKindExtension",
-    idMode: "global",
+    idMode: "global", notNamespaced: "manifests name kinds by apiVersion and kind",
     idOf: (entry) => `${entry.key}::${entry.definition.namespace}`,
   });
   const documentationEntries = createOwnedList<DocumentationEntry>({

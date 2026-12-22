@@ -48,13 +48,16 @@ async function loadRemotePluginModule({
 }
 
 /**
- * Frontend plugin id registered by each runtime remote, keyed by package name.
+ * Plugin id and version registered by each runtime remote, keyed by package name.
  * The backend signals by PACKAGE name (what the loader resolves), while the
  * registry is keyed by the plugin id the module exports, so unloading needs
  * this mapping. It is per-browser state recorded by this very browser when it
  * loaded the remote, never something another pod must know.
  */
-const remotePluginIds = new Map<string, string>();
+const remotePlugins = new Map<
+  string,
+  { pluginId: string; version: string | undefined }
+>();
 
 /**
  * Registers the module's plugin and returns its id. A bundled plugin is marked
@@ -200,7 +203,7 @@ export async function loadRemotePlugins({
         label: `remote plugin ${plugin.name}`,
         firstParty: false,
       });
-      remotePluginIds.set(plugin.name, pluginId);
+      remotePlugins.set(plugin.name, { pluginId, version: plugin.version });
       // Fire and forget: diagnostics must not delay the next plugin.
       void warnOnSharedVersionMismatch({ packageName: plugin.name, pluginId });
     } catch (error) {
@@ -212,7 +215,10 @@ export async function loadRemotePlugins({
 }
 
 /**
- * Load a single runtime plugin (for dynamic installation without a reload).
+ * Load a single runtime plugin (installed or upgraded while the page is open).
+ *
+ * The version that is loaded keeps working until the new one's files are here,
+ * and comes back when the new one cannot be registered, as on the server.
  *
  * @param packageName - The plugin's npm package name, matching the
  *   /assets/plugins/<packageName>/ path the backend serves.
@@ -226,16 +232,25 @@ export async function loadSinglePlugin({
   packageName: string;
   version?: string;
 }): Promise<void> {
-  if (remotePluginIds.has(packageName)) return;
+  const loaded = remotePlugins.get(packageName);
+  if (loaded && loaded.version === version) return;
   console.log(`Loading single plugin: ${packageName}`);
   try {
     const mod = await loadRemotePluginModule({ packageName, version });
-    const pluginId = registerFromModule({
-      mod,
-      label: packageName,
-      firstParty: false,
-    });
-    remotePluginIds.set(packageName, pluginId);
+    const replaced =
+      loaded &&
+      pluginRegistry
+        .getPlugins()
+        .find((plugin) => plugin.metadata.pluginId === loaded.pluginId);
+    if (loaded) pluginRegistry.unregister(loaded.pluginId);
+    let pluginId: string;
+    try {
+      pluginId = registerFromModule({ mod, label: packageName, firstParty: false });
+    } catch (error) {
+      if (replaced) pluginRegistry.register(replaced);
+      throw error;
+    }
+    remotePlugins.set(packageName, { pluginId, version });
     void warnOnSharedVersionMismatch({ packageName, pluginId });
   } catch (error) {
     console.error(`Failed to load plugin ${packageName}:`, error);
@@ -253,12 +268,12 @@ export async function loadSinglePlugin({
  *   the remote. A package this browser never loaded is a no-op.
  */
 export function unloadPlugin({ packageName }: { packageName: string }): void {
-  const pluginId = remotePluginIds.get(packageName);
+  const pluginId = remotePlugins.get(packageName)?.pluginId;
   if (!pluginId) {
     console.log(`Nothing to unload for package: ${packageName}`);
     return;
   }
   console.log(`Unloading plugin: ${pluginId} (${packageName})`);
   pluginRegistry.unregister(pluginId);
-  remotePluginIds.delete(packageName);
+  remotePlugins.delete(packageName);
 }

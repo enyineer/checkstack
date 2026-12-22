@@ -3,7 +3,45 @@ import type {
   ServiceRef,
   Logger,
 } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
+import {
+  PluginRuleError,
+  type PluginMetadata,
+} from "@checkstack/common";
+
+/** One step of a dependency cycle: `plugin` needs `needs` of the next plugin. */
+export interface CycleStep {
+  pluginId: string;
+  /** What it needs of the next plugin in the cycle. */
+  needs: string;
+}
+
+/** Plugins whose service dependencies form a circle. */
+export class PluginCycleError extends PluginRuleError {
+  readonly cycle: readonly CycleStep[];
+
+  constructor({ cycle }: { cycle: readonly CycleStep[] }) {
+    const path = [
+      ...cycle.map(({ pluginId, needs }) => `${pluginId} (needs ${needs})`),
+      cycle[0]?.pluginId,
+    ].join(" -> ");
+    super({
+      code: "CSP113",
+      message:
+        `Plugins depend on each other: ${path}. ` +
+        `Declare one of the calls under registerInit({ clients }), or resolve the service later with env.getService(ref).`,
+    });
+    this.name = "PluginCycleError";
+    this.cycle = cycle;
+  }
+}
+
+const reasonKey = ({
+  provider,
+  consumer,
+}: {
+  provider: string;
+  consumer: string;
+}): string => `${provider}\u0000${consumer}`;
 
 /**
  * Topologically sorts plugins based on their dependencies.
@@ -34,6 +72,8 @@ export function sortPlugins({
 
   const inDegree = new Map<string, number>();
   const graph = new Map<string, string[]>();
+  /** Why `consumer` waits for `provider`, for the message about a cycle. */
+  const reasons = new Map<string, string>();
 
   for (const p of pendingInits) {
     inDegree.set(p.metadata.pluginId, 0);
@@ -54,10 +94,21 @@ export function sortPlugins({
     }
   }
 
-  const addEdge = ({ from, to }: { from: string; to: string }) => {
-    if (!graph.has(from)) graph.set(from, []);
-    if (graph.get(from)!.includes(to)) return;
-    graph.get(from)!.push(to);
+  const addEdge = ({
+    from,
+    to,
+    reason,
+  }: {
+    from: string;
+    to: string;
+    reason: string;
+  }) => {
+    // A plugin that provides a service but declares no init is up as soon as
+    // it registered: there is nothing to wait for.
+    const dependents = graph.get(from);
+    if (!dependents || dependents.includes(to)) return;
+    dependents.push(to);
+    reasons.set(reasonKey({ provider: from, consumer: to }), reason);
     inDegree.set(to, (inDegree.get(to) || 0) + 1);
   };
 
@@ -69,18 +120,22 @@ export function sortPlugins({
       const providerId = providedBy.get(serviceId);
 
       if (providerId && providerId !== consumerId) {
-        if (!graph.has(providerId)) {
-          graph.set(providerId, []);
-        }
-        graph.get(providerId)!.push(consumerId);
-        inDegree.set(consumerId, (inDegree.get(consumerId) || 0) + 1);
+        addEdge({
+          from: providerId,
+          to: consumerId,
+          reason: `service '${serviceId}'`,
+        });
       }
 
       // A consumer of a service waits for everything contributed to an
       // extension point that settles before that service's consumers.
       for (const contributorId of contributorsByService.get(serviceId) ?? []) {
         if (contributorId !== consumerId) {
-          addEdge({ from: contributorId, to: consumerId });
+          addEdge({
+            from: contributorId,
+            to: consumerId,
+            reason: `the contributions to service '${serviceId}'`,
+          });
         }
       }
     }
@@ -135,8 +190,46 @@ export function sortPlugins({
   }
 
   if (sortedIds.length !== pendingInits.length) {
-    throw new Error("Circular dependency detected");
+    throw new PluginCycleError({
+      cycle: findCycle({
+        nodes: [...inDegree.entries()]
+          .filter(([, count]) => count > 0)
+          .map(([id]) => id),
+        graph,
+        needsOf: (edge) => reasons.get(reasonKey(edge)) ?? "its client",
+      }),
+    });
   }
 
   return sortedIds;
+}
+
+/** One cycle among the plugins the sort could not place, in dependency order. */
+function findCycle({
+  nodes,
+  graph,
+  needsOf,
+}: {
+  nodes: readonly string[];
+  /** provider -> its consumers. */
+  graph: ReadonlyMap<string, readonly string[]>;
+  needsOf: (edge: { provider: string; consumer: string }) => string;
+}): CycleStep[] {
+  const stuck = new Set(nodes);
+  const providerOf = (consumer: string): string | undefined =>
+    nodes.find((provider) => stuck.has(provider) && graph.get(provider)?.includes(consumer));
+  // Every stuck plugin waits for another stuck one, so following providers
+  // must come back to a plugin already seen.
+  const path: string[] = [];
+  let current: string | undefined = nodes[0];
+  while (current !== undefined && !path.includes(current)) {
+    path.push(current);
+    current = providerOf(current);
+  }
+  if (current === undefined) return [];
+  const loop = path.slice(path.indexOf(current));
+  return loop.map((consumer, index) => ({
+    pluginId: consumer,
+    needs: needsOf({ provider: loop[(index + 1) % loop.length]!, consumer }),
+  }));
 }

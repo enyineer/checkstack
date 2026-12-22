@@ -46,7 +46,11 @@ ruleTester.run("no-state-seed-in-effect", noStateSeedInEffect, {
     },
     // useInitOnceForKey (custom hook) is not an effect hook.
     {
-      code: `useInitOnceForKey(data, data?.id, (d) => setDraft(d));`,
+      code: `useInitOnceForKey({
+    value: data,
+    key: data?.id,
+    onInit: (d) => setDraft(d),
+  });`,
     },
     // Functional updater that prunes/merges against a dep PRESERVES existing
     // state (IncidentConfigPage/MaintenanceConfigPage shape) - not a re-seed.

@@ -270,7 +270,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "plugins/queue-memory-backend",
     example:
-      "A first-in first-out queue with consumer groups and retries, without recurring jobs.",
+      "A complete in-memory queue that passes the shared contract tests (`describeQueueContract`).",
     seeIt: {
       path: "/settings/queue-and-cache",
       where: "open the Queue type list",

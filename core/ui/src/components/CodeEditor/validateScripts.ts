@@ -50,6 +50,7 @@ export interface ScriptValidationInput {
 
 // Monotonic across overlapping validation passes so two passes never reuse the
 // same off-screen model URI (which would race on create/dispose).
+/** @perCopy the editor runs once, from the copy the host shares. */
 let runCounter = 0;
 
 /**

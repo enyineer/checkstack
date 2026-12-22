@@ -30,8 +30,11 @@ export function createUserDeletedSubscriber({
   eventBus,
   db,
   track,
+  pending,
 }: {
   pluginId: string;
+  /** Receives the outcome of every subscription, for the loader to await. */
+  pending?: Promise<unknown>[];
   /** Receives each subscription's unsubscribe (removed on uninstall). */
   track?: (unsubscribe: HookUnsubscribe) => void;
   handlers: readonly UserDeletedHandler[];
@@ -52,6 +55,7 @@ export function createUserDeletedSubscriber({
     eventBus,
     pluginId,
     track,
+    pending,
     onSubscribeError: (error) =>
       rootLogger.error(`Hook subscription failed for ${pluginId}:`, error),
   });
@@ -64,7 +68,8 @@ export function createUserDeletedSubscriber({
           await handler({ userId, tx });
         });
       },
-      options: { mode: "work-queue", workerGroup },
+      // Personal data goes, however late the event arrives.
+      options: { mode: "work-queue", workerGroup, staleAfterSeconds: "never" },
     });
   }
   }

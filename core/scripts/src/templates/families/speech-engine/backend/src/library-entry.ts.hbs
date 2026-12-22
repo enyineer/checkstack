@@ -1,7 +1,12 @@
+import { qualifyId } from "@checkstack/common";
 import type { SpeechLibraryRegisterArgs } from "@checkstack/voice-backend-api";
+import { pluginMetadata } from "./plugin-metadata";
 
 /** The entry's persisted id: never rename it. The engines name it as their entry. */
-export const ENTRY_ID = "{{pluginBaseName}}";
+export const ENTRY_ID = qualifyId({
+  pluginId: pluginMetadata.pluginId,
+  localId: "{{localName}}",
+});
 
 /**
  * What an administrator sees and chooses by, on the "Speech providers" tab of

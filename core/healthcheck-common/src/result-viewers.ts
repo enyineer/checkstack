@@ -17,7 +17,7 @@ export const tlsCertificateChainViewer = defineResultViewerKind<{
   validTo: string;
   daysRemaining: number;
   chain?: string;
-}>({ id: "tlsCertificateChain" });
+}>({ id: "healthcheck.tlsCertificateChain" });
 
 /** One certificate of a TLS chain, as serialized into the `chain` field. */
 export interface TlsChainEntry {
@@ -35,7 +35,7 @@ export interface TlsChainEntry {
 /** DNS records: the resolved values of one lookup. */
 export const dnsRecordsViewer = defineResultViewerKind<{
   values: string[];
-}>({ id: "dnsRecords" });
+}>({ id: "healthcheck.dnsRecords" });
 
 /**
  * SQL result grid. `rows` is the JSON text of the first rows the query
@@ -44,7 +44,7 @@ export const dnsRecordsViewer = defineResultViewerKind<{
 export const sqlResultGridViewer = defineResultViewerKind<{
   rowCount: number;
   rows?: string;
-}>({ id: "sqlResultGrid" });
+}>({ id: "healthcheck.sqlResultGrid" });
 
 /** Every built-in viewer kind id, for the frontend registry and guards. */
 export const BUILT_IN_RESULT_VIEWER_IDS = [

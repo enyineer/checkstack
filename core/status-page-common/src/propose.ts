@@ -4,7 +4,7 @@ import {
   EmailSubscribersHourlyQuotaSchema,
   StatusPageLayoutInputSchema,
   StatusPageSlugSchema,
-  StatusPageThemeSchema,
+  UpdateStatusPageThemeSchema,
   StatusPageVisibilitySchema,
 } from "./schemas";
 
@@ -27,7 +27,7 @@ export const UpdateStatusPageInputSchema = z.object({
   title: StatusPageTitleSchema.optional(),
   slug: StatusPageSlugSchema.optional(),
   visibility: StatusPageVisibilitySchema.optional(),
-  theme: StatusPageThemeSchema.optional(),
+  theme: UpdateStatusPageThemeSchema.optional(),
   draftLayout: StatusPageLayoutInputSchema.optional(),
   emailSubscriptionsEnabled: z.boolean().optional(),
   // Nullable: pass null to reset to the platform default; omit to leave

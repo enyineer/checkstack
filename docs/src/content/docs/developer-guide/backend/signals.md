@@ -192,26 +192,27 @@ sequenceDiagram
     participant Auth as AuthApi (RPC)
     participant WS as WebSocket
 
-    Plugin->>Signal: sendToAuthorizedUsers({ signal, userIds, payload, pluginMetadata, accessRule })
-    Signal->>Auth: filterUsersByAccessRule(userIds, accessRule)
+    Plugin->>Signal: sendToAuthorizedUsers({ signal, userIds, payload, accessRule, resourceId })
+    Signal->>Auth: filterUsersByAccessRule(userIds, accessRule, resourceId)
     Auth-->>Signal: authorizedUserIds[]
     Signal->>WS: sendToUsers({ signal, userIds: authorizedUserIds, payload })
 ```
 
 ```typescript
-import { pluginMetadata, access, HEALTH_STATE_CHANGED } from "@checkstack/healthcheck-common";
+import { WIDGET_CHANGED, widgetAccess } from "@checkstack/widget-common";
 
-// Only users with the access rule receive the signal
+// Only users who may read THIS widget receive the signal
 await signalService.sendToAuthorizedUsers({
-  signal: HEALTH_STATE_CHANGED,
-  userIds: subscriberUserIds,
-  payload: { systemId, newState: "degraded" },
-  pluginMetadata,
-  accessRule: access.healthcheckStatusRead,
+  signal: WIDGET_CHANGED,
+  userIds: watcherIds,
+  payload: { widgetId },
+  accessRule: widgetAccess.widget.read,
+  resourceId: widgetId,
 });
 ```
 
-> **Note**: This method uses S2S RPC to filter users via the `auth` plugin's `filterUsersByAccessRule` endpoint. Users with the `admin` role receive the signal because all access rules are synced to the admin role.
+> [!IMPORTANT]
+> Pass `resourceId` whenever the payload is about one object. The check is then the one the API makes for that object: people who read it through a team role get the signal, and a private object is not announced to people who only hold the rule globally. Without `resourceId` only people who hold the rule through a role get it.
 
 ---
 
@@ -597,8 +598,9 @@ interface SignalService {
     signal: Signal<T>;
     userIds: string[];
     payload: T;
-    pluginMetadata: PluginMetadata;
     accessRule: AccessRule;
+    /** The object the payload is about. */
+    resourceId?: string;
   }): Promise<void>;
 }
 ```

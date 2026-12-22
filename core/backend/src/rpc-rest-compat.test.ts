@@ -1,7 +1,7 @@
 import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, mock, beforeEach, afterAll } from "bun:test";
 import { PluginManager } from "./plugin-manager";
-import { coreServices, os, createBackendPlugin } from "@checkstack/backend-api";
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
 import { Hono } from "hono";
 import { createMockDbModule } from "@checkstack/test-utils-backend";
 import { createMockLoggerModule } from "@checkstack/test-utils-backend";
@@ -55,10 +55,8 @@ describe("oRPC router registration + mounting wiring", () => {
   });
 
   it("registers a plugin router + contract into the shared maps the API handler reads", async () => {
-    const authRouter = os.router({
-      accessRules: os.handler(async () => ({ accessRules: ["test-perm"] })),
-    });
-    const contract = { accessRules: {} };
+    const authRouter = {};
+    const contract = {};
 
     // Resolve the rpc service scoped to the `auth` plugin and register the
     // router — exactly how a plugin does it during init().
@@ -75,15 +73,13 @@ describe("oRPC router registration + mounting wiring", () => {
   });
 
   it("mounts the /api/:pluginId/* route so a registered plugin reaches the handler (not a Hono 404)", async () => {
-    const authRouter = os.router({
-      accessRules: os.handler(async () => ({ accessRules: ["test-perm"] })),
-    });
+    const authRouter = {};
     const rpcService = await pluginManager
       .getRegistry()
       .get(coreServices.rpc, testPluginMetadata({ pluginId: "auth" }));
     rpcService.registerRouter({
       router: authRouter,
-      contract: { accessRules: {} },
+      contract: {},
     });
     pluginManager.registerCorePluginMetadata(testPluginMetadata({ pluginId: "auth" }));
 

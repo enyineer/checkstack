@@ -93,6 +93,11 @@ export default createPlaywrightConfig({
      * (navigation, a 60s grant propagation).
      */
     expect: { timeout: 15_000 },
+    // A test walks through several pages, and each step may wait up to 30s for
+    // its page. Playwright's default of 30s for the WHOLE test would make those
+    // budgets meaningless: a busy machine failed tests in which every step was
+    // within its limit.
+    timeout: 120_000,
     // Specs are data-isolated, so a retry safely re-creates its own namespaced
     // data on the shared DB - normal in-process retries are fine again.
     retries: process.env.CI ? 2 : 0,

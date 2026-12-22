@@ -21,7 +21,7 @@ export function createPublicPathRegistry(): PublicPathRegistry {
   // A path prefix is a URL, not a plugin-qualified id; ids are taken as given.
   const prefixes = createOwnedRegistry<{ pathPrefix: string }>({
     name: "core.publicPath",
-    idMode: "global",
+    idMode: "global", notNamespaced: "the id is a URL prefix",
     idOf: (def) => def.pathPrefix,
   });
   return {

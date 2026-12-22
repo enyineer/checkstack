@@ -98,7 +98,7 @@ export function auditUpdateDefaults({ module }: { module: LoadedModule }): strin
     const fields = schema ? defaultedFields({ schema }) : [];
     if (fields.length === 0) return [];
     return [
-      `${name}: the input fills in a default for ${fields.map((field) => `\`${field}\``).join(", ")}, so an update that leaves it out overwrites the stored value. \`.partial()\` keeps the defaults: declare the update schema's fields yourself, each \`.optional()\` and without \`.default()\`.`,
+      `${name}: the input fills in a default for ${fields.map((field) => `\`${field}\``).join(", ")}, so an update that leaves it out overwrites the stored value. \`.partial()\` keeps the defaults: build the update schema with \`partialUpdate\` from @checkstack/common, which drops them.`,
     ];
   });
 }
@@ -143,7 +143,7 @@ export function auditTeamScopedDeletes({ module }: { module: LoadedModule }): st
 
     const keys = Object.keys(objectOf(input)?.shape ?? {});
     const idParam =
-      access.by === "id" ? access.param : access.by === "bulk" ? access.idsParam : undefined;
+      access.by === "id" ? access.idParam : access.by === "bulk" ? access.idsParam : undefined;
     // An input that carries nothing but the object's own id deletes the object,
     // whatever its name says. A second id (`deleteUpdate({ incidentId, updateId })`)
     // names something INSIDE the object, which keeps its grants.

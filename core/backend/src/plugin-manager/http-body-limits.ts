@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { DEFAULT_MAX_REQUEST_BODY_BYTES } from "@checkstack/backend-api";
 
 type HttpHandler = (req: Request) => Promise<Response>;
@@ -18,9 +19,7 @@ export function setHandlerBodyLimit({
 }): void {
   if (maxBodyBytes === undefined) return;
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes < 1) {
-    throw new Error(
-      `maxBodyBytes must be a positive integer, got ${maxBodyBytes}.`,
-    );
+    throw pluginError({ code: "CSP506", message: `maxBodyBytes must be a positive integer, got ${maxBodyBytes}.` });
   }
   limits.set(handler, maxBodyBytes);
 }

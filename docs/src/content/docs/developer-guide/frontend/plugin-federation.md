@@ -22,10 +22,10 @@ The helper wires the React plugin, the federation plugin, the asset base path (`
 | `entry`     | `./src/index.tsx` | The module exposed to the host                                                  |
 | `sharedSet` | `"full"`          | `"lean"` shares only `react` and `@checkstack/frontend-api` (public renderers)  |
 
-Build with the runner config loader so workspace TypeScript is bundled correctly:
+Build with `plugin-build`. It runs the `vite` of your package under Bun, so it also works on a machine without Node.js, and passes further flags on to `vite build`:
 
 ```json
-{ "scripts": { "build": "vite build --configLoader runner" } }
+{ "scripts": { "build": "checkstack-scripts plugin-build" } }
 ```
 
 ## Shared dependencies

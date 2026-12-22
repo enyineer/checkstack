@@ -15,7 +15,13 @@ import {
   searchSettings,
   settingsFieldsFromSchema,
 } from "./settings";
-import { evaluateGate, type Gate, type GatePrincipal } from "./gate";
+import {
+  evaluateGate,
+  type Gate,
+  type GatePrincipal,
+  NO_TEAM_GRANTS,
+  teamGrantTypes,
+} from "./gate";
 
 const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
 const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
@@ -45,7 +51,7 @@ function principal(overrides: Partial<GatePrincipal> = {}): GatePrincipal {
     accessRules: [],
     isInAnyTeam: false,
     managesAnyTeam: false,
-    manageableTypes: new Set(),
+    teamGrants: NO_TEAM_GRANTS,
     ...overrides,
   };
 }
@@ -163,13 +169,13 @@ describe("evaluateGate", () => {
     expect(
       evaluateGate({
         gate,
-        principal: principal({ manageableTypes: new Set([SECRET_TYPE]) }),
+        principal: principal({ teamGrants: teamGrantTypes({ manage: [SECRET_TYPE], create: [SECRET_TYPE] }) }),
       }),
     ).toBe(true);
     expect(
       evaluateGate({
         gate,
-        principal: { ...ANONYMOUS, manageableTypes: new Set([SECRET_TYPE]) },
+        principal: { ...ANONYMOUS, teamGrants: teamGrantTypes({ manage: [SECRET_TYPE], create: [SECRET_TYPE] }) },
       }),
     ).toBe(false);
   });
@@ -227,7 +233,7 @@ describe("evaluateGate", () => {
       access: [secretAccess.read],
       instanceAccess: { by: "listFilter" },
     });
-    const teamManager = principal({ manageableTypes: new Set([SECRET_TYPE]) });
+    const teamManager = principal({ teamGrants: teamGrantTypes({ manage: [SECRET_TYPE], create: [SECRET_TYPE] }) });
     const ruleHolder = principal({ accessRules: ["secrets.secret.manage"] });
 
     expect(

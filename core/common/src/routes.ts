@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import {
   mountViolation,
   type IaPlacement,
@@ -124,9 +125,7 @@ function resolveIaSpec({
   const { parentRoute, ...rest } = ia;
   if (typeof parentRoute !== "string") return { ...rest, parentRoute: parentRoute.id };
   if (!localKeys.has(parentRoute)) {
-    throw new Error(
-      `createRoutes("${pluginId}"): route "${routeId}" names the parent route "${parentRoute}", which is not a route of this call. Pass the route itself to point at another plugin or call.`,
-    );
+    throw pluginError({ code: "CSP312", message: `createRoutes("${pluginId}"): route "${routeId}" names the parent route "${parentRoute}", which is not a route of this call. Pass the route itself to point at another plugin or call.` });
   }
   return { ...rest, parentRoute: `${pluginId}.${parentRoute}` };
 }
@@ -154,16 +153,12 @@ export function buildRouteDefinition({
 
   for (const legacyPath of spec.legacy ?? []) {
     if (!legacyPath.startsWith("/")) {
-      throw new Error(
-        `createRoutes: legacy path "${legacyPath}" of route "${id}" must be absolute`,
-      );
+      throw pluginError({ code: "CSP312", message: `createRoutes: legacy path "${legacyPath}" of route "${id}" must be absolute` });
     }
     const legacyParams = new Set(extractRouteParams(legacyPath));
     const missing = params.filter((p) => !legacyParams.has(p));
     if (missing.length > 0) {
-      throw new Error(
-        `createRoutes: legacy path "${legacyPath}" of route "${id}" lacks the param(s) ${missing.map((p) => `:${p}`).join(", ")} the canonical path needs`,
-      );
+      throw pluginError({ code: "CSP312", message: `createRoutes: legacy path "${legacyPath}" of route "${id}" lacks the param(s) ${missing.map((p) => `:${p}`).join(", ")} the canonical path needs` });
     }
   }
 
@@ -234,7 +229,7 @@ export function createRoutes<
   const mount: string = options?.mount ?? `/${pluginId}`;
   const violation = mountViolation({ pluginId, mount });
   if (violation !== undefined) {
-    throw new Error(`createRoutes("${pluginId}"): ${violation}`);
+    throw pluginError({ code: "CSP312", message: `createRoutes("${pluginId}"): ${violation}` });
   }
 
   const localKeys: ReadonlySet<string> = new Set(Object.keys(routes));
@@ -268,15 +263,11 @@ export function mergeRoutes<
   B extends Record<string, RouteDefinition<string>>,
 >(a: PluginRoutes<A>, b: PluginRoutes<B>): PluginRoutes<A & B> {
   if (a.pluginId !== b.pluginId) {
-    throw new Error(
-      `mergeRoutes: cannot merge routes of "${a.pluginId}" and "${b.pluginId}"`,
-    );
+    throw pluginError({ code: "CSP312", message: `mergeRoutes: cannot merge routes of "${a.pluginId}" and "${b.pluginId}"` });
   }
   for (const name of Object.keys(b.routes)) {
     if (name in a.routes) {
-      throw new Error(
-        `mergeRoutes: route "${a.pluginId}.${name}" is defined twice`,
-      );
+      throw pluginError({ code: "CSP312", message: `mergeRoutes: route "${a.pluginId}.${name}" is defined twice` });
     }
   }
   return {

@@ -33,7 +33,7 @@ const contract = {
     ai: { title: "Test tool", effect: "mutate", description: "Update a widget." },
     userType: "authenticated",
     access: [widget.rules.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: z.string() }))
     .output(z.object({ id: z.string() })),

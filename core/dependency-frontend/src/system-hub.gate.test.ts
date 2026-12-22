@@ -1,6 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { evaluateGate, type Gate, type GatePrincipal } from "@checkstack/common";
-import { SystemTabIds, SystemTabsSlot } from "@checkstack/catalog-common";
+import {
+  evaluateGate,
+  type Gate,
+  type GatePrincipal,
+  NO_TEAM_GRANTS,
+  teamGrantTypes,
+} from "@checkstack/common";
+import { catalogAccess, SystemTabIds, SystemTabsSlot } from "@checkstack/catalog-common";
 import { DependencyApi, dependencyAccess } from "@checkstack/dependency-common";
 import { dependencySystemHubExtensions } from "./system-hub";
 
@@ -12,13 +18,18 @@ import { dependencySystemHubExtensions } from "./system-hub";
  */
 const procedure = DependencyApi.contract.listSystemDependencies;
 
+const GLOBAL_READ = [
+  dependencyAccess.dependency.read.qualifiedId,
+  catalogAccess.system.read.qualifiedId,
+];
+
 function principal(overrides: Partial<GatePrincipal>): GatePrincipal {
   return {
     isAuthenticated: true,
     accessRules: [],
     isInAnyTeam: false,
     managesAnyTeam: false,
-    manageableTypes: new Set<string>(),
+    teamGrants: NO_TEAM_GRANTS,
     ...overrides,
   };
 }
@@ -40,9 +51,15 @@ describe("dependencies tab read gate", () => {
 
   const callers: Array<{ name: string; facts: GatePrincipal; visible: boolean }> = [
     {
-      name: "a holder of the global read rule",
-      facts: principal({ accessRules: [dependencyAccess.dependency.read.qualifiedId] }),
+      name: "a holder of the global read rules",
+      facts: principal({ accessRules: GLOBAL_READ }),
       visible: true,
+    },
+    {
+      // The query needs BOTH: the dependency rule and access to the system.
+      name: "a holder of the dependency rule who may read no system",
+      facts: principal({ accessRules: [dependencyAccess.dependency.read.qualifiedId] }),
+      visible: false,
     },
     { name: "an admin", facts: principal({ accessRules: ["*"] }), visible: true },
     {
@@ -51,7 +68,7 @@ describe("dependencies tab read gate", () => {
       name: "a team-scoped user with a team grant only on the dependency type",
       facts: principal({
         isInAnyTeam: true,
-        manageableTypes: new Set(["dependency.dependency"]),
+        teamGrants: teamGrantTypes({ manage: ["dependency.dependency"], create: ["dependency.dependency"] }),
       }),
       visible: false,
     },
@@ -59,7 +76,7 @@ describe("dependencies tab read gate", () => {
       name: "a team-scoped user with a team grant on the system",
       facts: principal({
         isInAnyTeam: true,
-        manageableTypes: new Set(["catalog.system"]),
+        teamGrants: teamGrantTypes({ manage: ["catalog.system"], create: ["catalog.system"] }),
       }),
       visible: true,
     },
@@ -69,11 +86,8 @@ describe("dependencies tab read gate", () => {
       visible: false,
     },
     {
-      name: "a guest holding the anonymous read rule",
-      facts: principal({
-        isAuthenticated: false,
-        accessRules: [dependencyAccess.dependency.read.qualifiedId],
-      }),
+      name: "a guest holding the anonymous read rules",
+      facts: principal({ isAuthenticated: false, accessRules: GLOBAL_READ }),
       visible: true,
     },
     {

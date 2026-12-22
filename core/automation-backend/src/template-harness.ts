@@ -121,8 +121,6 @@ export async function validateTemplateContributions({
   artifactTypes.register(problemArtifactType, AUTOMATION_PLUGIN);
 
   registerBuiltinTriggers({
-    // The trigger `setup` (the only consumer) never runs in validation.
-    queueManager: {} as never,
     pluginMetadata: AUTOMATION_PLUGIN,
     registerTrigger: (trigger, metadata) => {
       triggerRegistry.register(trigger, metadata);

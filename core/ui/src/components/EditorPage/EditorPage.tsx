@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "../../utils/registered-context";
 import React from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, X } from "lucide-react";
 import { cn } from "../../utils";
@@ -50,9 +51,9 @@ import {
  * read it, so a pristine form never opens with red "1 to fix" badges. Outside
  * an `EditorBody` there is no gate and counts always show.
  */
-const IssueRevealContext = React.createContext<
-  { revealed: boolean; setRevealed: (revealed: boolean) => void } | undefined
->(undefined);
+const IssueRevealContext = createRegisteredContext<{ revealed: boolean; setRevealed: (revealed: boolean) => void } | undefined>(
+  "ui.IssueRevealContext",
+);
 
 export interface EditorSectionProps {
   /** DOM id of the section (see `editorSectionAnchor`). */

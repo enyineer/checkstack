@@ -21,11 +21,11 @@
     "@checkstack/queue-api": "workspace:*",
     "@checkstack/queue-memory-common": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "cron-parser": "^4.9.0",
     "zod": "^4.2.1"
   },
   "devDependencies": {
     "@types/bun": "latest",
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*"
   },

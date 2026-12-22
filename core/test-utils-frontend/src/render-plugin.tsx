@@ -1,8 +1,9 @@
 import type { ComponentType, ReactNode } from "react";
 import { render, type RenderResult } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import {
+  AppQueryClient,
   ApiProvider,
   ApiRegistryBuilder,
   OrpcQueryProvider,
@@ -84,7 +85,7 @@ export interface RenderPluginOptions {
 
 export interface RenderPluginResult extends RenderResult {
   /** The query client the page uses; invalidate or inspect its cache. */
-  queryClient: QueryClient;
+  queryClient: AppQueryClient;
   /** Every procedure the page called, in call order. */
   calls: RecordedRpcCall[];
   /** The persona the page was rendered for. */
@@ -193,7 +194,7 @@ export async function renderPlugin({
   }
 
   const calls: RecordedRpcCall[] = [];
-  const queryClient = new QueryClient({
+  const queryClient = new AppQueryClient({
     defaultOptions: {
       // A failed query settles at once instead of retrying behind the test.
       queries: { retry: false, gcTime: Infinity },

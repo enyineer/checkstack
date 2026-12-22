@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { evaluateGate, resolveProcedureGate } from "@checkstack/common";
+import {
+  evaluateGate,
+  resolveProcedureGate,
+  NO_TEAM_GRANTS,
+} from "@checkstack/common";
 import { triageAccess } from "./access";
 import { triageContract } from "./rpc-contract";
 
@@ -49,7 +53,7 @@ describe("triage contract access", () => {
         accessRules: [],
         isInAnyTeam: true,
         managesAnyTeam: false,
-        manageableTypes: new Set<string>(),
+        teamGrants: NO_TEAM_GRANTS,
       };
       expect(
         evaluateGate({ gate: { procedure: triageContract[procName] }, principal }),

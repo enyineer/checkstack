@@ -72,8 +72,8 @@ export const ACCESS_MODE_DESCRIPTORS: {
     describe: (cfg, ctx) =>
       clause(
         "id",
-        `you hold a team ${ctx.action} grant on the ${ctx.qualifiedResourceType} identified by \`${cfg.param}\``,
-        { resourceType: ctx.qualifiedResourceType, action: ctx.action, idParam: cfg.param },
+        `you hold a team ${ctx.action} grant on the ${ctx.qualifiedResourceType} identified by \`${cfg.idParam}\``,
+        { resourceType: ctx.qualifiedResourceType, action: ctx.action, idParam: cfg.idParam },
       ),
   },
   listFilter: {

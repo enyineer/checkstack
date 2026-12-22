@@ -85,7 +85,6 @@ interface ProblemReportBase<
   TEvidence extends ProblemEvidence,
 > {
   key: TKey;
-  severity: ProblemSeverity;
   title: string;
   summary?: string;
   /** What the source knows now; frozen at open and at close. */
@@ -120,6 +119,7 @@ export interface ProblemBadReportInput<
   TEvidence extends ProblemEvidence,
 > extends ProblemReportBase<TKey, TEvidence> {
   condition: "bad";
+  severity: ProblemSeverity;
   story: ProblemStoryInput;
 }
 
@@ -128,12 +128,15 @@ export interface ProblemBadReportInput<
  * then keeps the latest story the problem already has, and freezes exactly
  * that as the story at close. Send one only when the closing state reads
  * differently from the last bad report (for example "the last failed step").
+ * It has no severity: the problem keeps the one of its last bad report.
  */
 export interface ProblemClearReportInput<
   TKey extends ProblemKey,
   TEvidence extends ProblemEvidence,
 > extends ProblemReportBase<TKey, TEvidence> {
   condition: "clear";
+  /** Ignored; accepted so one object can serve both conditions. */
+  severity?: ProblemSeverity;
   story?: ProblemStoryInput;
 }
 

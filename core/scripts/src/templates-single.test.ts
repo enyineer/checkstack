@@ -136,6 +136,6 @@ describe("CLI template scaffolding: single-package plugin", () => {
     expect(pkg.scripts.dev).toBe("checkstack-dev");
     expect(pkg.scripts.pack).toBe("checkstack-scripts plugin-pack");
     expect(pkg.scripts.generate).toBe("checkstack-migrate-generate");
-    expect(pkg.scripts.build).toContain("vite build");
+    expect(pkg.scripts.build).toBe("checkstack-scripts plugin-build");
   });
 });

@@ -115,13 +115,13 @@ describe("dependencyContract instanceAccess wiring", () => {
     test("updateDependency authorizes on the 'id' input", () => {
       expect(metaFor("updateDependency").instanceAccess).toEqual({
         by: "id",
-        param: "id",
+        idParam: "id",
       });
     });
     test("deleteDependency authorizes on the 'id' input", () => {
       expect(metaFor("deleteDependency").instanceAccess).toEqual({
         by: "id",
-        param: "id",
+        idParam: "id",
       });
     });
     test("the edge resource type is the access rule's keyed type", () => {

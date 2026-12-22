@@ -25,7 +25,7 @@ import {
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import {
   PluginManagerApi,
   pluginManagerAccess,
@@ -336,6 +336,7 @@ const UninstallDescription: React.FC<{
     siblings: string[];
     dependents: string[];
     schemasToDrop: string[];
+    schemasKept: Array<{ schema: string; ownedBy?: string }>;
     pluginConfigCount: number;
   }>;
   deleteSchema: boolean;
@@ -357,7 +358,8 @@ const UninstallDescription: React.FC<{
   <>
     <p>
       Uninstalling <code>{target.name}</code> stops the plugin on every
-      instance and deletes its data on this instance.
+      instance. Its data is kept unless you choose to delete it below, so
+      installing the plugin again brings it back.
     </p>
     {preview.state === "error" ? (
       <p className="text-status-degraded-text">
@@ -387,8 +389,12 @@ const UninstallDescription: React.FC<{
             below to remove them too.
           </li>
         ) : undefined}
-        <li>Will drop {preview.data.schemasToDrop.length} Postgres schema(s).</li>
-        <li>Will delete {preview.data.pluginConfigCount} plugin_configs row(s).</li>
+        {preview.data.schemasKept.map(({ schema, ownedBy }) => (
+          <li key={schema}>
+            The database schema <code>{schema}</code> stays in any case: it
+            belongs to {ownedBy ? <code>{ownedBy}</code> : "a built-in plugin"}.
+          </li>
+        ))}
       </ul>
     ) : undefined}
 
@@ -400,7 +406,11 @@ const UninstallDescription: React.FC<{
           onCheckedChange={setDeleteSchema}
         />
         <Label htmlFor="del-schema">
-          Drop Postgres schema(s) (destructive)
+          Delete the plugin&apos;s database tables
+          {preview.state === "ready" && preview.data.schemasToDrop.length > 0
+            ? ` (schema ${preview.data.schemasToDrop.join(", ")})`
+            : ""}
+          . This cannot be undone.
         </Label>
       </div>
       <div className="flex items-center gap-2">
@@ -410,7 +420,11 @@ const UninstallDescription: React.FC<{
           onCheckedChange={setDeleteConfigs}
         />
         <Label htmlFor="del-configs">
-          Delete plugin configurations (destructive)
+          Delete the plugin&apos;s settings
+          {preview.state === "ready"
+            ? ` (${countLabel({ count: preview.data.pluginConfigCount, singular: "saved entry", plural: "saved entries" })})`
+            : ""}
+          . This cannot be undone.
         </Label>
       </div>
       {preview.state === "ready" && preview.data.dependents.length > 0 ? (

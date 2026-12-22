@@ -33,6 +33,7 @@
     "@checkstack/frontend-api": "workspace:*",
     "@opentui/core": "0.4.2",
     "@opentui/react": "0.4.2",
+    "@orpc/contract": "1.15.0",
     "@types/handlebars": "^4.1.0",
     "@types/inquirer": "^8.2.10",
     "ansi-escapes": "^7.3.0",

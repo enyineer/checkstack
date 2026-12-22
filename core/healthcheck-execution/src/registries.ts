@@ -1,8 +1,10 @@
 import type { PluginMetadata } from "@checkstack/common";
 import type {
   HealthCheckCollectorExtensionPoint,
+  HealthCheckStrategy,
   HealthCheckStrategyExtensionPoint,
   HealthCheckTemplateExtensionPoint,
+  RegisteredCollector,
 } from "@checkstack/healthcheck-backend-api";
 import { StrategyRegistry, StrategyTemplateStore } from "./strategy-registry";
 import { CollectorRegistryStore } from "./collector-registry";
@@ -44,11 +46,21 @@ export function createHealthCheckRegistries(): {
         templates.register({ strategyId, templates: contributed, owner: plugin }),
     }),
     strategyPoint: ({ plugin }) => ({
-      register: (strategy) => strategies.register({ strategy, owner: plugin }),
+      register: (strategy) =>
+        strategies.register({
+          // Stored without its type parameters, like a collector below.
+          strategy: strategy as unknown as HealthCheckStrategy,
+          owner: plugin,
+        }),
     }),
     collectorPoint: ({ plugin }) => ({
       register: (collector) =>
-        collectors.register({ collector, owner: plugin }),
+        collectors.register({
+          // Stored without its type parameters: the executor hands a collector
+          // the client and the config its own schemas and transport produced.
+          collector: collector as unknown as RegisteredCollector["collector"],
+          owner: plugin,
+        }),
     }),
   };
 }

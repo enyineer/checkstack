@@ -267,10 +267,8 @@ export interface SpeechLibraryService {
   configureRemote(args: {
     entryId: string;
     userId: string;
-    baseUrl: string;
-    model: string;
-    voice: string;
-    apiKeySecretName: string | null;
+    /** An omitted setting keeps its stored value. */
+    settings: Partial<SpeechRemoteSettings>;
   }): Promise<void>;
   testRemote(args: {
     entryId: string;
@@ -853,10 +851,7 @@ export function createSpeechLibraryService({
     async configureRemote({
       entryId,
       userId,
-      baseUrl,
-      model,
-      voice,
-      apiKeySecretName,
+      settings,
     }) {
       const entry = entryOf({ entryId });
       if (entry.meta.setup !== "self-hosted" && entry.meta.setup !== "cloud") {
@@ -865,11 +860,27 @@ export function createSpeechLibraryService({
         });
       }
       // An entry with a fixed base URL (a vendor API): a caller cannot point it elsewhere with the vendor's key.
-      const fixed = entry.connection?.fixedBaseUrl ?? baseUrl;
+      const installed = await store.getInstall({ entryId });
+      const stored = installed?.settings;
+      const baseUrl =
+        entry.connection?.fixedBaseUrl ?? settings.baseUrl ?? stored?.baseUrl;
+      if (!baseUrl) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: `Set the base URL of "${entry.meta.name}".`,
+        });
+      }
       await store.upsertInstall({
         entryId,
         pins: { artifacts: [] },
-        settings: { baseUrl: fixed, model, voice, apiKeySecretName },
+        settings: {
+          baseUrl,
+          model: settings.model ?? stored?.model ?? "",
+          voice: settings.voice ?? stored?.voice ?? "",
+          apiKeySecretName:
+            settings.apiKeySecretName === undefined
+              ? (stored?.apiKeySecretName ?? null)
+              : settings.apiKeySecretName,
+        },
         installedBy: userId,
         licenseAcknowledgedBy: null,
         licenseAcknowledgedAt: null,

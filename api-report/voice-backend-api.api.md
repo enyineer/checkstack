@@ -72,7 +72,7 @@ type EngineAvailability = { available: true; } | { available: false; reason: str
 
 ### FlowCompileError
 ```ts
-class FlowCompileError { cause?: unknown; constructor(__0: { message: string; nodeId: string; }); message: string; name: string; readonly nodeId: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class FlowCompileError { cause?: unknown; constructor(__0: { message: string; nodeId: string; }); message: string; name: string; readonly [FLOW_COMPILE_ERROR_BRAND]: true; readonly nodeId: string; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### FlowNodeAnswer

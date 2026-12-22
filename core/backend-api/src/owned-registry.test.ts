@@ -39,6 +39,7 @@ describe("createOwnedRegistry", () => {
     const registry = createOwnedRegistry<Def>({
       name: "test.global",
       idMode: "global",
+      notNamespaced: "a test",
     });
     registry.register({
       owner: { pluginId: "first" },
@@ -168,6 +169,7 @@ describe("registry roster", () => {
     const two = createOwnedRegistry<Def>({
       name: "roster.two",
       idMode: "global",
+      notNamespaced: "a test",
     });
     one.register({ owner: { pluginId: "gone" }, definition: { id: "a" } });
     two.register({ owner: { pluginId: "gone" }, definition: { id: "b" } });
@@ -178,5 +180,17 @@ describe("registry roster", () => {
     expect(removed).toContainEqual({ registry: "roster.two", ids: ["b"] });
     expect(one.size).toBe(0);
     expect(two.ids()).toEqual(["c"]);
+  });
+
+  it("lets a plugin of the platform keep a bare id, and nobody else", () => {
+    const registry = createOwnedRegistry<Def>({ name: "queue.backend", idMode: "legacy" });
+    const register = ({ pluginId, id, firstParty }: { pluginId: string; id: string; firstParty?: boolean }) =>
+      registry.register({ owner: { pluginId, firstParty }, definition: { id } as Def });
+    expect(() => register({ pluginId: "acme-nats", id: "memory", firstParty: false })).toThrow("acme-nats.");
+    // Who does not say so is not a plugin of the platform.
+    expect(() => register({ pluginId: "acme-nats", id: "nats" })).toThrow("acme-nats.");
+    register({ pluginId: "queue-memory", id: "memory", firstParty: true });
+    register({ pluginId: "acme-nats", id: "acme-nats.nats", firstParty: false });
+    expect(registry.ids()).toEqual(["memory", "acme-nats.nats"]);
   });
 });

@@ -1,3 +1,4 @@
+import { teamGrantTypes } from "./gate";
 import { describe, expect, it } from "bun:test";
 import { defineAccessRule } from "./access-utils";
 import {
@@ -76,7 +77,7 @@ describe("procedure access (shared by the real access API and test personas)", (
     const proc = procedure({
       userType: "user",
       access: [read],
-      instanceAccess: { by: "id", param: "id" },
+      instanceAccess: { by: "id", idParam: "id" },
     });
     const { plan, verdict: v } = verdict({
       proc,
@@ -92,7 +93,7 @@ describe("procedure access (shared by the real access API and test personas)", (
     const proc = procedure({
       userType: "user",
       access: [read],
-      instanceAccess: { by: "id", param: "id" },
+      instanceAccess: { by: "id", idParam: "id" },
     });
     const { plan } = verdict({ proc, facts: signedIn, input: { id: "w1" } });
     expect(plan.fetch.accessibleIds).toEqual({
@@ -121,20 +122,50 @@ describe("procedure access (shared by the real access API and test personas)", (
       instanceAccess: { by: "listFilter" },
     });
     const { plan } = verdict({ proc, facts: signedIn });
-    expect(plan.fetch.accessibleTypes).toEqual({ action: "read" });
+    expect(plan.fetch).toEqual({ teamGrants: true });
     expect(
       decideProcedureAccess({
         plan,
-        facts: { ...signedIn, accessibleTypes: { loading: false, value: ["demo.widget"] } },
+        facts: {
+          ...signedIn,
+          teamGrants: { loading: false, value: teamGrantTypes({ read: ["demo.widget"] }) },
+        },
       }),
     ).toEqual({ loading: false, allowed: true, viaGlobalRule: false });
+    // A creator with no object has nothing to list: the server answers 403.
+    expect(
+      decideProcedureAccess({
+        plan,
+        facts: {
+          ...signedIn,
+          teamGrants: { loading: false, value: teamGrantTypes({ create: ["demo.widget"] }) },
+        },
+      }).allowed,
+    ).toBe(false);
+  });
+
+  it("opens a type-scoped utility to a role at its level and to a creator", () => {
+    const proc = procedure({
+      userType: "user",
+      access: [read],
+      instanceAccess: { by: "type" },
+    });
+    const { plan } = verdict({ proc, facts: signedIn });
+    const allowed = (grants: Parameters<typeof teamGrantTypes>[0]) =>
+      decideProcedureAccess({
+        plan,
+        facts: { ...signedIn, teamGrants: { loading: false, value: teamGrantTypes(grants) } },
+      }).allowed;
+    expect(allowed({ read: ["demo.widget"] })).toBe(true);
+    expect(allowed({ create: ["demo.widget"] })).toBe(true);
+    expect(allowed({})).toBe(false);
   });
 
   it("never asks a guest for team facts", () => {
     const proc = procedure({
       userType: "public",
       access: [read],
-      instanceAccess: { by: "id", param: "id" },
+      instanceAccess: { by: "id", idParam: "id" },
     });
     expect(verdict({ proc, facts: guest, input: { id: "w1" } }).plan.fetch).toEqual({});
   });

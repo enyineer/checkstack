@@ -111,7 +111,7 @@ describe("CacheManagerImpl provider proxy", () => {
         instances.push(inst);
         return inst;
       }),
-      owner: { pluginId: "cache-test" },
+      owner: { pluginId: "cache-test", firstParty: true },
     });
     manager = new CacheManagerImpl(registry, configService, logger);
   });
@@ -127,6 +127,36 @@ describe("CacheManagerImpl provider proxy", () => {
     await manager.loadConfiguration();
     await provider.set({ key: "foo", value: "bar" });
     expect(instances[0].store.get("foo")).toBe("bar");
+  });
+
+  it("serves as soon as the selected backend registered, so nothing cached while booting is lost", async () => {
+    const shared = new FakeInMemoryCache();
+    const redis = { ...createMemoryPlugin(() => shared), id: "redis", isDefault: false };
+    const before = new CacheManagerImpl(registry, configService, logger);
+    registry.register({ plugin: redis, owner: { pluginId: "cache-redis", firstParty: true } });
+    await before.setActiveBackend({ pluginId: "redis", config: {} });
+    shared.store.set("stale", 1);
+
+    // The next start: the selection first, then the plugins one by one.
+    const booting = new CachePluginRegistryImpl();
+    const restarted = new CacheManagerImpl(booting, configService, logger);
+    await restarted.loadSelection();
+    const provider = restarted.getProvider();
+    await provider.delete({ key: "stale" });
+    booting.register({
+      plugin: createMemoryPlugin(() => {
+        throw new Error("not the selected backend");
+      }),
+      owner: { pluginId: "cache-memory", firstParty: true },
+    });
+    booting.register({ plugin: redis, owner: { pluginId: "cache-redis", firstParty: true } });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    // A later plugin's `init`.
+    await provider.set({ key: "from-init", value: "kept" });
+    await restarted.loadConfiguration();
+    expect(shared.store.get("from-init")).toBe("kept");
+    expect(shared.store.has("stale")).toBe(false);
+    expect(restarted.getActiveState()).toEqual({ status: "active", pluginId: "redis" });
   });
 
   it("keeps a captured proxy reference live across setActiveBackend", async () => {
@@ -178,7 +208,7 @@ describe("CacheManagerImpl provider proxy", () => {
         has: async () => false,
       }),
     };
-    registry.register({ plugin: minimalPlugin, owner: { pluginId: "cache-test-minimal" } });
+    registry.register({ plugin: minimalPlugin, owner: { pluginId: "cache-test-minimal", firstParty: true } });
 
     await manager.setActiveBackend({ pluginId: "noStats", config: {} });
     const stats = await manager.getProvider().getStats!();
@@ -202,17 +232,17 @@ describe("CachePluginRegistryImpl", () => {
   it("throws on a duplicate backend id naming both plugins, keeping the first", () => {
     const registry = new CachePluginRegistryImpl();
     const first = plugin("memory");
-    registry.register({ plugin: first, owner: { pluginId: "cache-memory" } });
+    registry.register({ plugin: first, owner: { pluginId: "cache-memory", firstParty: true } });
     expect(() =>
-      registry.register({ plugin: plugin("memory"), owner: { pluginId: "cache-evil" } }),
+      registry.register({ plugin: plugin("memory"), owner: { pluginId: "cache-evil", firstParty: true } }),
     ).toThrow(/cache-memory.*cache-evil|cache-evil.*cache-memory/);
     expect(registry.getPlugin("memory")).toBe(first);
   });
 
   it("removes an uninstalled plugin's backend", () => {
     const registry = new CachePluginRegistryImpl();
-    registry.register({ plugin: plugin("memory"), owner: { pluginId: "cache-memory" } });
-    registry.register({ plugin: plugin("redis"), owner: { pluginId: "cache-redis" } });
+    registry.register({ plugin: plugin("memory"), owner: { pluginId: "cache-memory", firstParty: true } });
+    registry.register({ plugin: plugin("redis"), owner: { pluginId: "cache-redis", firstParty: true } });
     unregisterAllRegistriesByOwner({ pluginId: "cache-redis" });
     expect(registry.getPlugins().map((p) => p.id)).toEqual(["memory"]);
   });
@@ -279,7 +309,7 @@ describe("CacheManagerImpl: the default backend is declared, not named", () => {
     const instances: ObservableProvider[] = [];
     registry.register({
       plugin: observablePlugin({ id: "in-process", isDefault: true, instances }),
-      owner: { pluginId: "cache-in-process" },
+      owner: { pluginId: "cache-in-process", firstParty: true },
     });
     const manager = new CacheManagerImpl(registry, new StubConfigService(), createMockLogger() as unknown as Logger);
     await manager.loadConfiguration();
@@ -293,11 +323,11 @@ describe("CacheManagerImpl: the default backend is declared, not named", () => {
     const instances: ObservableProvider[] = [];
     registry.register({
       plugin: observablePlugin({ id: "memory", isDefault: true, instances }),
-      owner: { pluginId: "cache-memory" },
+      owner: { pluginId: "cache-memory", firstParty: true },
     });
     registry.register({
       plugin: observablePlugin({ id: "redis", capabilities: distributedCapabilities, instances }),
-      owner: { pluginId: "cache-redis" },
+      owner: { pluginId: "cache-redis", firstParty: true },
     });
     const config = new StubConfigService();
     const first = new CacheManagerImpl(registry, config, createMockLogger() as unknown as Logger);
@@ -310,16 +340,39 @@ describe("CacheManagerImpl: the default backend is declared, not named", () => {
     expect(restarted.getActiveState()).toEqual({ status: "active", pluginId: "redis" });
   });
 
+  it("stays on the old backend when the switch cannot be saved", async () => {
+    const registry = new CachePluginRegistryImpl();
+    const instances: ObservableProvider[] = [];
+    registry.register({
+      plugin: observablePlugin({ id: "memory", isDefault: true, instances }),
+      owner: { pluginId: "cache-memory", firstParty: true },
+    });
+    registry.register({
+      plugin: observablePlugin({ id: "redis", capabilities: distributedCapabilities, instances }),
+      owner: { pluginId: "cache-redis", firstParty: true },
+    });
+    const config = new StubConfigService();
+    const manager = new CacheManagerImpl(registry, config, createMockLogger() as unknown as Logger);
+    await manager.loadConfiguration();
+    config.set = () => Promise.reject(new Error("database is down"));
+    await expect(
+      manager.setActiveBackend({ pluginId: "redis", config: {} }),
+    ).rejects.toThrow("database is down");
+    expect(manager.getActivePlugin()).toBe("memory");
+    await manager.getProvider().set({ key: "k", value: 1 });
+    expect(instances[0]?.store.get("k")).toBe(1);
+  });
+
   it("a second isDefault backend throws naming both plugins", () => {
     const registry = new CachePluginRegistryImpl();
     registry.register({
       plugin: observablePlugin({ id: "a", isDefault: true, instances: [] }),
-      owner: { pluginId: "cache-a" },
+      owner: { pluginId: "cache-a", firstParty: true },
     });
     expect(() =>
       registry.register({
         plugin: observablePlugin({ id: "b", isDefault: true, instances: [] }),
-        owner: { pluginId: "cache-b" },
+        owner: { pluginId: "cache-b", firstParty: true },
       }),
     ).toThrow(/cache-b.*cache-a|cache-a.*cache-b/);
     expect(registry.getPlugin("b")).toBeUndefined();
@@ -335,7 +388,7 @@ describe("CacheManagerImpl: the default backend is declared, not named", () => {
       }),
     };
     expect(() =>
-      registry.register({ plugin, owner: { pluginId: "cache-needs-host" } }),
+      registry.register({ plugin, owner: { pluginId: "cache-needs-host", firstParty: true } }),
     ).toThrow(/default backend must start with an empty config/);
   });
 });
@@ -346,11 +399,11 @@ describe("CacheManagerImpl: provider lifecycle", () => {
     const instances: ObservableProvider[] = [];
     registry.register({
       plugin: observablePlugin({ id: "memory", isDefault: true, instances }),
-      owner: { pluginId: "cache-memory" },
+      owner: { pluginId: "cache-memory", firstParty: true },
     });
     registry.register({
       plugin: observablePlugin({ id: "redis", capabilities: distributedCapabilities, instances }),
-      owner: { pluginId: "cache-redis" },
+      owner: { pluginId: "cache-redis", firstParty: true },
     });
     const manager = new CacheManagerImpl(registry, new StubConfigService(), createMockLogger() as unknown as Logger);
     await manager.loadConfiguration();
@@ -364,11 +417,11 @@ describe("CacheManagerImpl: provider lifecycle", () => {
     const instances: ObservableProvider[] = [];
     registry.register({
       plugin: observablePlugin({ id: "memory", isDefault: true, instances }),
-      owner: { pluginId: "cache-memory" },
+      owner: { pluginId: "cache-memory", firstParty: true },
     });
     registry.register({
       plugin: observablePlugin({ id: "redis", capabilities: distributedCapabilities, instances }),
-      owner: { pluginId: "cache-redis" },
+      owner: { pluginId: "cache-redis", firstParty: true },
     });
     const { logger, errors } = capturingLogger();
     const manager = new CacheManagerImpl(registry, new StubConfigService(), logger);
@@ -402,17 +455,17 @@ describe("CacheManagerImpl: provider lifecycle", () => {
     const instances: ObservableProvider[] = [];
     registry.register({
       plugin: observablePlugin({ id: "memory", isDefault: true, instances }),
-      owner: { pluginId: "cache-memory" },
+      owner: { pluginId: "cache-memory", firstParty: true },
     });
     const redis = observablePlugin({ id: "redis", capabilities: distributedCapabilities, instances });
-    registry.register({ plugin: redis, owner: { pluginId: "cache-redis" } });
+    registry.register({ plugin: redis, owner: { pluginId: "cache-redis", firstParty: true } });
     const manager = new CacheManagerImpl(registry, new StubConfigService(), createMockLogger() as unknown as Logger);
     await manager.loadConfiguration();
     await manager.setActiveBackend({ pluginId: "redis", config: {} });
     unregisterAllRegistriesByOwner({ pluginId: "cache-redis" });
     expect(manager.getActiveState().status).toBe("unavailable");
 
-    registry.register({ plugin: redis, owner: { pluginId: "cache-redis" } });
+    registry.register({ plugin: redis, owner: { pluginId: "cache-redis", firstParty: true } });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(manager.getActiveState()).toEqual({ status: "active", pluginId: "redis" });
     await manager.getProvider().set({ key: "again", value: 1 });
@@ -426,7 +479,7 @@ describe("CacheManagerImpl: testBackend", () => {
     const instances: ObservableProvider[] = [];
     registry.register({
       plugin: observablePlugin({ id: "memory", isDefault: true, instances }),
-      owner: { pluginId: "cache-memory" },
+      owner: { pluginId: "cache-memory", firstParty: true },
     });
     const manager = new CacheManagerImpl(registry, new StubConfigService(), createMockLogger() as unknown as Logger);
     const ok = await manager.testBackend({ pluginId: "memory", config: {} });
@@ -441,7 +494,7 @@ describe("CacheManagerImpl: testBackend", () => {
         ...observablePlugin({ id: "down", instances: [] }),
         createProvider: () => failing,
       },
-      owner: { pluginId: "cache-down" },
+      owner: { pluginId: "cache-down", firstParty: true },
     });
     const bad = await manager.testBackend({ pluginId: "down", config: {} });
     expect(bad).toMatchObject({ ok: false, message: "Cannot reach Redis." });
@@ -451,7 +504,7 @@ describe("CacheManagerImpl: testBackend", () => {
     const registry = new CachePluginRegistryImpl();
     registry.register({
       plugin: createMemoryPlugin(() => new FakeInMemoryCache()),
-      owner: { pluginId: "cache-memory" },
+      owner: { pluginId: "cache-memory", firstParty: true },
     });
     const manager = new CacheManagerImpl(registry, new StubConfigService(), createMockLogger() as unknown as Logger);
     expect(await manager.testBackend({ pluginId: "memory", config: {} })).toMatchObject({ ok: true });
@@ -466,7 +519,7 @@ describe("CacheManagerImpl: testBackend", () => {
           throw new Error("no route to host");
         },
       },
-      owner: { pluginId: "cache-boom" },
+      owner: { pluginId: "cache-boom", firstParty: true },
     });
     const manager = new CacheManagerImpl(registry, new StubConfigService(), createMockLogger() as unknown as Logger);
     const result = await manager.testBackend({ pluginId: "boom", config: {} });
@@ -478,13 +531,13 @@ describe("CacheManagerImpl: testBackend", () => {
     const registry = new CachePluginRegistryImpl();
     registry.register({
       plugin: observablePlugin({ id: "memory", isDefault: true, instances: [] }),
-      owner: { pluginId: "cache-memory" },
+      owner: { pluginId: "cache-memory", firstParty: true },
     });
     const down = new ObservableProvider();
     down.connection = { ok: false, message: "Cannot reach Redis." };
     registry.register({
       plugin: { ...observablePlugin({ id: "redis", instances: [] }), createProvider: () => down },
-      owner: { pluginId: "cache-redis" },
+      owner: { pluginId: "cache-redis", firstParty: true },
     });
     const manager = new CacheManagerImpl(registry, new StubConfigService(), createMockLogger() as unknown as Logger);
     await manager.loadConfiguration();
@@ -510,11 +563,11 @@ describe("CacheManagerImpl: following a switch made on another pod", () => {
     const instances: ObservableProvider[] = [];
     registry.register({
       plugin: observablePlugin({ id: "memory", isDefault: true, instances }),
-      owner: { pluginId: "cache-memory" },
+      owner: { pluginId: "cache-memory", firstParty: true },
     });
     registry.register({
       plugin: observablePlugin({ id: "redis", capabilities: distributedCapabilities, instances }),
-      owner: { pluginId: "cache-redis" },
+      owner: { pluginId: "cache-redis", firstParty: true },
     });
     // One shared config store = the one database every pod reads.
     const shared = new StubConfigService();
@@ -564,7 +617,7 @@ describe("CacheManagerImpl: while the platform starts", () => {
 
     registry.register({
       plugin: createMemoryPlugin(() => shared),
-      owner: { pluginId: "cache-test" },
+      owner: { pluginId: "cache-test", firstParty: true },
     });
     await manager.loadConfiguration();
     expect([...shared.store.keys()]).toEqual(["other"]);

@@ -16,6 +16,10 @@ const checkRunPayloadSchema = z.object({
    * detector resolves the per-env baseline rather than a cross-env one.
    */
   environmentId: z.string().nullable(),
+  /** Display name of the system when the run completed; absent when the catalog did not answer. */
+  systemName: z.string().optional(),
+  /** Display name of the health check. */
+  configurationName: z.string().optional(),
 });
 
 /**

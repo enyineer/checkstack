@@ -1,3 +1,6 @@
+import { sharedState } from "./shared-state";
+import { assertDottedId } from "./qualified-id";
+import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 
 import type { ResourceType } from "./access-utils";
@@ -168,7 +171,48 @@ export interface FieldKind<T = unknown> {
 /** The value type a field kind edits. */
 export type FieldKindValue<K> = K extends FieldKind<infer T> ? T : never;
 
-const definedFieldKinds = new Map<string, FieldKind>();
+const definedFieldKinds = sharedState({
+  key: "common.fieldKinds",
+  create: () => new Map<string, FieldKind>(),
+});
+
+/** The parts of a definition two copies of one package must agree on. */
+function fieldKindShape(kind: Pick<FieldKind, "valueSchema" | "fallback">): string {
+  return JSON.stringify({
+    fallback: kind.fallback,
+    value: z.toJSONSchema(kind.valueSchema, {
+      unrepresentable: "any",
+      io: "input",
+    }),
+  });
+}
+
+function registerFieldKind<T>(kind: {
+  id: string;
+  valueSchema: z.ZodType<T>;
+  fallback: "text" | "json";
+}): FieldKind<T> {
+  const existing = definedFieldKinds.get(kind.id);
+  if (existing) {
+    // The same definition evaluated again (a hot reload, a plugin bundling the
+    // owner's `*-common`) is fine; a different one under a taken id is not.
+    if (
+      existing.valueSchema !== (kind.valueSchema as z.ZodType) &&
+      fieldKindShape(existing) !== fieldKindShape(kind as FieldKind)
+    ) {
+      throw pluginError({
+        code: "CSP305",
+        message:
+          `defineFieldKind: the id "${kind.id}" is already defined with another value schema or fallback. ` +
+          `Ids are shared by every plugin: use your own "<pluginId>.<name>", or import the existing kind.`,
+      });
+    }
+    return existing as FieldKind<T>;
+  }
+  const defined = kind as FieldKind<T>;
+  definedFieldKinds.set(kind.id, defined as FieldKind);
+  return defined;
+}
 
 /**
  * Define a field kind in the owning plugin's `*-common` package. Ids are
@@ -193,11 +237,8 @@ export function defineFieldKind<T>({
   valueSchema: z.ZodType<T>;
   fallback?: "text" | "json";
 }): FieldKind<T> {
-  const existing = definedFieldKinds.get(id);
-  if (existing) return existing as FieldKind<T>;
-  const kind = { id, valueSchema, fallback } as FieldKind<T>;
-  definedFieldKinds.set(id, kind as FieldKind);
-  return kind;
+  assertDottedId({ id, what: "defineFieldKind" });
+  return registerFieldKind({ id, valueSchema, fallback });
 }
 
 /** Every field kind defined in this process (guards and boot checks). */
@@ -216,10 +257,14 @@ export interface OptionsResolverRef {
   readonly id: string & { readonly [optionsResolverBrand]: true };
 }
 
-const definedOptionsResolvers = new Map<string, OptionsResolverRef>();
+const definedOptionsResolvers = sharedState({
+  key: "common.optionsResolvers",
+  create: () => new Map<string, OptionsResolverRef>(),
+});
 
 /** Define an options resolver reference. Ids are `<pluginId>.<name>`. */
 export function defineOptionsResolver({ id }: { id: string }): OptionsResolverRef {
+  assertDottedId({ id, what: "defineOptionsResolver" });
   const existing = definedOptionsResolvers.get(id);
   if (existing) return existing;
   const ref = { id } as OptionsResolverRef;
@@ -254,6 +299,7 @@ export function defineConfigRegistry({
   id: string;
   label: string;
 }): ConfigRegistryRef {
+  assertDottedId({ id, what: "defineConfigRegistry" });
   return { id, label } as ConfigRegistryRef;
 }
 
@@ -287,9 +333,7 @@ export function registryConfig({
   secretsKept?: boolean;
 }): z.ZodRecord<z.ZodString, z.ZodUnknown> {
   if (typeField === undefined && objectIdField === undefined && typeKey === undefined) {
-    throw new Error(
-      `registryConfig(${registry.id}): give typeField, objectIdField or typeKey so the dry run can find the part.`,
-    );
+    throw pluginError({ code: "CSP311", message: `registryConfig(${registry.id}): give typeField, objectIdField or typeKey so the dry run can find the part.` });
   }
   const schema = z.record(z.string(), z.unknown());
   const hint: RegistryConfigHint = {
@@ -683,7 +727,7 @@ export function defineForm<S extends z.ZodObject>(
 ): FormDefinition<S> {
   const declared = new Set(sections.map((section) => section.id));
   if (declared.size !== sections.length) {
-    throw new Error("defineForm: section ids must be unique.");
+    throw pluginError({ code: "CSP311", message: "defineForm: section ids must be unique." });
   }
   const problems: string[] = [];
   for (const [key, child] of Object.entries(schema.shape)) {
@@ -698,9 +742,7 @@ export function defineForm<S extends z.ZodObject>(
     }
   }
   if (problems.length > 0) {
-    throw new Error(
-      `defineForm: ${problems.join("; ")}. Declared sections: ${[...declared].join(", ") || "none"}.`,
-    );
+    throw pluginError({ code: "CSP311", message: `defineForm: ${problems.join("; ")}. Declared sections: ${[...declared].join(", ") || "none"}.` });
   }
   if (sections.length > 0) {
     configRegistry.add(schema, {
@@ -728,18 +770,18 @@ export function defineForm<S extends z.ZodObject>(
  * search); `auth-frontend` contributes it.
  */
 export const BUILTIN_FIELD_KINDS = {
-  resource: defineFieldKind({
+  resource: registerFieldKind({
     id: "resource",
     valueSchema: z.union([z.string(), z.array(z.string())]),
     fallback: "text",
   }),
-  duration: defineFieldKind({
+  duration: registerFieldKind({
     id: "duration",
     valueSchema: z.union([z.number(), DurationObjectSchema]),
     fallback: "json",
   }),
-  secret: defineFieldKind({ id: "secret", valueSchema: z.string(), fallback: "text" }),
-  keyValue: defineFieldKind({
+  secret: registerFieldKind({ id: "secret", valueSchema: z.string(), fallback: "text" }),
+  keyValue: registerFieldKind({
     id: "key-value",
     valueSchema: z.record(z.string(), z.string()),
     fallback: "json",

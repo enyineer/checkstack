@@ -5,6 +5,7 @@
  * `maxOutputLength` so a zip bomb is refused before it can exhaust memory.
  */
 
+import { isBrandedInstance } from "@checkstack/common";
 import { gunzip } from "node:zlib";
 import { promisify } from "node:util";
 
@@ -13,8 +14,22 @@ const gunzipAsync = promisify(gunzip);
 export const MAX_COMPRESSED_BYTES = 10 * 1024 * 1024;
 export const MAX_INFLATED_BYTES = 50 * 1024 * 1024;
 
+const BODY_TOO_LARGE_ERROR_BRAND = Symbol.for("checkstack.ingest-utils.BodyTooLargeError");
+
 /** Thrown when a body exceeds a size cap; the handler maps it to 413. */
 export class BodyTooLargeError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [BODY_TOO_LARGE_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: BodyTooLargeError,
+      brand: BODY_TOO_LARGE_ERROR_BRAND,
+      value,
+    });
+  }
+
   constructor(message: string) {
     super(message);
     this.name = "BodyTooLargeError";

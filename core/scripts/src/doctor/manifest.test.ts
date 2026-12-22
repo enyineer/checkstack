@@ -143,7 +143,7 @@ describe("auditManifest: single-package plugin", () => {
       "./frontend": { import: "./src/frontend/index.tsx" },
     },
     files: ["src", "dist", "drizzle"],
-    scripts: { build: "vite build" },
+    scripts: { build: "checkstack-scripts plugin-build" },
     checkstack: { type: "plugin" },
   };
 

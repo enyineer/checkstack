@@ -53,9 +53,8 @@ export interface TeamSyncApplyResult {
 }
 
 /**
- * The details of one `team-sync-applied` identity-audit entry. Shared by the
- * manual apply (the acting admin) and the automatic post-sync hook (the
- * `service:backstage` actor), so both paths audit identically.
+ * The details of one `team-sync-applied` identity-audit entry, written when an
+ * admin applies the plan. A catalog sync never applies it.
  */
 export function teamSyncAuditDetails({
   providerId,

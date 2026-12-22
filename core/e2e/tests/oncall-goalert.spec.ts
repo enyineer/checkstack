@@ -324,7 +324,7 @@ test("a GoAlert schedule is mirrored, matches people by verified email and shows
   await expect(
     page.getByRole("heading", { name: "New on-call schedule", level: 1 }),
   ).toBeVisible({ timeout: NAV });
-  await page.getByRole("button", { name: "Mirror GoAlert" }).click();
+  await page.getByRole("radio", { name: "Mirror GoAlert" }).click();
   await page.getByRole("combobox", { name: "GoAlert connection" }).click();
   await page.getByRole("option", { name: `GoAlert ${NS}` }).click();
   await page.getByRole("combobox", { name: "GoAlert schedule" }).click();

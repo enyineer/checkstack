@@ -112,6 +112,8 @@ export function create{{localNamePascal}}Strategy({
         return {
           success: false,
           error: result.error,
+          // Whether repeating the send can help, and when.
+          failure: result.failure,
           retryAfterMs: result.retryAfterMs,
         };
       }

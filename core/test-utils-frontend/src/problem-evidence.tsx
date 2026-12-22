@@ -2,7 +2,8 @@
 import type { ComponentType } from "react";
 import { MemoryRouter } from "react-router";
 import { render } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AppQueryClient } from "@checkstack/frontend-api";
+import { QueryClientProvider } from "@tanstack/react-query";
 import path from "node:path";
 import { definitionIdPattern } from "./id-leak";
 import { shippedPluginIds } from "./plugin-ids";
@@ -112,7 +113,7 @@ export function renderProblemEvidence({
   if (!Component) throw new Error(`${renderer.id} has no component to render`);
   // A renderer may name a plugin-defined id with `DefinitionName`, which reads
   // through the query layer: give it one (no retries, no cache between renders).
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const queryClient = new AppQueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const { container } = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>

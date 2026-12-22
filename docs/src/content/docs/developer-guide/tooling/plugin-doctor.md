@@ -46,6 +46,8 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 | `import`              | all        | the package's modules load                                                       |
 | `config-bounds`       | backend    | registered config schemas are described and bounded                              |
 | `contributions`       | backend    | what you hand to an extension point has an id of your plugin, once, and the method you call exists |
+| `contract`            | backend    | the contract meets the [rules the host checks](/checkstack/developer-guide/reference/boot-rules/#resources-and-contracts), and every resource it team-scopes is registered with `env.registerResource` |
+| `migrations`          | backend    | the migrations in `drizzle/` produce the tables `schema.ts` declares, so a forgotten `bun run generate` or an edited old migration is found before an instance fails on it |
 | `dependency-direction` | all       | a `-backend-api` contract package depends on no `-backend` or `-frontend`, and a plugin's `-backend` / `-frontend` depends on no other plugin's `-backend` / `-frontend` (platform plugins excepted). A single-package plugin (`checkstack.type` `plugin`) is checked by the parts it imports: `@acme/gadget/backend` and `@acme/gadget/frontend` count like `@acme/gadget-backend` and `@acme/gadget-frontend`, while a `-backend-api` or `/common` import is always fine |
 
 Each finding names the check, the package and what to fix.
@@ -69,14 +71,12 @@ your shipped code imports still counts. See [Packages vs plugins](/checkstack/de
 
 An update whose input has a `.default()` resets the stored value whenever the
 caller leaves the field out. `.partial()` does not help: zod applies a default to a
-missing optional field too. Write the update schema with `.optional()` fields:
+missing optional field too. `partialUpdate` drops the defaults:
 
 ```ts
-export const UpdateFeedSchema = z.object({
-  name: z.string().min(1).max(200).optional(),
-  // CreateFeedSchema has .default(60) here
-  maxAgeMinutes: z.number().int().min(1).max(10_080).optional(),
-});
+import { partialUpdate } from "@checkstack/common";
+
+export const UpdateFeedSchema = partialUpdate(CreateFeedSchema);
 ```
 
 A procedure that deletes a resource teams can be granted has to say so, or the
@@ -85,7 +85,7 @@ grants outlive the object:
 ```ts
 deleteFeed: proc({
   // ...
-  instanceAccess: { by: "id", param: "id" },
+  instanceAccess: { by: "id", idParam: "id" },
   deletes: { resourceType: feedResource.type, idParam: "id" },
 })
 ```

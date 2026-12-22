@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router";
 import { useShellNavigation } from "@checkstack/frontend-api";
+import { TOUR_ANCHOR_ATTRIBUTE } from "@checkstack/tips-common";
 import { cn, usePerformance } from "@checkstack/ui";
 import { findAnchorElement } from "./anchor";
 import {
@@ -119,21 +120,24 @@ export function TourHighlight({
           behavior: isLowPower ? "auto" : "smooth",
         });
         if (!isLowPower || revealActiveRef.current) settle();
-        // Pressing the ringed element is the answer: the highlight is done.
-        element.addEventListener(
-          "click",
-          () => {
-            setDismissedKey(key);
-            revealActiveRef.current = false;
-            shell.current.clearReveal();
-          },
-          { once: true },
-        );
       }
       measure();
       report("found");
       return true;
     };
+
+    // Pressing the ringed element is the answer: the highlight is done. Listened
+    // for on the document, because the sidebar replaces its entries when it
+    // renders again, and a listener on the element would go with it.
+    const onClick = (event: MouseEvent): void => {
+      if (!(event.target instanceof Element)) return;
+      const pressed = event.target.closest(`[${TOUR_ANCHOR_ATTRIBUTE}]`);
+      if (pressed?.getAttribute(TOUR_ANCHOR_ATTRIBUTE) !== anchor) return;
+      setDismissedKey(key);
+      revealActiveRef.current = false;
+      shell.current.clearReveal();
+    };
+    document.addEventListener("click", onClick, true);
 
     const found = locate();
     if (
@@ -178,6 +182,7 @@ export function TourHighlight({
       observer?.disconnect();
       if (giveUp) clearTimeout(giveUp);
       if (frame !== undefined) cancelAnimationFrame(frame);
+      document.removeEventListener("click", onClick, true);
       globalThis.removeEventListener("resize", measure);
       globalThis.removeEventListener("scroll", measure, true);
       globalThis.removeEventListener("animationend", measure, true);

@@ -44,7 +44,7 @@ export function createDwellQueueWorker(
         );
         return;
       }
-      await fireDwell({
+      return await fireDwell({
         deps: args.deps,
         automationStore: args.automationStore,
         dwell,

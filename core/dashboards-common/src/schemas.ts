@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { RefreshIntervalSchema, ResourceIdSchema, TimeRangeSchema } from "@checkstack/common";
+import {
+  RefreshIntervalSchema,
+  ResourceIdSchema,
+  TimeRangeSchema,
+  partialUpdate,
+} from "@checkstack/common";
 
 // =============================================================================
 // LIMITS
@@ -184,8 +189,8 @@ export const UpdateDashboardInputSchema = z.object({
   panels: PanelListSchema.optional().describe(
     "New panels (replace the whole layout)",
   ),
-  settings: DashboardSettingsSchema.optional().describe(
-    "New default time range and refresh interval",
+  settings: partialUpdate(DashboardSettingsSchema).optional().describe(
+    "New default time range and refresh interval; an omitted one keeps its value",
   ),
   visibility: DashboardVisibilitySchema.optional().describe(
     "Who can view it besides its teams: team, authenticated, roles or public",

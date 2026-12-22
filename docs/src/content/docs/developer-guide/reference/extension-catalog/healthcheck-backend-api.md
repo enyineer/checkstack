@@ -19,7 +19,7 @@ Interface (`HealthCheckCollectorExtensionPoint`):
 
 ```ts
 /** Contribute a collector. Returns a handle whose `dispose()` withdraws it again. */
-register(collector: CollectorStrategy<TransportClient<unknown, unknown>>): { dispose(): void; };
+register<TClient extends TransportClient<unknown, unknown>, TConfig, TResult, TAggregatedFields extends AggregatedResultShape, >(collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields>): { dispose(): void; };
 ```
 
 Usage:
@@ -29,7 +29,7 @@ import { healthCheckCollectorExtensionPoint } from "@checkstack/healthcheck-back
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(healthCheckCollectorExtensionPoint).register(/* collector: CollectorStrategy<TransportClient<unknown, unknown>> */);
+env.getExtensionPoint(healthCheckCollectorExtensionPoint).register(/* collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields> */);
 ```
 
 ### `healthcheck.strategy`
@@ -44,7 +44,7 @@ Interface (`HealthCheckStrategyExtensionPoint`):
 
 ```ts
 /** Contribute a strategy. Returns a handle whose `dispose()` withdraws it again (stored checks of that kind then report a missing strategy until it is registered anew). */
-register<S extends HealthCheckStrategy>(strategy: S): { dispose(): void };
+register<TConfig extends BaseStrategyConfig, TClient extends TransportClient<never, unknown>, TResult, TAggregatedFields extends AggregatedResultShape, >(strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>): { dispose(): void };
 ```
 
 Usage:
@@ -54,12 +54,12 @@ import { healthCheckStrategyExtensionPoint } from "@checkstack/healthcheck-backe
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(healthCheckStrategyExtensionPoint).register(/* strategy: S */);
+env.getExtensionPoint(healthCheckStrategyExtensionPoint).register(/* strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields> */);
 ```
 
 ### `healthcheck.template`
 
-Register templates for an existing strategy (see the interface).
+Add templates to a health-check strategy another plugin owns. A template is a preset: a filled-in config plus starting rules, offered when somebody creates a check ("Elasticsearch cluster health" for the HTTP strategy).
 
 - Export: `healthCheckTemplateExtensionPoint` from `@checkstack/healthcheck-backend-api`
 - Defined in: `core/healthcheck-backend-api/src/health-check.ts`

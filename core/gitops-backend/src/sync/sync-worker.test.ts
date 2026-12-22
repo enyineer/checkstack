@@ -55,11 +55,11 @@ function run({
 }: {
   worker: ReturnType<typeof createSyncWorker>;
   providerId: string;
-}): Promise<void> {
+}): Promise<unknown> {
   const data = { providerId };
   return worker.handler({
     data,
-    job: { id: "job-1", data, timestamp: new Date() },
+    job: { id: "job-1", data, timestamp: new Date(), dueAt: new Date() },
   });
 }
 

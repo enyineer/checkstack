@@ -1,0 +1,398 @@
+{
+ "writtenBy": "@checkstack/queue-bullmq-backend of v0.149.0 (bullmq 5.81.3)",
+ "capturedAt": 1797938186765,
+ "entries": [
+  {
+   "key": ":upgrade-crash:1",
+   "type": "hash",
+   "value": {
+    "name": "upgrade-crash",
+    "data": "{\"n\":\"was-running\"}",
+    "opts": "{\"attempts\":0}",
+    "timestamp": "1797938185640",
+    "delay": "0",
+    "priority": "0",
+    "processedOn": "1797938185647",
+    "ats": "1"
+   }
+  },
+  {
+   "key": ":upgrade-crash:active",
+   "type": "list",
+   "value": [
+    "1"
+   ]
+  },
+  {
+   "key": ":upgrade-crash:id",
+   "type": "string",
+   "value": "1"
+  },
+  {
+   "key": ":upgrade-crash:meta",
+   "type": "hash",
+   "value": {
+    "opts.maxLenEvents": "10000",
+    "version": "bullmq:5.81.3"
+   }
+  },
+  {
+   "key": ":upgrade:1",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"done-1\"}",
+    "opts": "{\"attempts\":0}",
+    "timestamp": "1797938183638",
+    "delay": "0",
+    "priority": "0",
+    "processedOn": "1797938183639",
+    "ats": "1",
+    "atm": "1",
+    "returnvalue": "null",
+    "finishedOn": "1797938183644"
+   }
+  },
+  {
+   "key": ":upgrade:10",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"prio-5\"}",
+    "opts": "{\"priority\":5,\"attempts\":0}",
+    "timestamp": "1797938185154",
+    "delay": "0",
+    "priority": "5"
+   }
+  },
+  {
+   "key": ":upgrade:11",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"prio-900\"}",
+    "opts": "{\"priority\":900,\"attempts\":0}",
+    "timestamp": "1797938185155",
+    "delay": "0",
+    "priority": "900"
+   }
+  },
+  {
+   "key": ":upgrade:2",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"done-2\"}",
+    "opts": "{\"attempts\":0}",
+    "timestamp": "1797938183640",
+    "delay": "0",
+    "priority": "0",
+    "processedOn": "1797938183641",
+    "ats": "1",
+    "atm": "1",
+    "returnvalue": "null",
+    "finishedOn": "1797938183644"
+   }
+  },
+  {
+   "key": ":upgrade:3",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"done-3\"}",
+    "opts": "{\"attempts\":0}",
+    "timestamp": "1797938183641",
+    "delay": "0",
+    "priority": "0",
+    "processedOn": "1797938183642",
+    "ats": "1",
+    "atm": "1",
+    "returnvalue": "null",
+    "finishedOn": "1797938183644"
+   }
+  },
+  {
+   "key": ":upgrade:4",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "finishedOn": "1797938183644",
+    "opts": "{\"attempts\":0}",
+    "delay": "0",
+    "stacktrace": "[\"Error: old failure\\n    at consumer (consumer.ts:1:1)\"]",
+    "ats": "1",
+    "atm": "1",
+    "priority": "0",
+    "failedReason": "old failure",
+    "data": "{\"n\":\"fail-1\"}",
+    "timestamp": "1797938183642",
+    "processedOn": "1797938183642"
+   }
+  },
+  {
+   "key": ":upgrade:5",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "finishedOn": "1797938183644",
+    "opts": "{\"attempts\":0}",
+    "delay": "0",
+    "stacktrace": "[\"Error: old failure\\n    at consumer (consumer.ts:1:1)\"]",
+    "ats": "1",
+    "atm": "1",
+    "priority": "0",
+    "failedReason": "old failure",
+    "data": "{\"n\":\"fail-2\"}",
+    "timestamp": "1797938183642",
+    "processedOn": "1797938183643"
+   }
+  },
+  {
+   "key": ":upgrade:7",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"wait-1\"}",
+    "opts": "{\"attempts\":0}",
+    "timestamp": "1797938185153",
+    "delay": "0",
+    "priority": "0"
+   }
+  },
+  {
+   "key": ":upgrade:8",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"wait-2\"}",
+    "opts": "{\"attempts\":0}",
+    "timestamp": "1797938185153",
+    "delay": "0",
+    "priority": "0"
+   }
+  },
+  {
+   "key": ":upgrade:9",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"wait-3\"}",
+    "opts": "{\"attempts\":0}",
+    "timestamp": "1797938185154",
+    "delay": "0",
+    "priority": "0"
+   }
+  },
+  {
+   "key": ":upgrade:a:b:c",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"colons\"}",
+    "opts": "{\"jobId\":\"a:b:c\",\"attempts\":0}",
+    "timestamp": "1797938185156",
+    "delay": "0",
+    "priority": "0"
+   }
+  },
+  {
+   "key": ":upgrade:completed",
+   "type": "zset",
+   "value": [
+    "1",
+    "1797938183644",
+    "2",
+    "1797938183644",
+    "3",
+    "1797938183644",
+    "reused-id",
+    "1797938183646"
+   ]
+  },
+  {
+   "key": ":upgrade:custom-id",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"custom\"}",
+    "opts": "{\"jobId\":\"custom-id\",\"attempts\":0}",
+    "timestamp": "1797938185156",
+    "delay": "0",
+    "priority": "0"
+   }
+  },
+  {
+   "key": ":upgrade:delayed",
+   "type": "zset",
+   "value": [
+    "timer-soon",
+    "7364354814595072",
+    "timer-hour",
+    "7364369552007168",
+    "repeat:nightly:1798768800000",
+    "7367757004800000"
+   ]
+  },
+  {
+   "key": ":upgrade:failed",
+   "type": "zset",
+   "value": [
+    "4",
+    "1797938183644",
+    "5",
+    "1797938183644"
+   ]
+  },
+  {
+   "key": ":upgrade:id",
+   "type": "string",
+   "value": "17"
+  },
+  {
+   "key": ":upgrade:marker",
+   "type": "zset",
+   "value": [
+    "0",
+    "0",
+    "1",
+    "1797938187157"
+   ]
+  },
+  {
+   "key": ":upgrade:meta",
+   "type": "hash",
+   "value": {
+    "opts.maxLenEvents": "10000",
+    "version": "bullmq:5.81.3"
+   }
+  },
+  {
+   "key": ":upgrade:pc",
+   "type": "string",
+   "value": "3"
+  },
+  {
+   "key": ":upgrade:prioritized",
+   "type": "zset",
+   "value": [
+    "repeat:check:c1:s1:prod:1797938185159",
+    "12884901891",
+    "10",
+    "21474836481",
+    "11",
+    "3865470566402"
+   ]
+  },
+  {
+   "key": ":upgrade:repeat",
+   "type": "zset",
+   "value": [
+    "check:c1:s1:prod",
+    "1797938185159",
+    "nightly",
+    "1798768800000"
+   ]
+  },
+  {
+   "key": ":upgrade:repeat:check:c1:s1:prod",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "every": "2000",
+    "offset": "1159",
+    "opts": "{\"priority\":3}",
+    "data": "{\"n\":\"tick\"}",
+    "ic": "1"
+   }
+  },
+  {
+   "key": ":upgrade:repeat:check:c1:s1:prod:1797938185159",
+   "type": "hash",
+   "value": {
+    "timestamp": "1797938185159",
+    "opts": "{\"timestamp\":1797938185159,\"repeatJobKey\":\"check:c1:s1:prod\",\"jobId\":\"repeat:check:c1:s1:prod:1797938185159\",\"repeat\":{\"every\":2000,\"count\":1},\"delay\":0,\"priority\":3}",
+    "rjk": "check:c1:s1:prod",
+    "priority": "3",
+    "name": "upgrade",
+    "delay": "0",
+    "data": "{\"n\":\"tick\"}"
+   }
+  },
+  {
+   "key": ":upgrade:repeat:nightly",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "pattern": "0 3 1 1 *",
+    "offset": "0",
+    "data": "{\"n\":\"cron\"}",
+    "ic": "1"
+   }
+  },
+  {
+   "key": ":upgrade:repeat:nightly:1798768800000",
+   "type": "hash",
+   "value": {
+    "timestamp": "1797938185165",
+    "opts": "{\"prevMillis\":1798768800000,\"repeatJobKey\":\"nightly\",\"jobId\":\"repeat:nightly:1798768800000\",\"timestamp\":1797938185165,\"delay\":830614835,\"repeat\":{\"pattern\":\"0 3 1 1 *\",\"count\":1}}",
+    "rjk": "nightly",
+    "priority": "0",
+    "name": "upgrade",
+    "delay": "830614835",
+    "data": "{\"n\":\"cron\"}"
+   }
+  },
+  {
+   "key": ":upgrade:reused-id",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"done-id\"}",
+    "opts": "{\"jobId\":\"reused-id\",\"attempts\":0}",
+    "timestamp": "1797938183643",
+    "delay": "0",
+    "priority": "0",
+    "processedOn": "1797938183644",
+    "ats": "1",
+    "atm": "1",
+    "returnvalue": "null",
+    "finishedOn": "1797938183646"
+   }
+  },
+  {
+   "key": ":upgrade:timer-hour",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"hour\"}",
+    "opts": "{\"jobId\":\"timer-hour\",\"delay\":3600000,\"attempts\":0}",
+    "timestamp": "1797938185158",
+    "delay": "3600000",
+    "priority": "0"
+   }
+  },
+  {
+   "key": ":upgrade:timer-soon",
+   "type": "hash",
+   "value": {
+    "name": "upgrade",
+    "data": "{\"n\":\"soon\"}",
+    "opts": "{\"jobId\":\"timer-soon\",\"delay\":2000,\"attempts\":0}",
+    "timestamp": "1797938185157",
+    "delay": "2000",
+    "priority": "0"
+   }
+  },
+  {
+   "key": ":upgrade:wait",
+   "type": "list",
+   "value": [
+    "a:b:c",
+    "custom-id",
+    "9",
+    "8",
+    "7"
+   ]
+  }
+ ]
+}

@@ -155,6 +155,7 @@ describe("discord team channel addressed by channel only", () => {
     });
     expect(result).toEqual({
       success: false,
+      failure: "permanent",
       error: "This Discord channel needs the bot token in the Discord settings (or a webhook URL)",
     });
   });

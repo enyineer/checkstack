@@ -54,6 +54,8 @@ export interface CapturedRegistrations {
    * (`createExtensionPoint({ contributions })`): the message of each.
    */
   contributionProblems: Array<{ pluginId: string; message: string }>;
+  /** pluginId -> the types it registered with `env.registerResource`. */
+  resourceTypes: Record<string, string[]>;
   /** Plugins whose init threw inside the harness (message only). */
   initFailures: Record<string, string>;
 }
@@ -224,6 +226,7 @@ async function captureRegistrationsUnguarded(
     definitions: [],
     calls: [],
     contributionProblems: [],
+    resourceTypes: {},
     initFailures: {},
   };
   // A few plugins read required environment variables at init.
@@ -320,6 +323,14 @@ async function captureRegistrationsUnguarded(
             };
           }
           if (prop === "registerExtensionPoint") return () => {};
+          if (prop === "registerResource") {
+            return ({ resource }: { resource?: { type?: string } }) => {
+              if (typeof resource?.type === "string") {
+                (result.resourceTypes[pluginId] ??= []).push(resource.type);
+              }
+              return deepProxy({ record });
+            };
+          }
           if (prop === "then" || typeof prop === "symbol") return;
           return deepProxy();
         },

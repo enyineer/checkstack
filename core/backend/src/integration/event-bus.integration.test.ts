@@ -40,7 +40,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "access-rule-db-sync",
+          workerGroup: "access-rule-db-sync", staleAfterSeconds: "never",
           maxRetries: 3,
         },
       });
@@ -103,7 +103,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -115,7 +115,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "sync",
+          workerGroup: "sync", staleAfterSeconds: "never",
         },
       });
 
@@ -150,6 +150,7 @@ describe("EventBus Integration Tests", () => {
         listener: async ({ key }) => {
           plugin1Notifications.push(key);
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.subscribe({
@@ -158,6 +159,7 @@ describe("EventBus Integration Tests", () => {
         listener: async ({ key }) => {
           plugin2Notifications.push(key);
         },
+        options: { mode: "broadcast" },
       });
 
       // Emit config update
@@ -191,6 +193,7 @@ describe("EventBus Integration Tests", () => {
         listener: async ({ id }) => {
           broadcastNotifications.push(`logged-${id}`);
         },
+        options: { mode: "broadcast" },
       });
 
       // Work-queue subscribers (actual processing - only one should handle)
@@ -202,7 +205,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "processor",
+          workerGroup: "processor", staleAfterSeconds: "never",
         },
       });
 
@@ -215,7 +218,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "archiver",
+          workerGroup: "archiver", staleAfterSeconds: "never",
         },
       });
 
@@ -247,6 +250,7 @@ describe("EventBus Integration Tests", () => {
         listener: async () => {
           throw new Error("Simulated failure");
         },
+        options: { mode: "broadcast" },
       });
 
       // Second listener succeeds
@@ -256,6 +260,7 @@ describe("EventBus Integration Tests", () => {
         listener: async ({ value }) => {
           successful.push(value);
         },
+        options: { mode: "broadcast" },
       });
 
       // Third listener succeeds
@@ -265,6 +270,7 @@ describe("EventBus Integration Tests", () => {
         listener: async ({ value }) => {
           successful.push(value * 2);
         },
+        options: { mode: "broadcast" },
       });
 
       await eventBus.emit({ hook: testHook, payload: { value: 10 } });
@@ -280,18 +286,20 @@ describe("EventBus Integration Tests", () => {
 
   describe("Lifecycle", () => {
     it("should properly clean up on shutdown", async () => {
-      const hook1 = defineHook({ id: "hook1", payload: z.custom<{ test: string }>() });
-      const hook2 = defineHook({ id: "hook2", payload: z.custom<{ test: string }>() });
+      const hook1 = defineHook({ id: "test.hook1", payload: z.custom<{ test: string }>() });
+      const hook2 = defineHook({ id: "test.hook2", payload: z.custom<{ test: string }>() });
 
       await eventBus.subscribe({
         pluginId: "test-plugin",
         hook: hook1,
         listener: async () => {},
+        options: { mode: "broadcast" },
       });
       await eventBus.subscribe({
         pluginId: "test-plugin",
         hook: hook2,
         listener: async () => {},
+        options: { mode: "broadcast" },
       });
 
       await eventBus.shutdown();
@@ -313,7 +321,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "processor",
+          workerGroup: "processor", staleAfterSeconds: "never",
         },
       });
 
@@ -334,7 +342,7 @@ describe("EventBus Integration Tests", () => {
         },
         options: {
           mode: "work-queue",
-          workerGroup: "processor", // Same name OK after unsubscribe
+          workerGroup: "processor", staleAfterSeconds: "never", // Same name OK after unsubscribe
         },
       });
 

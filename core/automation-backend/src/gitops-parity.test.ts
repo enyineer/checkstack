@@ -32,6 +32,7 @@ import { makeDispatchDeps } from "./dispatch/test-fixtures";
 import {
   createRecordingAutomationStore,
   createTestWrites,
+  permissiveRegistries,
 } from "./automation-writes.test-fakes";
 
 /**
@@ -116,7 +117,7 @@ function harness() {
 
   const writes = createTestWrites({
     automationStore,
-    actionRegistry,
+    registries: permissiveRegistries({ actionRegistry }),
     applications: ["app-1"],
   });
   const { deps: dispatchDeps } = makeDispatchDeps();

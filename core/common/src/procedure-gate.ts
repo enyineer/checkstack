@@ -50,7 +50,7 @@ export type ProcedureGateKind =
    * not count). Lets `useGatedQuery` stay disabled instead of erroring.
    */
   | "recordScoped"
-  /** No `instanceAccess`, or `instanceAccess.global`: require the GLOBAL rule. */
+  /** No `instanceAccess`, or `{ by: "global" }`: require the GLOBAL rule. */
   | "global"
   /** `idParam`: per-instance read/manage grant on the resolved resource id. */
   | "idParam"
@@ -113,10 +113,10 @@ export interface ProcedureGate {
     action: TeamAccessAction;
     resourceId?: string;
   };
-  /** Parent qualified type for `create.parent` (create gated by a parent grant). */
+  /** Parent qualified type for a `create` with a `parent` (create gated by a parent grant). */
   parentType?: string;
   /**
-   * For a `create.parent` gate, the SYNTHETIC parent rule the global-RBAC check
+   * For a `create` gate with a `parent`, the SYNTHETIC parent rule the global-RBAC check
    * ORs in (at the create rule's own level, see `parentAction`) - so a caller
    * with that global rule on the PARENT type (e.g. a global system manager
    * creating an incident "for" a system) is offered the create affordance,
@@ -124,7 +124,7 @@ export interface ProcedureGate {
    */
   parentAccessRule?: AccessRule;
   /**
-   * For a `create.parent` gate, the role the caller needs on the parent: the
+   * For a `create` gate with a `parent`, the role the caller needs on the parent: the
    * create rule's own level (`operate` for "respond to incidents", `manage` for
    * configuration). A team Responder on a system may create what an `operate`
    * rule creates for it.
@@ -176,7 +176,7 @@ function resolvedId(input: unknown, path: string): string | undefined {
  * RBAC check reads only `id`/`resource`/`level`/`pluginId`, and the granted rule
  * string it matches is exactly `${qualifiedType}.${level}` - so a synthetic rule
  * split from `pluginId.resource` is faithful (used for `parent` and
- * `create.parent`, which reference the parent by qualified type string).
+ * `create` with a `parent`, which reference the parent by qualified type string).
  */
 function syntheticRule(
   qualifiedType: string,
@@ -242,7 +242,7 @@ export function resolveProcedureGate({
         accessRule,
         objectType,
         action: ownAction,
-        resourceId: resolvedId(input, ia.param),
+        resourceId: resolvedId(input, ia.idParam),
       };
     }
     case "create": {

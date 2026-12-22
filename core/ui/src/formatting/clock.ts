@@ -1,3 +1,5 @@
+import { sharedState } from "@checkstack/common";
+
 /**
  * The viewer's clock convention, shared by every time the product prints: the
  * date-time picker, log lines, chart axes and tooltips, on-call hand-offs. One
@@ -27,19 +29,25 @@ export function to12Hour({ hour24 }: { hour24: number }): { hour12: number; peri
 /** A clock convention: 12-hour with AM/PM, or 24-hour. */
 export type ClockPreference = "12h" | "24h";
 
-let clockOverride: ClockPreference | undefined;
+/** The pinned convention; the host sets it, every plugin's copy reads it. */
+const clock = sharedState({
+  key: "ui.clock",
+  create: (): { override: ClockPreference | undefined } => ({
+    override: undefined,
+  }),
+});
 
 /**
  * Pin the clock convention (a future user setting; tests). `undefined` goes
  * back to the viewer's locale.
  */
 export function setClockPreference(preference: ClockPreference | undefined): void {
-  clockOverride = preference;
+  clock.override = preference;
 }
 
 /** Whether times print on a 12-hour clock: the pinned preference, else the locale's. */
 export function usesTwelveHourClock(): boolean {
-  return clockOverride === undefined ? uses12Hour() : clockOverride === "12h";
+  return clock.override === undefined ? uses12Hour() : clock.override === "12h";
 }
 
 const two = (value: number): string => String(value).padStart(2, "0");

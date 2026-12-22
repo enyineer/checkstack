@@ -14,7 +14,7 @@ import {
 describe("draftViewerKinds", () => {
   it("maps entries whose collector names a viewer", () => {
     const collectors = [
-      { id: "tls.cert", result: { assertable: [], defaults: [], viewer: "tlsCertificateChain" } },
+      { id: "tls.cert", result: { assertable: [], defaults: [], viewer: "healthcheck.tlsCertificateChain" } },
       { id: "http.request", result: { assertable: [], defaults: [] } },
     ] as unknown as CollectorDto[];
     const kinds = draftViewerKinds({
@@ -24,7 +24,7 @@ describe("draftViewerKinds", () => {
       ],
       collectors,
     });
-    expect([...kinds]).toEqual([["e1", "tlsCertificateChain"]]);
+    expect([...kinds]).toEqual([["e1", "healthcheck.tlsCertificateChain"]]);
   });
 });
 

@@ -197,7 +197,7 @@ function auditSinglePackage({
     findings.push({
       check: "manifest",
       message:
-        "package.json needs a `build` script that builds the frontend remote (`vite build`), which `plugin-pack` runs before packing.",
+        "package.json needs a `build` script that builds the frontend remote (`checkstack-scripts plugin-build`), which `plugin-pack` runs before packing.",
     });
   }
   return findings;

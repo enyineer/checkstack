@@ -19,6 +19,8 @@ export {
 export {
   compatibilityIssueSchema,
   installPreviewSchema,
+  installChangeSchema,
+  pluginInstanceStateSchema,
   uninstallPreviewSchema,
   installedPluginSchema,
   installEventSchema,
@@ -31,6 +33,8 @@ export {
   installEventStatusEnum,
   type CompatibilityIssue,
   type InstallPreview,
+  type InstallChange,
+  type PluginInstanceState,
   type UninstallPreview,
   type InstalledPlugin,
   type InstallEvent,

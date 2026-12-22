@@ -73,7 +73,8 @@ export function createIssueLifecycleJob({
         },
         store,
         tryLock: (key) => advisoryLock.tryAcquire(key),
-        emit: (payload) => emitHook({ hook: issueChangedHook, payload }),
+        emit: (payload, options) =>
+          emitHook({ hook: issueChangedHook, payload, occurredAt: options?.occurredAt }),
         logger,
       });
     },

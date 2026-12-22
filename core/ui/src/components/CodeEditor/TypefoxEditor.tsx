@@ -121,8 +121,11 @@ import { type MonacoVscodeApiConfig } from "monaco-languageclient/vscodeApiWrapp
 //  - `acquireResetKey`: the install identity (lockfile hash) the current
 //    acquired-set belongs to; when it changes, the set is reset so types
 //    refresh against the new install.
+/** @perCopy the editor runs once, from the copy the host shares. */
 const acquiredFilePaths = new Set<string>();
+/** @perCopy the editor runs once, from the copy the host shares. */
 const acquiredSpecifiers = new Set<string>();
+/** @perCopy the editor runs once, from the copy the host shares. */
 let currentAcquireResetKey: string | undefined;
 
 /**
@@ -163,7 +166,9 @@ const registerAcquiredFiles = (
 // helpers + typed client) is mounted ONCE into the shared TS/JS services,
 // keyed by release version. A deployment upgrade changes the key, so the libs
 // reset and the editor never serves stale SDK types (plan §6.2).
+/** @perCopy the editor runs once, from the copy the host shares. */
 const sdkMountedPaths = new Set<string>();
+/** @perCopy the editor runs once, from the copy the host shares. */
 let currentSdkResetKey: string | undefined;
 
 /**

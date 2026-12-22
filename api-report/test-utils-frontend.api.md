@@ -92,7 +92,7 @@ interface RenderPluginOptions { plugin?: FrontendPlugin; route?: RouteDefinition
 
 ### RenderPluginResult
 ```ts
-interface RenderPluginResult extends RenderResult { queryClient: QueryClient; calls: RecordedRpcCall[]; persona: Persona; accessDenied: boolean; }
+interface RenderPluginResult extends RenderResult { queryClient: AppQueryClient; calls: RecordedRpcCall[]; persona: Persona; accessDenied: boolean; }
 ```
 
 ### TestDisplayNames
@@ -238,7 +238,7 @@ const screen: Screen<typeof queries>
 
 ### teamPersona
 ```ts
-function teamPersona({ rules, manageableTypes, accessibleIds, canCreate, manager, name, }?: { rules?: readonly TestRule[]; manageableTypes?: readonly string[]; accessibleIds?: Readonly<Record<string, readonly string[]>>; canCreate?: boolean; manager?: boolean; name?: string; }): Persona
+function teamPersona({ rules, manageableTypes, roles, accessibleIds, canCreate, manager, name, }?: { rules?: readonly TestRule[]; manageableTypes?: readonly string[]; roles?: Readonly<Record<string, TeamRole>>; accessibleIds?: Readonly<Record<string, readonly string[]>>; canCreate?: boolean; manager?: boolean; name?: string; }): Persona
 ```
 
 ### typeInto

@@ -80,7 +80,7 @@ function setup() {
       id: "system_changed",
       label: "System changed",
       payloadSchema: z.object({ systemId: entityRef("catalog.system") }),
-      hook: defineHook({ id: "catalog.system_changed", payload: z.object({ systemId: entityRef("catalog.system") }) }),
+      hook: defineHook({ id: "catalog.system-changed", payload: z.object({ systemId: entityRef("catalog.system") }) }),
     }),
     testPluginMetadata({ pluginId: "catalog" }),
   );

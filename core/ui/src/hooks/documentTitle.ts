@@ -1,3 +1,4 @@
+import { sharedState } from "@checkstack/common";
 import { useEffect } from "react";
 
 /**
@@ -35,12 +36,27 @@ interface TitleEntry {
   title: string;
 }
 
-const entries: TitleEntry[] = [];
-let nextId = 1;
-let statusPrefix: string | undefined;
-let appliedPrefix: string | undefined;
-/** The last write came from a registered page title (not an external one). */
-let ownsTitle = false;
+/**
+ * Who titles the tab: one stack for the host and every plugin page, so a
+ * plugin's title does not fight the host's status prefix.
+ */
+const tab = sharedState({
+  key: "ui.documentTitle",
+  create: (): {
+    entries: TitleEntry[];
+    nextId: number;
+    statusPrefix: string | undefined;
+    appliedPrefix: string | undefined;
+    /** The last write came from a registered page title (not an external one). */
+    ownsTitle: boolean;
+  } => ({
+    entries: [],
+    nextId: 1,
+    statusPrefix: undefined,
+    appliedPrefix: undefined,
+    ownsTitle: false,
+  }),
+});
 
 function stripPrefix({
   title,
@@ -54,18 +70,18 @@ function stripPrefix({
 
 function apply(): void {
   if (typeof document === "undefined") return;
-  const page = entries.at(-1)?.title;
+  const page = tab.entries.at(-1)?.title;
   if (page === undefined) {
-    const base = ownsTitle
+    const base = tab.ownsTitle
       ? APP_TITLE
-      : stripPrefix({ title: document.title, prefix: appliedPrefix });
-    document.title = `${statusPrefix ?? ""}${base}`;
-    ownsTitle = false;
+      : stripPrefix({ title: document.title, prefix: tab.appliedPrefix });
+    document.title = `${tab.statusPrefix ?? ""}${base}`;
+    tab.ownsTitle = false;
   } else {
-    document.title = composeDocumentTitle({ pageTitle: page, statusPrefix });
-    ownsTitle = true;
+    document.title = composeDocumentTitle({ pageTitle: page, statusPrefix: tab.statusPrefix });
+    tab.ownsTitle = true;
   }
-  appliedPrefix = statusPrefix;
+  tab.appliedPrefix = tab.statusPrefix;
 }
 
 /** Set (or clear) the status prefix of the tab title ("Systems down · "). */
@@ -74,7 +90,7 @@ export function setDocumentStatusPrefix({
 }: {
   prefix: string | undefined;
 }): void {
-  statusPrefix = prefix;
+  tab.statusPrefix = prefix;
   apply();
 }
 
@@ -86,12 +102,12 @@ export function setDocumentStatusPrefix({
 export function usePageTitle(title: string | undefined): void {
   useEffect(() => {
     if (typeof document === "undefined" || !title?.trim()) return;
-    const entry: TitleEntry = { id: nextId++, title };
-    entries.push(entry);
+    const entry: TitleEntry = { id: tab.nextId++, title };
+    tab.entries.push(entry);
     apply();
     return () => {
-      const index = entries.findIndex((candidate) => candidate.id === entry.id);
-      if (index !== -1) entries.splice(index, 1);
+      const index = tab.entries.findIndex((candidate) => candidate.id === entry.id);
+      if (index !== -1) tab.entries.splice(index, 1);
       apply();
     };
   }, [title]);

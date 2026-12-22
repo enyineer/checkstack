@@ -287,6 +287,11 @@ export interface DispatchContext {
 export interface RunStore {
   // Runs
   createRun(input: CreateRunInput): Promise<string>;
+  /** Whether a delivery already started a run (`automation_runs.dispatch_key`). */
+  hasRunFor(args: {
+    automationId: string;
+    dispatchKey: string;
+  }): Promise<boolean>;
   updateRunStatus(
     runId: string,
     status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped",
@@ -384,6 +389,8 @@ export interface CreateRunInput {
   /** The trigger's payload schema version `triggerPayload` was written at (default 1). */
   triggerPayloadVersion?: number;
   contextKey: string | null;
+  /** See `automation_runs.dispatch_key`. */
+  dispatchKey?: string;
   /** The systems the run is about, resolved at run start (see `resolveRunSubject`). Default: empty. */
   subject?: RunSubject;
 }
@@ -582,6 +589,8 @@ export interface RecordWindowInput {
   triggerId: string;
   eventId: string;
   contextKey: string | null;
+  /** Recording the same key again counts once (a redelivered event). */
+  dispatchKey?: string;
   /** When the qualifying occurrence happened (the recorded row's timestamp). */
   occurredAt: Date;
   /** Trailing sliding window, in minutes. */
@@ -607,7 +616,8 @@ export interface WindowStore {
    *      `every` → `newCount >= threshold`,
    *      `once`  → `newCount === threshold` (the crossing edge).
    *
-   * Single INSERT per claimed emission ⇒ no double-count across pods.
+   * An occurrence whose `dispatchKey` is recorded already is not added again; the
+   * answer is the one it got the first time.
    */
   recordAndCount(input: RecordWindowInput): Promise<boolean>;
   /** Delete occurrences older than `cutoff` — the sweeper's TTL prune. */

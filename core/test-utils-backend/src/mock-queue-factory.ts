@@ -37,7 +37,7 @@ export function createMockQueueManager(): QueueManager {
     const consumers = new Map<
       string,
       {
-        handler: (job: QueueJob<T>) => Promise<void>;
+        handler: (job: QueueJob<T>) => Promise<unknown>;
         maxRetries: number;
       }
     >();
@@ -57,6 +57,7 @@ export function createMockQueueManager(): QueueManager {
               id: `job-${Date.now()}`,
               data,
               timestamp: new Date(),
+              dueAt: new Date(),
               attempts: 0,
             });
           } catch (error) {
@@ -81,6 +82,15 @@ export function createMockQueueManager(): QueueManager {
           handler: async (job: QueueJob<T>) => await handler(job),
           maxRetries: options.maxRetries ?? 3,
         });
+        return {
+          close: async () => {
+            consumers.delete(options.consumerGroup);
+          },
+        };
+      },
+      movePending: async () => 0,
+      importPending: async ({ job }) => {
+        await mockQueue.enqueue({ data: job.data });
       },
       scheduleRecurring: async ({ data, options }) => {
         recurringJobs.set(options.jobId, {
@@ -119,6 +129,7 @@ export function createMockQueueManager(): QueueManager {
       },
       getStats: async () => ({
         pending: jobs.length,
+        delayed: 0,
         processing: 0,
         completed: 0,
         failed: 0,
@@ -146,22 +157,30 @@ export function createMockQueueManager(): QueueManager {
     getPlugins: () => [],
     getPlugin: () => {},
     getActiveConfig: () => ({}),
+    recordSkippedJob: () => {},
+    listSkippedJobs: async () => [],
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async ({
       pluginId,
     }: {
       pluginId: string;
     }): Promise<SwitchResult> => {
       activePluginId = pluginId;
-      return { success: true, migratedRecurringJobs: 0, warnings: [] };
+      return {
+        success: true,
+        migratedRecurringJobs: 0,
+        movedJobs: 0,
+        warnings: [],
+      };
     },
     testBackend: async () => ({
       ok: true,
       message: "The mock queue is ready.",
     }),
     getActiveState: () => ({ status: "active", pluginId: activePluginId }),
-    getInFlightJobCount: async () => 0,
     getAggregatedStats: async () => ({
       pending: 0,
+      delayed: 0,
       processing: 0,
       completed: 0,
       failed: 0,
@@ -207,7 +226,9 @@ export function createWorkerRegistrar({
     const erased = eraseWorker({ definition: worker, queue: queueName });
     void queueManager
       .getQueue<unknown>(queueName)
-      .consume({ consumer: (job) => erased.run({ job, logger }), options: {
+      .consume({ consumer: async (job) => {
+        await erased.run({ job, logger });
+      }, options: {
         consumerGroup: group,
         ...(worker.retries === undefined
           ? {}

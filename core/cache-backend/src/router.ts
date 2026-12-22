@@ -1,8 +1,6 @@
 import {
   notFound,
-  readConfigView,
   toJsonSchema,
-  ConfigService,
   implementContract,
 } from "@checkstack/backend-api";
 import { cacheContract } from "@checkstack/cache-common";
@@ -11,7 +9,7 @@ import { extractErrorMessage, toRegistryMetaDto } from "@checkstack/common";
 
 const os = implementContract(cacheContract);
 
-export const createCacheRouter = (configService: ConfigService) => {
+export const createCacheRouter = () => {
   return os.router({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
       const plugins = context.cacheManager.getPlugins().map((p) => ({
@@ -44,11 +42,7 @@ export const createCacheRouter = (configService: ConfigService) => {
         };
       }
 
-      const shown = await readConfigView({
-        configService,
-        id: activePluginId,
-        config: plugin.config,
-      });
+      const shown = await context.cacheManager.getConfigView({ pluginId: activePluginId });
 
       return {
         pluginId: activePluginId,
@@ -80,11 +74,7 @@ export const createCacheRouter = (configService: ConfigService) => {
         return {
           pluginId,
           ...(plugin
-            ? await readConfigView({
-                configService,
-                id: pluginId,
-                config: plugin.config,
-              })
+            ? await context.cacheManager.getConfigView({ pluginId: pluginId })
             : { config: {}, storedSecretFields: [] }),
           status: "active" as const,
         };

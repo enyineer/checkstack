@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
+import { openTeam } from "./support/teams";
 
 /**
  * Browser verification of the notification CHANNELS UI, with screenshots.
@@ -98,21 +99,12 @@ async function setLightTheme({ page }: { page: Page }): Promise<void> {
 }
 
 /** Open a team from the Teams settings list by its (namespaced) name. */
-async function openTeam({ page, teamName }: { page: Page; teamName: string }): Promise<void> {
+async function gotoTeam({ page, teamName }: { page: Page; teamName: string }): Promise<void> {
   await page.goto("/settings/access/teams", { waitUntil: "load" });
   await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
     timeout: NAV,
   });
-  await expect(async () => {
-    const row = page.getByRole("row", { name: new RegExp(teamName) });
-    if (!(await row.isVisible().catch(() => false))) {
-      await page.reload();
-    }
-    await row.getByRole("button", { name: teamName, exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: teamName, level: 2 }),
-    ).toBeVisible({ timeout: 5000 });
-  }).toPass({ timeout: NAV });
+  await openTeam({ page, teamName });
 }
 
 test("seed: theme, team, system, personal + team channels via the API", async ({
@@ -213,7 +205,7 @@ test("Follow for a team: a system is followed for the team from its Follow menu"
 test("team page: the Channels card shows the channel and the Following card the system", async ({
   page,
 }) => {
-  await openTeam({ page, teamName: TEAM_NAME });
+  await gotoTeam({ page, teamName: TEAM_NAME });
 
   // --- Channels card: real seeded channel, no error ---
   const channelsCard = page
@@ -221,7 +213,7 @@ test("team page: the Channels card shows the channel and the Following card the 
     .filter({ hasText: "Shared destinations for" })
     .last();
   await expect(
-    page.getByRole("heading", { name: "Channels" }),
+    page.getByRole("heading", { name: "Channels", exact: true }),
   ).toBeVisible({ timeout: NAV });
   await expect(channelsCard.getByText(TEAM_CHANNEL_NAME)).toBeVisible({
     timeout: NAV,
@@ -258,7 +250,7 @@ test("team page: the Channels card shows the channel and the Following card the 
 test("team page: Add channel opens the full-page setup, whose steps wait for each other", async ({
   page,
 }) => {
-  await openTeam({ page, teamName: TEAM_NAME });
+  await gotoTeam({ page, teamName: TEAM_NAME });
   await page.getByRole("button", { name: "Add channel" }).click();
 
   await expect(page).toHaveURL(
@@ -289,7 +281,7 @@ test("team page: Add channel opens the full-page setup, whose steps wait for eac
 test("team page: Edit opens the channel's page with the type fixed and its code step", async ({
   page,
 }) => {
-  await openTeam({ page, teamName: TEAM_NAME });
+  await gotoTeam({ page, teamName: TEAM_NAME });
   await page
     .getByRole("button", { name: `Edit ${TEAM_CHANNEL_NAME}` })
     .click();

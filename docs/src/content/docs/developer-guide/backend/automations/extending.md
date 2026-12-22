@@ -74,6 +74,19 @@ triggers.register(
 
 Use one zod schema for both the hook payload and `payloadSchema` where you can (`defineHook({ id, payload: payloadSchema })`), so the two cannot drift. A setup-backed trigger's stored per-automation config is parsed with its `config` schema before `setup` sees it; an invalid stored config is logged and that automation's subscription is skipped.
 
+`setup` runs on every instance for each enabled automation that uses the trigger, at boot and again when the automation changes. Its `fire` starts a run of that automation only. The teardown it returns gets a `reason`:
+
+```ts
+setup: async ({ config, identity, fire }) => {
+  const watcher = watchFolder({ path: config.path, onChange: (file) => fire({ file }) });
+  return async ({ reason }) => {
+    await watcher.close(); // this process stops in both cases
+    // Shared state only when no automation uses it any more:
+    if (reason === "removed") await forgetCursor({ id: identity.automationId });
+  };
+},
+```
+
 ### Where the editor lists a trigger (`pickerGroup`)
 
 The editor's trigger picker has two tabs: **Outcomes** (purpose-specific outcomes, worded as what happens) and **Advanced: events** (every other trigger). Outcome triggers are always on **Outcomes**. A plain trigger goes to **Advanced: events** unless it declares `pickerGroup: "outcomes"`: set that for a moment users care about in its own right, such as a problem opening or closing. It is listed on **Outcomes** under its `category`, as a trigger only (never a condition), and is hidden while a target is picked there, since a plain trigger takes no target. The value reaches the editor as `TriggerInfo.pickerGroup`; it has no runtime effect.
@@ -97,6 +110,16 @@ triggers.register(
 
 A hook-backed trigger can carry an optional `evaluateConfig({ payload, config })` predicate. The fan-in calls it (with the incoming payload + the per-automation trigger `config`) before starting a run; a `false` result skips that firing. It runs before the operator's template `filter`. Use it for structured triggers whose firing depends on typed config rather than a hand-written expression. Every trigger callback (`contextKey`, `evaluateConfig`, `projectPayload`) takes ONE object argument and may return a promise, so a later release can pass more fields and a callback can look something up without a signature change. Keep it cheap: it runs for every firing of every automation that selected the trigger.
 
+### Refuse a config that can never fire (`validateConfig`)
+
+A config can be valid and still never match, for example a field name your payload does not have. Declare `validateConfig({ config })` on the trigger and return `{ path, message }` for each problem, with the path inside `config`. It runs when an automation is saved, validated or proposed by the assistant, and the save is refused with your text. Automations that were stored with the problem keep running and can still be edited.
+
+### References are checked when an automation is saved
+
+The save refuses a template that names something that never exists (an unknown root such as `{{ triger.payload.x }}`, an unknown trigger, step, artifact or variable) and warns about a payload field your `payloadSchema` does not declare. So declare every field your payload can carry, optional ones too; the warning quotes the declared names.
+
+### Numeric thresholds over your own hook
+
 The platform ships no hook-specific trigger. To offer a numeric threshold over your own hook, use `defineNumericStateTrigger`; the health-check plugin contributes `healthcheck.numeric_state` over `healthcheck.check.completed` exactly this way (its pre-1.0 id, `automation.numeric_state`, stays as an alias and stored automations were rewritten by a data migration).
 
 ```ts
@@ -113,6 +136,9 @@ export const latencyTrigger = defineNumericStateTrigger({
   payloadSchema: checkPayloadSchema.extend(numericStatePayloadFields),
   readField: ({ payload, field }) => readNumber(payload, field), // null = no value
   contextKey: ({ payload }) => payload.systemId,
+  // A sentence when the field name can never resolve; refuses the save.
+  describeInvalidField: ({ field }) =>
+    isKnownField(field) ? undefined : `"${field}" is not a number this check reports.`,
   aliases: ["automation.numeric_state"], // former qualified ids
 });
 ```

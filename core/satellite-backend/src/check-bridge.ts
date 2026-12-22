@@ -35,7 +35,7 @@ export class SatelliteCheckBridgeHost {
   >({
     name: "satellite.checkBridge",
     // A singleton slot, not a persisted id.
-    idMode: "global",
+    idMode: "global", notNamespaced: "one slot",
   });
   private pushAssignments: (() => Promise<void>) | undefined;
   private testRunner:

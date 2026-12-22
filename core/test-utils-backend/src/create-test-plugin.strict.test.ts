@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   createBackendPlugin,
   createExtensionPoint,
+  type AfterPluginsReadyContext,
   type BackendPluginRegistry,
 } from "@checkstack/backend-api";
 import { defineHook, testPluginMetadata } from "@checkstack/common";
@@ -94,7 +95,11 @@ describe("createTestPlugin refuses what the host refuses", () => {
           deps: {},
           init: async () => {},
           afterPluginsReady: async ({ onHook, emitHook }) => {
-            onHook({ hook, listener: async (payload) => void received.push(payload) });
+            onHook({
+              hook,
+              listener: async (payload) => void received.push(payload),
+              options: { mode: "work-queue", workerGroup: "things", staleAfterSeconds: "never" },
+            });
             await emitHook({ hook, payload: { id: "far too long" } });
           },
         });
@@ -107,5 +112,37 @@ describe("createTestPlugin refuses what the host refuses", () => {
     ).rejects.toThrow("does not match its schema");
     await t.fireHook({ hook, payload: { id: "ok" } });
     expect(received).toEqual([{ id: "ok" }]);
+  });
+
+  it("two subscriptions of one worker group, and a hook of another plugin", async () => {
+    const own = defineHook({ id: "acme.thing.changed", payload: z.object({}) });
+    const foreign = defineHook({ id: "catalog.system.created", payload: z.object({}) });
+    const boot = (
+      afterPluginsReady: (context: AfterPluginsReadyContext) => Promise<void>,
+    ) =>
+      createTestPlugin({
+        firstParty: false,
+        plugin: createBackendPlugin({
+          metadata,
+          register(env) {
+            env.registerInit({ deps: {}, init: async () => {}, afterPluginsReady });
+          },
+        }),
+      }).boot();
+    const subscription = {
+      hook: own,
+      listener: async () => {},
+      options: { mode: "work-queue", workerGroup: "sync", staleAfterSeconds: "never" },
+    } as const;
+
+    await expect(
+      boot(async ({ onHook }) => {
+        onHook(subscription);
+        onHook(subscription);
+      }),
+    ).rejects.toThrow("Duplicate workerGroup 'sync'");
+    await expect(
+      boot(async ({ emitHook }) => emitHook({ hook: foreign, payload: {} })),
+    ).rejects.toThrow("cannot emit the hook 'catalog.system.created'");
   });
 });

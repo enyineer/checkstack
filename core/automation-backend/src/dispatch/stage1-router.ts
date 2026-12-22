@@ -34,6 +34,7 @@ import {
   DISPATCH_QUEUE_NAME,
   payloadDriftMessage,
 } from "./stage2-dispatch";
+import { isTooLate } from "./staleness";
 import type { DispatchDeps } from "./types";
 
 /** Worker group for the Stage-1 claim (reactive automation engine §13.1). */
@@ -100,7 +101,7 @@ export async function routeEntityChange(args: {
   for (const eventId of eventIds) {
     const registered = deps.registries.triggers.getTrigger(eventId);
     if (!registered || registered.outcome) continue;
-    const built = changedToPayload({
+    const built = await changedToPayload({
       changeDerivers,
       changed,
       triggerId: eventId,
@@ -140,7 +141,7 @@ export async function routeEntityChange(args: {
   // inner loop over automations in DB row order, identical to before). Skipped
   // entirely when nothing derived, so a change that routes no fresh runs still
   // issues zero automation queries (the Phase-5 production default).
-  if (eventIds.length > 0) {
+  if (eventIds.length > 0 && !isTooLate({ since: new Date(changed.occurredAt) })) {
     const enabled = await automationStore.listEnabled();
     for (const eventId of eventIds) {
       const automations = enabled.filter((a) =>
@@ -193,8 +194,13 @@ export async function startStage1Router(
         changeDerivers: args.changeDerivers,
         changed: parsed.data,
       });
+      return isTooLate({ since: new Date(parsed.data.occurredAt) })
+        ? "stale"
+        : undefined;
     },
-    options: { mode: "work-queue", workerGroup: ENTITY_ROUTE_WORKER_GROUP },
+    options: { mode: "work-queue", workerGroup: ENTITY_ROUTE_WORKER_GROUP,
+      // A late change starts nothing, but ends the runs that waited for it.
+      staleAfterSeconds: "never" },
   });
 
   return {

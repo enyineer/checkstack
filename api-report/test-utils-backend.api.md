@@ -135,6 +135,16 @@ interface Principal { user: AuthUser | undefined; anonymousRules: string[]; gran
 interface ProbeOutcome<TResult> { transportFailure?: string; result?: TResult; verdict: "healthy" | "degraded" | "unhealthy"; summary?: string; }
 ```
 
+### QueueContractArgs
+```ts
+interface QueueContractArgs<Config> { name: string; createPod: (args: { storage: string; concurrency: number; }) => QueueContractPod<Config>; cleanup?: (args: { storage: string; }) => Promise<void>; skip?: boolean; delayScale?: number; }
+```
+
+### QueueContractPod
+```ts
+interface QueueContractPod<Config> { plugin: QueuePlugin<Config>; config: Config; }
+```
+
 ### RconCommandHandler
 ```ts
 type RconCommandHandler = (command: string) => string | Promise<string>;
@@ -207,7 +217,7 @@ interface TestHttpServer { url: string; port: number; requests: ReceivedRequest[
 
 ### TestPlugin
 ```ts
-interface TestPlugin { metadata: PluginMetadata; initDeclaration: InitDeclaration | undefined; routers: CapturedRouter[]; routerAt<TRouter>(args?: { index?: number; }): TRouter; jobs: JobDefinition[]; workers: CapturedWorker[]; settings: CapturedSettings[]; accessRules: AccessRule[]; resources: CapturedResource[]; capabilities: CapabilityDefinition[]; providedServices: ServiceProvision[]; contribu ...[len=1215 sha1=60eaa0f882ba]
+interface TestPlugin { metadata: PluginMetadata; initDeclaration: InitDeclaration | undefined; routers: CapturedRouter[]; routerAt<TRouter>(args?: { index?: number; }): TRouter; jobs: JobDefinition[]; workers: CapturedWorker[]; settings: CapturedSettings[]; accessRules: AccessRule[]; resources: CapturedResource[]; capabilities: CapabilityDefinition[]; providedServices: ServiceProvision[]; contribu ...[len=1236 sha1=1d7c62d483b4]
 ```
 
 ### TestPluginOptions
@@ -388,6 +398,11 @@ function describeItOptIn({ flag, name, fn, }: { flag: string; name: string; fn: 
 ### describeItService
 ```ts
 function describeItService(service: ItServiceName, name: string, fn: () => void): void
+```
+
+### describeQueueContract
+```ts
+function describeQueueContract<Config>({ name, createPod, cleanup, skip, delayScale, }: QueueContractArgs<Config>): void
 ```
 
 ### dropTestDatabase

@@ -65,6 +65,8 @@ export const notificationHooks = {
       errorMessage: z.string(),
       /** How the channel classified the failure (absent when it named none). */
       failure: z.enum(["retryable", "permanent", "recipient-gone"]).optional(),
+      /** The platform sends it again later, so this is not the final outcome. */
+      willRetry: z.boolean().optional(),
       durationMs: z.number(),
       timestamp: z.string(),
     }),

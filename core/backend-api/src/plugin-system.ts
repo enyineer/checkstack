@@ -1,6 +1,6 @@
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ServiceRef } from "./service-ref";
-import type { OutboxExecutor } from "./event-bus-types";
+import type { HookListener, OutboxExecutor } from "./event-bus-types";
 import type { ExtensionPoint, ExtensionPointFactory } from "./extension-point";
 import type { z } from "zod";
 import type { RegisterSettingsOptions } from "./settings-router";
@@ -20,13 +20,9 @@ import type { ResourceResolver } from "./resource-resolver";
 import type { ResourceInheritanceEdge } from "./resource-inheritance";
 import type {
   Hook,
-  HookEventMeta,
   HookSubscribeOptions,
   HookUnsubscribe,
 } from "./hooks";
-import { Router } from "@orpc/server";
-import { RpcContext, type RegisterRouterOptions } from "./rpc";
-import { AnyContractRouter } from "@orpc/contract";
 import type { ClientsSpec, ResolvedClients } from "./clients";
 import type { JobDefinition, WorkerDefinition, WorkerHandle } from "./jobs";
 import type { ScopedTransaction } from "./scoped-transaction";
@@ -68,12 +64,15 @@ export type PluginContext = {
 export type AfterPluginsReadyContext = {
   /**
    * Subscribe to a hook. Only available in afterPluginsReady phase.
+   * `options.mode` decides which instances run the listener, see
+   * {@link HookSubscribeOptions}. A subscription that fails (two with the same
+   * `workerGroup`) fails the boot.
    * @returns Unsubscribe function
    */
   onHook: <T>(args: {
     hook: Hook<T>;
-    listener: (payload: T, meta?: HookEventMeta) => Promise<void>;
-    options?: HookSubscribeOptions;
+    listener: HookListener<T>;
+    options: HookSubscribeOptions;
   }) => HookUnsubscribe;
   /**
    * Emit a hook event. Only available in afterPluginsReady phase.
@@ -82,6 +81,7 @@ export type AfterPluginsReadyContext = {
     hook: Hook<T>;
     payload: T;
     tx?: OutboxExecutor;
+    occurredAt?: Date;
   }) => Promise<void>;
 };
 
@@ -206,12 +206,14 @@ export type UserDeletedContext = {
 };
 
 /** Why a cleanup handler runs. */
-export type CleanupReason = "uninstall" | "shutdown";
+export type CleanupReason = "uninstall" | "upgrade" | "shutdown";
 
 /** What a cleanup handler receives. */
 export type CleanupContext = {
   /**
    * Why the handler runs: `"uninstall"` when the plugin is removed at runtime,
+   * `"upgrade"` when another version of the plugin is about to take over in
+   * this process (its data stays, so release resources but delete nothing),
    * `"shutdown"` when the process drains (after the plugin's shutdown hooks).
    */
   reason: CleanupReason;
@@ -285,9 +287,9 @@ export type BackendPluginRegistry = {
      * The one place a plugin builds things: create services, register
      * routers, contribute to extension points
      * (`env.getExtensionPoint(x).registerY(def)`), start workers. Runs after
-     * the plugin's dependencies have initialized. Calls on an extension point
-     * whose owner has not registered it yet are buffered and replayed when it
-     * does, so contributing never depends on init order.
+     * the plugin's dependencies have initialized. Every extension point is
+     * offered before the first `init`, so contributing never depends on init
+     * order.
      *
      * Return whatever `afterPluginsReady` needs; it arrives typed as
      * `initResult`.
@@ -374,9 +376,8 @@ export type BackendPluginRegistry = {
    * Offer an extension point other plugins contribute to. `create` builds the
    * handle for ONE contributing plugin and receives that plugin's metadata, so
    * the owner can qualify ids and attribute the contribution without the
-   * contributor passing anything. Register it from `register` (the handle then
-   * exists before any `init`, so methods that return a value work) or from
-   * `init` (contributions made earlier are buffered and replayed).
+   * contributor passing anything. Call it from `register` only: the handle then
+   * exists before any `init`, so a method that returns a value returns it.
    */
   registerExtensionPoint: <T>(args: {
     ref: ExtensionPoint<T>;
@@ -384,9 +385,9 @@ export type BackendPluginRegistry = {
   }) => void;
   /**
    * The handle of an extension point, bound to THIS plugin. Call it from
-   * `init` / `afterPluginsReady` (never from `register`). A contribution made
-   * before the owner registered the extension point is buffered and replayed
-   * once it does.
+   * `init` / `afterPluginsReady` (never from `register`). When no installed
+   * plugin offers the point, the host logs a warning naming both sides and
+   * keeps the contribution until a plugin that offers it is installed.
    */
   getExtensionPoint: <T>(ref: ExtensionPoint<T>) => T;
   /**
@@ -428,16 +429,6 @@ export type BackendPluginRegistry = {
     args: {
       definition: SettingsDefinition<T, TGet, TUpdate>;
     } & RegisterSettingsOptions<T>,
-  ) => void;
-  /**
-   * Registers an oRPC router and its contract for this plugin.
-   * The contract is used for OpenAPI generation.
-   */
-  registerRouter: <C extends AnyContractRouter>(
-    args: {
-      router: Router<C, RpcContext>;
-      contract: C;
-    } & RegisterRouterOptions,
   ) => void;
   /**
    * Register cleanup logic to be called when the plugin is deregistered

@@ -95,13 +95,13 @@ onHook({
     await resyncReferences({ name });
   },
   // Writes to the database: one pod does it, and it is retried.
-  options: { mode: "work-queue", workerGroup: "my-secret-resync" },
+  options: { mode: "work-queue", workerGroup: "my-secret-resync", staleAfterSeconds: "never" },
 });
 ```
 
 ## Lifecycle announcements
 
-Every secret write also announces `core.resource.created`, `core.resource.updated` or `core.resource.deleted` for `secretsResourceTypes.secret`. The resource id is the secret NAME (the key its team grants use); a value never travels on a hook. A first write is `created`, a rotation is `updated` with `changedFields: ["value"]`, and a delete is `deleted`. `updateSecretPolicy` and `markSecretRotated` announce `updated` with `["rotateEveryDays"]` and `["rotatedAt"]`. All value writes funnel through the admin service, so the UI, the agent and the GitOps proxy announce identically. `secrets.secret.changed` stays for subscribers that care about the `change` kind (the old id `secrets.changed` is still drained).
+Every secret write also announces `core.resource.created`, `core.resource.updated` or `core.resource.deleted` for `secretsResourceTypes.secret`. The resource id is the secret NAME (the key its team grants use); a value never travels on a hook. A first write is `created`, a rotation is `updated` with `changedFields: ["value"]`, and a delete is `deleted`. `updateSecretPolicy` and `markSecretRotated` announce `updated` with `["rotateEveryDays"]` and `["rotatedAt"]`. All value writes funnel through the admin service, so the UI, the agent and the GitOps proxy announce identically. `secrets.secret.changed` stays for subscribers that care about the `change` kind (the old id `secrets.secret.changed` is still drained).
 
 ```ts
 onHook({
@@ -111,7 +111,7 @@ onHook({
     if (!changedFields?.includes("value")) return;
     await recheckReferences({ names: ids });
   },
-  options: { mode: "work-queue", workerGroup: "my-reference-check" },
+  options: { mode: "work-queue", workerGroup: "my-secret-recheck", staleAfterSeconds: "never" },
 });
 ```
 
@@ -410,7 +410,7 @@ GitOps listens to the `secretsChangedHook` and clears the `lastSyncHash` of ever
 | Procedure | `instanceAccess` |
 | --- | --- |
 | `createSecret` | `{ by: "create", teamIdParam: "teamId", idField: "name" }` - a create-capability grant (or the global manage rule) authorizes it and the owning team is granted on the new name |
-| `setSecret`, `updateSecretPolicy`, `markSecretRotated`, `deleteSecret` | `{ by: "id", param: "name" }` |
+| `setSecret`, `updateSecretPolicy`, `markSecretRotated`, `deleteSecret` | `{ by: "id", idParam: "name" }` |
 | `listSecrets`, `listSecretNames`, `getSecretUsage`, `getBackendConfig` | `{ by: "type" }` |
 | `setBackendConfig`, `testBackend` | `{ by: "global" }` (instance-wide storage, admins only) |
 

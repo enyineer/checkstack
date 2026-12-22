@@ -10,6 +10,8 @@
       "JobSummary": "interface",
       "ListJobsOptions": "interface",
       "ListJobsResult": "interface",
+      "PendingJob": "interface",
+      "QUEUE_MAX_PRIORITY": "const",
       "Queue": "interface",
       "QueueActiveState": "type",
       "QueueCapabilities": "type",
@@ -18,16 +20,23 @@
       "QueueManager": "interface",
       "QueuePlugin": "interface",
       "QueueStats": "interface",
+      "QueueSubscription": "interface",
       "ReconcileRecurringJobsResult": "interface",
       "RecurringJobDetails": "type",
       "RecurringJobInfo": "type",
       "RecurringJobSpec": "interface",
       "RecurringSchedule": "type",
       "ScheduleRecurringOptions": "type",
+      "SkippedJobs": "interface",
       "SwitchResult": "interface",
       "UnrecoverableJobError": "class",
+      "assertConsumeOptions": "function",
+      "assertEnqueueOptions": "function",
+      "assertRecurringOptions": "function",
       "isUnrecoverableJobError": "function",
-      "reconcileRecurringJobs": "function"
+      "nextCronRun": "function",
+      "reconcileRecurringJobs": "function",
+      "retryDelaySeconds": "function"
     }
   },
   "patterns": []

@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "bun:test";
+import type { PoolClient } from "pg";
+import { runPluginMigrations } from "./run-plugin-migrations";
 import { planAdoption, type PluginDataState } from "./adopt-previous-plugin-data";
 
 const NONE: PluginDataState = { schemaExists: false, hasRows: false };
@@ -46,14 +46,29 @@ describe("which data a renamed plugin continues with", () => {
   });
 });
 
-describe("both loaders", () => {
-  for (const file of ["plugin-manager.ts", "plugin-manager/plugin-loader.ts"]) {
-    it(`${file} adopts the old data BEFORE it runs the migrations`, () => {
-      // Afterwards is too late: the migrations create the new, empty schema.
-      const source = readFileSync(resolve(import.meta.dir, "..", file), "utf8");
-      const adopt = source.indexOf("await adoptPreviousPluginData(");
-      expect(adopt).toBeGreaterThan(-1);
-      expect(adopt).toBeLessThan(source.indexOf("await runPluginMigrations("));
+describe("adoption", () => {
+  it("runs before the migrations, in the one place both loaders use", async () => {
+    // Afterwards is too late: the migrations create the new, empty schema.
+    const calls: string[] = [];
+    const client = { query: async () => ({ rows: [] }), release: () => {} };
+    await runPluginMigrations({
+      // The fake answers every statement this test reaches.
+      pool: { connect: async () => client as unknown as PoolClient },
+      migrationsFolder: "/none",
+      migrationsSchema: "plugin_x",
+      migrationLock: {
+        acquire: async () => void calls.push("lock"),
+        release: async () => void calls.push("unlock"),
+      },
+      settleOwnership: async () => void calls.push("settle"),
+      relocateLegacyObjects: async () => void calls.push("relocate"),
+      inspect: async () => ({
+        drift: { edited: [], skipped: [] },
+        record: async () => {},
+      }),
+      buildIndexesOnline: async () => {},
+      migrate: async () => void calls.push("migrate"),
     });
-  }
+    expect(calls).toEqual(["lock", "settle", "relocate", "migrate", "unlock"]);
+  });
 });

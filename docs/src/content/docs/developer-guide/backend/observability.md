@@ -14,11 +14,12 @@ plugin router that uses the standard middleware chain.
 
 The HTTP header `x-correlation-id` is the single source of truth.
 
-- **If the inbound request carries `x-correlation-id`**, the platform
-  uses that value verbatim. Callers (the React frontend, external
+- **If the inbound request carries `x-correlation-id`** with a plain token
+  (letters, digits, `.`, `_`, `-`, at most 128 characters), the platform uses
+  it. Callers (the React frontend, external
   scripts, peer services) own the trace and can hand the same ID into
   their own client-side logs to correlate the round trip.
-- **If the header is absent or empty**, the platform generates a fresh
+- **If the header is absent, empty or anything else**, the platform generates a fresh
   UUID v4 via `crypto.randomUUID()`. Handlers MUST NOT mint their
   own IDs - the middleware is the only generation site.
 - **The chosen ID is echoed back on the response** under the same
@@ -26,13 +27,13 @@ The HTTP header `x-correlation-id` is the single source of truth.
   even if they did not supply one upstream.
 
 The header name is exported as a constant from
-`@checkstack/backend-api` so dev tools, integration tests, and fetch
+`@checkstack/common` so dev tools, integration tests, and fetch
 wrappers do not hard-code the string:
 
 ```ts
-import { CORRELATION_ID_HEADER } from "@checkstack/backend-api";
+import { CORRELATION_ID_HEADER } from "@checkstack/common";
 
-// frontend example
+// a script or an integration test
 const res = await fetch("/api/...", {
   headers: { [CORRELATION_ID_HEADER]: crypto.randomUUID() },
 });
@@ -123,8 +124,9 @@ Once the platform logger ingests the metadata, every entry produced by
 the request thread carries `{ correlationId, pluginId, userId? }` - 
 including framework-level lines (auth failures, validation errors,
 queue dispatch). Grepping a log aggregator by `correlationId=…`
-reconstructs the request end-to-end across plugins and back-to-back
-S2S hops.
+reconstructs the request end-to-end: a call a handler makes to another
+plugin through `rpcClient` (or `fetch.forPlugin`) carries the same id. Work
+that runs outside a request (a job, a hook) starts an id of its own.
 
 For correlation across HTTP boundaries (e.g. the frontend that
 triggered the request), the response echo lets the caller log the ID

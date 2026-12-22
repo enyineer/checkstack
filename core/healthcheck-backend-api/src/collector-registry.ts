@@ -1,5 +1,6 @@
 import type { PluginMetadata, TransportClient } from "@checkstack/common";
 import { createExtensionPoint } from "@checkstack/backend-api";
+import type { AggregatedResultShape } from "./aggregated-result";
 import type { CollectorStrategy } from "./collector-strategy";
 
 /**
@@ -49,7 +50,14 @@ export interface HealthCheckCollectorExtensionPoint {
    * Contribute a collector. Returns a handle whose `dispose()` withdraws it
    * again.
    */
-  register(collector: CollectorStrategy<TransportClient<unknown, unknown>>): {
+  register<
+    TClient extends TransportClient<unknown, unknown>,
+    TConfig,
+    TResult,
+    TAggregatedFields extends AggregatedResultShape,
+  >(
+    collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields>,
+  ): {
     dispose(): void;
   };
 }

@@ -32,6 +32,7 @@ function createManager(provider: CacheProvider): CacheManager {
     getProvider: () => provider,
     getActivePlugin: () => "test",
     getActiveConfig: () => ({}),
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async () => {},
     shutdown: async () => {},
   } as unknown as CacheManager;
@@ -79,8 +80,8 @@ function setup(
   const reader: HealthStatusReader = {
     getSystemHealthStatus:
       opts.reader?.getSystemHealthStatus ?? (async () => response("healthy")),
-    getSystemEnvironmentIds:
-      opts.reader?.getSystemEnvironmentIds ?? (async () => []),
+    getEnvironmentIdsBySystem:
+      opts.reader?.getEnvironmentIdsBySystem ?? (async () => new Map()),
   };
   const cache = createHealthCheckCache({
     cacheManager: createManager(provider),
@@ -283,13 +284,26 @@ describe("HealthCheckCache.readMatrix", () => {
     const { cache } = setup({
       reader: {
         getSystemHealthStatus,
-        getSystemEnvironmentIds: async () => ["prod"],
+        getEnvironmentIdsBySystem: async () => new Map([["sys-1", ["prod"]]]),
       },
     });
 
     const matrix = await cache.readMatrix(["sys-1"]);
     expect(matrix["sys-1"]!.status).toBe("healthy");
     expect(matrix["sys-1"]!.environments["prod"]!.status).toBe("unhealthy");
+  });
+
+  it("asks for the environments of all systems at once", async () => {
+    const getEnvironmentIdsBySystem = mock(
+      async () => new Map([["sys-1", ["prod"]], ["sys-3", ["prod", "dev"]]]),
+    );
+    const { cache } = setup({ reader: { getEnvironmentIdsBySystem } });
+
+    const matrix = await cache.readMatrix(["sys-1", "sys-2", "sys-3"]);
+    expect(getEnvironmentIdsBySystem).toHaveBeenCalledTimes(1);
+    expect(Object.keys(matrix["sys-1"]!.environments)).toEqual(["prod"]);
+    expect(matrix["sys-2"]!.environments).toEqual({});
+    expect(Object.keys(matrix["sys-3"]!.environments).toSorted()).toEqual(["dev", "prod"]);
   });
 });
 

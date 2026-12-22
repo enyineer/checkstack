@@ -669,7 +669,9 @@ export function buildSystemHealthcheckExtension(
             enabled: true,
             stateThresholds,
             satelliteIds: entry.satelliteIds,
-            includeLocal: entry.includeLocal,
+            // The YAML is the whole assignment: an omitted flag means its
+            // documented default, not "keep what is stored".
+            includeLocal: entry.includeLocal ?? true,
             notificationPolicy,
             // null = an explicit Automatic; omitted = the check's default.
             recoverySeconds: entry.recoverySeconds,

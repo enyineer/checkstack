@@ -31,7 +31,7 @@ export const pushContract = {
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
-    instanceAccess: { by: "id", param: "configId" },
+    instanceAccess: { by: "id", idParam: "configId" },
   })
     .input(PushListInputSchema)
     .output(PushEndpointListSchema),
@@ -48,7 +48,7 @@ export const pushContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
-    instanceAccess: { by: "id", param: "configId" },
+    instanceAccess: { by: "id", idParam: "configId" },
   })
     .input(PushSliceInputSchema)
     .output(PushTokenRevealSchema),
@@ -65,7 +65,7 @@ export const pushContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
-    instanceAccess: { by: "id", param: "configId" },
+    instanceAccess: { by: "id", idParam: "configId" },
   })
     .input(PushSliceInputSchema)
     .output(PushTokenRevealSchema),
@@ -80,7 +80,7 @@ export const pushContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
-    instanceAccess: { by: "id", param: "configId" },
+    instanceAccess: { by: "id", idParam: "configId" },
   })
     .input(PushSliceInputSchema)
     .output(z.void()),

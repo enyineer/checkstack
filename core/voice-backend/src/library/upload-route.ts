@@ -5,7 +5,7 @@ import { SPEECH_UPLOAD_ROUTE, voiceAccess } from "@checkstack/voice-common";
 import type { SpeechLibraryService } from "./library-service";
 
 const PATH_PATTERN = new RegExp(
-  `${SPEECH_UPLOAD_ROUTE}/([a-z0-9][a-z0-9-]{0,48})/([0-9a-f]{64})$`,
+  String.raw`${SPEECH_UPLOAD_ROUTE}/([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)?)/([0-9a-f]{64})$`,
 );
 
 const json = (body: unknown, status: number) => Response.json(body, { status });

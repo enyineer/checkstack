@@ -68,19 +68,6 @@ export function withMuteEnded({
       signalService.sendToUser({ signal, userId, payload }),
     sendToUsers: ({ signal, userIds, payload }) =>
       signalService.sendToUsers({ signal, userIds, payload }),
-    sendToAuthorizedUsers: ({
-      signal,
-      userIds,
-      payload,
-      pluginMetadata: meta,
-      accessRule: rule,
-    }) =>
-      signalService.sendToAuthorizedUsers({
-        signal,
-        userIds,
-        payload,
-        pluginMetadata: meta,
-        accessRule: rule,
-      }),
+    sendToAuthorizedUsers: (args) => signalService.sendToAuthorizedUsers(args),
   };
 }

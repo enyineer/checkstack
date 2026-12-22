@@ -19,7 +19,7 @@ const logAction = defineAction({
   execute: async () => ({ success: true }),
 });
 
-const degradedHook = defineHook({ id: "core.system_degraded", payload: z.custom<{ systemId: string }>() });
+const degradedHook = defineHook({ id: "core.system-degraded", payload: z.custom<{ systemId: string }>() });
 const degradedTrigger = defineTrigger({
   id: "system_degraded",
   label: "System Degraded",

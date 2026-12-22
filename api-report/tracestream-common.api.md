@@ -27,7 +27,7 @@ type CreateTraceStream = z.infer<typeof CreateTraceStreamSchema>;
 
 ### CreateTraceStreamSchema
 ```ts
-const CreateTraceStreamSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ hotRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; retainedTraceRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; summaryRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: ...[len=1280 sha1=854b88a59216]
+const CreateTraceStreamSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; completionGraceSeconds: z.ZodDefault<z.ZodNumber>; sampling: z.ZodPrefault<z.ZodType<{ keepErrorTraces: boolean; slowTraceThresholdMs: number | null; baselineSampleRate: number; maxRetainedTracesPerHour: number | null; }, unknown, z.core.$ZodTypeInternals<{ keepErrorTraces: boolean; slowTraceThresholdMs: number | null; baselineSampleRate: number; maxRetainedTracesPerHour: number | null; }, unknown>>>; serviceCap: z.ZodDefault<z.ZodNumber>; operationCapPerService: z.ZodDefault<z.ZodNumber>; maxSpansPerTrace: z.ZodDefault<z.ZodNumber>; maxSpanBytes: z.ZodDefault<z.ZodNumber>; softRateLimitPerMinute: z.ZodDefault<z.ZodNumber>; }>>; }, z.core.$strip>
 ```
 
 ### DEFAULT_TRACE_STREAM_CONFIG
@@ -582,7 +582,7 @@ type TraceStreamConfigInput = z.infer<typeof TraceStreamConfigInputSchema>;
 
 ### TraceStreamConfigInputSchema
 ```ts
-const TraceStreamConfigInputSchema: z.ZodObject<{ hotRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; retainedTraceRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; summaryRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; completionGraceSeconds: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; sampling: z.ZodOptional<z.ZodPrefault<z.ZodType<{ keepErrorTraces: boolean; slowTraceThresholdMs: number | null; baselineSampleRate: number; maxRetainedTracesPerHour: number | null; }, unknown, z.core.$ZodTypeInternals<{ keepErrorTraces: boolean; slowTraceThresholdMs: number | null; baselineSampleRate: number; maxRetainedTracesPerHour: number | null; }, unknown>>>>; serviceCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; operationCapPerService: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; maxSpansPerTrace: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; maxSpanBytes: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; softRateLimitPerMinute: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; }, z.core.$strip>
+const TraceStreamConfigInputSchema: PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; completionGraceSeconds: z.ZodDefault<z.ZodNumber>; sampling: z.ZodPrefault<z.ZodType<{ keepErrorTraces: boolean; slowTraceThresholdMs: number | null; baselineSampleRate: number; maxRetainedTracesPerHour: number | null; }, unknown, z.core.$ZodTypeInternals<{ keepErrorTraces: boolean; slowTraceThresholdMs: number | null; baselineSampleRate: number; maxRetainedTracesPerHour: number | null; }, unknown>>>; serviceCap: z.ZodDefault<z.ZodNumber>; operationCapPerService: z.ZodDefault<z.ZodNumber>; maxSpansPerTrace: z.ZodDefault<z.ZodNumber>; maxSpanBytes: z.ZodDefault<z.ZodNumber>; softRateLimitPerMinute: z.ZodDefault<z.ZodNumber>; }>
 ```
 
 ### TraceStreamConfigSchema
@@ -647,7 +647,7 @@ const TracesQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; mode
 
 ### TracestreamApi
 ```ts
-const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ hotRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; retainedTraceRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; summaryRetentionDays: ...[len=23366 sha1=4c1d4ef6ec08]
+const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNum ...[len=23016 sha1=c21634c14713]
 ```
 
 ### TracestreamSignalEventType
@@ -662,7 +662,7 @@ type UpdateTraceStream = z.infer<typeof UpdateTraceStreamSchema>;
 
 ### UpdateTraceStreamSchema
 ```ts
-const UpdateTraceStreamSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; config: z.ZodOptional<z.ZodObject<{ hotRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; retainedTraceRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; summaryRetentionDays: z.ZodOptional<z.Zo ...[len=1325 sha1=5d5566f6fc27]
+const UpdateTraceStreamSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; completionGraceSeconds: z.ZodDefault<z.ZodNumber>; sampling: z.ZodPrefault<z.ZodType<{ keepErrorTraces: boolean; slowTraceThresholdMs: number | null; baselineSampleRate: number; maxRetainedTracesPerHour: number | null; }, unknown, z.core.$ZodTypeInternals<{ keepErrorTraces: boolean; slowTraceThresholdMs: number | null; baselineSampleRate: number; maxRetainedTracesPerHour: number | null; }, unknown>>>; serviceCap: z.ZodDefault<z.ZodNumber>; operationCapPerService: z.ZodDefault<z.ZodNumber>; maxSpansPerTrace: z.ZodDefault<z.ZodNumber>; maxSpanBytes: z.ZodDefault<z.ZodNumber>; softRateLimitPerMinute: z.ZodDefault<z.ZodNumber>; }>>; }, z.core.$strip>
 ```
 
 ### averageDurationMs
@@ -822,7 +822,7 @@ const tracestreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### tracestreamContract
 ```ts
-const tracestreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ hotRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; retainedTraceRetentionDays: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; summaryRetentionDays: z.ZodOption ...[len=23353 sha1=1948f8b8d5ff]
+const tracestreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNumber>; minute ...[len=23003 sha1=7e36e6058a65]
 ```
 
 ### tracestreamProblemCollapseKey

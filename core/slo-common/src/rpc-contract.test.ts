@@ -31,7 +31,7 @@ function metaFor(procName: keyof typeof sloContract): ProcMeta {
 
 describe("getObjective instanceAccess", () => {
   test("uses idParam 'id' (matches resourceId=objective.id grant key)", () => {
-    expect(metaFor("getObjective").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("getObjective").instanceAccess).toEqual({ by: "id", idParam: "id" });
   });
 });
 
@@ -39,13 +39,13 @@ describe("getObjective instanceAccess", () => {
 
 describe("getDowntimeEvents instanceAccess", () => {
   test("uses idParam 'objectiveId' (matches resourceId=objective.id grant key)", () => {
-    expect(metaFor("getDowntimeEvents").instanceAccess).toEqual({ by: "id", param: "objectiveId" });
+    expect(metaFor("getDowntimeEvents").instanceAccess).toEqual({ by: "id", idParam: "objectiveId" });
   });
 });
 
 describe("getDailySnapshots instanceAccess", () => {
   test("uses idParam 'objectiveId' (matches resourceId=objective.id grant key)", () => {
-    expect(metaFor("getDailySnapshots").instanceAccess).toEqual({ by: "id", param: "objectiveId" });
+    expect(metaFor("getDailySnapshots").instanceAccess).toEqual({ by: "id", idParam: "objectiveId" });
   });
 });
 
@@ -79,13 +79,13 @@ describe("createObjective instanceAccess.create", () => {
 
 describe("updateObjective instanceAccess", () => {
   test("uses idParam 'id' (UpdateSloObjectiveInputSchema.id)", () => {
-    expect(metaFor("updateObjective").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("updateObjective").instanceAccess).toEqual({ by: "id", idParam: "id" });
   });
 });
 
 describe("deleteObjective instanceAccess", () => {
   test("uses idParam 'id'", () => {
-    expect(metaFor("deleteObjective").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("deleteObjective").instanceAccess).toEqual({ by: "id", idParam: "id" });
   });
 });
 

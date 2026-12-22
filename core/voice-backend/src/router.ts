@@ -389,10 +389,12 @@ export function createVoiceRouter(
         await deps.library.configureRemote({
           entryId: input.entryId,
           userId: callerId({ context }),
-          baseUrl: input.baseUrl,
-          model: input.model,
-          voice: input.voice,
-          apiKeySecretName: input.apiKeySecretId,
+          settings: {
+            baseUrl: input.baseUrl,
+            model: input.model,
+            voice: input.voice,
+            apiKeySecretName: input.apiKeySecretId,
+          },
         });
         return { success: true };
       },

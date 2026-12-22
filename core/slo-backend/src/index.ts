@@ -15,7 +15,6 @@ import { catalogSystemResource } from "@checkstack/catalog-common";
 import {
   sloResource,
   sloCapabilities,
-  sloAccess,
   pluginMetadata,
   sloContract,
   SloApi,
@@ -459,7 +458,7 @@ export default createBackendPlugin({
               subtitle: "Define a new Service Level Objective",
               iconName: "Target",
               route: resolveRoute(sloRoutes.routes.create),
-              requiredAccessRules: [sloAccess.slo.manage],
+              gate: { procedure: sloContract.createObjective },
             },
             {
               id: "manage-slos",
@@ -468,7 +467,7 @@ export default createBackendPlugin({
               iconName: "Target",
               shortcuts: ["meta+shift+l", "ctrl+shift+l"],
               route: resolveRoute(sloRoutes.routes.overview),
-              requiredAccessRules: [sloAccess.slo.read],
+              gate: { procedure: sloContract.getObjective },
             },
           ],
         });
@@ -775,7 +774,7 @@ export default createBackendPlugin({
               getUpstreamHealthStatus,
             });
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-system-down" },
+          delivery: { mode: "work-queue", workerGroup: "slo-system-down", staleAfterSeconds: "never" },
         });
 
         // =====================================================================
@@ -808,7 +807,7 @@ export default createBackendPlugin({
               emitHook,
             });
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-system-up" },
+          delivery: { mode: "work-queue", workerGroup: "slo-system-up", staleAfterSeconds: "never" },
         });
 
         // =====================================================================
@@ -829,7 +828,7 @@ export default createBackendPlugin({
               });
             }
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-upstream-down" },
+          delivery: { mode: "work-queue", workerGroup: "slo-upstream-down", staleAfterSeconds: "never" },
         });
 
         // =====================================================================
@@ -847,7 +846,7 @@ export default createBackendPlugin({
             await deleteObjectivesOfSystem({ service, emitHook, systemId });
             await service.deleteAchievementsForSystem({ systemId });
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-system-cleanup" },
+          delivery: { mode: "work-queue", workerGroup: "slo-system-cleanup", staleAfterSeconds: "never" },
         });
 
         // =====================================================================
@@ -875,6 +874,7 @@ export default createBackendPlugin({
             options: {
               mode: "work-queue",
               workerGroup: `slo-incident-downtime-${event}`,
+              staleAfterSeconds: "never",
             },
           });
         }

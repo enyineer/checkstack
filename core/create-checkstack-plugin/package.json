@@ -29,6 +29,7 @@
     "zod": "^4.2.1"
   },
   "devDependencies": {
+    "tar": "^8.0.2",
     "@checkstack/tsconfig": "workspace:*",
     "@playwright/test": "^1.60.0",
     "typescript": "^5.0.0"

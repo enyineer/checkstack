@@ -22,7 +22,7 @@ interface CacheEntrySummary { key: string; byteSize: number; expiresAt: Date | n
 
 ### CacheManager
 ```ts
-interface CacheManager { getProvider(): CacheProvider; getActivePlugin(): string; getPlugins(): CachePlugin<unknown>[]; getPlugin(id: string): CachePlugin<unknown> | undefined; getActiveConfig(): unknown; setActiveBackend(args: { pluginId: string; config: unknown; }): Promise<void>; testBackend(args: { pluginId: string; config: unknown; }): Promise<ConnectionTestResult>; getActiveState(): CacheActiveState; shutdown(): Promise<void>; }
+interface CacheManager { getProvider(): CacheProvider; getActivePlugin(): string; getPlugins(): CachePlugin<unknown>[]; getPlugin(id: string): CachePlugin<unknown> | undefined; getActiveConfig(): unknown; getConfigView(args: { pluginId: string; }): Promise<{ config: Record<string, unknown>; storedSecretFields: string[]; }>; setActiveBackend(args: { pluginId: string; config: unknown; }): Promise<void>; testBackend(args: { pluginId: string; config: unknown; }): Promise<ConnectionTestResult>; getActiveState(): CacheActiveState; shutdown(): Promise<void>; }
 ```
 
 ### CachePlugin

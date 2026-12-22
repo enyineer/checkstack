@@ -71,6 +71,7 @@ const jsonWorkerLoader: WorkerLoader = () =>
 // observe readiness without importing this Monaco-heavy module. See that file
 // for the full rationale.
 
+/** @perCopy the editor runs once, from the copy the host shares. */
 let workerFactoryRegistered = false;
 
 /**
@@ -158,6 +159,8 @@ configureTypeScriptDefaults();
  * fetched once. Runs at module load; this file is browser-only so the dynamic
  * import is safe here. Returns the in-flight promise so callers (the headless
  * validator) can await stdlib readiness before requesting diagnostics.
+ *
+ * @perCopy the editor runs once, from the copy the host shares.
  */
 let stdlibLoad: Promise<void> | undefined;
 export const ensureStandaloneStdlib = (): Promise<void> => {

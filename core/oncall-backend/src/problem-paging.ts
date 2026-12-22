@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/server";
 import type { ProblemTriggerPayload } from "@checkstack/problems-common";
 import type { PagingService, ResolvedOnCall } from "./paging-service";
 
@@ -6,6 +7,25 @@ export interface ProblemFacts {
   /** Silenced (muted or in maintenance): nobody is told, so nobody is paged. */
   muted: boolean;
   closed: boolean;
+}
+
+/**
+ * What paging needs to know about the problem now. A problem that is gone needs
+ * no page. Any OTHER failure is thrown, so the queue delivers the event again:
+ * nobody may go unpaged because one lookup failed.
+ */
+export async function loadProblemFacts({
+  getProblem,
+}: {
+  getProblem: () => Promise<{ mutedBy: unknown; closedAt: Date | null }>;
+}): Promise<ProblemFacts | null> {
+  try {
+    const problem = await getProblem();
+    return { muted: problem.mutedBy !== null, closed: problem.closedAt !== null };
+  } catch (error) {
+    if (error instanceof ORPCError && error.code === "NOT_FOUND") return null;
+    throw error;
+  }
 }
 
 /**

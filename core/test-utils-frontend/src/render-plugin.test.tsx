@@ -51,7 +51,7 @@ const widgetContract = {
     ai: { title: "Test tool", effect: "destructive", description: "Delete a widget." },
     userType: "authenticated",
     access: [widgetResource.rules.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: z.string() }))
     .output(z.object({ deleted: z.boolean() })),

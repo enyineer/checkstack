@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import type { Gate } from "./gate";
 import type { IaPlacementSpec } from "./ia";
 import {
@@ -130,9 +131,7 @@ export function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet {
   for (const sub of page.subRoutes ?? []) {
     const parent = sub.parent === undefined ? pageRoute : subByKey.get(sub.parent);
     if (parent === undefined) {
-      throw new Error(
-        `Settings page "${page.id}": sub-route "${sub.path}" names the parent "${sub.parent}", which is not a sub-route declared before it.`,
-      );
+      throw pluginError({ code: "CSP313", message: `Settings page "${page.id}": sub-route "${sub.path}" names the parent "${sub.parent}", which is not a sub-route declared before it.` });
     }
     const route = build({
       key: sub.key,

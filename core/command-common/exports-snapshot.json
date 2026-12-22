@@ -12,7 +12,6 @@
       "SearchResultSchema": "const",
       "commandContract": "const",
       "commandMessages": "const",
-      "filterByAccessRules": "function",
       "pluginMetadata": "const"
     }
   },

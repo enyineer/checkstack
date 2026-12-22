@@ -52,7 +52,7 @@ type SignalScope<T> = "plugin" | { resourceKey: (payload: T) => string | undefin
 
 ### SignalService
 ```ts
-interface SignalService { broadcast<T>(args: { signal: Signal<T>; payload: T; }): Promise<void>; sendToUser<T>(args: { signal: Signal<T>; userId: string; payload: T; }): Promise<void>; sendToUsers<T>(args: { signal: Signal<T>; userIds: string[]; payload: T; }): Promise<void>; sendToAuthorizedUsers<T>(args: { signal: Signal<T>; userIds: string[]; payload: T; pluginMetadata: PluginMetadata; accessRule: AccessRule; }): Promise<void>; }
+interface SignalService { broadcast<T>(args: { signal: Signal<T>; payload: T; }): Promise<void>; sendToUser<T>(args: { signal: Signal<T>; userId: string; payload: T; }): Promise<void>; sendToUsers<T>(args: { signal: Signal<T>; userIds: string[]; payload: T; }): Promise<void>; sendToAuthorizedUsers<T>(args: { signal: Signal<T>; userIds: string[]; payload: T; accessRule: AccessRule; resourceId?: string; }): Promise<void>; }
 ```
 
 ### createSignal

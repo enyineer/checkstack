@@ -1,3 +1,4 @@
+import { permissiveRegistries } from "./automation-writes.test-fakes";
 /**
  * Integration test (real Postgres): the automation write service records each
  * `core.resource.*` lifecycle event in the transactional outbox THROUGH the
@@ -63,7 +64,7 @@ describe.skipIf(!isIntegrationEnabled())(
       outbox = createOutboxEmitHook();
       writes = createAutomationWrites({
         automationStore: createAutomationStore(testDb.db as never),
-        actionRegistry: { getAction: () => undefined },
+        registries: permissiveRegistries(),
         authClient: {} as never,
         emitHook: outbox.emitHook,
       });
@@ -78,7 +79,7 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     it("create, update and delete each commit the row with exactly one outbox event", async () => {
-      const created = await writes.create({ input: INPUT });
+      const { automation: created } = await writes.create({ input: INPUT });
       expect(await readHookOutbox({ pool: testDb.pool })).toEqual([
         {
           hook_id: coreHooks.resourceCreated.id,
@@ -126,7 +127,7 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     it("a failing emission rolls back an update and a delete too, leaving the row untouched", async () => {
-      const created = await writes.create({ input: INPUT });
+      const { automation: created } = await writes.create({ input: INPUT });
       await testDb.pool.query(`DELETE FROM hook_outbox`);
 
       outbox.failAfterInsert({ enabled: true });

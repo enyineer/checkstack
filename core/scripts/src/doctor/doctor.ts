@@ -25,6 +25,8 @@ import {
   type SettingsPageDescriptor,
 } from "@checkstack/common";
 import { auditConfigBounds } from "@checkstack/backend-api";
+import { validatePluginContract } from "@checkstack/backend-api/host";
+import type { AnyContractRouter } from "@orpc/contract";
 import {
   auditIaPlacement,
   auditManageCapabilities,
@@ -67,6 +69,7 @@ import {
   pluginPartEntries,
   pluginTitlesInModule,
 } from "./manifest";
+import { auditMigrations } from "./migrations";
 import { auditTeamScopedDeletes, auditUpdateDefaults } from "./procedures";
 import type { DoctorFinding, DoctorPackage, DoctorReport } from "./report";
 
@@ -463,6 +466,11 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
       }
     } else if (target.type === "backend") {
       backendDirs.push(target);
+      add({
+        check: "migrations",
+        pkg: target.name,
+        messages: await auditMigrations({ dir: target.dir, sourceDir: srcRelative }),
+      });
     }
   }
 
@@ -557,6 +565,26 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
           messages: auditConfigBounds({ schema: config.schema as never }).map(
             (issue) => `${pluginId}.${id}: ${issue}`,
           ),
+        });
+      }
+      // The checks the host runs on every contract before it serves the plugin.
+      for (const { pluginId, method, arg } of captured.calls) {
+        if (method !== "registerRouter") continue;
+        const { contract } = (arg ?? {}) as { contract?: AnyContractRouter };
+        if (!contract) continue;
+        add({
+          check: "contract",
+          pkg: backendDirs[0]!.name,
+          messages: validatePluginContract({
+            pluginId,
+            contract,
+            registeredRuleIds: new Set(),
+            registeredResourceTypes: new Set(captured.resourceTypes[pluginId]),
+            auditInputBounds: false,
+          })
+            // Which rules OTHER plugins register is only known at boot.
+            .filter(({ code }) => code !== "CSP401")
+            .map(({ message, code }) => `${message} [${code}]`),
         });
       }
     } catch (error) {

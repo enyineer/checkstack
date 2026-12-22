@@ -15,7 +15,13 @@ export const metricstreamSettingsSection = defineSettingsSection({
     label: "Metric streams",
     description: "Metric streams you can change, with their ingest tokens and sources.",
     keywords: ["metrics", "ingest", "stream", "token"],
-    gate: { procedure: metricstreamContract.createStream },
+    // The section lists the streams: open to whoever may create or change one.
+    gate: {
+      any: [
+        { procedure: metricstreamContract.createStream },
+        { procedure: metricstreamContract.updateStream },
+      ],
+    },
     route: {
       key: "home",
       legacy: ["/metricstream", "/signals/metrics/streams"],

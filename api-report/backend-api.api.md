@@ -17,7 +17,7 @@ interface AdvisoryLockService { tryAcquire(key: string): Promise<AdvisoryLockHan
 
 ### AfterPluginsReadyContext
 ```ts
-type AfterPluginsReadyContext = { onHook: <T>(args: { hook: Hook<T>; listener: (payload: T, meta?: HookEventMeta) => Promise<void>; options?: HookSubscribeOptions; }) => HookUnsubscribe; emitHook: <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; }) => Promise<void>; };
+type AfterPluginsReadyContext = { onHook: <T>(args: { hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }) => HookUnsubscribe; emitHook: <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; occurredAt?: Date; }) => Promise<void>; };
 ```
 
 ### ApplicationUser
@@ -102,17 +102,12 @@ type BackendPlugin = { metadata: PluginMetadata; register: (env: BackendPluginRe
 
 ### BackendPluginRegistry
 ```ts
-type BackendPluginRegistry = { registerInit: <D extends Deps, S extends Record<string, unknown> | undefined = undefined, R = void, C extends ClientsSpec = Record<never, never>>(args: { deps: D; clients?: C; schema?: S; contributes?: ExtensionPoint<unknown>[]; init: (deps: ResolvedDeps<D> & DatabaseDeps<S> & ClientsContext<C>) => Promise<R>; afterPluginsReady?: (deps: ResolvedDeps<D> & DatabaseDeps ...[len=1922 sha1=4931c30c406f]
+type BackendPluginRegistry = { registerInit: <D extends Deps, S extends Record<string, unknown> | undefined = undefined, R = void, C extends ClientsSpec = Record<never, never>>(args: { deps: D; clients?: C; schema?: S; contributes?: ExtensionPoint<unknown>[]; init: (deps: ResolvedDeps<D> & DatabaseDeps<S> & ClientsContext<C>) => Promise<R>; afterPluginsReady?: (deps: ResolvedDeps<D> & DatabaseDeps ...[len=1788 sha1=d560248232fd]
 ```
 
 ### BroadcastSignalFn
 ```ts
 type BroadcastSignalFn = <T>(args: { signal: Signal<T>; payload: T; }) => Promise<void>;
-```
-
-### CORRELATION_ID_HEADER
-```ts
-const CORRELATION_ID_HEADER: "x-correlation-id"
 ```
 
 ### CacheBackendExtensionPoint
@@ -142,7 +137,7 @@ type CleanupHandler = { name: string; run: (context: CleanupContext) => Promise<
 
 ### CleanupReason
 ```ts
-type CleanupReason = "uninstall" | "shutdown";
+type CleanupReason = "uninstall" | "upgrade" | "shutdown";
 ```
 
 ### ClientsContext
@@ -212,7 +207,7 @@ type ContributionRules<T> = { readonly [K in keyof T]: ContributionRule; };
 
 ### CreateOwnedRegistryOptions
 ```ts
-interface CreateOwnedRegistryOptions<TDefinition> { name: string; idMode: OwnedRegistryIdMode; idOf?: (definition: TDefinition) => string; validate?: (args: { definition: TDefinition; id: string; owner: { pluginId: string; }; }) => void; onRemoved?: (entry: OwnedRegistryEntry<TDefinition>) => void; }
+type CreateOwnedRegistryOptions<TDefinition> = CommonRegistryOptions<TDefinition> & ({ idMode: "prefix" | "verify" | "legacy"; } | { idMode: "global"; notNamespaced: string; });
 ```
 
 ### DEFAULT_EGRESS_DENY_CIDRS
@@ -237,7 +232,7 @@ type DatabaseDeps<S extends Record<string, unknown> | undefined> = S extends und
 
 ### DefineHookInput
 ```ts
-interface DefineHookInput<S extends z.ZodType> { id: string; payload: S; bestEffort?: boolean; version?: number; description?: string; legacyIds?: readonly string[]; internal?: boolean; outbox?: boolean; }
+interface DefineHookInput<S extends z.ZodType> { id: string; payload: ReparsablePayload<S>; bestEffort?: boolean; version?: number; description?: string; legacyIds?: readonly string[]; internal?: boolean; outbox?: boolean; }
 ```
 
 ### Deps
@@ -247,17 +242,17 @@ type Deps = Record<string, ServiceRef<unknown>>;
 
 ### EmitHookFn
 ```ts
-type EmitHookFn = <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; }) => Promise<void>;
+type EmitHookFn = <T>(args: { hook: Hook<T>; payload: T; tx?: OutboxExecutor; occurredAt?: Date; }) => Promise<void>;
 ```
 
 ### ErasedWorker
 ```ts
-interface ErasedWorker { id: string; run: (args: { job: QueueJob<unknown>; logger: Logger; }) => Promise<void>; }
+interface ErasedWorker { id: string; run: (args: { job: QueueJob<unknown>; logger: Logger; }) => Promise<WorkOutcome>; }
 ```
 
 ### EventBus
 ```ts
-interface EventBus { subscribe<T>(args: { hook: Hook<T>; listener: HookListener<T>; options?: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; tx?: OutboxExecutor; }): Promise<void>; emitLocal<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; }): Promise<void>; }
+interface EventBus { subscribe<T>(args: { hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; occurredAt?: Date; tx?: OutboxExecutor; }): Promise<void>; emitLocal<T>(args: { hook: Hook<T>; payload: T; meta?: HookEventMeta; }): Promise<void>; }
 ```
 
 ### ExtensionPoint
@@ -312,7 +307,7 @@ const GroupModeSchema: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>
 
 ### GuardedFetchError
 ```ts
-class GuardedFetchError { cause?: unknown; constructor(message: string); message: string; name: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class GuardedFetchError { cause?: unknown; constructor(message: string); message: string; name: string; readonly [GUARDED_FETCH_ERROR_BRAND]: true; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### GuardedLookupFn
@@ -327,22 +322,22 @@ interface Hook<T = unknown> { readonly id: string; readonly payload: z.ZodType<T
 
 ### HookEventMeta
 ```ts
-interface HookEventMeta { actor: Actor; }
+interface HookEventMeta { actor: Actor; eventId?: string; occurredAt?: string; }
 ```
 
 ### HookListener
 ```ts
-type HookListener<T> = (payload: T, meta?: HookEventMeta) => Promise<void>;
+type HookListener<T> = (payload: T, meta?: HookEventMeta) => Promise<WorkOutcome>;
 ```
 
 ### HookSubscribeOptions
 ```ts
-type HookSubscribeOptions = { mode?: "broadcast"; workerGroup?: never; maxRetries?: number; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; } | { mode: "instance-local"; workerGroup?: never; maxRetries?: never; };
+type HookSubscribeOptions = { mode: "broadcast"; workerGroup?: never; maxRetries?: never; } | { mode: "work-queue"; workerGroup: string; maxRetries?: number; staleAfterSeconds: StaleAfter; } | { mode: "instance-local"; workerGroup?: never; maxRetries?: never; };
 ```
 
 ### HookUnsubscribe
 ```ts
-interface HookUnsubscribe { (): Promise<void>; }
+interface HookUnsubscribe { (args?: { deleteGroup?: boolean; }): Promise<void>; }
 ```
 
 ### InitResultContext
@@ -397,7 +392,7 @@ type JobSchedule = { cron: string; intervalSeconds?: never; } | { intervalSecond
 
 ### JobSpec
 ```ts
-type JobSpec = JobSchedule & { id: string; retries?: number; names?: JobNames; };
+type JobSpec = JobSchedule & { id: string; retries?: number; staleAfterSeconds?: StaleAfter; names?: JobNames; };
 ```
 
 ### LateBoundHook
@@ -530,6 +525,11 @@ const OPERATOR_LABELS: Record<"includes" | "endsWith" | "startsWith" | "matches"
 const OPERATOR_PHRASES: Record<"includes" | "endsWith" | "startsWith" | "matches" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
 ```
 
+### OUTWARD_STALE_AFTER_SECONDS
+```ts
+const OUTWARD_STALE_AFTER_SECONDS: number
+```
+
 ### OptionalClient
 ```ts
 interface OptionalClient<TDefinition extends ClientDefinition = ClientDefinition> { readonly optional: true; readonly definition: TDefinition; }
@@ -552,7 +552,7 @@ interface OwnedListItem<TItem> { item: TItem; ownerPluginId: string; }
 
 ### OwnedRegistry
 ```ts
-interface OwnedRegistry<TDefinition> { readonly name: string; readonly idMode: OwnedRegistryIdMode; register(args: { owner: { pluginId: string; }; definition: TDefinition; allowedNamespaces?: readonly string[]; }): OwnedRegistryEntry<TDefinition>; has(id: string): boolean; get(id: string): TDefinition | undefined; getEntry(id: string): OwnedRegistryEntry<TDefinition> | undefined; list(): TDefinition[]; entries(): OwnedRegistryEntry<TDefinition>[]; ids(): string[]; entriesOf(args: { pluginId: string; }): OwnedRegistryEntry<TDefinition>[]; unregister(args: { id: string; }): boolean; unregisterByOwner(args: { pluginId: string; }): string[]; readonly size: number; }
+interface OwnedRegistry<TDefinition> { readonly name: string; readonly idMode: OwnedRegistryIdMode; register(args: { owner: { pluginId: string; firstParty?: boolean; }; definition: TDefinition; allowedNamespaces?: readonly string[]; }): OwnedRegistryEntry<TDefinition>; has(id: string): boolean; get(id: string): TDefinition | undefined; getEntry(id: string): OwnedRegistryEntry<TDefinition> | undefined; list(): TDefinition[]; entries(): OwnedRegistryEntry<TDefinition>[]; ids(): string[]; entriesOf(args: { pluginId: string; }): OwnedRegistryEntry<TDefinition>[]; unregister(args: { id: string; entry?: OwnedRegistryEntry<TDefinition>; }): boolean; unregisterByOwner(args: { pluginId: string; }): string[]; readonly size: number; }
 ```
 
 ### OwnedRegistryEntry
@@ -562,7 +562,7 @@ interface OwnedRegistryEntry<TDefinition> { id: string; localId: string; definit
 
 ### OwnedRegistryIdMode
 ```ts
-type OwnedRegistryIdMode = "prefix" | "verify" | "global";
+type OwnedRegistryIdMode = "prefix" | "verify" | "legacy" | "global";
 ```
 
 ### ParseError
@@ -837,7 +837,7 @@ type SecretPathSegment = string | number;
 
 ### SecretReentryError
 ```ts
-class SecretReentryError { cause?: unknown; constructor(__0: { paths: SecretPathSegment[][]; }); message: string; name: string; readonly code: "BAD_REQUEST"; readonly data: { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }; readonly defined: boolean; readonly status: number; stack?: string | undefined; static __@hasInstance@34501(instance: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number; toJSON(): ORPCErrorJSON<"BAD_REQUEST", { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }> }
+class SecretReentryError { cause?: unknown; constructor(__0: { paths: SecretPathSegment[][]; }); message: string; name: string; readonly code: "BAD_REQUEST"; readonly data: { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }; readonly defined: boolean; readonly status: number; stack?: string | undefined; static [hasInstance](instance: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number; toJSON(): ORPCErrorJSON<"BAD_REQUEST", { code: "CONFIG_VALIDATION"; issues: Array<{ path: SecretPathSegment[]; message: string; }>; }> }
 ```
 
 ### SecretResolutionResult
@@ -887,7 +887,12 @@ type ShutdownHook = { name: string; run: (context: ShutdownContext) => Promise<v
 
 ### SsrfBlockedError
 ```ts
-class SsrfBlockedError { cause?: unknown; constructor(__0: { host: string; blockedIp: string; cidr: string; }); message: string; name: string; readonly blockedIp: string; readonly cidr: string; readonly host: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class SsrfBlockedError { cause?: unknown; constructor(__0: { host: string; blockedIp: string; cidr: string; }); message: string; name: string; readonly [SSRF_BLOCKED_ERROR_BRAND]: true; readonly blockedIp: string; readonly cidr: string; readonly host: string; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+```
+
+### StaleAfter
+```ts
+type StaleAfter = number | "never";
 ```
 
 ### TDigestState
@@ -917,7 +922,7 @@ interface TransportPluginRef<TClient> { readonly pluginId: string; readonly tran
 
 ### TransportStageError
 ```ts
-class TransportStageError { cause?: unknown; constructor(__0: { stage: TransportStageId; message: string; cause?: unknown; }); message: string; name: string; readonly stage: "connect" | "dns" | "tls" | "request" | "response"; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class TransportStageError { cause?: unknown; constructor(__0: { stage: TransportStageId; message: string; cause?: unknown; }); message: string; name: string; readonly [TRANSPORT_STAGE_ERROR_BRAND]: true; readonly stage: "connect" | "dns" | "tls" | "request" | "response"; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### UserDeletedContext
@@ -962,7 +967,7 @@ interface VerificationService { issue(input: VerificationIssueInput): Promise<Ve
 
 ### Versioned
 ```ts
-class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRecord<unknown>): boolean; parse(input: VersionedRecord<unknown>): Promise<T>; parseAssumingV1(rawData: unknown): Promise<T>; parseRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<T>>; parseStoredAssumingV1({ rawData, onBoundViolation, }: { rawData: unknown; onBoundViolation?: (args: { paths: string[]; }) => void; }): Promise<T>; parseStrictAssumingV1(rawData: unknown): Promise<T>; readonly schema: z.ZodType<T, unknown, z.core.$ZodTypeInternals<T, unknown>>; readonly version: number; safeParse(input: VersionedRecord<unknown>): Promise<ParseResult<T>>; safeValidate(data: unknown): ReturnType<z.ZodType<T>["safeParse"]>; validate(data: unknown): T; validateMigrationChainFromV1(): string | undefined }
+class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1201 sha1=6c50934095ee]
 ```
 
 ### VersionedOptions
@@ -980,9 +985,14 @@ interface VersionedPluginRecord<T = unknown> extends VersionedRecord<T> { plugin
 interface VersionedRecord<T = unknown> { version: number; data: T; migratedAt?: Date; originalVersion?: number; }
 ```
 
+### WorkOutcome
+```ts
+type WorkOutcome = void | "stale";
+```
+
 ### WorkerDefinition
 ```ts
-interface WorkerDefinition<T> extends WorkerSpec { payload: z.ZodType<T>; handler: (args: { data: T; job: QueueJob<T>; }) => Promise<void>; }
+interface WorkerDefinition<T> extends WorkerSpec { payload: z.ZodType<T>; handler: (args: { data: T; job: QueueJob<T>; }) => Promise<WorkOutcome>; }
 ```
 
 ### WorkerHandle
@@ -997,7 +1007,7 @@ type WorkerRegistrar = <T>(worker: WorkerDefinition<T>) => WorkerHandle<T>;
 
 ### WorkerSpec
 ```ts
-interface WorkerSpec { id: string; retries?: number; names?: Pick<JobNames, "queue" | "group">; }
+interface WorkerSpec { id: string; retries?: number; staleAfterSeconds: StaleAfter; names?: Pick<JobNames, "queue" | "group">; }
 ```
 
 ### WriteCaller
@@ -1018,11 +1028,6 @@ function assertNoSecretTemplatableConflict({ schema, schemaName, }: { schema: z.
 ### auditConfigBounds
 ```ts
 function auditConfigBounds({ schema, }: { schema: z.ZodType; }): string[]
-```
-
-### baseContractBuilder
-```ts
-const baseContractBuilder: BuilderWithMiddlewares<MergedInitialContext<RpcContext & Record<never, never>, RpcContext & Record<never, never>, RpcContext>, MergedCurrentContext<RpcContext, Record<never, never>>, Schema<unknown, unknown>, Schema<unknown, unknown>, Record<never, never>, Record<never, never>>
 ```
 
 ### cacheBackendExtensionPoint
@@ -1087,7 +1092,7 @@ function containsPattern(value: string): string
 
 ### coreHooks
 ```ts
-const coreHooks: { readonly accessRulesRegistered: Hook<{ pluginId: string; accessRules: { id: string; resource: string; resourceLabel: string; pluginId: string; qualifiedId: string; level: "read" | "operate" | "manage"; description: string; resourceLabelPlural?: string | undefined; isPublic?: boolean | undefined; teamScopable?: true | undefined; }[]; }>; readonly configUpdated: Hook<{ pluginId: s ...[len=1584 sha1=e20f47a3e841]
+const coreHooks: { readonly accessRulesRegistered: Hook<{ pluginId: string; accessRules: { id: string; resource: string; resourceLabel: string; pluginId: string; qualifiedId: string; level: "read" | "operate" | "manage"; description: string; resourceLabelPlural?: string | undefined; isPublic?: boolean | undefined; teamScopable?: true | undefined; }[]; }>; readonly configUpdated: Hook<{ pluginId: s ...[len=1596 sha1=0cf6c95365bf]
 ```
 
 ### coreServices
@@ -1127,7 +1132,7 @@ function createOwnedList<TItem>({ name, onRemoved, }: { name: string; onRemoved?
 
 ### createOwnedRegistry
 ```ts
-function createOwnedRegistry<TDefinition>({ name, idMode, idOf, validate, onRemoved, }: CreateOwnedRegistryOptions<TDefinition>): OwnedRegistry<TDefinition>
+function createOwnedRegistry<TDefinition>(options: CreateOwnedRegistryOptions<TDefinition>): OwnedRegistry<TDefinition>
 ```
 
 ### createServiceRef
@@ -1290,6 +1295,11 @@ function isSecretSchema(schema: z.ZodTypeAny): boolean
 function isServiceAllowedByScope({ pluginId, serviceScope, }: { pluginId: string; serviceScope: readonly string[] | undefined; }): boolean
 ```
 
+### isStale
+```ts
+function isStale({ since, staleAfterSeconds, now, }: { since: Date; staleAfterSeconds: StaleAfter; now?: Date; }): boolean
+```
+
 ### isTimeoutError
 ```ts
 function isTimeoutError(error: unknown): boolean
@@ -1368,11 +1378,6 @@ function optional<TDefinition extends ClientDefinition>(definition: TDefinition)
 ### orThrow
 ```ts
 function orThrow<T>({ value, what, id, message, }: { value: T | undefined | null; what: string; id?: string; message?: string; }): T
-```
-
-### os
-```ts
-const os: Builder<RpcContext & Record<never, never>, RpcContext, Schema<unknown, unknown>, Schema<unknown, unknown>, Record<never, never>, Record<never, never>>
 ```
 
 ### parseRetryAfter
@@ -1659,6 +1664,11 @@ interface AdvisoryLockPool { connect(): Promise<AdvisoryLockPoolClient>; }
 interface AdvisoryLockPoolClient { query<T>(queryText: string, values?: unknown[]): Promise<{ rows: T[]; }>; release(): void; on(event: "error", listener: (err: Error) => void): void; off(event: "error", listener: (err: Error) => void): void; }
 ```
 
+### ContractIssue
+```ts
+interface ContractIssue { code: PluginErrorCode; message: string; }
+```
+
 ### ContractRegistry
 ```ts
 interface ContractRegistry { getContracts(): ReadonlyMap<string, AnyContractRouter>; getVersion?(pluginId: string): number; getPluginTitle?(pluginId: string): string | undefined; onChange(listener: () => void): () => void; }
@@ -1686,7 +1696,7 @@ interface FetchedTarball { tarball: Uint8Array; packageJson: InstallPackageMetad
 
 ### HostEventBus
 ```ts
-interface HostEventBus { subscribe<T>(args: { pluginId: string; hook: Hook<T>; listener: HookListener<T>; options?: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit: EventBus["emit"]; emitLocal: EventBus["emitLocal"]; startOutboxRelay?(): void; shutdown(): Promise<void>; }
+interface HostEventBus { subscribe<T>(args: { pluginId: string; hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit: EventBus["emit"]; emitLocal: EventBus["emitLocal"]; startOutboxRelay?(): void; shutdown(): Promise<void>; }
 ```
 
 ### InheritanceLinksListener
@@ -1721,7 +1731,17 @@ type OutboundTrustProvider = () => Promise<readonly string[]>;
 
 ### PluginArtifactStore
 ```ts
-interface PluginArtifactStore { store(input: { pluginName: string; version: string; bundleId?: string | null; tarball: Uint8Array; }): Promise<{ artifactId: string; contentHash: string; }>; fetch(input: { pluginName: string; version: string; }): Promise<{ tarball: Uint8Array; contentHash: string; } | undefined>; fetchById(artifactId: string): Promise<{ tarball: Uint8Array; contentHash: string; pluginName: string; version: string; } | undefined>; delete(input: { pluginName: string; }): Promise<void>; deleteByBundle(input: { bundleId: string; }): Promise<void>; readonly maxArtifactSize: number; }
+interface PluginArtifactStore { store(input: { pluginName: string; version: string; bundleId?: string | null; tarball: Uint8Array; }): Promise<{ artifactId: string; contentHash: string; }>; fetch(input: { pluginName: string; version: string; }): Promise<{ tarball: Uint8Array; contentHash: string; } | undefined>; fetchById(artifactId: string): Promise<{ tarball: Uint8Array; contentHash: string; pluginName: string; version: string; } | undefined>; storeUpload(input: { version: string; tarball: Uint8Array; }): Promise<{ artifactId: string; contentHash: string; }>; delete(input: { pluginName: string; exceptVersion?: string; }): Promise<void>; readonly maxArtifactSize: number; }
+```
+
+### PluginEnv
+```ts
+interface PluginEnv { env: BackendPluginRegistry; register(plugin: Pick<BackendPlugin, "register">): Promise<void>; }
+```
+
+### PluginEnvSink
+```ts
+interface PluginEnvSink { init(args: InitArgs): void; registerJob: BackendPluginRegistry["registerJob"]; registerWorker: BackendPluginRegistry["registerWorker"]; onUserDeleted: BackendPluginRegistry["onUserDeleted"]; service(args: { ref: ServiceRef<unknown>; impl: unknown; }): void; serviceFactory: BackendPluginRegistry["registerServiceFactory"]; getService: BackendPluginRegistry["getService"]; extensionPoint(args: { ref: ExtensionPoint<unknown>; create: ExtensionPointFactory<unknown>; }): void; contributionHandle(ref: ExtensionPoint<unknown>): unknown; accessRules: BackendPluginRegistry["registerAccessRules"]; resource(args: { resource: Parameters<BackendPluginRegistry["registerResource"]>[0]["resource"]; options: RegisterResourceOptions; }): ResourceRegistration; capabilities(capabilities: readonly CapabilityDefinition[]): void; settings: BackendPluginRegistry["registerSettings"]; cleanup(cleanup: CleanupHandler): void; readinessCheck(check: PluginReadinessCheck): void; shutdownHook(hook: ShutdownHook): void; }
 ```
 
 ### PluginInstaller
@@ -1859,9 +1879,34 @@ interface WsConnection { send(data: string): void; close(code?: number, reason?:
 interface WsConnectionHandlers { onMessage: (message: string) => void | Promise<void>; onClose: () => void; }
 ```
 
+### assertCapabilitiesOwnedBy
+```ts
+function assertCapabilitiesOwnedBy({ pluginId, capabilities, }: { pluginId: string; capabilities: readonly CapabilityDefinition[]; }): void
+```
+
+### assertHookEmittable
+```ts
+function assertHookEmittable({ plugin, hookId, }: { plugin: Pick<PluginMetadata, "pluginId" | "firstParty">; hookId: string; }): void
+```
+
+### assertNoContractIssues
+```ts
+function assertNoContractIssues({ pluginId, issues, }: { pluginId: string; issues: readonly ContractIssue[]; }): void
+```
+
+### assertRouterGuarded
+```ts
+function assertRouterGuarded({ pluginId, router, }: { pluginId: string; router: unknown; }): void
+```
+
 ### buildVerificationMessage
 ```ts
 function buildVerificationMessage({ requester, action, code, ttlMs, }: { requester: { name: string; email?: string; }; action: string; code: string; ttlMs: number; }): string
+```
+
+### correlationHeaders
+```ts
+function correlationHeaders(): Record<string, string>
 ```
 
 ### createAdvisoryLockService
@@ -1887,6 +1932,11 @@ function createInstanceFetch({ baseUrl, authHeaders, send, }: { baseUrl: string;
 ### createInstanceRuntime
 ```ts
 function createInstanceRuntime({ namespace, }: { namespace: string; }): InstanceRuntime
+```
+
+### createPluginEnv
+```ts
+function createPluginEnv({ metadata, sink, }: { metadata: PluginMetadata; sink: PluginEnvSink; }): PluginEnv
 ```
 
 ### createSettingsRouter
@@ -1942,6 +1992,11 @@ const encrypt: (plaintext: string) => string
 ### encryptConfigSecrets
 ```ts
 function encryptConfigSecrets({ schema, data, }: { schema: z.ZodTypeAny; data: Record<string, unknown>; }): Record<string, unknown>
+```
+
+### findUnguardedProcedures
+```ts
+function findUnguardedProcedures({ router }: { router: unknown; }): string[]
 ```
 
 ### hasUnencryptedSecret
@@ -2027,6 +2082,11 @@ function stripPublicSchemaFromSql({ sql }: { sql: string; }): string
 ### trackedSubprocessCount
 ```ts
 function trackedSubprocessCount(): number
+```
+
+### validatePluginContract
+```ts
+function validatePluginContract({ pluginId, contract, registeredRuleIds, registeredResourceTypes, auditInputBounds, }: { pluginId: string; contract: AnyContractRouter; registeredRuleIds: ReadonlySet<string>; registeredResourceTypes: ReadonlySet<string>; auditInputBounds?: boolean; }): ContractIssue[]
 ```
 
 ## entry ./recording-proxy
@@ -2120,7 +2180,7 @@ type SandboxPolicyProvider = () => Promise<SandboxPolicy>;
 
 ### SandboxUnavailableError
 ```ts
-class SandboxUnavailableError { cause?: unknown; constructor(downgrades: SandboxDowngrade[]); message: string; name: string; readonly downgrades: SandboxDowngrade[]; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class SandboxUnavailableError { cause?: unknown; constructor(downgrades: SandboxDowngrade[]); message: string; name: string; readonly [SANDBOX_UNAVAILABLE_ERROR_BRAND]: true; readonly downgrades: SandboxDowngrade[]; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### SandboxedProcessResult

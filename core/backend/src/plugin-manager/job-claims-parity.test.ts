@@ -17,12 +17,13 @@ const job = (definition: Partial<JobDefinition> & { id: string }): JobDefinition
   ({ cron: "0 * * * *", run, ...definition }) as JobDefinition;
 const worker = (
   definition: Partial<WorkerDefinition<unknown>> & { id: string },
-): WorkerDefinition<unknown> => ({ payload: z.unknown(), handler: run, ...definition });
+): WorkerDefinition<unknown> => ({ payload: z.unknown(), handler: run, staleAfterSeconds: "never", ...definition });
 
 type Step = { job: JobDefinition } | { worker: WorkerDefinition<unknown> };
 
 const CASES: Array<{ name: string; steps: Step[]; refused: boolean }> = [
   { name: "two jobs", steps: [{ job: job({ id: "a" }) }, { job: job({ id: "b" }) }], refused: false },
+  { name: "an invalid cron pattern", steps: [{ job: job({ id: "a", cron: "not a cron" }) }], refused: true },
   { name: "an empty id", steps: [{ job: job({ id: "" }) }], refused: true },
   { name: "a repeated job id", steps: [{ job: job({ id: "a" }) }, { job: job({ id: "a" }) }], refused: true },
   {

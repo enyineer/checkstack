@@ -302,8 +302,11 @@ export interface HealthCheckStrategy<
    * @returns Updated aggregated result
    */
   mergeResult(
-    params: HealthCheckMergeResultParams<Record<string, unknown>, TResult>,
-  ): Record<string, unknown>;
+    params: HealthCheckMergeResultParams<
+      InferAggregatedResult<TAggregatedFields>,
+      TResult
+    >,
+  ): InferAggregatedResult<TAggregatedFields>;
 }
 
 /**
@@ -360,7 +363,11 @@ export interface HealthCheckTemplateExtensionPoint {
   }): { dispose(): void };
 }
 
-/** Register templates for an existing strategy (see the interface). */
+/**
+ * Add templates to a health-check strategy another plugin owns. A template is a
+ * preset: a filled-in config plus starting rules, offered when somebody creates
+ * a check ("Elasticsearch cluster health" for the HTTP strategy).
+ */
 export const healthCheckTemplateExtensionPoint =
   createExtensionPoint<HealthCheckTemplateExtensionPoint>({
     id: "healthcheck.template",
@@ -403,7 +410,14 @@ export interface HealthCheckStrategyExtensionPoint {
    * (stored checks of that kind then report a missing strategy until it is
    * registered anew).
    */
-  register<S extends HealthCheckStrategy>(strategy: S): { dispose(): void };
+  register<
+    TConfig extends BaseStrategyConfig,
+    TClient extends TransportClient<never, unknown>,
+    TResult,
+    TAggregatedFields extends AggregatedResultShape,
+  >(
+    strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>,
+  ): { dispose(): void };
 }
 
 /**

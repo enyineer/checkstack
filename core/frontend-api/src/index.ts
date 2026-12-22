@@ -15,6 +15,7 @@ export * from "./slots";
 export * from "./form-slots";
 export * from "./runtime-config";
 export * from "./bootstrap";
+export * from "./app-query-client";
 export * from "./orpc-query";
 export * from "./gated-read";
 export * from "./mentions";

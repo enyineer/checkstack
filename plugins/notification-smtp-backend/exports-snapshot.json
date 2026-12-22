@@ -11,6 +11,7 @@
       "smtpConfigSchemaV1": "const",
       "smtpConfigSchemaV2": "const",
       "smtpConfigSchemaV3": "const",
+      "smtpFailure": "function",
       "smtpLayoutConfigSchemaV1": "const",
       "smtpStrategy": "const"
     }

@@ -169,7 +169,7 @@ export const secretsContract = {
     },
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { by: "id", param: "name" },
+    instanceAccess: { by: "id", idParam: "name" },
   })
     .input(
       z.object({
@@ -206,7 +206,7 @@ export const secretsContract = {
     },
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { by: "id", param: "name" },
+    instanceAccess: { by: "id", idParam: "name" },
   })
     .route({ method: "PATCH" })
     .input(
@@ -246,7 +246,7 @@ export const secretsContract = {
     },
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { by: "id", param: "name" },
+    instanceAccess: { by: "id", idParam: "name" },
   })
     .input(z.object({ name: secretNameSchema.describe("Name of the secret.") }))
     .output(z.object({ rotatedAt: z.date() })),
@@ -278,7 +278,7 @@ export const secretsContract = {
     },
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { by: "id", param: "name" },
+    instanceAccess: { by: "id", idParam: "name" },
     deletes: { resourceType: secretsResourceTypes.secret, idParam: "name" },
   })
     .route({ method: "DELETE" })
