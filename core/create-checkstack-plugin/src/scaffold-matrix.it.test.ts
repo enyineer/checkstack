@@ -146,9 +146,10 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
 
         it("packs what runs, and no tests", () => {
           const packages = path.join(workspace(), "packages");
-          const tarballs = [
-            ...new Bun.Glob("*/{dist,.checkstack/pack}/*.tgz").scanSync({ cwd: packages, dot: true }),
-          ].filter((file) => !file.endsWith("-bundle.tgz")); // Holds the others.
+          // The bundle tarball holds the others.
+          const tarballs = ["*/dist/*.tgz", "*/.checkstack/pack/*.tgz"]
+            .flatMap((glob) => [...new Bun.Glob(glob).scanSync({ cwd: packages, dot: true })])
+            .filter((file) => !file.endsWith("-bundle.tgz"));
           expect(tarballs.length).toBeGreaterThan(0);
           for (const tarball of tarballs) {
             const files = runOrThrow({
