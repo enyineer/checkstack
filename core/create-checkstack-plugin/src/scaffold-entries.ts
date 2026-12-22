@@ -97,6 +97,19 @@ async function showsFamily({
   await page.goto(`${session.appUrl}${family.seeIt.path}`);
   await REVEAL[family.id]?.({ page });
   await expect(page.getByText(/\bAcme\b/).first()).toBeVisible({ timeout: 60_000 });
+  if (family.id === "automation-action") await showsCodeEditor({ page });
+}
+
+/**
+ * The UI kit's code editor works from an npm install: its workers are files of
+ * another package. Colored tokens (`mtk1`, `mtk5`) prove that they load.
+ */
+async function showsCodeEditor({ page }: { page: Page }): Promise<void> {
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await expect(page.locator('.monaco-editor .view-lines [class^="mtk"]').first()).toBeVisible({
+    timeout: 60_000,
+  });
 }
 
 /** The plain scaffold: open its page from the sidebar, add an item, delete it. */

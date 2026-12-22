@@ -144,6 +144,23 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
           }, 600_000);
         }
 
+        it("packs what runs, and no tests", () => {
+          const packages = path.join(workspace(), "packages");
+          const tarballs = [
+            ...new Bun.Glob("*/{dist,.checkstack/pack}/*.tgz").scanSync({ cwd: packages, dot: true }),
+          ].filter((file) => !file.endsWith("-bundle.tgz")); // Holds the others.
+          expect(tarballs.length).toBeGreaterThan(0);
+          for (const tarball of tarballs) {
+            const files = runOrThrow({
+              command: ["tar", "-tzf", path.join(packages, tarball)],
+              cwd: workspace(),
+              env,
+            }).split("\n");
+            expect(files, tarball).toContain("package/package.json");
+            expect(files.filter((file) => /\.test\.|\/node_modules\//.test(file)), tarball).toEqual([]);
+          }
+        }, 60_000);
+
         if (entry.hasTables) {
           it("generates a migration for a changed schema", () => {
             const src = path.join(packageDir(), entry.id === "single" ? "src/backend" : "src");
