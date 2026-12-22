@@ -49,17 +49,16 @@ export async function startDevSession({
   child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
   child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
   let exited = false;
-  const exit = new Promise<void>((resolve) =>
-    child.once("exit", () => {
-      exited = true;
-      resolve();
-    }),
-  );
-  const signal = (name: NodeJS.Signals) => {
+  child.once("exit", () => {
+    exited = true;
+  });
+  /** Signal the whole group; `0` only asks whether anyone is left. */
+  const signal = (name: NodeJS.Signals | 0): boolean => {
     try {
       if (child.pid !== undefined) process.kill(-child.pid, name);
+      return true;
     } catch {
-      // Already gone.
+      return false; // Already gone.
     }
   };
 
@@ -78,9 +77,13 @@ export async function startDevSession({
     },
     stop: async () => {
       signal("SIGTERM");
-      const timer = setTimeout(() => signal("SIGKILL"), 15_000);
-      await exit;
-      clearTimeout(timer);
+      // Give Postgres the time to end by itself, also when the process that
+      // started it is gone first: killed, it leaves a shared memory segment
+      // behind, and macOS has room for 32 of them.
+      const deadline = Date.now() + 30_000;
+      while (signal(0) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
       signal("SIGKILL");
     },
   };

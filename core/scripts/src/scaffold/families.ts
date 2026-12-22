@@ -364,7 +364,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     example: "A widget that greets the signed-in team with a configurable text.",
     seeIt: {
       path: "/dashboards",
-      where: "create a dashboard, then add a widget panel",
+      where: "create a dashboard, then choose Add, Widget",
     },
     dependencies: {
       common: { host: ["@checkstack/dashboards-common"] },
