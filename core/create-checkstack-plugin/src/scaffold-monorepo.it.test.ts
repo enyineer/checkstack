@@ -89,11 +89,21 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MONOREPO)(
           .readdirSync(path.join(worktree, "plugins"))
           .filter((name) => name === baseName || name.startsWith(`${baseName}-`)),
       );
+      const failures: string[] = [];
       for (const name of new Set(names)) {
         const cwd = path.join(worktree, "plugins", name);
-        run(["bunx", "eslint", ".", "--max-warnings", "0"], cwd);
-        run(["bun", "run", "test"], cwd);
+        for (const command of [
+          ["bunx", "eslint", ".", "--max-warnings", "0"],
+          ["bun", "run", "test"],
+        ] as const) {
+          try {
+            run(command, cwd);
+          } catch (error) {
+            failures.push(String(error));
+          }
+        }
       }
+      expect(failures).toEqual([]);
     }, 1_800_000);
 
     it("passes `bun run check` after `bun run generate`", () => {
