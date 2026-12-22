@@ -2,7 +2,8 @@ import { describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { literalGlob, renderLocalPlugins } from "./dev-local-plugins";
+import { HOST_FRONTENDS } from "./dev-host-frontends";
+import { literalGlob, renderLocalPlugins, sourceEntries } from "./dev-local-plugins";
 
 type Sources = Record<string, { load: () => Promise<unknown>; firstParty: boolean }>;
 
@@ -94,5 +95,16 @@ describe("literalGlob", () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("sourceEntries", () => {
+  it("names every platform frontend's own entry, which Vite does not look into by itself", () => {
+    const entries = sourceEntries({ names: Object.keys(HOST_FRONTENDS) });
+    for (const name of Object.keys(HOST_FRONTENDS)) {
+      const folder = `/${name.replace("@checkstack/", "")}/`;
+      expect(entries.some((entry) => entry.includes(folder)), name).toBe(true);
+    }
+    expect(entries.every((entry) => fs.existsSync(entry))).toBe(true);
   });
 });

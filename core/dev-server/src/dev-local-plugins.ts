@@ -8,9 +8,12 @@
  * sources so a save hot-reloads it.
  */
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { isFirstPartyPackage } from "@checkstack/common";
 import type { Plugin } from "vite";
+import { DEV_SERVER_PACKAGE_DIR } from "./dev-deps-resolver";
+import { HOST_FRONTENDS } from "./dev-host-frontends";
 
 export interface DevFrontendPlugin {
   /**
@@ -72,6 +75,66 @@ export function literalGlob({ file }: { file: string }): string {
     .replaceAll(/[()[\]{}!*?]/g, String.raw`\$&`);
 }
 
+interface SourceManifest {
+  main?: string;
+  exports?: unknown;
+  dependencies?: Record<string, string>;
+}
+
+/** Every `.tsx` file a manifest offers for import. */
+function tsxTargets({ manifest }: { manifest: SourceManifest }): string[] {
+  const targets = new Set<string>();
+  const collect = (value: unknown): void => {
+    if (typeof value === "string") {
+      if (value.endsWith(".tsx")) targets.add(value);
+    } else if (typeof value === "object" && value !== null) {
+      Object.values(value).forEach(collect);
+    }
+  };
+  collect([manifest.main, manifest.exports]);
+  return [...targets];
+}
+
+/**
+ * The entry files of the platform packages that Vite cannot pre-bundle.
+ *
+ * Installed from npm, a package is scanned as ONE dependency when its entry is
+ * a `.ts` file. A `.tsx` entry is no such thing for Vite: it serves the file as
+ * it is and never looks into it, so a CommonJS library that only one of its
+ * lazy pages uses is served as it is too, and that page fails to load. Naming
+ * these files as scan roots makes Vite follow their imports.
+ */
+export function sourceEntries({
+  names,
+  fromDir = DEV_SERVER_PACKAGE_DIR,
+}: {
+  names: readonly string[];
+  fromDir?: string;
+}): string[] {
+  const entries = new Set<string>();
+  const seen = new Set<string>();
+  const queue = names.map((name) => ({ name, fromDir }));
+  for (let next = queue.pop(); next; next = queue.pop()) {
+    let file: string;
+    try {
+      file = createRequire(path.join(next.fromDir, "package.json")).resolve(
+        `${next.name}/package.json`,
+      );
+    } catch {
+      continue;
+    }
+    const dir = path.dirname(fs.realpathSync(file));
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    const manifest = JSON.parse(fs.readFileSync(file, "utf8")) as SourceManifest;
+    for (const target of tsxTargets({ manifest })) entries.add(path.join(dir, target));
+    for (const name of Object.keys(manifest.dependencies ?? {})) {
+      if (isFirstPartyPackage({ name })) queue.push({ name, fromDir: dir });
+    }
+  }
+  return [...entries].toSorted();
+}
+
 export function createLocalPluginsPlugin({
   frontendDir,
   plugin,
@@ -100,6 +163,7 @@ export function createLocalPluginsPlugin({
     scanEntries: [
       path.join(frontendDir, "src", "main.tsx"),
       HOST_FRONTENDS_FILE,
+      ...sourceEntries({ names: Object.keys(HOST_FRONTENDS) }),
       ...dependencies.map((dependency) => dependency.entry),
       ...(plugin.entry ? [plugin.entry] : []),
     ].map((file) => literalGlob({ file })),

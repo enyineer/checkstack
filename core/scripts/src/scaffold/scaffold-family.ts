@@ -216,7 +216,9 @@ export function buildFamilyPackageJson({
         ...(own?.host ?? []),
         ...(hasCommon ? [commonSibling] : []),
       ]),
-      ...rangeMap(["react"]),
+      // What the host shares with every frontend; the UI kit and the frontend
+      // API take their copy from the plugin.
+      ...rangeMap(["react", "react-dom", "react-router", "@tanstack/react-query"]),
       ...external,
     }),
     devDependencies: sorted({

@@ -87,7 +87,7 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
               "--yes",
             ],
             cwd,
-            env,
+            env: { ...env, ...registry.cliEnv },
           });
           expect(output).toContain("Next steps");
           runOrThrow({ command: ["bun", "install"], cwd: workspace(), env });

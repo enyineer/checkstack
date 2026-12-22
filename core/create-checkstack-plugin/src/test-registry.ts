@@ -28,11 +28,15 @@ export interface TestRegistry {
   /** A temp directory of this run, removed by `stop`. */
   tmpRoot: string;
   /**
-   * The environment that points Bun and npm at the registry. The install cache
+   * The environment that takes the `@checkstack/*` packages from the registry and
+   * every other one from npm, where an author gets it too (Verdaccio answers for
+   * a thousand packages of npm many times slower). The install cache
    * is this run's own: Bun caches by name and version, so the shared one would
    * serve a tarball published by an earlier run of the same version.
    */
   env: Record<string, string>;
+  /** Added for `bunx create-checkstack-plugin`, whose name has no scope to go by. */
+  cliEnv: Record<string, string>;
   stop(): Promise<void>;
 }
 
@@ -46,22 +50,23 @@ export async function startTestRegistry({
   const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   const cacheDir = path.join(tmpRoot, "bun-cache");
   fs.mkdirSync(cacheDir);
-  const npmrcPath = path.join(tmpRoot, ".npmrc");
+  const publishNpmrc = path.join(tmpRoot, ".npmrc-publish");
+  const installNpmrc = path.join(tmpRoot, ".npmrc");
   const provided = process.env.CHECKSTACK_SCAFFOLD_REGISTRY;
   const url = provided ?? DEFAULT_REGISTRY_URL;
   let stopRegistry = async (): Promise<void> => {};
 
-  if (provided) {
-    fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl: url, token: ciRegistryToken() }));
-  } else {
+  let token = provided ? ciRegistryToken() : undefined;
+
+  if (!provided) {
     const storageDir = path.join(tmpRoot, "verdaccio-storage");
     const configPath = path.join(tmpRoot, "verdaccio.yaml");
     fs.mkdirSync(storageDir);
     fs.writeFileSync(configPath, buildVerdaccioConfig({ storageDir }));
     const registry = await startVerdaccio({ configPath, url });
     stopRegistry = registry.stop;
-    const token = await createRegistryUser({ url });
-    fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl: url, token }));
+    token = await createRegistryUser({ url });
+    fs.writeFileSync(publishNpmrc, buildNpmrc({ registryUrl: url, token }));
     const outcomes = publishWorkspacePackages({
       packages: discoverWorkspacePackages({
         monorepoRoot: findMonorepoRoot({
@@ -69,7 +74,7 @@ export async function startTestRegistry({
         }),
       }),
       registryUrl: url,
-      npmrcPath,
+      npmrcPath: publishNpmrc,
       env: { ...process.env, BUN_INSTALL_CACHE_DIR: cacheDir },
     });
     const failed = outcomes.filter((outcome) => outcome.status !== 0);
@@ -81,14 +86,22 @@ export async function startTestRegistry({
     }
   }
 
+  fs.writeFileSync(
+    installNpmrc,
+    [
+      `@checkstack:registry=${url}/`,
+      ...(token ? [`//${new URL(url).host}/:_authToken=${token}`] : []),
+      "",
+    ].join("\n"),
+  );
   return {
     url,
     tmpRoot,
     env: {
-      NPM_CONFIG_USERCONFIG: npmrcPath,
-      BUN_CONFIG_REGISTRY: url,
+      NPM_CONFIG_USERCONFIG: installNpmrc,
       BUN_INSTALL_CACHE_DIR: cacheDir,
     },
+    cliEnv: { BUN_CONFIG_REGISTRY: url },
     stop: async () => {
       await stopRegistry();
       fs.rmSync(tmpRoot, { recursive: true, force: true });

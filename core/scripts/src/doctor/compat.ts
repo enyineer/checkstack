@@ -226,6 +226,23 @@ export function auditSharedDeps({
   if (!type.success || !hasFrontendPart({ type: type.data })) return [];
 
   const findings: CompatFinding[] = [];
+  const sections = DEPENDENCY_SECTIONS.map((section) => pkg[section]).filter(isRecord);
+  const name = typeof pkg.name === "string" ? pkg.name : "";
+  const undeclared = Object.entries(shared).filter(
+    ([dependency, { requiredVersion }]) =>
+      typeof requiredVersion === "string" &&
+      !sections.some((section) => dependency in section),
+  );
+  if (undeclared.length > 0 && !isFirstPartyPackage({ name })) {
+    const names = undeclared.map(([dependency]) => dependency).join(", ");
+    const ranges = undeclared
+      .map(([dependency, { requiredVersion }]) => `"${dependency}": "${String(requiredVersion)}"`)
+      .join(", ");
+    findings.push({
+      check: "shared-deps",
+      message: `package.json does not declare ${names}. @checkstack/frontend-api and @checkstack/ui take their copy from your plugin, and the frontend build fails without it. Add to the dependencies: ${ranges}.`,
+    });
+  }
   for (const section of DEPENDENCY_SECTIONS) {
     const block = pkg[section];
     if (!isRecord(block)) continue;
