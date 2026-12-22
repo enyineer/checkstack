@@ -25,6 +25,7 @@ import {
 
 const METER_NAME = "@checkstack/platform";
 
+/** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
 let meter: Meter | undefined;
 function getMeter(): Meter {
   meter ??= metrics.getMeter(METER_NAME);
@@ -42,6 +43,7 @@ export function getPlatformMeter(): Meter {
   return getMeter();
 }
 
+/** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
 let dbTransactions: Counter | undefined;
 /**
  * Scoped-db transactions opened. The scoped-db proxy wraps every standalone
@@ -59,6 +61,7 @@ export function dbTransactionsCounter(): Counter {
   return dbTransactions;
 }
 
+/** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
 let dbQueries: Counter | undefined;
 /** Scoped-db query-builder executions. Attribute: `schema`. */
 export function dbQueriesCounter(): Counter {
@@ -69,6 +72,7 @@ export function dbQueriesCounter(): Counter {
   return dbQueries;
 }
 
+/** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
 let dbQueryDuration: Histogram | undefined;
 /**
  * Wall-clock of a STANDALONE scoped query (its own BEGIN + SET LOCAL + query +
@@ -88,6 +92,7 @@ export function dbQueryDurationHistogram(): Histogram {
   return dbQueryDuration;
 }
 
+/** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
 let dbTransactionDuration: Histogram | undefined;
 /**
  * Wall-clock a `withScopedTransaction` batch holds its connection (BEGIN → SET

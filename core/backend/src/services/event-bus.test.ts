@@ -52,6 +52,26 @@ describe("EventBus", () => {
     eventBus = new EventBus(mockQueueManager, mockLogger);
   });
 
+  it("tells the emitter about a payload no listener would accept", async () => {
+    const hook = defineHook({
+      id: "test.thing.created",
+      payload: z.object({ id: z.string().max(3), at: z.coerce.date().default(new Date(0)) }),
+    });
+    await expect(
+      eventBus.emit({ hook, payload: { id: "too long", at: new Date() } }),
+    ).rejects.toThrow(/Hook 'test\.thing\.created'.*id: .*\[CSP316\]/);
+    // A default and a coerced date are read again on delivery: that is fine.
+    await eventBus.emit({ hook, payload: { id: "ok", at: new Date() } });
+  });
+
+  it("does not compile a hook whose payload becomes another type", () => {
+    defineHook({
+      id: "test.thing.counted",
+      // @ts-expect-error -- the output (a number) is not a valid input (a string)
+      payload: z.object({ count: z.string().transform(Number) }),
+    });
+  });
+
   describe("Renamed hooks (legacyIds)", () => {
     it("keeps draining deliveries queued under a retired hook id", async () => {
       const hook = defineHook({
@@ -479,8 +499,8 @@ describe("EventBus", () => {
 
   describe("Shutdown", () => {
     it("should stop all queue channels", async () => {
-      const hook1 = defineHook({ id: "hook1", payload: z.custom<{ test: string }>() });
-      const hook2 = defineHook({ id: "hook2", payload: z.custom<{ test: string }>() });
+      const hook1 = defineHook({ id: "test.hook1", payload: z.custom<{ test: string }>() });
+      const hook2 = defineHook({ id: "test.hook2", payload: z.custom<{ test: string }>() });
 
       await eventBus.subscribe({
         pluginId: "test-plugin",

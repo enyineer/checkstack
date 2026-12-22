@@ -62,7 +62,7 @@ export interface ResultViewerSlotContext {
 
 /** Registration metadata of a {@link ResultViewerSlot} filler. */
 export interface ResultViewerSlotMetadata extends SlotOrdering {
-  /** The `ResultViewerKind` id this filler renders (e.g. "tlsCertificateChain"). */
+  /** The `ResultViewerKind` id this filler renders (e.g. "healthcheck.tlsCertificateChain"). */
   viewerKind: string;
   /**
    * OVERRIDE strength: the HIGHER `precedence` wins when several fillers render

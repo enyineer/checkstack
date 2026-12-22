@@ -1,3 +1,4 @@
+import { assertHookEmittable } from "./hook-ownership";
 import {
   hostServices,
   notifyUnhandledError,
@@ -158,6 +159,9 @@ async function resolveRequestContext({
 
   const user = await (auth as AuthService).authenticate(c.req.raw);
 
+  const pluginMetadata: PluginMetadata | undefined =
+    deps.pluginMetadataRegistry.get(pluginId);
+
   const emitHook: EmitHookFn = async <T>({
     hook,
     payload,
@@ -167,6 +171,9 @@ async function resolveRequestContext({
     payload: T;
     tx?: OutboxExecutor;
   }) => {
+    if (pluginMetadata) {
+      assertHookEmittable({ plugin: pluginMetadata, hookId: hook.id });
+    }
     // Capture the authenticated caller as the event actor so automations can
     // filter on who/what caused the event (falls back to the system actor for
     // unauthenticated callers).
@@ -179,9 +186,6 @@ async function resolveRequestContext({
       },
     });
   };
-
-  const pluginMetadata: PluginMetadata | undefined =
-    deps.pluginMetadataRegistry.get(pluginId);
 
   if (!pluginMetadata) {
     // No metadata for this pluginId. The common cause is a client requesting an

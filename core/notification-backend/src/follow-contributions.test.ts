@@ -45,6 +45,34 @@ const logger = {
 } as unknown as Logger;
 
 describe("createFollowContributions", () => {
+  it("writes a target before its alert type for a plugin installed later", async () => {
+    const follows = createFollowContributions();
+    const written: string[] = [];
+    const targets = new Set<string>();
+    await follows.flush({
+      logger,
+      persist: {
+        target: async ({ targetTypeId }) => {
+          await Bun.sleep(5);
+          targets.add(targetTypeId);
+          written.push(targetTypeId);
+        },
+        alertType: async ({ alertTypeId }) => {
+          // The database refuses an alert type whose target has no row yet.
+          if (!targets.has("late.thing")) throw new Error("not registered");
+          written.push(alertTypeId);
+        },
+      },
+    });
+
+    const handle = follows.extensionPoint({ plugin: meta("late") });
+    const target = makeTarget("late");
+    handle.registerTarget(target);
+    handle.registerAlertType(makeAlertType({ pluginId: "late", target }));
+    await Bun.sleep(30);
+    expect(written).toEqual(["late.thing", "late.changed"]);
+  });
+
   it("throws on a duplicate target and alert type, naming the id", () => {
     const follows = createFollowContributions();
     const handle = follows.extensionPoint({ plugin: meta("dupe-owner") });

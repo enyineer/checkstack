@@ -508,6 +508,8 @@ final check.
 
 ## Troubleshooting
 
+An error with a code such as `[CSP202]` is explained on [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/). The dev server applies the same rules as an instance that installs your plugin.
+
 **`Could not locate @checkstack/backend`**
 
 Make sure `@checkstack/dev-server` is in your devDependencies, and that

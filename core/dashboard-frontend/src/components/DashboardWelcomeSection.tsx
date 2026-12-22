@@ -6,7 +6,7 @@ import { Button, EmptyState } from "@checkstack/ui";
 import { catalogConfigureHref, catalogContract } from "@checkstack/catalog-common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import { useAccessRules } from "@checkstack/auth-frontend";
-import { pluginMetadata as dashboardTipMetadata } from "../pluginMetadata";
+import { pluginMetadata as dashboardTipMetadata } from "../plugin-metadata";
 import { showGuestSignInCard } from "./guest-home.logic";
 import { Lightbulb, LogIn } from "lucide-react";
 

@@ -103,9 +103,9 @@ At boot the host does this, in order:
 | `onUserDeleted({ handler, workerGroup? })` | `register`, `init` or `afterPluginsReady` | Clean up your data when a user is deleted. |
 | `registerService({ ref, impl })` | `register` | Offer a service to other plugins. |
 | `getService(ref)` | `init` and later | Resolve a service by ref at runtime. |
-| `registerExtensionPoint({ ref, create })` | `register` or `init` | Offer an extension point other plugins contribute to. |
+| `registerExtensionPoint({ ref, create })` | `register` | Offer an extension point other plugins contribute to. |
 | `getExtensionPoint(ref)` | `init` and later | The handle for contributing to an extension point, bound to your plugin. |
-| `registerCleanup({ name, run })` | `register` | Run on plugin deregistration (`reason: "uninstall"`) and at shutdown (`reason: "shutdown"`). `run` receives `{ reason }`; a failure is logged under `name`. |
+| `registerCleanup({ name, run })` | `register` | Run when the plugin is removed (`reason: "uninstall"`), before another version replaces it (`reason: "upgrade"`) and at shutdown (`reason: "shutdown"`). `run` receives `{ reason }`; a failure is logged under `name`. |
 | `registerReadinessCheck({ name, label?, critical?, check })` | `register` | A probe on the instance's `/ready` endpoint, named `<pluginId>.<name>`. `name` is the stable id; `label` (a `Text`) says in words what the probe checks. `check` receives an abort `signal` and returns `{ ok, message? }`; the probe leaves with the plugin. |
 | `registerShutdownHook(hook)` | `register` | Flush state when the process shuts down. |
 
@@ -638,7 +638,7 @@ register(env) {
   // Runs LIFO when the plugin is deregistered (and at shutdown, after its shutdown hooks).
   env.registerCleanup({
     name: "cancel-recurring-job",
-    // `reason` is "uninstall" or "shutdown".
+    // `reason` is "uninstall", "upgrade" (another version takes over) or "shutdown".
     run: async ({ reason }) => {
       await myQueue.cancelRecurring({ jobId: "my-job" });
     },
@@ -646,7 +646,7 @@ register(env) {
 }
 ```
 
-When a plugin is installed or deregistered at runtime in a multi-instance setup, the request is broadcast and every instance loads or unloads it locally (`pluginInstalling` and `pluginDeregistering` fire locally); one instance then does the database sync through a work-queue hook.
+When a plugin is installed, upgraded or removed at runtime, every instance loads, replaces or unloads it locally (`pluginInstalling` and `pluginDeregistering` fire locally); see [Upgrading and downgrading](/checkstack/developer-guide/architecture/plugin-distribution/#upgrading-and-downgrading).
 
 ### Package name versus plugin id
 
@@ -667,7 +667,7 @@ onHook({
 
 ### Shutdown hooks
 
-`registerCleanup` only runs on deregistration. To flush buffered state or stop timers when the process itself shuts down (SIGTERM or SIGINT, for example during a rolling deploy), register a shutdown hook from `register`, so it can close over state `init` creates and still run when `init` never completed:
+Use `registerCleanup` for what must go when the plugin leaves a running process. To flush buffered state or stop timers when the process itself shuts down (SIGTERM or SIGINT, for example during a rolling deploy), register a shutdown hook from `register`, so it can close over state `init` creates and still run when `init` never completed:
 
 ```ts
 import { runOnce } from "@checkstack/backend-api";
@@ -796,6 +796,8 @@ describe("myfeature backend", () => {
 - Use the plugin-scoped `logger` (it already carries the plugin id) and structured fields, not string prefixes.
 
 ## Troubleshooting
+
+An error with a code such as `[CSP410]` is explained on [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/). For everything else:
 
 | Symptom | Check |
 |---------|-------|

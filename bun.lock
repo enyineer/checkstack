@@ -957,6 +957,7 @@
       "devDependencies": {
         "@checkstack/tsconfig": "workspace:*",
         "@playwright/test": "^1.60.0",
+        "tar": "^8.0.2",
         "typescript": "^5.0.0",
       },
     },
@@ -1769,6 +1770,7 @@
       "dependencies": {
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
+        "@checkstack/common": "workspace:*",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2927,6 +2929,7 @@
         "@checkstack/frontend-api": "workspace:*",
         "@opentui/core": "0.4.2",
         "@opentui/react": "0.4.2",
+        "@orpc/contract": "^1.15.7",
         "@types/handlebars": "^4.1.0",
         "@types/inquirer": "^8.2.10",
         "@types/semver": "^7.5.0",
@@ -2942,6 +2945,8 @@
       "devDependencies": {
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
+        "drizzle-kit": "^0.31.10",
+        "drizzle-orm": "^0.45.0",
       },
     },
     "core/sdk": {
@@ -3133,6 +3138,7 @@
       "name": "@checkstack/signal-frontend",
       "version": "0.3.10",
       "dependencies": {
+        "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
       },
       "devDependencies": {
@@ -3520,6 +3526,7 @@
       "name": "@checkstack/template-engine",
       "version": "0.5.1",
       "dependencies": {
+        "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
       },
       "devDependencies": {

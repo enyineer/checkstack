@@ -31,6 +31,9 @@ Renaming a hook keeps its old id in `legacyIds`; the event bus keeps draining th
 
 `scripts/hook-contract.test.ts` enforces the pattern, the version and description, the home package and uniqueness.
 
+
+A plugin emits only hooks whose id starts with its own plugin id. To announce that one of your objects was created, changed or deleted, use `emitResourceLifecycle`. The payload is checked when you emit it and parsed again on delivery, so the schema's output must also be a valid input: defaults and `z.coerce.date()` are fine, a `.transform()` to another type is not and does not compile.
+
 ## Transactional outbox
 
 A hook declared with `outbox: true` is emitted atomically with the write that causes it. `EventBus.emit` inserts a row into `hook_outbox` (one table in the `public` schema, usable from any plugin's transaction) instead of enqueueing; pass `tx` to write it inside your own transaction:

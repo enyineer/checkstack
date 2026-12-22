@@ -1,3 +1,5 @@
+import { pluginError } from "@checkstack/common";
+import { whenDeliverable } from "./delivery-hold";
 import type {
   ErasedWorker,
   JobDefinition,
@@ -40,12 +42,17 @@ export interface PluginJobs {
   /** The persisted strings of every registration, for diagnostics and tests. */
   describe: () => RegisteredQueue[];
   /**
-   * Stop this plugin's jobs and workers (the plugin is being uninstalled):
-   * cancel the recurring schedules of its jobs (cluster-wide, idempotent) and
-   * make its consumers drop whatever they are still handed. A later
-   * `createPluginJobs` for the same plugin (a reinstall) takes the queues over.
+   * Stop this plugin's jobs and workers in this process: its consumers drop
+   * whatever they are still handed, and a later `createPluginJobs` for the same
+   * plugin (a reinstall, the next version) takes the queues over.
+   *
+   * An uninstall also cancels the recurring schedules of its jobs
+   * (cluster-wide, idempotent). An upgrade keeps them: other instances still
+   * run the old version on them, and the next version claims its own. {@link cancelSchedules} removes the ones it dropped.
    */
-  deactivate: () => Promise<void>;
+  deactivate: (args?: { reason?: "uninstall" | "upgrade" }) => Promise<void>;
+  /** Cancel the given schedules (what {@link describe} lists). */
+  cancelSchedules: (args: { queues: readonly RegisteredQueue[] }) => Promise<void>;
 }
 
 /** One consumer binding: a queue + consumer group and what runs on it. */
@@ -128,21 +135,17 @@ export function createPluginJobs({
 
   const requireQueueManager = (): QueueManager => {
     if (!queueManager) {
-      throw new Error(
-        `Plugin '${pluginId}' used a job or worker but the queue manager is not available.`,
-      );
+      throw pluginError({ code: "CSP505", message: `Plugin '${pluginId}' used a job or worker but the queue manager is not available.` });
     }
     return queueManager;
   };
 
   const claimId = ({ kind, id }: { kind: string; id: string }) => {
     if (id.length === 0) {
-      throw new Error(`Plugin '${pluginId}': a ${kind} needs a non-empty id.`);
+      throw pluginError({ code: "CSP503", message: `Plugin '${pluginId}': a ${kind} needs a non-empty id.` });
     }
     if (claimedIds.has(id)) {
-      throw new Error(
-        `Plugin '${pluginId}' registered the job or worker id '${id}' twice.`,
-      );
+      throw pluginError({ code: "CSP503", message: `Plugin '${pluginId}' registered the job or worker id '${id}' twice.` });
     }
     claimedIds.add(id);
   };
@@ -161,9 +164,7 @@ export function createPluginJobs({
     if (existing) {
       // A worker owns this queue: the caller reports that clearer conflict.
       if (existing.retries !== retries && !existing.worker) {
-        throw new Error(
-          `Plugin '${pluginId}': jobs sharing queue '${queue}' and group '${group}' must declare the same retries (found ${existing.retries ?? "default"} and ${retries ?? "default"}).`,
-        );
+        throw pluginError({ code: "CSP504", message: `Plugin '${pluginId}': jobs sharing queue '${queue}' and group '${group}' must declare the same retries (found ${existing.retries ?? "default"} and ${retries ?? "default"}).` });
       }
       return existing;
     }
@@ -193,15 +194,11 @@ export function createPluginJobs({
       retries: definition.retries ?? 0,
     });
     if (binding.worker) {
-      throw new Error(
-        `Plugin '${pluginId}': queue '${names.queue}' already belongs to worker '${binding.worker.id}'; a job cannot share it.`,
-      );
+      throw pluginError({ code: "CSP504", message: `Plugin '${pluginId}': queue '${names.queue}' already belongs to worker '${binding.worker.id}'; a job cannot share it.` });
     }
     for (const entry of binding.jobs.values()) {
       if (entry.jobId === names.jobId) {
-        throw new Error(
-          `Plugin '${pluginId}': jobs '${entry.definition.id}' and '${definition.id}' resolve to the same recurring-job key '${names.jobId}'.`,
-        );
+        throw pluginError({ code: "CSP504", message: `Plugin '${pluginId}': jobs '${entry.definition.id}' and '${definition.id}' resolve to the same recurring-job key '${names.jobId}'.` });
       }
     }
     binding.jobs.set(definition.id, {
@@ -223,9 +220,7 @@ export function createPluginJobs({
     });
     const binding = bindingFor({ queue, group, retries: definition.retries });
     if (binding.worker || binding.jobs.size > 0) {
-      throw new Error(
-        `Plugin '${pluginId}': queue '${queue}' (group '${group}') is already in use; a worker needs its own queue.`,
-      );
+      throw pluginError({ code: "CSP504", message: `Plugin '${pluginId}': queue '${queue}' (group '${group}') is already in use; a worker needs its own queue.` });
     }
     binding.worker = eraseWorker({ definition, queue });
     if (activated) void activate();
@@ -248,6 +243,8 @@ export function createPluginJobs({
     const key = liveKey({ pluginId, binding });
     const dispatch = dispatchFor({ binding, logger });
     return async (job) => {
+      // While the plugin is being upgraded, the job waits for the new version.
+      await whenDeliverable({ pluginId });
       const live = liveBindings.get(key);
       if (!live || live.stopped) return;
       if (live !== binding) {
@@ -378,13 +375,15 @@ export function createPluginJobs({
     return activating;
   };
 
-  const deactivate = async (): Promise<void> => {
+  const deactivate = async ({
+    reason = "uninstall",
+  }: { reason?: "uninstall" | "upgrade" } = {}): Promise<void> => {
     await activating.catch(() => {});
     for (const binding of bindings.values()) {
       binding.stopped = true;
       const key = liveKey({ pluginId, binding });
       if (liveBindings.get(key) === binding) liveBindings.delete(key);
-      if (!queueManager) continue;
+      if (!queueManager || reason === "upgrade") continue;
       const queue = queueManager.getQueue<unknown>(binding.queue);
       for (const entry of binding.jobs.values()) {
         if (!entry.scheduled) continue;
@@ -399,6 +398,15 @@ export function createPluginJobs({
     registerWorker,
     activate,
     deactivate,
+    cancelSchedules: async ({ queues }) => {
+      for (const { queue, jobs } of queues) {
+        for (const { jobId } of jobs) {
+          await requireQueueManager()
+            .getQueue<unknown>(queue)
+            .cancelRecurring({ jobId });
+        }
+      }
+    },
     describe: () =>
       [...bindings.values()].map((binding) => ({
         queue: binding.queue,

@@ -14,6 +14,8 @@ export type DoctorCheck =
   | "settings"
   | "capabilities"
   | "config-bounds"
+  | "contract"
+  | "migrations"
   | "dependency-direction";
 
 export interface DoctorFinding {
@@ -61,6 +63,9 @@ export const DOCTOR_CHECK_DESCRIPTIONS: Record<DoctorCheck, string> = {
   settings: "settings sections are gated on a change-level rule",
   capabilities: "the capability registry is consistent",
   "config-bounds": "strategy, collector and action configs are described and bounded",
+  contract:
+    "the plugin's contract meets the host's rules, and every team-scoped resource is registered",
+  migrations: "the migrations in drizzle/ produce the tables schema.ts declares",
   "dependency-direction":
     "a *-backend-api contract package depends on no *-backend, and a backend or frontend depends on no other plugin's backend or frontend",
 };

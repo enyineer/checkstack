@@ -3,8 +3,11 @@ import {
   os as baseOs,
   ORPCError,
   Router,
+  isLazy,
+  isProcedure,
   type ImplementerInternal,
 } from "@orpc/server";
+import { pluginError } from "@checkstack/common";
 import type { AnyContractProcedure, AnyContractRouter } from "@orpc/contract";
 import { QueueManager } from "@checkstack/queue-api";
 import { CacheManager } from "@checkstack/cache-api";
@@ -1688,40 +1691,8 @@ function resourceScopeDenied(rule: {
 }
 
 // =============================================================================
-// CONTRACT BUILDER
+// CONTRACT IMPLEMENTATION
 // =============================================================================
-
-/**
- * Base contract builder with automatic authentication and authorization.
- *
- * All plugin contracts should use this builder. It ensures that:
- * 1. All procedures are authenticated by default
- * 2. User type is enforced based on meta.userType
- * 3. Access rules are enforced based on meta.access
- *
- * @example
- * import { baseContractBuilder } from "@checkstack/backend-api";
- * import { access } from "./access";
- *
- * const myContract = {
- *   // User-only endpoint with specific access rule
- *   getItems: baseContractBuilder
- *     .meta({ userType: "user", accessRules: [access.myPluginRead.id] })
- *     .output(z.array(ItemSchema)),
- *
- *   // Service-only endpoint (backend-to-backend)
- *   internalSync: baseContractBuilder
- *     .meta({ userType: "service" })
- *     .input(z.object({ data: z.string() }))
- *     .output(z.object({ success: z.boolean() })),
- *
- *   // Public authenticated endpoint (both users and services)
- *   getPublicInfo: baseContractBuilder
- *     .meta({ userType: "authenticated" })
- *     .output(z.object({ info: z.string() })),
- * };
- */
-export const baseContractBuilder = os.use(autoAuthMiddleware).meta({});
 
 /** True for a get / update procedure that `defineSettings` emitted. */
 export function isSettingsProcedure(procedure: unknown): boolean {
@@ -1754,6 +1725,7 @@ export type WithoutSettings<C extends AnyContractRouter> = {
  *
  * @example
  * export function createWidgetRouter(): ContractRouter<typeof widgetContract> {
+ *   const os = implementContract(widgetContract);
  *   return os.router({ ... });
  * }
  */
@@ -1802,6 +1774,53 @@ export function implementContract<C extends AnyContractRouter>(
     RpcContext,
     RpcContext
   >;
+}
+
+/**
+ * The procedures of a router that would run without the authorization
+ * middleware, by path. A router built with {@link implementContract} has none;
+ * one built from oRPC's own `os` or `implement` answers everybody. Host-only.
+ */
+export function findUnguardedProcedures({ router }: { router: unknown }): string[] {
+  const unguarded: string[] = [];
+  const visit = ({ node, path }: { node: unknown; path: string[] }): void => {
+    if (typeof node !== "object" || node === null) return;
+    if (isLazy(node)) {
+      // Its procedures cannot be inspected before a request loads them.
+      unguarded.push(path.join("."));
+      return;
+    }
+    if (isProcedure(node)) {
+      const { middlewares } = node["~orpc"];
+      if (!middlewares.some((entry) => (entry as unknown) === autoAuthMiddleware)) {
+        unguarded.push(path.join("."));
+      }
+      return;
+    }
+    for (const [key, child] of Object.entries(node)) {
+      visit({ node: child, path: [...path, key] });
+    }
+  };
+  visit({ node: router, path: [] });
+  return unguarded;
+}
+
+/** Refuse a router whose procedures would skip authorization. Host-only. */
+export function assertRouterGuarded({
+  pluginId,
+  router,
+}: {
+  pluginId: string;
+  router: unknown;
+}): void {
+  const unguarded = findUnguardedProcedures({ router });
+  if (unguarded.length === 0) return;
+  throw pluginError({
+    code: "CSP411",
+    message:
+      `Plugin '${pluginId}' registered a router whose procedures would run without authorization: ${unguarded.join(", ")}. ` +
+      `Build it with implementContract(contract) from @checkstack/backend-api (or rpc.implement).`,
+  });
 }
 
 // =============================================================================
@@ -1870,7 +1889,9 @@ export interface RpcService {
    *   `/api/{segment}/...`) BEFORE platform authentication: it owns
    *   authenticating its callers. A segment can never shadow a real plugin
    *   (the plugin's own routes win) and a mount is never served on custom
-   *   public-domain hosts. `secretPathSegments` says how many path segments
+   *   public-domain hosts. The segment of a plugin
+   *   that does not ship with the platform starts with `<pluginId>-`.
+   *   `secretPathSegments` says how many path segments
    *   directly after the mount are secrets (a token); the platform replaces
    *   them with `[redacted]` in its request logs. For a mount `maxBodyBytes`
    *   may be LOWER than the platform default (a token endpoint accepts a few

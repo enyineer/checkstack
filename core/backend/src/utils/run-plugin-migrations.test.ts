@@ -34,6 +34,10 @@ const noopRelocate = async () => {};
 /** No online index builds / no advisory lock: keeps these tests on the SQL they pin. */
 const noOnline = {
   buildIndexesOnline: async () => [],
+  inspect: async () => ({
+    drift: { edited: [], skipped: [] },
+    record: async () => {},
+  }),
   migrationLock: { acquire: async () => {}, release: async () => {} },
 };
 
@@ -266,6 +270,10 @@ describe("runPluginMigrations: lock and online index builds", () => {
         },
         relocateLegacyObjects: noopRelocate,
         buildIndexesOnline: async () => [],
+  inspect: async () => ({
+    drift: { edited: [], skipped: [] },
+    record: async () => {},
+  }),
         createMigrationDb: () => ({}) as unknown as MigrationDb,
         migrate: async () => {
           throw new Error("boom");
@@ -297,6 +305,10 @@ describe("runPluginMigrations: lock and online index builds", () => {
       },
       relocateLegacyObjects: noopRelocate,
       buildIndexesOnline: async () => [],
+  inspect: async () => ({
+    drift: { edited: [], skipped: [] },
+    record: async () => {},
+  }),
       createMigrationDb: () => ({}) as unknown as MigrationDb,
       migrate: async () => {},
     });

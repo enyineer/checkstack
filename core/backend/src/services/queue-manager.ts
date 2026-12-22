@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { createSettingsService } from "@checkstack/backend-api/host";
 import type {
   Queue,
@@ -285,7 +286,10 @@ export class QueueManagerImpl implements QueueManager {
   }): Promise<ConnectionTestResult> {
     const plugin = this.registry.getPlugin(pluginId);
     if (!plugin) {
-      throw new Error(`Plugin '${pluginId}' not found`);
+      throw pluginError({
+        code: "CSP716",
+        message: `Queue backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
+      });
     }
     const validated = plugin.config.validate(config);
 
@@ -322,7 +326,10 @@ export class QueueManagerImpl implements QueueManager {
     // 1. Validate plugin exists
     const newPlugin = this.registry.getPlugin(pluginId);
     if (!newPlugin) {
-      throw new Error(`Plugin '${pluginId}' not found`);
+      throw pluginError({
+        code: "CSP716",
+        message: `Queue backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
+      });
     }
 
     // 2. Validate config against schema

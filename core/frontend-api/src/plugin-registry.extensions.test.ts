@@ -222,7 +222,7 @@ describe("plugin apis", () => {
           pluginId: "acme",
           ids: [],
           firstParty: false,
-          apis: [api(createApiRef("widget"))],
+          apis: [api(createApiRef("other.widget"))],
         }),
       ),
     ).toThrow(/must start with "acme\."/);

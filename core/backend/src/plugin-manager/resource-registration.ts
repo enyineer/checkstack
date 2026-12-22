@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { type ResourceResolverRegistry } from "@checkstack/backend-api/host";
 import {
   deriveResourceCapabilities,
@@ -81,9 +82,7 @@ export function createResourceRegistrar({
 
   const registry = (): ResourceResolverRegistry => {
     if (!resolverRegistry) {
-      throw new Error(
-        `Plugin "${pluginId}" used a resource registration before its init started; call provide() / linksChanged() from init().`,
-      );
+      throw pluginError({ code: "CSP407", message: `Plugin "${pluginId}" used a resource registration before its init started; call provide() / linksChanged() from init().` });
     }
     return resolverRegistry;
   };
@@ -101,14 +100,10 @@ export function createResourceRegistrar({
       options: RegisterResourceOptions = {},
     ): ResourceRegistration {
       if (resource.pluginId !== pluginId) {
-        throw new Error(
-          `Plugin "${pluginId}" tried to register resource "${resource.type}" owned by "${resource.pluginId}".`,
-        );
+        throw pluginError({ code: "CSP406", message: `Plugin "${pluginId}" tried to register resource "${resource.type}" owned by "${resource.pluginId}".` });
       }
       if (resources.has(resource.type)) {
-        throw new Error(
-          `Plugin "${pluginId}" registered resource "${resource.type}" twice.`,
-        );
+        throw pluginError({ code: "CSP405", message: `Plugin "${pluginId}" registered resource "${resource.type}" twice.` });
       }
       const entry: RegisteredResource = {
         resource: resourceView(resource),
@@ -120,9 +115,7 @@ export function createResourceRegistrar({
       return {
         provide: (runtime) => {
           if (!resolverRegistry) {
-            throw new Error(
-              `Plugin "${pluginId}": provide() for resource "${resource.type}" must be called from init().`,
-            );
+            throw pluginError({ code: "CSP407", message: `Plugin "${pluginId}": provide() for resource "${resource.type}" must be called from init().` });
           }
           // Merge so `resolver` and `links` may be provided separately.
           entry.runtime = { ...entry.runtime, ...runtime };
@@ -152,9 +145,7 @@ export function createResourceRegistrar({
         const result = await init(...args);
         for (const entry of resources.values()) {
           if (entry.options.inherits && !entry.runtime?.links) {
-            throw new Error(
-              `Plugin "${pluginId}" registered resource "${entry.resource.type}" with inherits but never supplied links via provide({ links }).`,
-            );
+            throw pluginError({ code: "CSP408", message: `Plugin "${pluginId}" registered resource "${entry.resource.type}" with inherits but never supplied links via provide({ links }).` });
           }
         }
         return result;
@@ -170,9 +161,7 @@ export function createResourceRegistrar({
         const claimed = rules.filter((id) => declaredRuleIds.has(id));
         if (claimed.length === rules.length) continue;
         if (claimed.length > 0) {
-          throw new Error(
-            `Plugin "${pluginId}" declares capabilities for only some rules of resource "${resource.type}" (claimed: ${claimed.join(", ")}). Claim every level in a declared capability, or none to get the derived defaults.`,
-          );
+          throw pluginError({ code: "CSP409", message: `Plugin "${pluginId}" declares capabilities for only some rules of resource "${resource.type}" (claimed: ${claimed.join(", ")}). Claim every level in a declared capability, or none to get the derived defaults.` });
         }
         registerCapabilities(
           deriveResourceCapabilities({

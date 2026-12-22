@@ -6,6 +6,8 @@ import type {
   HookUnsubscribe,
 } from "@checkstack/backend-api";
 import type { HostEventBus } from "@checkstack/backend-api/host";
+import type { PluginMetadata } from "@checkstack/common";
+import { assertHookEmittable } from "./hook-ownership";
 
 /**
  * Builds the `onHook` a plugin receives in `afterPluginsReady`.
@@ -69,21 +71,26 @@ export function buildAfterPluginsReadyContext({
   resolvedDeps,
   initResult,
   eventBus,
-  pluginId,
+  plugin,
   track,
   onSubscribeError,
 }: {
   resolvedDeps: Record<string, unknown>;
   initResult: unknown;
   eventBus: Pick<HostEventBus, "subscribe" | "emit">;
-  pluginId: string;
+  plugin: Pick<PluginMetadata, "pluginId" | "firstParty">;
   track?: (unsubscribe: HookUnsubscribe) => void;
   onSubscribeError: (error: unknown) => void;
 }): Record<string, unknown> {
   return {
     ...resolvedDeps,
     initResult,
-    onHook: createPluginOnHook({ eventBus, pluginId, track, onSubscribeError }),
+    onHook: createPluginOnHook({
+      eventBus,
+      pluginId: plugin.pluginId,
+      track,
+      onSubscribeError,
+    }),
     emitHook: async <T>({
       hook,
       payload,
@@ -93,6 +100,7 @@ export function buildAfterPluginsReadyContext({
       payload: T;
       tx?: OutboxExecutor;
     }) => {
+      assertHookEmittable({ plugin, hookId: hook.id });
       await eventBus.emit({ hook, payload, ...(tx ? { tx } : {}) });
     },
   };

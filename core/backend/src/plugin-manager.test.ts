@@ -122,8 +122,8 @@ describe("PluginManager", () => {
 
   describe("sortPlugins (Topological Sort)", () => {
     it("should sort plugins based on their dependencies", () => {
-      const s1 = createServiceRef<unknown>("service-1");
-      const s2 = createServiceRef<unknown>("service-2");
+      const s1 = createServiceRef<unknown>("test.service-1");
+      const s2 = createServiceRef<unknown>("test.service-2");
 
       const pendingInits = [
         {
@@ -165,8 +165,8 @@ describe("PluginManager", () => {
     });
 
     it("should throw error on circular dependency", () => {
-      const s1 = createServiceRef<unknown>("service-1");
-      const s2 = createServiceRef<unknown>("service-2");
+      const s1 = createServiceRef<unknown>("test.service-1");
+      const s2 = createServiceRef<unknown>("test.service-2");
 
       const pendingInits = [
         { metadata: testPluginMetadata({ pluginId: "p1" }), deps: { d: s2 } },
@@ -180,7 +180,9 @@ describe("PluginManager", () => {
 
       expect(() =>
         sortPlugins({ pendingInits, providedBy, logger: createMockLogger() }),
-      ).toThrow("Circular dependency detected");
+      ).toThrow(
+        "Plugins depend on each other: p1 (needs service 'test.service-2') -> p2 (needs service 'test.service-1') -> p1.",
+      );
     });
 
     describe("Queue Plugin Ordering", () => {
@@ -549,9 +551,9 @@ describe("PluginManager", () => {
       interface TestPoint {
         add(item: string): void;
       }
-      const testPoint = createExtensionPoint<TestPoint>({ id: "test.one-phase" });
+      const testPoint = createExtensionPoint<TestPoint>({ id: "zz-owner.things" });
 
-      it("buffers extension use inside init until the owner is up, in any init order", async () => {
+      it("delivers a contribution made in init whatever the init order", async () => {
         registerCoreMocks();
         const received: Array<{ item: string; plugin: string }> = [];
         const owner = createBackendPlugin({

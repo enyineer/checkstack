@@ -15,6 +15,7 @@
  * @module
  */
 import tls from "node:tls";
+import { sharedState } from "@checkstack/common";
 
 /** The proxy for calls to the public internet, as configured by the admin. */
 export interface OutboundProxyConfig {
@@ -25,13 +26,20 @@ export interface OutboundProxyConfig {
 /** Reads the configured proxy (may carry credentials: never cache or log it). */
 export type OutboundProxyProvider = () => Promise<OutboundProxyConfig>;
 
-let installedProxy: OutboundProxyProvider | undefined;
+/** What the outbound-proxy plugin installed; one value for every copy. */
+const providers = sharedState({
+  key: "backend-api.outboundProviders",
+  create: (): {
+    proxy: OutboundProxyProvider | undefined;
+    trust: OutboundTrustProvider | undefined;
+  } => ({ proxy: undefined, trust: undefined }),
+});
 
 /** Install (or clear) the proxy provider. Called once by the outbound-proxy plugin. */
 export function setOutboundProxyProvider(
   provider: OutboundProxyProvider | undefined,
 ): void {
-  installedProxy = provider;
+  providers.proxy = provider;
 }
 
 /**
@@ -40,9 +48,9 @@ export function setOutboundProxyProvider(
  * configured proxy" (the `HTTPS_PROXY` environment still applies).
  */
 export async function resolveOutboundProxy(): Promise<OutboundProxyConfig> {
-  if (installedProxy === undefined) return {};
+  if (providers.proxy === undefined) return {};
   try {
-    return await installedProxy();
+    return await providers.proxy();
   } catch {
     return {};
   }
@@ -51,8 +59,6 @@ export async function resolveOutboundProxy(): Promise<OutboundProxyConfig> {
 /** Returns the PEM certificates to trust in addition to the default roots. */
 export type OutboundTrustProvider = () => Promise<readonly string[]>;
 
-let installed: OutboundTrustProvider | undefined;
-
 /**
  * Install (or clear, with `undefined`) the provider. Called once by the
  * outbound-proxy plugin in `init`.
@@ -60,7 +66,7 @@ let installed: OutboundTrustProvider | undefined;
 export function setOutboundTrustProvider(
   provider: OutboundTrustProvider | undefined,
 ): void {
-  installed = provider;
+  providers.trust = provider;
 }
 
 /**
@@ -70,10 +76,10 @@ export function setOutboundTrustProvider(
  * (less trust, never more).
  */
 export async function resolveOutboundCa(): Promise<string[] | undefined> {
-  if (installed === undefined) return undefined;
+  if (providers.trust === undefined) return undefined;
   let extra: readonly string[];
   try {
-    extra = await installed();
+    extra = await providers.trust();
   } catch {
     return undefined;
   }

@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 
 /**
@@ -30,12 +31,10 @@ export function qualifyId({
   localId: string;
 }): QualifiedId {
   if (pluginId.length === 0 || pluginId.includes(".")) {
-    throw new Error(
-      `qualifyId: plugin id "${pluginId}" must be non-empty and contain no dot`,
-    );
+    throw pluginError({ code: "CSP304", message: `qualifyId: plugin id "${pluginId}" must be non-empty and contain no dot` });
   }
   if (localId.length === 0) {
-    throw new Error(`qualifyId: local id of plugin "${pluginId}" is empty`);
+    throw pluginError({ code: "CSP304", message: `qualifyId: local id of plugin "${pluginId}" is empty` });
   }
   return `${pluginId}.${localId}`;
 }
@@ -83,14 +82,38 @@ export function assertQualifiedBy({
 }): void {
   const parsed = parseQualifiedId({ id });
   if (!parsed) {
-    throw new Error(
-      `Plugin '${pluginId}': ${kind} id "${id}" must be qualified as "${pluginId}.<id>".`,
-    );
+    throw pluginError({ code: "CSP302", message: `Plugin '${pluginId}': ${kind} id "${id}" must be qualified as "${pluginId}.<id>".` });
   }
   if (parsed.pluginId === pluginId) return;
   if (allowedNamespaces.includes(parsed.pluginId)) return;
-  throw new Error(
-    `Plugin '${pluginId}': ${kind} id "${id}" is in the namespace of plugin '${parsed.pluginId}'. ` +
-      `A plugin may only contribute ids prefixed "${pluginId}.".`,
-  );
+  throw pluginError({ code: "CSP302", message: `Plugin '${pluginId}': ${kind} id "${id}" is in the namespace of plugin '${parsed.pluginId}'. ` +
+      `A plugin may only contribute ids prefixed "${pluginId}.".` });
+}
+
+const DOTTED_ID = /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/;
+
+/**
+ * Throw unless `id` is `<pluginId>.<name>` (more dotted parts are fine; each
+ * part starts with a lowercase letter and holds letters, digits and hyphens).
+ *
+ * For the ids a plugin mints for something it DECLARES (a hook, a slot, an
+ * extension point, a service, an api, a field kind). They name persisted queues
+ * and process-wide registry keys, so a bare `"feed"` collides with the next
+ * plugin that has the same idea, and it cannot be renamed once released.
+ */
+export function assertDottedId({
+  id,
+  what,
+}: {
+  id: string;
+  /** What the id names, with its helper: `defineHook`, `createSlot`. */
+  what: string;
+}): void {
+  if (id.length <= MAX_QUALIFIED_ID_CHARS && DOTTED_ID.test(id)) return;
+  throw pluginError({
+    code: "CSP301",
+    message:
+      `${what}: "${id}" is not a valid id. Use "<pluginId>.<name>", for example "acme-weather.stations": ` +
+      `at least two parts separated by dots, each starting with a lowercase letter and holding only letters, digits and hyphens.`,
+  });
 }

@@ -182,7 +182,7 @@ function ExtensionComponent<TSlot extends SlotDefinition<unknown, unknown>>({ ex
 
 ### ExtensionConflictError
 ```ts
-class ExtensionConflictError { cause?: unknown; constructor(message: string); message: string; name: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class ExtensionConflictError { cause?: unknown; constructor(args: { code: PluginErrorCode; message: string; }); message: string; name: string; readonly __@BRAND@65178: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP111" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "C ...[len=1637 sha1=fb17511b9044]
 ```
 
 ### ExtensionReads
@@ -737,7 +737,7 @@ interface RouteConflict { kind: "duplicate-path" | "legacy-shadows-canonical" | 
 
 ### RouteConflictError
 ```ts
-class RouteConflictError { cause?: unknown; constructor(message: string); message: string; name: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class RouteConflictError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly __@BRAND@65178: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP111" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" ...[len=1609 sha1=91e8dbc3a225]
 ```
 
 ### RouteScope
@@ -993,6 +993,11 @@ function applyStickyScope({ params, sticky, scope, }: { params: URLSearchParams;
 ### assertApisProvidable
 ```ts
 function assertApisProvidable({ plugin, registered, firstParty, }: { plugin: FrontendPlugin; registered: readonly FrontendPlugin[]; firstParty: boolean; }): void
+```
+
+### assertDisplayNameNamespaceFree
+```ts
+function assertDisplayNameNamespaceFree({ namespace, pluginId, }: { namespace: string; pluginId: string; }): void
 ```
 
 ### auditIaPlacement

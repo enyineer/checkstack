@@ -95,7 +95,7 @@ export function createAiToolRegistry(): AiToolRegistry {
   // both plugins.
   const store = createOwnedRegistry<RegisteredAiTool>({
     name: "ai.tool",
-    idMode: "global",
+    idMode: "global", notNamespaced: "tool names are checked against the plugin by the extension point",
     idOf: (tool) => tool.name,
     onRemoved: (entry) => {
       const name = mintToolName(entry.id);

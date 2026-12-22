@@ -80,7 +80,7 @@ export function createAuthStrategyRegistry({
   // strategies; `assertStrategyIdOwned` (below) is the ownership check.
   const strategies = createOwnedRegistry<AuthStrategy<unknown>>({
     name: "auth.strategy",
-    idMode: "global",
+    idMode: "global", notNamespaced: "ids are checked by assertStrategyIdOwned in validate",
     onRemoved: ({ definition, id }) => {
       try {
         const disposed = definition.dispose?.();

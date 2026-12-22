@@ -38,6 +38,8 @@
     "check:api-report": "bun run scripts/generate-api-report.ts --base origin/main",
     "generate:release-version": "bun run scripts/generate-release-version.ts",
     "generate:release-version:check": "bun run scripts/generate-release-version.ts --check",
+    "generate:builtin-plugin-ids": "bun run scripts/generate-builtin-plugin-ids.ts",
+    "generate:builtin-plugin-ids:check": "bun run scripts/generate-builtin-plugin-ids.ts --check",
     "generate:embed-schema": "bun run scripts/generate-embed-schema.ts",
     "generate:embed-schema:check": "bun run scripts/generate-embed-schema.ts --check",
     "check:manage-capabilities": "bun run scripts/check-manage-capabilities.ts",

@@ -6,10 +6,9 @@ import {
   type BackendPluginRegistry,
 } from "@checkstack/backend-api";
 import type { PluginMetadata } from "@checkstack/common";
-import type { AnyContractRouter } from "@orpc/contract";
-import { ServiceRegistry } from "../services/service-registry";
 import { createExtensionPointManager } from "./extension-points";
-import { registerPlugin, type PluginLoaderDeps } from "./plugin-loader";
+import { registerPlugin } from "./plugin-loader";
+import { createTestHostState } from "./testing";
 import type { PendingInit } from "./types";
 
 /**
@@ -25,9 +24,11 @@ const probePoint = createExtensionPoint<Probe>({ id: "test.firstPartyProbe" });
 async function metadataSeenByExtensionPoint({
   pluginName,
   claimed,
+  runtimeInstalled = false,
 }: {
   pluginName: string | undefined;
   claimed?: boolean;
+  runtimeInstalled?: boolean;
 }): Promise<PluginMetadata | undefined> {
   const manager = createExtensionPointManager();
   let seen: PluginMetadata | undefined;
@@ -48,30 +49,13 @@ async function metadataSeenByExtensionPoint({
       env = captured;
     },
   });
-  const deps: PluginLoaderDeps = {
-    registry: new ServiceRegistry(),
-    pluginRpcRouters: new Map(),
-    pluginHttpHandlers: new Map(),
-    extensionPointManager: manager,
-    registeredAccessRules: [],
-    getAllAccessRules: () => [],
-    registerContractAccessRules: () => {},
-    registerReadinessCheck: () => {},
-    registeredCapabilities: [],
-    shutdownHooks: new Map(),
-    getAllCapabilities: () => [],
-    getResourceKinds: () => [],
-    getAnonymousUsableAccessRuleIds: () => [],
-    db: {} as PluginLoaderDeps["db"],
-    pluginMetadataRegistry: new Map(),
-    cleanupHandlers: new Map(),
-    pluginContractRegistry: new Map<string, AnyContractRouter>(),
-  };
+  const deps = createTestHostState({ extensionPointManager: manager });
   const pendingInits: PendingInit[] = [];
   await registerPlugin({
     backendPlugin: contributor,
     pluginPath: "/virtual/contributor",
     ...(pluginName === undefined ? {} : { pluginName }),
+    runtimeInstalled,
     pendingInits,
     providedBy: new Map(),
     deps,
@@ -98,6 +82,15 @@ describe("registerPlugin first-party marking", () => {
 
   it("marks a plugin with no package name third-party", async () => {
     const seen = await metadataSeenByExtensionPoint({ pluginName: undefined });
+    expect(seen?.firstParty).toBe(false);
+  });
+
+  it("marks a @checkstack package somebody installed third-party", async () => {
+    // Anybody can write that name into a tarball.
+    const seen = await metadataSeenByExtensionPoint({
+      pluginName: "@checkstack/healthcheck-extra-backend",
+      runtimeInstalled: true,
+    });
     expect(seen?.firstParty).toBe(false);
   });
 

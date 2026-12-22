@@ -8,7 +8,7 @@ import { targetSchema } from "./locator";
  *
  * Steps are a discriminated union on `type`. The saved config is plain JSON
  * validated by these schemas, so GitOps/YAML, AI tools and the REST API all
- * work without the editor UI. The editor kind `browserSteps` (see
+ * work without the editor UI. The editor kind `healthcheck-browser.steps` (see
  * {@link browserStepsKind}) tells the frontend to render the step
  * editor instead of the generic form.
  */
@@ -17,7 +17,7 @@ import { targetSchema } from "./locator";
 export const BROWSER_STEPS_VERSION = 1;
 
 /** Id of the field kind (`x-field-kind`) that selects the browser step editor. */
-export const BROWSER_STEPS_KIND_ID = "browserSteps";
+export const BROWSER_STEPS_KIND_ID = "healthcheck-browser.steps";
 
 /**
  * Reference to a secret the check delivers through its `secretEnv` mapping
@@ -573,7 +573,7 @@ export function validateStepReferences({
   return issues;
 }
 
-/** The steps list. Carries the `browserSteps` editor kind for the frontend and docs. */
+/** The steps list. Carries the `healthcheck-browser.steps` editor kind for the frontend and docs. */
 const browserStepsArraySchema = z
   .array(browserStepSchema)
   .min(1)
@@ -591,7 +591,7 @@ const browserStepsArraySchema = z
 
 /**
  * The field kind of a steps list. A field declared with it emits
- * `x-field-kind: "browserSteps"` and renders through the `FieldRendererSlot`
+ * `x-field-kind: "healthcheck-browser.steps"` and renders through the `FieldRendererSlot`
  * step editor; without the frontend it falls back to a JSON editor.
  */
 export const browserStepsKind = defineFieldKind({
@@ -625,7 +625,7 @@ export type BrowserStepsConfig = z.infer<typeof browserStepsConfigSchema>;
 
 /**
  * JSON Schema (draft 2020-12) for GitOps manifests and AI tools. Non-recursive
- * (locators nest only one level) and carries `x-field-kind: "browserSteps"`.
+ * (locators nest only one level) and carries `x-field-kind: "healthcheck-browser.steps"`.
  */
 export function browserStepsJsonSchema(): Record<string, unknown> {
   return toJsonSchema(browserStepsConfigSchema);

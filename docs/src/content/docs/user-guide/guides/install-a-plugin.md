@@ -18,6 +18,10 @@ Checkstack ships a runtime plugin manager (**Settings > Platform > Plugins**) th
 4. Click **Preview install**. The platform fetches metadata and runs the compatibility check. The confirmation modal shows what will be installed, security warnings, and any blockers.
 5. Type the plugin name to confirm, then click **Install**. When the install completes you return to the **Installed plugins** list.
 
+## Upgrade a plugin
+
+Install the new version the same way. Checkstack recognizes that the package is installed and shows "Upgrade ... from 1.0.0 to 1.1.0" before you confirm. The new version replaces the old one on every instance without a restart, and the plugin's data is kept. If it does not start, the old version keeps running and the message says why.
+
 ## Typical install failures
 
 Failures surface inline in the modal (not the dreaded "Internal Server Error"). Common messages:

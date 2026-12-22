@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import { isAccessRuleSatisfied, type AccessRule } from "./access-utils";
 import {
   resolveProcedureGate,
@@ -139,15 +140,13 @@ export function assertValidGate({
   if ("all" in gate || "any" in gate) {
     const children = "all" in gate ? gate.all : gate.any;
     if (children.length === 0) {
-      throw new Error(
-        `${where}: an empty { ${"all" in gate ? "all" : "any"} } gate is not allowed.`,
-      );
+      throw pluginError({ code: "CSP311", message: `${where}: an empty { ${"all" in gate ? "all" : "any"} } gate is not allowed.` });
     }
     for (const child of children) assertValidGate({ gate: child, where });
     return;
   }
   if ("anyRule" in gate && gate.anyRule.length === 0) {
-    throw new Error(`${where}: { anyRule: [] } names no rule.`);
+    throw pluginError({ code: "CSP311", message: `${where}: { anyRule: [] } names no rule.` });
   }
 }
 

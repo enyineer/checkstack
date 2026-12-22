@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "@checkstack/frontend-api";
 import React from "react";
 import {
   readyData,
@@ -19,7 +20,10 @@ const LOOKUP_CHUNK = TARGET_LOOKUP_IDS_MAX;
 const noNames: TargetNameLookup = () => NO_NAME;
 const NO_NAME: string | undefined = undefined;
 
-const TargetNamesContext = React.createContext<TargetNameLookup>(noNames);
+const TargetNamesContext = createRegisteredContext<TargetNameLookup>(
+  "automation-frontend.TargetNamesContext",
+  noNames,
+);
 
 /** The editor-wide target-id -> name lookup (undefined when unknown). */
 export function useTargetNames(): TargetNameLookup {

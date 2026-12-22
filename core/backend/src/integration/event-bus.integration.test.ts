@@ -280,8 +280,8 @@ describe("EventBus Integration Tests", () => {
 
   describe("Lifecycle", () => {
     it("should properly clean up on shutdown", async () => {
-      const hook1 = defineHook({ id: "hook1", payload: z.custom<{ test: string }>() });
-      const hook2 = defineHook({ id: "hook2", payload: z.custom<{ test: string }>() });
+      const hook1 = defineHook({ id: "test.hook1", payload: z.custom<{ test: string }>() });
+      const hook2 = defineHook({ id: "test.hook2", payload: z.custom<{ test: string }>() });
 
       await eventBus.subscribe({
         pluginId: "test-plugin",

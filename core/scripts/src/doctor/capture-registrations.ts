@@ -45,6 +45,8 @@ export interface CapturedRegistrations {
    * carries as an id (GitOps kinds carry `kind`, entities carry `kind`).
    */
   calls: Array<{ pluginId: string; method: string; arg: unknown }>;
+  /** pluginId -> the types it registered with `env.registerResource`. */
+  resourceTypes: Record<string, string[]>;
   /** Plugins whose init threw inside the harness (message only). */
   initFailures: Record<string, string>;
 }
@@ -174,6 +176,7 @@ async function captureRegistrationsUnguarded(
     namespaces: {},
     definitions: [],
     calls: [],
+    resourceTypes: {},
     initFailures: {},
   };
   // A few plugins read required environment variables at init.
@@ -255,6 +258,14 @@ async function captureRegistrationsUnguarded(
             };
           }
           if (prop === "registerExtensionPoint") return () => {};
+          if (prop === "registerResource") {
+            return ({ resource }: { resource?: { type?: string } }) => {
+              if (typeof resource?.type === "string") {
+                (result.resourceTypes[pluginId] ??= []).push(resource.type);
+              }
+              return deepProxy({ record });
+            };
+          }
           if (prop === "then" || typeof prop === "symbol") return;
           return deepProxy();
         },

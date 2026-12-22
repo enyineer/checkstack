@@ -299,7 +299,7 @@ describe("browserStepsJsonSchema", () => {
     const properties = schema.properties as Record<string, Record<string, unknown>>;
     expect(properties.steps["x-field-kind"]).toBe(BROWSER_STEPS_KIND_ID);
     expect(properties.steps["x-editor-kind"]).toBeUndefined();
-    expect(BROWSER_STEPS_KIND_ID).toBe("browserSteps");
+    expect(BROWSER_STEPS_KIND_ID).toBe("healthcheck-browser.steps");
   });
 
   it("is fully inlined and non-recursive", () => {

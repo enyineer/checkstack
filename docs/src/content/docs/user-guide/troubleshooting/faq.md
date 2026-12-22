@@ -68,12 +68,12 @@ Start the container with the same `ENCRYPTION_MASTER_KEY` and `BETTER_AUTH_SECRE
 
 By default, **nothing destructive**. The uninstall dialog shows two opt-in checkboxes:
 
-- **Drop Postgres schema(s)** - drops the plugin's Postgres schema (`plugin_<id>`) and all its tables. Off by default.
-- **Delete plugin configurations** - removes the plugin's rows from `plugin_configs`. Off by default.
+- **Delete the plugin's database tables** - drops the plugin's Postgres schema (`plugin_<id>`) and all its tables. Off by default.
+- **Delete the plugin's settings** - removes the plugin's rows from `plugin_configs`. Off by default.
 
 If you leave both off, you can re-install the same plugin later and pick up where you left off.
 
-If you tick **Drop Postgres schema(s)**, the data is gone (`DROP SCHEMA ... CASCADE`). Take a Postgres backup first.
+If you tick **Delete the plugin's database tables**, the data is gone (`DROP SCHEMA ... CASCADE`). Take a Postgres backup first.
 
 Plugins that other installed plugins depend on cannot be uninstalled in isolation. The uninstall dialog lists dependents and asks you whether to cascade the uninstall. See [Plugin troubleshooting](/checkstack/user-guide/troubleshooting/plugins/#uninstall-behaviour).
 

@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import {
   clientDefinitionOf,
   isOptionalClient,
@@ -49,10 +50,8 @@ export function collectClientEdges({
       }
       if (installed.has(provider)) continue;
       if (!isOptionalClient(entry)) {
-        throw new Error(
-          `Plugin '${pluginId}' declares the client '${name}' of plugin '${provider}', which is not installed. ` +
-            `Install '${provider}', or declare the client with optional(...) so '${pluginId}' can run without it.`,
-        );
+        throw pluginError({ code: "CSP214", message: `Plugin '${pluginId}' declares the client '${name}' of plugin '${provider}', which is not installed. ` +
+            `Install '${provider}', or declare the client with optional(...) so '${pluginId}' can run without it.` });
       }
     }
   }

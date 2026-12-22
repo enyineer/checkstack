@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import {
   createOwnedRegistry,
   enforceConfigBounds,
@@ -22,15 +23,15 @@ export interface QueuePluginRegistryListener {
  * plugins, and an uninstalled plugin's backend is removed (the manager is told
  * so it can drop the queues it built from it).
  *
- * The ids stay unqualified (`"memory"`, `"bullmq"`): the active-backend id is
- * persisted in the stored queue configuration (`idMode: "global"`).
+ * The id of the active backend is stored, so the built-in ids (`"memory"`, `"bullmq"`) stay as
+ * they are; every other backend is `<pluginId>.<id>`.
  */
 export class QueuePluginRegistryImpl {
   private readonly listeners = new Set<QueuePluginRegistryListener>();
 
   private readonly plugins = createOwnedRegistry<QueuePlugin<unknown>>({
     name: "queue.backend",
-    idMode: "global",
+    idMode: "legacy",
     validate: ({ definition, owner }) => {
       enforceConfigBounds({
         label: `queue plugin:${definition.id}`,
@@ -41,20 +42,16 @@ export class QueuePluginRegistryImpl {
         .find((existing) => existing.isDefault === true);
       if (definition.isDefault === true && defaultPlugin) {
         const first = this.plugins.getEntry(defaultPlugin.id)?.ownerPluginId;
-        throw new Error(
-          `queue.backend "${definition.id}": plugin '${owner.pluginId}' declares isDefault, ` +
-            `but plugin '${first}' already declared "${defaultPlugin.id}" as the default.`,
-        );
+        throw pluginError({ code: "CSP314", message: `queue.backend "${definition.id}": plugin '${owner.pluginId}' declares isDefault, ` +
+            `but plugin '${first}' already declared "${defaultPlugin.id}" as the default.` });
       }
       if (definition.isDefault === true) {
         // The platform starts a fresh install on the default backend with its
         // schema defaults: every field must have one.
         const parsed = definition.config.safeValidate({});
         if (!parsed.success) {
-          throw new Error(
-            `queue.backend "${definition.id}": the default backend must start with an empty config ` +
-              `(every field needs a default): ${parsed.error.message}`,
-          );
+          throw pluginError({ code: "CSP314", message: `queue.backend "${definition.id}": the default backend must start with an empty config ` +
+              `(every field needs a default): ${parsed.error.message}` });
         }
       }
     },
@@ -86,7 +83,7 @@ export class QueuePluginRegistryImpl {
   }: {
     plugin: QueuePlugin<unknown>;
     /** The contributing plugin. */
-    owner: { pluginId: string };
+    owner: { pluginId: string; firstParty?: boolean };
   }): void {
     this.plugins.register({ owner, definition: plugin });
     for (const listener of this.listeners) {

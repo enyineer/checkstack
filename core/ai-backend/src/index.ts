@@ -199,7 +199,7 @@ export default createBackendPlugin({
       ref: aiScriptContextExtensionPoint,
       create: ({ plugin }) => ({
         register: ({ context }) =>
-          scriptContexts.register({ context, owner: { pluginId: plugin.pluginId } }),
+          scriptContexts.register({ context, owner: plugin }),
       }),
     });
 

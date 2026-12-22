@@ -4,13 +4,13 @@ import {
   SettingsShellSlot,
   SidebarModeSlot,
 } from "@checkstack/frontend-api";
-import { IA_SETTINGS, definePluginMetadata } from "@checkstack/common";
+import { IA_SETTINGS } from "@checkstack/common";
 import { commandContract } from "@checkstack/command-common";
 import { SettingsShell } from "./components/SettingsShell";
 import { SettingsSidebar } from "./components/SettingsSidebar";
+import { pluginMetadata } from "./plugin-metadata";
 
-/** The settings shell plugin. It owns no settings page and no route. */
-export const pluginMetadata = definePluginMetadata({ pluginId: "settings", title: "Settings" });
+export { pluginMetadata } from "./plugin-metadata";
 
 const ext = extensionScope(pluginMetadata);
 

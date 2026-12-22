@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "@checkstack/frontend-api";
 import React from "react";
 import {
   isErrorVisible,
@@ -8,12 +9,15 @@ interface VisibilityContextValue extends VisibilityState {
   markTouched: (key: string) => void;
 }
 
-const VisibilityContext = React.createContext<VisibilityContextValue>({
+const VisibilityContext = createRegisteredContext<VisibilityContextValue>(
+  "automation-frontend.VisibilityContext",
+  {
   touched: new Set(),
   // Outside a provider (stories, isolated tests) keep the old behaviour.
   submitted: true,
   markTouched: () => {},
-});
+},
+);
 
 export interface ValidationVisibilityController extends VisibilityState {
   markTouched: (key: string) => void;

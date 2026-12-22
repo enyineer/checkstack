@@ -80,9 +80,7 @@ export interface EntityTriggerSpec<
 }
 
 /** Marks an entity trigger that went through {@link defineEntityTrigger}. */
-export const DEFINED_ENTITY_TRIGGER: unique symbol = Symbol.for(
-  "checkstack.automation.definedEntityTrigger",
-);
+export const DEFINED_ENTITY_TRIGGER = "use defineEntityTrigger()";
 
 /** An entity trigger checked by {@link defineEntityTrigger}, generics kept. */
 export type DefinedEntityTrigger<

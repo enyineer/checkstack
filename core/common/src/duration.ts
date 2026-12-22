@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 
 /**
@@ -81,9 +82,7 @@ export function parseDurationLiteral(literal: string): number | undefined {
 export function requireDurationLiteral(literal: string): number {
   const ms = parseDurationLiteral(literal);
   if (ms === undefined) {
-    throw new Error(
-      `"${literal}" is not a duration. Write a number and a unit, e.g. "30s", "5m", "1h" or "7d".`,
-    );
+    throw pluginError({ code: "CSP311", message: `"${literal}" is not a duration. Write a number and a unit, e.g. "30s", "5m", "1h" or "7d".` });
   }
   return ms;
 }

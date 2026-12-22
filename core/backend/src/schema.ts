@@ -56,7 +56,59 @@ export const plugins = pgTable("plugins", {
    * (`common`, `frontend`) and for rows not loaded yet.
    */
   metadataPluginId: text("metadata_plugin_id"),
+  /**
+   * The Postgres schema holding this package's data when it is NOT the usual
+   * `plugin_<id>`: the platform moved it aside because a built-in plugin took
+   * over the id. NULL otherwise.
+   */
+  dataSchema: text("data_schema"),
 });
+
+// --- Running instances ---
+// Every backend process of this installation. A row is refreshed while the
+// process lives; one that stops being refreshed is a process that is gone.
+export const platformInstances = pgTable("platform_instances", {
+  id: text("id").primaryKey(),
+  /** Host name of the machine or container, to find it. */
+  hostname: text("hostname").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// What each instance made of each installed plugin. An install is only as good
+// as the instances that run it, and only they can say.
+export const pluginInstanceStates = pgTable(
+  "plugin_instance_states",
+  {
+    instanceId: text("instance_id")
+      .notNull()
+      .references(() => platformInstances.id, { onDelete: "cascade" }),
+    pluginName: text("plugin_name").notNull(),
+    /** "running" | "failed" */
+    status: text("status").notNull(),
+    /** The version this row is about: the one running, or the one that failed. */
+    version: text("version").notNull(),
+    /** Digest of that version's package, so a rebuilt one counts as another. */
+    digest: text("digest"),
+    /** The version still running after `version` failed to take over. */
+    runningVersion: text("running_version"),
+    /** Stable error code (`CSP...`), when the failure has one. */
+    code: text("code"),
+    error: text("error"),
+    /** Problems that do not keep the plugin from running. */
+    warnings: jsonb("warnings").$type<string[]>().default([]).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.instanceId, table.pluginName] }),
+  }),
+);
 
 // --- JWT Key Store Schema ---
 export const jwtKeys = pgTable("jwt_keys", {

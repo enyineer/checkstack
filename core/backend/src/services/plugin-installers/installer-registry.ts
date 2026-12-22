@@ -7,6 +7,7 @@ import { type PluginInstaller, type PluginInstallerRegistry, type FetchedTarball
 import { NpmPluginInstaller } from "./npm-installer";
 import { TarballPluginInstaller } from "./tarball-installer";
 import { GithubPluginInstaller } from "./github-installer";
+import { PluginInstallError } from "./plugin-install-error";
 
 /** The owner of the built-in installers (the host itself, not a plugin). */
 export const CORE_INSTALLER_OWNER = { pluginId: "core" } as const;
@@ -28,7 +29,7 @@ export class DefaultPluginInstallerRegistry
   private readonly installers: OwnedRegistry<PluginInstaller> =
     createOwnedRegistry<PluginInstaller>({
       name: "pluginmanager.installer",
-      idMode: "global",
+      idMode: "global", notNamespaced: "the extension point qualifies the id",
     });
 
   constructor({
@@ -64,7 +65,13 @@ export class DefaultPluginInstallerRegistry
   forSource(type: PluginSource["type"]): PluginInstaller {
     const installer = this.installers.get(type);
     if (!installer) {
-      throw new Error(`No plugin installer registered for source type '${type}'`);
+      throw new PluginInstallError(
+        "NOT_FOUND",
+        `No plugin installer registered for source type '${type}'. Use one of: ${this.installers
+          .list()
+          .map((entry) => entry.id)
+          .join(", ")}.`,
+      );
     }
     return installer;
   }

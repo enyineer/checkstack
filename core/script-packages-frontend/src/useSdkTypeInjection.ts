@@ -35,6 +35,8 @@ import { SDK_RELEASE_VERSION } from "@checkstack/sdk/version";
  * enough; every mounted editor (the health-check editor mounts several) used
  * to fetch it again (final UX critique M13). A failed fetch is forgotten so
  * the next mount retries.
+ *
+ * @perCopy a fetch cache.
  */
 const sdkTypesByPath = new Map<string, Promise<AcquiredTypeFile[]>>();
 

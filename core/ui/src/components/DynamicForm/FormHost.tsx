@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "../../utils/registered-context";
 import React from "react";
 import {
   OptionsResolverSlot,
@@ -24,7 +25,10 @@ export interface FormHostValue {
 }
 
 const EMPTY_HOST: FormHostValue = {};
-const FormHostContext = React.createContext<FormHostValue>(EMPTY_HOST);
+const FormHostContext = createRegisteredContext<FormHostValue>(
+  "ui.FormHostContext",
+  EMPTY_HOST,
+);
 
 /** Supply host values to every form below. Memoize `value` (forms re-render on change). */
 export const FormHostProvider: React.FC<{

@@ -1,3 +1,5 @@
+import { sharedState } from "./shared-state";
+import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 
 import type { EditorType } from "./types";
@@ -238,10 +240,15 @@ export interface RegistryConfigHint {
 }
 
 /**
- * Registry for config schema metadata.
+ * Registry for config schema metadata. Shared by every copy of this package in
+ * the process: a plugin that carries its own copy still registers its secret
+ * markers where the platform reads them.
  * Used by schema-utils.ts and config-service.ts for field detection.
  */
-export const configRegistry = z.registry<ConfigMeta>();
+export const configRegistry = sharedState({
+  key: "common.configRegistry",
+  create: () => z.registry<ConfigMeta>(),
+});
 
 /** {@link ConfigMeta} without the secret markers: those are set by {@link secret}. */
 export type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
@@ -474,25 +481,19 @@ export function validateSecretIds({
         });
       }
       if (!id) {
-        throw new Error(
-          `${label}: a secret field nested inside ${container} has no id. Give it one with secret({ id }).`,
-        );
+        throw pluginError({ code: "CSP308", message: `${label}: a secret field nested inside ${container} has no id. Give it one with secret({ id }).` });
       }
       if (container) {
-        throw new Error(
-          `${label}: x-secret-id "${id}" is nested inside ${container}. ` +
+        throw pluginError({ code: "CSP308", message: `${label}: x-secret-id "${id}" is nested inside ${container}. ` +
             `Extraction-channel secrets must sit at a fixed field of a plain ` +
             `object (optionally inside a union): the internal-secret key cannot ` +
             `address array / record / tuple / map entries, and the extraction ` +
             `walk does not descend an intersection, so the secret would collide ` +
             `or be left plaintext at rest. Use z.object / .extend() and lift the ` +
-            `secret to a fixed field, or model repeated entries as separate scopes.`,
-        );
+            `secret to a fixed field, or model repeated entries as separate scopes.` });
       }
       if (seen.has(id)) {
-        throw new Error(
-          `${label}: duplicate x-secret-id "${id}". Secret ids must be unique within a schema.`,
-        );
+        throw pluginError({ code: "CSP308", message: `${label}: duplicate x-secret-id "${id}". Secret ids must be unique within a schema.` });
       }
       seen.add(id);
       return;

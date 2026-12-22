@@ -1,21 +1,18 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import type { AnyContractRouter } from "@orpc/contract";
-import { validateContractInstanceAccess } from "./plugin-loader";
+import { validatePluginContract } from "./contract-validation";
 
 /**
- * Unit tests for the boot-time instanceAccess validator. `instanceAccess` is a
- * discriminated union, so the TYPE system already guarantees one well-formed
- * mode per procedure; the validator checks what a type cannot: that every
- * input path a mode names exists in the procedure's input schema (the
- * middleware fails CLOSED on a missing path, so a typo would deny every call)
- * and that a `listFilter` procedure has exactly one access rule. We fake the
- * minimal contract shape it inspects.
+ * The contract rules the host checks on every plugin right after its `init`:
+ * at boot, on a runtime install, under the dev server and in
+ * `createTestPlugin`. The minimal contract shape they read is faked here; the
+ * real contracts are checked in `core/backend`'s conformance test.
  */
 
 interface FakeProc {
   instanceAccess?: Record<string, unknown>;
-  access?: Array<{ resource: string; pluginId: string }>;
+  access?: Array<{ id: string; resource: string; pluginId: string }>;
   inputSchema?: unknown;
 }
 
@@ -30,18 +27,18 @@ function fakeContract(procs: Record<string, FakeProc>): AnyContractRouter {
 }
 
 function run(contract: AnyContractRouter): string[] {
-  const errors: string[] = [];
-  validateContractInstanceAccess({
+  return validatePluginContract({
     pluginId: "test",
     contract,
-    validationErrors: errors,
-  });
-  return errors;
+    registeredRuleIds: new Set(["test.widget.read", "test.gadget.read"]),
+    registeredResourceTypes: new Set(["test.widget", "test.gadget"]),
+    auditInputBounds: false,
+  }).map((issue) => `${issue.message} [${issue.code}]`);
 }
 
-const oneRule = [{ resource: "widget", pluginId: "test" }];
+const oneRule = [{ id: "widget.read", resource: "widget", pluginId: "test" }];
 
-describe("validateContractInstanceAccess", () => {
+describe("validatePluginContract: instanceAccess", () => {
   it("accepts procedures with no instanceAccess", () => {
     expect(run(fakeContract({ list: {}, get: {} }))).toEqual([]);
   });
@@ -183,13 +180,13 @@ describe("validateContractInstanceAccess", () => {
     it("needs exactly one access rule", () => {
       const none = run(fakeContract({ list: { instanceAccess: { by: "listFilter" }, access: [] } }));
       expect(none).toHaveLength(1);
-      expect(none[0]).toContain("exactly one");
+      expect(none[0]).toContain("exactly one rule");
 
       const two = run(
         fakeContract({
           list: {
             instanceAccess: { by: "listFilter" },
-            access: [...oneRule, { resource: "gadget", pluginId: "test" }],
+            access: [...oneRule, { id: "gadget.read", resource: "gadget", pluginId: "test" }],
           },
         }),
       );
@@ -209,5 +206,102 @@ describe("validateContractInstanceAccess", () => {
       }),
     );
     expect(errors).toHaveLength(2);
+  });
+});
+
+describe("validatePluginContract: access rules", () => {
+  const contractWith = (rule: { id: string; pluginId: string }) =>
+    fakeContract({ getThing: { access: [{ ...rule, resource: "thing" }] } });
+  const issuesFor = ({
+    rule,
+    registered,
+  }: {
+    rule: { id: string; pluginId: string };
+    registered: string[];
+  }) =>
+    validatePluginContract({
+      pluginId: "anomaly",
+      contract: contractWith(rule),
+      registeredRuleIds: new Set(registered),
+      registeredResourceTypes: new Set(),
+    });
+
+  it("accepts the plugin's own rule and another plugin's registered rule", () => {
+    expect(
+      issuesFor({
+        rule: { id: "feed.read", pluginId: "anomaly" },
+        registered: ["anomaly.feed.read"],
+      }),
+    ).toEqual([]);
+    expect(
+      issuesFor({
+        rule: { id: "healthcheck.read", pluginId: "healthcheck" },
+        registered: ["healthcheck.healthcheck.read"],
+      }),
+    ).toEqual([]);
+  });
+
+  it("rejects a rule nobody registered, naming its owner and the fix", () => {
+    const [issue] = issuesFor({
+      rule: { id: "healthcheck.read", pluginId: "healthcheck" },
+      registered: ["anomaly.feed.read"],
+    });
+    expect(issue?.code).toBe("CSP401");
+    expect(issue?.message).toContain("healthcheck.healthcheck.read");
+    expect(issue?.message).toContain("in plugin 'healthcheck'");
+  });
+});
+
+describe("validatePluginContract: input bounds", () => {
+  const contract = fakeContract({
+    doIt: {
+      inputSchema: z.object({ name: z.string(), ids: z.array(z.string().max(5)) }),
+    },
+  });
+  const args = {
+    pluginId: "demo",
+    contract,
+    registeredRuleIds: new Set<string>(),
+    registeredResourceTypes: new Set<string>(),
+  };
+
+  it("reports every unbounded input with the plugin and procedure", () => {
+    const issues = validatePluginContract(args);
+    expect(issues.map((issue) => issue.code)).toEqual(["CSP404", "CSP404"]);
+    expect(issues[0]?.message).toContain(
+      "Plugin 'demo' procedure 'doIt' input is unbounded: name: string without .max()",
+    );
+  });
+
+  it("can leave out what a CI check covers", () => {
+    expect(validatePluginContract({ ...args, auditInputBounds: false })).toEqual([]);
+  });
+});
+
+describe("validatePluginContract: team-scoped resources", () => {
+  const rule = { id: "feed.manage", resource: "feed", pluginId: "acme" };
+  const issues = (registeredResourceTypes: string[]) =>
+    validatePluginContract({
+      pluginId: "acme",
+      contract: fakeContract({
+        update: {
+          access: [rule],
+          instanceAccess: { by: "id", param: "id" },
+          inputSchema: z.object({ id: z.string().max(36) }),
+        },
+      }),
+      registeredRuleIds: new Set(["acme.feed.manage"]),
+      registeredResourceTypes: new Set(registeredResourceTypes),
+    });
+
+  it("asks for env.registerResource when a team-scoped type is not registered", () => {
+    const [issue] = issues([]);
+    expect(issue?.code).toBe("CSP410");
+    expect(issue?.message).toContain("acme.feed");
+    expect(issue?.message).toContain("env.registerResource");
+  });
+
+  it("accepts a registered one", () => {
+    expect(issues(["acme.feed"])).toEqual([]);
   });
 });

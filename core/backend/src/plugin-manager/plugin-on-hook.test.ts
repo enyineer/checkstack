@@ -84,7 +84,7 @@ describe("buildAfterPluginsReadyContext", () => {
       resolvedDeps: { logger: "the-logger" },
       initResult: { startedWith: "alone" },
       eventBus,
-      pluginId: "widget",
+      plugin: { pluginId: "widget" },
       track: (unsubscribe) => tracked.push(unsubscribe),
       onSubscribeError: () => {},
     }) as {

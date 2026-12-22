@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import {
   createRouterUtils,
@@ -417,7 +418,7 @@ export function usePluginClientFactory(): PluginClientFactory {
         // actually asks for a client.
         if (!orpcUtils) {
           throw new Error(
-            "A plugin client was requested outside OrpcQueryProvider.",
+            "A client was requested outside OrpcQueryProvider.",
           );
         }
         return buildPluginClient({ orpcUtils, definition });
@@ -438,10 +439,12 @@ function buildPluginClient<T extends ClientDefinition>({
   ] as Record<string, unknown> | undefined;
 
   if (!pluginUtils) {
-    throw new Error(
-      `Plugin "${definition.pluginId}" not found. ` +
-        `Ensure the plugin is registered and the backend is running.`,
-    );
+    throw pluginError({
+      code: "CSP716",
+      message:
+        `Plugin "${definition.pluginId}" not found. ` +
+        `Ensure the plugin is installed and the backend is running.`,
+    });
   }
 
   // Get contract for operationType checking
@@ -542,12 +545,10 @@ function getOperationType(
   const operationType = orpcMeta?.meta?.operationType;
 
   if (!operationType) {
-    throw new Error(
-      `Procedure ${
+    throw pluginError({ code: "CSP315", message: `Procedure ${
         procedureName ? `"${procedureName}" ` : ""
       }is missing required "operationType" in contract metadata. ` +
-        `Add operationType: "query" or operationType: "mutation" to the procedure's .meta() call.`,
-    );
+        `Add operationType: "query" or operationType: "mutation" to its proc({ ... }) metadata.` });
   }
 
   return operationType;

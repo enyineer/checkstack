@@ -1,3 +1,4 @@
+import { noBackendExportError } from "./plugin-manager/register-plugin";
 import { hostServices } from "@checkstack/backend-api/host";
 import { parseInstanceNamespace, createInstanceRuntime, type WsConnectionHandlers } from "@checkstack/backend-api/host";
 import type { Server } from "bun";
@@ -49,6 +50,8 @@ import {
   hasFrontendPart,
   isRuleGranted,
   parsePluginAssetPath,
+  pluginError,
+  pluginErrorCodeOf,
   qualifyId,
   stripApiVersionFromPath,
 } from "@checkstack/common";
@@ -83,7 +86,9 @@ import {
 } from "./static/frontend-static";
 import { PostgresPluginArtifactStore } from "./services/plugin-artifact-store";
 import { DefaultPluginInstallerRegistry } from "./services/plugin-installers/installer-registry";
+import { randomUUID } from "node:crypto";
 import { PluginEventRecorder } from "./services/plugin-event-recorder";
+import { createPluginInstanceStates } from "./services/plugin-instance-states";
 import { createPluginJobs } from "./plugin-manager/plugin-jobs";
 import { verificationSweepJob } from "./services/verification";
 import { createPluginManagerRouter } from "./services/plugin-manager-router";
@@ -519,11 +524,11 @@ const getEnabledRemoteFrontendPlugins = async () => {
         eq(plugins.isUninstallable, true) // Only remote plugins
       )
     );
-  // A plugin refused for host incompatibility never loads its frontend
-  // either (its backend and migrations were skipped at boot).
-  return rows.filter(
-    (plugin) => !pluginManager.isIncompatiblePlugin({ name: plugin.name }),
-  );
+  // A plugin that does not run on this instance has no frontend here either.
+  return rows.flatMap((plugin) => {
+    const version = pluginManager.servedVersion(plugin);
+    return version === undefined ? [] : [{ ...plugin, version }];
+  });
 };
 
 app.get("/api/plugins", async (c) => {
@@ -928,11 +933,16 @@ const init = async () => {
       },
     }),
   });
-  // Per-instance event recorder (instanceId is the bun process pid for now;
-  // upgrade to a stable instance id when multi-region deploys land).
-  const eventRecorder = new PluginEventRecorder(db, `bun-${process.pid}`);
+  // Names this process in the plugin events and in the shared record of which
+  // instance runs what. New on every start: a restarted process has to load its
+  // plugins again, so it is another instance.
+  const instanceId = randomUUID();
+  const eventRecorder = new PluginEventRecorder(db, instanceId);
   pluginManager.setEventRecorder(eventRecorder);
-  pluginManager.setRuntimeDir(runtimePluginsDir);
+  pluginManager.enableRuntimePlugins({
+    runtimeDir: runtimePluginsDir,
+    states: createPluginInstanceStates({ db, instanceId }),
+  });
 
   // Tarball-upload endpoint backing the install UI's "Tarball Upload" tab.
   //
@@ -1023,8 +1033,7 @@ const init = async () => {
       );
     }
 
-    const { artifactId, contentHash } = await pluginArtifactStore.store({
-      pluginName,
+    const { artifactId, contentHash } = await pluginArtifactStore.storeUpload({
       version,
       tarball: bytes,
     });
@@ -1207,9 +1216,7 @@ const init = async () => {
         const mod = await import(extra);
         const exp = mod.default as BackendPlugin | undefined;
         if (!exp || typeof exp.register !== "function") {
-          throw new Error(
-            `Module at ${extra} does not export a default BackendPlugin`,
-          );
+          throw noBackendExportError({ backendPlugin: exp, pluginPath: extra });
         }
         manualPlugins.push(exp);
         // Run its migrations too: a fresh database (the embedded one) has none
@@ -1217,9 +1224,11 @@ const init = async () => {
         const root = findPackageRoot({ modulePath: extra });
         if (root) manualPluginPaths.set(exp.metadata.pluginId, root);
       } catch (error) {
-        throw new Error(
-          `Failed to import co-loaded core plugin from ${extra}: ${extractErrorMessage(error)}`,
-        );
+        throw pluginError({
+          code: pluginErrorCodeOf(error) ?? "CSP102",
+          message: `Failed to import co-loaded core plugin from ${extra}: ${extractErrorMessage(error)}`,
+          cause: error,
+        });
       }
     }
 
@@ -1232,18 +1241,21 @@ const init = async () => {
       );
       const pluginExport = pluginModule.default as BackendPlugin | undefined;
       if (!pluginExport || typeof pluginExport.register !== "function") {
-        throw new Error(
-          `Module at ${devPluginPath} does not export a default BackendPlugin`,
-        );
+        throw noBackendExportError({
+          backendPlugin: pluginExport,
+          pluginPath: devPluginPath,
+        });
       }
       manualPlugins.push(pluginExport);
       // `CHECKSTACK_DEV_PLUGIN_PATH` is the plugin's repo dir (the dev server
       // sets it to the plugin cwd), so its migrations live at `<dir>/drizzle`.
       manualPluginPaths.set(pluginExport.metadata.pluginId, devPluginPath);
     } catch (error) {
-      throw new Error(
-        `Failed to import dev plugin from ${devPluginPath}: ${extractErrorMessage(error)}`,
-      );
+      throw pluginError({
+        code: pluginErrorCodeOf(error) ?? "CSP102",
+        message: `Failed to import the plugin in ${devPluginPath}: ${extractErrorMessage(error)}`,
+        cause: error,
+      });
     }
   }
 
@@ -1834,6 +1846,13 @@ const shutdownSteps: ShutdownStep[] = [
     run: async () => {
       // Force-close what is left (open sockets, abandoned requests).
       await server.stop(true);
+    },
+  },
+  {
+    name: "leave-cluster",
+    // Off the list at once, so an install does not wait for this instance.
+    run: async () => {
+      await pluginManager.leaveCluster();
     },
   },
   {

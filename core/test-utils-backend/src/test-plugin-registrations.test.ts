@@ -49,7 +49,7 @@ const gadgetContract = {
     access: [gadgetResource.rules.manage],
     instanceAccess: { by: "create" },
   })
-    .input(z.object({ name: z.string() }))
+    .input(z.object({ name: z.string().max(100), teamId: z.string().max(36).optional() }))
     .output(z.object({ name: z.string() })),
   userOnly: proc({
     ai: { title: "Test tool", effect: "read", description: "A call for signed-in people only." },

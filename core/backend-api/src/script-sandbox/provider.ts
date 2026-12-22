@@ -1,3 +1,4 @@
+import { sharedState } from "@checkstack/common";
 import { sandboxPolicySchema, type SandboxPolicy } from "./policy";
 
 /**
@@ -89,7 +90,12 @@ export interface ResolvedActiveSandboxPolicy {
 // value, NOT per-run state — every run on this process wants the same answer —
 // so a module-level provider closure is scale-correct. (Per-run state would be
 // a bug; there is none here.)
-let activeProvider: SandboxPolicyProvider | undefined;
+const active = sharedState({
+  key: "backend-api.sandboxPolicyProvider",
+  create: (): { provider: SandboxPolicyProvider | undefined } => ({
+    provider: undefined,
+  }),
+});
 
 /**
  * Register the process-wide active sandbox policy provider. Called ONCE at
@@ -101,7 +107,7 @@ let activeProvider: SandboxPolicyProvider | undefined;
 export function registerSandboxPolicyProvider(
   provider: SandboxPolicyProvider,
 ): void {
-  activeProvider = provider;
+  active.provider = provider;
 }
 
 /**
@@ -109,7 +115,7 @@ export function registerSandboxPolicyProvider(
  * fail-closed path and reset between cases. Not part of the production flow.
  */
 export function resetSandboxPolicyProvider(): void {
-  activeProvider = undefined;
+  active.provider = undefined;
 }
 
 /**
@@ -120,11 +126,11 @@ export function resetSandboxPolicyProvider(): void {
  *   `failedClosed: true`. NEVER the permissive shipped default.
  */
 export async function resolveActiveSandboxPolicy(): Promise<ResolvedActiveSandboxPolicy> {
-  if (activeProvider === undefined) {
+  if (active.provider === undefined) {
     return { policy: FAIL_CLOSED_SANDBOX_PROFILE, failedClosed: true };
   }
   try {
-    const policy = await activeProvider();
+    const policy = await active.provider();
     return { policy, failedClosed: false };
   } catch {
     // A provider that throws (e.g. a transient DB error reading the durable

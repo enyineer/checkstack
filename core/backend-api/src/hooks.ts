@@ -225,7 +225,8 @@ export const coreHooks = {
    *   registered in-process (routers, access rules, schema, settings, ...).
    *   Absent for a package without a backend part (`common`, `frontend`) or
    *   one that never loaded: such a package registered nothing.
-   * - `reason`: why the plugin is going away.
+   * - `reason`: why the plugin is going away. `upgrade`: another version takes
+   *   over in this process right after, so keep everything it owns.
    */
   pluginDeregistering: defineHook({
     id: "core.plugin.deregistration-started",
@@ -235,7 +236,7 @@ export const coreHooks = {
     payload: z.object({
       packageName: z.string(),
       metadataPluginId: z.string().optional(),
-      reason: z.enum(["uninstall", "disable", "shutdown"]),
+      reason: z.enum(["uninstall", "upgrade", "disable", "shutdown"]),
     }),
   }),
 

@@ -42,7 +42,7 @@ export class CoreReadinessRegistry {
   // so ids are taken as given.
   private readonly checks = createOwnedRegistry<ReadinessCheck>({
     name: "core.readiness",
-    idMode: "global",
+    idMode: "global", notNamespaced: "a probe name is shown to operators and never stored",
     idOf: (check) => check.name,
   });
 

@@ -1,4 +1,4 @@
-import { corePluginMetadata } from "@checkstack/common";
+import { corePluginMetadata, type PluginMetadata } from "@checkstack/common";
 import {
   createAdvisoryLockService,
   ResourceResolverRegistry,
@@ -7,11 +7,11 @@ import {
   createSettingsService,
   hostServices,
 } from "@checkstack/backend-api/host";
-import { Pool } from "pg";
 import { setHandlerBodyLimit } from "./http-body-limits";
 import type { AnyContractRouter } from "@orpc/contract";
 import { wellKnownHandlerKey } from "./well-known";
 import { declareTopLevelMount } from "./top-level-handlers";
+import type { PluginHttpHandlers } from "./plugin-http-handlers";
 import {
   coreServices,
   AuthService,
@@ -54,37 +54,27 @@ import {
 } from "@checkstack/auth-common";
 
 /**
- * Check if a PostgreSQL schema exists.
- */
-async function schemaExists(pool: Pool, schemaName: string): Promise<boolean> {
-  const result = await pool.query(
-    "SELECT 1 FROM information_schema.schemata WHERE schema_name = $1",
-    [schemaName],
-  );
-  return result.rows.length > 0;
-}
-
-/**
  * Registers all core services with the service registry.
  * Extracted from PluginManager for better organization.
  * Returns the global registries for lifecycle cleanup.
  */
 export function registerCoreServices({
   registry,
-  adminPool,
   pluginRpcRouters,
   pluginHttpHandlers,
   pluginContractRegistry,
   getPluginTitle,
+  getPluginMetadata,
   registerContractAccessRules,
   trackHookSubscription,
 }: {
   registry: ServiceRegistry;
-  adminPool: Pool;
   pluginRpcRouters: Map<string, unknown>;
-  pluginHttpHandlers: Map<string, (req: Request) => Promise<Response>>;
+  pluginHttpHandlers: PluginHttpHandlers;
   pluginContractRegistry: Map<string, unknown>;
   getPluginTitle?: (pluginId: string) => string | undefined;
+  /** The metadata a loaded plugin registered under, as the host amended it. */
+  getPluginMetadata?: (pluginId: string) => PluginMetadata | undefined;
   /**
    * Registers the access rules a freshly registered contract uses (the
    * plugin-owned ones), so `rpc.registerRouter` is the only call a plugin makes
@@ -129,29 +119,9 @@ export function registerCoreServices({
 
   // 1. Database Factory (Scoped)
   registry.registerFactory(coreServices.database, async (metadata) => {
-    const { pluginId, previousPluginIds } = metadata;
-    const assignedSchema = getPluginSchemaName(pluginId);
-
-    // Pre-flight: Check if this is a schema rename scenario
-    if (previousPluginIds && previousPluginIds.length > 0) {
-      for (const oldId of previousPluginIds) {
-        const oldSchema = getPluginSchemaName(oldId);
-        const oldExists = await schemaExists(adminPool, oldSchema);
-        const newExists = await schemaExists(adminPool, assignedSchema);
-
-        if (oldExists && !newExists) {
-          rootLogger.info(
-            `🔄 Renaming schema ${oldSchema} → ${assignedSchema} for plugin ${pluginId}`,
-          );
-          await adminPool.query(
-            `ALTER SCHEMA "${oldSchema}" RENAME TO "${assignedSchema}"`,
-          );
-          break; // Only one rename needed
-        }
-      }
-    }
-
-    // Schema is created in plugin-loader.ts before migrations run.
+    // The schema is created (and a renamed plugin's adopted) by the migration
+    // pass, before any `init` runs.
+    const assignedSchema = getPluginSchemaName(metadata.pluginId);
     // Create scoped proxy on shared pool (no new connections)
     return createScopedDb(db, assignedSchema);
   });
@@ -663,6 +633,8 @@ export function registerCoreServices({
       }): void => {
         if (mount) {
           declareTopLevelMount({
+            owner: pluginId,
+            firstParty: getPluginMetadata?.(pluginId)?.firstParty !== false,
             segment: mount.segment,
             handler,
             secretPathSegments: mount.secretPathSegments ?? 0,
@@ -675,7 +647,7 @@ export function registerCoreServices({
         }
         const fullPath = `/api/${pluginId}${path === "/" ? "" : path}`;
         setHandlerBodyLimit({ handler, maxBodyBytes });
-        pluginHttpHandlers.set(fullPath, handler);
+        pluginHttpHandlers.add({ path: fullPath, handler, owner: pluginId });
         rootLogger.debug(
           `   -> Registered HTTP handler for '${pluginId}' at '${fullPath}'`,
         );
@@ -688,7 +660,7 @@ export function registerCoreServices({
         path: string;
       }): void => {
         const fullPath = wellKnownHandlerKey({ path });
-        pluginHttpHandlers.set(fullPath, handler);
+        pluginHttpHandlers.add({ path: fullPath, handler, owner: pluginId });
         rootLogger.debug(
           `   -> Registered well-known handler for '${pluginId}' at '${fullPath}'`,
         );
@@ -736,7 +708,9 @@ export function registerCoreServices({
   registry.registerFactory(coreServices.eventBus, async (metadata) =>
     createPluginEventBus({
       bus: await getHostEventBus(),
-      pluginId: metadata.pluginId,
+      // The metadata the host decided on; a consumer named by id alone is the
+      // platform acting for a plugin.
+      plugin: getPluginMetadata?.(metadata.pluginId) ?? metadata,
       track: (unsubscribe) =>
         trackHookSubscription?.({ pluginId: metadata.pluginId, unsubscribe }),
     }),

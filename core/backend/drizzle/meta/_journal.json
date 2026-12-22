@@ -50,6 +50,13 @@
       "when": 1797610293286,
       "tag": "0006_pale_deadpool",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797940154839,
+      "tag": "0007_famous_the_professor",
+      "breakpoints": true
     }
   ]
 }

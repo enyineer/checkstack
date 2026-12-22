@@ -9,8 +9,8 @@ import { createRoutes, IaNodes, PUBLIC_GATE, testPluginMetadata } from "@checkst
 import React from "react";
 
 // Create test slots
-const slotA = createSlot("slot-a");
-const sharedSlot = createSlot("shared-slot");
+const slotA = createSlot("test.slot-a");
+const sharedSlot = createSlot("test.shared-slot");
 
 // Create test routes using the new pattern
 const testRoutes = createRoutes("test", {

@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import React from "react";
 import { ApiRef } from "./api-ref";
 import {
@@ -267,9 +268,7 @@ export function extensionScope({
 }): ExtensionScope {
   const fullId = (localId: string): string => {
     if (localId.startsWith(`${idPrefix}.`)) {
-      throw new Error(
-        `Extension id "${localId}" already starts with "${idPrefix}.": pass the local part only, the scope adds the prefix.`,
-      );
+      throw pluginError({ code: "CSP601", message: `Extension id "${localId}" already starts with "${idPrefix}.": pass the local part only, the scope adds the prefix.` });
     }
     return `${idPrefix}.${localId}`;
   };

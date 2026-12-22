@@ -153,7 +153,7 @@ function memoryConfigService(): ConfigService & {
 
 function makeManager(plugins: QueuePlugin<unknown>[]) {
   const registry = new QueuePluginRegistryImpl();
-  for (const p of plugins) registry.register({ plugin: p, owner: { pluginId: "queue-test" } });
+  for (const p of plugins) registry.register({ plugin: p, owner: { pluginId: "queue-test", firstParty: true } });
   const config = memoryConfigService();
   const manager = new QueueManagerImpl(registry, config, noopLogger);
   return { manager, registry, config };
@@ -163,7 +163,7 @@ describe("QueuePluginRegistryImpl", () => {
   test("registers and retrieves a plugin by id", () => {
     const registry = new QueuePluginRegistryImpl();
     const p = fakePlugin("memory");
-    registry.register({ plugin: p, owner: { pluginId: "queue-test" } });
+    registry.register({ plugin: p, owner: { pluginId: "queue-test", firstParty: true } });
     expect(registry.getPlugin("memory")).toBe(p);
     expect(registry.getPlugin("redis")).toBeUndefined();
     expect(registry.getPlugins()).toEqual([p]);
@@ -173,8 +173,8 @@ describe("QueuePluginRegistryImpl", () => {
     const registry = new QueuePluginRegistryImpl();
     const a = fakePlugin("memory");
     const b = fakePlugin("memory");
-    registry.register({ plugin: a, owner: { pluginId: "queue-memory" } });
-    expect(() => registry.register({ plugin: b, owner: { pluginId: "queue-evil" } })).toThrow(
+    registry.register({ plugin: a, owner: { pluginId: "queue-memory", firstParty: true } });
+    expect(() => registry.register({ plugin: b, owner: { pluginId: "queue-evil", firstParty: true } })).toThrow(
       /queue-memory.*queue-evil|queue-evil.*queue-memory/,
     );
     expect(registry.getPlugin("memory")).toBe(a);
@@ -183,8 +183,8 @@ describe("QueuePluginRegistryImpl", () => {
 
   test("an uninstalled plugin's backend is removed", () => {
     const registry = new QueuePluginRegistryImpl();
-    registry.register({ plugin: fakePlugin("memory"), owner: { pluginId: "queue-memory" } });
-    registry.register({ plugin: fakePlugin("bullmq"), owner: { pluginId: "queue-bullmq" } });
+    registry.register({ plugin: fakePlugin("memory"), owner: { pluginId: "queue-memory", firstParty: true } });
+    registry.register({ plugin: fakePlugin("bullmq"), owner: { pluginId: "queue-bullmq", firstParty: true } });
     unregisterAllRegistriesByOwner({ pluginId: "queue-bullmq" });
     expect(registry.getPlugin("bullmq")).toBeUndefined();
     expect(registry.getPlugins().map((p) => p.id)).toEqual(["memory"]);
@@ -218,20 +218,20 @@ describe("QueueManagerImpl — defaults", () => {
     const registry = new QueuePluginRegistryImpl();
     registry.register({
       plugin: fakePlugin("a", { isDefault: true }),
-      owner: { pluginId: "queue-a" },
+      owner: { pluginId: "queue-a", firstParty: true },
     });
     expect(() =>
       registry.register({
         plugin: fakePlugin("b", { isDefault: true }),
-        owner: { pluginId: "queue-b" },
+        owner: { pluginId: "queue-b", firstParty: true },
       }),
     ).toThrow(/queue-b.*queue-a|queue-a.*queue-b/);
   });
 
   test("a stored active id naming a non-default backend keeps resolving after a restart", async () => {
     const registry = new QueuePluginRegistryImpl();
-    registry.register({ plugin: fakePlugin("memory"), owner: { pluginId: "queue-memory" } });
-    registry.register({ plugin: fakePlugin("bullmq"), owner: { pluginId: "queue-bullmq" } });
+    registry.register({ plugin: fakePlugin("memory"), owner: { pluginId: "queue-memory", firstParty: true } });
+    registry.register({ plugin: fakePlugin("bullmq"), owner: { pluginId: "queue-bullmq", firstParty: true } });
     const config = memoryConfigService();
     const first = new QueueManagerImpl(registry, config, noopLogger);
     await first.loadConfiguration();
@@ -452,8 +452,8 @@ describe("QueueManagerImpl — uninstalling the active backend's plugin", () => 
       },
     });
     const registry = new QueuePluginRegistryImpl();
-    registry.register({ plugin: fakePlugin("memory"), owner: { pluginId: "queue-memory" } });
-    registry.register({ plugin: bullmq, owner: { pluginId: "queue-bullmq" } });
+    registry.register({ plugin: fakePlugin("memory"), owner: { pluginId: "queue-memory", firstParty: true } });
+    registry.register({ plugin: bullmq, owner: { pluginId: "queue-bullmq", firstParty: true } });
     const { logger, errors } = capturingLogger();
     const manager = new QueueManagerImpl(registry, memoryConfigService(), logger);
     return { manager, registry, bullmq, created, errors };
@@ -494,7 +494,7 @@ describe("QueueManagerImpl — uninstalling the active backend's plugin", () => 
 
     unregisterAllRegistriesByOwner({ pluginId: "queue-bullmq" });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    registry.register({ plugin: bullmq, owner: { pluginId: "queue-bullmq" } });
+    registry.register({ plugin: bullmq, owner: { pluginId: "queue-bullmq", firstParty: true } });
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     expect(manager.getActiveState()).toEqual({ status: "active", pluginId: "bullmq" });

@@ -302,8 +302,11 @@ export interface HealthCheckStrategy<
    * @returns Updated aggregated result
    */
   mergeResult(
-    params: HealthCheckMergeResultParams<Record<string, unknown>, TResult>,
-  ): Record<string, unknown>;
+    params: HealthCheckMergeResultParams<
+      InferAggregatedResult<TAggregatedFields>,
+      TResult
+    >,
+  ): InferAggregatedResult<TAggregatedFields>;
 }
 
 /**
@@ -402,7 +405,14 @@ export interface HealthCheckStrategyExtensionPoint {
    * (stored checks of that kind then report a missing strategy until it is
    * registered anew).
    */
-  register<S extends HealthCheckStrategy>(strategy: S): { dispose(): void };
+  register<
+    TConfig extends BaseStrategyConfig,
+    TClient extends TransportClient<never, unknown>,
+    TResult,
+    TAggregatedFields extends AggregatedResultShape,
+  >(
+    strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>,
+  ): { dispose(): void };
 }
 
 /**

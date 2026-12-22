@@ -193,12 +193,11 @@ export type AiProcedureExposure =
  *
  * @example
  * const contract = {
- *   getItems: baseContractBuilder
- *     .meta({
- *       userType: "user",
- *       access: [myPluginAccess.items.read]
- *     })
- *     .output(z.array(ItemSchema)),
+ *   getItems: proc({
+ *     operationType: "query",
+ *     userType: "user",
+ *     access: [myPluginAccess.items.read],
+ *   }).output(z.array(ItemSchema)),
  * };
  */
 export interface ProcedureMetadataBase {

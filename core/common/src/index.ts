@@ -1,3 +1,5 @@
+export * from "./plugin-errors";
+export * from "./shared-state";
 export * from "./types";
 export * from "./logger";
 export * from "./migration";

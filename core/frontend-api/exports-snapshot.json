@@ -201,6 +201,7 @@
       "accessApiRef": "const",
       "applyStickyScope": "function",
       "assertApisProvidable": "function",
+      "assertDisplayNameNamespaceFree": "function",
       "auditIaPlacement": "function",
       "auditManageCapabilities": "function",
       "auditSettingsTreeRoutes": "function",

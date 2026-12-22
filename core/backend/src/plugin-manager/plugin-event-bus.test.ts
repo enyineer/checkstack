@@ -31,7 +31,7 @@ function fakeHostBus() {
 describe("createPluginEventBus", () => {
   it("subscribes under the bound plugin id, whatever the caller passes", async () => {
     const { bus, subscribed } = fakeHostBus();
-    const pluginBus = createPluginEventBus({ bus, pluginId: "demo" });
+    const pluginBus = createPluginEventBus({ bus, plugin: { pluginId: "demo" } });
     const listener = async () => {};
 
     await pluginBus.subscribe({
@@ -54,7 +54,7 @@ describe("createPluginEventBus", () => {
     const tracked: HookUnsubscribe[] = [];
     const pluginBus = createPluginEventBus({
       bus,
-      pluginId: "demo",
+      plugin: { pluginId: "demo" },
       track: (unsubscribe) => tracked.push(unsubscribe),
     });
 
@@ -81,7 +81,7 @@ describe("createPluginEventBus", () => {
     const tracked: HookUnsubscribe[] = [];
     const pluginBus = createPluginEventBus({
       bus,
-      pluginId: "demo",
+      plugin: { pluginId: "demo" },
       track: (unsubscribe) => tracked.push(unsubscribe),
     });
 
@@ -93,7 +93,7 @@ describe("createPluginEventBus", () => {
 
   it("forwards emit and emitLocal untouched", async () => {
     const { bus, emitted, emittedLocal } = fakeHostBus();
-    const pluginBus = createPluginEventBus({ bus, pluginId: "demo" });
+    const pluginBus = createPluginEventBus({ bus, plugin: { pluginId: "demo" } });
 
     await pluginBus.emit({ hook: pinged, payload: { n: 1 } });
     await pluginBus.emitLocal({ hook: pinged, payload: { n: 2 } });

@@ -144,7 +144,7 @@ export function createEntityRegistry(args: {
   // backs `entityResolverFor`) leave with it.
   const kinds = createOwnedRegistry<{ id: string; read: EntityKindResolver }>({
     name: "automation.entityKind",
-    idMode: "global",
+    idMode: "global", notNamespaced: "a kind is a scope key in conditions, checked against the plugin in validate",
     validate: ({ id, owner }) => {
       // The platform's own unbound `defineEntity` (host code and tests) owns
       // any kind; a plugin goes through its bound extension-point handle.

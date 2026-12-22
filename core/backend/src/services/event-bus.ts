@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import {
   UnrecoverableJobError,
   type Queue,
@@ -13,6 +14,7 @@ import type {
   OutboxExecutor,
 } from "@checkstack/backend-api";
 import type { HostEventBus } from "@checkstack/backend-api/host";
+import { whenDeliverable } from "../plugin-manager/delivery-hold";
 import {
   createHookOutboxRelay,
   type HookOutboxRelay,
@@ -215,9 +217,7 @@ export class EventBus implements HostEventBus {
 
     // Validation: workerGroup required for work-queue mode
     if (mode === "work-queue" && !workerGroup) {
-      throw new Error(
-        `workerGroup is required when mode is 'work-queue' for hook ${hook.id} in plugin ${pluginId}`
-      );
+      throw pluginError({ code: "CSP507", message: `workerGroup is required when mode is 'work-queue' for hook ${hook.id} in plugin ${pluginId}` });
     }
 
     // Duplicate detection
@@ -225,10 +225,8 @@ export class EventBus implements HostEventBus {
       const pluginWorkerGroups = this.workerGroups.get(pluginId) || new Set();
 
       if (pluginWorkerGroups.has(workerGroup)) {
-        throw new Error(
-          `Duplicate workerGroup '${workerGroup}' detected in plugin ${pluginId} for hook ${hook.id}. ` +
-            `Each workerGroup must be unique within a plugin.`
-        );
+        throw pluginError({ code: "CSP507", message: `Duplicate workerGroup '${workerGroup}' detected in plugin ${pluginId} for hook ${hook.id}. ` +
+            `Each workerGroup must be unique within a plugin.` });
       }
 
       pluginWorkerGroups.add(workerGroup);
@@ -268,9 +266,16 @@ export class EventBus implements HostEventBus {
 
     // Register consumer with appropriate group
     const handleJob = async (job: { data: unknown }) => {
-      // Find listener by ID and invoke
+      // While the plugin is being upgraded, the event waits for the new version.
+      await whenDeliverable({ pluginId });
       const currentListeners = this.listeners.get(hook.id) || [];
-      const targetListener = currentListeners.find((l) => l.id === listenerId);
+      // A queue consumer outlives its listener (the queue cannot drop one
+      // consumer of a group), and after a reinstall or upgrade it shares the
+      // group with the new listener's. Whichever of them is handed the event
+      // gives it to the listener that is here now, so none is lost.
+      const targetListener =
+        currentListeners.find((l) => l.id === listenerId) ??
+        currentListeners.find((l) => l.consumerGroup === consumerGroup);
 
       if (targetListener) {
         await this.invokeListener(targetListener, job.data as T);
@@ -324,20 +329,9 @@ export class EventBus implements HostEventBus {
     if (updatedListeners.length === 0) {
       this.listeners.delete(hookId);
 
-      // Stop queue if no more listeners
-      const channel = this.queueChannels.get(hookId);
-      if (channel) {
-        await channel.stop();
-        this.queueChannels.delete(hookId);
-      }
-      for (const legacyId of this.legacyQueueIds.get(hookId) ?? []) {
-        const legacyChannel = this.queueChannels.get(legacyId);
-        if (legacyChannel) {
-          await legacyChannel.stop();
-          this.queueChannels.delete(legacyId);
-        }
-      }
-      this.legacyQueueIds.delete(hookId);
+      // The queue stays open: it is a shared object, so stopping it here would
+      // stop it for the plugin that subscribes to this hook next (a reinstall,
+      // the next version). Its consumer drops events nobody listens to.
     } else {
       this.listeners.set(hookId, updatedListeners);
     }
@@ -386,6 +380,24 @@ export class EventBus implements HostEventBus {
     meta?: HookEventMeta;
     tx?: OutboxExecutor;
   }): Promise<void> {
+    // Tell the EMITTER about a payload its own schema rejects. Every listener
+    // would drop the event, and nobody would connect that to this call.
+    const checked = hook.payload.safeParse(payload);
+    if (!checked.success) {
+      const problem = pluginError({
+        code: "CSP316",
+        message:
+          `Hook '${hook.id}' was emitted with a payload its schema rejects, so no listener would receive it: ` +
+          `${checked.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`).join("; ")}. ` +
+          `Emit what the schema accepts. A schema with a .transform() to another type cannot be used for a hook.`,
+      });
+      // The emitter's own write is done: in production the lost event is logged
+      // instead of turned into a failed request.
+      if (process.env.NODE_ENV !== "production") throw problem;
+      this.logger.error(problem.message);
+      return;
+    }
+
     const hasDistributedListeners =
       (this.listeners.get(hook.id)?.length ?? 0) > 0;
     const hasLocalListeners =

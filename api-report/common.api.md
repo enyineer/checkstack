@@ -537,7 +537,7 @@ type DefaultRule<K extends string> = AssertableRule<K>;
 
 ### DefineHookInput
 ```ts
-interface DefineHookInput<S extends z.ZodType> { id: string; payload: S; bestEffort?: boolean; version?: number; description?: string; legacyIds?: readonly string[]; internal?: boolean; outbox?: boolean; }
+interface DefineHookInput<S extends z.ZodType> { id: string; payload: ReparsablePayload<S>; bestEffort?: boolean; version?: number; description?: string; legacyIds?: readonly string[]; internal?: boolean; outbox?: boolean; }
 ```
 
 ### DefineSettingsOptions
@@ -1130,6 +1130,16 @@ const PATTERN_OPERATORS: ReadonlySet<"matches" | "includes" | "endsWith" | "star
 const PLUGIN_API_VERSION: 1
 ```
 
+### PLUGIN_ERRORS_DOC_PATH
+```ts
+const PLUGIN_ERRORS_DOC_PATH: "/checkstack/developer-guide/reference/boot-rules/"
+```
+
+### PLUGIN_ERROR_CODES
+```ts
+const PLUGIN_ERROR_CODES: readonly ("CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP111" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" | "CSP209" | "CSP210" | "CSP211" | "CSP212" | "CSP213" | "CSP214" | "CSP301" | "CSP302" | "CSP303" | "CSP304" | "CSP305" | "CSP306" | "CSP307" | "CSP308" | "CSP309" | "CSP310" | "CSP311" | "CSP312" | "CSP313" | "CSP314" | "CSP315" | "CSP316" | "CSP401" | "CSP402" | "CSP403" | "CSP404" | "CSP405" | "CSP406" | "CSP407" | "CSP408" | "CSP409" | "CSP410" | "CSP411" | "CSP412" | "CSP413" | "CSP501" | "CSP502" | "CSP503" | "CSP504" | "CSP505" | "CSP506" | "CSP507" | "CSP508" | "CSP601" | "CSP602" | "CSP603" | "CSP604" | "CSP605" | "CSP606" | "CSP607" | "CSP608" | "CSP609" | "CSP610" | "CSP611" | "CSP701" | "CSP702" | "CSP703" | "CSP704" | "CSP705" | "CSP706" | "CSP707" | "CSP708" | "CSP709" | "CSP710" | "CSP711" | "CSP712" | "CSP713" | "CSP714" | "CSP715" | "CSP716" | "CSP717" | "CSP718" | "CSP719")[]
+```
+
 ### PLUGIN_ID_REGEX
 ```ts
 const PLUGIN_ID_REGEX: RegExp
@@ -1236,6 +1246,11 @@ type PluginBundleManifest = z.infer<typeof pluginBundleManifestSchema>;
 type PluginCheckstackBlock = z.infer<typeof pluginCheckstackBlockSchema>;
 ```
 
+### PluginErrorCode
+```ts
+type PluginErrorCode = (typeof CODES)[number];
+```
+
 ### PluginIcon
 ```ts
 type PluginIcon = IconName | SvgIcon | UrlIcon;
@@ -1264,6 +1279,11 @@ type PluginPart = (typeof PLUGIN_PARTS)[number];
 ### PluginRoutes
 ```ts
 interface PluginRoutes<T extends Record<string, RouteDefinition<string>> = Record<string, RouteDefinition<string>>> { pluginId: string; routes: T; }
+```
+
+### PluginRuleError
+```ts
+class PluginRuleError { cause?: unknown; constructor(__0: { code: PluginErrorCode; message: string; cause?: unknown; }); message: string; name: string; readonly __@BRAND@65178: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP111" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP ...[len=1646 sha1=6f9145ef7c2d]
 ```
 
 ### PluginSource
@@ -1479,6 +1499,11 @@ type RegistryStability = "stable" | "beta" | "experimental";
 ### RemoteNameCollision
 ```ts
 interface RemoteNameCollision { remoteName: string; packageNames: string[]; }
+```
+
+### ReparsablePayload
+```ts
+type ReparsablePayload<S extends z.ZodType> = z.output<S> extends z.input<S> ? S : S & { "A hook payload is parsed again on delivery: use a schema whose output is also a valid input": never; };
 ```
 
 ### RequireInstanceAccess
@@ -2128,7 +2153,7 @@ const VALUELESS_OPERATORS: readonly ["exists", "notExists", "isNull", "isNotNull
 
 ### Versioned
 ```ts
-class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRecord<unknown>): boolean; parse(input: VersionedRecord<unknown>): Promise<T>; parseAssumingV1(rawData: unknown): Promise<T>; parseRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<T>>; parseStoredAssumingV1({ rawData, onBoundViolation, }: { rawData: unknown; onBoundViolation?: (args: { paths: string[]; }) => void; }): Promise<T>; parseStrictAssumingV1(rawData: unknown): Promise<T>; readonly schema: z.ZodType<T, unknown, z.core.$ZodTypeInternals<T, unknown>>; readonly version: number; safeParse(input: VersionedRecord<unknown>): Promise<ParseResult<T>>; safeValidate(data: unknown): ReturnType<z.ZodType<T>["safeParse"]>; validate(data: unknown): T; validateMigrationChainFromV1(): string | undefined }
+class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1215 sha1=3e3e82d21314]
 ```
 
 ### VersionedOptions
@@ -2164,6 +2189,11 @@ function applySettingsKeywords({ pages, contributions, }: { pages: readonly Reso
 ### artifactTypeId
 ```ts
 function artifactTypeId(id: string): ArtifactTypeId
+```
+
+### assertDottedId
+```ts
+function assertDottedId({ id, what, }: { id: string; what: string; }): void
 ```
 
 ### assertMigrationChainFromV1
@@ -2846,6 +2876,11 @@ function isAllowedIconUrl({ url }: { url: string; }): boolean
 function isAssertionGroup(item: AssertionItem): item is AssertionGroup
 ```
 
+### isBrandedInstance
+```ts
+function isBrandedInstance({ self, base, brand, value, }: { self: unknown; base: unknown; brand: symbol; value: unknown; }): boolean
+```
+
 ### isContentHashedFileName
 ```ts
 function isContentHashedFileName({ fileName, }: { fileName: string; }): boolean
@@ -3179,6 +3214,21 @@ const pluginBundleManifestSchema: z.ZodObject<{ bundleVersion: z.ZodLiteral<1>; 
 ### pluginCheckstackBlockSchema
 ```ts
 const pluginCheckstackBlockSchema: z.ZodObject<{ type: z.ZodEnum<{ plugin: "plugin"; backend: "backend"; frontend: "frontend"; common: "common"; "backend-api": "backend-api"; }>; pluginId: z.ZodOptional<z.ZodString>; bundle: z.ZodOptional<z.ZodArray<z.ZodString>>; engines: z.ZodOptional<z.ZodString>; apiVersion: z.ZodOptional<z.ZodNumber>; satellite: z.ZodOptional<z.ZodBoolean>; usageInstructions: z.ZodOptional<z.ZodString>; allowInstallScripts: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
+```
+
+### pluginError
+```ts
+function pluginError(args: { code: PluginErrorCode; message: string; cause?: unknown; }): PluginRuleError
+```
+
+### pluginErrorCodeOf
+```ts
+function pluginErrorCodeOf(error: unknown): PluginErrorCode | undefined
+```
+
+### pluginErrorDocPath
+```ts
+function pluginErrorDocPath({ code }: { code: PluginErrorCode; }): string
 ```
 
 ### pluginIconSchema
@@ -3535,6 +3585,11 @@ function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet
 ### settingsSectionRoute
 ```ts
 function settingsSectionRoute(contribution: ContributedSettingsSection): RouteDefinition | undefined
+```
+
+### sharedState
+```ts
+function sharedState<T>({ key, version, create, }: { key: string; version?: number; create: () => T; }): T
 ```
 
 ### simpleTestEnvelope

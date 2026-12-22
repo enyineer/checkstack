@@ -14,6 +14,8 @@ import {
   installEventSchema,
   extensionPointListingSchema,
   installSourceSchema,
+  installChangeSchema,
+  pluginInstanceStateSchema,
 } from "./schemas";
 
 // Confirmation tokens: the UI must echo back a typed phrase before destructive
@@ -126,16 +128,20 @@ export const pluginManagerContract = {
     .output(installPreviewSchema),
 
   /**
-   * Install a plugin (or bundle) from a source. Re-runs validation and
-   * compatibility — the preview is non-binding. Persists the artifact to
-   * `plugin_artifacts` and broadcasts to all instances.
+   * Install a plugin (or bundle) from a source, or replace the installed
+   * version of it. Re-runs every check: the preview is non-binding.
+   *
+   * The plugin is started on the instance handling the call first. When it does
+   * not start, nothing is saved, the version that ran before runs again and the
+   * call fails with the reason. Then every other instance follows, and
+   * `instances` says how each of them fared.
    */
   install: proc({
     ai: {
       title: "Install plugin",
       effect: "mutate",
       description:
-        "Install a plugin or bundle from a source and load it on all instances. This runs third-party code on the platform and requires the typed confirmation phrase from the user; preview with {{tool:pluginmanager.previewInstall}} first.",
+        "Install a plugin or bundle from a source and load it on all instances, or upgrade or downgrade the installed version of it in place (its data is kept). When the new version does not start, the call fails and the old version keeps running. This runs third-party code on the platform and requires the typed confirmation phrase from the user; preview with {{tool:pluginmanager.previewInstall}} first.",
     },
     userType: "user",
     access: [pluginManagerAccess.manage],
@@ -148,9 +154,24 @@ export const pluginManagerContract = {
     )
     .output(
       z.object({
+        /**
+         * True when every running instance runs this version. False: the
+         * instance that handled the call runs it, and `instances` and
+         * `pendingInstances` say which others do not.
+         */
         success: z.boolean(),
         bundleId: ResourceIdSchema.nullable(),
         installedPackages: z.array(z.string()),
+        change: installChangeSchema,
+        version: z.string(),
+        /** The version it replaced. */
+        previousVersion: z.string().optional(),
+        /**
+         * How every running instance fared. An instance that did not answer in
+         * time is missing here and counted in `pendingInstances`.
+         */
+        instances: z.array(pluginInstanceStateSchema),
+        pendingInstances: z.number().int().nonnegative(),
       }),
     ),
 
@@ -204,6 +225,8 @@ export const pluginManagerContract = {
       z.object({
         success: z.boolean(),
         uninstalledPackages: z.array(z.string()),
+        /** Schemas that were kept because another plugin owns them. */
+        schemasKept: z.array(z.string()),
       }),
     ),
 

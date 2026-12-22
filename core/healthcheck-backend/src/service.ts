@@ -45,7 +45,7 @@ import {
 } from "./assertion-sets";
 import { gradeSatelliteResult } from "./satellite-grading";
 import { assertNoSatellitesForPush } from "./push-guards";
-import { isPushStrategy } from "@checkstack/healthcheck-backend-api";
+import { type HealthCheckStrategy, isPushStrategy } from "@checkstack/healthcheck-backend-api";
 import { resolveCheckSecretValues } from "./check-secret-values";
 import {
   liftRunCaptures,
@@ -3324,16 +3324,7 @@ export class HealthCheckService {
     }>;
     bucketIntervalMs: number;
     rangeStart: Date;
-    strategy?: {
-      mergeResult: (args: {
-        existing: Record<string, unknown> | undefined;
-        run: {
-          status: "healthy" | "unhealthy" | "degraded";
-          latencyMs?: number;
-          metadata?: unknown;
-        };
-      }) => unknown;
-    };
+    strategy?: Pick<HealthCheckStrategy, "mergeResult">;
   }): NormalizedBucket[] {
     const { runs, bucketIntervalMs, rangeStart, strategy } = params;
 
@@ -3391,12 +3382,11 @@ export class HealthCheckService {
       let aggregatedResult: Record<string, unknown> | undefined;
       if (strategy) {
         // Incrementally merge each run's result
-        let strategyResult: Record<string, unknown> | undefined;
+        let strategyResult:
+          | ReturnType<HealthCheckStrategy["mergeResult"]>
+          | undefined;
         for (const run of bucket.runs) {
-          strategyResult = strategy.mergeResult({ existing: strategyResult, run }) as Record<
-            string,
-            unknown
-          >;
+          strategyResult = strategy.mergeResult({ existing: strategyResult, run });
         }
 
         // Aggregate collector data if collector registry is available

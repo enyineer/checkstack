@@ -9,8 +9,13 @@ import {
   type HistoryState,
 } from "./history.logic";
 
-/** One stable id per focused text element, for typing-burst coalescing. */
+/**
+ * One stable id per focused text element, for typing-burst coalescing.
+ *
+ * @perCopy undo state of the one automation editor on the page.
+ */
 const elementKeys = new WeakMap<object, string>();
+/** @perCopy undo state of the one automation editor on the page. */
 let elementKeyCounter = 0;
 
 /**
@@ -36,6 +41,8 @@ export function coalesceKeyFor(element: Element | null): string | undefined {
  * interaction. Tracked from the events themselves rather than from focus:
  * Safari does not focus a clicked button, so "focus is still in the name
  * field" would wrongly merge a click on Add into the typing burst.
+ *
+ * @perCopy undo state of the one automation editor on the page.
  */
 let typingTarget: Element | null = null;
 

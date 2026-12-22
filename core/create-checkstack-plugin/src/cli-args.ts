@@ -17,7 +17,7 @@
  *   - `--yes` to accept defaults non-interactively (used by the e2e test).
  */
 
-import { FAMILY_IDS, familyIdSchema } from "@checkstack/scripts/scaffold";
+import { FAMILY_IDS, familyIdSchema, isReservedPluginId } from "@checkstack/scripts/scaffold";
 
 export interface CliArgs {
   /** Positional target directory, if given. */
@@ -163,6 +163,12 @@ export function validateBaseName(name: string): {
   }
   if (new Set(["checkstack", "core", "api", "common"]).has(name)) {
     return { valid: false, error: `'${name}' is a reserved name` };
+  }
+  if (isReservedPluginId(name)) {
+    return {
+      valid: false,
+      error: `'${name}' is the id of a built-in plugin, so the plugin could never be installed. Choose another name, e.g. 'acme-${name}'`,
+    };
   }
   return { valid: true };
 }

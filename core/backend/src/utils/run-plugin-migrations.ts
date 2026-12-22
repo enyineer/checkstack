@@ -3,6 +3,7 @@ import { migrate as defaultMigrate } from "drizzle-orm/node-postgres/migrator";
 import type { Pool, PoolClient } from "pg";
 import { rootLogger } from "../logger";
 import { buildPendingIndexesOnline } from "./online-index-builds";
+import { inspectMigrations, type MigrationDrift } from "./migration-drift";
 import {
   readPluginOwnedObjects,
   relocateLegacyPublicObjects,
@@ -20,6 +21,30 @@ export interface RunPluginMigrationsArgs {
    * Also used by Drizzle for the per-plugin `__drizzle_migrations` table.
    */
   migrationsSchema: string;
+  /**
+   * Schemas of ids the plugin was known by. When one exists and the current
+   * one does not, it is renamed BEFORE migrating, so a renamed plugin keeps its
+   * data instead of starting with an empty schema.
+   */
+  previousSchemas?: readonly string[];
+  /**
+   * Runs first, under the migration lock: settle who owns the schema before
+   * anything is created in it (see `displaced-plugin-data.ts`).
+   */
+  settleOwnership?: (args: {
+    client: PoolClient;
+    schema: string;
+    migrationsFolder: string;
+  }) => Promise<void>;
+  /**
+   * Compares the shipped files with what this database applied and records the
+   * new ones. Injectable for tests.
+   */
+  inspect?: (args: {
+    client: PoolClient;
+    schema: string;
+    migrationsFolder: string;
+  }) => Promise<{ drift: MigrationDrift; record: () => Promise<void> }>;
   /**
    * Builds the Drizzle instance the migrator runs against. Defaults to one
    * bound to the pinned `client`. Injectable so tests can run without a real
@@ -138,6 +163,29 @@ const defaultRelocateLegacyObjects = async ({
   await relocateLegacyPublicObjects({ client, schema, owned });
 };
 
+/** Rename the schema of a former plugin id, when the current one is not there yet. */
+async function adoptPreviousSchema({
+  client,
+  migrationsSchema,
+  previousSchemas,
+}: {
+  client: PoolClient;
+  migrationsSchema: string;
+  previousSchemas: readonly string[];
+}): Promise<void> {
+  if (previousSchemas.length === 0) return;
+  const { rows } = await client.query<{ schema_name: string }>(
+    "SELECT schema_name FROM information_schema.schemata WHERE schema_name = ANY($1)",
+    [[migrationsSchema, ...previousSchemas]],
+  );
+  const present = new Set(rows.map((row) => row.schema_name));
+  if (present.has(migrationsSchema)) return;
+  const previous = previousSchemas.find((schema) => present.has(schema));
+  if (!previous) return;
+  rootLogger.info(`🔄 Renaming schema ${previous} -> ${migrationsSchema}`);
+  await client.query(`ALTER SCHEMA "${previous}" RENAME TO "${migrationsSchema}"`);
+}
+
 /**
  * Run a plugin's Drizzle migrations on a SINGLE pinned pool connection.
  *
@@ -195,13 +243,23 @@ export async function runPluginMigrations({
   relocateLegacyObjects = defaultRelocateLegacyObjects,
   buildIndexesOnline = defaultBuildIndexesOnline,
   migrationLock = advisoryMigrationLock,
-}: RunPluginMigrationsArgs): Promise<void> {
+  previousSchemas = [],
+  settleOwnership,
+  inspect = inspectMigrations,
+}: RunPluginMigrationsArgs): Promise<MigrationDrift> {
   const client = await pool.connect();
   let lockHeld = false;
   let discardClient = false;
   try {
     await migrationLock.acquire({ client, schema: migrationsSchema });
     lockHeld = true;
+
+    await settleOwnership?.({
+      client,
+      schema: migrationsSchema,
+      migrationsFolder,
+    });
+    await adoptPreviousSchema({ client, migrationsSchema, previousSchemas });
 
     // Create the schema BEFORE anything points at it, so relocated and newly
     // created objects have a home and never fall through to `public`.
@@ -218,6 +276,13 @@ export async function runPluginMigrations({
     // Strict search_path: plugin schema only, no `public` fallback.
     await client.query(`SET search_path = "${migrationsSchema}"`);
 
+    // Before the index step rewrites the files of this disposable copy.
+    const { drift, record } = await inspect({
+      client,
+      schema: migrationsSchema,
+      migrationsFolder,
+    });
+
     // Online index builds for existing tables, before the transactional run.
     await buildIndexesOnline({
       client,
@@ -229,6 +294,8 @@ export async function runPluginMigrations({
       migrationsFolder,
       migrationsSchema,
     });
+    await record();
+    return drift;
   } finally {
     // Reset before the client returns to the pool so the setting never leaks
     // onto an unrelated query that later reuses this physical connection.

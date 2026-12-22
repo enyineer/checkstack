@@ -352,6 +352,7 @@ To install it into an instance, open **Settings > Platform > Plugins** in Checks
 ## Where to go next
 
 - [How to contribute X](/checkstack/developer-guide/reference/how-to-contribute/) lists every extension point with its package and guide.
+- [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/) explains every error code you may meet on the way.
 - [Backend plugins](/checkstack/developer-guide/backend/plugins/) and [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) cover registration in depth.
 - [Plugin system](/checkstack/developer-guide/architecture/plugin-system/) and [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/) explain how plugins are loaded and why they are laid out this way.
 - [Contributing](/checkstack/developer-guide/getting-started/contributing/) covers working inside the monorepo.

@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "../../utils/registered-context";
 import React from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ChevronRight, X } from "lucide-react";
@@ -60,10 +61,16 @@ interface StepPanelContextValue {
   registerItem: (itemId: string) => () => void;
 }
 
-const StepPanelContext = React.createContext<StepPanelContextValue | null>(null);
+const StepPanelContext = createRegisteredContext<StepPanelContextValue | null>(
+  "ui.StepPanelContext",
+  null,
+);
 
 /** Depth of the rows rendered here: 0 in the automation, N inside frame N-1. */
-const StepPanelDepthContext = React.createContext(0);
+const StepPanelDepthContext = createRegisteredContext(
+  "ui.StepPanelDepthContext",
+  0,
+);
 
 /** Focus the header button of the row a frame was opened from. */
 function focusRow(rowId: string): void {

@@ -1,9 +1,16 @@
 import { describe, expect, it } from "bun:test";
-import type { InstalledPlugin } from "@checkstack/pluginmanager-common";
+import type {
+  InstalledPlugin,
+  InstallPreview,
+  PluginInstanceState,
+} from "@checkstack/pluginmanager-common";
 import {
   anyAction,
+  installOutcome,
+  installTitle,
   isInstalledByYou,
   originOf,
+  pluginProblems,
   removablePackage,
 } from "./pluginDisplay.logic";
 
@@ -15,6 +22,7 @@ const pkg = (over: Partial<InstalledPlugin>): InstalledPlugin => ({
   isUninstallable: false,
   isPrimary: true,
   bundleId: null,
+  instances: [],
   source: null,
   ...over,
 });
@@ -43,5 +51,78 @@ describe("plugin feature display", () => {
   it("hides the Actions column when no row has an action", () => {
     expect(anyAction([feature([pkg({})])])).toBe(false);
     expect(anyAction([feature([pkg({ isUninstallable: true })])])).toBe(true);
+  });
+});
+
+const state = (over: Partial<PluginInstanceState> = {}): PluginInstanceState => ({
+  instanceId: "a",
+  hostname: "pod-a",
+  status: "running",
+  version: "1.1.0",
+  runningVersion: null,
+  code: null,
+  error: null,
+  warnings: [],
+  ...over,
+});
+
+describe("pluginProblems", () => {
+  it("is empty for a running plugin", () => {
+    expect(pluginProblems(feature([pkg({ instances: [state()] })]))).toEqual([]);
+  });
+
+  it("names a failure once for all instances that share it", () => {
+    const failure = { status: "failed", error: "init failed [CSP109]", code: "CSP109" } as const;
+    const all = [state(failure), state({ ...failure, instanceId: "b" })];
+    expect(pluginProblems(feature([pkg({ instances: all })]))).toEqual([
+      { tone: "error", headline: "Not running", message: failure.error, code: "CSP109" },
+    ]);
+    const some = [state(failure), state({ instanceId: "b" })];
+    expect(pluginProblems(feature([pkg({ instances: some })]))[0]?.headline).toBe(
+      "Not running (1 of 2 instances)",
+    );
+  });
+
+  it("says which version still runs, and links a warning to its rule", () => {
+    const problems = pluginProblems(
+      feature([
+        pkg({
+          instances: [
+            state({ status: "failed", runningVersion: "1.0.0", warnings: ["edited [CSP115]"] }),
+          ],
+        }),
+      ]),
+    );
+    expect(problems.map(({ headline, code }) => [headline, code])).toEqual([
+      ["Still running 1.0.0: 1.1.0 did not start", undefined],
+      ["Runs with a warning", "CSP115"],
+    ]);
+  });
+});
+
+describe("install texts", () => {
+  const preview = (change: InstallPreview["change"]) =>
+    ({
+      change,
+      installedVersion: "1.0.0",
+      primary: { name: "@acme/x", version: "1.1.0" },
+    }) as InstallPreview;
+
+  it("names an upgrade and a downgrade with both versions", () => {
+    expect(installTitle({ preview: preview("install") })).toBe("Install @acme/x 1.1.0");
+    expect(installTitle({ preview: preview("upgrade") })).toBe(
+      "Upgrade @acme/x from 1.0.0 to 1.1.0",
+    );
+    expect(installTitle({ preview: preview("downgrade") })).toContain("Downgrade");
+  });
+
+  it("calls an install complete only when every instance runs it", () => {
+    const outcome = (instances: PluginInstanceState[], pendingInstances = 0) =>
+      installOutcome({ change: "upgrade", version: "1.1.0", instances, pendingInstances });
+    expect(outcome([state(), state()])).toEqual({ complete: true, text: "Upgraded to 1.1.0" });
+    expect(outcome([state(), state({ status: "failed" })], 1)).toEqual({
+      complete: false,
+      text: "Upgraded to 1.1.0, but 1 of 3 instances could not start it and 1 of 3 instances did not report yet. See the plugin list.",
+    });
   });
 });

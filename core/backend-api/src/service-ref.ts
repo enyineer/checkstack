@@ -1,3 +1,4 @@
+import { assertDottedId } from "@checkstack/common";
 export type ServiceRef<T> = {
   id: string;
   T: T;
@@ -11,6 +12,7 @@ export type ServiceRef<T> = {
 };
 
 export function createServiceRef<T>(id: string): ServiceRef<T> {
+  assertDottedId({ id, what: "createServiceRef" });
   return {
     id,
     T: undefined as T,

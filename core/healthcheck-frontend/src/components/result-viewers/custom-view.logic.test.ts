@@ -11,13 +11,13 @@ describe("customViewTargets", () => {
         { kind: "value", id: "e3", label: "Odd", value: [1, 2] },
       ],
       viewerKinds: new Map([
-        ["e1", "tlsCertificateChain"],
-        ["e1:body", "tlsCertificateChain"],
-        ["e3", "dnsRecords"],
+        ["e1", "healthcheck.tlsCertificateChain"],
+        ["e1:body", "healthcheck.tlsCertificateChain"],
+        ["e3", "healthcheck.dnsRecords"],
       ]),
     });
     expect(targets).toEqual([
-      { sectionId: "e1", label: "Certificate", viewerKind: "tlsCertificateChain", value: { daysRemaining: 3 } },
+      { sectionId: "e1", label: "Certificate", viewerKind: "healthcheck.tlsCertificateChain", value: { daysRemaining: 3 } },
     ]);
   });
 });

@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import { oc } from "@orpc/contract";
 import type { ContractProcedureBuilder } from "@orpc/contract";
 import type { Schema, ErrorMap } from "@orpc/contract";
@@ -137,7 +138,5 @@ export function resolveOperationType(
   if (ai !== undefined && "effect" in ai) {
     return ai.effect === "read" ? "query" : "mutation";
   }
-  throw new Error(
-    "proc(): `operationType` is required when `ai` has no `effect` (exclude / handTool) and for service / anonymous procedures.",
-  );
+  throw pluginError({ code: "CSP315", message: "proc(): `operationType` is required when `ai` has no `effect` (exclude / handTool) and for service / anonymous procedures." });
 }

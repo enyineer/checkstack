@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 import { proc } from "./procedure-builder";
 import type { AccessRule } from "./access-utils";
@@ -296,9 +297,7 @@ export function defineSettings<
   let procedures: Record<string, unknown> = {};
   if (access) {
     if (!ai) {
-      throw new Error(
-        `defineSettings("${id}"): "ai" (descriptions of the get and update tools) is required when "access" is set.`,
-      );
+      throw pluginError({ code: "CSP313", message: `defineSettings("${id}"): "ai" (descriptions of the get and update tools) is required when "access" is set.` });
     }
     names = options.names ?? {
       get: `get${pascal(id)}Settings` as TGet,

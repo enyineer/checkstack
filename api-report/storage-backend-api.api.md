@@ -47,7 +47,7 @@ interface StorageAdapterExtensionPoint { register(adapter: RegisteredStorageAdap
 
 ### StorageAdapterUnavailableError
 ```ts
-class StorageAdapterUnavailableError { cause?: unknown; constructor(__0: { adapterId: string; cause?: unknown; }); message: string; name: string; readonly code: StorageErrorCode; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class StorageAdapterUnavailableError { cause?: unknown; constructor(__0: { adapterId: string; cause?: unknown; }); message: string; name: string; readonly __@STORAGE_ERROR_BRAND@112328: true; readonly code: StorageErrorCode; stack?: string | undefined; static __@hasInstance@32366(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### StorageBackend
@@ -62,7 +62,7 @@ interface StorageByteRange { start: number; endInclusive?: number; }
 
 ### StorageError
 ```ts
-class StorageError { cause?: unknown; constructor(__0: { code: StorageErrorCode; message: string; cause?: unknown; }); message: string; name: string; readonly code: StorageErrorCode; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class StorageError { cause?: unknown; constructor(__0: { code: StorageErrorCode; message: string; cause?: unknown; }); message: string; name: string; readonly __@STORAGE_ERROR_BRAND@112328: true; readonly code: StorageErrorCode; stack?: string | undefined; static __@hasInstance@32366(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### StorageErrorCode
@@ -72,7 +72,7 @@ type StorageErrorCode = "not-configured" | "integrity" | "too-large" | "unknown-
 
 ### StorageIntegrityError
 ```ts
-class StorageIntegrityError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly code: StorageErrorCode; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class StorageIntegrityError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly __@STORAGE_ERROR_BRAND@112328: true; readonly __@STORAGE_INTEGRITY_ERROR_BRAND@112353: true; readonly code: StorageErrorCode; stack?: string | undefined; static __@hasInstance@32366(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### StorageListEntry
@@ -87,7 +87,7 @@ interface StorageNamespaceDefinition { id: string; sizeClass: StorageSizeClass; 
 
 ### StorageNotConfiguredError
 ```ts
-class StorageNotConfiguredError { cause?: unknown; constructor(__0: { namespace: string; sizeClass: StorageSizeClass; }); message: string; name: string; readonly code: StorageErrorCode; readonly namespace: string; readonly sizeClass: "small" | "large"; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class StorageNotConfiguredError { cause?: unknown; constructor(__0: { namespace: string; sizeClass: StorageSizeClass; }); message: string; name: string; readonly __@STORAGE_ERROR_BRAND@112328: true; readonly code: StorageErrorCode; readonly namespace: string; readonly sizeClass: "small" | "large"; stack?: string | undefined; static __@hasInstance@32366(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### StorageObjectStat
@@ -97,7 +97,7 @@ interface StorageObjectStat { size: number; contentType?: string; }
 
 ### StorageObjectTooLargeError
 ```ts
-class StorageObjectTooLargeError { cause?: unknown; constructor(__0: { size: number; maxObjectBytes: number; adapterName: string; }); message: string; name: string; readonly code: StorageErrorCode; readonly maxObjectBytes: number; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class StorageObjectTooLargeError { cause?: unknown; constructor(__0: { size: number; maxObjectBytes: number; adapterName: string; }); message: string; name: string; readonly __@STORAGE_ERROR_BRAND@112328: true; readonly code: StorageErrorCode; readonly maxObjectBytes: number; stack?: string | undefined; static __@hasInstance@32366(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### StorageReadResult
@@ -117,7 +117,7 @@ type StorageSizeClass = z.infer<typeof StorageSizeClassSchema>;
 
 ### StorageUnknownNamespaceError
 ```ts
-class StorageUnknownNamespaceError { cause?: unknown; constructor(__0: { namespace: string; }); message: string; name: string; readonly code: StorageErrorCode; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class StorageUnknownNamespaceError { cause?: unknown; constructor(__0: { namespace: string; }); message: string; name: string; readonly __@STORAGE_ERROR_BRAND@112328: true; readonly code: StorageErrorCode; stack?: string | undefined; static __@hasInstance@32366(value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### StoredObject

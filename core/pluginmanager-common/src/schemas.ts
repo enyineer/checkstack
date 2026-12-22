@@ -17,7 +17,10 @@ export const compatibilityIssueSchema = z.object({
     "version-mismatch",
     "platform-version-mismatch",
     "remote-name-collision",
+    "plugin-id-taken",
   ]),
+  /** Stable code of the rule (`CSP709`), explained on the boot rules page. */
+  code: z.string(),
   dependency: z.string(),
   declared: z.string(),
   actual: z.string().optional(),
@@ -29,7 +32,20 @@ export type CompatibilityIssue = z.infer<typeof compatibilityIssueSchema>;
 // Preview-install / preview-uninstall result shapes.
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** What installing would change on this platform. */
+export const installChangeSchema = z.enum([
+  "install",
+  "upgrade",
+  "downgrade",
+  "reinstall",
+]);
+export type InstallChange = z.infer<typeof installChangeSchema>;
+
 export const installPreviewSchema = z.object({
+  /** `install` for a new plugin, otherwise what happens to the installed one. */
+  change: installChangeSchema,
+  /** The version installed now, when the plugin is installed. */
+  installedVersion: z.string().optional(),
   /** Validated package.json of the primary package. */
   primary: installPackageMetadataSchema,
   /** Validated package.json for every package in the bundle (including primary). */
@@ -49,8 +65,16 @@ export const uninstallPreviewSchema = z.object({
   siblings: z.array(z.string()),
   /** Other plugins (NOT in this bundle) that depend on this plugin. */
   dependents: z.array(z.string()),
-  /** Will this drop the plugin's Postgres schema? */
+  /** The Postgres schemas that go when the data is deleted. */
   schemasToDrop: z.array(z.string()),
+  /** Schemas that stay even then, because another plugin owns them. */
+  schemasKept: z.array(
+    z.object({
+      schema: z.string(),
+      /** The owning package, or absent for a built-in plugin. */
+      ownedBy: z.string().optional(),
+    }),
+  ),
   /** How many plugin_configs rows will be deleted? */
   pluginConfigCount: z.number().int().nonnegative(),
 });
@@ -76,7 +100,26 @@ export type InstallSource = z.infer<typeof installSourceSchema>;
 // Installed-plugin row returned from `list`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** What one running instance made of an installed package. */
+export const pluginInstanceStateSchema = z.object({
+  instanceId: z.string(),
+  hostname: z.string(),
+  status: z.enum(["running", "failed"]),
+  /** The version this is about: the one running, or the one that failed. */
+  version: z.string(),
+  /** The version still running after `version` failed to take over. */
+  runningVersion: z.string().nullable(),
+  /** Stable error code (`CSP714`), explained on the boot rules page. */
+  code: z.string().nullable(),
+  error: z.string().nullable(),
+  /** Problems that do not keep the plugin from running. */
+  warnings: z.array(z.string()),
+});
+export type PluginInstanceState = z.infer<typeof pluginInstanceStateSchema>;
+
 export const installedPluginSchema = z.object({
+  /** Per running instance. Empty for a plugin built into the platform. */
+  instances: z.array(pluginInstanceStateSchema),
   name: z.string(),
   version: z.string(),
   type: pluginPackageTypeSchema,

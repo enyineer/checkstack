@@ -43,7 +43,7 @@ export function createTargetProviderRegistry(): TargetProviderRegistry {
   // removes it.
   const providers = createOwnedRegistry<RegisteredTargetProvider>({
     name: "automation.targetProvider",
-    idMode: "global",
+    idMode: "global", notNamespaced: "four built-in dimensions are bare, the rest is checked in validate",
     idOf: (registered) => registered.dimension,
     validate: ({ definition, owner }) => {
       if (isBuiltinTargetDimension(definition.dimension)) return;

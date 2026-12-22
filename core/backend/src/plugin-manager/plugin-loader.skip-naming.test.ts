@@ -1,13 +1,10 @@
 import { testPluginMetadata } from "@checkstack/common";
-import type { CleanupHandler } from "@checkstack/backend-api";
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { createBackendPlugin } from "@checkstack/backend-api";
-import type { AccessRule, PluginMetadata } from "@checkstack/common";
 import { ServiceRegistry } from "../services/service-registry";
-import { createExtensionPointManager } from "./extension-points";
 import { registerPlugin, type PluginLoaderDeps } from "./plugin-loader";
+import { createTestHostState } from "./testing";
 import type { PendingInit } from "./types";
-import type { AnyContractRouter } from "@orpc/contract";
 import { rootLogger } from "../logger";
 
 /**
@@ -27,25 +24,7 @@ import { rootLogger } from "../logger";
  */
 
 function makeDeps(registry: ServiceRegistry): PluginLoaderDeps {
-  return {
-    registry,
-    pluginRpcRouters: new Map<string, unknown>(),
-    pluginHttpHandlers: new Map<string, (req: Request) => Promise<Response>>(),
-    extensionPointManager: createExtensionPointManager(),
-    registeredAccessRules: [] as (AccessRule & { pluginId: string })[],
-    getAllAccessRules: () => [],
-    registerContractAccessRules: () => {},
-    registerReadinessCheck: () => {},
-    registeredCapabilities: [],
-    shutdownHooks: new Map(),
-    getAllCapabilities: () => [],
-    getResourceKinds: () => [],
-    getAnonymousUsableAccessRuleIds: () => [],
-    db: {} as PluginLoaderDeps["db"],
-    pluginMetadataRegistry: new Map<string, PluginMetadata>(),
-    cleanupHandlers: new Map<string, CleanupHandler[]>(),
-    pluginContractRegistry: new Map<string, AnyContractRouter>(),
-  };
+  return createTestHostState({ registry });
 }
 
 // A module whose `default` export is missing models a package mis-typed as a

@@ -10,7 +10,7 @@ import { HttpStepsField } from "./HttpStepsField";
 
 /**
  * The HTTP flow's step editor: replaces the JSON text editor of the `steps`
- * field (field kind `httpSteps`) with cards, a step panel and test results.
+ * field (field kind `healthcheck-http.steps`) with cards, a step panel and test results.
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,

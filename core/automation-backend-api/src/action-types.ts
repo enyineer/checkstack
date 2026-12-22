@@ -431,9 +431,7 @@ export interface TriggerDefinition<
  * so every trigger is type-checked with its full payload and config generics
  * before it is erased for storage.
  */
-export const DEFINED_TRIGGER: unique symbol = Symbol.for(
-  "checkstack.automation.definedTrigger",
-);
+export const DEFINED_TRIGGER = "use defineTrigger()";
 
 /** A trigger definition checked by {@link defineTrigger}, generics kept. */
 export type DefinedTriggerOf<TPayload, TConfig> = TriggerDefinition<
@@ -826,9 +824,7 @@ export interface ActionDefinition<
  * so every action is type-checked with its full config and artifact generics
  * before it is erased for storage.
  */
-export const DEFINED_ACTION: unique symbol = Symbol.for(
-  "checkstack.automation.definedAction",
-);
+export const DEFINED_ACTION = "use defineAction()";
 
 /** An action definition checked by {@link defineAction}, generics kept. */
 export type DefinedActionOf<TConfig, TArtifact> = ActionDefinition<

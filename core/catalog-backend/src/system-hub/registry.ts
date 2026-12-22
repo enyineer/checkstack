@@ -30,7 +30,7 @@ export function createSystemHubRegistry(): SystemHubRegistry {
   // duplicate throws, naming both plugins; a source leaves on uninstall.
   const contributors = createOwnedRegistry<SystemHubContributor>({
     name: "catalog.systemHub",
-    idMode: "global",
+    idMode: "global", notNamespaced: "the hub groups by its own contributor key",
     idOf: (contributor) => contributor.sourceId,
     validate: ({ id, owner }) => {
       if (id !== owner.pluginId && !id.startsWith(`${owner.pluginId}.`)) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { Glob } from "bun";
 import path from "node:path";
 import type { AnyContractRouter } from "@orpc/contract";
-import { validateContractInstanceAccess } from "./plugin-loader";
+import { validatePluginContract } from "@checkstack/backend-api/host";
 
 /**
  * Whole-repo conformance for the REAL RPC contracts (the boot-time validator's
@@ -10,7 +10,7 @@ import { validateContractInstanceAccess } from "./plugin-loader";
  * validator cannot give on its own:
  *
  *  1. Every shipped `*-common` contract is boot-valid - i.e. no procedure would
- *     trip `validateContractInstanceAccess` when the plugin manager loads it
+ *     trip `validatePluginContract` when the plugin manager loads it
  *     (fail-open on a scopable type, an id param that names no input field,
  *     a listFilter without exactly one access rule).
  *
@@ -133,18 +133,20 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
     expect(teamScopableTypes.size).toBeGreaterThan(5);
   });
 
-  it("every shipped contract is boot-valid (validateContractInstanceAccess)", () => {
-    const validationErrors: string[] = [];
-    for (const { pluginId, contract } of contracts) {
-      validateContractInstanceAccess({
+  it("every shipped contract is boot-valid (validatePluginContract)", () => {
+    const problems = contracts.flatMap(({ pluginId, contract }) =>
+      validatePluginContract({
         pluginId,
-        // The real contract satisfies the shape the validator reads; the cast
-        // matches the sibling unit test's faker (validator only reads ~orpc.meta).
+        // The validator only reads `~orpc.meta` and the input schema.
         contract: contract as unknown as AnyContractRouter,
-        validationErrors,
-      });
-    }
-    expect(validationErrors).toEqual([]);
+        registeredRuleIds: new Set(),
+        registeredResourceTypes: new Set(),
+      }).filter(
+        // Registrations are not visible in a contract; the boot checks those.
+        ({ code }) => code !== "CSP401" && code !== "CSP410",
+      ),
+    );
+    expect(problems).toEqual([]);
   });
 
   // Modes that authorize against the RULE'S OWN resource type: the ids they

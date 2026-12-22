@@ -53,7 +53,7 @@ A queue backend, for example:
 
 ```ts
 export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
-  id = "bullmq"; // persisted as the active-backend id: never rename
+  id = "bullmq"; // stored as the active backend: never rename. Yours is "<pluginId>.<name>"
   label = "BullMQ (Redis)";
   description = "Distributed queue on Redis.";
   config = new Versioned({ version: 1, schema: bullmqConfigSchema });
@@ -96,7 +96,7 @@ const hosted: PluginIcon = { url: "https://cdn.example.com/acme.svg" };
 
 Every registry is built on `createOwnedRegistry` (id-keyed) or `createOwnedList` (contributions without an id) from `@checkstack/backend-api`. It gives each registry the same guarantees:
 
-- **Qualified ids.** `idMode: "prefix"` stores `<pluginId>.<localId>` (the contributor never types the plugin id). `"verify"` takes an id the contributor already qualified and rejects one outside its own plugin id (the spoofing check; a plugin that keeps legacy ids declares them with `allowedNamespaces`). `"global"` is only for ids persisted unqualified before this rule (`memory`, `local`, `github`); new registries use `"prefix"` or `"verify"`. The queue and cache backend registries (`queue.backend`, `cache.backend`) stay `"global"`: the active backend id and its stored config row are keyed by `memory` / `bullmq` / `redis`, and the managers resolve them through the registry, never by comparing the id.
+- **Qualified ids.** `idMode: "prefix"` stores `<pluginId>.<localId>` (the contributor never types the plugin id). `"verify"` takes an id the contributor already qualified and rejects one outside its own plugin id (the spoofing check; a plugin that keeps legacy ids declares them with `allowedNamespaces`). `"legacy"` is `"verify"` for a registry whose built-in ids were stored without a prefix before this rule (`memory`, `bullmq`, `redis`): a plugin that ships with the platform keeps them, and every other plugin must qualify its ids. So a queue backend of plugin `acme-nats` is `acme-nats.nats`, never `nats`. `"global"` is for keys that are not a plugin's own name (a URL, a single slot, a word of the platform's vocabulary), and `notNamespaced` says why.
 - **Duplicates throw**, naming both plugins: `Duplicate healthcheck.strategy "a.http": plugin 'a' already registered it, so plugin 'b' cannot register it too.` There is no silent overwrite and no "keep the first".
 - **Uninstall removes contributions.** Every owned registry joins a process roster and the plugin manager calls `unregisterByOwner` on all of them when a plugin is uninstalled. The health-check strategy and collector registries are no exception: there is no health-check special case in the plugin manager. Use `onRemoved` for secondary state (derived access rules, caches, timers).
 

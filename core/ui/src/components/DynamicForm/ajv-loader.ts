@@ -19,8 +19,11 @@ function unwrapDefault<T>(value: T | { default: T }): T {
     : value;
 }
 
+/** @perCopy a lazily loaded validator and who waits for it. */
 let strictOff: AjvInstance | undefined;
+/** @perCopy a lazily loaded validator and who waits for it. */
 const listeners = new Set<() => void>();
+/** @perCopy a lazily loaded validator and who waits for it. */
 let strictOffLoading: Promise<AjvInstance> | undefined;
 
 /** Start (idempotently) loading Ajv; resolves with the shared instance. */

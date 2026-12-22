@@ -28,6 +28,7 @@ import {
  */
 const ALWAYS_TRUE = (): boolean => true;
 const ALWAYS_FALSE = (): boolean => false;
+/** @perCopy a cache of derived functions. */
 const canAccessBySubset = new WeakMap<
   readonly string[],
   (id: string) => boolean

@@ -25,8 +25,8 @@ import {
 } from "@checkstack/test-utils-backend";
 import type { Hono } from "hono";
 import { ServiceRegistry } from "../services/service-registry";
-import { createExtensionPointManager } from "./extension-points";
-import type { IncompatiblePlugin } from "./host-compatibility";
+import type { SkippedPlugin } from "./host-compatibility";
+import { createTestHostState } from "./testing";
 
 /**
  * The ordering guarantee behind `checkstack.engines`: a runtime plugin whose
@@ -68,6 +68,8 @@ beforeAll(() => {
       migrationsSchema: string;
     }) => {
       migrationCalls.push(migrationsSchema);
+      if (migrationsSchema === "plugin_breaks-migration") throw new Error("bad SQL");
+      return { edited: [], skipped: [] };
     },
   }));
   mock.module(path.join(srcDir, "utils", "strip-public-schema"), () => ({
@@ -143,19 +145,21 @@ function row({
   pluginId,
   engines,
   bundleId = null,
+  installed = true,
 }: {
   name: string;
   dir: string;
   pluginId: string;
   engines?: string;
   bundleId?: string | null;
+  installed?: boolean;
 }): Row {
   return {
     name,
     path: dir,
     type: "backend",
     enabled: true,
-    isUninstallable: true,
+    isUninstallable: installed,
     bundleId,
     metadata: { checkstack: { type: "backend", pluginId, engines } },
   };
@@ -165,6 +169,7 @@ function row({
 function dbReturning(rows: Row[]) {
   const result = Object.assign(Promise.resolve(rows), {
     limit: async () => rows,
+    orderBy: async () => rows,
   });
   return {
     select: () => ({ from: () => ({ where: () => result }) }),
@@ -179,7 +184,7 @@ async function boot({
   rows: Row[];
   hostVersion: string;
   registered: Array<{ name: string; plugin: BackendPlugin }>;
-}): Promise<IncompatiblePlugin[]> {
+}): Promise<SkippedPlugin[]> {
   plugins.clear();
   for (const { name, plugin } of registered) plugins.set(name, plugin);
   const registry = new ServiceRegistry();
@@ -187,32 +192,17 @@ async function boot({
   registry.register(coreServices.queueManager, createMockQueueManager());
   registry.register(hostServices.eventBus, createMockEventBus() as never);
   registry.register(coreServices.rpcClient, { forPlugin: () => ({}) } as never);
-  const skipped: IncompatiblePlugin[] = [];
+  const skipped: SkippedPlugin[] = [];
   await loadPlugins({
     rootRouter: { route: () => {}, all: () => {}, newResponse: () => {} } as unknown as Hono,
-    deps: {
+    deps: createTestHostState({
       registry,
-      pluginRpcRouters: new Map(),
-      pluginHttpHandlers: new Map(),
-      extensionPointManager: createExtensionPointManager(),
-      registeredAccessRules: [],
-      getAllAccessRules: () => [],
-      registerContractAccessRules: () => {},
-      registerReadinessCheck: () => {},
-      registeredCapabilities: [],
-      shutdownHooks: new Map(),
-      getAllCapabilities: () => [],
-      getResourceKinds: () => [],
-      getAnonymousUsableAccessRuleIds: () => [],
       db: dbReturning(rows),
-      pluginMetadataRegistry: new Map(),
-      cleanupHandlers: new Map(),
-      pluginContractRegistry: new Map(),
       hostVersion,
-      onIncompatiblePlugins: async (list) => {
+      onPluginsSkipped: async (list) => {
         skipped.push(...list);
       },
-    },
+    }),
   });
   return skipped;
 }
@@ -263,7 +253,7 @@ describe("boot: engines is checked before any migration", () => {
     // dependent (beta) is dropped before the migration pass too.
     expect(migrationCalls).toEqual(["plugin_gamma"]);
     expect(initialized).toEqual(["gamma"]);
-    expect(skipped.map((p) => p.name)).toEqual(["@acme/alpha", "beta"]);
+    expect(skipped.map((p) => p.name)).toEqual(["@acme/alpha", "@acme/beta"]);
     expect(skipped[0]?.message).toContain("^2.0.0");
     expect(skipped[0]?.message).toContain("1.2.0");
   });
@@ -293,8 +283,9 @@ describe("boot: engines is checked before any migration", () => {
       ],
     });
     expect(migrationCalls).toEqual([]);
-    expect(skipped.map((p) => p.name)).toEqual(["@acme/alpha", "beta"]);
+    expect(skipped.map((p) => p.name)).toEqual(["@acme/alpha", "@acme/beta"]);
     expect(skipped[1]?.message).toContain("alpha");
+    expect(skipped[1]?.code).toBe("CSP112");
   });
 
   it("migrates every plugin when all are compatible (and when none declares a range)", async () => {
@@ -331,5 +322,130 @@ describe("boot: engines is checked before any migration", () => {
     });
     expect(migrationCalls).toEqual([]);
     expect(skipped.map((p) => p.name).toSorted()).toEqual(["@acme/alpha", "@acme/gamma"]);
+  });
+});
+
+describe("boot: a plugin that fails", () => {
+  let root: string;
+  let initialized: string[];
+
+  beforeEach(() => {
+    initialized = [];
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "boot-failure-"));
+  });
+
+  const boom = () => {
+    throw new Error("it broke");
+  };
+  /** One plugin per phase, each failing in it. */
+  const failing: Array<{ phase: string; code: string; plugin: BackendPlugin | undefined }> = [
+    { phase: "export", code: "CSP101", plugin: undefined },
+    {
+      phase: "register",
+      code: "CSP114",
+      plugin: createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId: "breaks-register" }),
+        register(env) {
+          env.registerInit({ deps: {}, init: async () => {} });
+          env.registerInit({ deps: {}, init: async () => {} });
+        },
+      }),
+    },
+    {
+      phase: "migration",
+      code: "CSP108",
+      plugin: createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId: "breaks-migration" }),
+        register: (env) => env.registerInit({ deps: {}, init: async () => {} }),
+      }),
+    },
+    {
+      phase: "init",
+      code: "CSP109",
+      plugin: createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId: "breaks-init" }),
+        register: (env) => env.registerInit({ deps: {}, init: async () => boom() }),
+      }),
+    },
+    {
+      phase: "afterPluginsReady",
+      code: "CSP110",
+      plugin: createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId: "breaks-ready" }),
+        register: (env) =>
+          env.registerInit({
+            deps: {},
+            init: async () => {},
+            afterPluginsReady: async () => boom(),
+          }),
+      }),
+    },
+  ];
+
+  const bootWith = ({
+    phase,
+    plugin,
+    installed,
+  }: {
+    phase: string;
+    plugin: BackendPlugin | undefined;
+    installed: boolean;
+  }) => {
+    const good = pluginWithMigrations({ root, pluginId: "good", initialized });
+    const dir = path.join(root, phase);
+    fs.mkdirSync(path.join(dir, "drizzle"), { recursive: true });
+    return boot({
+      hostVersion: "1.0.0",
+      rows: [
+        row({ name: "@acme/bad", dir, pluginId: "bad", installed }),
+        row({ name: "@acme/good", dir: good.dir, pluginId: "good" }),
+      ],
+      registered: [
+        ...(plugin ? [{ name: "@acme/bad", plugin }] : []),
+        { name: "@acme/good", plugin: good.plugin },
+      ],
+    });
+  };
+
+  for (const { phase, code, plugin } of failing) {
+    it(`leaves out an installed one that fails in ${phase}, and starts the rest`, async () => {
+      const skipped = await bootWith({ phase, plugin, installed: true });
+      expect(skipped).toHaveLength(1);
+      expect(skipped[0]).toMatchObject({ name: "@acme/bad", code });
+      expect(initialized).toEqual(["good"]);
+    });
+  }
+
+  it("stops for one that ships with the platform", async () => {
+    for (const { phase, code, plugin } of failing.slice(1)) {
+      await expect(bootWith({ phase, plugin, installed: false })).rejects.toThrow(`[${code}]`);
+    }
+  });
+
+  it("leaves out both plugins of a circle, by name, and starts the rest", async () => {
+    const other = createServiceRef<{ hello: () => string }>("beta.shared");
+    const circle = (pluginId: string, provides: typeof other, needs: typeof other) =>
+      createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId }),
+        register(env) {
+          env.registerService({ ref: provides, impl: { hello: () => "" } });
+          env.registerInit({ deps: { needs }, init: async () => {} });
+        },
+      });
+    const good = pluginWithMigrations({ root, pluginId: "good", initialized });
+    const skipped = await boot({
+      hostVersion: "1.0.0",
+      rows: ["alpha", "beta", "good"].map((id) =>
+        row({ name: `@acme/${id}`, dir: id === "good" ? good.dir : "", pluginId: id }),
+      ),
+      registered: [
+        { name: "@acme/alpha", plugin: circle("alpha", sharedService, other) },
+        { name: "@acme/beta", plugin: circle("beta", other, sharedService) },
+        { name: "@acme/good", plugin: good.plugin },
+      ],
+    });
+    expect(skipped.map(({ name }) => name).toSorted()).toEqual(["@acme/alpha", "@acme/beta"]);
+    expect(skipped[0]?.message).toContain("alpha (needs service 'beta.shared') -> beta");
+    expect(initialized).toEqual(["good"]);
   });
 });

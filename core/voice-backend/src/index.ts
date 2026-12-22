@@ -161,16 +161,15 @@ export default createBackendPlugin({
     // that is not permissively licensed must be install-on-request (never baked
     // into the image) and carry a notice the administrator acknowledges.
     // Entry ids name the installed rows, the shared files and the folder every
-    // pod extracts into (`engines/<entryId>`), so they stay global (not
-    // plugin-qualified): a data migration cannot rename a folder on every pod's
-    // disk. A duplicate throws, naming both plugins, and a plugin's entries
-    // leave on uninstall.
+    // pod extracts into (`engines/<entryId>`), and a data migration cannot
+    // rename a folder on every pod's disk. So the built-in entries keep their
+    // short ids; an entry of any other plugin is `<pluginId>.<id>`.
     const libraryEntries = createOwnedRegistry<SpeechLibraryEntry>({
       name: "voice.speechLibrary",
-      idMode: "global",
+      idMode: "legacy",
       idOf: (entry) => entry.meta.id,
     });
-    const voiceOwner = { pluginId: pluginMetadata.pluginId };
+    const voiceOwner = { pluginId: pluginMetadata.pluginId, firstParty: true };
     for (const entry of fixtureEntries()) {
       libraryEntries.register({ owner: voiceOwner, definition: entry });
     }
@@ -193,7 +192,7 @@ export default createBackendPlugin({
             );
           }
           libraryEntries.register({
-            owner: { pluginId: plugin.pluginId },
+            owner: plugin,
             definition: parsed,
           });
           entryHooks.set(parsed.meta.id, { engineProblem, testConnection });

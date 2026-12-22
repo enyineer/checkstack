@@ -237,14 +237,14 @@ describe("collector info", () => {
       configSchema: {},
       resultSchema: {},
       allowMultiple: false,
-      result: { assertable: [], defaults: [], viewer: "sqlResultGrid" },
+      result: { assertable: [], defaults: [], viewer: "healthcheck.sqlResultGrid" },
     },
   ] as unknown as CollectorDto[];
 
   it("maps entries to their collector label, contract and viewer", () => {
     const result = failingResult();
     expect(collectorInfosForRun({ result, collectors })[0]).toMatchObject({ entryId: "e1", label: "HTTP request" });
-    expect(viewerKindsForRun({ result, collectors }).get("e1")).toBe("sqlResultGrid");
+    expect(viewerKindsForRun({ result, collectors }).get("e1")).toBe("healthcheck.sqlResultGrid");
     expect(collectorInfosForRun({ result, collectors: [] })[0]?.label).toBe("Unknown check item");
   });
 });

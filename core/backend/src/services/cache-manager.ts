@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { createSettingsService } from "@checkstack/backend-api/host";
 import type {
   CacheActiveState,
@@ -321,7 +322,10 @@ export class CacheManagerImpl implements CacheManager {
   }): Promise<ConnectionTestResult> {
     const plugin = this.registry.getPlugin(pluginId);
     if (!plugin) {
-      throw new Error(`Cache plugin '${pluginId}' not found`);
+      throw pluginError({
+        code: "CSP716",
+        message: `Cache backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
+      });
     }
     const validated = plugin.config.validate(config);
 
@@ -356,7 +360,10 @@ export class CacheManagerImpl implements CacheManager {
   }): Promise<void> {
     const newPlugin = this.registry.getPlugin(pluginId);
     if (!newPlugin) {
-      throw new Error(`Cache plugin '${pluginId}' not found`);
+      throw pluginError({
+        code: "CSP716",
+        message: `Cache backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
+      });
     }
 
     const validated = newPlugin.config.validate(config);

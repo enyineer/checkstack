@@ -297,6 +297,20 @@ The plugin-facing contract is fixed for 1.0, so it is shaped to grow without bre
 - **A curated root.** `@checkstack/backend-api` holds what a plugin needs. Host wiring (and the privileged `hostServices`) is in `@checkstack/backend-api/host`, script execution in `@checkstack/backend-api/sandbox`. A domain plugin never imports `/host`; if you think you need to, the platform plugin that owns the capability is missing an extension point (see [Host services](/checkstack/developer-guide/backend/services/#host-services)).
 - **Duplicate ids throw.** A registry that is keyed by an id (pinned-artifact providers, public-host resolvers, strategies) rejects a second registration of the same id naming both plugins, and removes a plugin's entries when it is uninstalled.
 
+### Ids, services and the platform's packages
+
+An installed plugin now runs on the platform's own copy of `@checkstack/*`, `zod`, `drizzle-orm` and `@orpc/*`, and everything it names carries its plugin id. Every error has a code that [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/) explains.
+
+- **Rebuild and pack again** with `bun run pack`, and never ship a `node_modules` folder. Declare ranges for the shared packages that include the platform's versions.
+- **Ids are checked where you write them.** `definePluginMetadata`, `defineHook`, `createSlot`, `createExtensionPoint`, `createServiceRef`, `createApiRef`, `defineFieldKind` and `defineOptionsResolver` throw on an id that is not `<pluginId>.<name>` in lowercase or camelCase.
+- **A service or extension point you offer starts with your plugin id**, and a service has one provider. The same holds for queue and cache backends (`acme-nats.nats`, no longer `nats`), speech library entries, AI script contexts, display-name namespaces and top-level HTTP segments (`<pluginId>-...`).
+- **Offer from `register`, contribute from `init`.** `registerExtensionPoint` after `register()` returned is an error now.
+- **`env.registerRouter`, `os` and `baseContractBuilder` are gone.** Use `rpc.registerRouter` with a router from `implementContract`; any other router is refused. A second router for the same version is an error.
+- **A resource your contract team-scopes must be registered** with `env.registerResource`. A plugin that forgot it no longer starts.
+- **Handle `reason: "upgrade"`** in `registerCleanup` and `pluginDeregistering`: another version of your plugin takes over, so stop what runs in this process and keep shared data. See [Upgrading and downgrading](/checkstack/developer-guide/architecture/plugin-distribution/#upgrading-and-downgrading).
+- **You emit only your own hooks**, and a hook payload schema may not transform to another type.
+- **A collector's `execute` may destructure only what it uses.** `register` infers the client and config types; `CollectorExecuteParams<TConfig, TClient>` types the parameter when you need a name for it.
+
 ### Secret backends, storage adapters and pinned artifacts
 
 - **Secret backends** are `RegistryDefinition`s from `@checkstack/secrets-backend-api` (the extension point and the types moved there from `@checkstack/secrets-backend`; `secrets-backend-local` and `secrets-backend-vault` moved to `plugins/`, same package names). `config` is the stored `Versioned`, the connection form is `connection`, writability is declared (`capabilities.write`, never inferred from `set` / `delete`), the default backend declares `capabilities.default`, `list({ cursor, limit })` is paginated and `get` returns `{ value, version?, expiresAt? }`. The id is `<pluginId>.<id>` (`secrets-backend-local.local`); the stored choice is migrated.

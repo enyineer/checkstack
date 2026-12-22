@@ -1,4 +1,13 @@
-import { hostServices, createSettingsService } from "@checkstack/backend-api/host";
+import {
+  assertNoContractIssues,
+  assertRouterGuarded,
+  createPluginEnv,
+  createSettingsService,
+  hostServices,
+  validatePluginContract,
+} from "@checkstack/backend-api/host";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import {
   clientDefinitionOf,
   coreServices,
@@ -8,7 +17,6 @@ import {
   eraseWorker,
   type ErasedWorker,
   type BackendPlugin,
-  type BackendPluginRegistry,
   type ClientsSpec,
   type ConfigService,
   type ExtensionPoint,
@@ -167,6 +175,13 @@ export interface TestPluginOptions {
   /** Handles for extension points the plugin contributes to. */
   extensionPoints?: ExtensionPointStub[];
   /**
+   * Whether the plugin ships with the platform. The host holds every other
+   * plugin to stricter rules (its service and extension point ids start with
+   * its plugin id), so a test must know. Defaults to what the package the test
+   * runs in says: `false` everywhere but in the Checkstack repository.
+   */
+  firstParty?: boolean;
+  /**
    * What a service the test did not provide does when used. `"throw"` (the
    * default) fails naming the service so a test never silently uses a fake it
    * did not choose; `"record"` answers with a permissive proxy.
@@ -315,6 +330,18 @@ export function createMemoryConfig(): ConfigService {
   };
 }
 
+/** Every access rule id a contract names, qualified by its owner. */
+function ruleIdsOf(contract: AnyContractRouter): string[] {
+  return Object.values(contract as Record<string, unknown>).flatMap(
+    (procedure) => {
+      const meta = (
+        procedure as { "~orpc"?: { meta?: { access?: AccessRule[] } } } | undefined
+      )?.["~orpc"]?.meta;
+      return (meta?.access ?? []).map((rule) => `${rule.pluginId}.${rule.id}`);
+    },
+  );
+}
+
 function unprovidedService({
   ref,
   mode,
@@ -336,6 +363,23 @@ function unprovidedService({
     },
     apply: fail,
   });
+}
+
+/** Whether the tests run inside the platform's own repository. */
+function runsInCheckstackRepository(): boolean {
+  let dir = process.cwd();
+  for (;;) {
+    const manifest = path.join(dir, "package.json");
+    if (existsSync(manifest)) {
+      const { name } = JSON.parse(readFileSync(manifest, "utf8")) as {
+        name?: string;
+      };
+      if (name?.startsWith("@checkstack/") || name === "checkstack-monorepo") return true;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return false;
+    dir = parent;
+  }
 }
 
 /**
@@ -368,6 +412,7 @@ export function createTestPlugin({
   apis = [],
   absentPlugins = [],
   extensionPoints = [],
+  firstParty = runsInCheckstackRepository(),
   unprovidedServices = "throw",
 }: TestPluginOptions): TestPlugin {
   const metadata = plugin.metadata;
@@ -404,6 +449,7 @@ export function createTestPlugin({
   const rpc: RpcService = {
     implement: implementContract,
     registerRouter: ({ router, contract, version }) => {
+      assertRouterGuarded({ pluginId: metadata.pluginId, router });
       routers.push({ router, contract, version });
     },
     registerHttpHandler: () => {},
@@ -464,13 +510,11 @@ export function createTestPlugin({
   }
 
   // ---- the registration environment ----------------------------------------
-  const env: BackendPluginRegistry = {
-    registerInit: (args) => {
-      if (raw) {
-        throw new Error(
-          `${metadata.pluginId}: registerInit was called twice. Call it exactly once from register.`,
-        );
-      }
+  // The host's own environment: what it refuses, a test refuses too.
+  const { register } = createPluginEnv({
+    metadata: { ...metadata, firstParty },
+    sink: {
+    init: (args) => {
       raw = {
         deps: args.deps,
         clients: args.clients,
@@ -512,26 +556,22 @@ export function createTestPlugin({
     onUserDeleted: ({ handler }) => {
       userDeletedHandler = handler;
     },
-    registerService: ({ ref, impl }) => {
+    service: ({ ref, impl }) => {
       providedServices.push({ ref, impl });
     },
-    registerServiceFactory: ({ ref, factory }) => {
+    serviceFactory: ({ ref, factory }) => {
       // The plugin under test is its own consumer in a unit test.
       providedServices.push({ ref, impl: factory({ consumer: metadata }) });
     },
     getService: async (ref) => resolveService(ref),
-    registerExtensionPoint: ({ ref, create }) => {
-      ownedHandles.set(ref.id, {
-        ref: ref as ExtensionPoint<unknown>,
-        create: create as (a: { plugin: PluginMetadata }) => unknown,
-      });
+    extensionPoint: ({ ref, create }) => {
+      ownedHandles.set(ref.id, { ref, create });
     },
-    getExtensionPoint: <T,>(ref: ExtensionPoint<T>): T =>
-      recordingHandle(ref as ExtensionPoint<unknown>) as T,
-    registerAccessRules: (rules) => {
+    contributionHandle: (ref) => recordingHandle(ref),
+    accessRules: (rules) => {
       accessRules.push(...rules);
     },
-    registerResource: ({ resource, ...options }) => {
+    resource: ({ resource, options }) => {
       const captured: CapturedResource = {
         resource: resource as unknown as ResourceDefinition<ResourceLevels>,
         options,
@@ -549,33 +589,31 @@ export function createTestPlugin({
         },
       };
     },
-    registerCapabilities: (list) => {
+    capabilities: (list) => {
       capabilities.push(...list);
     },
-    registerSettings: ({ definition, ...options }) => {
+    settings: ({ definition, ...options }) => {
       settings.push({
         definition: definition as unknown as CapturedSettings["definition"],
         options,
       });
     },
-    registerRouter: ({ router, contract, version }) => {
-      routers.push({ router, contract, version });
-    },
-    registerCleanup: (cleanup) => {
+    cleanup: (cleanup) => {
       cleanups.push(cleanup);
     },
-    registerReadinessCheck: (check) => {
+    readinessCheck: (check) => {
       readinessChecks.push(check);
     },
-    registerShutdownHook: (hook) => {
+    shutdownHook: (hook) => {
       shutdownHooks.push(hook);
     },
-  };
+    },
+  });
 
   // `register` may be async: the lifecycle methods below wait for it, and a
   // test that reads the captured registrations first awaits `registered`.
   // A synchronous failure (such as a second `registerInit`) throws right here.
-  const registered = Promise.resolve(plugin.register(env));
+  const registered = register(plugin);
   // A failure surfaces when the test awaits `registered` or runs a lifecycle
   // method; never as an unhandled rejection before that.
   registered.catch(() => {});
@@ -613,6 +651,23 @@ export function createTestPlugin({
       resolved.clients = clients;
     }
     return resolved;
+  }
+
+  /** The contract check the host runs after `init`, before it serves anything. */
+  function assertContract(contract: AnyContractRouter): void {
+    assertNoContractIssues({
+      pluginId: metadata.pluginId,
+      issues: validatePluginContract({
+        pluginId: metadata.pluginId,
+        contract,
+        // The host registers a contract's own rules with its router, and other
+        // plugins' rules come from plugins a unit test does not load.
+        registeredRuleIds: new Set(ruleIdsOf(contract)),
+        registeredResourceTypes: new Set(
+          resources.map(({ resource }) => resource.type),
+        ),
+      }),
+    });
   }
 
   const initDeclaration = (): InitDeclaration | undefined =>
@@ -677,6 +732,7 @@ export function createTestPlugin({
       await registered;
       const declared = requireInit();
       initResult = await declared.init(resolveInitDeps());
+      for (const { contract } of routers) assertContract(contract);
       return initResult;
     },
     afterPluginsReady: async () => {

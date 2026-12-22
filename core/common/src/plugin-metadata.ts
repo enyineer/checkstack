@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 import {
   PLUGIN_PARTS,
@@ -117,8 +118,17 @@ export function testPluginMetadata<
  * Helper function to create typed plugin metadata.
  * @param metadata The plugin metadata object
  * @returns The same object with proper typing
+ * @throws when the id cannot be a plugin id: it names the plugin's API path and
+ *   its Postgres schema, so it cannot be changed after the first release.
  */
 export function definePluginMetadata<T extends PluginMetadata>(metadata: T): T {
+  for (const id of [metadata.pluginId, ...(metadata.previousPluginIds ?? [])]) {
+    if (pluginIdSchema.safeParse(id).success) continue;
+    throw pluginError({
+      code: "CSP105",
+      message: `definePluginMetadata: "${id}" is not a valid plugin id. Use up to 63 lowercase letters, digits and single dashes, starting with a letter, for example "acme-weather".`,
+    });
+  }
   return metadata;
 }
 
@@ -174,17 +184,21 @@ export const NON_LOADABLE_PACKAGE_TYPES = ["tooling", "backend-api"] as const;
 export const PLUGIN_API_VERSION = 1;
 
 /**
- * Dependencies a plugin shares with the host at runtime (one copy, loaded by
- * the host) and the range the host provides. A plugin whose own range can
- * never overlap it is built and type-checked against a version the host does
- * not run: `zod` schemas of a different major are a different type and runtime
- * (`@checkstack/common`'s `Versioned`, `configRegistry` and `toJsonSchema` are
- * zod 4). The Module Federation singletons (react, react-router, ...) are
+ * Libraries an installed plugin's BACKEND shares with the host: the platform
+ * links its own copy into the plugin, because their objects cross the plugin
+ * contract (a zod schema with its metadata, a drizzle table, an oRPC contract).
+ * The range is what the host provides. A plugin whose own range excludes the
+ * host's version was built for something else and is refused.
+ *
+ * The Module Federation singletons of a frontend (react, react-router, ...) are
  * declared separately by `@checkstack/frontend-api`. A test keeps this table in
  * step with the host's own package ranges.
  */
 export const HOST_SHARED_DEPENDENCIES: Readonly<Record<string, string>> = {
   zod: "^4.2.1",
+  "drizzle-orm": "^0.45.0",
+  "@orpc/contract": "^1.15.0",
+  "@orpc/server": "^1.15.0",
 };
 
 /**

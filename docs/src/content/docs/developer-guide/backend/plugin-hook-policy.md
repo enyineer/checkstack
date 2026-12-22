@@ -33,7 +33,9 @@ a half-wired state - the kind of failure that surfaces as confusing
 `undefined is not a function` errors at request time, long after the
 boot logs scrolled off the screen.
 
-We therefore log the error and rethrow, naming the plugin whose
+For a plugin that was installed at runtime, the loader leaves out that plugin
+instead of stopping the boot. For a plugin that ships with the platform,
+we log the error and rethrow, naming the plugin whose
 `pluginInitialized` emission failed. Boot stops, the operator gets a
 clear stack trace, and the platform never serves traffic in an
 inconsistent state.

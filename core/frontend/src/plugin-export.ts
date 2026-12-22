@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import type { FrontendPlugin } from "@checkstack/frontend-api";
 
 /**
@@ -44,7 +45,10 @@ export function pickPluginExport({
   label: string;
 }): FrontendPlugin {
   if (typeof mod !== "object" || mod === null) {
-    throw new Error(`${label} does not export a frontend plugin.`);
+    throw pluginError({
+      code: "CSP101",
+      message: `${label} does not export a frontend plugin.`,
+    });
   }
   const exports = mod as Record<string, unknown>;
   if (isFrontendPlugin(exports.default)) return exports.default;
@@ -53,13 +57,15 @@ export function pickPluginExport({
   );
   if (named.length === 1) return named[0][1];
   if (named.length === 0) {
-    throw new Error(
-      `${label} exports no FrontendPlugin: export one with \`export default createFrontendPlugin({...})\`.`,
-    );
+    throw pluginError({
+      code: "CSP101",
+      message: `${label} exports no FrontendPlugin: export one with \`export default createFrontendPlugin({...})\`.`,
+    });
   }
-  throw new Error(
-    `${label} exports ${named.length} frontend plugins (${named
+  throw pluginError({
+      code: "CSP101",
+      message: `${label} exports ${named.length} frontend plugins (${named
       .map(([name]) => name)
       .join(", ")}) and no default: make one of them \`export default\`.`,
-  );
+    });
 }

@@ -593,3 +593,91 @@ export default createBackendPlugin({
     });
   });
 });
+
+describe("doctor: what only an installed instance would show", () => {
+  const SCHEMA = `
+import { pgTable, text } from "drizzle-orm/pg-core";
+export const items = pgTable("items", { id: text("id").primaryKey() });
+`;
+  const plugin = ({ registersResource }: { registersResource: boolean }) => `
+import { coreServices, createBackendPlugin, implementContract } from "@checkstack/backend-api";
+import { definePluginMetadata, defineResource, proc } from "@checkstack/common";
+import { z } from "zod";
+export const pluginMetadata = definePluginMetadata({ pluginId: "fixture", title: "Fixture" });
+const item = defineResource(pluginMetadata, "item", {
+  label: "Item",
+  levels: { read: { description: "See." }, manage: { description: "Edit." } },
+});
+const contract = {
+  updateItem: proc({
+    operationType: "mutation", userType: "user", access: [item.rules.manage],
+    instanceAccess: { by: "id", param: "id" },
+    ai: { exclude: "Test." },
+  }).input(z.object({ id: z.string().max(36) })).output(z.object({ ok: z.boolean() })),
+};
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    ${registersResource ? "env.registerResource({ resource: item });" : ""}
+    env.registerInit({
+      deps: { rpc: coreServices.rpc },
+      init: async ({ rpc }) => {
+        const os = implementContract(contract);
+        rpc.registerRouter({
+          contract,
+          router: os.router({ updateItem: os.updateItem.handler(async () => ({ ok: true })) }),
+        });
+      },
+    });
+  },
+});
+`;
+  const findingsOf = async ({
+    registersResource,
+    withMigration,
+  }: {
+    registersResource: boolean;
+    withMigration: boolean;
+  }) => {
+    const dir = newFixture({ name: "boot" });
+    writeFiles({
+      dir,
+      files: {
+        "package.json": manifest({ name: "fixture-backend", type: "backend" }),
+        "src/index.ts": plugin({ registersResource }),
+        "src/schema.ts": SCHEMA,
+      },
+    });
+    if (withMigration) {
+      const kit = await import("drizzle-kit/api");
+      const snapshot = kit.generateDrizzleJson(await import(path.join(dir, "src/schema.ts")));
+      writeFiles({
+        dir,
+        files: {
+          "drizzle/0000_init.sql": 'CREATE TABLE "items" ("id" text PRIMARY KEY NOT NULL);',
+          "drizzle/meta/0000_snapshot.json": JSON.stringify(snapshot),
+          "drizzle/meta/_journal.json": JSON.stringify({
+            version: "7",
+            dialect: "postgresql",
+            entries: [{ idx: 0, version: "7", when: 1, tag: "0000_init", breakpoints: true }],
+          }),
+        },
+      });
+    }
+    const report = await runDoctor({ dir });
+    return report.findings.filter(({ check }) => check === "contract" || check === "migrations");
+  };
+
+  it("asks to register a team-scoped resource and to generate the missing migration", async () => {
+    const findings = await findingsOf({ registersResource: false, withMigration: false });
+    expect(findings.map(({ check }) => check).toSorted()).toEqual(["contract", "migrations"]);
+    const text = findings.map(({ message }) => message).join("\n");
+    expect(text).toContain("team-scopes 'fixture.item'");
+    expect(text).toContain("[CSP410]");
+    expect(text).toContain("(table items). Run `bun run generate`");
+  });
+
+  it("is silent once both are there", async () => {
+    expect(await findingsOf({ registersResource: true, withMigration: true })).toEqual([]);
+  });
+});

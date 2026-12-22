@@ -2705,7 +2705,7 @@ export interface CheckstackClient {
      */
     getPluginTitles: InferClient<typeof PluginManagerApi>["getPluginTitles"];
     /**
-     * Install a plugin or bundle from a source and load it on all instances.
+     * Install a plugin or bundle from a source and load it on all instances, or upgrade or downgrade the installed version of it in place (its data is kept).
      * Side effects: Writes data.
      */
     install: InferClient<typeof PluginManagerApi>["install"];

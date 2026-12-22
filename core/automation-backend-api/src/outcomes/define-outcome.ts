@@ -103,9 +103,7 @@ export type OutcomeDefinition<TState extends OutcomeEntityState, TParams> =
   | EventOutcomeDefinition<TState, TParams>;
 
 /** Marks an outcome that went through {@link defineOutcome}. */
-export const DEFINED_OUTCOME: unique symbol = Symbol.for(
-  "checkstack.automation.definedOutcome",
-);
+export const DEFINED_OUTCOME = "use defineOutcome()";
 
 /**
  * The erased, validated outcome `automationOutcomeExtensionPoint` accepts.

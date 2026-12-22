@@ -104,6 +104,7 @@ describe("InstalledPluginsPage reads", () => {
                 isUninstallable: false,
                 isPrimary: type === "backend",
                 bundleId: null,
+                instances: [],
                 source: null,
               })),
             ],
@@ -126,5 +127,49 @@ describe("InstalledPluginsPage reads", () => {
     const visible = texts.join(" ");
     expect(visible).not.toContain("@checkstack/");
     expect(visible).not.toContain("monorepo");
+  });
+
+  it("shows why an installed plugin does not run, with a link to the rule", async () => {
+    const view = await renderPlugin({
+      ui: <InstalledPluginsPage />,
+      overrides: [signedOutSession],
+      as: adminPersona(),
+      apis: [
+        mockApi(PluginManagerApi, {
+          list: async () => ({
+            plugins: [
+              {
+                name: "@acme/feeds",
+                version: "1.0.0",
+                type: "backend" as const,
+                enabled: true,
+                isUninstallable: true,
+                isPrimary: true,
+                bundleId: null,
+                source: null,
+                instances: [
+                  {
+                    instanceId: "a",
+                    hostname: "pod-a",
+                    status: "failed" as const,
+                    version: "1.0.0",
+                    runningVersion: null,
+                    code: "CSP112",
+                    error: "It needs 'weather'. [CSP112]",
+                    warnings: [],
+                  },
+                ],
+              },
+            ],
+          }),
+          getPluginTitles: async () => ({ titles: {} }),
+        }),
+      ],
+    });
+    expect((await view.findAllByText("Not running")).length).toBeGreaterThan(0);
+    expect(view.getAllByText("It needs 'weather'. [CSP112]").length).toBeGreaterThan(0);
+    expect(
+      view.getAllByRole("link", { name: "What CSP112 means" })[0]?.getAttribute("href"),
+    ).toBe("/checkstack/developer-guide/reference/boot-rules/#csp112");
   });
 });

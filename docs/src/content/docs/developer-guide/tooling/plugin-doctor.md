@@ -33,7 +33,7 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 | `layering`            | plugin     | in a single-package plugin, common imports neither sibling and the frontend and backend never import each other |
 | `compatibility`       | all        | `checkstack.engines` is present (third-party packages), a valid range with an upper bound, and includes the host release your `@checkstack/*` dependencies belong to |
 | `shared-deps`         | all (frontend: singletons) | dependencies on the Module Federation singletons can be satisfied by the host, the vite config builds through `defineFederationRemote`, `zod` overlaps the host's range (^4.2.1), and the frontend's remote name derived from the package name does not collide with another package's |
-| `plugin-id`           | all        | `checkstack.pluginId`, when set, equals the `pluginId` in the code               |
+| `plugin-id`           | all        | `checkstack.pluginId`, when set, equals the `pluginId` in the code, and the id does not belong to a built-in plugin |
 | `metadata`            | all        | `definePluginMetadata` carries a display `title`                                 |
 | `ai-exposure`         | common     | every contract procedure declares `meta.ai`                                      |
 | `api-docs`            | common     | every procedure documents what it does                                           |
@@ -41,6 +41,8 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 | `ia-placement`        | frontend   | every route declares a valid place in the information architecture               |
 | `manage-capabilities` | frontend   | route and settings gates cover the team capability of the types they manage      |
 | `config-bounds`       | backend    | registered config schemas are described and bounded                              |
+| `contract`            | backend    | the contract meets the [rules the host checks](/checkstack/developer-guide/reference/boot-rules/#resources-and-contracts), and every resource it team-scopes is registered with `env.registerResource` |
+| `migrations`          | backend    | the migrations in `drizzle/` produce the tables `schema.ts` declares, so a forgotten `bun run generate` or an edited old migration is found before an instance fails on it |
 | `dependency-direction` | all       | a `-backend-api` contract package depends on no `-backend` or `-frontend`, and a plugin's `-backend` / `-frontend` depends on no other plugin's `-backend` / `-frontend` (platform plugins excepted). A single-package plugin (`checkstack.type` `plugin`) is checked by the parts it imports: `@acme/gadget/backend` and `@acme/gadget/frontend` count like `@acme/gadget-backend` and `@acme/gadget-frontend`, while a `-backend-api` or `/common` import is always fine |
 
 Each finding names the check, the package and what to fix.

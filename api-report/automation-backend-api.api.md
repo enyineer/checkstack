@@ -117,22 +117,22 @@ interface AutomationTriggerExtensionPoint { register(definition: DefinedTrigger)
 
 ### DEFINED_ACTION
 ```ts
-const DEFINED_ACTION: typeof DEFINED_ACTION
+const DEFINED_ACTION: "use defineAction()"
 ```
 
 ### DEFINED_ENTITY_TRIGGER
 ```ts
-const DEFINED_ENTITY_TRIGGER: typeof DEFINED_ENTITY_TRIGGER
+const DEFINED_ENTITY_TRIGGER: "use defineEntityTrigger()"
 ```
 
 ### DEFINED_OUTCOME
 ```ts
-const DEFINED_OUTCOME: typeof DEFINED_OUTCOME
+const DEFINED_OUTCOME: "use defineOutcome()"
 ```
 
 ### DEFINED_TRIGGER
 ```ts
-const DEFINED_TRIGGER: typeof DEFINED_TRIGGER
+const DEFINED_TRIGGER: "use defineTrigger()"
 ```
 
 ### DeclareNonReactiveState

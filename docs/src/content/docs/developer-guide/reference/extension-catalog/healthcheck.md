@@ -156,7 +156,7 @@ failingPaths: ReadonlyArray<string>;
 Metadata (`ResultViewerSlotMetadata`, extends SlotOrdering):
 
 ```ts
-/** The `ResultViewerKind` id this filler renders (e.g. "tlsCertificateChain"). */
+/** The `ResultViewerKind` id this filler renders (e.g. "healthcheck.tlsCertificateChain"). */
 viewerKind: string;
 /** OVERRIDE strength: the HIGHER `precedence` wins when several fillers render the same kind (default 0). A plugin outranks a built-in viewer with a higher one. */
 precedence?: number;

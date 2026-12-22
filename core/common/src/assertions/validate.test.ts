@@ -178,7 +178,7 @@ describe("defineCollectorResult", () => {
       // @ts-expect-error - default rule on an unknown field
       defaults: [{ field: "nope", operator: "exists" }],
     });
-    const needsCerts = defineResultViewerKind<{ certificates: unknown[] }>({ id: "certs" });
+    const needsCerts = defineResultViewerKind<{ certificates: unknown[] }>({ id: "test.certs" });
     defineCollectorResult({
       schema,
       assertable: {},

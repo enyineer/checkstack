@@ -5,6 +5,12 @@ description: "Fixes for plugin install, upgrade, and uninstall problems - regist
 
 This page covers the failure modes you hit while installing, upgrading, or removing plugins on **Settings > Platform > Plugins**. For the install walkthrough see [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/).
 
+Most messages end with a code such as `[CSP709]`. The code is explained, with the fix, on [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/); the Plugins page links to it.
+
+## A plugin is listed but does not run
+
+A plugin you installed never keeps Checkstack from starting. When one fails, it is left out together with the plugins that need it, and everything else runs. **Settings > Platform > Plugins** shows "Not running" with the reason under its name. Its data is untouched. Install a version that works, or fix what the reason names; plugins that only waited for another one start by themselves.
+
 ## Install fails
 
 ### Symptom: "Tarball exceeds maximum size"
@@ -73,7 +79,11 @@ Checkstack follows semantic versioning from 1.0. A breaking change to a package 
 
 ### When a new plugin version is published, does Checkstack pick it up?
 
-No. The platform never upgrades plugins on its own. You upgrade explicitly from **Settings > Platform > Plugins**.
+No. The platform never upgrades plugins on its own. You upgrade by installing the new version over the old one on **Settings > Platform > Plugins**. The preview shows both versions. The new version replaces the old one on every instance while Checkstack runs, and the data is kept. If the new version does not start, the old one keeps running and you see the reason.
+
+### Can I go back to an older version?
+
+Yes, the same way: install the older version. Database changes of the newer version are not undone, so check with the plugin's author that the older version can work with them.
 
 ### Does restarting the container upgrade plugins?
 
@@ -90,13 +100,13 @@ When you uninstall a runtime plugin from **Settings > Platform > Plugins**, thre
 | State | What it is | What you choose |
 |-------|------------|-----------------|
 | Plugin row + tarball | The `plugins` and `plugin_artifacts` rows for the plugin. Always removed on uninstall. | No choice. |
-| Plugin Postgres schema | The per-plugin schema (`plugin_<id>`) holding the plugin's tables. Drops everything the plugin ever stored. | **Drop Postgres schema(s) (destructive)** checkbox. **Defaults to off**. |
-| Plugin configs | Per-plugin configuration rows in `plugin_configs`. | **Delete plugin configurations (destructive)** checkbox. **Defaults to off**. |
+| Plugin Postgres schema | The per-plugin schema (`plugin_<id>`) holding the plugin's tables. Drops everything the plugin ever stored. | **Delete the plugin's database tables** checkbox. **Defaults to off**. |
+| Plugin configs | Per-plugin configuration rows in `plugin_configs`. | **Delete the plugin's settings** checkbox. **Defaults to off**. |
 
 The defaults are conservative on purpose: an uninstall is reversible (re-install the same plugin and the configs/data are still there) as long as you don't tick those checkboxes.
 
 > [!CAUTION]
-> Ticking **Drop Postgres schema(s)** drops the plugin's data tables with `DROP SCHEMA ... CASCADE`. There is no undo. Take a Postgres backup first if you might want the data back.
+> Ticking **Delete the plugin's database tables** drops the plugin's data tables with `DROP SCHEMA ... CASCADE`. There is no undo. Take a Postgres backup first if you might want the data back.
 
 ### Cascading uninstalls
 
@@ -111,12 +121,12 @@ The Uninstall action is hidden for any plugin where `isUninstallable=false`. Tho
 
 ## "Plugin loaded on one replica but not another"
 
-In a multi-replica deployment, every install/uninstall is broadcast to every replica. If a single replica didn't pick the install up, check **Settings > Platform > Plugins > Plugin events** (`/settings/plugins/events`) - each lifecycle event is recorded per replica, so you can see exactly which one failed and why.
+Every replica compares what it runs with the database every 30 seconds, so one that missed an install or was restarting catches up by itself. If one cannot run the plugin, the Plugins page says "Not running (1 of 3 instances)" with the reason. For the history, check **Settings > Platform > Plugins > Plugin events** (`/settings/plugins/events`) - each lifecycle event is recorded per replica, so you can see exactly which one failed and why.
 
-Most-common causes:
+Most common causes:
 
-- The failing replica was restarting at the moment of the broadcast and missed it. Hitting the restart endpoint on the failing replica forces a re-bootstrap from `plugin_artifacts` (which contains the install tarball regardless of the original source).
-- The failing replica's `INTERNAL_URL` is wrong, so the broadcast couldn't be acked back to the originator.
+- The replica runs another Checkstack version (during a rolling update) that the plugin does not support.
+- The replica cannot reach the npm registry to install the plugin's own dependencies.
 
 ## Where to go next
 

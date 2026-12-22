@@ -36,7 +36,7 @@ const widgetContract = {
     access: [widgetResource.rules.read],
     instanceAccess: { by: "id", param: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().max(36) }))
     .output(z.object({ id: z.string(), name: z.string() })),
   deleteWidget: proc({
     ai: { title: "Test tool", effect: "destructive", description: "Delete a widget by id." },
@@ -44,7 +44,7 @@ const widgetContract = {
     access: [widgetResource.rules.manage],
     instanceAccess: { by: "id", param: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().max(36) }))
     .output(z.object({ deleted: z.boolean() })),
 };
 
@@ -94,7 +94,7 @@ const widgetsPlugin = createBackendPlugin({
       addKind: (kind) => kinds.push(kind),
     }),
     });
-    env.registerAccessRules(Object.values(widgetResource.rules));
+    env.registerResource({ resource: widgetResource });
     env.registerJob({
       id: "sweep",
       intervalSeconds: 60,
@@ -294,7 +294,7 @@ describe("createTestPlugin", () => {
         env.registerInit({ deps: {}, init: async () => {} });
       },
     });
-    expect(() => createTestPlugin({ plugin })).toThrow(/called twice/);
+    expect(() => createTestPlugin({ plugin })).toThrow(/called registerInit twice/);
   });
 });
 

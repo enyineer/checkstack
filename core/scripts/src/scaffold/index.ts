@@ -57,3 +57,4 @@ export {
 } from "./scaffold-family";
 /** The plugin API generation every scaffolded package declares as `checkstack.apiVersion`. */
 export { PLUGIN_API_VERSION } from "@checkstack/common";
+export { isReservedPluginId } from "../utils/validation";

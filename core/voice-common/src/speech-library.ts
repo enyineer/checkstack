@@ -81,7 +81,11 @@ export type SpeechConnectionShape = z.infer<typeof SpeechConnectionSchema>;
 
 export const SpeechLibraryEntryMetaSchema = z.object({
   /** PERSISTED (desired-state rows reference it): never rename. */
-  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,48}$/),
+  id: z
+    .string()
+    .max(64)
+    // A folder name on disk: no dots but the one behind the plugin id.
+    .regex(/^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)?$/),
   name: z.string().min(1).max(80),
   kind: z.enum(SPEECH_KINDS),
   setup: z.enum(SPEECH_SETUP_KINDS),

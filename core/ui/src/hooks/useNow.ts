@@ -13,6 +13,7 @@ interface Ticker {
   timer: ReturnType<typeof setInterval> | undefined;
 }
 
+/** @perCopy each copy may run its own timer. */
 const tickers = new Map<number, Ticker>();
 
 function getTicker(intervalMs: number): Ticker {

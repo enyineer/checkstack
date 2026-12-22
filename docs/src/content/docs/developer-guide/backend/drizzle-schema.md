@@ -39,7 +39,7 @@ CREATE TABLE "items" (
 );
 ```
 
-At runtime, the plugin's `search_path` ensures tables are created in the correct schema (e.g., `plugin_my_feature`).
+At runtime, the plugin's `search_path` ensures tables are created in the correct schema (e.g., `plugin_my-feature`).
 
 The loader runs each plugin's migrations on a **single pinned connection**
 checked out from the shared admin pool, with a **strict** `search_path =
@@ -132,6 +132,10 @@ This per-plugin tracking ensures:
 - Each plugin's migration history is isolated
 - Baseline regeneration for one plugin doesn't impact others
 
+## Changed migrations
+
+Drizzle decides what to run by the time stamp of each migration, so it never notices that a file it already ran was edited. The platform keeps a digest of every shipped file next to the migrations table and warns when one changed ([CSP115](/checkstack/developer-guide/reference/boot-rules/#csp115)). `bun run doctor` finds the more common mistake before you pack: a `schema.ts` that is ahead of the migrations.
+
 ## Plugin Renames
 
 Plugins can specify `previousPluginIds` in their metadata to safely rename:
@@ -143,7 +147,7 @@ export const pluginMetadata = definePluginMetadata({
 });
 ```
 
-When the plugin loads, the database factory automatically renames the old schema (`plugin_old_feature_name`) to the new one (`plugin_new_feature_name`) before migrations run.
+When the plugin migrates, the platform first renames the old schema (`plugin_old-feature-name`) to the new one (`plugin_new-feature-name`), unless the new one exists already. The schema of a built-in plugin is never renamed.
 
 ## Dependencies
 
@@ -167,9 +171,9 @@ Schema names follow the pattern `plugin_{pluginId}`:
 
 - `pluginId: "catalog"` → schema `plugin_catalog`
 - `pluginId: "auth"` → schema `plugin_auth`
-- `pluginId: "my-feature"` → schema `plugin_my_feature`
+- `pluginId: "my-feature"` → schema `plugin_my-feature`
 
-> **Note**: Hyphens in plugin IDs are converted to underscores for valid PostgreSQL schema names.
+> **Note**: A dash stays a dash, so quote the name in SQL you type yourself: `SELECT * FROM "plugin_my-feature"."items"`.
 
 ## SafeDatabase Type
 

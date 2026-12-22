@@ -85,12 +85,18 @@ describe("declaredEntryPoint", () => {
 
 describe("auditPluginId", () => {
   it("accepts an absent manifest id and a matching one", () => {
-    expect(auditPluginId({ declaredId: undefined, codeIds: ["widget"] })).toEqual([]);
-    expect(auditPluginId({ declaredId: "widget", codeIds: ["widget"] })).toEqual([]);
+    expect(auditPluginId({ packageName: "@acme/widget", declaredId: undefined, codeIds: ["widget"] })).toEqual([]);
+    expect(auditPluginId({ packageName: "@acme/widget", declaredId: "widget", codeIds: ["widget"] })).toEqual([]);
   });
 
   it("fails a mismatch and says which side is the source of truth", () => {
-    const [finding] = auditPluginId({ declaredId: "old", codeIds: ["widget"] });
+    const [taken] = auditPluginId({
+      packageName: "@acme/healthcheck",
+      declaredId: undefined,
+      codeIds: ["healthcheck"],
+    });
+    expect(taken?.message).toContain("belongs to a built-in plugin");
+    const [finding] = auditPluginId({ packageName: "@acme/widget", declaredId: "old", codeIds: ["widget"] });
     expect(finding!.check).toBe("plugin-id");
     expect(finding!.message).toContain('"old"');
     expect(finding!.message).toContain('"widget"');
@@ -98,11 +104,11 @@ describe("auditPluginId", () => {
   });
 
   it("fails when the code declares no id, or two", () => {
-    expect(auditPluginId({ declaredId: undefined, codeIds: [] })[0]!.message).toContain(
+    expect(auditPluginId({ packageName: "@acme/widget", declaredId: undefined, codeIds: [] })[0]!.message).toContain(
       "No plugin metadata",
     );
     expect(
-      auditPluginId({ declaredId: undefined, codeIds: ["a", "b"] })[0]!.message,
+      auditPluginId({ packageName: "@acme/widget", declaredId: undefined, codeIds: ["a", "b"] })[0]!.message,
     ).toContain("more than one");
   });
 });

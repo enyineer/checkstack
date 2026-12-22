@@ -117,7 +117,7 @@ export async function aggregateSecretUsage({
 export function createSecretReferenceRegistry() {
   const contributors = createOwnedRegistry<SecretReferenceContributor>({
     name: "secrets.reference",
-    idMode: "global",
+    idMode: "global", notNamespaced: "the id is the plugin id, checked in validate",
     idOf: (contributor) => contributor.sourceId,
     validate: ({ id, owner }) => {
       if (id !== owner.pluginId && !id.startsWith(`${owner.pluginId}.`)) {

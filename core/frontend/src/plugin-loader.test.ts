@@ -264,6 +264,26 @@ describe("frontend loadPlugins", () => {
     pluginRegistry.reset();
   });
 
+  it("upgrades a loaded plugin in place, and keeps it when the new version is broken", async () => {
+    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { loadSinglePlugin } = await import("./plugin-loader");
+    pluginRegistry.reset();
+    await loadSinglePlugin({ packageName: "@acme/widget", version: "3.0.0" });
+    const before = pluginRegistry.getPlugins()[0];
+
+    await loadSinglePlugin({ packageName: "@acme/widget", version: "4.0.0" });
+    const upgraded = pluginRegistry.getPlugins();
+    expect(upgraded).toHaveLength(1);
+    expect(upgraded[0]).not.toBe(before);
+
+    // 5.0.0 exposes no plugin at all.
+    loadRemote.mockImplementationOnce(() => Promise.resolve({ default: {} } as never));
+    await expect(
+      loadSinglePlugin({ packageName: "@acme/widget", version: "5.0.0" }),
+    ).rejects.toThrow();
+    expect(pluginRegistry.getPlugins()).toEqual([...upgraded]);
+  });
+
   describe("runtime install and uninstall by package name", () => {
     const ids = async () => {
       const { pluginRegistry } = await import("@checkstack/frontend-api");

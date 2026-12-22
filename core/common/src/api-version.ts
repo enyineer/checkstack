@@ -1,3 +1,5 @@
+import { sharedState } from "./shared-state";
+import { pluginError } from "./plugin-errors";
 import type { PluginMetadata } from "./plugin-metadata";
 
 /**
@@ -42,9 +44,7 @@ export function resolveApiVersion({
 }): number {
   const declared = metadata.apiVersion ?? DEFAULT_API_VERSION;
   if (!Number.isInteger(declared) || declared < 1) {
-    throw new Error(
-      `Invalid apiVersion ${String(declared)}: must be a positive integer`,
-    );
+    throw pluginError({ code: "CSP412", message: `Invalid apiVersion ${String(declared)}: must be a positive integer` });
   }
   return declared;
 }
@@ -178,7 +178,10 @@ export function clientDefinitionVersion({
  * to address each plugin at its contract version, so nobody wires a version by
  * hand: declaring it on the plugin metadata is enough.
  */
-const declaredClientVersions = new Map<string, number>();
+const declaredClientVersions = sharedState({
+  key: "common.declaredClientVersions",
+  create: () => new Map<string, number>(),
+});
 
 /** Record the contract version a client definition was built against. */
 export function declareClientApiVersion({

@@ -1,6 +1,8 @@
 import type { CleanupHandler, HookUnsubscribe } from "@checkstack/backend-api";
 import { hasBackendPart } from "@checkstack/common";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
+import { isBuiltinPluginId } from "./plugin-identity";
+import type { PluginJobs } from "./plugin-jobs";
 
 /**
  * Package name vs plugin id
@@ -21,26 +23,7 @@ import { getPluginSchemaName } from "@checkstack/drizzle-helper";
  * `frontend` package registers nothing in-process.
  */
 
-/**
- * The metadata plugin id a package registered under, or `undefined` when it has
- * none (a package without a backend part, or one that never loaded).
- *
- * `recordedId` is the shared `plugins.metadata_plugin_id` every pod writes when
- * it loads the package, so any pod (and the originator) resolves the same
- * answer. `loadedId` is this pod's own record of what it loaded, the fallback
- * for the window before the row was written.
- */
-export function resolveMetadataPluginId({
-  recordedId,
-  loadedId,
-}: {
-  recordedId: string | null | undefined;
-  loadedId: string | undefined;
-}): string | undefined {
-  return recordedId || loadedId || undefined;
-}
-
-/** What `deletePluginData` and the auth cleanup need to know about a package. */
+/** What finding a package's data needs to know about it. */
 export interface PackageRowIdentity {
   name: string;
   type: string;
@@ -79,23 +62,62 @@ export function metadataPluginIdsForPackages({
   return { pluginIds, unresolved };
 }
 
+/** A schema an uninstall leaves alone, and who owns it. */
+export interface KeptSchema {
+  schema: string;
+  /** The owning package, or `undefined` for a built-in plugin. */
+  ownedBy: string | undefined;
+}
+
 /**
  * What an uninstall with data deletion removes besides the package rows: the
- * metadata plugin ids (keys of `plugin_configs`) and their Postgres schemas.
- * The uninstall preview and `deletePluginData` both use the metadata id, so the
- * preview shows exactly what the delete drops (one schema for a bundle, not one
- * per package).
+ * plugin ids whose settings go (keys of `plugin_configs`) and their Postgres
+ * schemas. The preview and the delete both use this, so the preview shows
+ * exactly what the delete drops.
+ *
+ * Only data the uninstalled packages OWN is ever named. A built-in plugin owns
+ * its id whatever was installed over it, and an id shared with another installed
+ * package belongs to whoever stays.
  */
 export function uninstallDataTargets({
   rows,
+  remaining,
 }: {
-  rows: readonly PackageRowIdentity[];
-}): { pluginIds: string[]; schemasToDrop: string[] } {
-  const { pluginIds } = metadataPluginIdsForPackages({ rows });
-  return {
-    pluginIds,
-    schemasToDrop: pluginIds.map((pluginId) => getPluginSchemaName(pluginId)),
-  };
+  /** The packages being uninstalled. */
+  rows: readonly (PackageRowIdentity & { dataSchema?: string | null })[];
+  /** Every other installed package. */
+  remaining: readonly (PackageRowIdentity & { dataSchema?: string | null })[];
+}): {
+  pluginIds: string[];
+  schemasToDrop: string[];
+  schemasKept: KeptSchema[];
+  /** Packages whose plugin id was never recorded, so their data is unknown. */
+  unresolved: string[];
+} {
+  const { pluginIds, unresolved } = metadataPluginIdsForPackages({ rows });
+  const owned: string[] = [];
+  const schemasToDrop: string[] = [];
+  const schemasKept: KeptSchema[] = [];
+  for (const pluginId of pluginIds) {
+    const moved = rows.find(
+      (row) => row.metadataPluginId === pluginId && row.dataSchema,
+    )?.dataSchema;
+    const sharesMoved =
+      moved && remaining.find((row) => row.dataSchema === moved);
+    if (sharesMoved) schemasKept.push({ schema: moved, ownedBy: sharesMoved.name });
+    else if (moved) schemasToDrop.push(moved);
+    const schema = getPluginSchemaName(pluginId);
+    const other = remaining.find((row) => row.metadataPluginId === pluginId);
+    if (isBuiltinPluginId({ pluginId })) {
+      schemasKept.push({ schema, ownedBy: undefined });
+    } else if (other) {
+      schemasKept.push({ schema, ownedBy: other.name });
+    } else {
+      owned.push(pluginId);
+      if (!moved) schemasToDrop.push(schema);
+    }
+  }
+  return { pluginIds: owned, schemasToDrop, schemasKept, unresolved };
 }
 
 /** True when an access rule id belongs to the plugin (`<pluginId>.<rest>`). */
@@ -130,10 +152,13 @@ export interface PluginTeardownState {
   cleanupHandlers: Map<string, CleanupHandler[]>;
   shutdownHooks: Map<string, unknown[]>;
   hookSubscriptions: Map<string, HookUnsubscribe[]>;
-  pluginHttpHandlers: Map<string, unknown>;
+  /** Removes the plugin's HTTP handlers, well-known paths and mounts. */
+  removeHttpHandlers: (args: { pluginId: string }) => void;
+  /** Removes the services the plugin provides. */
+  removeServices: (args: { pluginId: string }) => void;
   pluginMetadataRegistry: Map<string, unknown>;
   /** Started jobs and workers of each plugin. */
-  pluginJobs: Map<string, { deactivate: () => Promise<void> }>;
+  pluginJobs: Map<string, Pick<PluginJobs, "deactivate">>;
   /** Removes the plugin's versioned routers and contracts. */
   removeRouters: (args: { pluginId: string }) => void;
   /** Removes the in-memory access rules and capabilities the plugin registered. */
@@ -153,15 +178,18 @@ export interface PluginTeardownState {
  */
 export async function teardownPluginInProcess({
   pluginId,
+  reason,
   state,
 }: {
   pluginId: string;
+  /** `upgrade`: another version takes over in this process right after. */
+  reason: "uninstall" | "upgrade";
   state: PluginTeardownState;
 }): Promise<void> {
   const handlers = state.cleanupHandlers.get(pluginId) ?? [];
   for (const handler of handlers.toReversed()) {
     try {
-      await handler.run({ reason: "uninstall" });
+      await handler.run({ reason });
     } catch (error) {
       state.logger.error(
         `Cleanup handler "${handler.name}" failed for ${pluginId}:`,
@@ -185,7 +213,7 @@ export async function teardownPluginInProcess({
   const jobs = state.pluginJobs.get(pluginId);
   if (jobs) {
     try {
-      await jobs.deactivate();
+      await jobs.deactivate({ reason });
     } catch (error) {
       state.logger.error(`Failed to stop jobs of ${pluginId}:`, error);
     }
@@ -193,9 +221,10 @@ export async function teardownPluginInProcess({
   }
 
   state.removeRouters({ pluginId });
-  state.pluginHttpHandlers.delete(pluginId);
+  state.removeHttpHandlers({ pluginId });
   state.pluginMetadataRegistry.delete(pluginId);
   state.removeExtensionPoints({ pluginId });
+  state.removeServices({ pluginId });
 
   state.removeAccessRules({ pluginId });
 }

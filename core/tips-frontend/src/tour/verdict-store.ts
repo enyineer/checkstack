@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { CapabilityLevel } from "@checkstack/common";
+import { sharedState, type CapabilityLevel } from "@checkstack/common";
 import {
   gatesOf,
   stepsAtLevel,
@@ -23,12 +23,18 @@ export interface GateVerdict {
 
 type Listener = () => void;
 
-let verdicts: ReadonlyMap<string, GateVerdict> = new Map();
-let ownerUserId: string | undefined;
-const listeners = new Set<Listener>();
+/** One store per tab, whichever copy of this package publishes or reads. */
+const store = sharedState({
+  key: "tips-frontend.tourVerdicts",
+  create: (): {
+    verdicts: ReadonlyMap<string, GateVerdict>;
+    ownerUserId: string | undefined;
+    listeners: Set<Listener>;
+  } => ({ verdicts: new Map(), ownerUserId: undefined, listeners: new Set() }),
+});
 
 const emit = (): void => {
-  for (const listener of listeners) listener();
+  for (const listener of store.listeners) listener();
 };
 
 export const verdictKey = ({
@@ -194,7 +200,7 @@ export function publishVerdict({
   key: string;
   verdict: GateVerdict;
 }): void {
-  const current = verdicts.get(key);
+  const current = store.verdicts.get(key);
   const settled = settleVerdict({ current, incoming: verdict });
   if (
     current &&
@@ -203,17 +209,17 @@ export function publishVerdict({
   ) {
     return;
   }
-  const next = new Map(verdicts);
+  const next = new Map(store.verdicts);
   next.set(key, settled);
-  verdicts = next;
+  store.verdicts = next;
   emit();
 }
 
 export function clearVerdict({ key }: { key: string }): void {
-  if (!verdicts.has(key)) return;
-  const next = new Map(verdicts);
+  if (!store.verdicts.has(key)) return;
+  const next = new Map(store.verdicts);
   next.delete(key);
-  verdicts = next;
+  store.verdicts = next;
   emit();
 }
 
@@ -223,26 +229,26 @@ export function resetVerdictsForUser({
 }: {
   userId: string | undefined;
 }): void {
-  if (ownerUserId === userId) return;
-  ownerUserId = userId;
-  verdicts = new Map();
+  if (store.ownerUserId === userId) return;
+  store.ownerUserId = userId;
+  store.verdicts = new Map();
   emit();
 }
 
 const subscribe = (listener: Listener): (() => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  store.listeners.add(listener);
+  return () => store.listeners.delete(listener);
 };
 
 /** The current verdicts (the snapshot `useVerdicts` renders from). */
 export function verdictsSnapshot(): ReadonlyMap<string, GateVerdict> {
-  return verdicts;
+  return store.verdicts;
 }
 
 export function useVerdicts(): ReadonlyMap<string, GateVerdict> {
   return useSyncExternalStore(
     subscribe,
-    () => verdicts,
-    () => verdicts,
+    () => store.verdicts,
+    () => store.verdicts,
   );
 }

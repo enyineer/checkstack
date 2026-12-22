@@ -1,10 +1,25 @@
+import { isBrandedInstance } from "@checkstack/common";
 import type { SourcePosition, SourceRange } from "./types";
+
+const TEMPLATE_ERROR_BRAND = Symbol.for("checkstack.template-engine.TemplateError");
 
 /**
  * Base error for all template-engine failures. Always carries a source
  * range so editors can render an inline marker.
  */
 export class TemplateError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [TEMPLATE_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: TemplateError,
+      brand: TEMPLATE_ERROR_BRAND,
+      value,
+    });
+  }
+
   readonly range: SourceRange;
   readonly source: string;
 

@@ -106,14 +106,14 @@ The host loads every plugin and calls `register()` first, so it knows each plugi
 
 ```mermaid
 graph TD
-    A[Sync plugins to the database] --> B{Runtime plugin: host range ok?}
-    B -- no --> X[Skip plugin and its dependents]
+    A[Sync plugins to the database] --> B{Installed plugin: host range ok?}
+    B -- no --> X[Leave out the plugin and its dependents]
     B -- yes --> C[Load plugin modules]
     C --> D["register(env): declare only"]
     D --> E[Sort plugins by dependency]
     E --> F[Run migrations, all plugins in order]
     F --> G["init: build services, rpc.registerRouter"]
-    G --> H[Validate registered access rules]
+    G --> H[Check every contract]
     H --> I["afterPluginsReady: cross-plugin RPC, hooks"]
     I --> J[pluginsReady hook]
     J --> K[Plugins active]
@@ -128,7 +128,7 @@ graph TD
 | `afterPluginsReady` | After every plugin's `init` | Cross-plugin RPC through `clients`, `onHook`, `emitHook` |
 | `pluginsReady` hook | After every `afterPluginsReady` | Instance-local work that needs the whole platform up |
 
-A plugin that depends on one the host skipped is dropped from the load set before the migration pass, so nothing is migrated into a platform it cannot run on. See [Backend plugin development](/checkstack/developer-guide/backend/plugins/#what-runs-when) for the registration API and [Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/) for how failures during boot are handled.
+An installed plugin that fails in any phase is left out: what it registered is removed, the plugins that need it are left out too, and the Plugins page shows the reason. Only a plugin that ships with the platform stops the start. The same code runs these phases for a plugin that is installed while the platform runs, and `createTestPlugin` gives `register` the same environment and applies the same checks. [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/) lists all of them. See [Backend plugin development](/checkstack/developer-guide/backend/plugins/#what-runs-when) for the registration API and [Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/) for how failures during boot are handled.
 
 ### Frontend
 
@@ -153,7 +153,11 @@ A plugin installed or removed while the app is open is loaded or unloaded throug
 
 ### Uninstalling a runtime plugin
 
-Uninstall runs in two steps. First the request is broadcast and every instance tears the plugin down in memory: cleanup handlers (last registered first), hook subscriptions, jobs and workers, routers and contracts, HTTP handlers, collectors, strategies, access rules, capabilities, extension points and settings. Then the originator alone deletes shared data: the `plugin_<id>` schema and `plugin_configs` rows (only when the user chose to delete data), the artifacts and the `plugins` rows.
+Uninstall runs in two steps. First the `plugins` rows are removed and every instance tears the plugin down in memory: cleanup handlers (last registered first), hook subscriptions, jobs and workers, routers and contracts, HTTP handlers, services, collectors, strategies, access rules, capabilities, extension points and settings. Then the originator alone deletes shared data: the `plugin_<id>` schema and `plugin_configs` rows (only when the user chose to delete data) and the artifacts. A schema that belongs to a built-in plugin or to another installed package is never dropped.
+
+### How instances agree
+
+The `plugins` table says what should run. Each instance compares it with what it does run: when a change is announced, and every 30 seconds in any case. It then loads, replaces or removes plugins to match, and writes the result per plugin to `plugin_instance_states`. A missed message or a restart in the middle of an upgrade therefore corrects itself, and the Plugins page can say "Not running (1 of 3 instances)" with the reason. One change runs at a time across all instances, under a database lock.
 
 Each instance also removes the plugin's files from its runtime directory. Every install unpacks into its own store directory (`runtime_plugins/.store/<name>-<id>/`), and `runtime_plugins/node_modules/<package>` is a link into it. The backend imports a runtime plugin through the link's real path, so a plugin reinstalled at another version loads its new code in the running process, including its own dependencies, without a restart. Store directories no link points to are deleted. The runtime directory is `CHECKSTACK_RUNTIME_PLUGINS_DIR` (default `runtime_plugins/` under the backend's working directory); `bun run dev` keeps it outside the checkout.
 

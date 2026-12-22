@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useMemo } from "react";
+import { createRegisteredContext } from "@checkstack/frontend-api";
+import React, { useContext, useMemo } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   NotificationApi,
@@ -22,7 +23,9 @@ interface FollowStatesContextValue {
   loading: boolean;
 }
 
-const FollowStatesContext = createContext<FollowStatesContextValue | undefined>(undefined);
+const FollowStatesContext = createRegisteredContext<FollowStatesContextValue | undefined>(
+  "notification-frontend.FollowStatesContext",
+);
 
 const MAX_ITEMS = 500;
 
