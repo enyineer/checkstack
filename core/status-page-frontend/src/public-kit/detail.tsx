@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
-import { ArrowLeft, FileQuestion } from "lucide-react";
+import { FileQuestion } from "lucide-react";
 import {
+  BackLink as UiBackLink,
   EmptyState,
   LoadingSpinner,
   MarkdownBlock,
@@ -18,14 +19,10 @@ import { brandColorStyle } from "../utils/brandColorStyle";
  * loading / error / not-found states, document title).
  */
 
-export const BackLink: React.FC<{ href: string }> = ({ href }) => (
-  <a
-    href={href}
-    className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-  >
-    <ArrowLeft className="size-4" />
-    Back to status page
-  </a>
+export const PublicBackLink: React.FC<{ href: string }> = ({ href }) => (
+  <UiBackLink asChild className="mb-6">
+    <a href={href}>Back to status page</a>
+  </UiBackLink>
 );
 
 /**
@@ -115,7 +112,7 @@ export const ErrorShell: React.FC<{
   onRetry: () => void;
 }> = ({ backHref, slug, error, onRetry }) => (
   <DetailShell backHref={backHref} {...(slug ? { slug } : {})}>
-    <BackLink href={backHref} />
+    <PublicBackLink href={backHref} />
     <QueryErrorState error={error} onRetry={onRetry} />
   </DetailShell>
 );
@@ -126,7 +123,7 @@ export const NotFoundShell: React.FC<{
   kind: string;
 }> = ({ backHref, slug, kind }) => (
   <DetailShell backHref={backHref} {...(slug ? { slug } : {})}>
-    <BackLink href={backHref} />
+    <PublicBackLink href={backHref} />
     <EmptyState
       icon={<FileQuestion className="h-12 w-12" />}
       title={`${kind} not found`}

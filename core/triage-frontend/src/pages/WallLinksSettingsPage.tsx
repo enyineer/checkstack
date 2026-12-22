@@ -31,6 +31,7 @@ import {
   FormError,
   Input,
   Label,
+  Panel,
   QueryBoundary,
   SegmentedControl,
   Select,
@@ -262,13 +263,11 @@ function CreateWallLinkDialog({
                   nothing (a layout that grows between mouse-down and
                   mouse-up swallows the click on the control under the
                   pointer). */}
-              <p
-                id="wall-link-name-error"
-                role={errors.name ? "alert" : undefined}
-                className="min-h-4 text-xs leading-4 text-destructive"
-              >
-                {errors.name}
-              </p>
+              <div className="min-h-4">
+                <FormError id="wall-link-name-error" className="text-xs leading-4">
+                  {errors.name}
+                </FormError>
+              </div>
             </div>
             {viewChoices.length > 0 && (
               <div className="space-y-2" id="field-view">
@@ -432,10 +431,7 @@ function WallLinkTable({
         {links.map((link) => {
           const status = wallLinkStatusDisplay({ link });
           return (
-            <li
-              key={link.id}
-              className="space-y-2 rounded-lg border border-border bg-card p-3"
-            >
+            <Panel as="li" key={link.id} className="space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-bold [overflow-wrap:anywhere]">{link.name}</p>
@@ -467,7 +463,7 @@ function WallLinkTable({
                   Revoke
                 </Button>
               )}
-            </li>
+            </Panel>
           );
         })}
       </ul>

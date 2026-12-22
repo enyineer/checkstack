@@ -1,3 +1,4 @@
+import { formatNumber } from "@checkstack/ui";
 import { STATUS_WORD, countLabel } from "@checkstack/common";
 import {
   TRIAGE_TONE_BUCKETS,
@@ -166,14 +167,14 @@ export function verdictHeadline({
     // Systems exist but nothing measures them: say so instead of a green word.
     return {
       tone: "neutral",
-      text: `${noData.toLocaleString("en-US")} ${noData === 1 ? "system has" : "systems have"} no data yet`,
+      text: `${formatNumber(noData)} ${noData === 1 ? "system has" : "systems have"} no data yet`,
     };
   }
   if (noData > 0) {
     // Systems without data are not up: the all-clear says what was measured.
     return {
       tone: "green",
-      text: `No problems found, ${up.toLocaleString("en-US")} up and ${noData.toLocaleString("en-US")} without data`,
+      text: `No problems found, ${formatNumber(up)} up and ${formatNumber(noData)} without data`,
     };
   }
   return {
@@ -181,7 +182,7 @@ export function verdictHeadline({
     text:
       up === 1
         ? "The 1 system you can see is up"
-        : `All ${up.toLocaleString("en-US")} systems you can see are up`,
+        : `All ${countLabel({ count: up, singular: "system" })} you can see are up`,
   };
 }
 
@@ -205,7 +206,7 @@ export function scopeSentence({
   systemCount,
   environmentName,
 }: ScopeSentenceInput): string {
-  const count = systemCount === null ? "" : ` (${systemCount.toLocaleString("en-US")})`;
+  const count = systemCount === null ? "" : ` (${formatNumber(systemCount)})`;
   const subject = `${summary}${count}`;
   return environmentName ? `${subject} · ${environmentName}` : subject;
 }

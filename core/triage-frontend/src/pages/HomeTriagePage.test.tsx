@@ -227,7 +227,7 @@ describe("Home triage queue", () => {
       ],
     });
     const bar = await view.findByRole("group", { name: "Health verdict" });
-    expect(bar.textContent).toContain("1Down");
+    expect(bar.textContent).toContain("Down1");
     expect(bar.textContent).toContain("11Up");
     expect(view.getByTestId("attention").textContent).toBe("true/true");
     expect(view.getByTestId("settled").textContent).toBe("true");

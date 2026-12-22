@@ -386,7 +386,7 @@ test.describe("backstage setup", () => {
     await setLight(page);
 
     // Same SSO: the method card switches the key to the provider subject.
-    await main.getByRole("button", { name: /Same SSO/ }).click();
+    await main.getByRole("radio", { name: /Same SSO/ }).click();
     await expect(
       main.getByRole("combobox", { name: "Backstage user entity key" }),
     ).toContainText("backstage.io/oidc-sub");

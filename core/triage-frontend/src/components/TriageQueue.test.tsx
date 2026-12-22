@@ -278,16 +278,16 @@ describe("TriageQueue", () => {
   it("filters the rows to a bucket from the verdict counts and back", async () => {
     const view = await renderQueue({ data: threeSystems });
     const bar = view.getByRole("group", { name: "Health verdict" });
-    expect(bar.textContent).toContain("1Down");
-    expect(bar.textContent).toContain("1Degraded");
-    expect(bar.textContent).toContain("1Watch");
+    expect(bar.textContent).toContain("Down1");
+    expect(bar.textContent).toContain("Degraded1");
+    expect(bar.textContent).toContain("Watch1");
     expect(bar.textContent).toContain("1 acknowledged");
     expect(
       within(bar).getByRole("link", { name: /18\s*Up/ }).getAttribute("href"),
     ).toBe("/systems");
 
     const degraded = within(bar).getByRole("button", {
-      name: "Show only degraded systems",
+      name: /^Degraded\s*1$/,
     });
     fireEvent.click(degraded);
     expect(degraded.getAttribute("aria-pressed")).toBe("true");

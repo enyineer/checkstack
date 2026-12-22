@@ -12,14 +12,15 @@ import React, { useState } from "react";
 import { ChevronDown, Clock, RefreshCw, ZoomOut } from "lucide-react";
 import {
   Button,
+  DropdownMenuItem,
+  IconButton,
   Input,
+  Label,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  Tooltip,
+  Spinner,
   cn,
-  usePerformance,
-  Label,
 } from "@checkstack/ui";
 import { formatTimestamp } from "../lib/format";
 
@@ -133,34 +134,27 @@ export const TimeRangePicker: React.FC<{
                   preset.range.from === range.from &&
                   preset.range.to === range.to;
                 return (
-                  <button
+                  <DropdownMenuItem
                     key={preset.label}
-                    type="button"
+                    dense
+                    selected={active}
                     onClick={() => apply(preset.range)}
-                    className={cn(
-                      "block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-accent",
-                      active && "bg-hover font-medium text-foreground",
-                    )}
                   >
                     {preset.label}
-                  </button>
+                  </DropdownMenuItem>
                 );
               })}
             </div>
           </div>
         </PopoverContent>
       </Popover>
-      <Tooltip content="Zoom out (2x)">
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-label="Zoom out time range"
-          className="-ml-px rounded-l-none px-2"
-          onClick={() => onChange(zoomOutTimeRange({ range: resolved }))}
-        >
-          <ZoomOut className="h-4 w-4" />
-        </Button>
-      </Tooltip>
+      <IconButton
+        variant="secondary"
+        label="Zoom out time range"
+        icon={<ZoomOut />}
+        className="-ml-px h-7 rounded-l-none"
+        onClick={() => onChange(zoomOutTimeRange({ range: resolved }))}
+      />
     </div>
   );
 };
@@ -173,23 +167,16 @@ export const RefreshPicker: React.FC<{
   fetching: boolean;
 }> = ({ refreshSeconds, onChange, onRefresh, fetching }) => {
   const [open, setOpen] = useState(false);
-  const { isLowPower } = usePerformance();
   const current = REFRESH_INTERVALS.find((r) => r.seconds === refreshSeconds);
   return (
     <div className="flex items-center">
-      <Tooltip content="Refresh dashboard">
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-label="Refresh dashboard"
-          className="rounded-r-none px-2"
-          onClick={onRefresh}
-        >
-          <RefreshCw
-            className={cn("h-4 w-4", fetching && !isLowPower && "animate-spin")}
-          />
-        </Button>
-      </Tooltip>
+      <IconButton
+        variant="secondary"
+        label="Refresh dashboard"
+        icon={fetching ? <Spinner icon={RefreshCw} /> : <RefreshCw />}
+        className="h-7 rounded-r-none"
+        onClick={onRefresh}
+      />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
@@ -212,21 +199,17 @@ export const RefreshPicker: React.FC<{
             Auto refresh
           </p>
           {REFRESH_INTERVALS.map((interval) => (
-            <button
+            <DropdownMenuItem
               key={interval.seconds}
-              type="button"
+              dense
+              selected={interval.seconds === refreshSeconds}
               onClick={() => {
                 onChange(interval.seconds);
                 setOpen(false);
               }}
-              className={cn(
-                "block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-accent",
-                interval.seconds === refreshSeconds &&
-                  "bg-hover font-medium text-foreground",
-              )}
             >
               {interval.label}
-            </button>
+            </DropdownMenuItem>
           ))}
         </PopoverContent>
       </Popover>

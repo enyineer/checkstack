@@ -1,7 +1,7 @@
 import React from "react";
 import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
 import type { SystemSignalTone } from "@checkstack/catalog-common";
-import { StatusGlyph, cn, statusKindStyles } from "@checkstack/ui";
+import { SegmentedControl, StatusGlyph, cn, statusKindStyles } from "@checkstack/ui";
 import type { SeverityCounts } from "../logic/triageProblems";
 import { fleetHealthCaption } from "../logic/fleetHealth.logic";
 import { resolveProblemToneStyle } from "./problemToneStyles";
@@ -30,7 +30,6 @@ interface FleetHealthHeaderProps {
   healthyCount: number;
   activeTone: SystemSignalTone | null;
   onToneSelect: (tone: SystemSignalTone | null) => void;
-  isLowPower: boolean;
 }
 
 /**
@@ -48,7 +47,6 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
   healthyCount,
   activeTone,
   onToneSelect,
-  isLowPower,
 }) => {
   const { caption, tone } = fleetHealthCaption({ problemsCount, counts });
 
@@ -126,31 +124,20 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
 
       {/* Legend tied to the bar: status glyphs match the segments. The three
           severities double as problem-list filters; Up is informational. */}
-      <div className="-mx-2 flex flex-wrap items-center gap-1">
-        {filters.map((f) => {
-          const active = activeTone === f.tone;
-          return (
-            <button
-              key={f.tone}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onToneSelect(active ? null : f.tone)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                !isLowPower && "transition-colors",
-                active
-                  ? "border-border-strong bg-selection text-foreground"
-                  : "border-transparent text-muted-foreground hover:bg-hover",
-              )}
-            >
-              <LegendMark status={f.status} />
-              <span className="font-semibold tabular-nums text-foreground">
-                {f.count}
-              </span>
-              <span>{f.label}</span>
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentedControl<SystemSignalTone>
+          ariaLabel="Filter problems by severity"
+          size="sm"
+          allowDeselect
+          value={activeTone}
+          onValueChange={onToneSelect}
+          options={filters.map((f) => ({
+            value: f.tone,
+            label: f.label,
+            count: f.count,
+            icon: <LegendMark status={f.status} />,
+          }))}
+        />
         <span className="inline-flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm text-muted-foreground">
           <LegendMark status="up" />
           <span className="font-semibold tabular-nums text-foreground">

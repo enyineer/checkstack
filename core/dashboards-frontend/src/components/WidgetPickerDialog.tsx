@@ -6,7 +6,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  cn,
+  OptionCard,
+  OptionCardGroup,
 } from "@checkstack/ui";
 import type { DashboardWidget } from "../hooks/widgets";
 
@@ -29,40 +30,38 @@ export const WidgetPickerDialog: React.FC<{
           Widgets are ready-made sections from the start page and your plugins. They load their own data.
         </DialogDescription>
       </DialogHeader>
-      <div className="grid gap-2 sm:grid-cols-2">
+      {/* Toggle mode with nothing ever pressed: each card is a one-shot "add this". */}
+      <OptionCardGroup
+        ariaLabel="Widgets"
+        mode="toggle"
+        columns={2}
+        values={[]}
+        onValuesChange={(picked) => {
+          const [widgetId] = picked;
+          if (widgetId !== undefined) onPick(widgetId);
+        }}
+      >
         {[...widgets.values()].map((widget) => {
           const Icon = widget.icon ?? LayoutTemplate;
-          const placed = placedWidgetIds.includes(widget.id);
           return (
-            <button
+            <OptionCard
               key={widget.id}
-              type="button"
-              onClick={() => onPick(widget.id)}
-              className={cn(
-                "flex items-start gap-3 rounded-lg border border-border bg-card p-3 text-left hover:border-primary/60",
-              )}
-            >
-              <span className="rounded-md bg-surface-inset p-1.5 text-foreground">
-                <Icon className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                  {widget.title}
-                  {placed && (
-                    <span className="inline-flex items-center gap-0.5 text-xs font-normal text-muted-foreground">
-                      <Check className="h-3 w-3" />
-                      on dashboard
-                    </span>
-                  )}
-                </span>
-                {widget.description && (
-                  <span className="block text-xs text-muted-foreground">{widget.description}</span>
-                )}
-              </span>
-            </button>
+              value={widget.id}
+              icon={<Icon />}
+              title={widget.title}
+              description={widget.description}
+              badge={
+                placedWidgetIds.includes(widget.id) ? (
+                  <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                    <Check aria-hidden className="size-3" />
+                    on dashboard
+                  </span>
+                ) : undefined
+              }
+            />
           );
         })}
-      </div>
+      </OptionCardGroup>
     </DialogContent>
   </Dialog>
 );

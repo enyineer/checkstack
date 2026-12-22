@@ -9,7 +9,7 @@ import {
   type DataFrame,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
-import { StatusBadge } from "@checkstack/ui";
+import { Panel, StatusBadge } from "@checkstack/ui";
 import { StatusOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
 
@@ -106,15 +106,16 @@ export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, 
       style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${minTile}px, 1fr))` }}
     >
       {items.map((item) => (
-        <div
+        <Panel
+          tone="inset"
           key={item.key}
-          className="flex min-h-14 flex-col justify-between rounded-md border border-border bg-surface-inset px-3 py-2"
+          className="flex min-h-14 flex-col justify-between px-3 py-2"
         >
           <span className="truncate text-sm font-medium text-foreground" title={item.label}>
             {item.label}
           </span>
           <StatusBadge status={dashboardStatusToKind({ status: item.status })} size="sm" />
-        </div>
+        </Panel>
       ))}
     </div>
   );

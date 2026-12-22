@@ -14,10 +14,10 @@ import {
 } from "@checkstack/triage-common";
 import {
   SectionCardAction,
+  SegmentedControl,
   StatusGlyph,
   cn,
   statusKindStyles,
-  usePerformance,
 } from "@checkstack/ui";
 import { HomeVerdictBarSkeleton, VerdictFrame } from "./HomeTriageSkeleton";
 import { summaryCounts } from "../logic/home-table.logic";
@@ -62,7 +62,6 @@ export type HomeVerdictBarProps =
  * incomplete, and a loading or failed read never shows zeros.
  */
 export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
-  const { isLowPower } = usePerformance();
   if (props.state === "loading") return <HomeVerdictBarSkeleton />;
   if (props.state === "error") {
     return (
@@ -99,40 +98,28 @@ export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
         aria-label="Health verdict"
         className="flex flex-wrap items-center gap-1"
       >
-        {buckets.map((item) => {
-          const active = activeTone === item.tone;
-          const word =
-            item.tone === "error"
-              ? VERDICT_WORDS.down
-              : item.tone === "warn"
-                ? VERDICT_WORDS.degraded
-                : VERDICT_WORDS.watch;
-          return (
-            <button
-              key={item.tone}
-              type="button"
-              aria-pressed={active}
-              aria-label={item.filterLabel}
-              // An empty bucket has nothing to filter to (unless it is the
-              // active filter, which must stay clearable).
-              disabled={item.count === 0 && !active}
-              onClick={() => onToneChange(active ? null : item.tone)}
-              className={cn(
-                ITEM_CLASSES,
-                !isLowPower && "transition-colors",
-                active
-                  ? "border-border-strong bg-selection text-foreground"
-                  : "border-transparent text-muted-foreground hover:bg-hover disabled:pointer-events-none disabled:opacity-60",
-              )}
-            >
-              <BucketMark status={item.status} />
-              <span className="font-semibold tabular-nums text-foreground">
-                {item.count}
-              </span>
-              <span>{word}</span>
-            </button>
-          );
-        })}
+        <SegmentedControl<TriageTone>
+          ariaLabel="Filter systems by health"
+          size="sm"
+          allowDeselect
+          value={activeTone}
+          onValueChange={onToneChange}
+          options={buckets.map((item) => ({
+            value: item.tone,
+            label:
+              item.tone === "error"
+                ? VERDICT_WORDS.down
+                : item.tone === "warn"
+                  ? VERDICT_WORDS.degraded
+                  : VERDICT_WORDS.watch,
+            count: item.count,
+            icon: <BucketMark status={item.status} />,
+            title: item.filterLabel,
+            // An empty bucket has nothing to filter to (unless it is the
+            // active filter, which must stay clearable).
+            disabled: item.count === 0 && activeTone !== item.tone,
+          }))}
+        />
         {counts.up !== null &&
           (systemsHref ? (
             <Link

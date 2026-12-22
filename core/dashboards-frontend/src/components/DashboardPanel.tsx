@@ -15,12 +15,14 @@ import {
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
+  IconButton,
   MenuCloseContext,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Skeleton,
   Spinner,
+  Subheading,
   Tooltip,
   cn,
   usePerformance,
@@ -74,13 +76,12 @@ export const PanelMenu: React.FC<PanelActions> = ({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label="Panel menu"
-          className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover/panel:opacity-100 data-[state=open]:opacity-100"
-        >
-          <MoreVertical className="h-4 w-4" />
-        </button>
+        <IconButton
+          size="sm"
+          label="Panel menu"
+          icon={<MoreVertical />}
+          className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover/panel:opacity-100 data-[state=open]:opacity-100"
+        />
       </PopoverTrigger>
       <PopoverContent className="w-44 p-1">
         <MenuCloseContext.Provider value={{ onClose: () => setOpen(false) }}>
@@ -112,8 +113,8 @@ export const PanelMenu: React.FC<PanelActions> = ({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                icon={<Trash className="h-4 w-4 text-destructive" />}
-                className="text-destructive"
+                icon={<Trash className="h-4 w-4" />}
+                tone="destructive"
                 onClick={onRemove}
               >
                 Remove
@@ -289,12 +290,11 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                   <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
                 )}
                 {!headerless && (
-                  <h3
-                    className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
-                    title={panel.title}
-                  >
-                    {panel.title}
-                  </h3>
+                  <Subheading className="flex-1">
+                    <span className="block truncate" title={panel.title}>
+                      {panel.title}
+                    </span>
+                  </Subheading>
                 )}
                 {fetching && !isLowPower && (
                   <Spinner className="h-3 w-3 text-muted-foreground" />

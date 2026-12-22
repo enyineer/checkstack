@@ -5,6 +5,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  FactList,
+  Kbd,
 } from "@checkstack/ui";
 import { HOME_SHORTCUT_HELP } from "../logic/keyboard.logic";
 
@@ -21,18 +23,14 @@ export const ShortcutHelpDialog: React.FC<{
           On Home, with focus outside a text field.
         </DialogDescription>
       </DialogHeader>
-      <dl className="grid grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm">
-        {HOME_SHORTCUT_HELP.map((shortcut) => (
-          <React.Fragment key={shortcut.keys}>
-            <dt>
-              <kbd className="rounded border border-border bg-surface-inset px-1.5 py-0.5 font-mono text-xs">
-                {shortcut.keys}
-              </kbd>
-            </dt>
-            <dd className="text-muted-foreground">{shortcut.description}</dd>
-          </React.Fragment>
-        ))}
-      </dl>
+      <FactList
+        labelWidth="7rem"
+        facts={HOME_SHORTCUT_HELP.map((shortcut) => ({
+          key: shortcut.keys,
+          label: <Kbd>{shortcut.keys}</Kbd>,
+          value: <span className="text-muted-foreground">{shortcut.description}</span>,
+        }))}
+      />
     </DialogContent>
   </Dialog>
 );

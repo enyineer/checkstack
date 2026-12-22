@@ -5,7 +5,7 @@ import { accessApiRef, useApi, usePluginClient, type SlotContext } from "@checks
 import { resolveRoute } from "@checkstack/common";
 import type { SystemTabsSlot } from "@checkstack/catalog-common";
 import { DashboardsApi, dashboardsRoutes } from "@checkstack/dashboards-common";
-import { Button, DetailCard, QueryErrorState, Skeleton } from "@checkstack/ui";
+import { Button, DetailCard, EmptyHint, QueryErrorState, Skeleton } from "@checkstack/ui";
 import { CreateDashboardDialog } from "./CreateDashboardDialog";
 
 type Props = SlotContext<typeof SystemTabsSlot>;
@@ -64,16 +64,16 @@ export const SystemDashboardsCard: React.FC<Props> = ({ system }) => {
           />
         </div>
       ) : dashboards.length === 0 ? (
-        <p className="px-[var(--d-pad)] py-3 text-sm text-muted-foreground">
+        <EmptyHint className="px-[var(--d-pad)] py-3">
           No dashboards yet. Create one to chart this system&apos;s health, metrics, logs and traces.
-        </p>
+        </EmptyHint>
       ) : (
         <div className="divide-y divide-border/50">
           {dashboards.map((d) => (
             <Link
               key={d.id}
               to={resolveRoute(dashboardsRoutes.routes.view, { dashboardId: d.id })}
-              className="flex items-center justify-between gap-3 px-[var(--d-pad)] py-2.5 no-underline hover:bg-muted/50"
+              className="flex items-center justify-between gap-3 px-[var(--d-pad)] py-2.5 no-underline hover:bg-hover"
             >
               <span className="min-w-0 truncate text-sm font-medium text-foreground">{d.title}</span>
               <span className="shrink-0 text-xs text-muted-foreground">

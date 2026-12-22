@@ -1,3 +1,4 @@
+import { formatNumber } from "@checkstack/ui";
 import type { CoverageGap } from "@checkstack/triage-common";
 
 /**
@@ -14,7 +15,7 @@ export function coverageGapsSummary({
   partial: boolean;
 }): string {
   const parts = items.map(
-    (gap) => `${gap.count.toLocaleString("en-US")} ${gap.label}`,
+    (gap) => `${formatNumber(gap.count)} ${gap.label}`,
   );
   if (partial) parts.push("some could not be counted");
   return parts.join(" · ");
