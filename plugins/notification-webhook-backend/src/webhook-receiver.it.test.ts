@@ -186,6 +186,6 @@ describeItInProcess("notification-webhook: real HTTP receiver", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result).toEqual({ success: false, error: "No webhook URL configured." });
+    expect(result).toEqual({ success: false, error: "No webhook URL configured.", failure: "permanent" });
   });
 });
