@@ -8,7 +8,7 @@ import {
   announcementSeverityToKind,
   type Announcement,
 } from "@checkstack/announcement-common";
-import { cn, statusKindStyles, usePerformance } from "@checkstack/ui";
+import { cn, IconButton, statusKindStyles, usePerformance } from "@checkstack/ui";
 
 // The banner lives in the app shell (rendered on every page), but its Markdown
 // body only renders when an announcement is expanded. Lazy-load MarkdownBlock so
@@ -119,38 +119,24 @@ export function AnnouncementBannerStrip({
         </span>
 
         {hasExpandableContent && (
-          <button
-            type="button"
+          <IconButton
+            size="sm"
             onClick={() => setExpanded(!expanded)}
-            className={cn(
-              "p-1 rounded text-muted-foreground hover:bg-hover hover:text-foreground",
-              !isLowPower && "transition-colors",
-            )}
             // Named after its announcement: with several banners, a screen
             // reader user must know which one a control acts on.
-            aria-label={`Details of ${announcement.title}`}
+            label={`Details of ${announcement.title}`}
             aria-expanded={expanded}
-          >
-            {expanded ? (
-              <ChevronUp className="h-4 w-4" />
-            ) : (
-              <ChevronDown className="h-4 w-4" />
-            )}
-          </button>
+            icon={expanded ? <ChevronUp /> : <ChevronDown />}
+          />
         )}
 
         {onDismiss && (
-          <button
-            type="button"
+          <IconButton
+            size="sm"
             onClick={() => onDismiss(announcement.id)}
-            className={cn(
-              "p-1 rounded text-muted-foreground hover:bg-hover hover:text-foreground",
-              !isLowPower && "transition-colors",
-            )}
-            aria-label={`Dismiss ${announcement.title}`}
-          >
-            <X className="h-4 w-4" />
-          </button>
+            label={`Dismiss ${announcement.title}`}
+            icon={<X />}
+          />
         )}
       </div>
 

@@ -6,8 +6,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *
  * For a signed-in user the theme control lives on Settings > Appearance
  * (`/settings/appearance`), reached through the account menu's "Settings" item.
- * Its Theme section renders `ThemeModeSelector`: a `role="radiogroup"`
- * labelled "Theme" holding three `role="radio"` options - Light, Dark and
+ * Its Theme section renders `ThemeModeSelector`: a `role="group"`
+ * labelled "Theme" holding three `aria-pressed` toggle buttons - Light, Dark and
  * Auto. Auto persists `system`, which follows the OS preference rather than
  * pinning a colour.
  *
@@ -42,13 +42,13 @@ async function openThemeSelector(page: Page) {
   if (new URL(page.url()).pathname !== APPEARANCE_PATH) {
     await page.goto(APPEARANCE_PATH);
   }
-  const group = page.getByRole("radiogroup", { name: "Theme" });
+  const group = page.getByRole("group", { name: "Theme" });
   await expect(group).toBeVisible({ timeout: NAV_TIMEOUT });
   return {
     group,
-    light: group.getByRole("radio", { name: "Light" }),
-    dark: group.getByRole("radio", { name: "Dark" }),
-    auto: group.getByRole("radio", { name: "Auto" }),
+    light: group.getByRole("button", { name: "Light" }),
+    dark: group.getByRole("button", { name: "Dark" }),
+    auto: group.getByRole("button", { name: "Auto" }),
   };
 }
 
@@ -65,9 +65,9 @@ async function openThemeSelector(page: Page) {
  */
 async function chooseTheme(page: Page, name: "Light" | "Dark" | "Auto") {
   const { group } = await openThemeSelector(page);
-  await group.getByRole("radio", { name }).click();
-  await expect(group.getByRole("radio", { name })).toHaveAttribute(
-    "aria-checked",
+  await group.getByRole("button", { name }).click();
+  await expect(group.getByRole("button", { name })).toHaveAttribute(
+    "aria-pressed",
     "true",
   );
 }
@@ -98,9 +98,9 @@ test.describe("theme switcher", () => {
     const { light, dark, auto } = await openThemeSelector(page);
 
     // Exactly one option is selected, and it agrees with the chosen theme.
-    await expect(light).toHaveAttribute("aria-checked", "true");
-    await expect(dark).toHaveAttribute("aria-checked", "false");
-    await expect(auto).toHaveAttribute("aria-checked", "false");
+    await expect(light).toHaveAttribute("aria-pressed", "true");
+    await expect(dark).toHaveAttribute("aria-pressed", "false");
+    await expect(auto).toHaveAttribute("aria-pressed", "false");
   });
 
   test("choosing Dark applies the `dark` class on <html>", async ({ page }) => {
@@ -119,7 +119,7 @@ test.describe("theme switcher", () => {
       timeout: NAV_TIMEOUT,
     });
     await expect(html).not.toHaveClass(/(?:^|\s)light(?:\s|$)/);
-    await expect(dark).toHaveAttribute("aria-checked", "true");
+    await expect(dark).toHaveAttribute("aria-pressed", "true");
   });
 
   test("choosing Light reverts the `dark` class", async ({ page }) => {
@@ -138,7 +138,7 @@ test.describe("theme switcher", () => {
       timeout: NAV_TIMEOUT,
     });
     await expect(html).not.toHaveClass(/(?:^|\s)dark(?:\s|$)/);
-    await expect(light).toHaveAttribute("aria-checked", "true");
+    await expect(light).toHaveAttribute("aria-pressed", "true");
   });
 
   /**
@@ -169,7 +169,7 @@ test.describe("theme switcher", () => {
     await expect(html).toHaveClass(/(?:^|\s)dark(?:\s|$)/, {
       timeout: NAV_TIMEOUT,
     });
-    await expect(auto).toHaveAttribute("aria-checked", "true");
+    await expect(auto).toHaveAttribute("aria-pressed", "true");
 
     // The persisted value is the MODE, not the resolved colour.
     await expect

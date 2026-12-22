@@ -1,6 +1,6 @@
 import React from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { Input, cn } from "@checkstack/ui";
+import { IconButton, Input, cn } from "@checkstack/ui";
 
 type PasswordFieldProps = Omit<React.ComponentProps<typeof Input>, "type">;
 
@@ -22,16 +22,15 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
         type={visible ? "text" : "password"}
         className={cn("pr-10", className)}
       />
-      <button
-        type="button"
+      <IconButton
         data-password-toggle
-        aria-label={visible ? "Hide password" : "Show password"}
+        label={visible ? "Hide password" : "Show password"}
         aria-pressed={visible}
+        size="sm"
         onClick={() => setVisible((shown) => !shown)}
-        className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-      </button>
+        className="absolute right-2 top-1/2 -translate-y-1/2"
+        icon={visible ? <EyeOff /> : <Eye />}
+      />
     </div>
   );
 };

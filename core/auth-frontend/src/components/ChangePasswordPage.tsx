@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
-import { Lock, ArrowLeft, CheckCircle, AlertCircle, Key } from "lucide-react";
+import { Lock, CheckCircle, AlertCircle, Key } from "lucide-react";
 import { passwordSchema } from "@checkstack/auth-common";
 import {
   Button,
@@ -17,6 +17,8 @@ import {
   AlertTitle,
   AlertDescription,
   Checkbox,
+  FormError,
+  BackLink,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { extractErrorMessage } from "@checkstack/common";
@@ -197,9 +199,7 @@ export const ChangePasswordPage = () => {
                 />
               </div>
               {confirmPassword && newPassword !== confirmPassword && (
-                <p className="text-sm text-destructive">
-                  Passwords do not match
-                </p>
+                <FormError>Passwords do not match</FormError>
               )}
             </div>
 
@@ -241,14 +241,9 @@ export const ChangePasswordPage = () => {
             >
               {loading ? "Changing..." : "Change password"}
             </Button>
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
-            >
-              <ArrowLeft className="h-4 w-4" />
+            <BackLink onClick={() => navigate(-1)} className="self-center">
               Go back
-            </button>
+            </BackLink>
           </CardFooter>
         </form>
       </Card>

@@ -14,6 +14,8 @@ import {
   Input,
   Label,
   QueryErrorState,
+  Panel,
+  Spinner,
 } from "@checkstack/ui";
 import { accessApiRef, readyData, useApi } from "@checkstack/frontend-api";
 import { AuthApi, type RoleDto } from "@checkstack/auth-common";
@@ -117,7 +119,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
     );
   }
   if (!catalog || !anonymous || !state) {
-    return <p className="text-muted-foreground">Loading guest access...</p>;
+    return <Spinner label="Loading guest access..." />;
   }
 
   const apply = ({
@@ -238,10 +240,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
           ) : (
             <ul className="grid gap-3 sm:grid-cols-2">
               {areas.map((area) => (
-                <li
-                  key={area.pluginId}
-                  className="rounded-lg border border-border bg-card p-3"
-                >
+                <Panel as="li" key={area.pluginId}>
                   <p className="text-sm font-semibold text-foreground">
                     {area.title}
                   </p>
@@ -261,7 +260,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
                           </span>{" "}
                           {capability.description}
                         </span>
-                      </li>
+                      </Panel>
                     ))}
                   </ul>
                 </li>

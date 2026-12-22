@@ -1,6 +1,12 @@
 import React from "react";
 import { AlertTriangle, Lock } from "lucide-react";
-import { Badge, Button, Checkbox, Label } from "@checkstack/ui";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Label,
+  Subheading,
+} from "@checkstack/ui";
 import type { CapabilityLevel } from "@checkstack/common";
 import {
   describeLock,
@@ -55,9 +61,7 @@ export const CapabilityMatrix: React.FC<CapabilityMatrixProps> = ({
           >
             <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
               <div className="flex items-baseline gap-2">
-                <h4 className="text-sm font-semibold text-foreground">
-                  {section.title}
-                </h4>
+                <Subheading level={4}>{section.title}</Subheading>
                 <span className="text-xs tabular-nums text-muted-foreground">
                   {section.checkedCount} of {section.rows.length}
                 </span>

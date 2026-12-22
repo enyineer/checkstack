@@ -15,6 +15,9 @@ import {
   TableHeader,
   TableRow,
   formatRelativeTime,
+  Button,
+  Panel,
+  Spinner,
 } from "@checkstack/ui";
 import { countLabel, resolveRoute } from "@checkstack/common";
 import {
@@ -80,10 +83,7 @@ export function SecretsTable({
         });
         const manageable = canManage(secret.name);
         return (
-          <div
-            key={secret.id}
-            className="space-y-2 rounded-md border border-border bg-card p-3"
-          >
+          <Panel key={secret.id} className="space-y-2">
             <div className="flex items-start justify-between gap-2">
               <Link
                 to={resolveRoute(secretsRoutes.routes.detail, {
@@ -114,7 +114,7 @@ export function SecretsTable({
               loading={usageLoading}
               unused={isUnused({ entry, inaccessibleSources })}
             />
-          </div>
+          </Panel>
         );
       })}
     </div>
@@ -270,7 +270,7 @@ export function UsedByCell({
   unused: boolean;
 }): React.ReactElement {
   if (loading) {
-    return <span className="text-xs text-muted-foreground">Loading...</span>;
+    return <Spinner label="Loading..." className="text-xs" />;
   }
   const names = usedByNames({ entry });
   const hidden = hiddenUsageLabel({ hidden: entry.hidden });
@@ -295,13 +295,14 @@ export function UsedByCell({
       {names.more > 0 && (
         <Popover>
           <PopoverTrigger asChild>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="inline"
               aria-label={`Show all ${countLabel({ count: names.all.length, singular: "item" })} using this secret`}
-              className="rounded border border-border bg-card px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-hover"
+              className="px-1.5 py-0.5 text-xs font-normal text-muted-foreground"
             >
               +{names.more} more
-            </button>
+            </Button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-72 p-2">
             <ul className="max-h-64 space-y-1 overflow-auto text-sm">

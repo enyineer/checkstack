@@ -6,6 +6,11 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  FormError,
+  Panel,
+  QueryErrorState,
+  Spinner,
+  Subheading,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { countLabel } from "@checkstack/common";
@@ -91,7 +96,7 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
       </SheetHeader>
       <div className="flex flex-col gap-6 p-6">
         <section aria-label="Roles">
-          <h3 className="mb-2 text-sm font-semibold text-foreground">Roles</h3>
+          <Subheading className="mb-2">Roles</Subheading>
           {user.roles.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No roles. This person can only use what guests can, plus access
@@ -111,9 +116,7 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
         {canReadTeams && <UserTeamsSection userId={user.id} />}
 
         <section aria-label="Capabilities">
-          <h3 className="mb-2 text-sm font-semibold text-foreground">
-            What the roles allow
-          </h3>
+          <Subheading className="mb-2">What the roles allow</Subheading>
           {canReadRoles ? summary ? summary.groups.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No capabilities from roles.
@@ -127,10 +130,7 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
               </p>
               <ul className="flex flex-col gap-3">
                 {summary.groups.map((group) => (
-                  <li
-                    key={group.pluginId}
-                    className="rounded-lg border border-border bg-card p-3"
-                  >
+                  <Panel as="li" key={group.pluginId}>
                     <p className="text-sm font-semibold text-foreground">
                       {group.title}
                     </p>
@@ -149,16 +149,14 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
                         </li>
                       ))}
                     </ul>
-                  </li>
+                  </Panel>
                 ))}
               </ul>
             </>
           ) : catalogRead.state === "error" ? (
-            <p className="text-sm text-status-down-text">
-              The capabilities could not be loaded.
-            </p>
+            <FormError>The capabilities could not be loaded.</FormError>
           ) : (
-            <p className="text-sm text-muted-foreground">Loading...</p>
+            <Spinner label="Loading..." />
           ) : (
             <p className="text-sm text-muted-foreground">
               You need permission to read roles to see capabilities.
@@ -168,9 +166,7 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
 
         {canReadRoles && catalog && (
           <section aria-label="Explain">
-            <h3 className="mb-2 text-sm font-semibold text-foreground">
-              Explain
-            </h3>
+            <Subheading className="mb-2">Explain</Subheading>
             <p className="mb-2 text-xs text-muted-foreground">
               Pick a capability to see why this person has it or does not, and
               the cheapest way to change that.
@@ -255,23 +251,19 @@ const UserTeamsSection: React.FC<{ userId: string }> = ({ userId }) => {
         : "loading";
   return (
     <section aria-label="Teams">
-      <h3 className="mb-2 text-sm font-semibold text-foreground">Teams</h3>
-      {state === "loading" && (
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      )}
+      <Subheading className="mb-2">Teams</Subheading>
+      {state === "loading" && <Spinner label="Loading..." />}
       {(state === "error" || anyRowFailed) && (
-        <p className="text-sm text-status-down-text">
-          {teamsRead.state === "error"
-            ? "The teams could not be loaded."
-            : "Some teams could not be loaded."}{" "}
-          <button
-            type="button"
-            className="text-link hover:underline"
-            onClick={() => void teamsRead.refetch()}
-          >
-            Retry
-          </button>
-        </p>
+        <QueryErrorState
+          compact
+          resource={teamsRead.state === "error" ? "teams" : undefined}
+          error={
+            teamsRead.state === "error"
+              ? teamsRead.error
+              : "Some teams could not be loaded."
+          }
+          onRetry={() => void teamsRead.refetch()}
+        />
       )}
       {state === "empty" && (
         <p className="text-sm text-muted-foreground">Not in any team.</p>
@@ -316,15 +308,15 @@ const UserTeamRow: React.FC<{
     grants: readyData(relationsRead)?.grants ?? [],
   });
   return (
-    <li className="rounded-lg border border-border bg-card p-3">
+    <Panel as="li">
       <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
         {team.name}
         {manager && <Badge variant="outline">Team manager</Badge>}
       </p>
       {relationsRead.state === "error" ? (
-        <p className="mt-1 text-xs text-status-down-text">
+        <FormError className="mt-1 text-xs">
           The team&apos;s roles could not be loaded.
-        </p>
+        </FormError>
       ) : relationsRead.state === "ready" ? groups.length === 0 ? (
         <p className="mt-1 text-xs text-muted-foreground">
           The team has no role on any resource yet.
@@ -341,10 +333,10 @@ const UserTeamRow: React.FC<{
         </div>
       ) : (
         relationsRead.state === "loading" ? (
-          <p className="mt-1 text-xs text-muted-foreground">Loading...</p>
+          <Spinner label="Loading..." className="mt-1" />
         ) : undefined
       )}
-    </li>
+    </Panel>
   );
 };
 

@@ -23,6 +23,7 @@ import {
   AlertDescription,
   usePerformance,
   cn,
+  FormError,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { PasswordField } from "./PasswordField";
@@ -271,9 +272,7 @@ export const OnboardingPage = () => {
                 />
               </div>
               {confirmPassword && password !== confirmPassword && (
-                <p className="text-sm text-destructive">
-                  Passwords do not match
-                </p>
+                <FormError>Passwords do not match</FormError>
               )}
             </div>
 

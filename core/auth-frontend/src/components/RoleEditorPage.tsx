@@ -25,6 +25,7 @@ import {
   useSaveShortcut,
   useUnsavedChangesGuard,
   DefinitionName,
+  Panel,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -184,17 +185,17 @@ function RoleNotEditable({
 }): React.ReactElement {
   if (target.kind === "not-found") {
     return (
-      <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-card p-6">
+      <Panel padding="lg" className="flex flex-col items-start gap-3">
         <p className="text-sm text-foreground">This role does not exist. It may have been deleted.</p>
         <Button asChild variant="secondary" size="sm">
           <Link to={rolesListPath()}>Back to roles</Link>
         </Button>
-      </div>
+      </Panel>
     );
   }
   const guest = target.role.kind === "anonymous";
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-card p-6">
+    <Panel padding="lg" className="flex flex-col items-start gap-3">
       <p className="text-sm text-foreground">
         {guest
           ? "Guests' access is set in Guest access, where you pick what people see without signing in."
@@ -218,7 +219,7 @@ function RoleNotEditable({
           <Link to={rolesListPath()}>Back to roles</Link>
         </Button>
       </div>
-    </div>
+    </Panel>
   );
 }
 

@@ -1,10 +1,9 @@
 import React from "react";
 import { Link, useLocation } from "react-router";
-import { ArrowLeft } from "lucide-react";
 import { resolveRoute } from "@checkstack/common";
 import type { SidebarModeContext } from "@checkstack/frontend-api";
 import { aboutRoutes } from "@checkstack/about-common";
-import { cn, focusRing } from "@checkstack/ui";
+import { BackLink, cn, focusRing } from "@checkstack/ui";
 import { parseSettingsPath } from "../settings-route.logic";
 import { useSettingsModel } from "../useSettingsModel";
 import { SettingsNav } from "./SettingsNav";
@@ -26,21 +25,11 @@ export function SettingsSidebar({
   const model = useSettingsModel();
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <Link
-        to={backTo}
-        onClick={onNavigate}
-        data-tour="nav:settings:back"
-        className={cn(
-          "flex min-h-[34px] items-center gap-2 rounded px-2 text-sm font-bold text-foreground hover:bg-hover",
-          focusRing,
-        )}
-      >
-        <ArrowLeft
-          className="h-4 w-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <span>Back to app</span>
-      </Link>
+      <BackLink asChild className="min-h-[34px] px-2 font-bold text-foreground">
+        <Link to={backTo} onClick={onNavigate} data-tour="nav:settings:back">
+          Back to app
+        </Link>
+      </BackLink>
       {mode === "docked" && <SettingsSearch pages={model.visiblePages} />}
       <SettingsNav
         pages={model.visiblePages}

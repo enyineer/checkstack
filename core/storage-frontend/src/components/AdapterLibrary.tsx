@@ -1,7 +1,12 @@
 import React from "react";
 import { Check, X } from "lucide-react";
 import type { AdapterInfo } from "@checkstack/storage-common";
-import { Badge, Button } from "@checkstack/ui";
+import {
+  Badge,
+  Button,
+  Panel,
+  Subheading,
+} from "@checkstack/ui";
 
 export interface AdapterLibraryProps {
   adapters: readonly AdapterInfo[];
@@ -33,13 +38,15 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
             Record<string, unknown> | undefined) ?? {},
         ).length > 0;
       return (
-        <article
+        <Panel
           key={adapter.id}
-          className="flex flex-col gap-3 rounded-md border border-border bg-card p-4"
+          role="article"
+          padding="lg"
+          className="flex flex-col gap-3"
           aria-label={adapter.displayName}
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <h3 className="text-base font-bold">{adapter.displayName}</h3>
+            <Subheading>{adapter.displayName}</Subheading>
             <div className="flex flex-wrap gap-1">
               {used.map((label) => (
                 <Badge key={label}>In use: {label}</Badge>
@@ -64,7 +71,7 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
             )}
           </div>
           <section>
-            <h4 className="text-sm font-medium">Requirements</h4>
+            <Subheading level={4}>Requirements</Subheading>
             <ul className="list-disc pl-5 text-sm text-muted-foreground">
               {adapter.requirements.map((line) => (
                 <li key={line}>{line}</li>
@@ -73,7 +80,7 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
           </section>
           <div className="grid gap-3 sm:grid-cols-2">
             <section>
-              <h4 className="text-sm font-medium">Pros</h4>
+              <Subheading level={4}>Pros</Subheading>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {adapter.pros.map((line) => (
                   <li key={line} className="flex gap-1.5">
@@ -87,7 +94,7 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
               </ul>
             </section>
             <section>
-              <h4 className="text-sm font-medium">Cons</h4>
+              <Subheading level={4}>Cons</Subheading>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {adapter.cons.map((line) => (
                   <li key={line} className="flex gap-1.5">
@@ -116,7 +123,7 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
               </Button>
             </div>
           )}
-        </article>
+        </Panel>
       );
     })}
   </div>

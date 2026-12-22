@@ -30,9 +30,9 @@ test.describe("GitOps manifests advertise apiVersion v1", () => {
   }) => {
     // Apply the light theme through the UI (the backend stores it per user).
     await page.goto("/settings/appearance");
-    const theme = page.getByRole("radiogroup", { name: "Theme" });
+    const theme = page.getByRole("group", { name: "Theme" });
     await expect(theme).toBeVisible({ timeout: NAV_TIMEOUT });
-    await theme.getByRole("radio", { name: "Light" }).click();
+    await theme.getByRole("button", { name: "Light" }).click();
     await expect(page.locator("html")).toHaveClass(/(?:^|\s)light(?:\s|$)/, {
       timeout: NAV_TIMEOUT,
     });

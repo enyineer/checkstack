@@ -7,6 +7,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  FormError,
+  Spinner,
 } from "@checkstack/ui";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -127,9 +129,7 @@ export const ExplainAccessDialog: React.FC<ExplainAccessDialogProps> = ({
           </DialogDescription>
         </DialogHeader>
         {query.state === "error" ? (
-          <p className="text-sm text-status-down-text">
-            Could not work this out: {query.error.message}
-          </p>
+          <FormError>Could not work this out: {query.error.message}</FormError>
         ) : query.state === "denied" ? (
           <p className="text-sm text-muted-foreground">
             You cannot check this access.
@@ -139,7 +139,7 @@ export const ExplainAccessDialog: React.FC<ExplainAccessDialogProps> = ({
             model={buildCheckerResultModel({ output: query.data })}
           />
         ) : (
-          <p className="text-sm text-muted-foreground">Checking...</p>
+          <Spinner label="Checking..." />
         )}
       </DialogContent>
     </Dialog>

@@ -8,11 +8,5 @@
   },
   "loading-paragraph": {
     "src/components/CacheEntriesTable.tsx": 1
-  },
-  "raw-dl": {
-    "src/components/CacheConfigTab.tsx": 2
-  },
-  "raw-subheading": {
-    "src/components/CacheConfigTab.tsx": 2
   }
 }

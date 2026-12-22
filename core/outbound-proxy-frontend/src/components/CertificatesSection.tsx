@@ -14,6 +14,9 @@ import {
   SettingsSection,
   Textarea,
   useConfirm,
+  FactList,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import type {
   CertificateInfo,
@@ -42,29 +45,37 @@ function CertificateFacts({
 }): React.ReactElement {
   const validity = validityLabel({ info });
   return (
-    <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[7rem_1fr]">
-      <dt className="text-muted-foreground">Subject</dt>
-      <dd className="break-words">{info.subject}</dd>
-      <dt className="text-muted-foreground">Issuer</dt>
-      <dd className="break-words">
-        {info.selfSigned ? "Itself (self-signed)" : info.issuer}
-      </dd>
-      <dt className="text-muted-foreground">Fingerprint</dt>
-      <dd className="break-all font-mono text-xs">{info.fingerprint256}</dd>
-      <dt className="text-muted-foreground">Validity</dt>
-      <dd className="flex flex-wrap items-center gap-2">
-        <span>
-          {info.notBefore.slice(0, 10)} to {info.notAfter.slice(0, 10)}
-        </span>
-        {/* The dates above already say it; the badge only warns. */}
-        {validity.tone !== "ok" && (
-          <Badge variant="destructive">
-            <AlertTriangle className="mr-1 h-3 w-3" aria-hidden />
-            {validity.text}
-          </Badge>
-        )}
-      </dd>
-    </dl>
+    <FactList
+      labelWidth="7rem"
+      facts={[
+        { label: "Subject", value: info.subject },
+        {
+          label: "Issuer",
+          value: info.selfSigned ? "Itself (self-signed)" : info.issuer,
+        },
+        {
+          label: "Fingerprint",
+          value: <span className="break-all font-mono text-xs">{info.fingerprint256}</span>,
+        },
+        {
+          label: "Validity",
+          value: (
+            <span className="flex flex-wrap items-center gap-2">
+              <span>
+                {info.notBefore.slice(0, 10)} to {info.notAfter.slice(0, 10)}
+              </span>
+              {/* The dates above already say it; the badge only warns. */}
+              {validity.tone !== "ok" && (
+                <Badge variant="destructive">
+                  <AlertTriangle className="mr-1 h-3 w-3" aria-hidden />
+                  {validity.text}
+                </Badge>
+              )}
+            </span>
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -201,14 +212,11 @@ export function CertificatesSection({
             {stored.map((certificate) => {
               const entry = infoById.get(certificate.id);
               return (
-                <li
-                  key={certificate.id}
-                  className="rounded-md border border-border bg-card p-3"
-                >
+                <Panel as="li" key={certificate.id}>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="min-w-0 break-words text-sm font-semibold">
+                    <Subheading className="min-w-0 break-words">
                       {certificate.name}
-                    </h3>
+                    </Subheading>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -223,18 +231,18 @@ export function CertificatesSection({
                   {entry?.info ? (
                     <CertificateFacts info={entry.info} />
                   ) : (
-                    <p className="text-sm text-status-down-text">
+                    <FormError>
                       {entry?.error ?? "Loading certificate details."}
-                    </p>
+                    </FormError>
                   )}
-                </li>
+                </Panel>
               );
             })}
           </ul>
         )}
 
-        <div className="space-y-3 rounded-md border border-border bg-card p-3">
-          <h3 className="text-sm font-semibold">Add a certificate</h3>
+        <Panel className="space-y-3">
+          <Subheading>Add a certificate</Subheading>
           <FormRow
             label="Certificate (PEM)"
             htmlFor="trusted-cert-pem"

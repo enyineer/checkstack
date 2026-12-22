@@ -7,6 +7,9 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  FormError,
+  QueryErrorState,
+  Spinner,
 } from "@checkstack/ui";
 import { Users2, AlertCircle } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -127,9 +130,7 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
   // the picker stays mounted instead of flashing this loading row.
   if (teamsRead.state === "loading") {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <LoadingSpinner /> Loading teams...
-      </div>
+      <Spinner label="Loading teams..." />
     );
   }
 
@@ -141,17 +142,12 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
         : undefined;
   if (failedRead) {
     return (
-      <p className="flex items-center gap-1.5 text-sm text-destructive">
-        <AlertCircle className="h-3.5 w-3.5" />
-        Your teams could not be loaded.
-        <button
-          type="button"
-          className="text-link hover:underline"
-          onClick={() => void failedRead.refetch()}
-        >
-          Retry
-        </button>
-      </p>
+      <QueryErrorState
+        compact
+        error={failedRead.error}
+        resource="your teams"
+        onRetry={() => void failedRead.refetch()}
+      />
     );
   }
 
@@ -160,12 +156,12 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
   // No valid team to pick and global creation isn't allowed.
   if (teams.length === 0 && !allowGlobal) {
     return (
-      <p className="flex items-center gap-1.5 text-sm text-destructive">
+      <FormError className="flex items-center gap-1.5">
         <AlertCircle className="h-3.5 w-3.5" />
         {restrictedEmpty
           ? "None of your teams manage the selected system(s)."
           : "You are not a member of any team allowed to create this resource. Ask an admin to add you to one."}
-      </p>
+      </FormError>
     );
   }
 
@@ -228,10 +224,10 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
           : "The owning team becomes its Owner: it can change it and share it with other teams. Everyone who can read it still can."}
       </p>
       {error && (
-        <p className="flex items-center gap-1.5 text-xs text-destructive">
+        <FormError className="flex items-center gap-1.5 text-xs">
           <AlertCircle className="h-3.5 w-3.5" />
           {error}
-        </p>
+        </FormError>
       )}
     </div>
   );

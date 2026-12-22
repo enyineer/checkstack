@@ -37,6 +37,7 @@ import {
   formatRelativeTime,
   QueryBoundary,
   DialogCancel,
+  FormError,
 } from "@checkstack/ui";
 import {
   EXPIRY_CHOICES,
@@ -113,7 +114,7 @@ function CreateTokenDialog({
                 aria-invalid={touched && nameError !== undefined}
               />
               {touched && nameError && (
-                <p className="text-sm text-destructive">{nameError}</p>
+                <FormError>{nameError}</FormError>
               )}
             </div>
             <div className="space-y-2" id="field-expires-in-days">

@@ -6,6 +6,9 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
+  Disclosure,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import type { CheckerResultModel } from "./access-checker.logic";
 
@@ -35,20 +38,22 @@ export const ExplainResultView: React.FC<{ model: CheckerResultModel }> = ({
 
       {model.sources.length > 0 && (
         <section aria-label="Why it is allowed">
-          <h4 className="mb-1 text-sm font-semibold text-foreground">
+          <Subheading level={4} className="mb-1">
             What allows it
-          </h4>
+          </Subheading>
           <ul className="flex flex-col gap-1.5">
             {model.sources.map((source, index) => (
-              <li
+              <Panel
+                as="li"
                 key={`${source.label}-${index}`}
-                className="rounded-md border border-border bg-card px-3 py-2 text-sm"
+                padding="none"
+                className="px-3 py-2 text-sm"
               >
                 <span className="font-medium text-foreground">
                   {source.label}.
                 </span>{" "}
                 <span className="text-muted-foreground">{source.detail}</span>
-              </li>
+              </Panel>
             ))}
           </ul>
         </section>
@@ -56,20 +61,22 @@ export const ExplainResultView: React.FC<{ model: CheckerResultModel }> = ({
 
       {model.blockers.length > 0 && (
         <section aria-label={allowed ? "What narrows it" : "What blocks it"}>
-          <h4 className="mb-1 text-sm font-semibold text-foreground">
+          <Subheading level={4} className="mb-1">
             {allowed ? "What narrows it" : "What blocks it"}
-          </h4>
+          </Subheading>
           <ul className="flex flex-col gap-1.5">
             {model.blockers.map((blocker, index) => (
-              <li
+              <Panel
+                as="li"
                 key={`${blocker.label}-${index}`}
-                className="rounded-md border border-border bg-card px-3 py-2 text-sm"
+                padding="none"
+                className="px-3 py-2 text-sm"
               >
                 <span className="font-medium text-foreground">
                   {blocker.label}.
                 </span>{" "}
                 <span className="text-muted-foreground">{blocker.detail}</span>
-              </li>
+              </Panel>
             ))}
           </ul>
         </section>
@@ -77,9 +84,9 @@ export const ExplainResultView: React.FC<{ model: CheckerResultModel }> = ({
 
       {model.cheapestFix && (
         <section aria-label="Cheapest fix">
-          <h4 className="mb-1 text-sm font-semibold text-foreground">
+          <Subheading level={4} className="mb-1">
             Cheapest fix
-          </h4>
+          </Subheading>
           <p className="rounded-md border border-border-strong bg-card px-3 py-2 text-sm text-foreground">
             {model.cheapestFix}
           </p>
@@ -107,16 +114,15 @@ export const ExplainResultView: React.FC<{ model: CheckerResultModel }> = ({
       )}
 
       {model.advanced.length > 0 && (
-        <details className="rounded-md border border-border bg-card px-3 py-2 text-sm">
-          <summary className="cursor-pointer font-medium text-foreground">
-            Advanced
-          </summary>
-          <ul className="mt-2 flex flex-col gap-1 font-mono text-xs text-muted-foreground">
-            {model.advanced.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </details>
+        <Panel padding="none" className="px-3 py-2 text-sm">
+          <Disclosure label="Advanced">
+            <ul className="mt-2 flex flex-col gap-1 font-mono text-xs text-muted-foreground">
+              {model.advanced.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </Disclosure>
+        </Panel>
       )}
     </div>
   );

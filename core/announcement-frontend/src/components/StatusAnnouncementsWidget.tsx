@@ -7,6 +7,7 @@ import {
 import {
   MarkdownBlock,
   StatusBadge,
+  Subheading,
   cn,
   statusKindStyles,
 } from "@checkstack/ui";
@@ -53,10 +54,12 @@ export const StatusAnnouncementsWidget: React.FC<
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-surface">
       <div className="flex items-center gap-2 border-b border-border bg-surface px-5 py-3">
-        <Megaphone className="h-4 w-4 text-muted-foreground" />
-        <h3 className="text-sm font-semibold text-muted-foreground">
+        <Subheading
+          icon={<Megaphone />}
+          className="text-muted-foreground"
+        >
           {label ?? "Announcements"}
-        </h3>
+        </Subheading>
       </div>
       <div className="space-y-3 p-5">
         {data.announcements.map((a, i) => {
@@ -75,7 +78,7 @@ export const StatusAnnouncementsWidget: React.FC<
                       statusKindStyles[kind].text,
                     )}
                   />
-                  <h4 className="font-semibold">{a.title}</h4>
+                  <Subheading level={4}>{a.title}</Subheading>
                   <StatusBadge
                     size="sm"
                     status={kind}

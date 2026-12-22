@@ -7,6 +7,9 @@ import {
   DataTable,
   type DataTableColumn,
   formatBytes,
+  Panel,
+  QueryErrorState,
+  Spinner,
 } from "@checkstack/ui";
 import {
   classifyTtlUrgency,
@@ -64,11 +67,16 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
   if (entries.state === "denied" || entries.state === "idle") return null;
   if (entries.state === "error") {
     return (
-      <p className="text-sm text-destructive">Failed to load cache entries.</p>
+      <QueryErrorState
+        compact
+        error={entries.error}
+        resource="cache entries"
+        onRetry={() => void entries.refetch()}
+      />
     );
   }
   if (entries.state === "loading") {
-    return <p className="text-sm text-muted-foreground">Loading…</p>;
+    return <Spinner label="Loading…" />;
   }
   const data = entries.data;
   if (!data.supported) {
@@ -158,7 +166,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
         renderMobileCard={(entry) => {
           const ttlTone = classifyTtlUrgency({ expiresAt: entry.expiresAt });
           return (
-            <div className="rounded-lg border border-border bg-card p-3">
+            <Panel>
               <div className="break-all" title={entry.key} data-id-display="">
                 <span className={KEY_CHIP}>{truncateMiddle(entry.key)}</span>
               </div>
@@ -185,7 +193,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
                   </div>
                 </div>
               </div>
-            </div>
+            </Panel>
           );
         }}
       />

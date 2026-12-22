@@ -8,7 +8,7 @@ import {
   SelectValue,
   SettingsSection,
   Toggle,
-  cn,
+  SegmentedControl,
   useTheme,
   useToast,
   withToast,
@@ -101,30 +101,17 @@ function DensitySection() {
       title="Density"
       description="Compact fits more rows on a screen."
     >
-      <div
-        id="field-density"
-        role="radiogroup"
-        aria-label="Density"
-        className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface-inset p-0.5"
-      >
-        {DENSITIES.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            role="radio"
-            aria-checked={density === option.id}
-            onClick={() => setDensity(option.id)}
-            className={cn(
-              "inline-flex items-center rounded-[0.25rem] px-2 py-1 text-xs font-medium transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              density === option.id
-                ? "bg-card text-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {option.label}
-          </button>
-        ))}
+      <div id="field-density">
+        <SegmentedControl
+          ariaLabel="Density"
+          size="sm"
+          value={density}
+          onValueChange={setDensity}
+          options={DENSITIES.map((option) => ({
+            value: option.id,
+            label: option.label,
+          }))}
+        />
       </div>
     </SettingsSection>
   );

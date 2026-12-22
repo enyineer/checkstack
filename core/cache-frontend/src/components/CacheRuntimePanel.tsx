@@ -12,6 +12,7 @@ import {
   formatBytes,
   formatNumber,
   DefinitionName,
+  QueryErrorState,
 } from "@checkstack/ui";
 import {
   Activity,
@@ -92,9 +93,12 @@ export const CacheRuntimePanel = () => {
         </CardHeader>
         <CardContent className="space-y-6">
           {stats.state === "error" ? (
-            <div className="text-sm text-destructive">
-              Failed to load cache stats.
-            </div>
+            <QueryErrorState
+              compact
+              error={stats.error}
+              resource="cache stats"
+              onRetry={() => void stats.refetch()}
+            />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <HitRateHero

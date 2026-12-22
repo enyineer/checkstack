@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ArrowRight, Check, Crosshair } from "lucide-react";
-import { Button, cn, focusRing } from "@checkstack/ui";
+import { Button, Panel, cn } from "@checkstack/ui";
 import type { StepViewData } from "./view-types";
 
 /**
@@ -34,11 +34,9 @@ export function TourStepView({
     }
   }, [step.anchorMissing]);
   return (
-    <li
-      className={cn(
-        "rounded-md border bg-card p-3",
-        active ? "border-link" : "border-border",
-      )}
+    <Panel
+      as="li"
+      className={cn(active && "border-link")}
       aria-current={active ? "step" : undefined}
     >
       <div className="flex items-start gap-3">
@@ -54,18 +52,16 @@ export function TourStepView({
           {step.done ? <Check className="size-3.5" /> : index + 1}
         </span>
         <div className="min-w-0 flex-1">
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="inline"
             onClick={onSelect}
             aria-expanded={active}
-            className={cn(
-              "w-full rounded text-left text-sm font-semibold text-foreground",
-              focusRing,
-            )}
+            className="flex w-full justify-start text-left text-sm font-semibold hover:bg-transparent"
           >
             {step.title}
             {step.done && <span className="sr-only"> (done)</span>}
-          </button>
+          </Button>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             {step.text}
           </p>
@@ -103,6 +99,6 @@ export function TourStepView({
           )}
         </div>
       </div>
-    </li>
+    </Panel>
   );
 }

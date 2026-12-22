@@ -26,6 +26,7 @@ import {
   prepareConfigSubmit,
   useConnectorSetup,
   useUnsavedChangesGuard,
+  FactList,
 } from "@checkstack/ui";
 import type { AuthStrategy } from "../api";
 import {
@@ -321,19 +322,21 @@ const BeforeYouStart: React.FC<{ strategy: AuthStrategy }> = ({ strategy }) => (
         <p className="text-sm text-muted-foreground">
           Register {strategy.setupUrls.length === 1 ? "this URL" : "these URLs"} in {strategy.label}:
         </p>
-        <dl className="space-y-3">
-          {strategy.setupUrls.map((entry) => (
-            <div key={entry.id} className="space-y-1">
-              <dt className="text-sm font-medium">{entry.label}</dt>
-              <dd className="space-y-1">
+        <FactList
+          layout="stacked"
+          facts={strategy.setupUrls.map((entry) => ({
+            key: entry.id,
+            label: <span className="text-sm font-medium text-foreground">{entry.label}</span>,
+            value: (
+              <div className="space-y-1">
                 <CopyableValue value={entry.url} label={entry.label} />
                 {entry.description && (
                   <p className="text-xs text-muted-foreground">{entry.description}</p>
                 )}
-              </dd>
-            </div>
-          ))}
-        </dl>
+              </div>
+            ),
+          }))}
+        />
       </div>
     )}
     {strategy.adminInstructions && (

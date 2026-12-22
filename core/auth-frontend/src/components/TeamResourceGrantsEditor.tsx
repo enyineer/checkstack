@@ -11,6 +11,7 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
+  Spinner,
 } from "@checkstack/ui";
 import { ShieldCheck, AlertCircle, Trash} from "lucide-react";
 import { readyData, unknownDefinitionLabel, usePluginClient } from "@checkstack/frontend-api";
@@ -189,9 +190,9 @@ export const TeamResourceGrantsEditor: React.FC<
     return (
       <div className="space-y-2 border-t pt-4">
         {header}
-        <div className="flex items-center gap-2 text-sm text-destructive">
+        <FormError className="flex items-center gap-2">
           <AlertCircle className="h-4 w-4" /> Couldn&apos;t load access.
-        </div>
+        </FormError>
       </div>
     );
   }
@@ -199,9 +200,7 @@ export const TeamResourceGrantsEditor: React.FC<
     return (
       <div className="space-y-2 border-t pt-4">
         {header}
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoadingSpinner /> Loading access...
-        </div>
+        <Spinner label="Loading access..." />
       </div>
     );
   }

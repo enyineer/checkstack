@@ -15,6 +15,7 @@ import {
   Toggle,
   useConfirm,
   FormGrid,
+  Panel,
 } from "@checkstack/ui";
 import type {
   MirrorRule,
@@ -156,10 +157,7 @@ export function MirrorsSection({
             rule.credentialsSecretName !== undefined &&
             !secretNames.includes(rule.credentialsSecretName);
           return (
-            <div
-              key={rule.id}
-              className="space-y-3 rounded-md border border-border bg-card p-3"
-            >
+            <Panel key={rule.id} className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary">Rule {index + 1}</Badge>
                 {!rule.enabled && <Badge variant="outline">Disabled</Badge>}
@@ -349,7 +347,7 @@ export function MirrorsSection({
                   </div>
                 )}
               </div>
-            </div>
+            </Panel>
           );
         })}
         <div className="space-y-2">

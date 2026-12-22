@@ -49,7 +49,7 @@ export const HomeGetStartedView: React.FC<{
             to={step.href ?? undefined}
             leading={
               step.done === true ? (
-                <Check aria-label="Done" role="img" className="size-4 shrink-0 text-status-ok" />
+                <Check aria-label="Done" role="img" className="size-4 shrink-0 text-status-ok-text" />
               ) : (
                 <Circle aria-label="Not done yet" role="img" className="size-4 shrink-0 text-muted-foreground" />
               )

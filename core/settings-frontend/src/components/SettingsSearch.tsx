@@ -8,7 +8,7 @@ import {
   type ResolvedSettingsPage,
   type SettingsSearchHit,
 } from "@checkstack/common";
-import { Input, cn, focusRing, useDebouncedValue } from "@checkstack/ui";
+import { EmptyHint, Input, ListboxOption, useDebouncedValue } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CommandApi } from "@checkstack/command-common";
 import { moveSelection, pageHits } from "../settings-route.logic";
@@ -41,7 +41,7 @@ export function SettingsSearch({
   // Two boxes may be mounted (sidebar + phone body): ids must not collide.
   const resultsId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(-1);
   // Focused with an empty query: the box lists every page, so it is the one
@@ -166,7 +166,7 @@ export function SettingsSearch({
         />
       </div>
       {showResults && (
-        <ul
+        <div
           ref={listRef}
           id={resultsId}
           role="listbox"
@@ -174,36 +174,21 @@ export function SettingsSearch({
           className="rounded-md border border-border bg-card py-1"
         >
           {hits.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-muted-foreground">
-              No settings match.
-            </li>
+            <EmptyHint className="px-3 py-2">No settings match.</EmptyHint>
           ) : (
             hits.map((hit, position) => (
-              <li
+              <ListboxOption
                 key={`${hit.entry.path}:${hit.entry.label}`}
-                role="option"
-                aria-selected={position === selected}
+                active={position === selected}
+                onSelect={() => open(hit)}
+                description={hit.entry.breadcrumb}
+                className="rounded-none px-3"
               >
-                <button
-                  type="button"
-                  onClick={() => open(hit)}
-                  className={cn(
-                    "block w-full px-3 py-1.5 text-left hover:bg-hover",
-                    position === selected && "bg-inset",
-                    focusRing,
-                  )}
-                >
-                  <span className="block truncate text-sm text-foreground">
-                    {hit.entry.label}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {hit.entry.breadcrumb}
-                  </span>
-                </button>
-              </li>
+                {hit.entry.label}
+              </ListboxOption>
             ))
           )}
-        </ul>
+        </div>
       )}
     </div>
   );

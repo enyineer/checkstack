@@ -16,6 +16,8 @@ import {
   SettingsForm,
   SettingsPageLayout,
   SettingsSection,
+  StatTile,
+  Subheading,
   Table,
   TableBody,
   TableCell,
@@ -179,13 +181,13 @@ function ReportBody({
 
   return (
     <div className="space-y-6 text-sm">
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Total label="Page views" value={totals.pageViews} />
         <Total label="Searches that navigated" value={totals.searchNavigations} />
         <Total label="Searches abandoned" value={totals.searchesAbandoned} />
         <Total label="Searches without results" value={totals.searchesWithoutResults} />
         <Total label="Dead ends" value={totals.deadEnds} />
-      </dl>
+      </div>
 
       <ReportTable
         title="Top dead ends"
@@ -234,12 +236,7 @@ function Total({
   label: string;
   value: number;
 }): React.ReactElement {
-  return (
-    <div className="rounded-md border border-border bg-surface p-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-    </div>
-  );
+  return <StatTile label={label} value={String(value)} />;
 }
 
 function ReportTable({
@@ -253,7 +250,7 @@ function ReportTable({
 }): React.ReactElement {
   return (
     <div className="space-y-2">
-      <h3 className="font-semibold text-foreground">{title}</h3>
+      <Subheading>{title}</Subheading>
       {rows.length === 0 ? (
         <p className="text-muted-foreground">Nothing recorded.</p>
       ) : (

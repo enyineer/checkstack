@@ -1,5 +1,11 @@
 import React from "react";
-import { Badge, Button, LoadingSpinner, QueryBoundary } from "@checkstack/ui";
+import {
+  Badge,
+  Button,
+  LoadingSpinner,
+  QueryBoundary,
+  Subheading,
+} from "@checkstack/ui";
 import type { GatedRead } from "@checkstack/frontend-api";
 import { Monitor, Plug } from "lucide-react";
 import type { AccountSession } from "@checkstack/auth-common";
@@ -88,12 +94,7 @@ const SessionGroup: React.FC<{
   const { shown, hiddenCount } = visibleSessions({ sessions, expanded });
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-semibold">
-        {title}{" "}
-        <span className="font-normal text-muted-foreground">
-          ({sessions.length})
-        </span>
-      </h3>
+      <Subheading count={sessions.length}>{title}</Subheading>
       {sessions.length === 0 ? (
         <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (

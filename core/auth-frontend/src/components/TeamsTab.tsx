@@ -202,13 +202,14 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
       searchValue: (team) => `${team.name} ${team.description ?? ""}`,
       cell: (team) => (
         <div className="flex flex-col gap-1">
-          <button
-            type="button"
+          <Button
+            variant="link"
+            size="inline"
             onClick={() => openTeam(team.id)}
-            className="w-fit text-left text-sm font-semibold text-foreground hover:underline"
+            className="w-fit text-left text-sm font-semibold text-foreground"
           >
             {team.name}
-          </button>
+          </Button>
           {team.description && (
             <span className="text-xs text-muted-foreground">
               {team.description}

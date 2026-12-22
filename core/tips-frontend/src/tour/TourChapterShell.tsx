@@ -1,5 +1,4 @@
-import { ChevronLeft } from "lucide-react";
-import { Badge, Button, cn, focusRing } from "@checkstack/ui";
+import { BackLink, Badge, Button } from "@checkstack/ui";
 import type { ChapterCardData } from "./view-types";
 
 /** The chapter header and footer around its steps (`children`). */
@@ -21,18 +20,11 @@ export function TourChapterShell({
 }): React.ReactElement {
   return (
     <section aria-labelledby="tour-chapter-title" className="flex min-w-0 flex-col gap-3 break-words p-3">
-      <button
-        type="button"
-        onClick={onBack}
-        className={cn(
-          "inline-flex w-fit items-center gap-1 rounded text-xs text-link hover:underline",
-          focusRing,
-        )}
-      >
-        <ChevronLeft className="size-3.5" aria-hidden />
+      <BackLink onClick={onBack} className="w-fit text-xs">
         All chapters
-      </button>
+      </BackLink>
       <header className="flex flex-col gap-1">
+        {/* ui-kit-allow: raw-subheading the chapter title is a focus target (id + tabIndex for aria-labelledby) that Subheading does not pass through */}
         <h3
           id="tour-chapter-title"
           tabIndex={-1}

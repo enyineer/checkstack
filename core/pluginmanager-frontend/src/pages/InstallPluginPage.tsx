@@ -9,6 +9,9 @@ import {
   Badge,
   useConfirm,
   formatBytes,
+  CodeBlock,
+  Disclosure,
+  FormError,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -112,9 +115,7 @@ const InstallPluginPageContent: React.FC = () => {
             onSubmit={handleSourceSubmit}
             isLoading={previewMutation.isPending || installMutation.isPending}
           />
-          {previewError ? (
-            <p className="text-destructive text-sm mt-3">{previewError}</p>
-          ) : undefined}
+          <FormError className="mt-3">{previewError}</FormError>
         </div>
       </SettingsSection>
     </SettingsPageLayout>
@@ -179,14 +180,14 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
         </Alert>
       ) : undefined}
       {preview.primary.checkstack.usageInstructions ? (
-        <details className="text-sm">
-          <summary className="cursor-pointer font-medium">
-            Usage instructions
-          </summary>
-          <pre className="whitespace-pre-wrap mt-2 p-3 bg-surface-inset rounded text-xs">
-            {preview.primary.checkstack.usageInstructions}
-          </pre>
-        </details>
+        <Disclosure label="Usage instructions">
+          <CodeBlock
+            code={preview.primary.checkstack.usageInstructions}
+            ariaLabel="Usage instructions"
+            wrap
+            className="mt-2"
+          />
+        </Disclosure>
       ) : undefined}
       {compatibilityIssues.length > 0 ? (
         <Alert variant="error">

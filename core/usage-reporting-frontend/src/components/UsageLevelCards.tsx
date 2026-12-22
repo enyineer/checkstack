@@ -1,6 +1,6 @@
-import React, { useRef } from "react";
+import React from "react";
 import { Check } from "lucide-react";
-import { cn, focusRing } from "@checkstack/ui";
+import { cn, OptionCard, OptionCardGroup } from "@checkstack/ui";
 import {
   USAGE_REPORT_CATEGORIES,
   type ReportLevel,
@@ -92,84 +92,60 @@ export function UsageLevelCards<L extends UsageReportingLevel = ReportLevel>({
 }: UsageLevelCardsProps<L>): React.ReactElement {
   const options = buildLevelOptions({ includeOff });
   const selectedOption = options.find((option) => option.level === value);
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-
-  const move = ({ from, step }: { from: number; step: 1 | -1 }): void => {
-    const next = (from + step + options.length) % options.length;
-    const option = options[next];
-    if (option === undefined) return;
-    onChange(option.level as L);
-    refs.current[next]?.focus();
-  };
 
   return (
-    <div role="radiogroup" aria-label={label} className="grid gap-2">
-      {options.map((option, index) => {
+    <OptionCardGroup
+      ariaLabel={label}
+      value={value ?? null}
+      onValueChange={(next) => {
+        const chosen = options.find((option) => option.level === next);
+        if (chosen && !disabled) onChange(chosen.level as L);
+      }}
+    >
+      {options.map((option) => {
         const selected = option.level === value;
         const implied = isImpliedLevel({ option, selected: selectedOption });
-        // Roving tabindex: the selected card, or the first when none is.
-        const focusable = selected || (value === undefined && index === 0);
         return (
-          <button
+          <OptionCard
             key={option.level}
-            ref={(element) => {
-              refs.current[index] = element;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            tabIndex={focusable ? 0 : -1}
+            value={option.level}
             disabled={disabled}
-            onClick={() => onChange(option.level as L)}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-                event.preventDefault();
-                move({ from: index, step: 1 });
-              } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
-                event.preventDefault();
-                move({ from: index, step: -1 });
-              }
-            }}
-            className={cn(
-              "flex w-full items-start gap-3 rounded-md border bg-card p-3 text-left disabled:opacity-60",
-              focusRing,
-              selected
-                ? "border-link ring-1 ring-link"
-                : "border-border hover:bg-hover",
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
-                selected && "border-link bg-link text-card",
-                implied && "border-border-strong bg-surface-inset text-muted-foreground",
-                !selected && !implied && "border-border-strong bg-card",
-              )}
-            >
-              {(selected || implied) && <Check className="h-3 w-3" />}
-            </span>
-            <span className="min-w-0 space-y-1">
-              <span className="block text-sm font-bold text-foreground">
+            icon={
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+                  selected && "border-link bg-link text-card",
+                  implied && "border-border-strong bg-surface-inset text-muted-foreground",
+                  !selected && !implied && "border-border-strong bg-card",
+                )}
+              >
+                {(selected || implied) && <Check className="h-3 w-3" />}
+              </span>
+            }
+            title={
+              <>
                 {option.title}
                 {option.includes.length > 0 && (
                   <span className="ml-2 text-xs font-normal text-muted-foreground">
                     includes {option.includes.join(" and ").toLowerCase()}
                   </span>
                 )}
-              </span>
-              <span className="block text-sm text-muted-foreground">
-                {option.description}
-              </span>
-              {implied && selectedOption && (
-                <span className="block text-xs font-medium text-muted-foreground">
-                  Included in {selectedOption.title}
-                </span>
-              )}
-            </span>
-          </button>
+              </>
+            }
+            description={
+              <>
+                <span className="block text-sm">{option.description}</span>
+                {implied && selectedOption && (
+                  <span className="mt-1 block text-xs font-medium">
+                    Included in {selectedOption.title}
+                  </span>
+                )}
+              </>
+            }
+          />
         );
       })}
-    </div>
+    </OptionCardGroup>
   );
 }

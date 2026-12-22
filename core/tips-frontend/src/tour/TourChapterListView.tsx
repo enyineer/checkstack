@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { Badge, cn, focusRing } from "@checkstack/ui";
+import { Badge, Button, Subheading } from "@checkstack/ui";
 import type { ChapterCardData } from "./view-types";
 
 /**
@@ -26,20 +26,17 @@ export function TourChapterListView({
   return (
     <section aria-label={heading ?? "Tour chapters"} className="p-3">
       {heading && (
-        <h3 className="px-1 pb-2 text-xs font-bold text-muted-foreground">
+        <Subheading tone="label" className="px-1 pb-2">
           {heading}
-        </h3>
+        </Subheading>
       )}
       <ul className="flex flex-col gap-2">
         {chapters.map((chapter) => (
           <li key={chapter.id}>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={() => onOpen({ chapterId: chapter.id })}
-              className={cn(
-                "flex w-full flex-col gap-1 rounded-md border border-border bg-card p-3 text-left hover:bg-hover",
-                focusRing,
-              )}
+              className="h-auto w-full flex-col items-stretch gap-1 whitespace-normal p-3 text-left font-normal"
             >
               <span className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-foreground">
@@ -63,7 +60,7 @@ export function TourChapterListView({
                   You can view
                 </span>
               )}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

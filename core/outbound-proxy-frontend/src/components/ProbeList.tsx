@@ -1,6 +1,9 @@
 import React from "react";
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
-import { Badge } from "@checkstack/ui";
+import {
+  Badge,
+  Panel,
+} from "@checkstack/ui";
 import type {
   DownloadPlan,
   ProbeResult,
@@ -58,10 +61,7 @@ export function ProbeList({
           (p) => p.url === candidate.url && p.direct === candidate.direct,
         );
         return (
-          <li
-            key={`${candidate.url}-${candidate.direct}`}
-            className="rounded-md border border-border bg-card p-3"
-          >
+          <Panel as="li" key={`${candidate.url}-${candidate.direct}`}>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground">
                 Try {index + 1}
@@ -114,7 +114,7 @@ export function ProbeList({
                 </div>
               </div>
             )}
-          </li>
+          </Panel>
         );
       })}
     </ol>

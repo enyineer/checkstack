@@ -5,6 +5,8 @@ import {
   CardHeader,
   CardTitle,
   LoadingSpinner,
+  FormError,
+  Spinner,
 } from "@checkstack/ui";
 import { Layers } from "lucide-react";
 import type { CoverageItem } from "../lib/team-page.logic";
@@ -39,13 +41,9 @@ export const TeamCoverageSection: React.FC<TeamCoverageSectionProps> = ({
         To change who can do what, change the role on the system above.
       </p>
       {loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoadingSpinner /> Counting...
-        </div>
+        <Spinner label="Counting..." />
       ) : error ? (
-        <p className="text-sm text-destructive">
-          Couldn&apos;t load what this team covers.
-        </p>
+        <FormError>Couldn&apos;t load what this team covers.</FormError>
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nothing is attached to this team&apos;s systems yet.

@@ -1,5 +1,5 @@
 import { ChevronUp } from "lucide-react";
-import { cn, focusRing } from "@checkstack/ui";
+import { Button } from "@checkstack/ui";
 
 /**
  * The tour folded to one row (the shell's bottom dock on a narrow screen): the
@@ -16,14 +16,11 @@ export function TourCollapsedRow({
   onExpand: () => void;
 }): React.ReactElement {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
       onClick={onExpand}
       data-testid="tour-collapsed-row"
-      className={cn(
-        "flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm",
-        focusRing,
-      )}
+      className="h-auto min-h-11 w-full justify-start gap-2 rounded-none px-3 py-2 text-left text-sm font-normal"
     >
       {position && (
         <span className="shrink-0 font-mono text-xs text-muted-foreground">
@@ -37,6 +34,6 @@ export function TourCollapsedRow({
         Show steps
         <ChevronUp className="size-3.5" aria-hidden />
       </span>
-    </button>
+    </Button>
   );
 }

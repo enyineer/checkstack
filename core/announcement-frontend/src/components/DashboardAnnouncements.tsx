@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   readyData,
   usePluginClient,
@@ -10,6 +10,7 @@ import {
 } from "@checkstack/announcement-common";
 import {
   cn,
+  Disclosure,
   MarkdownBlock,
   SectionCard,
   SectionCardAction,
@@ -23,8 +24,6 @@ import {
   Info,
   AlertTriangle,
   AlertOctagon,
-  ChevronDown,
-  ChevronUp,
   Megaphone,
 } from "lucide-react";
 
@@ -64,46 +63,36 @@ const SEVERITY_LABELS: Record<Announcement["severity"], string> = {
  * word).
  */
 export function AnnouncementCard({ announcement }: { announcement: Announcement }) {
-  const { isLowPower } = usePerformance();
-  const [expanded, setExpanded] = useState(false);
   const kind = announcementSeverityToKind({ severity: announcement.severity });
 
   return (
     <li className="@container">
-      <button
-        type="button"
-        onClick={() => setExpanded(!expanded)}
-        aria-expanded={expanded}
-        className={cn(
-          "flex min-h-10 w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          !isLowPower && "transition-colors",
-        )}
+      <Disclosure
+        variant="row"
+        label={
+          <>
+            <SeverityIcon
+              severity={announcement.severity}
+              className={cn("h-4 w-4 flex-shrink-0", statusKindStyles[kind].text)}
+            />
+            <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+              {announcement.title}
+            </span>
+          </>
+        }
+        trailing={
+          <StatusBadge
+            size="sm"
+            status={kind}
+            label={SEVERITY_LABELS[announcement.severity]}
+            className="hidden @sm:inline-flex"
+          />
+        }
       >
-        <SeverityIcon
-          severity={announcement.severity}
-          className={cn("h-4 w-4 flex-shrink-0", statusKindStyles[kind].text)}
-        />
-        <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-          {announcement.title}
-        </span>
-        <StatusBadge
-          size="sm"
-          status={kind}
-          label={SEVERITY_LABELS[announcement.severity]}
-          className="hidden @sm:inline-flex"
-        />
-        {expanded ? (
-          <ChevronUp aria-hidden className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-        ) : (
-          <ChevronDown aria-hidden className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-        )}
-      </button>
-
-      {expanded && (
         <div className="px-4 pb-3 pl-11 text-sm text-muted-foreground">
           <MarkdownBlock size="sm">{announcement.message}</MarkdownBlock>
         </div>
-      )}
+      </Disclosure>
     </li>
   );
 }

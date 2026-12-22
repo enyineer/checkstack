@@ -1,6 +1,12 @@
 import React from "react";
 import { Download } from "lucide-react";
-import { Button, EmptyState, SettingsSection } from "@checkstack/ui";
+import {
+  Button,
+  EmptyState,
+  SettingsSection,
+  Disclosure,
+  Panel,
+} from "@checkstack/ui";
 import type {
   OfflineArtifact,
   OfflineBundleExport,
@@ -69,9 +75,10 @@ export function OfflineSection({
       ) : (
         <ul className="space-y-2">
           {artifacts.map((artifact) => (
-            <li
+            <Panel
+              as="li"
               key={`${artifact.owner}/${artifact.id}`}
-              className="rounded-md border border-border bg-card p-3 text-sm"
+              className="text-sm"
             >
               <p className="font-medium">
                 {artifact.title ?? artifact.filename}{" "}
@@ -80,10 +87,10 @@ export function OfflineSection({
                   {formatFileSize({ bytes: artifact.size })})
                 </span>
               </p>
-              <details className="text-xs text-muted-foreground">
-                <summary className="w-fit cursor-pointer select-none hover:text-foreground">
-                  Source and checksum
-                </summary>
+              <Disclosure
+                label="Source and checksum"
+                className="text-xs text-muted-foreground"
+              >
                 <p className="mt-1 break-all font-mono">{artifact.url}</p>
                 {artifact.effectiveUrl !== artifact.url && (
                   <p className="break-all font-mono">
@@ -91,8 +98,8 @@ export function OfflineSection({
                   </p>
                 )}
                 <p className="break-all font-mono">sha256 {artifact.sha256}</p>
-              </details>
-            </li>
+              </Disclosure>
+            </Panel>
           ))}
         </ul>
       )}

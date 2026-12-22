@@ -14,7 +14,10 @@ import {
   CardHeader,
   CardTitle,
   ConnectionTestPanel,
+  FactList,
   PluginConfigForm,
+  Subheading,
+  type Fact,
   useEditorForm,
 } from "@checkstack/ui";
 import {
@@ -31,31 +34,26 @@ import {
 } from "lucide-react";
 import { cacheBackendWarning } from "./cacheBackendWarning.logic";
 
-interface DefinitionRowProps {
+interface ReferenceRow {
   icon: React.ComponentType<{ className?: string }>;
   term: string;
   description: string;
 }
 
 /**
- * A single reference row in the Cache usage card: a leading icon chip, the term
- * as the emphasized line, and its description demoted beneath. Rendered inside a
- * `<dl>` with low-contrast dividers so the card reads as scannable reference.
+ * One reference row of the Cache usage card as a `FactList` fact: the term
+ * (with its icon) as the label, its description as the value.
  */
-const DefinitionRow = ({ icon: Icon, term, description }: DefinitionRowProps) => (
-  <div className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-    <span
-      className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-inset"
-      aria-hidden
-    >
-      <Icon className="h-4 w-4 text-muted-foreground" />
+const referenceFact = ({ icon: Icon, term, description }: ReferenceRow): Fact => ({
+  label: (
+    <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
+      <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
+      {term}
     </span>
-    <div className="min-w-0">
-      <dt className="text-sm font-medium text-foreground">{term}</dt>
-      <dd className="text-xs text-muted-foreground">{description}</dd>
-    </div>
-  </div>
-);
+  ),
+  value: <span className="text-xs text-muted-foreground">{description}</span>,
+  key: term,
+});
 
 /**
  * Cache configuration tab component.
@@ -180,51 +178,51 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         <CardContent className="space-y-4">
           <div className="grid gap-6 md:grid-cols-2">
             <div className="space-y-3">
-              <h4 className="flex items-center gap-2 font-medium">
-                <HardDrive className="h-4 w-4" />
-                How cache is used
-              </h4>
-              <dl className="divide-y divide-border/60">
-                <DefinitionRow
-                  icon={Database}
-                  term="Anomaly detection"
-                  description="Stores computed baselines for metric comparison"
-                />
-                <DefinitionRow
-                  icon={Zap}
-                  term="Performance"
-                  description="Reduces repeated computations across health check runs"
-                />
-                <DefinitionRow
-                  icon={Boxes}
-                  term="Plugin data"
-                  description="Scoped key-value storage for plugin-specific state"
-                />
-              </dl>
+              <Subheading icon={<HardDrive />}>How cache is used</Subheading>
+              <FactList
+                layout="stacked"
+                facts={[
+                  referenceFact({
+                    icon: Database,
+                    term: "Anomaly detection",
+                    description: "Stores computed baselines for metric comparison",
+                  }),
+                  referenceFact({
+                    icon: Zap,
+                    term: "Performance",
+                    description: "Reduces repeated computations across health check runs",
+                  }),
+                  referenceFact({
+                    icon: Boxes,
+                    term: "Plugin data",
+                    description: "Scoped key-value storage for plugin-specific state",
+                  }),
+                ]}
+              />
             </div>
 
             <div className="space-y-3">
-              <h4 className="flex items-center gap-2 font-medium">
-                <AlertTriangle className="h-4 w-4" />
-                Configuration notes
-              </h4>
-              <dl className="divide-y divide-border/60">
-                <DefinitionRow
-                  icon={Gauge}
-                  term="Max entries"
-                  description="Limits memory usage; oldest entries are evicted first"
-                />
-                <DefinitionRow
-                  icon={Timer}
-                  term="Sweep interval"
-                  description="How often expired entries are cleaned up"
-                />
-                <DefinitionRow
-                  icon={Hourglass}
-                  term="TTL"
-                  description="Entries expire automatically when set with a time-to-live"
-                />
-              </dl>
+              <Subheading icon={<AlertTriangle />}>Configuration notes</Subheading>
+              <FactList
+                layout="stacked"
+                facts={[
+                  referenceFact({
+                    icon: Gauge,
+                    term: "Max entries",
+                    description: "Limits memory usage; oldest entries are evicted first",
+                  }),
+                  referenceFact({
+                    icon: Timer,
+                    term: "Sweep interval",
+                    description: "How often expired entries are cleaned up",
+                  }),
+                  referenceFact({
+                    icon: Hourglass,
+                    term: "TTL",
+                    description: "Entries expire automatically when set with a time-to-live",
+                  }),
+                ]}
+              />
             </div>
           </div>
         </CardContent>

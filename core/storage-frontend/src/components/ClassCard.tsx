@@ -22,6 +22,8 @@ import {
   formatBytes,
   usePerformance,
   Label,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import {
   adaptersForClass,
@@ -77,15 +79,14 @@ export const ClassCard: React.FC<ClassCardProps> = ({
     chosen?.displayName ?? "the chosen adapter";
 
   return (
-    <div
-      className="rounded-md border border-border bg-card p-4 space-y-3"
+    <Panel
+      padding="lg"
+      className="space-y-3"
       data-testid={`class-${sizeClass}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-base font-bold">
-            {sizeClassLabel({ sizeClass })}
-          </h3>
+          <Subheading>{sizeClassLabel({ sizeClass })}</Subheading>
           <p className="text-sm text-muted-foreground">
             {sizeClassHint({ sizeClass })}
           </p>
@@ -182,7 +183,10 @@ export const ClassCard: React.FC<ClassCardProps> = ({
       </div>
 
       {pending.objects > 0 && !running && selection.state === "ready" && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-inset p-3">
+        <Panel
+          tone="inset"
+          className="flex flex-wrap items-center justify-between gap-2"
+        >
           <p className="text-sm">
             {pending.objects} {pending.objects === 1 ? "file" : "files"} (
             {formatBytes(pending.bytes)}) are on another adapter. New files go
@@ -197,7 +201,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
             Move {pending.objects} {pending.objects === 1 ? "file" : "files"} to{" "}
             {target}
           </Button>
-        </div>
+        </Panel>
       )}
 
       {running && (
@@ -246,6 +250,6 @@ export const ClassCard: React.FC<ClassCardProps> = ({
           ({formatBytes(move.bytesMoved)}).
         </p>
       )}
-    </div>
+    </Panel>
   );
 };

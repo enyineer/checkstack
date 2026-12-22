@@ -1,4 +1,5 @@
 import React from "react";
+import { Disclosure } from "@checkstack/ui";
 import type { InstalledPlugin, PluginFeature } from "@checkstack/pluginmanager-common";
 import { packageDetailLines } from "./pluginDisplay.logic";
 
@@ -11,10 +12,7 @@ export const FeatureName: React.FC<{ feature: PluginFeature<InstalledPlugin> }> 
 }) => (
   <div className="min-w-0">
     <span className="font-medium text-foreground">{feature.title}</span>
-    <details className="text-xs text-muted-foreground">
-      <summary className="w-fit cursor-pointer select-none hover:text-foreground">
-        Details
-      </summary>
+    <Disclosure label="Details" className="text-xs text-muted-foreground">
       <ul className="mt-1 space-y-0.5">
         {packageDetailLines(feature).map((line) => (
           <li key={line.name} className="break-all">
@@ -22,6 +20,6 @@ export const FeatureName: React.FC<{ feature: PluginFeature<InstalledPlugin> }> 
           </li>
         ))}
       </ul>
-    </details>
+    </Disclosure>
   </div>
 );

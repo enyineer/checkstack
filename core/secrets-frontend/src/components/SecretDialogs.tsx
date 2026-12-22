@@ -240,13 +240,9 @@ export function RotateSecretDialog({
               aria-describedby="rotate-value-error"
               autoFocus
             />
-            <p
-              id="rotate-value-error"
-              role={valueError ? "alert" : undefined}
-              className="min-h-5 text-sm text-destructive"
-            >
-              {valueError}
-            </p>
+            <div className="min-h-5">
+              <FormError id="rotate-value-error">{valueError}</FormError>
+            </div>
           </FormRow>
           <FormError>{error}</FormError>
           <DialogFooter>

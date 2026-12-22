@@ -9,6 +9,7 @@ import {
   AlertTitle,
   Badge,
   IdText,
+  Panel,
 } from "@checkstack/ui";
 import { visibilitySummary } from "../storage.logic";
 
@@ -29,10 +30,7 @@ export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
         adapters.find((adapter) => adapter.id === entry.adapterId)
           ?.displayName ?? "Unknown adapter";
       return (
-        <div
-          key={entry.adapterId}
-          className="rounded-md border border-border bg-card p-4 space-y-3"
-        >
+        <Panel key={entry.adapterId} padding="lg" className="space-y-3">
           <p className="text-base font-bold">{name}</p>
           {summary.tone === "warning" ? (
             <Alert variant="warning">
@@ -89,7 +87,7 @@ export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
               </li>
             ))}
           </ul>
-        </div>
+        </Panel>
       );
     })}
   </div>

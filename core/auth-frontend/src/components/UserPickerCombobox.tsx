@@ -9,6 +9,10 @@ import {
   PopoverContent,
   comboboxAnchorProps,
   isAnchorInteraction,
+  EmptyHint,
+  ListboxOption,
+  QueryErrorState,
+  Spinner,
 } from "@checkstack/ui";
 import { useDebouncedValue } from "@checkstack/ui";
 
@@ -114,54 +118,48 @@ export const UserPickerCombobox: React.FC<UserPickerComboboxProps> = ({
           if (isAnchorInteraction(e.target)) e.preventDefault();
         }}
       >
-        <div className="max-h-72 overflow-y-auto py-1">
+        <div role="listbox" aria-label="Matching users" className="max-h-72 overflow-y-auto py-1">
           {searchQuery.state === "error" ? (
-            <p className="px-3 py-4 text-center text-xs text-destructive">
-              The user search failed.{" "}
-              <button
-                type="button"
-                className="text-link hover:underline"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => void searchQuery.refetch()}
-              >
-                Retry
-              </button>
-            </p>
+            <div
+              className="px-3 py-4 text-center"
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              <QueryErrorState
+                compact
+                error={searchQuery.error}
+                resource="the user search"
+                onRetry={() => void searchQuery.refetch()}
+              />
+            </div>
           ) : searchQuery.state === "denied" ? (
-            <p className="px-3 py-4 text-center text-xs italic text-muted-foreground">
+            <EmptyHint className="justify-center px-3 py-4 text-xs italic">
               You cannot search users.
-            </p>
+            </EmptyHint>
           ) : isSearching && results.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs italic text-muted-foreground">
-              Searching…
-            </p>
+            <div className="flex justify-center px-3 py-4">
+              <Spinner label="Searching…" />
+            </div>
           ) : results.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs italic text-muted-foreground">
+            <EmptyHint className="justify-center px-3 py-4 text-xs italic">
               No matching user. People appear here only after their first
               sign-in.
-            </p>
+            </EmptyHint>
           ) : (
             results.map((user) => (
-              <button
+              <ListboxOption
                 key={user.id}
-                type="button"
                 // Also gated on `disabled` (defense-in-depth): handlePick closes
                 // the popover synchronously so the add-in-flight window is
                 // already tiny, but this prevents a double-fire if a future
                 // change keeps the list open across the mutation.
                 disabled={disabled}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => handlePick(user)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
+                onSelect={() => handlePick(user)}
+                icon={<UserPlus />}
+                description={user.email}
+                className="rounded-none px-3"
               >
-                <UserPlus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="flex-1 truncate">
-                  <span className="font-medium">{user.name}</span>{" "}
-                  <span className="text-xs text-muted-foreground">
-                    {user.email}
-                  </span>
-                </span>
-              </button>
+                {user.name}
+              </ListboxOption>
             ))
           )}
         </div>

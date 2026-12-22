@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router";
-import { Lock, ArrowLeft, CheckCircle, AlertCircle } from "lucide-react";
+import { Lock, CheckCircle, AlertCircle } from "lucide-react";
 import { AuthApi, authRoutes, passwordSchema } from "@checkstack/auth-common";
 import { resolveRoute, extractErrorMessage} from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -16,6 +16,8 @@ import {
   AlertTitle,
   AlertDescription,
   LoadingSpinner,
+  FormError,
+  BackLink,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { PasswordField } from "./PasswordField";
@@ -130,13 +132,9 @@ export const ResetPasswordPage = () => {
             >
               Request a new link
             </Button>
-            <Link
-              to={resolveRoute(authRoutes.routes.login)}
-              className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to sign in
-            </Link>
+            <BackLink asChild className="self-center">
+              <Link to={resolveRoute(authRoutes.routes.login)}>Back to sign in</Link>
+            </BackLink>
           </CardFooter>
         </Card>
       </div>
@@ -236,9 +234,7 @@ export const ResetPasswordPage = () => {
                 />
               </div>
               {confirmPassword && password !== confirmPassword && (
-                <p className="text-sm text-destructive">
-                  Passwords do not match
-                </p>
+                <FormError>Passwords do not match</FormError>
               )}
             </div>
 
@@ -263,13 +259,9 @@ export const ResetPasswordPage = () => {
             >
               {loading ? "Resetting..." : "Reset password"}
             </Button>
-            <Link
-              to={resolveRoute(authRoutes.routes.login)}
-              className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to sign in
-            </Link>
+            <BackLink asChild className="self-center">
+              <Link to={resolveRoute(authRoutes.routes.login)}>Back to sign in</Link>
+            </BackLink>
           </CardFooter>
         </form>
       </Card>

@@ -1,5 +1,11 @@
 import React, { useState } from "react";
-import { Toggle, Label, LoadingSpinner } from "@checkstack/ui";
+import {
+  Toggle,
+  Label,
+  LoadingSpinner,
+  FormError,
+  Spinner,
+} from "@checkstack/ui";
 import { PlusSquare, AlertCircle } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
@@ -64,9 +70,9 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
     return (
       <div className="space-y-2 border-t pt-4">
         {header}
-        <div className="flex items-center gap-2 text-sm text-destructive">
+        <FormError className="flex items-center gap-2">
           <AlertCircle className="h-4 w-4" /> Couldn&apos;t load creation rights.
-        </div>
+        </FormError>
       </div>
     );
   }
@@ -75,9 +81,7 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
     return (
       <div className="space-y-2 border-t pt-4">
         {header}
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoadingSpinner /> Loading creation rights...
-        </div>
+        <Spinner label="Loading creation rights..." />
       </div>
     );
   }

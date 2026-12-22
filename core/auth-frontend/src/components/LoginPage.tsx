@@ -37,6 +37,7 @@ import {
   AlertDescription,
   usePerformance,
   cn,
+  Subheading,
 } from "@checkstack/ui";
 import { useToast, withToast } from "@checkstack/ui";
 import { authApiRef, EnabledAuthStrategy } from "../api";
@@ -546,7 +547,7 @@ export const ActiveMethodView: React.FC<{
         </Button>
       </div>
       <div className="space-y-2">
-        <h4 className="font-medium text-sm">Log in with {strategy.label}</h4>
+        <Subheading level={4}>Log in with {strategy.label}</Subheading>
         {strategy.description && (
           <p className="text-xs text-muted-foreground">
             {strategy.description}

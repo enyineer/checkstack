@@ -1,5 +1,14 @@
 import React, { useState } from "react";
-import { Tabs, Input, Label, Button, DynamicForm } from "@checkstack/ui";
+import {
+  Tabs,
+  Input,
+  Label,
+  Button,
+  DynamicForm,
+  FormError,
+  QueryErrorState,
+  Spinner,
+} from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -30,13 +39,16 @@ export const SourceForm: React.FC<Props> = ({ onSubmit, isLoading }) => {
   const active = sources.find((s) => s.id === selected) ?? sources[0];
 
   if (read.state === "loading" || read.state === "idle") {
-    return <p className="text-sm text-muted-foreground">Loading sources...</p>;
+    return <Spinner label="Loading sources..." />;
   }
   if (read.state === "error") {
     return (
-      <p className="text-sm text-destructive">
-        Could not load the install sources: {extractErrorMessage(read.error)}
-      </p>
+      <QueryErrorState
+        compact
+        error={read.error}
+        resource="the install sources"
+        onRetry={() => void read.refetch()}
+      />
     );
   }
   if (!active) {
@@ -124,7 +136,7 @@ const UploadSourceForm: React.FC<Props & { source: InstallSource }> = ({
           Pack with <code>bunx @checkstack/scripts plugin-pack</code>.
         </p>
       </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : undefined}
+      <FormError>{error}</FormError>
       <Button
         disabled={!file || uploading || isLoading}
         onClick={async () => {

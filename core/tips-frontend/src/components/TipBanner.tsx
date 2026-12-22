@@ -1,5 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
-import { Button, cn } from "@checkstack/ui";
+import {
+  Button,
+  cn,
+  IconButton,
+} from "@checkstack/ui";
 import type { PluginMetadata } from "@checkstack/common";
 import { Lightbulb, X } from "lucide-react";
 import { TipsApi, qualifyTipId } from "@checkstack/tips-common";
@@ -158,14 +162,7 @@ const TipBannerBody: React.FC<Omit<TipBannerProps, "gate" | "readOnly">> = ({
             </div>
           )}
         </div>
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="Dismiss tip"
-          className="text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <X className="size-4" />
-        </button>
+        <IconButton size="sm" onClick={dismiss} label="Dismiss tip" icon={<X />} />
       </div>
     </div>
   );

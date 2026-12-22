@@ -18,6 +18,7 @@ import {
   type TourChapterDef,
   type TourStepDef,
 } from "@checkstack/tips-common";
+import { Spinner } from "@checkstack/ui";
 import { TourChapterListView } from "./TourChapterListView";
 import { TourChapterShell } from "./TourChapterShell";
 import { TourHighlight } from "./TourHighlight";
@@ -343,9 +344,9 @@ export function TourPanel({
   let body: React.ReactElement;
   if (!model.ready) {
     body = (
-      <p className="p-4 text-sm text-muted-foreground" role="status">
-        Loading the tour for your access...
-      </p>
+      <div className="p-4">
+        <Spinner label="Loading the tour for your access..." />
+      </div>
     );
   } else if (chapterId && entry) {
     body = (

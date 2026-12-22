@@ -26,6 +26,7 @@ import {
 } from "@checkstack/frontend-api";
 import { NavigationApi, type NavItem } from "@checkstack/navigation-common";
 import {
+  Button,
   cn,
   focusRing,
   HoverFlyout,
@@ -150,6 +151,7 @@ function SortableStarredRow({
         compact={false}
         siblingIds={siblingIds}
       />
+      {/* ui-kit-allow: raw-button dnd-kit drag handle: needs the sortable activator ref, listeners and an opacity reveal the kit Button does not model */}
       <button
         type="button"
         ref={sortable.setActivatorNodeRef}
@@ -261,14 +263,11 @@ function DockedSection({
   if (entries.length === 0) return null;
   return (
     <div className="flex flex-col gap-0.5">
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className={cn(
-          "flex min-h-[30px] items-center gap-2.5 rounded px-2 text-xs font-bold text-muted-foreground hover:bg-hover",
-          focusRing,
-        )}
+        className="h-auto min-h-[30px] w-full justify-start gap-2.5 px-2 text-xs font-bold text-muted-foreground"
       >
         {icon}
         <span className="flex-1 text-left">{title}</span>
@@ -276,7 +275,7 @@ function DockedSection({
           className={cn("h-3.5 w-3.5", !open && "-rotate-90")}
           aria-hidden
         />
-      </button>
+      </Button>
       {open && starredKeys ? (
         <SortableStarredList
           entries={entries}
@@ -331,17 +330,14 @@ export function StarredRecentBand({
         label="Starred and recent"
         menuClassName="max-h-[70dvh] min-w-[220px] overflow-y-auto"
         trigger={
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             aria-haspopup="true"
-            className={cn(
-              "flex w-[76px] min-h-[52px] flex-col items-center justify-center gap-1 rounded text-foreground hover:bg-hover",
-              focusRing,
-            )}
+            className="h-auto min-h-[52px] w-[76px] flex-col gap-1 px-0 font-normal"
           >
             <Star className="h-4 w-4" aria-hidden />
             <span className="text-[11px] leading-[14px]">Starred</span>
-          </button>
+          </Button>
         }
       >
         {starredEntries.length > 0 && (

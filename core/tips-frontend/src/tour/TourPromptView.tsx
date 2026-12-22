@@ -1,5 +1,5 @@
 import { Sparkles, X } from "lucide-react";
-import { Button, cn, focusRing } from "@checkstack/ui";
+import { Button, IconButton, Panel, cn } from "@checkstack/ui";
 import { REASON_LABEL, type PromptItemData } from "./view-types";
 
 /**
@@ -23,11 +23,12 @@ export function TourPromptView({
   className?: string;
 }): React.ReactElement {
   return (
-    <section
+    <Panel
+      as="section"
       role="region"
       aria-label="New for you"
       className={cn(
-        "w-[22rem] max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-card p-3 shadow-float",
+        "w-[22rem] max-w-[calc(100vw-2rem)] shadow-float",
         className,
       )}
     >
@@ -36,17 +37,12 @@ export function TourPromptView({
           <Sparkles className="size-4 text-muted-foreground" aria-hidden />
           New for you
         </h2>
-        <button
-          type="button"
+        <IconButton
+          size="sm"
           onClick={onDismiss}
-          aria-label="Ask me later"
-          className={cn(
-            "rounded p-0.5 text-muted-foreground hover:bg-hover hover:text-foreground",
-            focusRing,
-          )}
-        >
-          <X className="size-4" aria-hidden />
-        </button>
+          label="Ask me later"
+          icon={<X aria-hidden />}
+        />
       </div>
       <ul className="mt-2 flex flex-col gap-3">
         {items.map((item) => (
@@ -90,6 +86,6 @@ export function TourPromptView({
           </li>
         ))}
       </ul>
-    </section>
+    </Panel>
   );
 }

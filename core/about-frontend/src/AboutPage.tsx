@@ -11,6 +11,7 @@ import {
   type DataTableColumn,
   LoadingSpinner,
   StatusGlyph,
+  Subheading,
   Alert,
   AlertDescription,
 } from "@checkstack/ui";
@@ -156,10 +157,13 @@ export function AboutPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Allowed panel: glyph shape + word, never hue alone. */}
             <div className={PANEL_CLASS}>
-              <h4 className="flex items-center gap-1.5 text-sm font-semibold text-status-up-text">
-                <StatusGlyph status="up" />
+              <Subheading
+                level={4}
+                icon={<StatusGlyph status="up" />}
+                className="text-status-up-text"
+              >
                 Allowed
-              </h4>
+              </Subheading>
               <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
                 <li className="py-1.5 first:pt-0">Internal company use</li>
                 <li className="py-1.5">Personal projects</li>
@@ -172,10 +176,13 @@ export function AboutPage() {
             </div>
             {/* Not-allowed panel: glyph shape + word. */}
             <div className={PANEL_CLASS}>
-              <h4 className="flex items-center gap-1.5 text-sm font-semibold text-status-down-text">
-                <StatusGlyph status="down" />
+              <Subheading
+                level={4}
+                icon={<StatusGlyph status="down" />}
+                className="text-status-down-text"
+              >
                 Not allowed
-              </h4>
+              </Subheading>
               <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
                 <li className="py-1.5 first:pt-0">Selling as a managed SaaS</li>
                 <li className="py-1.5 last:pb-0">
@@ -263,9 +270,9 @@ export function AboutPage() {
                   packages of a plugin are one plugin). */}
               {features.length > 0 && (
                 <div>
-                  <h4 className="mb-3 text-sm font-medium text-foreground">
+                  <Subheading level={4} className="mb-3">
                     Loaded plugins ({features.length})
-                  </h4>
+                  </Subheading>
                   <DataTable
                     data={features}
                     columns={pluginColumns}

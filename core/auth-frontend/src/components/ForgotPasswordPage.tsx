@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "react-router";
-import { Mail, ArrowLeft, CheckCircle } from "lucide-react";
+import { Mail, CheckCircle } from "lucide-react";
 import { authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -10,6 +10,7 @@ import {
   Card,
   CardContent,
   CardFooter,
+  BackLink,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { AuthCardHeader } from "./AuthCardHeader";
@@ -65,13 +66,9 @@ export const ForgotPasswordPage = () => {
             >
               Try another email
             </Button>
-            <Link
-              to={resolveRoute(authRoutes.routes.login)}
-              className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to sign in
-            </Link>
+            <BackLink asChild className="self-center">
+              <Link to={resolveRoute(authRoutes.routes.login)}>Back to sign in</Link>
+            </BackLink>
           </CardFooter>
         </Card>
       </div>
@@ -108,13 +105,9 @@ export const ForgotPasswordPage = () => {
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Sending..." : "Send reset link"}
             </Button>
-            <Link
-              to={resolveRoute(authRoutes.routes.login)}
-              className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to sign in
-            </Link>
+            <BackLink asChild className="self-center">
+              <Link to={resolveRoute(authRoutes.routes.login)}>Back to sign in</Link>
+            </BackLink>
           </CardFooter>
         </form>
       </Card>

@@ -15,6 +15,9 @@ import {
   DialogTitle,
   FormError,
   DialogCancel,
+  Panel,
+  Spinner,
+  Subheading,
 } from "@checkstack/ui";
 import type { DiffGroup, RoleDiffModel } from "./role-preview.logic";
 
@@ -58,7 +61,7 @@ export const RoleChangeDiffDialog: React.FC<RoleChangeDiffDialogProps> = ({
 
       {model === undefined ? (
         error ? undefined : (
-          <p className="text-sm text-muted-foreground">Checking the change...</p>
+          <Spinner label="Checking the change..." />
         )
       ) : (
         <div className="flex flex-col gap-4">
@@ -154,17 +157,15 @@ const DiffColumn: React.FC<{
   const Icon = tone === "gain" ? Plus : Minus;
   const count = groups.reduce((n, g) => n + g.capabilities.length, 0);
   return (
-    <section
-      aria-label={heading}
-      className="rounded-lg border border-border bg-surface-inset p-3"
-    >
-      <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-        <Icon className="h-3.5 w-3.5" aria-hidden />
+    <Panel as="section" tone="inset" aria-label={heading}>
+      <Subheading
+        level={4}
+        icon={<Icon aria-hidden />}
+        count={count}
+        className="mb-2"
+      >
         {heading}
-        <span className="text-xs font-normal tabular-nums text-muted-foreground">
-          {count}
-        </span>
-      </h4>
+      </Subheading>
       {count === 0 && rules.length === 0 ? (
         <p className="text-xs text-muted-foreground">Nothing.</p>
       ) : (
@@ -204,6 +205,6 @@ const DiffColumn: React.FC<{
           )}
         </div>
       )}
-    </section>
+    </Panel>
   );
 };

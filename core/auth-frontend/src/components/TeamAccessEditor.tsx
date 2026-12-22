@@ -17,6 +17,7 @@ import {
   SelectValue,
   Toggle,
   useConfirm,
+  Panel,
 } from "@checkstack/ui";
 import {
   Plus,
@@ -414,10 +415,10 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   }
 
   const errorState = (
-    <div className="flex items-center gap-2 text-sm text-destructive py-2">
+    <FormError className="flex items-center gap-2 py-2">
       <AlertCircle className="h-4 w-4" />
       Couldn&apos;t load team access. Retry or reopen the editor.
-    </div>
+    </FormError>
   );
 
   // Shared status banner.
@@ -617,7 +618,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
       // backdrops (detail pages have a decorative grid) - a bordered box
       // without its own opaque background lets the backdrop bleed through
       // the content (see .claude/rules/code-style-guide.md, opaque surfaces).
-      <div className="border rounded-lg p-4 space-y-4 bg-card">
+      <Panel padding="lg" className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-muted-foreground" />
@@ -633,7 +634,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
           </Button>
         </div>
         {body}
-      </div>
+      </Panel>
     );
   }
 

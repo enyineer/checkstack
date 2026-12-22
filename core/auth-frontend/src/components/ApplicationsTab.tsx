@@ -30,9 +30,10 @@ import {
   Label,
   EmptyState,
   DialogCancel,
+  CopyableValue,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
-import { Plus, Trash, RotateCcw, Copy } from "lucide-react";
+import { Plus, Trash, RotateCcw } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { Role } from "../api";
@@ -332,28 +333,12 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               Copy your application secret - it will only be shown once
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <Alert variant="warning">
-              <AlertDescription>
-                Copy this secret now. It will never be shown again.
-              </AlertDescription>
-            </Alert>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 bg-surface-inset p-2 rounded font-mono text-sm break-all">
-                {newSecretDialog.secret}
-              </code>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  void navigator.clipboard.writeText(newSecretDialog.secret);
-                  toast.success("Secret copied to clipboard");
-                }}
-              >
-                <Copy className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
+          <CopyableValue
+            shownOnce
+            value={newSecretDialog.secret}
+            label="Application secret"
+            warningMessage="Copy this secret now. It will never be shown again."
+          />
           <DialogFooter>
             <Button
               onClick={() =>

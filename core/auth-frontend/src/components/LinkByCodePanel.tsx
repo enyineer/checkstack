@@ -8,6 +8,9 @@ import {
   Button,
   Input,
   Label,
+  Panel,
+  RadioGroup,
+  RadioGroupItem,
 } from "@checkstack/ui";
 import {
   confirmLinkCodeErrorText,
@@ -92,7 +95,7 @@ export const LinkByCodePanel: React.FC<{
   };
 
   return (
-    <div className="mt-4 space-y-4 rounded-md border border-border bg-card p-4">
+    <Panel padding="lg" className="mt-4 space-y-4">
       <div className="space-y-1">
         <p className="text-sm font-medium">Is the existing account yours?</p>
         <p className="text-sm text-muted-foreground">
@@ -105,21 +108,19 @@ export const LinkByCodePanel: React.FC<{
       {view.channels.length > 1 && (
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Send the code to</legend>
-          {view.channels.map((channel) => (
-            <Label
-              key={channel.id}
-              className="font-normal leading-normal flex items-center gap-2 text-sm"
-            >
-              <input
-                type="radio"
-                name="link-code-channel"
+          <RadioGroup
+            ariaLabel="Send the code to"
+            value={channelId}
+            onValueChange={setSelectedId}
+          >
+            {view.channels.map((channel) => (
+              <RadioGroupItem
+                key={channel.id}
                 value={channel.id}
-                checked={channelId === channel.id}
-                onChange={() => setSelectedId(channel.id)}
+                label={channel.label}
               />
-              {channel.label}
-            </Label>
-          ))}
+            ))}
+          </RadioGroup>
         </fieldset>
       )}
 
@@ -170,6 +171,6 @@ export const LinkByCodePanel: React.FC<{
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-    </div>
+    </Panel>
   );
 };

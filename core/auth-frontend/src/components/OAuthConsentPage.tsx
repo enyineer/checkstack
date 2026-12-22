@@ -29,6 +29,9 @@ import {
   LoadingSpinner,
   IdText,
   Label,
+  RadioGroup,
+  RadioGroupItem,
+  Spinner,
 } from "@checkstack/ui";
 import { AuthCardHeader } from "./AuthCardHeader";
 
@@ -230,37 +233,30 @@ export const OAuthConsentPage = () => {
               What may this connection change?
             </legend>
             {ceiling === undefined ? (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <LoadingSpinner className="h-4 w-4" />
-                Loading options...
-              </div>
+              <Spinner label="Loading options..." />
             ) : options.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 This connection is read-only: it requested no write level.
               </p>
             ) : (
               <div className="space-y-2">
-                {options.map((option) => (
-                  <Label
-                    key={option.level}
-                    className="font-normal leading-normal flex items-start gap-2 text-sm"
-                  >
-                    <input
-                      type="radio"
-                      name="mcp-write-level"
+                <RadioGroup
+                  ariaLabel="What may this connection change?"
+                  value={selectedLevel}
+                  onValueChange={(level) => {
+                    const chosen = options.find((option) => option.level === level);
+                    if (chosen) setWriteLevel(chosen.level);
+                  }}
+                >
+                  {options.map((option) => (
+                    <RadioGroupItem
+                      key={option.level}
                       value={option.level}
-                      className="mt-0.5"
-                      checked={selectedLevel === option.level}
-                      onChange={() => setWriteLevel(option.level)}
+                      label={<span className="font-medium">{option.label}</span>}
+                      description={option.description}
                     />
-                    <span>
-                      <span className="font-medium">{option.label}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {option.description}
-                      </span>
-                    </span>
-                  </Label>
-                ))}
+                  ))}
+                </RadioGroup>
                 <p className="text-xs text-muted-foreground">
                   This choice applies to this connection only. You can change it
                   by reconnecting, or revoke the connection under Sessions and

@@ -17,7 +17,14 @@ import {
   ResultViewer,
   Textarea,
   SegmentedControl,
-  TableScroller,
+  FormError,
+  Subheading,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   Label,
 } from "@checkstack/ui";
 import { useRuntimeConfig } from "@checkstack/frontend-api";
@@ -33,7 +40,7 @@ import { parseInputText, planTryIt, tryItEnvelope, tryItErrorEnvelope } from "./
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <h4 className="text-sm font-semibold">{title}</h4>
+      <Subheading level={4}>{title}</Subheading>
       {children}
     </section>
   );
@@ -122,26 +129,24 @@ function AccessSection({
 function ErrorsTable({ errors }: { errors: EndpointDetail["errors"] }) {
   return (
     <div className="overflow-clip rounded-md border border-border bg-card">
-      <TableScroller label="Errors">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-xs text-muted-foreground">
-              <th scope="col" className="px-3 py-1.5 font-medium">Code</th>
-              <th scope="col" className="px-3 py-1.5 font-medium">When</th>
-            </tr>
-          </thead>
-          <tbody>
-            {errors.map((error) => (
-              <tr key={error.code} className="border-b border-border last:border-0">
-                <td className="px-3 py-1.5 align-top font-mono text-xs">{error.code}</td>
-                <td className="px-3 py-1.5 text-muted-foreground">
-                  <Markdown size="sm">{error.when}</Markdown>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroller>
+      <Table scrollLabel="Errors" density="compact">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Code</TableHead>
+            <TableHead>When</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {errors.map((error) => (
+            <TableRow key={error.code}>
+              <TableCell className="align-top font-mono text-xs">{error.code}</TableCell>
+              <TableCell className="text-muted-foreground">
+                <Markdown size="sm">{error.when}</Markdown>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -403,9 +408,7 @@ export function EndpointDetailPanel({
               aria-invalid={!parsed.ok}
             />
             {!parsed.ok && (
-              <p role="alert" className="text-xs text-status-down-text">
-                {parsed.error}
-              </p>
+              <FormError className="text-xs">{parsed.error}</FormError>
             )}
           </div>
         )}

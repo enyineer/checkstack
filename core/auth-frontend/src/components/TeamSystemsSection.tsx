@@ -8,6 +8,7 @@ import {
   CardTitle,
   useConfirm,
   LoadingSpinner,
+  Spinner,
 } from "@checkstack/ui";
 import { Server, Trash} from "lucide-react";
 import {
@@ -119,9 +120,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
         </p>
 
         {shareLoading && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <LoadingSpinner /> Checking what you can share...
-          </div>
+          <Spinner label="Checking what you can share..." className="text-xs" />
         )}
 
         {systems.length > 0 && (

@@ -5,6 +5,7 @@ import {
   PopoverTrigger,
   Button,
   cn,
+  IconButton,
 } from "@checkstack/ui";
 import type { PluginMetadata } from "@checkstack/common";
 import { Lightbulb, X } from "lucide-react";
@@ -124,17 +125,12 @@ const TipBody: React.FC<Omit<TipProps, "gate" | "readOnly">> = ({
       {children}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button
-            type="button"
-            aria-label={`Show tip: ${title}`}
-            title={`Tip: ${title}`}
-            className={cn(
-              "inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors",
-              triggerClassName,
-            )}
-          >
-            <Lightbulb className="size-4" />
-          </button>
+          <IconButton
+            size="sm"
+            label={`Show tip: ${title}`}
+            icon={<Lightbulb />}
+            className={triggerClassName}
+          />
         </PopoverTrigger>
         <PopoverContent
           side={side}
@@ -151,14 +147,12 @@ const TipBody: React.FC<Omit<TipProps, "gate" | "readOnly">> = ({
               </span>
               <p className="text-sm font-semibold text-foreground">{title}</p>
             </div>
-            <button
-              type="button"
+            <IconButton
+              size="sm"
               onClick={handleDismiss}
-              aria-label="Don't show this tip again"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <X className="size-4" />
-            </button>
+              label="Don't show this tip again"
+              icon={<X />}
+            />
           </div>
           {description && (
             <div className="mt-2 text-sm leading-relaxed text-muted-foreground">

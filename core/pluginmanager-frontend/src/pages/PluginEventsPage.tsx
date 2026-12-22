@@ -13,6 +13,7 @@ import {
   DateTimeText,
   formatDateTime,
   IdText,
+  Panel,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -112,6 +113,7 @@ const PluginEventsPageContent: React.FC = () => {
       searchValue: (e) => e.error ?? "",
       cell: (e) =>
         e.error ? (
+          // ui-kit-allow: field-error-p a table cell value, not a form error: FormError's role="alert" would announce every row
           <span className="block truncate text-xs text-status-down-text">
             {e.error}
           </span>
@@ -182,9 +184,13 @@ const PluginEventsPageContent: React.FC = () => {
                 Instance: <IdText value={e.instanceId} />
               </div>
               {e.error && (
-                <div className="mt-2 rounded border border-border bg-surface-inset px-2 py-1 text-xs text-status-down-text break-words">
+                <Panel
+                  tone="inset"
+                  padding="sm"
+                  className="mt-2 break-words text-xs text-status-down-text"
+                >
                   {e.error}
-                </div>
+                </Panel>
               )}
             </div>
           )}

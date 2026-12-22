@@ -1,8 +1,7 @@
 import React from "react";
-import { cn, DynamicIcon, type LucideIconName } from "@checkstack/ui";
+import { cn, DynamicIcon, Kbd, type LucideIconName } from "@checkstack/ui";
 import type { SearchResult } from "@checkstack/command-common";
 import { CornerDownLeft } from "lucide-react";
-import { PALETTE_KBD_CHIP } from "./paletteChrome";
 
 interface SearchResultRowProps {
   result: SearchResult;
@@ -27,6 +26,7 @@ export const SearchResultRow: React.FC<SearchResultRowProps> = ({
   formatShortcut,
 }) => {
   return (
+    // ui-kit-allow: raw-button palette result row (icon tile, subtitle, shortcut chips, enter hint): ListboxOption has no trailing slot
     <button
       onClick={onSelect}
       onMouseEnter={onHover}
@@ -68,9 +68,7 @@ export const SearchResultRow: React.FC<SearchResultRowProps> = ({
         result.shortcuts.length > 0 && (
           <div className="flex gap-1 flex-shrink-0">
             {result.shortcuts.slice(0, 1).map((shortcut) => (
-              <kbd key={shortcut} className={PALETTE_KBD_CHIP}>
-                {formatShortcut(shortcut)}
-              </kbd>
+              <Kbd key={shortcut}>{formatShortcut(shortcut)}</Kbd>
             ))}
           </div>
         )}

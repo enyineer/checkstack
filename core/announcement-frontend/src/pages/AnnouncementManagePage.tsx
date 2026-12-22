@@ -39,6 +39,7 @@ import {
   SettingsPageLayout,
   SettingsSection,
   StatusBadge,
+  DateTimeText,
   Button,
   LoadingSpinner,
   EmptyState,
@@ -64,7 +65,6 @@ import {
   ArrowUp,
   ArrowDown,
 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { announcementContract } from "@checkstack/announcement-common";
 
 // ---------------------------------------------------------------------------
@@ -373,9 +373,7 @@ const AnnouncementManageContent: React.FC = () => {
       cell: (a) => (
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <Clock className="h-3 w-3" />
-          <span>
-            {formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}
-          </span>
+          <DateTimeText value={a.createdAt} mode="relative" />
         </div>
       ),
     },
@@ -509,9 +507,7 @@ const AnnouncementManageContent: React.FC = () => {
                     <VisibilityIcon visibility={a.visibility} />
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <Clock className="h-3 w-3" />
-                      {formatDistanceToNow(new Date(a.createdAt), {
-                        addSuffix: true,
-                      })}
+                      <DateTimeText value={a.createdAt} mode="relative" />
                     </span>
                   </div>
                   <div className="mt-3 flex items-center justify-end gap-1">

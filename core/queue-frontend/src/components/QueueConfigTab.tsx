@@ -16,6 +16,7 @@ import {
   ConnectionTestPanel,
   PluginConfigForm,
   useEditorForm,
+  Subheading,
 } from "@checkstack/ui";
 import { AlertTriangle, Save, Info, Gauge, Activity } from "lucide-react";
 import { queueBackendWarning } from "./queueBackendWarning.logic";
@@ -152,10 +153,9 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <h4 className="flex items-center gap-2 font-medium">
-                <Gauge className="h-4 w-4" />
+              <Subheading level={4} icon={<Gauge />}>
                 Concurrency settings
-              </h4>
+              </Subheading>
               <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
                 <li>
                   <strong>Default (10)</strong>: Conservative, safe for most
@@ -173,10 +173,9 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             </div>
 
             <div className="space-y-2">
-              <h4 className="flex items-center gap-2 font-medium">
-                <Activity className="h-4 w-4" />
+              <Subheading level={4} icon={<Activity />}>
                 Bottleneck indicators
-              </h4>
+              </Subheading>
               <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
                 <li>
                   <strong>Jobs queueing</strong>: Increase concurrency or

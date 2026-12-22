@@ -23,6 +23,8 @@ import {
   QueryErrorState,
   formatRelativeTime,
   QueryBoundary,
+  FormError,
+  Spinner,
 } from "@checkstack/ui";
 import { CountTile } from "./CountTile";
 import { JobStatePill } from "./JobStatePill";
@@ -83,7 +85,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
     <QueryBoundary
       query={jobsQuery}
       resource="jobs"
-      loading={<p className="text-sm text-muted-foreground">Loading…</p>}
+      loading={<Spinner label="Loading…" />}
       isEmpty={(data) => data.items.length === 0}
       empty={<EmptyState title={`No ${state} jobs.`} />}
     >
@@ -304,8 +306,8 @@ const JobsTableBody = ({
                 )}
               </div>
               {showError && job.failedReason && (
-                <div
-                  className="mt-1 flex items-start gap-1.5 text-xs text-status-down-text"
+                <FormError
+                  className="mt-1 flex items-start gap-1.5 text-xs"
                   title={job.failedReason}
                 >
                   <AlertTriangle
@@ -313,7 +315,7 @@ const JobsTableBody = ({
                     aria-hidden
                   />
                   <span className="break-words">{job.failedReason}</span>
-                </div>
+                </FormError>
               )}
             </div>
           </div>

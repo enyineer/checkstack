@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import {
+  Button,
   cn,
-  focusRing,
   usePerformance,
   SearchShortcutHint,
   SEARCH_TRIGGER_LABEL,
@@ -44,16 +44,13 @@ export const NavbarSearch = () => {
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
 
       {/* Compact trigger button */}
-      <button
+      <Button
+        variant="secondary"
         onClick={() => setSearchOpen(true)}
         className={cn(
           // Base footprint. Hidden below `md` - see the component doc comment.
-          "hidden md:flex h-8 w-full items-center gap-2 px-3 rounded-md cursor-pointer",
-          // Porcelain: a flat surface with a 1px border, no elevation.
-          "bg-surface border border-border",
+          "hidden md:flex w-full justify-start gap-2 bg-surface px-3 font-normal",
           !isLowPower && "transition-colors",
-          "hover:bg-inset",
-          focusRing,
         )}
         aria-label="Open search"
       >
@@ -64,7 +61,7 @@ export const NavbarSearch = () => {
         </span>
         {/* Keyboard shortcut badge - hidden on small screens */}
         <SearchShortcutHint className="hidden sm:flex gap-0.5 px-1.5 py-0.5 bg-surface-inset border border-border/70" />
-      </button>
+      </Button>
     </>
   );
 };

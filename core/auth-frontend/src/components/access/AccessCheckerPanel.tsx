@@ -15,6 +15,8 @@ import {
   SelectValue,
   SegmentedControl,
   IdText,
+  FormError,
+  Spinner,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -325,9 +327,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
           </CardHeader>
           <CardContent>
             {result.state === "error" ? (
-              <p className="text-sm text-status-down-text">
-                Could not work this out: {result.error.message}
-              </p>
+              <FormError>Could not work this out: {result.error.message}</FormError>
             ) : result.state === "denied" ? (
               <p className="text-sm text-muted-foreground">
                 You cannot check this access.
@@ -337,7 +337,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
                 model={buildCheckerResultModel({ output: result.data })}
               />
             ) : (
-              <p className="text-sm text-muted-foreground">Checking...</p>
+              <Spinner label="Checking..." />
             )}
           </CardContent>
         </Card>

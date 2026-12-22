@@ -1,7 +1,15 @@
 import React from "react";
 import { Trash2 } from "lucide-react";
 import type { AdapterInfo, NamespaceInfo } from "@checkstack/storage-common";
-import { Badge, Button, formatBytes, formatDateTime } from "@checkstack/ui";
+import {
+  Badge,
+  Button,
+  formatBytes,
+  formatDateTime,
+  FactList,
+  Panel,
+  Subheading,
+} from "@checkstack/ui";
 
 export interface UsageSectionProps {
   namespaces: readonly NamespaceInfo[];
@@ -29,14 +37,15 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
 }) => (
   <div className="space-y-3">
     {namespaces.map((namespace) => (
-      <article
+      <Panel
         key={namespace.id}
+        role="article"
+        padding="lg"
         aria-label={namespace.description}
-        className="rounded-md border border-border bg-card p-4"
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-base font-bold">{namespace.title}</h3>
+            <Subheading>{namespace.title}</Subheading>
             <p className="text-sm text-muted-foreground">
               {namespace.description}
             </p>
@@ -45,32 +54,35 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
             {namespace.sizeClass === "small" ? "Small files" : "Large files"}
           </Badge>
         </div>
-        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          <div>
-            <dt className="text-muted-foreground">Files</dt>
-            <dd className="font-medium">{namespace.objects}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Size</dt>
-            <dd className="font-medium">{formatBytes(namespace.bytes)}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">New files go to</dt>
-            <dd className="font-medium">
-              {namespace.activeAdapterId
-                ? adapterName({ adapters, id: namespace.activeAdapterId })
-                : "Nowhere yet"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Last clean-up</dt>
-            <dd className="font-medium">
-              {namespace.gc.lastRunAt
-                ? `${formatDateTime(namespace.gc.lastRunAt)}: ${namespace.gc.lastDeleted} deleted (${formatBytes(namespace.gc.lastBytesReclaimed)})`
-                : "Never"}
-            </dd>
-          </div>
-        </dl>
+        <FactList
+          layout="stacked"
+          columns={4}
+          className="mt-3"
+          facts={[
+            { label: "Files", value: <span className="font-medium">{namespace.objects}</span> },
+            { label: "Size", value: <span className="font-medium">{formatBytes(namespace.bytes)}</span> },
+            {
+              label: "New files go to",
+              value: (
+                <span className="font-medium">
+                  {namespace.activeAdapterId
+                    ? adapterName({ adapters, id: namespace.activeAdapterId })
+                    : "Nowhere yet"}
+                </span>
+              ),
+            },
+            {
+              label: "Last clean-up",
+              value: (
+                <span className="font-medium">
+                  {namespace.gc.lastRunAt
+                    ? `${formatDateTime(namespace.gc.lastRunAt)}: ${namespace.gc.lastDeleted} deleted (${formatBytes(namespace.gc.lastBytesReclaimed)})`
+                    : "Never"}
+                </span>
+              ),
+            },
+          ]}
+        />
         {namespace.byAdapter.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-2 text-sm">
             {namespace.byAdapter.map((usage) => (
@@ -104,7 +116,7 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
             )}
           </div>
         )}
-      </article>
+      </Panel>
     ))}
   </div>
 );

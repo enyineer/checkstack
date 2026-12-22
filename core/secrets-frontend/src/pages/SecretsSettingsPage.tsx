@@ -27,6 +27,7 @@ import {
   SettingsPageLayout,
   SettingsSection,
   cn,
+  SegmentedControl,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -223,31 +224,17 @@ const SettingsContent: React.FC = () => {
                 onChange={(e) => setQuery(e.target.value)}
                 className="w-48"
               />
-              <div
-                role="group"
-                aria-label="Filter secrets"
-                className="flex flex-wrap gap-1"
-              >
-                {options.map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    aria-pressed={filter === option.id}
-                    onClick={() => setFilter(option.id)}
-                    className={cn(
-                      "h-7 rounded border border-border px-2 text-xs",
-                      filter === option.id
-                        ? "bg-inset font-semibold text-foreground"
-                        : "bg-card text-muted-foreground hover:bg-hover",
-                    )}
-                  >
-                    {option.label}{" "}
-                    <span className="font-mono text-xs tabular-nums">
-                      {option.count}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                ariaLabel="Filter secrets"
+                size="sm"
+                value={filter}
+                onValueChange={setFilter}
+                options={options.map((option) => ({
+                  value: option.id,
+                  label: option.label,
+                  count: option.count,
+                }))}
+              />
             </div>
             )}
             {usageQuery.state === "error" && (

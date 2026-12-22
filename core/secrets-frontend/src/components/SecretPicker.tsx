@@ -6,6 +6,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  ListboxOption,
 } from "@checkstack/ui";
 import { AuthApi } from "@checkstack/auth-common";
 import { SecretCreate } from "./SecretCreate";
@@ -134,20 +135,17 @@ export const SecretPicker: React.FC<SecretPickerProps> = ({
         ) : matches.length === 0 ? (
           <p className="px-1 py-2 text-xs text-muted-foreground">No secret matches.</p>
         ) : (
-          <ul className="max-h-56 space-y-0.5 overflow-y-auto" aria-label="Stored secrets">
+          <div
+            role="listbox"
+            className="max-h-56 space-y-0.5 overflow-y-auto"
+            aria-label="Stored secrets"
+          >
             {matches.map((name) => (
-              <li key={name}>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
-                  onClick={() => pick(name)}
-                >
-                  <KeyRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="truncate font-mono text-xs">{name}</span>
-                </button>
-              </li>
+              <ListboxOption key={name} icon={<KeyRound />} onSelect={() => pick(name)}>
+                <span className="font-mono text-xs">{name}</span>
+              </ListboxOption>
             ))}
-          </ul>
+          </div>
         )}
         {canCreate && !disabled && <SecretCreate existing={secretNames} onCreated={pick} />}
       </PopoverContent>

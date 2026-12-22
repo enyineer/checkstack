@@ -7,6 +7,8 @@ import {
   Input,
   SettingsSection,
   FormGrid,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 import type {
   TestDownloadResult,
@@ -77,7 +79,7 @@ export function TestSection({
         </div>
 
         <div className="space-y-3 border-t border-border pt-5">
-          <h3 className="text-sm font-semibold">Test TLS to a host</h3>
+          <Subheading>Test TLS to a host</Subheading>
           <FormGrid className="sm:grid-cols-[1fr_8rem]">
             <FormRow label="Host" htmlFor="test-tls-host">
               <Input
@@ -144,9 +146,10 @@ export function TestSection({
                 {tls.chain.map((certificate, index) => {
                   const validity = validityLabel({ info: certificate });
                   return (
-                    <li
+                    <Panel
+                      as="li"
                       key={certificate.fingerprint256}
-                      className="rounded-md border border-border bg-card p-3 text-sm"
+                      className="text-sm"
                     >
                       <p className="font-medium">
                         {index === 0 ? "Server certificate" : `Issuer ${index}`}
@@ -164,7 +167,7 @@ export function TestSection({
                           {validity.text}
                         </Badge>
                       </p>
-                    </li>
+                    </Panel>
                   );
                 })}
               </ol>

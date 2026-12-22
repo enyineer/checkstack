@@ -20,6 +20,7 @@ import {
   DialogDescription,
   DialogTitle,
   Input,
+  Kbd,
   cn,
   usePerformance,
 } from "@checkstack/ui";
@@ -29,7 +30,6 @@ import { Search, ArrowUp, ArrowDown, CornerDownLeft } from "lucide-react";
 import { SearchResultRow } from "./SearchResultRow";
 import { usePageResults } from "../usePageIndex";
 import { PaletteEmptyState } from "./PaletteEmptyState";
-import { PALETTE_KBD_CHIP } from "./paletteChrome";
 import { mergePaletteResults } from "../palette-results.logic";
 
 interface SearchDialogProps {
@@ -322,22 +322,22 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
           )}
         >
           <div className="flex items-center gap-1.5">
-            <kbd className={PALETTE_KBD_CHIP}>
+            <Kbd>
               <ArrowUp className="size-3" />
-            </kbd>
-            <kbd className={PALETTE_KBD_CHIP}>
+            </Kbd>
+            <Kbd>
               <ArrowDown className="size-3" />
-            </kbd>
+            </Kbd>
             <span>Navigate</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <kbd className={PALETTE_KBD_CHIP}>
+            <Kbd>
               <CornerDownLeft className="size-3" />
-            </kbd>
+            </Kbd>
             <span>Select</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <kbd className={PALETTE_KBD_CHIP}>esc</kbd>
+            <Kbd>esc</Kbd>
             <span>Close</span>
           </div>
         </div>

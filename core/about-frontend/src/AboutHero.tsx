@@ -13,6 +13,7 @@ export function AboutHero() {
         <div className="flex items-start gap-4">
           <AppMark size={40} className="shrink-0" />
           <div className="min-w-0 space-y-1">
+            {/* ui-kit-allow: raw-subheading the app name is the hero title, not a section sub-heading */}
             <h3 className="text-2xl font-bold leading-tight text-foreground">
               Checkstack
             </h3>

@@ -31,6 +31,8 @@ import {
   StatusPill,
   formatDate,
   formatRelativeTime,
+  FactList,
+  Subheading,
 } from "@checkstack/ui";
 import {
   ResourceOwnerBadge,
@@ -53,21 +55,6 @@ import {
   usageFor,
 } from "../components/secrets.logic";
 import { backendLabel } from "../components/secretsDisplay.logic";
-
-function Fact({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <div className="space-y-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children}</dd>
-    </div>
-  );
-}
 
 function DateFact({ date }: { date: Date | null }): React.ReactElement {
   if (!date) return <span className="text-muted-foreground">never</span>;
@@ -259,63 +246,65 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
               <CardTitle>Details</CardTitle>
             </CardHeader>
             <CardContent>
-              <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <Fact label="Storage backend">
-                  {backendQuery.state === "error" ? (
-                    <span className="text-muted-foreground">
-                      {secret.backend} (storage details could not be loaded)
-                    </span>
-                  ) : backendConfig === undefined ? (
-                    // Still loading (or the caller cannot read the storage
-                    // settings): never claim the backend is "unknown".
-                    <span className="text-muted-foreground">
-                      {backendQuery.state === "denied" ? "Not shown" : "Loading..."}
-                    </span>
-                  ) : (
-                    backendLabel({ config: backendConfig, backendId: secret.backend })
-                  )}
-                </Fact>
-                <Fact label="Value">
-                  {secret.hasValue ? "Stored (never shown)" : "No value stored"}
-                </Fact>
-                {owners.canReadTeams && (
-                  <Fact label="Owner team">
-                    {owners.getOwnership(name) ? (
+              <FactList
+                layout="stacked"
+                columns={3}
+                facts={[
+                  {
+                    label: "Storage backend",
+                    value:
+                      backendQuery.state === "error" ? (
+                        <span className="text-muted-foreground">
+                          {secret.backend} (storage details could not be loaded)
+                        </span>
+                      ) : backendConfig === undefined ? (
+                        // Still loading (or the caller cannot read the storage
+                        // settings): never claim the backend is "unknown".
+                        <span className="text-muted-foreground">
+                          {backendQuery.state === "denied" ? "Not shown" : "Loading..."}
+                        </span>
+                      ) : (
+                        backendLabel({ config: backendConfig, backendId: secret.backend })
+                      ),
+                  },
+                  {
+                    label: "Value",
+                    value: secret.hasValue ? "Stored (never shown)" : "No value stored",
+                  },
+                  owners.canReadTeams && {
+                    label: "Owner team",
+                    value: owners.getOwnership(name) ? (
                       <ResourceOwnerBadge ownership={owners.getOwnership(name)} />
                     ) : (
                       <span className="text-muted-foreground">No owner team</span>
-                    )}
-                  </Fact>
-                )}
-                <Fact label="Created">
-                  <DateFact date={secret.createdAt} />
-                </Fact>
-                <Fact label="Updated">
-                  <DateFact date={secret.updatedAt} />
-                </Fact>
-                <Fact label="Last rotated">
-                  <DateFact date={secret.rotatedAt} />
-                </Fact>
-                <Fact label="Rotation policy">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span>
-                      {rotationPolicyLine({
-                        rotateEveryDays: secret.rotateEveryDays,
-                      })}
-                    </span>
-                    {secret.rotateEveryDays !== null && (
-                      <StatusPill status={rotation.status}>
-                        {rotation.label}
-                      </StatusPill>
-                    )}
-                  </span>
-                </Fact>
-                {secret.nextRotationAt && (
-                  <Fact label="Next rotation due">
-                    <DateFact date={secret.nextRotationAt} />
-                  </Fact>
-                )}
-              </dl>
+                    ),
+                  },
+                  { label: "Created", value: <DateFact date={secret.createdAt} /> },
+                  { label: "Updated", value: <DateFact date={secret.updatedAt} /> },
+                  { label: "Last rotated", value: <DateFact date={secret.rotatedAt} /> },
+                  {
+                    label: "Rotation policy",
+                    value: (
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span>
+                          {rotationPolicyLine({
+                            rotateEveryDays: secret.rotateEveryDays,
+                          })}
+                        </span>
+                        {secret.rotateEveryDays !== null && (
+                          <StatusPill status={rotation.status}>
+                            {rotation.label}
+                          </StatusPill>
+                        )}
+                      </span>
+                    ),
+                  },
+                  secret.nextRotationAt && {
+                    label: "Next rotation due",
+                    value: <DateFact date={secret.nextRotationAt} />,
+                  },
+                ]}
+              />
             </CardContent>
           </Card>
 
@@ -345,12 +334,9 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                       aria-label={group.kindLabel}
                       className="space-y-1"
                     >
-                      <h3 className="text-xs font-semibold text-muted-foreground">
-                        {group.kindLabel}{" "}
-                        <span className="font-mono tabular-nums">
-                          {group.references.length}
-                        </span>
-                      </h3>
+                      <Subheading tone="label" count={group.references.length}>
+                        {group.kindLabel}
+                      </Subheading>
                       <ul className="divide-y divide-border rounded-md border border-border bg-card">
                         {group.references.map((reference) => (
                           <li

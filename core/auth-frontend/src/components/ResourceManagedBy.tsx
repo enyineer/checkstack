@@ -4,6 +4,9 @@ import {
   PopoverTrigger,
   PopoverContent,
   LoadingSpinner,
+  FormError,
+  Subheading,
+  Button,
 } from "@checkstack/ui";
 import { Globe, Lock, Users2, ChevronDown, GitBranch } from "lucide-react";
 import {
@@ -59,9 +62,7 @@ const TeamMemberList: React.FC<{ teamId: string; teamName: string }> = ({
         {teamName}
       </div>
       {team.state === "error" ? (
-        <p className="pl-4 text-xs text-destructive">
-          Couldn&apos;t load members.
-        </p>
+        <FormError className="pl-4 text-xs">Couldn&apos;t load members.</FormError>
       ) : team.state === "denied" ? (
         <p className="pl-4 text-xs italic text-muted-foreground">
           You can&apos;t see this team&apos;s members.
@@ -202,9 +203,9 @@ export const ResourceManagedBy: React.FC<ResourceManagedByProps> = ({
 
   return (
     <div className="mt-3">
-      <h3 className="mb-1 text-xs font-medium text-muted-foreground">
+      <Subheading tone="label" className="mb-1">
         Who can manage this
-      </h3>
+      </Subheading>
       {hasDirect && (
         <>
           <div className="flex items-center gap-1.5 text-sm text-foreground">
@@ -248,14 +249,15 @@ export const ResourceManagedBy: React.FC<ResourceManagedByProps> = ({
       {peopleTeams.length > 0 && (
         <Popover>
           <PopoverTrigger asChild>
-            <button
-              type="button"
-              className="mt-1 inline-flex items-center gap-0.5 rounded text-xs text-muted-foreground underline-offset-2 hover:underline"
+            <Button
+              variant="link"
+              size="inline"
+              className="mt-1 gap-0.5 text-xs text-muted-foreground"
               aria-label="Show who can act on this, by name"
             >
               Show people
               <ChevronDown className="h-3 w-3" />
-            </button>
+            </Button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-64 space-y-2">
             <p className="text-xs font-medium">

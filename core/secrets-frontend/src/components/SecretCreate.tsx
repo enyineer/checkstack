@@ -8,7 +8,12 @@ import {
   useOptionalApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { Button, FormRow, Input } from "@checkstack/ui";
+import {
+  Button,
+  FormRow,
+  Input,
+  FormError,
+} from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
   teamCreateErrorMessage,
@@ -155,9 +160,7 @@ const Section: React.FC<{
         error={ownerError}
       />
       {error && (
-        <p className="text-xs text-destructive" role="alert">
-          {error}
-        </p>
+        <FormError className="text-xs">{error}</FormError>
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>

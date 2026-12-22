@@ -21,11 +21,19 @@ import {
   StatusBadge,
   Toggle,
   cn,
-  focusRing,
-  usePerformance,
-  TableScroller,
   IdText,
   Label,
+  CopyButton,
+  Disclosure,
+  EmptyState,
+  Panel,
+  Spinner,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@checkstack/ui";
 import { readyData, usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
@@ -34,7 +42,6 @@ import {
   type ApiOverview,
   type EndpointSummary,
 } from "@checkstack/api-docs-common";
-import { ChevronDown, LinkHorizontal, Check } from "lucide-react";
 import { EndpointDetailPanel } from "./EndpointDetailPanel";
 import {
   DEFAULT_FILTERS,
@@ -65,56 +72,61 @@ function EndpointRow({
   open,
   onToggle,
   availabilityLabel,
+  children,
 }: {
   endpoint: EndpointSummary;
   open: boolean;
   onToggle: () => void;
   availabilityLabel: "yes" | "no" | undefined;
+  /** The expanded detail panel (mounted only while open). */
+  children: React.ReactNode;
 }) {
-  const { isLowPower } = usePerformance();
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      className={cn(
-        "flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-inset",
-        focusRing,
-        !isLowPower && "transition-colors",
-      )}
-    >
-      <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground", !open && "-rotate-90")} />
-      <MethodChip method={endpoint.method} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <code
-          className={cn(
-            "truncate font-mono text-sm font-medium",
-            endpoint.deprecated && "line-through decoration-1",
+    <Disclosure
+      variant="row"
+      open={open}
+      onOpenChange={onToggle}
+      label={
+        <>
+          <MethodChip method={endpoint.method} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <code
+              className={cn(
+                "truncate font-mono text-sm font-medium",
+                endpoint.deprecated && "line-through decoration-1",
+              )}
+            >
+              {endpoint.procedure}
+            </code>
+            <span className="truncate text-xs font-normal text-muted-foreground">
+              {endpoint.summary}
+            </span>
+          </span>
+        </>
+      }
+      trailing={
+        <>
+          {endpoint.deprecated && <Badge variant="secondary">Deprecated</Badge>}
+          {endpoint.effect !== "read" && (
+            <Badge variant="outline">{endpoint.effect === "destructive" ? "Destructive" : "Write"}</Badge>
           )}
-        >
-          {endpoint.procedure}
-        </code>
-        <span className="truncate text-xs text-muted-foreground">{endpoint.summary}</span>
-      </span>
-      <span className="flex shrink-0 items-center gap-2">
-        {endpoint.deprecated && <Badge variant="secondary">Deprecated</Badge>}
-        {endpoint.effect !== "read" && (
-          <Badge variant="outline">{endpoint.effect === "destructive" ? "Destructive" : "Write"}</Badge>
-        )}
-        {availabilityLabel && (
+          {availabilityLabel && (
+            <StatusBadge
+              size="sm"
+              status={availabilityLabel === "yes" ? "up" : "nodata"}
+              label={availabilityLabel === "yes" ? "You can call" : "No access"}
+            />
+          )}
           <StatusBadge
             size="sm"
-            status={availabilityLabel === "yes" ? "up" : "nodata"}
-            label={availabilityLabel === "yes" ? "You can call" : "No access"}
+            status={accessKindForUserType(endpoint.userType)}
+            label={endpoint.userType}
           />
-        )}
-        <StatusBadge
-          size="sm"
-          status={accessKindForUserType(endpoint.userType)}
-          label={endpoint.userType}
-        />
-      </span>
-    </button>
+        </>
+      }
+    >
+      {children}
+    </Disclosure>
   );
 }
 
@@ -130,18 +142,16 @@ function OpenEndpoint({
     plugin: endpoint.plugin,
     procedure: endpoint.procedure,
   });
-  const [copied, setCopied] = useState(false);
-  const copyLink = async () => {
-    const url = new URL(globalThis.location.href);
-    url.searchParams.set("endpoint", endpoint.id);
-    url.searchParams.set("view", "endpoints");
-    await navigator.clipboard.writeText(url.toString());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const linkUrl = new URL(globalThis.location.href);
+  linkUrl.searchParams.set("endpoint", endpoint.id);
+  linkUrl.searchParams.set("view", "endpoints");
   if (detail.state === "denied") return null;
   if (detail.state === "loading" || detail.state === "idle") {
-    return <p className="border-t border-border bg-card p-4 text-sm text-muted-foreground">Loading...</p>;
+    return (
+      <div className="border-t border-border bg-card p-4">
+        <Spinner label="Loading..." />
+      </div>
+    );
   }
   if (detail.state === "error") {
     return (
@@ -161,10 +171,12 @@ function OpenEndpoint({
         <code className="min-w-0 flex-1 break-all font-mono text-xs text-muted-foreground">
           {data.path}
         </code>
-        <Button variant="ghost" size="sm" onClick={copyLink} aria-label="Copy link to this endpoint">
-          {copied ? <Check className="mr-1 size-3.5" /> : <LinkHorizontal className="mr-1 size-3.5" />}
-          {copied ? "Copied" : "Copy link"}
-        </Button>
+        <CopyButton
+          value={linkUrl.toString()}
+          label="link to this endpoint"
+          text="Copy link"
+          variant="ghost"
+        />
       </div>
       <EndpointDetailPanel detail={data} availability={availability} />
     </div>
@@ -227,28 +239,26 @@ function OverviewView({
           <CardTitle>Error codes</CardTitle>
         </CardHeader>
         <CardContent>
-          <TableScroller label="Error codes">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                  <th scope="col" className="py-1.5 pr-3 font-medium">Code</th>
-                  <th scope="col" className="py-1.5 pr-3 font-medium">HTTP</th>
-                  <th scope="col" className="py-1.5 font-medium">Meaning</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overview.errorCodes.map((error) => (
-                  <tr key={error.code} className="border-b border-border last:border-0">
-                    <td className="py-1.5 pr-3 font-mono text-xs">{error.code}</td>
-                    <td className="py-1.5 pr-3 tabular-nums">{error.status}</td>
-                    <td className="py-1.5 text-muted-foreground">
-                      <MarkdownBlock size="sm" prose={false}>{error.meaning}</MarkdownBlock>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroller>
+          <Table scrollLabel="Error codes" density="compact">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Code</TableHead>
+                <TableHead>HTTP</TableHead>
+                <TableHead>Meaning</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {overview.errorCodes.map((error) => (
+                <TableRow key={error.code}>
+                  <TableCell className="font-mono text-xs">{error.code}</TableCell>
+                  <TableCell className="tabular-nums">{error.status}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    <MarkdownBlock size="sm" prose={false}>{error.meaning}</MarkdownBlock>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
 
@@ -260,13 +270,10 @@ function OverviewView({
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {overview.plugins.map((plugin) => (
               <li key={plugin.id}>
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
                   onClick={() => onPickPlugin(plugin.id)}
-                  className={cn(
-                    "flex w-full items-center justify-between rounded border border-border bg-card px-3 py-2 text-left hover:bg-surface-inset",
-                    focusRing,
-                  )}
+                  className="h-auto w-full justify-between gap-2 px-3 py-2 text-left font-normal"
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{plugin.title}</span>
@@ -277,7 +284,7 @@ function OverviewView({
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                     {plugin.externalEndpointCount} of {plugin.endpointCount} open to keys
                   </span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -401,7 +408,7 @@ export function ApiDocsPage() {
 
           {view === "endpoints" && (
             <>
-              <div className="flex flex-wrap items-end gap-3 rounded-md border border-border bg-card p-3">
+              <Panel className="flex flex-wrap items-end gap-3">
                 <div className="min-w-56 flex-1">
                   <Label htmlFor="api-search" className="font-normal leading-normal mb-1 block text-xs text-muted-foreground">
                     Search endpoints
@@ -465,7 +472,7 @@ export function ApiDocsPage() {
                   />
                   <span className="text-sm">Only what I can call</span>
                 </div>
-              </div>
+              </Panel>
               <p className="text-xs text-muted-foreground" aria-live="polite">
                 {filtered.length} of {countLabel({ count: endpoints.length, singular: "endpoint" })}
                 {filters.mineOnly
@@ -474,43 +481,44 @@ export function ApiDocsPage() {
               </p>
 
               {groups.length === 0 ? (
-                <div className="rounded-md border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-                  No endpoint matches. Try fewer words or switch &quot;App key&quot; to &quot;Everything&quot;.
-                  <div className="mt-2">
+                <EmptyState
+                  title="No endpoint matches"
+                  description='Try fewer words or switch "App key" to "Everything".'
+                  actions={
                     <Button variant="secondary" size="sm" onClick={() => setFilters(DEFAULT_FILTERS)}>
                       Reset filters
                     </Button>
-                  </div>
-                </div>
+                  }
+                />
               ) : (
                 <div className="space-y-3">
                   {groups.map((group) => {
                     const open = groupOpen(group);
                     return (
-                      <section key={group.plugin} className="overflow-hidden rounded-md border border-border bg-card">
-                        <h3>
-                          <button
-                            type="button"
-                            onClick={() => toggleGroup(group.plugin)}
-                            aria-expanded={open}
-                            className={cn(
-                              "flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left hover:bg-surface-inset",
-                              focusRing,
-                            )}
-                          >
+                      <Panel
+                        as="section"
+                        padding="none"
+                        key={group.plugin}
+                        className="overflow-hidden"
+                      >
+                        <Disclosure
+                          variant="row"
+                          open={open}
+                          onOpenChange={() => toggleGroup(group.plugin)}
+                          label={
                             <span className="flex items-center gap-2 text-base font-semibold">
-                              <ChevronDown className={cn("size-4 text-muted-foreground", !open && "-rotate-90")} />
                               {group.title}
                               <code className="font-mono text-xs font-normal text-muted-foreground">
                                 {group.plugin}
                               </code>
                             </span>
-                            <span className="text-xs text-muted-foreground tabular-nums">
+                          }
+                          trailing={
+                            <span className="tabular-nums">
                               {countLabel({ count: group.endpoints.length, singular: "endpoint" })}
                             </span>
-                          </button>
-                        </h3>
-                        {open && (
+                          }
+                        >
                           <ul className="divide-y divide-border border-t border-border">
                             {group.endpoints.map((endpoint) => {
                               const isOpen = selectedId === endpoint.id;
@@ -524,14 +532,15 @@ export function ApiDocsPage() {
                                     availabilityLabel={
                                       verdict === undefined ? undefined : verdict.available ? "yes" : "no"
                                     }
-                                  />
-                                  {isOpen && <OpenEndpoint endpoint={endpoint} availability={verdict} />}
+                                  >
+                                    <OpenEndpoint endpoint={endpoint} availability={verdict} />
+                                  </EndpointRow>
                                 </li>
                               );
                             })}
                           </ul>
-                        )}
-                      </section>
+                        </Disclosure>
+                      </Panel>
                     );
                   })}
                 </div>
