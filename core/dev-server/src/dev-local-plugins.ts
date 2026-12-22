@@ -24,12 +24,20 @@ export interface DevFrontendPlugin {
 
 const HOST_FRONTENDS_FILE = path.join(import.meta.dirname, "dev-host-frontends.ts");
 
+/** The frontend of another plugin the one under development builds on. */
+export interface DevFrontendDependency {
+  name: string;
+  entry: string;
+}
+
 /** The source of the replacement module. It keeps `local-plugins.ts`'s interface. */
 export function renderLocalPlugins({
   plugin,
+  dependencies = [],
   hostFrontendsFile = HOST_FRONTENDS_FILE,
 }: {
   plugin: DevFrontendPlugin;
+  dependencies?: readonly DevFrontendDependency[];
   hostFrontendsFile?: string;
 }): string {
   const name = plugin.packages[0] ?? "";
@@ -41,16 +49,16 @@ export function renderLocalPlugins({
     `  for (const [name, load] of Object.entries(HOST_FRONTENDS)) {`,
     `    if (!own.has(name)) sources[name] = { load, firstParty: true };`,
     `  }`,
-    ...(plugin.entry
-      ? [
-          `  sources[${JSON.stringify(name)}] = {`,
-          `    load: () => import(${JSON.stringify(plugin.entry)}),`,
-          // Held to the registry's rules for installed plugins, as on a real
-          // instance (namespaced extension and api ids, ...).
-          `    firstParty: ${String(isFirstPartyPackage({ name }))},`,
-          `  };`,
-        ]
-      : []),
+    ...[...dependencies, ...(plugin.entry ? [{ name, entry: plugin.entry }] : [])].flatMap(
+      (source) => [
+        `  sources[${JSON.stringify(source.name)}] = {`,
+        `    load: () => import(${JSON.stringify(source.entry)}),`,
+        // Held to the registry's rules for installed plugins, as on a real
+        // instance (namespaced extension and api ids, ...).
+        `    firstParty: ${String(isFirstPartyPackage({ name: source.name }))},`,
+        `  };`,
+      ],
+    ),
     `  return sources;`,
     `}`,
     ``,
@@ -67,9 +75,11 @@ export function literalGlob({ file }: { file: string }): string {
 export function createLocalPluginsPlugin({
   frontendDir,
   plugin,
+  dependencies,
 }: {
   frontendDir: string;
   plugin: DevFrontendPlugin;
+  dependencies: readonly DevFrontendDependency[];
 }): {
   plugin: Plugin;
   /** Every module graph root Vite must scan for dependencies to pre-bundle. */
@@ -84,12 +94,13 @@ export function createLocalPluginsPlugin({
       enforce: "pre",
       load(id) {
         if (path.normalize(id.split("?", 1)[0]!) !== replaced) return;
-        return renderLocalPlugins({ plugin });
+        return renderLocalPlugins({ plugin, dependencies });
       },
     },
     scanEntries: [
       path.join(frontendDir, "src", "main.tsx"),
       HOST_FRONTENDS_FILE,
+      ...dependencies.map((dependency) => dependency.entry),
       ...(plugin.entry ? [plugin.entry] : []),
     ].map((file) => literalGlob({ file })),
   };

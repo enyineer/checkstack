@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import semver from "semver";
 import {
   HOST_SHARED_DEPENDENCIES,
   PLUGIN_API_VERSION,
@@ -11,6 +12,8 @@ import { getFamily, PLUGIN_FAMILIES } from "./families";
 import { buildFamilyPackageJson, scaffoldFamily } from "./scaffold-family";
 import { prepareTemplateData } from "../utils/template";
 import type { VersionResolver } from "./rewrite-workspace-versions";
+
+const OWNERSHIP = { author: "Ada", license: "MIT" };
 
 const tmpDirs: string[] = [];
 afterEach(() => {
@@ -77,7 +80,9 @@ describe("buildFamilyPackageJson", () => {
       type: "backend",
     });
     expect(pkg.name).toBe("@acme/notification-acme-backend");
-    expect(pkg.dependencies.zod).toBe(HOST_SHARED_DEPENDENCIES.zod);
+    expect(
+      semver.intersects(pkg.dependencies.zod!, HOST_SHARED_DEPENDENCIES.zod!),
+    ).toBe(true);
     expect(pkg.dependencies["@checkstack/notification-backend-api"]).toBe("workspace:*");
     expect(pkg.checkstack).toEqual({
       type: "backend",
@@ -204,7 +209,7 @@ describe("scaffoldFamily", () => {
   it("rewrites every workspace range in standalone mode but keeps the local siblings", async () => {
     const out = makeTmpDir();
     const result = await scaffoldFamily({
-      mode: { kind: "standalone", targetDir: out },
+      mode: { kind: "standalone", targetDir: out, ownership: OWNERSHIP },
       family: getFamily({ id: "dashboard-widget" }),
       name: "acme",
       description: "Acme",
@@ -228,7 +233,7 @@ describe("scaffoldFamily", () => {
   it("fails loudly in standalone mode without a resolver or with an unresolvable range", async () => {
     await expect(
       scaffoldFamily({
-        mode: { kind: "standalone", targetDir: makeTmpDir() },
+        mode: { kind: "standalone", targetDir: makeTmpDir(), ownership: OWNERSHIP },
         family: getFamily({ id: "storage-backend" }),
         name: "acme",
         description: "Acme",
@@ -237,7 +242,7 @@ describe("scaffoldFamily", () => {
     ).rejects.toThrow("requires a `resolveVersion`");
     await expect(
       scaffoldFamily({
-        mode: { kind: "standalone", targetDir: makeTmpDir() },
+        mode: { kind: "standalone", targetDir: makeTmpDir(), ownership: OWNERSHIP },
         family: getFamily({ id: "storage-backend" }),
         name: "acme",
         description: "Acme",

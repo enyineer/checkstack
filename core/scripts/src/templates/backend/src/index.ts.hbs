@@ -3,6 +3,7 @@ import {
   coreServices,
 } from "@checkstack/backend-api";
 import {
+  {{pluginNameCamel}}Capabilities,
   {{pluginNameCamel}}Resource,
   pluginMetadata,
   {{pluginNameCamel}}Contract,
@@ -20,6 +21,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerResource({ resource: {{pluginNameCamel}}Resource });
+    env.registerCapabilities(Object.values({{pluginNameCamel}}Capabilities));
 {{#if hasBackendApi}}
 
     // Other plugins contribute through the extension point declared in the
@@ -53,7 +55,7 @@ export default createBackendPlugin({
         const router = create{{pluginNamePascal}}Router({ database });
         rpc.registerRouter({ router, contract: {{pluginNameCamel}}Contract });
 
-        logger.debug("✅ {{pluginNamePascal}} Backend initialized.");
+        logger.debug("{{pluginNamePascal}} Backend initialized.");
       },
     });
   },

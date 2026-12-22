@@ -71,3 +71,4 @@ export * from "./result-envelope";
 export * from "./system-filter";
 export * from "./to-record";
 export * from "./legacy-icon-names";
+export { testRuleIds, type TestRule } from "./test-rule-ids";

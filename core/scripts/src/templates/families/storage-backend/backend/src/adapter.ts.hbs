@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineForm, field, Versioned } from "@checkstack/common";
+import { defineForm, field, qualifyId, Versioned } from "@checkstack/common";
 import { defineStorageAdapter } from "@checkstack/storage-backend-api";
 import { createMemoryBackend } from "./memory-backend";
 import { pluginMetadata } from "./plugin-metadata";
@@ -31,13 +31,18 @@ export const {{localNameCamel}}ConfigForm = defineForm(
 export const {{localNameCamel}}ConfigSchema = {{localNameCamel}}ConfigForm.schema;
 
 /**
- * The adapter, ready to register. The id the platform records on every object
- * it stores is `{{pluginBaseName}}.{{localName}}`: PERSISTED, never rename it.
+ * The id the platform records on every object it stores (`{{pluginBaseName}}.{{localName}}`):
+ * PERSISTED, never rename it. The host checks that it carries this plugin's id.
  */
+export const ADAPTER_ID = qualifyId({
+  pluginId: pluginMetadata.pluginId,
+  localId: "{{localName}}",
+});
+
+/** The adapter, ready to register. */
 export const {{localNameCamel}}Adapter = defineStorageAdapter({
   adapter: {
-    // The id this plugin contributes.
-    id: "{{localName}}",
+    id: ADAPTER_ID,
     label: "{{localTitle}}",
     icon: "Database",
     description: "Keeps files in the memory of this process (replace it with your store).",
@@ -57,5 +62,3 @@ export const {{localNameCamel}}Adapter = defineStorageAdapter({
       createMemoryBackend({ maxObjectBytes: config.maxObjectMegabytes * 1024 * 1024 }),
   },
 });
-
-export const ADAPTER_ID = `${pluginMetadata.pluginId}.{{localName}}`;

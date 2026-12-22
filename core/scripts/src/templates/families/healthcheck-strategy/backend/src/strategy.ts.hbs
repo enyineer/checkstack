@@ -131,7 +131,7 @@ type {{localNamePascal}}Aggregated = InferAggregatedResult<
  * connection, timeout): `fetch` rejects and `connect` lets it propagate. An
  * HTTP 404 or 500 is a COMPLETED request: it is returned as `statusCode` for
  * assertions and the anomaly engine to judge. See
- * `.claude/rules/healthcheck-collectors.md`.
+ * https://enyineer.github.io/checkstack/developer-guide/backend/healthchecks/collectors/
  */
 export class {{localNamePascal}}HealthCheckStrategy extends HealthCheckStrategyBase<
   {{localNamePascal}}Config,

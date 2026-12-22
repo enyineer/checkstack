@@ -1,13 +1,24 @@
-import { notFound, type SafeDatabase } from "@checkstack/backend-api";
+import {
+  emitResourceLifecycle,
+  notFound,
+  withScopedTransaction,
+  type EmitHookFn,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
 import { desc, eq } from "drizzle-orm";
-import { ORPCError } from "@orpc/server";
+import {
+  {{pluginNameCamel}}ResourceTypes,
+  type Create{{pluginNamePascal}}Item,
+  type Update{{pluginNamePascal}}Item,
+} from "{{commonImport}}";
 import * as schema from "./schema";
 import { {{pluginNameCamel}}Items } from "./schema";
-import type {
-  Create{{pluginNamePascal}}Item,
-  Update{{pluginNamePascal}}Item,
-} from "{{commonImport}}";
 
+/**
+ * Every write announces itself with `emitResourceLifecycle`, in the same
+ * transaction, so other plugins (automations, the assistant's memory, ...) can
+ * react to these items without knowing this plugin.
+ */
 export class {{pluginNamePascal}}Service {
   constructor(private readonly database: SafeDatabase<typeof schema>) {}
 
@@ -33,43 +44,91 @@ export class {{pluginNamePascal}}Service {
     return item;
   }
 
-  async createItem(data: Create{{pluginNamePascal}}Item) {
-    const [item] = await this.database
-      .insert({{pluginNameCamel}}Items)
-      .values({
-        name: data.name,
-        description: data.description,
-      })
-      .returning();
-
-    if (!item) {
-      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create item" });
-    }
-
-    return item;
+  async createItem({
+    data,
+    emitHook,
+  }: {
+    data: Create{{pluginNamePascal}}Item;
+    emitHook: EmitHookFn;
+  }) {
+    return await withScopedTransaction({
+      db: this.database,
+      run: async (tx) => {
+        const [item] = await tx
+          .insert({{pluginNameCamel}}Items)
+          .values({ name: data.name, description: data.description })
+          .returning();
+        if (!item) {
+          throw new Error("The insert returned no row.");
+        }
+        await emitResourceLifecycle({
+          emitHook,
+          event: "created",
+          resourceType: {{pluginNameCamel}}ResourceTypes.item,
+          ids: [item.id],
+          tx,
+        });
+        return item;
+      },
+    });
   }
 
-  async updateItem(id: string, data: Update{{pluginNamePascal}}Item) {
-    const [item] = await this.database
-      .update({{pluginNameCamel}}Items)
-      .set({
-        name: data.name,
-        description: data.description,
-        updatedAt: new Date(),
-      })
-      .where(eq({{pluginNameCamel}}Items.id, id))
-      .returning();
-
-    if (!item) {
-      throw notFound({ what: "Item" });
-    }
-
-    return item;
+  async updateItem({
+    id,
+    data,
+    emitHook,
+  }: {
+    id: string;
+    data: Update{{pluginNamePascal}}Item;
+    emitHook: EmitHookFn;
+  }) {
+    return await withScopedTransaction({
+      db: this.database,
+      run: async (tx) => {
+        // Drizzle skips `undefined`: a field that was left out keeps its value.
+        const [item] = await tx
+          .update({{pluginNameCamel}}Items)
+          .set({
+            name: data.name,
+            description: data.description,
+            updatedAt: new Date(),
+          })
+          .where(eq({{pluginNameCamel}}Items.id, id))
+          .returning();
+        if (!item) {
+          throw notFound({ what: "Item" });
+        }
+        await emitResourceLifecycle({
+          emitHook,
+          event: "updated",
+          resourceType: {{pluginNameCamel}}ResourceTypes.item,
+          ids: [id],
+          changedFields: Object.entries(data)
+            .filter(([, value]) => value !== undefined)
+            .map(([field]) => field),
+          tx,
+        });
+        return item;
+      },
+    });
   }
 
-  async deleteItem(id: string) {
-    await this.database
-      .delete({{pluginNameCamel}}Items)
-      .where(eq({{pluginNameCamel}}Items.id, id));
+  async deleteItem({ id, emitHook }: { id: string; emitHook: EmitHookFn }) {
+    await withScopedTransaction({
+      db: this.database,
+      run: async (tx) => {
+        const deleted = await tx
+          .delete({{pluginNameCamel}}Items)
+          .where(eq({{pluginNameCamel}}Items.id, id))
+          .returning({ id: {{pluginNameCamel}}Items.id });
+        await emitResourceLifecycle({
+          emitHook,
+          event: "deleted",
+          resourceType: {{pluginNameCamel}}ResourceTypes.item,
+          ids: deleted.map((item) => item.id),
+          tx,
+        });
+      },
+    });
   }
 }

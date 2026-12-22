@@ -60,7 +60,8 @@ export function createMemoryCache({
     },
     async deleteByPrefix({ prefix }) {
       let removed = 0;
-      for (const key of [...store.keys()]) {
+      // Deleting the current key while iterating a Map is safe.
+      for (const key of store.keys()) {
         if (key.startsWith(prefix)) {
           store.delete(key);
           removed++;

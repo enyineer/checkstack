@@ -14,14 +14,14 @@ export const {{pluginNameCamel}}Contract = {
   // built-in assistant and MCP clients - can discover it). Both are required by
   // TYPE: the code does not compile without them. `effect` is "read", "mutate"
   // or "destructive"; the description uses the words a user would search for.
-  // See `.claude/rules/ai-parity.md`.
+  // See https://enyineer.github.io/checkstack/developer-guide/ai/tool-registry/
   //
   // Every procedure whose access rule comes from `defineResource` MUST also pick
   // an `instanceAccess` mode (compile-time): this template opts out with
   // `{ by: "global" }` (the global rule alone decides). To TEAM-SCOPE the
   // resource, swap in one mode per procedure; the frontend route's
   // `{ procedure }` gate then lets team-scoped managers in automatically - see
-  // the comment above createItem and `.claude/rules/rlac.md`.
+  // the comment above createItem.
 
   // List items (paginated) - requires authenticated user with read access
   listItems: proc({
@@ -70,12 +70,14 @@ export const {{pluginNameCamel}}Contract = {
   // {{pluginNameCamel}}Contract.createItem }`), so the gate derives the team
   // capability from the mode and cannot drift:
   //   createItem: instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" }
-  //   updateItem/deleteItem: instanceAccess: { by: "id", param: "id" }
+  //   updateItem: instanceAccess: { by: "id", param: "id" }
+  //   deleteItem: the same, plus `deletes: { type: {{pluginNameCamel}}ResourceTypes.item, idParam: "id" }`
+  //     (removes the item's team grants with it, so none are left behind)
   //   getItem: instanceAccess: { by: "id", param: "id" }
   //   ("for a parent" instead: instanceAccess: { by: "parent",
   //     type: catalogResourceTypes.system, action: "manage", idParam: "systemId" })
-  // Then filter the frontend pickers to manageable items. See
-  // `.claude/rules/rlac.md` and `bun run check:manage-capabilities`.
+  // Then offer only manageable items in the frontend. `bun run doctor` checks the
+  // gates; https://enyineer.github.io/checkstack/developer-guide/backend/teams/ explains the modes.
 
   // Create item
   createItem: proc({

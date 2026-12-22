@@ -14,14 +14,10 @@ package.{{else}}It contains a
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) 1.1 or newer.
-- No database to set up: with no `DATABASE_URL` the dev server starts an
-  embedded Postgres in the plugin package's `.checkstack/dev-db` and reuses
-  it across runs. Set `DATABASE_URL` (or pass `--db-url`) to use your own
-  Postgres instead.
-
-No Redis is required: the dev server auto-loads in-memory queue and cache
-providers.
+[Bun](https://bun.sh) 1.1 or newer, and nothing else. With no `DATABASE_URL` the
+dev server starts an embedded Postgres in the plugin package's
+`.checkstack/dev-db` and reuses it across runs. Set `DATABASE_URL` (or pass
+`--db-url`) to use your own Postgres instead. Queue and cache run in memory.
 
 ## Install
 
@@ -35,23 +31,22 @@ bun install
 bun run dev
 ```
 
-This boots the Checkstack dev server with synthetic dev auth enabled, runs
-the backend with hot reload, and starts the frontend Vite dev server. Every
-access rule the plugin registers is auto-granted to a `dev-user`, so no
-login is needed.
+This runs Checkstack itself, with its built-in plugins and yours, and signs you in
+as an administrator. Open <http://localhost:5173>. Saving a file reloads the page
+or restarts the backend.
 
 {{#if familyId}}
-The plugin loads into the dev server and registers what it contributes
-(`{{pluginBaseName}}.{{localName}}`): open the Checkstack UI the family belongs
-to (see the docs page of the family) and look for "{{localTitle}}".
+The plugin registers what it contributes as `{{pluginBaseName}}.{{localName}}`. To
+see it, open {{{seeItUrl}}}: {{{seeItWhere}}}.
 {{else}}
-Once it is up, the plugin's CRUD API is served under `/api/{{pluginBaseName}}/*`.
-For example, list the example `items`:
+Your page is under **Explore** in the sidebar. The plugin's API is served under
+`/api/{{pluginBaseName}}/*`. For example, list the example `items` (the input goes
+under `json`):
 
 ```bash
 curl -X POST http://localhost:3000/api/{{pluginBaseName}}/listItems \
   -H 'content-type: application/json' \
-  -d '{}'
+  -d '{"json":{}}'
 ```
 {{/if}}
 
@@ -103,6 +98,31 @@ Verifies that every `@checkstack/*` symbol your plugin imports still exists in
 the installed Checkstack packages. The generated `.github/workflows/ci.yml`
 runs it together with `doctor`, typecheck, lint and test on every push and
 pull request, and weekly.
+
+## Change the database
+
+After changing the plugin's `schema.ts`{{#if familyId}} (this plugin has none yet){{/if}}, write
+the next migration:
+
+```bash
+bun run generate
+```
+
+Never edit or delete a migration that exists: a database that already ran it does
+not run it again.
+
+## Before you publish
+
+Check these fields of the plugin's `package.json`. People who install the plugin
+see them, and `doctor` checks the first two:
+
+- `author`: {{author}}
+- `license`: {{license}}{{#if unlicensed}} (nobody has a right to use the plugin; pick an
+  [SPDX license](https://spdx.org/licenses/) to change that, and add its text as `LICENSE`){{/if}}
+- `repository`: {{#if repository}}{{repository}}{{else}}not set. Add the URL of your repository.{{/if}}
+
+The first release is `{{version}}`. For every later one, describe the change with
+`bun run changeset` and raise the version with `bun run changeset version`.
 
 ## Pack for distribution
 

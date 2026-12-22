@@ -21,8 +21,10 @@
     "@checkstack/auth-frontend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "react": "19.2.7",
     "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

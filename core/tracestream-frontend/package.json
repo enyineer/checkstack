@@ -12,8 +12,11 @@
     }
   },
   "files": [
+    "src",
     "dist",
-    "exports-snapshot.json"
+    "exports-snapshot.json",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx"
   ],
   "checkstack": {
     "type": "frontend",
@@ -38,9 +41,11 @@
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
+    "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
     "@tanstack/react-query": "^5.100.14",
-    "lucide-react": "^1.91.0",
-    "react": "19.2.7",
+    "react": "^19.2.0",
     "react-router": "^8.5.1"
   },
   "devDependencies": {

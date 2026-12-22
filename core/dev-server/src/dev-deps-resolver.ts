@@ -3,9 +3,11 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import {
   backendEntryFile,
+  frontendEntryFile,
   hasBackendPart,
   type CheckstackPackageType,
 } from "@checkstack/common";
+import { HOST_FRONTENDS } from "./dev-host-frontends";
 
 /**
  * Which backend plugins the dev server loads next to the plugin under
@@ -58,6 +60,12 @@ export interface ResolvedPlugin {
   packageDir: string;
   /** The file to import, absolute. */
   modulePath: string;
+  /**
+   * The entry of its frontend, absolute, when it has one and the platform list
+   * (`dev-host-frontends.ts`) does not load it already: another vendor's plugin,
+   * or a built-in one the plugin builds on.
+   */
+  frontend?: { name: string; entry: string };
 }
 
 /** A contract the plugin contributes through whose owner is not installed. */
@@ -131,6 +139,33 @@ export function resolveDevBackendPlugins({
     return undefined;
   };
 
+  const frontendOf = ({
+    name,
+    pkg,
+    packageDir,
+  }: {
+    name: string;
+    pkg: PackageJson;
+    packageDir: string;
+  }): ResolvedPlugin["frontend"] => {
+    if (pkg.checkstack?.type === "plugin") {
+      const entry = frontendEntryFile({ pkg: pkg as Record<string, unknown> });
+      return entry ? { name, entry: path.resolve(packageDir, entry) } : undefined;
+    }
+    const sibling = name.replace(/-backend$/, "-frontend");
+    if (sibling === name || own.has(sibling) || sibling in HOST_FRONTENDS) return undefined;
+    const file = locate({ name: sibling, fromDir: packageDir });
+    return file
+      ? {
+          name: sibling,
+          entry: path.resolve(
+            path.dirname(file),
+            readPackage(file).main ?? "src/index.tsx",
+          ),
+        }
+      : undefined;
+  };
+
   const plugins = new Map<string, ResolvedPlugin>();
   const missingHosts: MissingHost[] = [];
   const visited = new Set<string>(own);
@@ -172,9 +207,11 @@ export function resolveDevBackendPlugins({
       }
 
       if (!hasBackendPart({ type: pkg.checkstack.type })) continue;
+      const frontend = frontendOf({ name, pkg, packageDir });
       plugins.set(name, {
         name,
         packageDir,
+        ...(frontend ? { frontend } : {}),
         // A single-package plugin's backend is its `./backend` entry point.
         modulePath: path.resolve(
           packageDir,

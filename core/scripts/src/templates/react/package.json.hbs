@@ -1,6 +1,6 @@
 {
   "name": "{{scoped pluginName}}",
-  "version": "0.0.1",
+  "version": "{{version}}",
   "description": "{{pluginDescription}}",
   "type": "module",
   "checkstack": {
@@ -10,10 +10,10 @@
     ".": { "import": "./src/index.tsx" }
   },
   "dependencies": {
-    "react": "^19.0.0"
+    "react": "{{{range "react"}}}"
   },
   "devDependencies": {
-    "@types/react": "^19.0.0",
-    "typescript": "^5.7.2"
+    "@types/react": "{{{range "@types/react"}}}",
+    "typescript": "{{{range "typescript"}}}"
   }
 }

@@ -10,7 +10,9 @@
   ],
   "main": "src/index.tsx",
   "exports": {
-    ".": { "import": "./src/index.tsx" }
+    ".": {
+      "import": "./src/index.tsx"
+    }
   },
   "checkstack": {
     "type": "frontend",
@@ -28,8 +30,10 @@
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/storage-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "lucide-react": "^1.91.0",
-    "react": "19.2.7",
+    "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
     "react-router": "^8.5.1"
   },
   "devDependencies": {

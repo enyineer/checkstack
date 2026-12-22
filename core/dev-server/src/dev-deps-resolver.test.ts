@@ -163,6 +163,36 @@ describe("resolveDevBackendPlugins: what the plugin needs", () => {
     expect(missingHosts).toEqual([]);
   });
 
+  it("brings the frontend of a plugin it builds on, but not one the platform list loads", () => {
+    const { plugins } = resolve(
+      world({
+        plugin: backend("@acme/widget-backend", {
+          "@other/paging-backend-api": "*",
+          "@checkstack/healthcheck-backend": "*",
+        }),
+        packages: [
+          devServer({}),
+          contract("@other/paging-backend-api", "backend-api"),
+          backend("@other/paging-backend"),
+          { name: "@other/paging-frontend", main: "src/index.tsx", checkstack: { type: "frontend" } },
+          backend("@checkstack/healthcheck-backend"),
+          { name: "@checkstack/healthcheck-frontend", checkstack: { type: "frontend" } },
+        ],
+        reachable: {
+          [PLUGIN]: [
+            "@other/paging-backend",
+            "@other/paging-frontend",
+            "@checkstack/healthcheck-frontend",
+          ],
+        },
+      }),
+    );
+    expect(plugins.map(({ name, frontend }) => [name, frontend?.entry])).toEqual([
+      ["@checkstack/healthcheck-backend", undefined],
+      ["@other/paging-backend", "/store/paging-frontend/src/index.tsx"],
+    ]);
+  });
+
   it("reports a contribution contract whose owner is not installed, but not a common package", () => {
     const { missingHosts } = resolve(
       world({

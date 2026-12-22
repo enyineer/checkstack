@@ -160,27 +160,21 @@ describe("scaffold templates render well-formed output", () => {
     ]);
   });
 
-  it("standalone root: every generated file parses and the changeset is valid", () => {
+  it("standalone root: every generated file parses, and the first release needs no changeset", () => {
     const root = makeTmpDir();
     scaffoldStandaloneRoot({
       rootDir: root,
       baseName: BASE_NAME,
       description: "Widget plugin",
       packageScope: "acme",
+      ownership: { author: "Ada", license: "MIT" },
       io: { log: () => {}, warn: () => {} },
     });
     for (const file of listFiles(root)) {
       assertWellFormed({ file, root });
     }
-    const trio = new Set(FULL_PLUGIN_TYPES.map((t) => `@acme/${BASE_NAME}-${t}`));
-    const changeset = path.join(root, ".changeset", "initial.md");
-    expect(
-      findChangesetIssues({
-        file: changeset,
-        content: fs.readFileSync(changeset, "utf8"),
-        workspacePackages: trio,
-      }),
-    ).toEqual([]);
+    // The scaffold IS the first release (0.1.0); a changeset would skip it.
+    expect(fs.readdirSync(path.join(root, ".changeset"))).toEqual(["config.json"]);
   });
 });
 

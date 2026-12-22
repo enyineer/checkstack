@@ -248,6 +248,7 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
       port: args.frontendPort,
       backendUrl,
       persona: args.persona,
+      dependencies: plugins.flatMap((plugin) => plugin.frontend ?? []),
       backendStatus: status,
     });
   } catch (error) {

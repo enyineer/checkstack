@@ -9,6 +9,8 @@ import {
   installPackageMetadataSchema,
 } from "@checkstack/common";
 import { prepareTemplateData } from "../utils/template";
+import { dependencyRange } from "./dependency-ranges";
+import { REPO_ROOT } from "./fixture-workspace";
 import {
   PLUGIN_LAYOUTS,
   scaffoldPluginSet,
@@ -68,21 +70,61 @@ function readPackage({ file }: { file: string }) {
   };
 }
 
-describe("zod range of the package templates", () => {
-  const hostZod = HOST_SHARED_DEPENDENCIES.zod;
-
-  it("has a host range to compare against", () => {
-    expect(hostZod).toBeDefined();
+describe("third-party versions of the package templates", () => {
+  it("come from this package's manifest, never from a literal in a template", () => {
+    for (const template of packageTemplates()) {
+      const text = fs.readFileSync(path.join(TEMPLATES_DIR, template), "utf8");
+      const literals = [...text.matchAll(/^\s*"([^"]+)":\s*"[\^~]?\d[^"]*",?$/gm)].map(
+        (match) => match[1],
+      );
+      expect(literals, template).toEqual([]);
+    }
   });
 
-  for (const template of packageTemplates()) {
-    const text = fs.readFileSync(path.join(TEMPLATES_DIR, template), "utf8");
-    const declared = /"zod":\s*"([^"]+)"/.exec(text)?.[1];
-    if (declared === undefined) continue;
-    it(`${template} declares a zod range that overlaps the host's ${hostZod}`, () => {
-      expect(semver.intersects(declared, hostZod!)).toBe(true);
-    });
-  }
+  it("are the versions the platform itself uses", () => {
+    const own = (dir: string) => {
+      const pkg = JSON.parse(
+        fs.readFileSync(path.join(REPO_ROOT, dir, "package.json"), "utf8"),
+      ) as Record<string, Record<string, string> | undefined>;
+      return { ...pkg.peerDependencies, ...pkg.dependencies, ...pkg.devDependencies };
+    };
+    // One package of the repository that really runs on each of them.
+    for (const [name, dir] of [
+      ["drizzle-kit", "core/backend"],
+      ["@vitejs/plugin-react", "core/dev-server"],
+      ["vite", "core/dev-server"],
+      ["react-router", "core/frontend"],
+      ["@tanstack/react-query", "core/frontend"],
+      ["lucide-react", "core/frontend"],
+      ["@playwright/test", "core/create-checkstack-plugin"],
+      ["eslint", "."],
+      ["typescript-eslint", "."],
+      ["eslint-plugin-react-hooks", "."],
+      ["@typescript/native-preview", "."],
+      ["@changesets/cli", "."],
+    ] as const) {
+      const range = own(dir)[name];
+      expect(range, `${dir} declares ${name}`).toBeDefined();
+      expect(
+        semver.intersects(dependencyRange({ name }), range!),
+        `${name}: a scaffold gets ${dependencyRange({ name })}, ${dir} uses ${range}`,
+      ).toBe(true);
+    }
+  });
+
+  it("ask for the host's React or later, so one copy serves the plugin and the host", () => {
+    for (const name of ["react", "react-dom"]) {
+      const range = dependencyRange({ name });
+      expect(range).toMatch(/^\^19\./);
+      expect(semver.satisfies("19.99.0", range)).toBe(true);
+    }
+  });
+
+  it("name what to do when a template asks for an unknown package", () => {
+    expect(() => dependencyRange({ name: "left-pad" })).toThrow(
+      /Add it to the devDependencies of core\/scripts\/package.json/,
+    );
+  });
 
   it("is declared by every template that imports zod (common, backend-api, plugin)", () => {
     const withZod = packageTemplates().filter((template) =>

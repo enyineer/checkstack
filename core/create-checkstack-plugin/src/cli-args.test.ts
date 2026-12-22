@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { parseCliArgs, validateBaseName, validateScope } from "./cli-args";
+import { CLI_HELP, parseCliArgs, validateScope } from "./cli-args";
 
 describe("parseCliArgs", () => {
   it("defaults: latest tag, git on, interactive", () => {
@@ -49,6 +49,8 @@ describe("parseCliArgs", () => {
 
   it("parses --scope / --no-scope", () => {
     expect(parseCliArgs({ argv: ["--scope", "acme"] }).scope).toBe("acme");
+    // npm writes scopes with an @, so people type it.
+    expect(parseCliArgs({ argv: ["--scope", "@acme"] }).scope).toBe("acme");
     expect(parseCliArgs({ argv: ["--no-scope"] }).scope).toBe("");
   });
 
@@ -79,15 +81,25 @@ describe("parseCliArgs", () => {
   });
 });
 
-describe("validateBaseName", () => {
-  it("accepts a kebab base name", () => {
-    expect(validateBaseName("my-widget").valid).toBe(true);
+describe("a wrong command line", () => {
+  it("is refused, never ignored", () => {
+    const wrong = (...argv: string[]) => () => parseCliArgs({ argv });
+    expect(wrong("w", "--scop", "acme")).toThrow("--scop");
+    expect(wrong("w", "--scope")).toThrow("--scope");
+    expect(wrong("w", "extra")).toThrow("one target directory");
+    expect(wrong("w", "--scope", "Acme Inc")).toThrow("Invalid scope");
+    expect(wrong("w", "--scope", "acme", "--no-scope")).toThrow("exclude each other");
+    expect(wrong("w", "--scope", "@checkstack")).toThrow("Checkstack's own packages");
   });
-  it("rejects uppercase, reserved, and bad shapes", () => {
-    expect(validateBaseName("Widget").valid).toBe(false);
-    expect(validateBaseName("common").valid).toBe(false);
-    expect(validateBaseName("-x").valid).toBe(false);
-    expect(validateBaseName("a--b").valid).toBe(false);
+
+  it("has every option in the help text", () => {
+    for (const option of [
+      "--scope", "--no-scope", "--author", "--license", "--repository", "--family",
+      "--packages", "--with-backend-api", "--version-tag", "--registry", "--no-git",
+      "--yes", "--help",
+    ]) {
+      expect(CLI_HELP).toContain(option);
+    }
   });
 });
 
@@ -97,7 +109,7 @@ describe("validateScope", () => {
     expect(validateScope("acme").valid).toBe(true);
     expect(validateScope("my-org").valid).toBe(true);
   });
-  it("rejects a leading @ or uppercase", () => {
+  it("rejects a leading @ (normalized before) or uppercase", () => {
     expect(validateScope("@acme").valid).toBe(false);
     expect(validateScope("Acme").valid).toBe(false);
   });

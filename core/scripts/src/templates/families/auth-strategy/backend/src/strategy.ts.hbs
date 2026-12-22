@@ -19,9 +19,12 @@ export const STRATEGY_ID = qualifyId({
   localId: "{{localName}}",
 });
 
+// Every field is optional: the strategy is listed (switched off) before an
+// admin has configured it, so its config must parse empty. `testDiscovery` says
+// what is still missing.
 export const {{localNameCamel}}ConfigSchema = defineForm(
   z.object({
-    discoveryUrl: field.ui(configString({}).url().max(MAX_URL_CHARS), {
+    discoveryUrl: field.ui(configString({}).url().max(MAX_URL_CHARS).optional(), {
       label: "Discovery URL",
       description: "The provider's OpenID Connect discovery document",
       help: {
@@ -30,12 +33,12 @@ export const {{localNameCamel}}ConfigSchema = defineForm(
       placeholder: "https://id.example.com/.well-known/openid-configuration",
       section: "provider",
     }),
-    clientId: field.ui(secret().max(512), {
+    clientId: field.ui(secret().max(512).optional(), {
       label: "Client ID",
       description: "The client id of the application you registered at the provider",
       section: "provider",
     }),
-    clientSecret: field.ui(secret().max(1024), {
+    clientSecret: field.ui(secret().max(1024).optional(), {
       label: "Client secret",
       description: "The client secret of that application",
       section: "provider",
@@ -59,9 +62,15 @@ export async function testDiscovery({
   config,
   signal,
 }: {
-  config: { discoveryUrl: string };
+  config: {{localNamePascal}}Config;
   signal?: AbortSignal;
 }): Promise<ConnectionTestOutcome> {
+  if (!config.discoveryUrl || !config.clientId || !config.clientSecret) {
+    return {
+      ok: false,
+      message: "Enter the discovery URL, the client ID and the client secret.",
+    };
+  }
   const response = await fetch(config.discoveryUrl, {
     signal: AbortSignal.any([
       AbortSignal.timeout(10_000),
@@ -94,7 +103,7 @@ export async function testDiscovery({
 }
 
 export const {{localNameCamel}}Strategy: AuthStrategy<{{localNamePascal}}Config> = {
-  id: "{{localName}}",
+  id: STRATEGY_ID,
   kind: "oauth",
   label: "{{localTitle}}",
   description: "Sign in with {{localTitle}} (OpenID Connect)",
@@ -109,8 +118,8 @@ export const {{localNameCamel}}Strategy: AuthStrategy<{{localNamePascal}}Config>
   oauth: {
     protocol: "generic",
     describe: ({ config }) => ({
-      clientId: config.clientId,
-      clientSecret: config.clientSecret,
+      clientId: config.clientId ?? "",
+      clientSecret: config.clientSecret ?? "",
       discoveryUrl: config.discoveryUrl,
       scopes: ["openid", "profile", "email"],
       pkce: true,

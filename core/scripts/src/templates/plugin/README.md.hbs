@@ -23,8 +23,9 @@ the frontend imports the backend.
 bun run dev
 ```
 
-Boots the Checkstack dev server with this plugin, hot reload for the backend and
-the frontend, and a persona switcher (`--as admin|editor|viewer|guest`).
+Boots Checkstack with this plugin, reloads the backend and the page when you
+save, and switches the user you are signed in as (`--as admin|editor|viewer|guest`,
+or the small `Dev:` control at the top of the page).
 
 After changing `src/backend/schema.ts`, generate the next migration:
 

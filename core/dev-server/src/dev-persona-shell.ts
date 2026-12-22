@@ -140,7 +140,7 @@ export function renderPersonaSwitcherScript({
     path: PERSONA_SWITCH_PATH,
     personas: DEV_PERSONAS.map((id) => ({
       id,
-      label: `${id}: ${DEV_PERSONA_DESCRIPTIONS[id]}`,
+      title: DEV_PERSONA_DESCRIPTIONS[id],
     })),
   });
   return `(() => {
@@ -164,12 +164,13 @@ export function renderPersonaSwitcherScript({
   const select = document.createElement("select");
   select.id = "checkstack-dev-persona";
   select.setAttribute("aria-label", "Dev persona");
-  // The closed control shows the short id; the open list explains each one.
-  select.style.cssText = "width:60px;padding:0;background:#222;color:#eee;border:1px solid #555;border-radius:4px;font:inherit";
+  select.title = config.personas.map((p) => p.id + ": " + p.title).join("\\n");
+  select.style.cssText = "padding:0;background:#222;color:#eee;border:1px solid #555;border-radius:4px;font:inherit";
   for (const persona of config.personas) {
     const option = document.createElement("option");
     option.value = persona.id;
-    option.textContent = persona.label;
+    option.textContent = persona.id;
+    option.title = persona.title;
     option.selected = persona.id === current;
     select.append(option);
   }

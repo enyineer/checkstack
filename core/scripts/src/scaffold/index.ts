@@ -6,7 +6,10 @@ export {
   type RewritablePackageJson,
   type RewriteResult,
 } from "./rewrite-workspace-versions";
-export type { PluginLayout } from "../utils/template";
+export type { PluginLayout, PluginOwnership } from "../utils/template";
+export { titleOf } from "../utils/template";
+export { validateNewPluginId, validatePluginName } from "../utils/validation";
+export { dependencyRange } from "./dependency-ranges";
 export { createWorkspaceMapResolver } from "./resolve-versions";
 export {
   scaffoldPlugin,
@@ -41,6 +44,7 @@ export {
   familyBaseName,
   familyIdSchema,
   familyLocalName,
+  familySeeIt,
   getFamily,
   type FamilyId,
   type FamilyPackageDependencies,

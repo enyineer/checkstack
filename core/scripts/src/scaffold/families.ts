@@ -84,6 +84,13 @@ export interface PluginFamily {
   modeledOn: string;
   /** What the rendered plugin contributes, in one line (the example's own behaviour). */
   example: string;
+  /**
+   * Where the contribution shows up in the dev server: the page of its host
+   * and how to find it there (`{{name}}` is the plugin's display name). Printed
+   * after scaffolding and in the README; the scaffold matrix
+   * (`create-checkstack-plugin`) follows every one of them in a browser.
+   */
+  seeIt: { path: string; where: string };
   /** What each emitted package depends on besides `@checkstack/backend-api` and `@checkstack/common`. */
   dependencies: Readonly<
     Partial<Record<FamilyPackageType, FamilyPackageDependencies>>
@@ -105,6 +112,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "plugins/healthcheck-tcp-backend",
     example: "A strategy that checks that a URL answers a request.",
+    seeIt: {
+      path: "/health-checks/new",
+      where: 'choose More types; it is in the list as "{{name}} URL"',
+    },
     dependencies: {
       backend: {
         host: [
@@ -128,6 +139,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "plugins/notification-gotify-backend",
     example: "A channel that posts each notification as JSON to a URL.",
+    seeIt: {
+      path: "/settings/notification-routing",
+      where: "it is in the list of delivery channels",
+    },
     dependencies: {
       backend: { host: ["@checkstack/notification-backend-api"] },
     },
@@ -145,6 +160,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "plugins/auth-github-backend",
     example: "A generic OpenID Connect sign-in driven by a discovery URL.",
+    seeIt: {
+      path: "/settings/sign-in",
+      where: "it is in the list of sign-in methods, switched off",
+    },
     dependencies: {
       backend: { host: ["@checkstack/auth-backend-api"] },
     },
@@ -164,6 +183,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     modeledOn: "plugins/integration-jira-backend",
     example:
       "A provider with a base URL and token that tests its connection by calling a URL.",
+    seeIt: {
+      path: "/settings/integrations",
+      where: "it is in the list of providers",
+    },
     dependencies: {
       backend: {
         host: ["@checkstack/integration-backend"],
@@ -184,6 +207,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "plugins/integration-webhook-backend",
     example: "An action that writes a message to the run log and supports a dry run.",
+    seeIt: {
+      path: "/automations/new/blank",
+      where: 'choose Add step, then Actions; it is in the list as "{{name}}: write message"',
+    },
     dependencies: {
       backend: { host: ["@checkstack/automation-backend-api"] },
     },
@@ -201,6 +228,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "plugins/storage-local-backend",
     example: "An adapter that keeps objects in memory (replace it with your store).",
+    seeIt: {
+      path: "/settings/storage",
+      where: "it is in the list of adapters",
+    },
     dependencies: {
       backend: { host: ["@checkstack/storage-backend-api"] },
     },
@@ -218,6 +249,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "plugins/cache-memory-backend",
     example: "A backend that keeps entries in a Map with a per-entry TTL.",
+    seeIt: {
+      path: "/settings/queue-and-cache/cache",
+      where: "open the Cache provider list",
+    },
     dependencies: {
       backend: { host: ["@checkstack/cache-api"] },
     },
@@ -236,6 +271,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     modeledOn: "plugins/queue-memory-backend",
     example:
       "A first-in first-out queue with consumer groups and retries, without recurring jobs.",
+    seeIt: {
+      path: "/settings/queue-and-cache",
+      where: "open the Queue provider list",
+    },
     dependencies: {
       backend: { host: ["@checkstack/queue-api"] },
     },
@@ -253,6 +292,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "plugins/secrets-backend-vault",
     example: "A read-only backend that resolves secrets from environment variables.",
+    seeIt: {
+      path: "/settings/secrets/backend/setup",
+      where: "it is in the list of storage backends",
+    },
     dependencies: {
       backend: {
         host: ["@checkstack/secrets-backend-api", "@checkstack/secrets-common"],
@@ -273,6 +316,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     modeledOn: "plugins/speech-espeak-backend",
     example:
       "A text-to-speech engine that returns a tone per word and a speech-to-text engine that reports itself unavailable until you wire your recognizer in.",
+    seeIt: {
+      path: "/settings/voice/speech",
+      where: "it is in the speech library",
+    },
     dependencies: {
       backend: { host: ["@checkstack/voice-backend-api"] },
     },
@@ -291,6 +338,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "core/announcement-backend and core/announcement-frontend",
     example: "A widget that shows a configurable headline and message.",
+    seeIt: {
+      path: "/status-pages/new",
+      where: "create a page, then choose Add a block",
+    },
     dependencies: {
       common: { host: [] },
       backend: { host: ["@checkstack/status-page-backend-api"] },
@@ -311,6 +362,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "core/announcement-backend and core/announcement-frontend",
     example: "A widget that greets the signed-in team with a configurable text.",
+    seeIt: {
+      path: "/dashboards",
+      where: "create a dashboard, then add a widget panel",
+    },
     dependencies: {
       common: { host: ["@checkstack/dashboards-common"] },
       backend: { host: ["@checkstack/dashboards-backend-api", "@checkstack/dashboards-common"] },
@@ -331,6 +386,10 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     modeledOn: "core/voice-backend (the built-in node types)",
     example: "A node that asks the caller to press 1 to confirm and routes the answer.",
+    seeIt: {
+      path: "/settings/voice/builder/new",
+      where: 'it is in the list of steps as "{{name}}: confirm"',
+    },
     dependencies: {
       backend: { host: ["@checkstack/voice-backend-api"] },
     },
@@ -387,6 +446,21 @@ export function familyLocalName({
   return baseName.startsWith(family.namePrefix)
     ? baseName.slice(family.namePrefix.length)
     : baseName;
+}
+
+/** The sentence that says where to see a plugin of the family in the dev server. */
+export function familySeeIt({
+  family,
+  title,
+}: {
+  family: PluginFamily;
+  /** The contribution's display name (`Acme`). */
+  title: string;
+}): { url: string; where: string } {
+  return {
+    url: `http://localhost:5173${family.seeIt.path}`,
+    where: family.seeIt.where.replaceAll("{{name}}", title),
+  };
 }
 
 /** The one-line summary the CLIs list: `healthcheck-strategy  Health-check strategy`. */

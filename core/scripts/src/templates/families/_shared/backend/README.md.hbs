@@ -2,7 +2,7 @@
 
 {{pluginDescription}}
 
-A Checkstack **{{familyLabel}}** plugin (`bun run create --family {{familyId}}`).
+A Checkstack **{{familyLabel}}** plugin (scaffolded with `--family {{familyId}}`).
 The plugin id is `{{pluginBaseName}}`; everything it contributes is stored under
 that id (`{{pluginBaseName}}.{{localName}}`).
 
@@ -23,8 +23,13 @@ family), never on a host's `*-backend` implementation.
 bun run typecheck   # tsgo -b
 bun run lint
 bun test
-bun run dev         # boots the Checkstack dev server with this plugin loaded
+bun run dev         # boots Checkstack with this plugin loaded
 ```
+
+To see it, open {{{seeItUrl}}}: {{{seeItWhere}}}.
+
+The plugin has no tables. To add some, write `src/schema.ts`, pass it as `schema`
+to `registerInit()`, and run `bun run generate` for each change of it.
 
 ## Pack for distribution
 

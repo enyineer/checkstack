@@ -1,6 +1,6 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, testRuleIds } from "@checkstack/common";
 import type { RpcContext } from "@checkstack/backend-api";
-import type { InheritanceKind, ObjectTuple } from "@checkstack/common";
+import type { InheritanceKind, ObjectTuple, TestRule } from "@checkstack/common";
 import { createFakeAuth, INHERITANCE_PARENT_TYPE } from "./fake-auth";
 import { createMockRpcContext } from "./mock-rpc-context";
 
@@ -38,7 +38,7 @@ export interface InheritanceWorld {
   /** An RPC context for a caller holding only the given global rules. */
   caller(args: {
     userId: string;
-    rules?: string[];
+    rules?: readonly TestRule[];
     pluginId: string;
   }): RpcContext;
 }
@@ -73,7 +73,7 @@ export function createInheritanceWorld({
     caller: ({ userId, rules = [], pluginId }) => {
       const context = createMockRpcContext({
         pluginMetadata: testPluginMetadata({ pluginId }),
-        user: { type: "user", id: userId, accessRules: rules },
+        user: { type: "user", id: userId, accessRules: testRuleIds({ rules }) },
       });
       return { ...context, auth: fake.auth };
     },

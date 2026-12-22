@@ -13,6 +13,8 @@ import {
 import type { VersionResolver } from "./rewrite-workspace-versions";
 import type { copyTemplate } from "../utils/template";
 
+const OWNERSHIP = { author: "Ada", license: "MIT" };
+
 const tmpDirs: string[] = [];
 
 function makeTmpDir(): string {
@@ -46,11 +48,11 @@ const constantResolver =
 /** Records the copyTemplate args and writes nothing real. */
 function recordingCopyTemplate(): {
   spy: typeof copyTemplate;
-  calls: { templateDir: string; targetDir: string }[];
+  calls: { templateDir: string; targetDir: string; only?: string }[];
 } {
-  const calls: { templateDir: string; targetDir: string }[] = [];
-  const spy: typeof copyTemplate = ({ templateDir, targetDir }) => {
-    calls.push({ templateDir, targetDir });
+  const calls: { templateDir: string; targetDir: string; only?: string }[] = [];
+  const spy: typeof copyTemplate = ({ templateDir, targetDir, only }) => {
+    calls.push({ templateDir, targetDir, ...(only ? { only } : {}) });
     return [];
   };
   return { spy, calls };
@@ -69,7 +71,7 @@ describe("resolveTargetDir", () => {
   it("uses <targetDir>/<name> in standalone mode", () => {
     expect(
       resolveTargetDir({
-        mode: { kind: "standalone", targetDir: "/out" },
+        mode: { kind: "standalone", targetDir: "/out", ownership: OWNERSHIP },
         pluginName: "widget-backend",
       }),
     ).toBe(path.join("/out", "widget-backend"));
@@ -123,7 +125,7 @@ describe("scaffoldPlugin — mode parameterization", () => {
     const { spy } = recordingCopyTemplate();
     await expect(
       scaffoldPlugin({
-        mode: { kind: "standalone", targetDir: makeTmpDir() },
+        mode: { kind: "standalone", targetDir: makeTmpDir(), ownership: OWNERSHIP },
         baseName: "widget",
         description: "Widget plugin",
         pluginType: "backend",
@@ -135,7 +137,7 @@ describe("scaffoldPlugin — mode parameterization", () => {
   it("rewrites every workspace range to a concrete version in standalone mode", async () => {
     const out = makeTmpDir();
     await scaffoldPlugin({
-      mode: { kind: "standalone", targetDir: out },
+      mode: { kind: "standalone", targetDir: out, ownership: OWNERSHIP },
       baseName: "widget",
       description: "Widget plugin",
       pluginType: "backend",
@@ -164,7 +166,7 @@ describe("scaffoldPlugin — mode parameterization", () => {
     const out = makeTmpDir();
     const logs: string[] = [];
     await scaffoldPlugin({
-      mode: { kind: "standalone", targetDir: out },
+      mode: { kind: "standalone", targetDir: out, ownership: OWNERSHIP },
       baseName: "widget",
       description: "Widget plugin",
       pluginType: "backend",
@@ -182,7 +184,7 @@ describe("scaffoldPlugin — mode parameterization", () => {
       Promise.resolve(packageName === "@checkstack/sdk" ? "^1.0.0" : undefined);
     await expect(
       scaffoldPlugin({
-        mode: { kind: "standalone", targetDir: out },
+        mode: { kind: "standalone", targetDir: out, ownership: OWNERSHIP },
         baseName: "widget",
         description: "Widget plugin",
         pluginType: "backend",
@@ -211,7 +213,7 @@ describe("refreshMonorepoReferences — gated by mode", () => {
   it("is a no-op in standalone mode", () => {
     let called = 0;
     const status = refreshMonorepoReferences({
-      mode: { kind: "standalone", targetDir: "/out" },
+      mode: { kind: "standalone", targetDir: "/out", ownership: OWNERSHIP },
       io: {
         refreshReferences: () => {
           called += 1;
@@ -248,7 +250,10 @@ describe("scaffoldSinglePackage", () => {
       [path.join("backend", "src"), path.join("src", "backend")],
       [path.join("backend", "drizzle"), "drizzle"],
       [path.join("frontend", "src"), path.join("src", "frontend")],
+      // The frontend part's bunfig (rendered on its own, see `only`).
+      ["", path.join("src", "frontend")],
     ]);
+    expect(calls.at(-1)?.only).toBe(path.join("frontend", "bunfig.toml.hbs"));
     expect(result.templateData.layout).toBe("single");
     expect(result.templateData.pluginName).toBe("widget");
   });
@@ -269,7 +274,7 @@ describe("scaffoldSinglePackage", () => {
 
     await expect(
       scaffoldSinglePackage({
-        mode: { kind: "standalone", targetDir: makeTmpDir() },
+        mode: { kind: "standalone", targetDir: makeTmpDir(), ownership: OWNERSHIP },
         baseName: "widget",
         description: "Widget plugin",
         io: { log: () => {}, warn: () => {} },
@@ -303,7 +308,7 @@ describe("host engines in a scaffolded package.json", () => {
       return Promise.resolve(packageName === "@checkstack/sdk" ? "^3.1.0" : "^0.5.0");
     };
     const { targetDir } = await scaffoldSinglePackage({
-      mode: { kind: "standalone", targetDir: makeTmpDir() },
+      mode: { kind: "standalone", targetDir: makeTmpDir(), ownership: OWNERSHIP },
       baseName: "widget",
       description: "Widget plugin",
       resolveVersion,
@@ -316,7 +321,7 @@ describe("host engines in a scaffolded package.json", () => {
   it("refuses to scaffold when the host version cannot be determined", async () => {
     await expect(
       scaffoldSinglePackage({
-        mode: { kind: "standalone", targetDir: makeTmpDir() },
+        mode: { kind: "standalone", targetDir: makeTmpDir(), ownership: OWNERSHIP },
         baseName: "widget",
         description: "Widget plugin",
         resolveVersion: () => Promise.resolve(undefined),

@@ -6,11 +6,13 @@ import {
   decideProcedureAccess,
   planProcedureAccess,
   resolveProcedureGate,
+  testRuleIds,
   type AccessRule,
   type Gate,
   type GatePrincipal,
   type ProcedureWithMeta,
   type ResourceType,
+  type TestRule,
 } from "@checkstack/common";
 import type { AccessApi } from "@checkstack/frontend-api";
 
@@ -35,7 +37,7 @@ export interface Persona {
   canCreate: boolean;
 }
 
-const NO_RULES: readonly string[] = [];
+const NO_RULES: readonly TestRule[] = [];
 
 const allowed = (value: boolean) => ({ loading: false, allowed: value });
 const fact = <T>(value: T) => ({ loading: false, value });
@@ -48,14 +50,14 @@ function principalOf({
   manageableTypes,
 }: {
   signedIn: boolean;
-  rules: readonly string[];
+  rules: readonly TestRule[];
   inTeam: boolean;
   managesTeam: boolean;
   manageableTypes: readonly string[];
 }): GatePrincipal {
   return {
     isAuthenticated: signedIn,
-    accessRules: rules,
+    accessRules: testRuleIds({ rules }),
     isInAnyTeam: inTeam,
     managesAnyTeam: managesTeam,
     manageableTypes: new Set(manageableTypes),
@@ -79,13 +81,14 @@ export function adminPersona(): Persona {
 }
 
 /**
- * A signed-in user holding the given global rules (qualified ids such as
- * `catalog.system.read`). With none, a signed-in user who may read nothing.
+ * A signed-in user holding the given global rules, named by the rule itself:
+ * `userPersona({ rules: [catalogAccess.system.read] })`. With none, a signed-in
+ * user who may read nothing.
  */
 export function userPersona({
   rules = NO_RULES,
   name = "user",
-}: { rules?: readonly string[]; name?: string } = {}): Persona {
+}: { rules?: readonly TestRule[]; name?: string } = {}): Persona {
   return {
     name,
     principal: principalOf({
@@ -113,7 +116,7 @@ export function teamPersona({
   manager = false,
   name = "team member",
 }: {
-  rules?: readonly string[];
+  rules?: readonly TestRule[];
   manageableTypes?: readonly string[];
   accessibleIds?: Readonly<Record<string, readonly string[]>>;
   canCreate?: boolean;
@@ -138,7 +141,7 @@ export function teamPersona({
 /** Nobody signed in. Public pages and `{ public }` gates still admit them. */
 export function guestPersona({
   rules = NO_RULES,
-}: { rules?: readonly string[] } = {}): Persona {
+}: { rules?: readonly TestRule[] } = {}): Persona {
   return {
     name: "guest",
     principal: principalOf({

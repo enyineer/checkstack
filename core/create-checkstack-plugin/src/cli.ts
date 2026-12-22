@@ -2,28 +2,36 @@
 import path from "node:path";
 import fs from "node:fs";
 import inquirer from "inquirer";
+import { extractErrorMessage } from "@checkstack/common";
 import {
+  familyBaseName,
+  familyLocalName,
+  familySeeIt,
+  getFamily,
+  titleOf,
+  validateNewPluginId,
+  validatePluginName,
+  type PluginFamily,
+  type PluginOwnership,
+} from "@checkstack/scripts/scaffold";
+import {
+  CLI_HELP,
+  normalizeScope,
   parseCliArgs,
-  validateBaseName,
-  validateScope,
   type CliArgs,
 } from "./cli-args";
+import { initGitRepo } from "./git";
+import { createNpmViewResolver } from "./npm-view-resolver";
+import {
+  DEFAULT_LICENSE,
+  defaultAuthor,
+  resolveOwnership,
+  validateLicense,
+} from "./ownership";
 import {
   scaffoldStandaloneWorkspace,
   localSiblingNames,
 } from "./scaffold-standalone";
-import { createNpmViewResolver } from "./npm-view-resolver";
-import {
-  describeFamilies,
-  familyBaseName,
-  familyLocalName,
-  getFamily,
-} from "@checkstack/scripts/scaffold";
-
-const FAMILY_LIST = describeFamilies()
-  .map((line) => `                          ${line}`)
-  .join("\n");
-import { initGitRepo } from "./git";
 
 /**
  * `create-checkstack-plugin` — a thin standalone bootstrapper.
@@ -41,70 +49,124 @@ interface Answers {
   baseName: string;
   scope: string;
   targetDir: string;
+  ownership: PluginOwnership;
 }
 
-/** The plugin id a name becomes: a family adds its prefix (`acme` -> `healthcheck-acme`). */
-function pluginIdFor({ args, name }: { args: CliArgs; name: string }): string {
-  return args.family
-    ? familyBaseName({ family: getFamily({ id: args.family }), name })
-    : name;
-}
-
-async function gatherAnswers(args: CliArgs): Promise<Answers> {
-  if (args.yes) {
-    const typed = args.targetDir
-      ? path.basename(path.resolve(args.targetDir))
-      : "widget";
-    const baseCheck = validateBaseName(typed);
-    if (!baseCheck.valid) {
-      throw new Error(`Invalid plugin name '${typed}': ${baseCheck.error}`);
-    }
-    const baseName = pluginIdFor({ args, name: typed });
-    return {
-      baseName,
-      scope: args.scope ?? "",
-      targetDir: path.resolve(args.targetDir ?? baseName),
-    };
+/**
+ * The plugin id a name becomes (a family adds its prefix: `acme` ->
+ * `healthcheck-acme`), or what is wrong with it.
+ */
+export function pluginIdFor({
+  family,
+  name,
+}: {
+  family: PluginFamily | undefined;
+  name: string;
+}): { pluginId: string } | { error: string } {
+  // The name as typed first: a prefix would hide a leading digit.
+  const typed = validatePluginName(name);
+  if (!typed.valid) return { error: typed.error ?? "Invalid plugin name" };
+  try {
+    const pluginId = family ? familyBaseName({ family, name }) : name;
+    const check = validateNewPluginId({ pluginId });
+    return check.valid
+      ? { pluginId }
+      : { error: check.error ?? "Invalid plugin name" };
+  } catch (error) {
+    return { error: extractErrorMessage(error) };
   }
+}
 
-  const { baseName } = await inquirer.prompt<{ baseName: string }>([
+/** Ask one text question; `validate` returns what is wrong, if anything. */
+async function ask({
+  message,
+  initial,
+  validate = () => undefined,
+}: {
+  message: string;
+  initial?: string;
+  validate?: (value: string) => string | undefined;
+}): Promise<string> {
+  const { answer } = await inquirer.prompt<{ answer: string }>([
     {
       type: "input",
-      name: "baseName",
-      message: "Plugin base name (e.g. 'widget'):",
-      default: args.targetDir
-        ? path.basename(path.resolve(args.targetDir))
-        : undefined,
-      validate: (input: string) => {
-        const check = validateBaseName(input.trim());
-        return check.valid || check.error || false;
-      },
+      name: "answer",
+      message,
+      default: initial,
+      validate: (input: string) => validate(input.trim()) ?? true,
       filter: (input: string) => input.trim(),
     },
   ]);
+  return answer;
+}
 
-  let scope = args.scope;
-  if (scope === undefined) {
-    const { scopeInput } = await inquirer.prompt<{ scopeInput: string }>([
-      {
-        type: "input",
-        name: "scopeInput",
-        message:
-          "npm scope without '@' (leave blank to publish unscoped):",
-        default: "",
-        validate: (input: string) => {
-          const check = validateScope(input.trim());
-          return check.valid || check.error || false;
-        },
-        filter: (input: string) => input.trim(),
-      },
-    ]);
-    scope = scopeInput;
+async function gatherAnswers(args: CliArgs): Promise<Answers> {
+  const family = args.family ? getFamily({ id: args.family }) : undefined;
+  const typedName = args.targetDir
+    ? path.basename(path.resolve(args.targetDir))
+    : undefined;
+
+  if (args.yes) {
+    const name = typedName ?? "widget";
+    const result = pluginIdFor({ family, name });
+    if ("error" in result) {
+      throw new Error(`Invalid plugin name '${name}': ${result.error}.`);
+    }
+    return {
+      baseName: result.pluginId,
+      scope: args.scope ?? "",
+      targetDir: path.resolve(args.targetDir ?? result.pluginId),
+      ownership: resolveOwnership(args),
+    };
   }
 
-  const pluginId = pluginIdFor({ args, name: baseName });
-  const targetDir = path.resolve(args.targetDir ?? pluginId);
-  return { baseName: pluginId, scope, targetDir };
+  const name = await ask({
+    message: "Plugin base name (e.g. 'widget'):",
+    initial: typedName,
+    validate: (input) => {
+      const result = pluginIdFor({ family, name: input });
+      return "error" in result ? result.error : undefined;
+    },
+  });
+  const result = pluginIdFor({ family, name });
+  if ("error" in result) throw new Error(result.error);
+
+  const scope =
+    args.scope ??
+    normalizeScope({
+      scope: await ask({
+        message: "npm scope (leave blank to publish unscoped):",
+        initial: "",
+        validate: (input) => {
+          try {
+            normalizeScope({ scope: input });
+            return undefined;
+          } catch (error) {
+            return extractErrorMessage(error);
+          }
+        },
+      }),
+    });
+  const author =
+    args.author ??
+    (await ask({
+      message: "Author, shown to whoever installs the plugin:",
+      initial: defaultAuthor(),
+    }));
+  const license =
+    args.license ??
+    (await ask({
+      message: `License (an SPDX id such as MIT; ${DEFAULT_LICENSE} gives nobody a right to use it):`,
+      initial: DEFAULT_LICENSE,
+      validate: (input) => validateLicense({ license: input }).error,
+    }));
+
+  return {
+    baseName: result.pluginId,
+    scope,
+    targetDir: path.resolve(args.targetDir ?? result.pluginId),
+    ownership: resolveOwnership({ author, license, repository: args.repository }),
+  };
 }
 
 export async function run({
@@ -116,11 +178,11 @@ export async function run({
 }): Promise<number> {
   const args = parseCliArgs({ argv, env });
   if (args.help) {
-    printHelp();
+    console.log(CLI_HELP);
     return 0;
   }
 
-  const { baseName, scope, targetDir } = await gatherAnswers(args);
+  const { baseName, scope, targetDir, ownership } = await gatherAnswers(args);
 
   if (fs.existsSync(targetDir) && fs.readdirSync(targetDir).length > 0) {
     console.error(`Target directory '${targetDir}' already exists and is not empty.`);
@@ -152,6 +214,7 @@ export async function run({
     baseName,
     description,
     packageScope: scope,
+    ownership,
     layout: args.layout,
     withBackendApi: args.withBackendApi,
     family: args.family,
@@ -168,11 +231,15 @@ export async function run({
         : "Wrote the workspace root and the common/backend/frontend trio.",
   );
 
+  console.log(
+    `Author: ${ownership.author}. License: ${ownership.license}. Both are in the package.json files; change them before you publish.`,
+  );
+
   if (args.git) {
     initGitRepo({ dir: targetDir });
   }
 
-  printNextSteps({ targetDir, baseName, family: args.family !== undefined });
+  printNextSteps({ targetDir, baseName, family });
   return 0;
 }
 
@@ -183,55 +250,34 @@ function printNextSteps({
 }: {
   targetDir: string;
   baseName: string;
-  family: boolean;
+  family: PluginFamily | undefined;
 }): void {
   const rel = path.relative(process.cwd(), targetDir) || ".";
+  const seeIt =
+    family &&
+    familySeeIt({
+      family,
+      title: titleOf({ name: familyLocalName({ family, baseName }) }),
+    });
   console.log("\nDone. Next steps:");
   console.log(`  1. cd ${rel}`);
-  console.log("  2. Start Postgres (see README.md)");
-  console.log("  3. bun install");
-  console.log("  4. bun run dev");
+  console.log("  2. bun install");
+  console.log("  3. bun run dev    # no database to set up");
   console.log(
-    family
-      ? "  5. bun run test, then replace the example with your implementation\n"
-      : `  5. POST http://localhost:3000/api/${baseName}/listItems\n`,
+    seeIt
+      ? `  4. Open ${seeIt.url}: ${seeIt.where}`
+      : "  4. Open http://localhost:5173: your page is under Explore in the sidebar",
   );
-}
-
-function printHelp(): void {
-  console.log(`Usage: create-checkstack-plugin [target-dir] [options]
-
-Scaffold a standalone Checkstack plugin workspace with concrete published
-@checkstack/* versions, ready to \`bun install && bun run dev\`. The plugin is
-ONE package with a common, backend and frontend part (src/common, src/backend,
-src/frontend); --packages scaffolds the three-package form instead.
-
-Options:
-  --scope <name>        npm scope without '@' (e.g. acme). Prompted if omitted.
-  --no-scope            Publish the plugin unscoped (widget, or widget-backend, ...).
-  --family <id>         Start from a plugin family: a working example that
-                        contributes to a host extension point, e.g.
-                        healthcheck-strategy, notification-channel,
-                        storage-backend. The plugin id gets the family prefix
-                        (acme -> healthcheck-acme). Excludes --packages and
-                        --with-backend-api. Families:
-${FAMILY_LIST}
-  --packages            Scaffold three packages (widget-common, widget-backend,
-                        widget-frontend) instead of one.
-  --with-backend-api    Also scaffold widget-backend-api, the contract package
-                        (extension points, hooks, interfaces) other plugins'
-                        backends depend on instead of widget-backend. Implies
-                        --packages.
-  --version-tag <tag>   dist-tag to resolve versions from (default: latest).
-  --registry <url>      Registry for version resolution
-                        (env: CHECKSTACK_SCAFFOLD_REGISTRY).
-  --no-git              Do not run \`git init\`.
-  --yes, -y             Accept defaults without prompting.
-  --help, -h            Show this message.
-`);
+  console.log("\nREADME.md has the rest: tests, checks, packing and publishing.\n");
 }
 
 if (import.meta.main) {
-  const code = await run({ argv: process.argv.slice(2), env: process.env });
-  process.exit(code);
+  try {
+    process.exit(await run({ argv: process.argv.slice(2), env: process.env }));
+  } catch (error) {
+    // A wrong flag or name is the caller's to fix: the message, not a stack.
+    console.error(`Error: ${extractErrorMessage(error)}`);
+    console.error("Run create-checkstack-plugin --help for the options.");
+    process.exit(1);
+  }
 }

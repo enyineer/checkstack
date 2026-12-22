@@ -21,6 +21,7 @@
     "typecheck": "tsgo -b"
   },
   "dependencies": {
+    "@checkstack/common": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@types/inquirer": "^8.2.10",
     "inquirer": "^13.4.1",

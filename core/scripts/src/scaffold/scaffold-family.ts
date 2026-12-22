@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { HOST_SHARED_DEPENDENCIES } from "@checkstack/common";
 import {
   copyTemplate,
   prepareTemplateData,
@@ -13,10 +12,12 @@ import {
   type FamilyPackageType,
   type PluginFamily,
 } from "./families";
+import { dependencyRange } from "./dependency-ranges";
 import { resolveHostEngines } from "./host-engines";
 import { rewriteWorkspaceVersions } from "./rewrite-workspace-versions";
 import type { VersionResolver } from "./rewrite-workspace-versions";
 import {
+  packageIdentityOf,
   resolveTargetDir,
   TEMPLATES_DIR,
   type ScaffoldIo,
@@ -34,11 +35,6 @@ export const FAMILY_SHARED_TEMPLATES_DIR = path.join(
   "_shared",
 );
 
-/** Third-party ranges of the dependencies the shared parts of a family add. */
-const REACT_RANGE = "^19.0.0";
-const TYPESCRIPT_RANGE = "^5.7.2";
-const BUN_TYPES_RANGE = "^1.4.4";
-const MODULE_FEDERATION_VITE = "1.16.15";
 const WORKSPACE = "workspace:*";
 
 type DependencyMap = Record<string, string>;
@@ -54,6 +50,11 @@ function sorted(map: DependencyMap): DependencyMap {
   return Object.fromEntries(
     Object.entries(map).toSorted(([a], [b]) => a.localeCompare(b)),
   );
+}
+
+/** Third-party packages at the versions the platform itself uses. */
+function rangeMap(names: readonly string[]): DependencyMap {
+  return Object.fromEntries(names.map((name) => [name, dependencyRange({ name })]));
 }
 
 function workspaceMap(names: readonly string[]): DependencyMap {
@@ -114,10 +115,11 @@ export function buildFamilyPackageJson({
 
   const base = {
     name: packageName({ data, type }),
-    version: "0.0.1",
+    version: data.version,
     description,
-    author: "Checkstack contributors",
-    license: "Elastic-2.0",
+    author: data.author,
+    license: data.license,
+    ...(data.repository ? { repository: data.repository } : {}),
     type: "module",
     main: type === "frontend" ? "src/index.tsx" : "src/index.ts",
     exports: {
@@ -130,13 +132,14 @@ export function buildFamilyPackageJson({
 
   const common = ["@checkstack/common"];
   const external: DependencyMap = {
-    zod: HOST_SHARED_DEPENDENCIES.zod ?? "^4.2.1",
+    ...rangeMap(["zod"]),
     ...own?.external,
   };
 
   if (type === "common") {
     return {
       ...base,
+      files: ["src", "!src/**/*.test.ts"],
       scripts: {
         pack: "checkstack-scripts plugin-pack",
         typecheck: "tsgo -b",
@@ -150,8 +153,7 @@ export function buildFamilyPackageJson({
       }),
       devDependencies: sorted({
         ...workspaceMap(["@checkstack/scripts", "@checkstack/tsconfig"]),
-        "@types/bun": BUN_TYPES_RANGE,
-        typescript: TYPESCRIPT_RANGE,
+        ...rangeMap(["@types/bun", "typescript"]),
       }),
     };
   }
@@ -159,12 +161,15 @@ export function buildFamilyPackageJson({
   if (type === "backend") {
     return {
       ...base,
+      files: ["src", "drizzle", "!src/**/*.test.ts"],
       scripts: {
         dev: "checkstack-dev",
         pack: "checkstack-scripts plugin-pack",
         typecheck: "tsgo -b",
         lint: "bun run lint:code",
         "lint:code": "eslint . --max-warnings 0",
+        // Reports that there is nothing to do until the plugin has a schema.
+        generate: "checkstack-migrate-generate",
         test: "bun test",
       },
       dependencies: sorted({
@@ -180,19 +185,19 @@ export function buildFamilyPackageJson({
         ...workspaceMap([
           "@checkstack/backend",
           "@checkstack/dev-server",
+          "@checkstack/drizzle-helper",
           "@checkstack/scripts",
           "@checkstack/test-utils-backend",
           "@checkstack/tsconfig",
         ]),
-        "@types/bun": BUN_TYPES_RANGE,
-        typescript: TYPESCRIPT_RANGE,
+        ...rangeMap(["@types/bun", "drizzle-kit", "typescript"]),
       }),
     };
   }
 
   return {
     ...base,
-    files: ["dist"],
+    files: ["src", "dist", "!src/**/*.test.ts", "!src/**/*.test.tsx"],
     scripts: {
       dev: "checkstack-dev",
       build: "vite build --configLoader runner",
@@ -209,7 +214,7 @@ export function buildFamilyPackageJson({
         ...(own?.host ?? []),
         ...(hasCommon ? [commonSibling] : []),
       ]),
-      react: REACT_RANGE,
+      ...rangeMap(["react"]),
       ...external,
     }),
     devDependencies: sorted({
@@ -217,14 +222,17 @@ export function buildFamilyPackageJson({
         "@checkstack/dev-server",
         "@checkstack/frontend",
         "@checkstack/scripts",
+        "@checkstack/test-utils-frontend",
         "@checkstack/tsconfig",
       ]),
-      "@module-federation/vite": MODULE_FEDERATION_VITE,
-      "@types/bun": BUN_TYPES_RANGE,
-      "@types/react": REACT_RANGE,
-      "@vitejs/plugin-react": "^6.0.2",
-      typescript: TYPESCRIPT_RANGE,
-      vite: "^8.4.0",
+      ...rangeMap([
+        "@module-federation/vite",
+        "@types/bun",
+        "@types/react",
+        "@vitejs/plugin-react",
+        "typescript",
+        "vite",
+      ]),
     }),
   };
 }
@@ -297,6 +305,7 @@ export async function scaffoldFamily({
   const results: ScaffoldPluginResult[] = [];
   for (const type of family.packageTypes) {
     const templateData = prepareTemplateData({
+      ...packageIdentityOf({ mode }),
       baseName,
       pluginType: type,
       description,

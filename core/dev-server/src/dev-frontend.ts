@@ -25,7 +25,10 @@ import {
   type BackendStatus,
 } from "./dev-backend-gate";
 import { HOST_FRONTENDS } from "./dev-host-frontends";
-import { createLocalPluginsPlugin } from "./dev-local-plugins";
+import {
+  createLocalPluginsPlugin,
+  type DevFrontendDependency,
+} from "./dev-local-plugins";
 import { createPersonaShellPlugin } from "./dev-persona-shell";
 import {
   prepareMonacoWorkers,
@@ -91,6 +94,8 @@ interface FrontendDevOptions {
   backendUrl: string;
   /** The persona the dev instance runs as (the switcher's default). */
   persona: DevPersona;
+  /** Frontends of the plugins this one builds on (the platform's are known). */
+  dependencies: readonly DevFrontendDependency[];
   /** Whether the backend answers, so requests wait for it instead of failing. */
   backendStatus: BackendStatus;
 }
@@ -100,6 +105,7 @@ export async function startFrontendDevServer({
   port,
   backendUrl,
   persona,
+  dependencies,
   backendStatus,
 }: FrontendDevOptions): Promise<ViteDevServer> {
   // Lazy-imported here to avoid Vite's eager module init when the dev
@@ -153,6 +159,7 @@ export async function startFrontendDevServer({
       packages: [pluginPkg.name ?? "", ...(pluginPkg.checkstack?.bundle ?? [])],
       entry: pluginEntry,
     },
+    dependencies,
   });
 
   // Build the Tailwind/PostCSS pipeline for the dev shell. `@checkstack/

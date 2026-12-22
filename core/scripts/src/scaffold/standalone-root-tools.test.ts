@@ -104,7 +104,7 @@ describe("package templates in an isolated install", () => {
 describe("standalone root .gitignore", () => {
   it("ignores .checkstack (the embedded dev database and pack output)", () => {
     const ignore = readTemplate({
-      file: path.join(STANDALONE_ROOT_TEMPLATE_DIR, ".gitignore"),
+      file: path.join(STANDALONE_ROOT_TEMPLATE_DIR, "gitignore"),
     });
     expect(ignore.split("\n")).toContain(".checkstack/");
   });

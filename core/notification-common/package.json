@@ -17,8 +17,10 @@
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
-    "react": "19.2.7",
     "zod": "^4.0.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",

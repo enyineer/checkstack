@@ -271,6 +271,18 @@ async function scaffoldOnePackage({
   };
 }
 
+/**
+ * The last step of every scaffold: the repository keeps snapshots of what its
+ * packages export and register, and a new package is in none of them yet.
+ */
+function printChecks({ step }: { step: number }) {
+  console.log(`  ${step}. bun run generate    # adds the plugin to the repository's snapshots`);
+  console.log(
+    "     Review the changeset in .changeset/ and commit everything, then run",
+  );
+  console.log("     bun run typecheck && bun run lint && bun run test && bun run check\n");
+}
+
 function printSinglePackageNextSteps({ baseName }: { baseName: string }) {
   console.log("Next steps:");
   console.log("  1. bun install");
@@ -282,9 +294,7 @@ function printSinglePackageNextSteps({ baseName }: { baseName: string }) {
   );
   console.log(`     bun run --filter '@checkstack/${baseName}' generate`);
   console.log(`  4. Build your pages in ${baseName}/src/frontend/components/`);
-  console.log(
-    "  5. Review the changeset in .changeset/, then run bun run typecheck && bun run lint\n",
-  );
+  printChecks({ step: 5 });
 }
 
 function printFamilyNextSteps({
@@ -305,9 +315,7 @@ function printFamilyNextSteps({
   console.log(
     `  3. bun run --filter '@checkstack/${baseName}-backend' test`,
   );
-  console.log(
-    "  4. Review the changeset in .changeset/, then run bun run typecheck && bun run lint\n",
-  );
+  printChecks({ step: 4 });
 }
 
 function printNextSteps({
@@ -347,9 +355,7 @@ function printNextSteps({
       `  4. Build your pages in ${baseName}-frontend/src/components/`,
     );
   }
-  console.log(
-    "  5. Review the changeset in .changeset/, then run bun run typecheck && bun run lint\n",
-  );
+  printChecks({ step: 5 });
 }
 
 export async function createCommand({ argv }: { argv: string[] }) {

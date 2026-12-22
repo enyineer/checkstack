@@ -6,7 +6,9 @@ import {
   copyTemplate,
   prepareTemplateData,
   registerHelpers,
+  MONOREPO_OWNERSHIP,
   type PluginLayout,
+  type PluginOwnership,
   scopedPackageName,
   type TemplateData,
 } from "../utils/template";
@@ -53,7 +55,26 @@ export type ScaffoldMode =
        */
       location: string;
     }
-  | { kind: "standalone"; targetDir: string };
+  | {
+      kind: "standalone";
+      targetDir: string;
+      /** Who the plugin belongs to (its `package.json` author and license). */
+      ownership: PluginOwnership;
+    };
+
+/** The first version of a plugin scaffolded into its own repository. */
+export const STANDALONE_VERSION = "0.1.0";
+
+/** What a mode says about the generated packages' owner and version. */
+export function packageIdentityOf({
+  mode,
+}: {
+  mode: ScaffoldMode;
+}): { ownership: PluginOwnership; version?: string } {
+  return mode.kind === "standalone"
+    ? { ownership: mode.ownership, version: STANDALONE_VERSION }
+    : { ownership: MONOREPO_OWNERSHIP };
+}
 
 /** IO seam so tests can inject fakes for fs/spawn/logging. */
 export interface ScaffoldIo {
@@ -224,6 +245,7 @@ export async function scaffoldPlugin({
   }
 
   const templateData = prepareTemplateData({
+    ...packageIdentityOf({ mode }),
     baseName,
     pluginType,
     description,
@@ -397,6 +419,7 @@ export async function scaffoldSinglePackage({
   }
 
   const templateData = prepareTemplateData({
+    ...packageIdentityOf({ mode }),
     baseName,
     pluginType: "plugin",
     description,
@@ -425,6 +448,14 @@ export async function scaffoldSinglePackage({
       data: templateData,
     });
 
+  const renderFile = ({ file, into }: { file: string; into: string }): string[] =>
+    resolvedIo.copyTemplate({
+      templateDir: TEMPLATES_DIR,
+      targetDir: path.join(targetDir, into),
+      data: templateData,
+      only: file,
+    });
+
   const createdFiles = [
     ...render({ templateDir: SINGLE_PACKAGE_TEMPLATE_DIR, into: "" }),
     ...render({
@@ -443,6 +474,9 @@ export async function scaffoldSinglePackage({
       templateDir: path.join(TEMPLATES_DIR, "frontend", "src"),
       into: "src/frontend",
     }),
+    // The DOM the frontend tests run in: `bun test` reads the bunfig of the
+    // folder it runs in, which is this part's.
+    ...renderFile({ file: path.join("frontend", "bunfig.toml.hbs"), into: "src/frontend" }),
   ];
 
   if (mode.kind === "standalone") {
@@ -545,7 +579,7 @@ export interface ScaffoldStandaloneRootResult {
  * `package.json` with `workspaces: ["packages/*"]` and forwarding scripts
  * (`dev`/`pack`/`typecheck`/`lint`/`test`), a root tsconfig, a
  * self-contained eslint config, a `.gitignore`, a quickstart README, and a
- * changeset config + initial changeset. Standalone-only: the in-monorepo
+ * changeset config. Standalone-only: the in-monorepo
  * `create` command never calls this.
  */
 export function scaffoldStandaloneRoot({
@@ -556,8 +590,11 @@ export function scaffoldStandaloneRoot({
   layout = "packages",
   withBackendApi = false,
   family,
+  ownership,
   io,
 }: {
+  /** Who the workspace belongs to. */
+  ownership: PluginOwnership;
   rootDir: string;
   baseName: string;
   description: string;
@@ -577,6 +614,8 @@ export function scaffoldStandaloneRoot({
   // we reuse prepareTemplateData with a sentinel "plugin" type so the
   // pascal/camel/id derivations are available to the root templates.
   const templateData = prepareTemplateData({
+    ownership,
+    version: STANDALONE_VERSION,
     baseName,
     pluginType: "plugin",
     description,

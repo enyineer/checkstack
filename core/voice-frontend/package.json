@@ -12,7 +12,11 @@
     }
   },
   "files": [
-    "dist"
+    "src",
+    "dist",
+    "exports-snapshot.json",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx"
   ],
   "checkstack": {
     "type": "frontend"
@@ -36,11 +40,13 @@
     "@checkstack/storage-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "@checkstack/voice-common": "workspace:*",
-    "@tanstack/react-query": "^5.100.14",
     "@xyflow/react": "^12.11.0",
-    "lucide-react": "^1.91.0",
-    "react": "19.2.7",
-    "react-dom": "19.2.7",
+    "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.100.14",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "react-router": "^8.5.1"
   },
   "devDependencies": {
