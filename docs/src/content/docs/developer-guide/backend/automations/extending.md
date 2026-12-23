@@ -3,7 +3,7 @@ title: "Extending the automation platform"
 description: "Register triggers, actions, artifact types, and pure filters into the automation engine from your plugin."
 ---
 
-A plugin contributes to the automation platform by registering definitions into the extension points during its `register()` phase. This page is the reference for each registration. Triggers and artifact types are usually registered in `register()`; actions that capture a service instance register in `init()` (where the service exists) via the same buffered extension point.
+A plugin contributes to the automation platform by registering definitions into the extension points from `init`. `env.getExtensionPoint` is not available in `register`. This page is the reference for each registration.
 
 ## The contract package
 
@@ -515,6 +515,8 @@ The editor's **Test this step** panel (`automation.testStep`, mode `execute`) ru
 
 ### Changing a stored definition shape
 
+This applies to plugins in the Checkstack repository. In your own plugin, keep old ids in `aliases` and evolve configs with `Versioned` migrations, so stored automations keep loading.
+
 When a change makes stored automation definitions outdated (a removed trigger, a renamed artifact name such as `artifacts.<id>.window` to `.cleared_windows`), add a `DefinitionUpgrade` to `DEFINITION_UPGRADES` in `core/automation-backend/src/migration/definition-upgrades.ts`. Do not write a separate boot migration. The registry is applied on two paths:
 
 - On boot, `runDefinitionUpgradeMigration` rewrites every stored automation.
@@ -586,7 +588,7 @@ See [the entity state machine](/checkstack/developer-guide/backend/automations/e
 An outcome is a purpose-specific trigger over a target of systems, such as "System becomes unhealthy" for every system in a group. A state outcome also offers a matching condition ("System is unhealthy"). Two extension points carry the pieces: a domain plugin registers outcomes, and the plugin that owns systems, groups, environments and teams registers one target provider per dimension. automation-backend imports neither.
 
 > [!IMPORTANT]
-> Live: registration, validation, the discovery procedures `automation.searchTargetOptions` and `automation.previewTarget`, and outcome TRIGGERS. In `afterPluginsReady` every outcome is compiled into an entity-driven trigger (its qualified id, `config` = the outcome's params, `TriggerInfo.outcome` set) plus a change deriver for its entity kind, and the dispatch gate evaluates target, edge and behavior (see [reactive dispatch](/checkstack/developer-guide/backend/automations/reactive-dispatch/#outcome-triggers)). Save-time rules: a `target` is required on an outcome trigger and rejected on any other trigger, `behavior` is rejected on a plain trigger, `first` / `all` need a state outcome with `instancesFor`, and only the dimensions the outcome declares are accepted. This note does not cover outcome conditions.
+> In `afterPluginsReady` every outcome is compiled into an entity-driven trigger (its qualified id, `config` = the outcome's params, `TriggerInfo.outcome` set) plus a change deriver for its entity kind, and the dispatch gate evaluates target, edge and behavior (see [reactive dispatch](/checkstack/developer-guide/backend/automations/reactive-dispatch/#outcome-triggers)). Save-time rules: a `target` is required on an outcome trigger and rejected on any other trigger, `behavior` is rejected on a plain trigger, `first` / `all` need a state outcome with `instancesFor`, and only the dimensions the outcome declares are accepted. For the condition an outcome offers, see [outcome conditions](/checkstack/developer-guide/backend/automations/sensing-layer/#outcome).
 
 ### Registering an outcome
 
@@ -637,7 +639,7 @@ env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
 import { automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
 
 env.getExtensionPoint(automationTargetProviderExtensionPoint).register({
-  dimension: "groups",
+  id: "groups",
   label: "Groups",
   search: ({ query, limit, reader }) => searchGroups({ query, limit, client: reader.rpcClient }),
   describe: ({ ids, reader }) => groupNames({ ids, client: reader.rpcClient }),
@@ -681,7 +683,7 @@ Structure reads are one indexed query per call; teams read auth's relation tuple
 
 ### How a target resolves
 
-`resolveTarget({ target, providers, allowedDimensions?, reader? })` (exported from `@checkstack/automation-backend`) is the single implementation of the target semantics, used by `previewTarget` and by the dispatch gate (`first` / `all` aggregates). `matchTargetMembership` answers the same question for one system through `containsSystem`.
+`resolveTarget({ target, providers, allowedDimensions?, reader? })` (`core/automation-backend/src/outcomes/target-resolver.ts`, internal to the engine) is the single implementation of the target semantics, used by `previewTarget` and by the dispatch gate (`first` / `all` aggregates). `matchTargetMembership` answers the same question for one system through `containsSystem`.
 
 - `systems`, `groups` and `teams` form a union.
 - `environments` is a scope: alone it selects the systems linked to the environments, together with another dimension it intersects.

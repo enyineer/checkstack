@@ -1,6 +1,6 @@
 ---
 title: "Cache System"
-description: "The cache system provides pluggable, scoped, TTL-based key-value storage for plugins. It mirrors the Queue System pattern: a tiny core defines the contract, and backend implementations ship as plug…"
+description: Cache hot reads from your plugin on the shared platform cache, invalidate them on every write, and add a cache backend of your own.
 ---
 
 The cache system provides pluggable, scoped, TTL-based key-value storage for plugins. It mirrors the [Queue System](/checkstack/developer-guide/backend/queue-system/) pattern: a tiny core defines the contract, and backend implementations ship as plugins.

@@ -1,6 +1,6 @@
 ---
 title: "Anomaly detection"
-description: "Checkstack ships an adaptive, baseline-learning anomaly detector that operates on every health check result. Plugin authors do not run any detection code themselves - they only declare intent on th…"
+description: Declare how each result field behaves, and Checkstack learns its baseline and alerts on spikes and drift.
 ---
 
 Checkstack ships an adaptive, baseline-learning anomaly detector that operates on every health check result. Plugin authors do not run any detection code themselves - they only **declare intent on the schema**, and the engine does the rest.

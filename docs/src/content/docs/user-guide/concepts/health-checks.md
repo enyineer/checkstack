@@ -51,18 +51,19 @@ follows them, so you tune a shared check once instead of per system:
 
 A check without defaults behaves as before: each setting falls back to the
 platform default. In GitOps, set `assignmentDefaults` on the `Healthcheck` and
-leave a field out of a system's `healthChecks` entry to follow the default, see
+leave a field out of a system's `healthchecks` entry to follow the default, see
 the [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/).
 The assistant uses the same model: it puts shared settings in
 `assignmentDefaults` and passes `inherit` to `associateSystem` to choose which
 settings follow the defaults.
 
 ```yaml
+apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata:
   name: payments-http
 spec:
-  strategyId: healthcheck-http.http
+  strategy: healthcheck-http.http
   intervalSeconds: 60
   config:
     url: https://payments.example.com/health

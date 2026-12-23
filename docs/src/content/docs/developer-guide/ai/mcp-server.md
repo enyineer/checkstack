@@ -1,6 +1,6 @@
 ---
 title: MCP server
-description: The stateless Checkstack MCP server over Streamable HTTP, its tools, prompts and resources, the write-tools policy, and how the model is kept from bypassing authorization.
+description: "The stateless Checkstack MCP server over Streamable HTTP: tools, prompts, resources, the write-tools policy and how authorization is enforced."
 ---
 
 Checkstack exposes a Model Context Protocol (MCP) server so external tooling can call the same tools the in-app agent uses, reads and changes alike. The server speaks Streamable HTTP (not the deprecated HTTP+SSE transport) and is mounted at `/api/ai/mcp`. Every tool call is authorized as the narrowed OAuth principal, server-side, so the model can never reach a tool its token does not allow.

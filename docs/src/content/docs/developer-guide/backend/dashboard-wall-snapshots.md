@@ -1,6 +1,6 @@
 ---
 title: Dashboard wall snapshots
-description: The server-side snapshot contract behind dashboard wall links - the triage wall-view extension point, the dashboards provider and how a data source contributes a snapshot reader.
+description: The server-side snapshots behind dashboard wall links, and how your data source or widget contributes one.
 ---
 
 A dashboard wall link shows one dashboard on an anonymous TV. Dashboard panels normally fetch their data in the browser through each data source's own RPCs, which an anonymous page cannot call. The snapshot contract moves that read to the server: the data source plugin contributes a **snapshot reader**, and the dashboards plugin resolves every panel with it **as the link's creator**.

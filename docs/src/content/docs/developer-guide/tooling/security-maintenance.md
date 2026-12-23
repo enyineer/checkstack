@@ -1,6 +1,6 @@
 ---
 title: "Security maintenance"
-description: "How the daily security-maintenance workflow scans for vulnerabilities, auto-remediates fixable ones into a CI-gated PR, and keeps the managed-override manifest honest."
+description: How the daily workflow scans for vulnerabilities, turns fixable ones into a pull request and keeps the list of managed overrides honest.
 ---
 
 Checkstack keeps its dependency graph patched through a daily, decoupled

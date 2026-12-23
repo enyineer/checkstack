@@ -1,6 +1,6 @@
 ---
 title: Permission mode
-description: The per-conversation approve/auto permission mode, the three gating tiers keyed on a tool's effect, and the invariant that destructive tools can never auto-apply.
+description: The approve and auto modes of a conversation, the three tiers a tool's effect puts it in, and why destructive tools never apply on their own.
 ---
 
 Each chat conversation carries a permission mode, Claude-Code-style, that decides how a non-destructive change a model proposes reaches effect. The mode governs the `mutate` tool branch only: reads always run and destructive tools always require a human approval, regardless of the mode. The default for a new conversation is `approve` (safe-by-default).

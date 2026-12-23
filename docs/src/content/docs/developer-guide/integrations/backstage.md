@@ -1,6 +1,6 @@
 ---
 title: "Backstage"
-description: "Install the Checkstack plugins for Backstage: composable entity cards, home page widgets, scaffolder actions, catalog import, team sync, identity mapping and link review."
+description: "Install the Checkstack plugins for Backstage: entity cards, home widgets, scaffolder actions, catalog import, team sync, identity mapping and link review."
 sidebar:
   order: 1
 ---

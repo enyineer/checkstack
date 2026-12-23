@@ -1,6 +1,6 @@
 ---
 title: "Catalog, dependency, dashboard and embed hooks"
-description: "The core.resource.created, updated and deleted announcements the catalog, dependency, dashboards and embed plugins emit, and the dependency.impact.propagated hook."
+description: The core.resource announcements the catalog, dependency, dashboards and embed plugins emit, and the dependency.impact.propagated hook.
 ---
 
 Plugins that own team-scopable resources announce every create, update and delete with `emitResourceLifecycle` from `@checkstack/backend-api`. It emits `core.resource.created`, `core.resource.updated` or `core.resource.deleted` with the payload `{ resourceType, ids, changedFields? }`. The payload carries ids only, never record data: listeners re-read the record through the owner's API with their own access.

@@ -1,6 +1,6 @@
 ---
 title: "Welcome Tour & Tips"
-description: "Checkstack ships a small, plugin-friendly infrastructure for first-run hints and empty-state coaching. The goal is to make the product self-explanatory to new users without falling back to a fragil…"
+description: Add first-run hints and empty-state coaching to your pages, shown only to people who can act on them.
 ---
 
 Checkstack ships a small, plugin-friendly infrastructure for **first-run hints**

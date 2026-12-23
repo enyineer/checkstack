@@ -30,8 +30,8 @@ By default the engine resolves only the system named by the trigger's context ke
 
 ```yaml
 triggers:
-  - event: time.interval
-    config: { seconds: 60 }
+  - event: automation.interval
+    config: { intervalSeconds: 60 }
 uses_state:
   - "payments-api"
   - "checkout-api"
@@ -59,7 +59,8 @@ triggers:
   - event: healthcheck.system_degraded
     for: { minutes: 30 }   # only if still in the same status after 30 min
 actions:
-  - action: incident.create
+  - id: open_incident
+    action: incident.create
     config:
       title: "{{ trigger.payload.systemName }} is critical"
       severity: critical
@@ -72,14 +73,14 @@ How it works:
 
 - When the trigger fires and its `filter` passes, the engine arms a row in `automation_dwell_timers` (unique on `(automationId, triggerId, contextKey)`), snapshotting the system's current status, and enqueues an `automation-dwell` wake job with the matching delay. No run starts yet. Arming is idempotent: a re-fire while the dwell is still armed PRESERVES the original deadline rather than pushing it, so the window measures "continuously matched since first arm" (HA semantics). This is essential for continuously-firing triggers like a level-triggered `numeric_state` - pushing the deadline on every check would mean it never elapses. A genuine recover-then-recur deletes the row first (re-confirm / inverse-cancel), so a fresh window starts then.
 - At expiry the dwell re-confirms the system is STILL in the status it was in when armed (via the health-state provider). Only then does it evaluate the automation's pre-run conditions and start the run. A recovery within the window therefore cancels the pending fire even without an explicit inverse event.
-- Cancellation is DB-side: deleting the dwell row makes the queue job no-op when it pops (queue jobs are not cancellable). A state-change event that contradicts an armed dwell (e.g. `system.healthy` after a `system.degraded` dwell on the same system) eagerly deletes the row.
+- Cancellation is DB-side: deleting the dwell row makes the queue job no-op when it pops (queue jobs are not cancellable). A state-change event that contradicts an armed dwell (`healthcheck.system_healthy` after a `healthcheck.system_degraded` dwell on the same system) eagerly deletes the row.
 
 > [!IMPORTANT]
 > The dwell row is the source of truth; the queue job is just the wake signal. If the job is lost (process restart, queue backend loss), the stalled sweeper catches the expired row and fires it. Both paths are idempotent via delete-on-fire, so a dwell fires at most once.
 
 ## numeric_state trigger
 
-The built-in `numeric_state` trigger fires off `healthcheck.check.completed` when a numeric field crosses an `above` / `below` threshold. Pair it with a trigger-level `for:` for "above X for Y minutes".
+The `healthcheck.numeric_state` trigger of the health-check plugin fires when a numeric field of one completed check crosses an `above` / `below` threshold. Pair it with a trigger-level `for:` for "above X for Y minutes".
 
 ```yaml
 triggers:
@@ -89,8 +90,9 @@ triggers:
       above: 500
     for: { minutes: 10 }
 actions:
-  - action: notification.send
-    config: { title: "Latency high", body: "{{ trigger.payload.systemId }}" }
+  - id: notify
+    action: notification.send
+    config: { userId: "<user id>", title: "Latency is high", body: "{{ trigger.payload.systemId }}" }
 ```
 
 - `field` is `latencyMs`, or a collector path such as `collectors.http.responseTimeMs` (the value is at `trigger.payload.result.<id>.<field>`). Any other name is refused when you save. For an average or percentile use a `numeric_state` condition, for example on `health.system.p95_latency_ms`.
@@ -98,9 +100,9 @@ actions:
 - The threshold is enforced per-automation by a structured config gate that runs before the operator's template `filter` - so the trigger only fires for automations whose `above` / `below` the completed check actually crossed.
 
 > [!NOTE]
-> v1 is level-triggered: it fires on every completed check whose field is past the threshold. Use `mode: single` and/or a `for:` dwell to avoid alert storms - false-to-true edge de-duplication is a later refinement.
+> The trigger fires on every completed check whose field is past the threshold. Use `mode: single`, a `for:` dwell or both to avoid alert storms.
 >
-> With a `for:` dwell, the window is "continuously above the threshold since first arm" only to the resolution of the cancel signals: a brief dip below the threshold *within* the window is not detected, because `numeric_state` only emits above-threshold events and so produces no below-threshold cancel. The dwell still re-confirms current health status at expiry (so a recovered system won't fire), but precise mid-window numeric edge-cancel is a later refinement. For a true "below threshold cancels" window, model recovery as a separate inverse trigger/automation.
+> With a `for:` dwell, the window is "continuously above the threshold since first arm" only to the resolution of the cancel signals: a brief dip below the threshold *within* the window is not detected, because `numeric_state` only emits above-threshold events and so produces no below-threshold cancel. The dwell still re-confirms current health status at expiry, so a recovered system does not fire. For a true "below threshold cancels" window, model recovery as a separate inverse trigger/automation.
 
 ## Flapping and the windowed transition count
 
@@ -109,7 +111,7 @@ actions:
 
 For rules that need the count as a NUMBER in scope (e.g. to branch a `choose` on how badly a system is flapping, or to combine with other conditions), the health provider also folds a windowed transition count into scope. `health.system.transitions_in_window` is the number of aggregate status changes for the system over the trailing window; the window defaults to 60 minutes and is set per-automation via the top-level `state_window_minutes`. Counting all aggregate transitions (not just unhealthy) is a superset of the unhealthy-transition flapping count.
 
-Author such a rule as a `numeric_state` condition over that field - no new condition variant, no editor change:
+Author such a rule as a `numeric_state` condition over that field:
 
 ```yaml
 triggers:
@@ -120,12 +122,16 @@ conditions:
       value: "health.system.transitions_in_window"
       above: 4          # 5+ status changes in the last 30 min
 actions:
-  - action: incident.create
-    config: { title: "{{ trigger.payload.systemId }} is flapping", severity: warning }
+  - id: open_incident
+    action: incident.create
+    config:
+      title: "{{ trigger.payload.systemName }} is flapping"
+      severity: minor
+      systemIds: ["{{ trigger.payload.systemId }}"]
 ```
 
 > [!NOTE]
-> The count comes from the `health_check_state_transitions` table (Phase 13), which records every aggregate transition. It is pre-resolved into scope once per evaluation (the template engine can't query), so the condition reads it as plain data.
+> The count comes from the `health_check_state_transitions` table, which records every aggregate transition. It is pre-resolved into scope once per evaluation (the template engine can't query), so the condition reads it as plain data.
 
 ## Duration filters
 
@@ -152,34 +158,14 @@ health.system.status == 'unhealthy' && (health.system.in_status_since | older_th
 
 ## Filter extension point
 
-Plugins can contribute their own pure filters through `automationFilterExtensionPoint`. Filters MUST be pure and synchronous - no I/O, no async, no database access - because the engine evaluates them inline during rendering.
-
-```ts
-import { automationFilterExtensionPoint } from "@checkstack/automation-backend-api";
-
-const ext = env.getExtensionPoint(automationFilterExtensionPoint);
-ext.register({
-  id: "percent", // qualified on registration: my-plugin.percent
-  description: "Format a 0-1 ratio as a percentage string.",
-  args: [{ name: "decimals", optional: true }],
-  example: "{{ ratio | my-plugin.percent(1) }}",
-  filter: ({ value, args: [decimals] }) => {
-    const n = typeof value === "number" ? value : Number(value);
-    if (!Number.isFinite(n)) return value;
-    const d = typeof decimals === "number" ? decimals : 0;
-    return `${(n * 100).toFixed(d)}%`;
-  },
-});
-```
-
-A filter whose name collides with a built-in is skipped with a warning rather than overwriting the built-in.
+Plugins contribute their own pure filters through `automationFilterExtensionPoint`. See [Registering a pure filter](/checkstack/developer-guide/backend/automations/extending/#registering-a-pure-filter).
 
 ## Structured conditions
 
 Beyond raw template strings and the `and` / `or` / `not` combinators, conditions support four typed variants. Each evaluates over the pre-resolved scope plus a fresh `now` (the `time` variant recomputes `now` per evaluation - never the frozen scope timestamp). The raw template string stays the escape hatch for anything these don't cover.
 
 > [!TIP]
-> In the visual builder, the condition kind selector offers "numeric state", "time of day", and "system state" alongside expression / and / or / not. Each renders dedicated widgets (an operator dropdown + threshold for numeric, `TimeOfDayInput` + weekday toggles + timezone for time, a status dropdown + a `DurationInput` dwell for state). A trigger card also has a `for:` dwell toggle with a `DurationInput`. The visual and YAML views round-trip losslessly, so anything authored in one is editable in the other.
+> In the visual builder, the condition kind selector offers "numeric state", "time of day", "system state" and outcomes alongside expression / and / or / not. Each renders dedicated widgets (an operator dropdown + threshold for numeric, `TimeOfDayInput` + weekday toggles + timezone for time, a status dropdown + a `DurationInput` dwell for state). A trigger card also has a `for:` dwell toggle with a `DurationInput`. The visual and YAML views round-trip losslessly, so anything authored in one is editable in the other.
 
 ### numeric_state
 
@@ -222,13 +208,13 @@ conditions:
 
 ### outcome
 
-An outcome condition asks whether a registered state outcome holds for the systems a target selects: "System is in maintenance" for group payments. `match: any` (the default) passes when at least one member holds; `match: all` passes only when every member holds, and an empty member set fails. `config` carries the outcome's parameters (validated against its params schema), and `for` requires the outcome to have held at least that long. `for` is only allowed for outcomes that declare `heldSince` and only as seconds, minutes or hours.
+An outcome condition asks whether a registered state outcome holds for the systems a target selects: "System is in maintenance" for group payments. It uses the id of the outcome, the same one its trigger has. `match: any` (the default) passes when at least one member holds; `match: all` passes only when every member holds, and an empty member set fails. `config` carries the outcome's parameters (validated against its params schema), and `for` requires the outcome to have held at least that long. `for` is only allowed for outcomes that declare `heldSince` and only as seconds, minutes or hours.
 
 ```yaml
 conditions:
   - not:
       outcome:
-        id: maintenance.system_in_maintenance
+        id: maintenance.maintenance_starts
         target: { groups: [grp_payments], exclude: { systems: [sys_legacy] } }
         match: any
   - outcome:
@@ -251,7 +237,7 @@ In a `wait_until`, an outcome condition registers the kind-level wake ref `<enti
 
 `explainRun` and `checkEvent` break every condition into `clauses` with the actual and expected value of each leaf. The explainer (`core/automation-backend/src/explain/explain-condition.ts`) dispatches through the same `classifyCondition` as `evaluateCondition` and calls the same leaf `inspect*` functions in `structured-conditions.ts` (the evaluator's `evaluate*` wrappers return only their `passed`), so the explanation cannot drift from dispatch. A clause's optional `depth` nests it under the closest earlier clause with a smaller depth; `all` / `any` / `not` groups head their children. A `time` clause's `detail` names the clock it used.
 
-A failing `condition` step records what it read on the step's `resultPayload.conditionRead` (`dispatch/condition-reads.ts`): `{ evaluatedAt, values, omitted? }`, where `values` is a sparse copy of exactly the `health.*`, `variables.*`, `artifacts.*`, `repeat.*` and `outcomes.*` values the evaluation read (an outcome leaf records its whole snapshot entry). The verdict always comes from evaluating the guard on the raw scope. Only when it fails does `traceFailedCondition` re-evaluate it, with the same `now`, against `trackScopeReads(scope).view`, a Proxy over those subtrees that notes every read. If that re-evaluation disagrees (for example an object compared with itself through two paths), the record is flagged `traceMismatch: true` and a warning is logged. Tracing reads every path the evaluation touches, so dynamic paths (`variables[trigger.payload.key]`) and values handed to filters are recorded, and a branch a short-circuit skipped is not. The values are redacted with the example-values `redactSensitive` and masked for run secrets by the run store. The engine evaluates the guard with `evaluateCondition(..., { now: evaluatedAt })`, so a `time` explanation uses the exact instant. `explainRun` prefers this record; steps written before it existed have no `conditionRead` and fall back as below.
+A failing `condition` step records what it read on the step's `resultPayload.conditionRead` (`dispatch/condition-reads.ts`): `{ evaluatedAt, values, omitted? }`, where `values` is a sparse copy of exactly the `health.*`, `variables.*`, `artifacts.*`, `repeat.*` and `outcomes.*` values the evaluation read (an outcome leaf records its whole snapshot entry). The verdict always comes from evaluating the guard on the raw scope. Only when it fails does `traceFailedCondition` re-evaluate it, with the same `now`, against `trackScopeReads(scope).view`, a Proxy over those subtrees that notes every read. If that re-evaluation disagrees (for example an object compared with itself through two paths), the record is flagged `traceMismatch: true` and a warning is logged. Tracing reads every path the evaluation touches, so dynamic paths (`variables[trigger.payload.key]`) and values handed to filters are recorded, and a branch a short-circuit skipped is not. The values are redacted with the example-values `redactSensitive` and masked for run secrets by the run store. The engine evaluates the guard with `evaluateCondition(..., { now: evaluatedAt })`, so a `time` explanation uses the exact instant. `explainRun` prefers this record. A step without a `conditionRead` falls back as below.
 
 Both explainers evaluate against the state dispatch reads. `resolveExplainState` (`explain/explain-state.ts`) returns the run's durable scope snapshot (`automation_run_state`, kept only while a run is running or waiting) when there is one, so `health.*`, `variables.*` and the runtime `artifacts.*` are what the guard saw. Otherwise it calls the dispatch `enrichScopeWithState` for the trigger's context system plus `uses_state`. Clauses that read health name the source (`run-snapshot`, `live` or `none`) in their `detail`. Without a snapshot, outcome conditions are read live the same way, as the automation's `runAs`. An outcome clause reads "3 of 14 hold; match all", names the membership source in its `detail` (target parts, hidden and stateless members), and lists up to 10 failing members as child clauses with their actual state and why they fail. `checkEvent` only lays the `health` and `outcomes` parts over its scope, because pre-run gates never see step outputs. Without a record, a condition step is explained at its `startedAt` (the row is created just before the check), and a time verdict that differs at its `finishedAt` is called out.
 
@@ -273,14 +259,18 @@ explainCondition({
 
 ```yaml
 actions:
-  - action: incident.create
-    config: { title: "{{ trigger.payload.systemName }} down", severity: critical }
+  - id: open_incident
+    action: incident.create
+    config:
+      title: "{{ trigger.payload.systemName }} is down"
+      severity: critical
+      systemIds: ["{{ trigger.payload.systemId }}"]
   - wait_until:
       condition: "health.system.status == 'healthy'"
-      timeout_seconds: 3600       # wait up to 1h
-      continue_on_timeout: true   # default; false = fail the run on timeout
+      timeout_seconds: 3600        # wait up to 1h
+      continue_on_timeout: true    # default; false = fail the run on timeout
   - action: incident.resolve
-    config: { incidentId: "{{ artifacts.incident.id }}" }
+    config: { incidentId: "{{ artifacts.open_incident.incident.incidentId }}" }
 ```
 
 - `condition` accepts any condition shape - a template string or a structured `numeric_state` / `time` / `state` / `outcome` variant.
@@ -289,4 +279,4 @@ actions:
 - Works nested inside `choose` / `parallel` / `repeat` - the engine resumes through the same remainder mechanism as every other suspend.
 
 > [!IMPORTANT]
-> Like every suspend, `wait_until` survives a restart: the wait lock + wake-index rows are the source of truth, an `ENTITY_CHANGED` is the wake signal, and the stalled sweeper applies the timeout policy as a backstop if the timer job is lost. Resumes take the per-run advisory lock, so a wake and a sweep can't double-resume. The `poll_seconds` field is now inert (waits are woken by change, not polled). For the full mechanism, see [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).
+> Like every suspend, `wait_until` survives a restart: the wait lock + wake-index rows are the source of truth, an `ENTITY_CHANGED` is the wake signal, and the stalled sweeper applies the timeout policy as a backstop if the timer job is lost. Resumes take the per-run advisory lock, so a wake and a sweep can't double-resume. For the full mechanism, see [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).

@@ -222,5 +222,3 @@ For the per-run view (pass/fail rows with expected vs actual), see the Assertion
 - [Health check data management](/checkstack/developer-guide/backend/healthchecks/data-management/) - the tiered storage and aggregation the buckets come from.
 - [Master-detail pattern](/checkstack/developer-guide/frontend/master-detail/) - the run history split view and `RunDetailPanel`.
 - [Extension points](/checkstack/developer-guide/frontend/extension-points/) - the general slot system.
-</content>
-</invoke>

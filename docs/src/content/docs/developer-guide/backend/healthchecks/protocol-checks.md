@@ -1,6 +1,6 @@
 ---
 title: "Protocol checks over raw sockets"
-description: "How the SMTP, IMAP, POP3, LDAP, MQTT and WebSocket checks open guarded connections, upgrade to TLS and report certificates, and the helpers you reuse for a new protocol."
+description: How the SMTP, IMAP, POP3, LDAP, MQTT and WebSocket checks open guarded connections and upgrade to TLS, and the helpers you reuse for a new protocol.
 ---
 
 Health checks that speak a TCP protocol themselves (mail, directory, messaging, WebSocket) share one set of helpers in `@checkstack/net-probe-utils`, so every protocol applies the same destination guard, the same TLS handling and the same result fields. Reuse them when you add a protocol.

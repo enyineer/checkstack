@@ -147,11 +147,16 @@ The health triggers (`healthcheck.system_degraded`, `healthcheck.system_health_r
 ### Open an incident only when production is unhealthy
 
 ```yaml
-trigger: healthcheck.system_degraded
-filter: "trigger.payload.environmentId == 'production'"
+triggers:
+  - event: healthcheck.system_degraded
+    filter: "trigger.payload.environmentId == '<environment id>'"
 actions:
-  - openIncident:
-      title: "Production degraded: {{ trigger.payload.systemId }}"
+  - id: open_incident
+    action: incident.create
+    config:
+      title: "{{ trigger.payload.systemName }} is degraded in production"
+      severity: major
+      systemIds: ["{{ trigger.payload.systemId }}"]
 ```
 
 ### Alert on any environment change (default behavior)

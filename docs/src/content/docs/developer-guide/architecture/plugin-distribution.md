@@ -1,6 +1,6 @@
 ---
 title: "Plugin distribution and packing"
-description: "Pack and publish a Checkstack plugin: package.json shape, plugin-pack and doctor, host compatibility, shared dependencies, the compat CI check and install channels."
+description: "Pack and publish a plugin: package.json shape, plugin-pack and doctor, host compatibility, shared dependencies, the compat check and install channels."
 ---
 
 This guide is for plugin authors: anyone publishing a Checkstack plugin that operators install through the Plugin Manager. It covers the required `package.json` shape, packing with `plugin-pack`, single package versus bundle, host and dependency compatibility, the `compat` CI check, and the channels an operator installs from.

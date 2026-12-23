@@ -1,6 +1,6 @@
 ---
 title: "App shell"
-description: "The Porcelain app shell: sidebar, top bar, scrolling contract, breadcrumbs, global scope, page context, kiosk mode, Starred and Recent, and the slots plugins fill."
+description: "The app shell: sidebar, top bar, scrolling, breadcrumbs, global scope, page context, kiosk mode and the slots plugins fill."
 ---
 
 The app shell is the chrome around every `chrome: "app"` page: the sidebar, the top bar, the breadcrumb row and an optional right-hand panel. It lives in `core/frontend` and knows no domain plugin. Plugins fill it through slots defined in `@checkstack/frontend-api`, and pages talk to it through a few hooks: `useGlobalScope()`, `useBreadcrumbLabel()`, `usePageContext()` and `useKioskMode()`.

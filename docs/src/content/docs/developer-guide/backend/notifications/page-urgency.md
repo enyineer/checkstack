@@ -1,6 +1,6 @@
 ---
 title: Page urgency and notifyUsers
-description: How a plugin sends a page that bypasses quiet hours and digests, the notifyUsers service procedure, call flow ids and the guards that keep pages from being held.
+description: "Send a page that bypasses quiet hours and digests: the notifyUsers procedure, call flow ids and the guards that keep pages from being held."
 ---
 
 A page is a notification that must reach one person now and needs an acknowledgement, for example an on-call alert. The platform marks it with `urgency: "page"` on the notification payload. Quiet hours, hourly and daily digests and the recipient's own critical-bypass setting never hold a page.

@@ -116,11 +116,19 @@ You do not configure this split. It follows automatically from the per-environme
 The health triggers (`System health degraded`, `System health restored`, `System health changed`) fire for **both** the per-environment changes and the system rollup change:
 
 - An automation that scopes on the system (reading `trigger.payload.systemId`, or partitioning by system) keeps firing off the rollup exactly as before. The rollup payload carries the bare `systemId` and **no** `environmentId`.
-- A per-environment change additionally carries the optional `trigger.payload.environmentId`. Filter on it to react to a specific environment, for example "open an incident only when `production` is unhealthy":
+- A per-environment change additionally carries the optional `trigger.payload.environmentId`. Filter on it to react to a specific environment, for example "open an incident only when production is unhealthy". It holds the id of the environment, not its name:
 
 ```yaml
-trigger: healthcheck.system_degraded
-filter: "trigger.payload.environmentId == 'production'"
+triggers:
+  - event: healthcheck.system_degraded
+    filter: "trigger.payload.environmentId == '<environment id>'"
+actions:
+  - id: open_incident
+    action: incident.create
+    config:
+      title: "{{ trigger.payload.systemName }} is degraded in production"
+      severity: major
+      systemIds: ["{{ trigger.payload.systemId }}"]
 ```
 
 An automation that does not reference `environmentId` is unaffected by the new per-environment events because the rollup change still fires for it.

@@ -1,9 +1,9 @@
 ---
 title: "Entity state machine"
-description: "Expose a plugin's domain state as a reactive entity with defineEntity, the non-reactive escape hatch, cross-plugin change subscriptions, and entity-driven triggers."
+description: Expose your plugin's state as a reactive entity with defineEntity, subscribe to changes across plugins and declare entity-driven triggers.
 ---
 
-The entity state machine is the framework primitive every plugin uses to make its domain state reactive. `defineEntity` is a reactive WRAPPER: it owns NO current-state storage of its own. Each plugin keeps its state where it already lives (its own table, an in-memory map, or a computed aggregate) and supplies a `read` accessor; every reactive-state write goes through the single `handle.mutate` entry point, which snapshots the previous state via `read`, runs the plugin's own write, and records the change. One `defineEntity` declaration replaces an ad-hoc change hook, a current-state query helper, and the since/duration bookkeeping that domains used to reimplement on their own - without duplicating the state itself. The automation engine consumes the resulting reactive surface for trigger routing, condition scope, and reactive waits, so state declared this way is automatically visible to automations and state declared off-pattern is structurally invisible to them. This page is the plugin-author guide; for the queue/wake machinery the change events drive, see [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).
+The entity state machine is the framework primitive every plugin uses to make its domain state reactive. `defineEntity` is a reactive WRAPPER: it owns NO current-state storage of its own. Each plugin keeps its state where it already lives (its own table, or a value computed from its tables) and supplies a `read` accessor; every reactive-state write goes through the single `handle.mutate` entry point, which snapshots the previous state via `read`, runs the plugin's own write, and records the change. One `defineEntity` declaration replaces an ad-hoc change hook, a current-state query helper, and the since/duration bookkeeping that domains used to reimplement on their own - without duplicating the state itself. The automation engine consumes the resulting reactive surface for trigger routing, condition scope, and reactive waits, so state declared this way is automatically visible to automations and state declared off-pattern is structurally invisible to them. This page is the plugin-author guide; for the queue/wake machinery the change events drive, see [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).
 
 ## Design principle: no state duplication
 
@@ -60,7 +60,7 @@ export const INCIDENT_ENTITY_KIND = entityKind("incident");
 
 export const IncidentEntityStateSchema = z.object({
   status: z.enum(["open", "acknowledged", "resolved"]),
-  severity: z.enum(["warning", "critical"]),
+  severity: z.enum(["minor", "major", "critical"]),
   systemIds: z.array(z.string()),
 });
 export type IncidentEntityState = z.infer<typeof IncidentEntityStateSchema>;
@@ -71,24 +71,29 @@ export const incidentEntityType = defineEntityType({
   state: IncidentEntityStateSchema,
 });
 
-let incidentEntity: EntityHandle<IncidentEntityState> | undefined;
-
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    const entity = env.getExtensionPoint(entityExtensionPoint);
-    incidentEntity = entity.defineEntity({
-      ...incidentEntityType,
-      // PLUGIN-BACKED: read straight from the incident service's own tables.
-      // There is no framework copy of this state.
-      read: (ids) => incidentService.getManyEntityStates(ids),
+    env.registerInit({
+      schema,
+      deps: {},
+      init: async ({ database }) => {
+        const incidentService = new IncidentService(database);
+        const entity = env.getExtensionPoint(entityExtensionPoint);
+        const incidentEntity: EntityHandle<IncidentEntityState> = entity.defineEntity({
+          ...incidentEntityType,
+          // PLUGIN-BACKED: read straight from the incident service's own tables.
+          // There is no framework copy of this state.
+          read: (ids) => incidentService.getManyEntityStates(ids),
+        });
+        incidentService.useEntity(incidentEntity);
+      },
     });
-    // ...
   },
 });
 ```
 
-automation-backend registers the extension-point impl in its `register()` phase, so other plugins can resolve it and call `defineEntity` during their own `register()` or `init()`; cross-plugin calls are Proxy-buffered until the impl registers. Declare the entity in `register()` (as above) or in `init()` once your service and DB deps exist - whichever fits your plugin's wiring. Keep the returned handle on your service and call it from every site that mutates your state and used to emit an ad-hoc hook.
+Call `defineEntity` from `init`, once your service and database exist. `env.getExtensionPoint` is not available in `register`. Keep the returned handle on your service and call it from every site that changes your state.
 
 A malformed registration hard-fails the loader at startup: a non-`z.object` state, a missing or duplicate `kind`, or a missing / non-function `read`.
 
@@ -250,7 +255,7 @@ await handle.mutate({
 });
 ```
 
-The heartbeat monitor detects the online->offline edge from DURABLE state alone - it reads every satellite's `(last_heartbeat_at, last_connection_event)`, computes status, and fires `heartbeat_lost` for any that is `offline` while still marked `connected`. This works on whichever pod claims the check job, with NO pod-local baseline, fixing a defect where a pod with an empty in-memory map never observed the satellite online and so left the status stuck `online` after a crash. The in-process WebSocket registry still exists, but ONLY as the pod-local live-socket map used to route messages to a connection physically held by THIS pod; it is never read as the entity's state. Mark it `declareNonReactiveState({ reason: "bookkeeping" })`. This is exactly the distinction the [horizontal-scale rule](#horizontal-scale) draws: the durable, computed-on-read status is the entity, the socket map is pod-local bookkeeping.
+The heartbeat monitor detects the online->offline edge from DURABLE state alone - it reads every satellite's `(last_heartbeat_at, last_connection_event)`, computes status, and fires `heartbeat_lost` for any that is `offline` while still marked `connected`. This works on whichever pod claims the check job, with NO pod-local baseline. The in-process WebSocket registry still exists, but ONLY as the pod-local live-socket map used to route messages to a connection physically held by THIS pod; it is never read as the entity's state. Mark it `declareNonReactiveState({ reason: "bookkeeping" })`. This is exactly the distinction the [horizontal-scale rule](#horizontal-scale) draws: the durable, computed-on-read status is the entity, the socket map is pod-local bookkeeping.
 
 ## Horizontal scale
 
@@ -258,9 +263,9 @@ The platform runs as N pods sharing one database, so a reactive entity's current
 
 The rule, the guard, and the test:
 
-- **Rule.** [State management & horizontal scale](https://github.com/enyineer/checkstack/blob/main/.claude/rules/state-and-scale.md) is the principle: a reactive entity's `read` MUST resolve from shared, durable storage (the plugin's own Postgres tables, or a derivation of them), never from process-local memory. In-memory is allowed only for genuinely pod-local infrastructure that is never the queryable source of truth (a live-socket registry), marked `declareNonReactiveState`.
-- **Lint.** The `checkstack/no-pod-local-entity-state` ESLint rule is a forcing-function tripwire at the `defineEntity({ read })` boundary: it flags a `read` that reads a `Map`/`Set` or calls `.get`/`.has` on an in-memory structure, and warns (`needsAssertion`) when it cannot confirm durability so the author asserts it with a reason. It is wired at `warn`, never escalated to an error.
-- **Integration test.** `cross-pod-read-consistency.it.test.ts` is the deterministic backstop the single-process suite cannot provide. It models two pods as two registries over two connections pointed at the same database, and asserts a write driven on pod A is visible to pod B's `read` for a durable kind (with a pod-local kind as a negative control that proves the test has teeth).
+- **Rule.** A reactive entity's `read` MUST resolve from shared, durable storage (the plugin's own Postgres tables, or a derivation of them), never from process-local memory. In-memory is allowed only for genuinely pod-local infrastructure that is never the queryable source of truth (a live-socket registry), marked `declareNonReactiveState`.
+- **Lint.** The `checkstack/no-pod-local-entity-state` ESLint rule (`@checkstack/eslint-plugin`) checks the `defineEntity({ read })` boundary: it flags a `read` that reads a `Map`/`Set` or calls `.get`/`.has` on an in-memory structure, and warns (`needsAssertion`) when it cannot confirm durability so the author asserts it with a reason. It is a warning.
+- **Integration test.** In the Checkstack repository, `cross-pod-read-consistency.it.test.ts` proves it. It models two pods as two registries over two connections pointed at the same database, and asserts a write driven on pod A is visible to pod B's `read` for a durable kind (with a pod-local kind as a negative control that proves the test has teeth).
 
 > [!IMPORTANT]
 > Working triggers do NOT prove the read path is scale-correct. Entity change events propagate cluster-wide via the event bus, so `onEntityChanged` consumers and trigger routing fire correctly even when the current-state read is pod-local and broken. Verify the read path separately.
@@ -301,7 +306,7 @@ A system id is stored as bare text by every plugin that references it (a plugin 
 | ai | via `coreHooks.resourceDeleted`: the system-scoped memories of the system (a memory has one system, so the whole row goes) |
 | status-page | via `coreHooks.resourceDeleted`: the id leaves every email subscriber's system filter, and a subscriber whose filter named only that system is removed (see [Anonymous email subscriptions](/checkstack/developer-guide/architecture/status-pages/)) |
 
-`scripts/system-deleted-cleanup.test.ts` enumerates every backend schema with a `system_id` column and fails when a plugin is neither handled nor exempt with a written reason, so a new plugin cannot forget the cleanup. Each plugin that adds the cleanup also ships a forward-only migration that removes the references accumulated before it existed (guarded by `to_regclass` on the catalog table, so it is a no-op without it).
+In the Checkstack repository, `scripts/system-deleted-cleanup.test.ts` enumerates every backend schema with a `system_id` column and fails when a plugin is neither handled nor exempt with a written reason. In your own plugin, cover the cleanup with a test that fires `coreHooks.resourceDeleted`. Each plugin that adds the cleanup also ships a forward-only migration that removes the references accumulated before it existed (guarded by `to_regclass` on the catalog table, so it is a no-op without it).
 
 ### Delivery semantics
 
@@ -313,7 +318,7 @@ Pick the delivery mode by what the handler does:
 > [!NOTE]
 > `delivery` is required. With one instance both modes look the same; the wrong one shows only with several: a `broadcast` runs a write N times, a `work-queue` leaves the state of all other processes stale.
 
-Subscriptions are registered eagerly during your plugin's `register()` / `init()`; the underlying hook wiring is deferred until automation-backend reaches `afterPluginsReady` (the only place `onHook` is injected). The call returns an idempotent unsubscribe handle.
+Subscribe from `init`; the hook is wired once automation-backend is ready.
 
 ## Entity-driven triggers
 
@@ -408,11 +413,11 @@ Fields a trigger's `payloadSchema` declares but that are NOT derivable from the 
 
 Two reactive consumers read entity state through each kind's `read` accessor, both kind-agnostically:
 
-- **Scope projection.** Before a run starts (and on resume, and at the trigger gate), the engine resolves the referenced entity refs through each kind's `getMany` resolver (which routes to that kind's `read`) and folds them into scope under `state.<kind>.<id>.<field>`. Conditions and templates read it as plain data: `state.slo['payments-slo'].budgetRemainingPercent`, `state.incident['abc'].severity`. This minimal `state.<kind>` view is the small reactive subset each kind's `defineEntity` exposes. Health additionally has a SEPARATE, richer projection: `scope.health.*` is the full health condition snapshot (status, latency, success rate, in-maintenance, transitions-in-window, ...) resolved through the healthcheck RPC, because the health aggregate is computed on read rather than stored as a framework row. The two coexist by design, not as a migration shim: `state.health.*` is the minimal reactive entity view, `scope.health.*` is the rich snapshot the structured `state` / `numeric_state` evaluators read, owned solely by the RPC path.
+- **Scope projection.** Before a run starts (and on resume, and at the trigger gate), the engine resolves the referenced entity refs through each kind's `getMany` resolver (which routes to that kind's `read`) and folds them into scope under `state.<kind>.<id>.<field>`. Conditions and templates read it as plain data: `state.slo['payments-slo'].budgetRemainingPercent`, `state.incident['abc'].severity`. This minimal `state.<kind>` view is the small reactive subset each kind's `defineEntity` exposes. Health additionally has a SEPARATE, richer projection: `scope.health.*` is the full health condition snapshot (status, latency, success rate, in-maintenance, transitions-in-window, ...) resolved through the healthcheck RPC, because the health aggregate is computed on read rather than stored as a framework row. `state.health.*` is the minimal reactive entity view, `scope.health.*` is the rich snapshot the structured `state` / `numeric_state` evaluators read, owned solely by the RPC path.
 - **Reactive `wait_until`.** A suspended `wait_until` never polls. At suspend time the engine statically extracts the `state.*` refs the condition reads and inserts wake-index rows keyed by `${kind}:${id}`. A relevant change wakes the wait, re-resolves scope, and re-evaluates the condition synchronously. When an id is dynamic the engine records a kind-level wildcard `${kind}:*` so the wait wakes on any change of that kind and re-evaluates - a few extra wakes, never a silent stall.
 
 ```yaml
-# React to a derived SLO budget threshold (no pre-baked budget hooks).
+# React to an SLO budget threshold.
 triggers:
   - event: healthcheck.system_health_changed
 conditions:
@@ -420,8 +425,9 @@ conditions:
       value: "state.slo['payments-slo'].budgetRemainingPercent"
       below: 20
 actions:
-  - action: notification.send
-    config: { title: "Payments error budget under 20%" }
+  - id: notify
+    action: notification.send
+    config: { userId: "<user id>", title: "Payments error budget under 20%", body: "See the SLO" }
 ```
 
 See [the sensing layer](/checkstack/developer-guide/backend/automations/sensing-layer/) for the condition grammar and the `state.<kind>` scope reference, and [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/) for how a change becomes a run.

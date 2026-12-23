@@ -1,6 +1,6 @@
 ---
 title: "Observability: Correlation IDs and Structured Logging"
-description: "How every request through a Checkstack backend router is automatically tagged with a correlation ID, plugin ID, and user ID via the correlationMiddleware, and how plugin authors can extend the bound metadata in their handlers."
+description: How every backend request gets a correlation id, plugin id and user id in its logs, and how your handler adds fields and metrics.
 ---
 
 Every request that flows through a Checkstack oRPC router is tagged

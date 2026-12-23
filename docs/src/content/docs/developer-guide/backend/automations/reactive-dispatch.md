@@ -1,7 +1,9 @@
 ---
 title: "Reactive dispatch pipeline"
-description: "The two-stage entity-change queue, the wake-index that makes wait_until reactive, the removal of polling and the template trigger, and the durability model."
+description: "How state changes start and wake runs: the two-stage entity-change queue, the wake index behind wait_until, and what survives a restart."
 ---
+
+You do not need this page to write a plugin. It explains how the automation engine turns a state change into a run.
 
 The automation engine reacts to state changes instead of polling for them. A change to a reactive entity flows through a two-stage work-queue pipeline that routes the change to interested triggers and waiting runs, then fans execution out across instances. Suspended `wait_until` actions are woken by a wake-index rather than re-checked on a timer, so the engine scales horizontally without N pods doing N times the redundant condition evaluation. This page is the runtime contract for that pipeline; for how a plugin produces the entity changes it consumes, see [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
 

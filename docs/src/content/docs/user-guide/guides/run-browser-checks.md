@@ -1,6 +1,6 @@
 ---
 title: "Run browser checks"
-description: "Run browser checks with the checkstack-browser images, on the core or a satellite: container settings, egress rules, resources, secrets, screenshots and the Test now element picker."
+description: "Run browser checks with the checkstack-browser images on the core or a satellite: container settings, egress, resources, secrets and screenshots."
 ---
 
 A browser check opens a real Chromium, runs your steps (open a page, click, type, assert) and reports the result like any other health check. Chromium is large, so it ships in separate image variants and the normal images stay unchanged. This guide covers which image to run, the container settings it needs, what a browser is allowed to reach, and what a run costs. To build the steps, see [Browser check steps](/checkstack/user-guide/reference/browser-check-model/).

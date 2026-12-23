@@ -1,6 +1,6 @@
 ---
 title: "Storage platform"
-description: "The platform blob storage contract: namespaces, size classes, the streamed content-addressed StorageService, adapters, moves, clean-up and the guards that keep big files out of Postgres."
+description: "Store files from your plugin: namespaces, size classes, the streamed StorageService, storage adapters, clean-up, and the guards for big files."
 ---
 
 Checkstack keeps feature files (script package archives, speech models, engine binaries, offline bundles) in one place: the storage platform. A feature asks for a **namespace**, stores objects by the **SHA-256 of their bytes**, and never knows which adapter holds them. An administrator picks the adapter per **size class** in **Settings > Platform > Storage**; the platform streams every byte, verifies it while writing, moves objects between adapters and cleans up what no feature references.

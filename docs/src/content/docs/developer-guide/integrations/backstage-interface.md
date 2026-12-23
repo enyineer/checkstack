@@ -1,6 +1,6 @@
 ---
 title: "Backstage interface"
-description: "The frozen Checkstack contract a Backstage plugin builds against: widget procedures, the widget layout schema, annotations, OAuth registration and import config."
+description: "The frozen contract a Backstage plugin builds against: widget procedures, the layout schema, annotations, OAuth registration and import config."
 ---
 
 This page is the frozen interface between Checkstack and a Backstage plugin. It was committed first (phase P1-freeze) so the Checkstack work and the Backstage plugin can proceed in parallel against one stable contract. The host pins the widget JSON Schema by its sha256, so the two sides agree on exactly one vocabulary.

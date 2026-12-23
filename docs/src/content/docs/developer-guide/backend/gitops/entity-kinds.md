@@ -22,13 +22,13 @@ Plugins can also **extend** existing kinds by adding namespaced spec fields (e.g
 ┌─────────────────────────────────────────────────────────────┐
 │                     YAML Descriptor                         │
 │                                                             │
-│  apiVersion: checkstack.io/v1                         │
+│  apiVersion: checkstack.io/v1                               │
 │  kind: System                                               │
 │  metadata:                                                  │
 │    name: payment-api                                        │
 │  spec:                                                      │
-│    description: Payment processing API                      │
-│    healthcheck:               ← extension namespace         │
+│    fields: { tier: "1" }                                    │
+│    healthchecks:              ← extension namespace         │
 │      - ref:                                                 │
 │          kind: Healthcheck                                  │
 │          name: payment-db-check                             │
@@ -48,7 +48,7 @@ Plugins can also **extend** existing kinds by adding namespaced spec fields (e.g
 All YAML descriptors follow the Kubernetes-inspired envelope format:
 
 ```yaml
-apiVersion: checkstack.io/v1    # Required. Must match a registered kind.
+apiVersion: checkstack.io/v1    # Required. The only value.
 kind: System                           # Required. The entity kind name.
 metadata:                              # Required. Common fields.
   name: my-system                      # Required. URL-safe identifier (lowercase, hyphens).
@@ -58,8 +58,9 @@ metadata:                              # Required. Common fields.
     team: platform
   tags:                                # Optional. String tags.
     - production
-spec:                                  # Kind-specific configuration.
-  # ... fields defined by the kind's specSchema
+spec:                                  # Required. The fields of the kind.
+  fields:                              # `fields` is one of the System kind.
+    tier: "1"
 ```
 
 ## Registering a Kind
@@ -336,7 +337,7 @@ kind: System
 metadata:
   name: payment-api
 spec:
-  healthcheck:
+  healthchecks:
     - ref:
         kind: Healthcheck        # The kind of the referenced entity
         name: payment-db-check   # The metadata.name of the referenced entity
@@ -432,7 +433,7 @@ const { events } = await gitopsClient.listProvenanceEvents({
 
 Use `${{ secrets.NAME }}` template syntax for sensitive values that should be resolved from the GitOps secret store:
 
-```yaml
+```yaml partial
 spec:
   config:
     password: "${{ secrets.my-database-password }}"
@@ -686,7 +687,7 @@ metadata:
   name: payment-api
   title: Payment API
 spec:
-  healthcheck:
+  healthchecks:
     - ref:
         kind: Healthcheck
         name: payment-db-check
@@ -698,7 +699,7 @@ kind: Healthcheck
 metadata:
   name: payment-db-check
 spec:
-  strategy: postgres
+  strategy: healthcheck-postgres.postgres
   intervalSeconds: 60
   config:
     host: db.internal

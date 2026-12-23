@@ -185,4 +185,3 @@ interface RunDetailPanelProps {
 - [Health check charts](/checkstack/developer-guide/frontend/healthcheck-charts/) - the auto tile grid `RunDetailPanel` renders in its Charts tab.
 - [List states](/checkstack/developer-guide/frontend/list-states/) - empty, loading, and error affordances for the master list.
 - [Performance and accessibility](/checkstack/developer-guide/frontend/performance/) - how animation is gated behind Reduce motion.
-</content>

@@ -1,6 +1,6 @@
 ---
 title: "Integration test lane"
-description: "The default unit/fakes lane versus the env-gated real-Postgres/Redis integration lane, how to run each, and when to reach for withTestDb instead of createMockDb."
+description: "The unit lane with fakes and the integration lane with real Postgres and Redis: how to run each, and when to use withTestDb instead of createMockDb."
 ---
 
 Tests run in two lanes. The default lane uses fakes and runs on every change; it covers all logic and happy paths and stays fast. A separate, surgical integration lane runs only against real Postgres and real Redis/BullMQ, gated behind an env flag, and asserts only the handful of external-runtime contracts that fakes cannot model. This split keeps the fast feedback loop fast while still pinning the seams where our code depends on real third-party semantics. Use bun's test runner for both, in line with [the project testing doctrine](/checkstack/developer-guide/testing/backend-utilities/).

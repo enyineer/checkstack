@@ -1,6 +1,6 @@
 ---
 title: "Script sandbox"
-description: "The layered OS-level sandbox around the shared script runners: per-layer configuration, capability detection, graceful degradation, and the cross-platform enforcement matrix."
+description: "The operating system sandbox around script runners: configuration of each layer, detection, degradation, and what is enforced on which platform."
 ---
 
 Script and shell health checks, and the `run_shell` / `run_script`

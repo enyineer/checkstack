@@ -1,6 +1,6 @@
 ---
 title: Running in a corporate network
-description: Reach the internet through a proxy, trust a TLS-intercepting proxy's certificate, send downloads to Artifactory or Nexus, and seed a mirror for an air-gapped install.
+description: Reach the internet through a proxy, trust a private certificate, download from Artifactory or Nexus, and seed a mirror for an air-gapped install.
 ---
 
 Many networks only allow outbound traffic through a proxy, re-sign HTTPS traffic with a corporate certificate, or allow no internet at all. Checkstack handles all three from one page, **Settings > Platform > Outbound network** (`/settings/outbound-proxy`), so you do not need to bake certificates into images or set environment variables on every pod. You need the `outbound-proxy.settings.manage` access rule, which is part of the administrator role.

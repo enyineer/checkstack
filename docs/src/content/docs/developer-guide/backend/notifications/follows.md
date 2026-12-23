@@ -270,7 +270,9 @@ env.getExtensionPoint(notificationAudienceExtensionPoint).register({
     return { delivered: 1 }; // optional: for the delivery log
   },
 });
-``` With an `idempotencyKey` the fan-out happens at most once per (sink, key):
+```
+
+With an `idempotencyKey` the fan-out happens at most once per (sink, key):
 each sink claims its own (sink id, key) in
 `notification_audience_dispatches` before it runs, so a retried call on any pod
 emails nobody twice. A send that fails releases its claim, and `notifyFollowers`

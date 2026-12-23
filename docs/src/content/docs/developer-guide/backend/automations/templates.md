@@ -28,7 +28,7 @@ A template may name ids of its own plugin, of the automation platform, and of an
 
 ## Defining and registering a template
 
-Define each template with `defineAutomationTemplate` in its own file (by convention `src/automation-templates.ts`) and register the list in `register()`. The helper parses the template when the module loads, so a structural mistake (an unknown icon, a `{{ }}`-wrapped condition, a missing field) fails your tests with the template id in the message.
+Define each template with `defineAutomationTemplate` in its own file (by convention `src/automation-templates.ts`) and register the list from `init`. The helper parses the template when the module loads, so a structural mistake (an unknown icon, a `{{ }}`-wrapped condition, a missing field) fails your tests with the template id in the message.
 
 ```ts
 // src/automation-templates.ts
@@ -73,12 +73,12 @@ export const healthCheckAutomationTemplates: AutomationTemplateInput[] = [
 ```
 
 ```ts
-// src/index.ts, inside register(env)
+// src/index.ts, inside init
 const templates = env.getExtensionPoint(automationTemplateExtensionPoint);
 for (const template of healthCheckAutomationTemplates) templates.register(template);
 ```
 
-Supply an unqualified `id`; the registry qualifies it with your plugin id (`healthcheck.recheck-after-incident`) and stamps `ownerPluginId` for the attribution badge. A contributor may omit schema defaults (`enabled`, `continue_on_error`, `conditions`, `mode`); the registry normalizes the template on registration. Register in `register()` rather than `init()`: the extension point buffers, and the repository-wide test only sees registrations it can reach.
+Supply an unqualified `id`; the registry qualifies it with your plugin id (`healthcheck.recheck-after-incident`) and stamps `ownerPluginId` for the attribution badge. A contributor may omit schema defaults (`enabled`, `continue_on_error`, `conditions`, `mode`); the registry normalizes the template on registration. Register from `init`. The extension point buffers, so load order does not matter, and the repository-wide test runs every plugin's `init`.
 
 `automationPrimitiveIds` holds the qualified ids of the platform's own primitives: `log`, `notifyUser`, `aiAnalyze`, `cron` and `interval`.
 

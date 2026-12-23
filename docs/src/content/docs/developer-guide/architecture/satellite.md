@@ -1,6 +1,6 @@
 ---
 title: "Satellites"
-description: "The satellite protocol: enrollment and token auth, the assignment dispatch and result contract, and the per-result authorization invariant that bounds what a satellite may report."
+description: "The satellite protocol: enrollment and token authentication, assignment dispatch, results, and the check on every result that bounds what a satellite reports."
 ---
 
 A satellite is a lightweight Checkstack agent that runs in a different network

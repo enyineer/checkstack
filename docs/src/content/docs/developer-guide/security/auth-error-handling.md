@@ -1,6 +1,6 @@
 ---
 title: "Custom Authentication Strategy Error Handling"
-description: "When implementing custom authentication strategies (like LDAP or custom OAuth providers), it's important to provide a consistent error experience for end users. The auth-backend plugin provides uti…"
+description: Show a clear, consistent message when a sign-in fails in your own authentication strategy, with the helpers of the auth plugins.
 ---
 
 When implementing custom authentication strategies (like LDAP or custom OAuth providers), it's important to provide a consistent error experience for end users. The `@checkstack/auth-backend-api` package provides utilities to redirect authentication errors to a centralized error page with user-friendly messages.

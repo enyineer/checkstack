@@ -1,6 +1,6 @@
 ---
 title: "Command Palette & Search"
-description: "The Command Palette provides a unified, keyboard-accessible interface for navigating the application and executing commands. Plugins can contribute both commands (actionable items with optional key…"
+description: Add commands, shortcuts and searchable entities to the command palette, visible only to people who may use them.
 ---
 
 The Command Palette provides a unified, keyboard-accessible interface for navigating the application and executing commands. Plugins can contribute both **commands** (actionable items with optional keyboard shortcuts) and **searchable entities** (like systems, incidents, etc.) to the palette.

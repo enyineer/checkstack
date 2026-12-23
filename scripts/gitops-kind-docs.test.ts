@@ -1,40 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createEntityKindRegistry, validateKindDocs } from "../core/gitops-backend/src";
+import { validateKindDocs } from "../core/gitops-backend/src";
 import { validateManifest } from "../core/gitops-backend/src/manifest/validate-manifest";
-import {
-  catalogContract,
-  pluginMetadata as catalogMetadata,
-} from "../core/catalog-common/src";
-import { pluginMetadata as automationMetadata } from "../core/automation-common/src";
-import { buildAutomationKind } from "../core/automation-backend/src/gitops-kinds";
 import { CHECKSTACK_API_VERSION, projectKindForAi } from "../core/gitops-common/src";
-import {
-  environmentKindStatic,
-  groupKindStatic,
-  systemEnvironmentsExtensionStatic,
-  systemGroupsExtensionStatic,
-  systemKindStatic,
-} from "../core/catalog-backend/src/catalog-gitops-kinds";
-import { registerHealthcheckGitOpsKinds } from "../core/healthcheck-backend/src/healthcheck-gitops-kinds";
-import { registerSloGitOpsKinds } from "../core/slo-backend/src/slo-gitops-kinds";
-import { registerSatelliteGitOpsKinds } from "../core/satellite-backend/src/satellite-gitops-kinds";
-import { registerDependencyGitOpsKinds } from "../core/dependency-backend/src/dependency-gitops-kinds";
-import { registerAnomalyGitOpsKinds } from "../core/anomaly-backend/src/anomaly-gitops-kinds";
-import {
-  StrategyRegistry,
-  CollectorRegistryStore,
-} from "../core/healthcheck-execution/src";
-import { HttpHealthCheckStrategy } from "../plugins/healthcheck-http-backend/src/strategy";
-import { RequestCollector } from "../plugins/healthcheck-http-backend/src/request-collector";
-import { pluginMetadata as healthcheckMetadata } from "../core/healthcheck-common/src";
-import { pluginMetadata as sloMetadata } from "../core/slo-common/src";
-import { pluginMetadata as satelliteMetadata } from "../core/satellite-common/src";
-import { pluginMetadata as dependencyMetadata } from "../core/dependency-common/src";
-import { pluginMetadata as anomalyMetadata } from "../core/anomaly-common/src";
-import { qualifyResourceType, type PluginMetadata } from "../core/common/src";
-import { pluginMetadata as httpMetadata } from "../plugins/healthcheck-http-backend/src/plugin-metadata";
+import { qualifyResourceType } from "../core/common/src";
+import { buildKindRegistry, type KindRegistry } from "./gitops-kind-registry.logic";
 
 /**
  * Every kind and extension in the platform documents itself, and every example
@@ -42,114 +13,6 @@ import { pluginMetadata as httpMetadata } from "../plugins/healthcheck-http-back
  * registry is assembled from each plugin's real kind builders with stubbed
  * services (nothing here reconciles anything).
  */
-type KindRegistry = ReturnType<typeof createEntityKindRegistry>;
-
-/** The handle the platform gives a plugin: every registration is credited to it. */
-function scopedTo({
-  registry,
-  plugin,
-}: {
-  registry: KindRegistry;
-  plugin: PluginMetadata;
-}): KindRegistry {
-  return {
-    ...registry,
-    register: (definition) => registry.register(definition, plugin),
-    registerKindExtension: (definition) =>
-      registry.registerKindExtension(definition, plugin),
-  };
-}
-
-function buildRegistry() {
-  const kindRegistry = createEntityKindRegistry();
-  const noop = async () => ({ entityId: "stub" });
-  const noDelete = async () => {};
-
-  kindRegistry.register(
-    {
-      ...systemKindStatic,
-      reconcile: noop,
-      delete: noDelete,
-      deleteProcedure: catalogContract.deleteSystem,
-    },
-    catalogMetadata,
-  );
-  kindRegistry.register(
-    {
-      ...groupKindStatic,
-      reconcile: noop,
-      delete: noDelete,
-      deleteProcedure: catalogContract.deleteGroup,
-    },
-    catalogMetadata,
-  );
-  kindRegistry.register(
-    {
-      ...environmentKindStatic,
-      reconcile: noop,
-      delete: noDelete,
-      deleteProcedure: catalogContract.deleteEnvironment,
-    },
-    catalogMetadata,
-  );
-  kindRegistry.registerKindExtension(
-    { ...systemGroupsExtensionStatic, reconcile: async () => {} },
-    catalogMetadata,
-  );
-  kindRegistry.registerKindExtension(
-    { ...systemEnvironmentsExtensionStatic, reconcile: async () => {} },
-    catalogMetadata,
-  );
-  const healthCheckRegistry = new StrategyRegistry();
-  healthCheckRegistry.register({
-    strategy: new HttpHealthCheckStrategy(),
-    owner: httpMetadata,
-  });
-  const collectorRegistry = new CollectorRegistryStore();
-  collectorRegistry.register({
-    collector: new RequestCollector(),
-    owner: httpMetadata,
-  });
-
-  const unused = () => {
-    throw new Error("service is not available in the docs test");
-  };
-  registerHealthcheckGitOpsKinds({
-    kindRegistry: scopedTo({ registry: kindRegistry, plugin: healthcheckMetadata }),
-    createService: unused,
-    getHealthCheckRegistry: () => healthCheckRegistry as never,
-    getCollectorRegistry: () => collectorRegistry as never,
-    getQueueManager: unused,
-    getDb: unused,
-    getCatalogClient: unused,
-    getStatusCache: unused,
-  } as never);
-  // The real Automation kind, minus its semantic check (it needs the live
-  // write path, which validates action configs against installed actions).
-  const { validate: _automationValidate, ...automationKind } = buildAutomationKind({
-    getWrites: unused,
-  });
-  kindRegistry.register(automationKind, automationMetadata);
-  registerSloGitOpsKinds({
-    kindRegistry: scopedTo({ registry: kindRegistry, plugin: sloMetadata }),
-    getWrites: unused,
-  });
-  registerSatelliteGitOpsKinds({
-    kindRegistry: scopedTo({ registry: kindRegistry, plugin: satelliteMetadata }),
-    getLifecycle: unused,
-  });
-  registerDependencyGitOpsKinds({
-    kindRegistry: scopedTo({ registry: kindRegistry, plugin: dependencyMetadata }),
-    getService: unused,
-    getLifecycle: unused,
-  });
-  registerAnomalyGitOpsKinds({
-    kindRegistry: scopedTo({ registry: kindRegistry, plugin: anomalyMetadata }),
-    getConfigWriter: unused,
-  });
-  return kindRegistry;
-}
-
 const DOCS_ROOT = join(import.meta.dir, "../docs/src/content/docs/user-guide");
 
 /** The kinds named in the concept page's "Which kinds are supported" table. */
@@ -171,7 +34,7 @@ function headingsInReference(): { kinds: string[]; extensions: string[] } {
 }
 
 describe("GitOps docs list exactly the registered kinds", () => {
-  const descriptions = buildRegistry().describeKinds();
+  const descriptions = buildKindRegistry().describeKinds();
   const registered = descriptions.map((d) => d.kind).toSorted();
 
   it("the concept page's kind table matches the registry", () => {
@@ -190,7 +53,7 @@ describe("GitOps docs list exactly the registered kinds", () => {
 });
 
 describe("GitOps kind documentation", () => {
-  const kindRegistry = buildRegistry();
+  const kindRegistry = buildKindRegistry();
 
   it("documents every kind and every extension", () => {
     const descriptions = kindRegistry.describeKinds();
@@ -334,7 +197,7 @@ function currentExamples(kindRegistry: KindRegistry): FrozenExample[] {
 }
 
 describe("GitOps YAML accepted before the form-derived specs", () => {
-  const kindRegistry = buildRegistry();
+  const kindRegistry = buildKindRegistry();
 
   it("still validates every frozen example", async () => {
     if (process.env.UPDATE_GITOPS_KIND_EXAMPLES === "1") {
@@ -376,7 +239,7 @@ describe("GitOps YAML accepted before the form-derived specs", () => {
 });
 
 describe("Emitted GitOps manifests use the current apiVersion", () => {
-  const kindRegistry = buildRegistry();
+  const kindRegistry = buildKindRegistry();
   const descriptions = kindRegistry.describeKinds();
 
   it("every kind's document schema pins the current version", () => {

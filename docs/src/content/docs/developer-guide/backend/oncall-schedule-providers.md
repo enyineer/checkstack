@@ -1,6 +1,6 @@
 ---
 title: Writing an on-call schedule provider
-description: How to contribute an external schedule source to on-call, with the GoAlert provider as the worked example, covering the contract, connection config, user mapping and tests.
+description: "Contribute an external schedule source to on-call, with the GoAlert provider as the example: contract, connection, user mapping and tests."
 ---
 
 A schedule provider lets on-call read a rotation that lives in another tool. This page walks through the GoAlert provider (`plugins/oncall-goalert-backend`) because it is small, uses a real API and is tested against the real service. Read [On-call](/checkstack/developer-guide/backend/oncall/) first for the data model and the extension point. To mirror pages to an incident system instead, see [Writing a paging-sync provider](/checkstack/developer-guide/backend/oncall-paging-sync-providers/).

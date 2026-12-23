@@ -992,5 +992,5 @@ describe("CpuCollector", () => {
 ## Next Steps
 
 - [Health Check Strategy Development](/checkstack/developer-guide/backend/healthchecks/strategies/) - Transport strategy implementation
-- [Auto-Generated Charts](/checkstack/developer-guide/backend/healthchecks/strategies/#auto-generated-charts) - Chart metadata reference
+- [Result schemas with chart metadata](/checkstack/developer-guide/backend/healthchecks/strategies/#result-schemas-with-chart-metadata) - Chart metadata reference
 - [Plugin Development Guide](/checkstack/developer-guide/backend/plugins/) - General plugin patterns

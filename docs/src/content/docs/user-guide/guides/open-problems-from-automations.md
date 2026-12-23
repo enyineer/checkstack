@@ -71,7 +71,7 @@ Set an explicit key, such as `slow-responses`, when one automation tracks severa
 
 Both steps produce a **problem** artifact, read as `artifacts.<step id>.problem`, with `problemId`, `href` (the permalink path), `state` and `key`. Link to it from a later step, for example in an incident or a chat message:
 
-```yaml
+```yaml partial
 - id: notify
   action: automation.notify_user
   config:

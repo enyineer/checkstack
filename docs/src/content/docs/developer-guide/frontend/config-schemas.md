@@ -1,6 +1,6 @@
 ---
 title: "Sending Configuration Schemas to Frontend"
-description: "This guide documents the required pattern for exposing plugin configuration schemas to the frontend to enable dynamic form rendering with proper secret field handling."
+description: Reference for the x- markers a config schema carries, and how generated forms render them and keep secrets out of the browser.
 ---
 
 This guide documents the required pattern for exposing plugin configuration schemas to the frontend to enable dynamic form rendering with proper secret field handling.
@@ -330,7 +330,7 @@ const schema = z.object({
 ```
 
 **Implementation requirements:**
-The provider must implement `getConnectionOptions()` to handle resolver calls. See [Integration Providers](/checkstack/developer-guide/backend/integrations/providers/#connection-based-providers-with-dynamic-options) for details.
+The provider must implement `getConnectionOptions()` to handle resolver calls. See [Integration Providers](/checkstack/developer-guide/backend/integrations/providers/#dynamic-options-for-action-config-forms) for details.
 
 #### Pickers over platform entities
 
@@ -434,20 +434,20 @@ Native-code editors (NOT template-able):
 ### How a field accesses run context
 
 There is exactly **one** context-access mechanism per field kind. They
-never overlap, because {% raw %}`{{ }}`{% endraw %} template text is not
+never overlap, because `{{ }}` template text is not
 valid TypeScript and Monaco can't type it:
 
 | Field kind | Mechanism | Driven by |
 | --- | --- | --- |
-| Plain single-line string | {% raw %}`{{ … }}`{% endraw %} templates | `templateCompletionProvider` |
-| Text / markup editor (`raw`, `json`, `yaml`, `xml`, `markdown`, `formdata`) | {% raw %}`{{ … }}`{% endraw %} templates | `templateProperties` |
+| Plain single-line string | `{{ … }}` templates | `templateCompletionProvider` |
+| Text / markup editor (`raw`, `json`, `yaml`, `xml`, `markdown`, `formdata`) | `{{ … }}` templates | `templateProperties` |
 | `typescript` / `javascript` editor | a typed `context` object | `typeDefinitions` |
 | `shell` editor | `$`-prefixed env vars | `shellEnvVars` |
 
 > [!IMPORTANT]
 > Code editors (`typescript` / `javascript` / `shell`) deliberately do
-> **not** offer {% raw %}`{{ }}`{% endraw %} autocomplete and their
-> {% raw %}`{{ }}`{% endraw %} markers are left un-rendered at run time.
+> **not** offer `{{ }}` autocomplete and their
+> `{{ }}` markers are left un-rendered at run time.
 > Use the native mechanism instead: a `context` object for TS/JS, `$ENV`
 > vars for shell. This keeps a single, unambiguous way to read context in
 > each editor.
@@ -518,7 +518,7 @@ only context source for collector tests.
 
 **Template autocomplete (text/markup fields).** When the parent
 `DynamicForm` receives `templateProperties`, the text/markup editor types
-show suggestions when typing {% raw %}`{{`{% endraw %}:
+show suggestions when typing `{{`:
 
 ```tsx
 <DynamicForm
@@ -537,15 +537,15 @@ show suggestions when typing {% raw %}`{{`{% endraw %}:
 string fields render a bare input by default. Pass a
 `templateCompletionProvider` to render them as a `TemplateValueInput`
 with staged field / comparator / value / filter completion inside
-{% raw %}`{{ … }}`{% endraw %} blocks (the automation editor uses this for
+`{{ … }}` blocks (the automation editor uses this for
 fields like a log action's `message`). The prop is opt-in, so other
 consumers are unaffected.
 
 #### Template namespaces and reference syntax
 
-Inside {% raw %}`{{ … }}`{% endraw %} blocks the top-level namespaces are
+Inside `{{ … }}` blocks the top-level namespaces are
 **plural**: `artifacts`, `variables`, plus `trigger`, `repeat`, and
-`now`. The autocomplete (`{% raw %}{{{% endraw %}` typeahead) and the `fx`
+`now`. The autocomplete (`{{` typeahead) and the `fx`
 variable picker insert the runtime-parseable form for you, so you rarely
 hand-write these, but the rules matter when editing existing templates:
 
@@ -553,18 +553,18 @@ hand-write these, but the rules matter when editing existing templates:
   identifier, switch to bracket notation:
 
   ```text
-  {% raw %}{{ variables.myVar }}{% endraw %}
-  {% raw %}{{ variables["weird-name"] }}{% endraw %}
+  {{ variables.myVar }}
+  {{ variables["weird-name"] }}
   ```
 
 - **Artifacts** are referenced by the producing action's `id`, then by the
   artifact's local name:
-  {% raw %}`{{ artifacts.<actionId>.<artifactName>.<field> }}`{% endraw %}.
+  `{{ artifacts.<actionId>.<artifactName>.<field> }}`.
   For example, an action with `id: open_jira` that produces the
   `integration-jira.issue` artifact (local name `issue`) is referenced as:
 
   ```text
-  {% raw %}{{ artifacts.open_jira.issue.issueKey }}{% endraw %}
+  {{ artifacts.open_jira.issue.issueKey }}
   ```
 
   Action ids are identifiers (letters, digits, underscore - no dots or
@@ -577,13 +577,13 @@ hand-write these, but the rules matter when editing existing templates:
   index. Arrays of arrays work too:
 
   ```text
-  {% raw %}{{ artifacts.open_jira.issue.tags }}{% endraw %}
-  {% raw %}{{ artifacts.open_jira.issue.tags[0] }}{% endraw %}
-  {% raw %}{{ artifacts.open_jira.issue.comments[0].author }}{% endraw %}
+  {{ artifacts.open_jira.issue.tags }}
+  {{ artifacts.open_jira.issue.tags[0] }}
+  {{ artifacts.open_jira.issue.comments[0].author }}
   ```
 
 > [!IMPORTANT]
-> These {% raw %}`{{ }}`{% endraw %} namespaces apply only to text/markup
+> These `{{ }}` namespaces apply only to text/markup
 > fields. They share the same keying as the typed `context` object used by
 > TS/JS script actions (`context.artifacts.open_jira.issue`,
 > `context.var`, ...) and the `$CHECKSTACK_*` env vars used by shell

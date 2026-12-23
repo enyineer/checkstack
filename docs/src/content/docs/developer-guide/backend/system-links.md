@@ -1,6 +1,6 @@
 ---
 title: Stream to system links
-description: How log, metric, and trace streams link to catalog systems - the shared contract, the readable-guard, service-name suggestions, and the catalog surfaces they light up.
+description: "How log, metric and trace streams link to catalog systems: the shared contract, the readable guard and the places a link shows up."
 ---
 
 Observability streams and catalog systems are connected through EXPLICIT

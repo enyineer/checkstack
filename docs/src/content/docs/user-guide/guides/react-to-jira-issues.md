@@ -95,7 +95,7 @@ The editor helps at every point:
 
 Any step can use the reference: post a Jira comment linking the incident, notify someone, or branch on whether the issue has an open incident:
 
-```yaml
+```yaml partial
 - choose:
     - when: "trigger.payload.lifecycle == 'updated' && artifacts.mirrored.incident.incidentId"
       sequence:

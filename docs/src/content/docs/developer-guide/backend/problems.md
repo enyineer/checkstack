@@ -465,7 +465,9 @@ it("renders the stored evidence", () => {
 it("renders nothing for evidence that no longer matches the kind", () => {
   expect(renderProblemEvidence({ renderer: queueStuckEvidence, evidence: {} }).empty).toBe(true);
 });
-``` Header actions (for example "Open incident") go into `ProblemActionsSlot`, whose context is `{ problem: ProblemDetail }`; a filler gates itself on its own contract.
+```
+
+Header actions (for example "Open incident") go into `ProblemActionsSlot`, whose context is `{ problem: ProblemDetail }`; a filler gates itself on its own contract.
 
 ## Show problems in your pages
 

@@ -1,6 +1,6 @@
 ---
 title: "Script packages (npm in script editors)"
-description: "How the central backend curates, resolves, distributes, and materializes a global allowlist of npm packages so user scripts can import them in every editor context."
+description: How the backend resolves, stores and distributes a global allowlist of npm packages, so scripts can import them in every editor.
 ---
 
 Script packages let an admin curate a global, pinned allowlist of npm packages that become importable in every script editor (automation `run_script` / `run_shell`, healthcheck collectors, and any future script field). The central backend is the only host that talks to the registry; it resolves the tree, publishes per-package content-addressed blobs, and every host that runs a script reconciles to the desired lockfile by delta-syncing only the blobs it lacks.

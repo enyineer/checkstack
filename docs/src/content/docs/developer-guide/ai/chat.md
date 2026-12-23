@@ -1,6 +1,6 @@
 ---
 title: Internal chat
-description: The server-side, provider-agnostic agent loop that powers the in-app AI assistant, with conversation persistence, confirm cards, and per-integration model selection.
+description: "The server-side agent loop behind the in-app assistant: providers, stored conversations, confirm cards and the model of each integration."
 ---
 
 The in-app AI assistant is a server-side agent loop built on the Vercel AI SDK. It runs entirely on the backend, uses the same tool registry as the MCP server, persists conversations in shared Postgres, and never lets the model silently change state. Read tools auto-run; mutating and destructive tools surface a confirm card that a human must approve.

@@ -1,6 +1,6 @@
 ---
 title: "Dependency direction"
-description: "Platform packages never import domain packages, and domain frontends and backends never import each other. Contract packages, how to invert a wrong dependency, and the guards."
+description: Platform packages never import domain packages, and domain frontends and backends never import each other. How to invert a wrong dependency, and the guards.
 ---
 
 Dependencies in the monorepo flow one way only: from the specific to the general. A platform package (the cross-cutting mechanism other plugins plug into) must never import a domain package (a concrete capability such as the catalog or health checks). If you feel the urge to add such an import, invert it.

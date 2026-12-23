@@ -1,19 +1,19 @@
 ---
 title: "Automation primitives reference"
-description: "Per-primitive reference for every automation building block - control-flow actions plus the sensing-layer triggers, conditions, and actions - each with a runnable YAML example."
+description: "Reference for every automation building block: control-flow actions, triggers and conditions, each with a YAML example that validates."
 ---
 
-This page is the canonical per-primitive reference for an automation `definition`. Every action, trigger, and condition is listed with its shape and a runnable YAML snippet. The visual editor and the YAML view round-trip losslessly, so anything here is also editable in the builder. For the runtime semantics behind these shapes, see [the automation platform overview](/checkstack/developer-guide/backend/automations/) and [the sensing layer](/checkstack/developer-guide/backend/automations/sensing-layer/).
+This page is the canonical per-primitive reference for an automation `definition`. Every action, trigger, and condition is listed with its shape and a YAML example that validates. The visual editor and the YAML view round-trip losslessly, so anything here is also editable in the builder. For the runtime semantics behind these shapes, see [the automation platform overview](/checkstack/developer-guide/backend/automations/) and [the sensing layer](/checkstack/developer-guide/backend/automations/sensing-layer/).
 
 ## Definition shape
 
-An automation definition is `triggers` + optional `conditions` + ordered `actions`, plus run-control fields. Actions are discriminated by which key is present (`action`, `choose`, `parallel`, `delay`, `repeat`, `variables`, `condition`, `stop`, `wait_for_trigger`, `wait_until`, `sequence`).
+An automation definition is `triggers` + optional `conditions` + ordered `actions`, plus run-control fields. Actions are discriminated by which key is present (`action`, `choose`, `parallel`, `sequence`, `delay`, `repeat`, `variables`, `condition`, `stop`, `wait_for_trigger`, `wait_until`, `set_subject`, `find_artifact`, `close_artifact`).
 
 ```yaml
 name: "Page on sustained latency"
-mode: single                 # single | parallel | queued | restart
-concurrency_scope: context   # automation | context
-max_runs: 10                 # queue depth for mode: queued
+mode: single                     # single | parallel | queued | restart
+concurrency_scope: context_key   # automation (default) | context_key
+max_runs: 10                     # only used by parallel and queued
 triggers:
   - event: healthcheck.numeric_state
     config: { field: latencyMs, above: 500 }
@@ -23,13 +23,17 @@ conditions:
       after: "08:00"
       before: "20:00"
 actions:
-  - action: notification.send
-    config: { title: "p95 latency high", body: "{{ trigger.payload.systemId }}" }
+  - id: notify
+    action: notification.send
+    config:
+      userId: "<user id>"
+      title: "Latency is high"
+      body: "{{ trigger.payload.systemId }}"
 ```
 
 Every action also accepts these shared fields:
 
-- `id` - a stable identifier, used to reference the action's artifacts (`artifacts.<id>.<name>`) and to read it in run logs. Auto-filled if left blank.
+- `id` - a stable identifier, used to reference the action's artifacts (`artifacts.<id>.<name>`) and to read it in run logs. Required on an action that produces an artifact, such as `incident.create` or `notification.send`; the visual editor fills it in for you.
 - `description` - an optional operator note.
 - `enabled` - set to `false` to skip the action without deleting it. Defaults to `true`.
 - `continue_on_error` - when `true`, a failure in this action does not halt the run. Defaults to `false`.
@@ -89,7 +93,7 @@ Every artifact row stores a `key`: what the artifact is about. The engine sets i
 3. else the run's context key;
 4. else none (`null`).
 
-`key` is exposed on `AutomationArtifactSchema` and is what `find_artifact` matches. Rows recorded before the column existed were backfilled the same way (single subject system, else context key).
+`key` is exposed on `AutomationArtifactSchema` and is what `find_artifact` matches.
 
 ### Open and closed artifacts
 
@@ -116,10 +120,11 @@ Calls a registered action by its namespaced id (`plugin.action_name`) and render
 
 ```yaml
 actions:
-  - action: incident.create
+  - id: open_incident
+    action: incident.create
     config:
       title: "{{ trigger.payload.systemName }} is down"
-      severity: critical
+      severity: critical            # minor | major | critical
       systemIds: ["{{ trigger.payload.systemId }}"]
 ```
 
@@ -132,15 +137,17 @@ actions:
   - choose:
       - when: "trigger.payload.severity == 'critical'"
         sequence:
-          - action: notification.send
-            config: { title: "Critical", body: "Paging on-call" }
-      - when: "trigger.payload.severity == 'warning'"
+          - id: page
+            action: notification.send
+            config: { userId: "<user id>", title: "Critical", body: "Paging on-call" }
+      - when: "trigger.payload.severity == 'major'"
         sequence:
-          - action: notification.send
-            config: { title: "Warning", body: "FYI" }
+          - id: warn
+            action: notification.send
+            config: { userId: "<user id>", title: "Major", body: "For your information" }
     else:
-      - action: notification.send
-        config: { title: "Info", body: "Logged only" }
+      - action: automation.log
+        config: { message: "Logged only" }
 ```
 
 ### parallel
@@ -150,29 +157,39 @@ Fans out actions concurrently and waits for all of them. Each branch is itself a
 ```yaml
 actions:
   - parallel:
-      - action: notification.send
-        config: { title: "Notify ops" }
+      - id: notify
+        action: notification.send
+        config: { userId: "<user id>", title: "Investigating", body: "A check failed" }
       - sequence:
-          - action: incident.create
-            config: { title: "Investigate", severity: warning }
-          - action: notification.send
-            config: { title: "Ticket opened" }
+          - id: open_incident
+            action: incident.create
+            config:
+              title: "Investigate"
+              severity: minor
+              systemIds: ["{{ trigger.payload.systemId }}"]
+          - id: confirm
+            action: notification.send
+            config: { userId: "<user id>", title: "Incident opened", body: "See Checkstack" }
 ```
 
 ### sequence
 
-Wraps an ordered list of actions as a single action. Useful as a multi-action branch inside `parallel` / `choose`, or to apply one `id` / `continue_on_error` to a group atomically.
+Wraps an ordered list of actions as a single action. Useful as a multi-action branch inside `parallel` / `choose`, or to give a group one `id` and one `continue_on_error`. The shared fields sit next to `sequence`, not inside it.
 
 ```yaml
 actions:
-  - sequence:
-      id: triage
-      continue_on_error: true
-      sequence:
-        - action: incident.create
-          config: { title: "Triage", severity: warning }
-        - action: notification.send
-          config: { title: "Triage started" }
+  - id: triage
+    continue_on_error: true
+    sequence:
+      - id: open_incident
+        action: incident.create
+        config:
+          title: "Triage"
+          severity: minor
+          systemIds: ["{{ trigger.payload.systemId }}"]
+      - id: notify
+        action: notification.send
+        config: { userId: "<user id>", title: "Triage started", body: "See the incident" }
 ```
 
 ### delay
@@ -181,8 +198,9 @@ Sleeps for a fixed or templated number of seconds (max 86400). The run suspends 
 
 ```yaml
 actions:
+  - variables: { cooldown: 120 }
   - delay: { seconds: 300 }            # five minutes
-  - delay: { template: "{{ trigger.payload.cooldownSeconds }}" }
+  - delay: { template: "{{ variables.cooldown }}" }
 ```
 
 ### repeat
@@ -190,24 +208,27 @@ actions:
 Loops a `sequence` in one of four modes. `repeat.index` is exposed in every mode; `for_each` also exposes `repeat.item`.
 
 - `count` - run the sequence a fixed number of times.
-- `for_each` - a template rendering to a JSON array; run once per item.
+- `for_each` - a bare expression that yields a list (no `{{ }}`), for example `trigger.payload.systemIds`; run once per item.
 - `while` - evaluate a condition before each iteration; stop when false.
 - `until` - evaluate a condition after each iteration; stop when true.
 
 `while` / `until` accept an optional `max_iterations` (defaults to 1000) as a safety net.
 
 ```yaml
+triggers:
+  - event: incident.created
 actions:
   - repeat:
       count: 3
       sequence:
-        - action: notification.send
-          config: { title: "Reminder {{ repeat.index }}" }
+        - id: remind
+          action: notification.send
+          config: { userId: "<user id>", title: "Reminder {{ repeat.index }}", body: "Still open" }
   - repeat:
-      for_each: "{{ trigger.payload.affectedSystems }}"
+      for_each: "trigger.payload.systemIds"   # a bare expression, no {{ }}
       sequence:
-        - action: incident.create
-          config: { title: "{{ repeat.item }} affected", severity: warning }
+        - action: automation.log
+          config: { message: "Affected: {{ repeat.item }}" }
   - repeat:
       while: "health.system.status != 'healthy'"
       max_iterations: 20
@@ -218,15 +239,16 @@ actions:
 
 ### variables
 
-Defines local scoped values for downstream actions. Values can be literals or templates; templates render at execution time and the rendered value is stored under the variable name.
+Defines local scoped values for downstream actions. Values can be literals or templates; templates render at execution time and the rendered value is stored under the variable name. Read them as `variables.<name>` (`var` exists only in script steps).
 
 ```yaml
 actions:
   - variables:
       threshold: 500
-      summary: "{{ trigger.payload.systemName }} at {{ health.system.p95_latency_ms }}ms"
-  - action: notification.send
-    config: { title: "{{ var.summary }}" }
+      summary: "{{ trigger.payload.systemName }} is {{ trigger.payload.newStatus }}"
+  - id: notify
+    action: notification.send
+    config: { userId: "<user id>", title: "{{ variables.summary }}", body: "Limit: {{ variables.threshold }} ms" }
 ```
 
 ### condition
@@ -236,8 +258,12 @@ A mid-run guard. If the condition is false the run halts (unless `continue_on_er
 ```yaml
 actions:
   - condition: "health.system.status == 'unhealthy'"
-  - action: incident.create
-    config: { title: "Confirmed unhealthy", severity: critical }
+  - id: open_incident
+    action: incident.create
+    config:
+      title: "Confirmed unhealthy"
+      severity: critical
+      systemIds: ["{{ trigger.payload.systemId }}"]
 ```
 
 ### stop
@@ -250,24 +276,33 @@ actions:
       - when: "health.system.in_maintenance"
         sequence:
           - stop: { reason: "System in maintenance window" }
-  - action: incident.create
-    config: { title: "Real outage", severity: critical }
+  - id: open_incident
+    action: incident.create
+    config:
+      title: "Real outage"
+      severity: critical
+      systemIds: ["{{ trigger.payload.systemId }}"]
 ```
 
 ### wait_for_trigger
 
-Suspends the run until a matching event arrives, with an optional timeout (max 30 days). `context_key` defaults to the triggering event's context key, so a wait inside an `incident.created` run matches the `incident.resolved` event for the same incident. Any trigger works, hook-backed or entity-driven (an entity change that fires the event, such as `maintenance.updated`, resumes the wait). An outcome id such as `healthcheck.system_recovers` is not an event and is rejected; wait for an outcome with `wait_until` on an outcome condition.
+Suspends the run until a matching event arrives, with an optional timeout (max 30 days). `context_key` defaults to the triggering event's context key, so a wait inside an `incident.created` run matches the `incident.resolved` event for the same incident. In a run about something else (a system), name the incident to wait for with `context_key`, as below. Any trigger works, hook-backed or entity-driven (an entity change that fires the event, such as `maintenance.updated`, resumes the wait). An outcome id such as `healthcheck.system_recovers` is not an event and is rejected; wait for an outcome with `wait_until` on an outcome condition.
 
 ```yaml
 actions:
-  - action: incident.create
-    config: { title: "Outage", severity: critical }
+  - id: open_incident
+    action: incident.create
+    config:
+      title: "Outage"
+      severity: critical
+      systemIds: ["{{ trigger.payload.systemId }}"]
   - wait_for_trigger:
       event: incident.resolved
+      context_key: "{{ artifacts.open_incident.incident.incidentId }}"
       timeout_seconds: 86400
-      filter: "trigger.payload.id == artifacts.incident.id"
-  - action: notification.send
-    config: { title: "Resolved within SLA" }
+  - id: notify
+    action: notification.send
+    config: { userId: "<user id>", title: "Resolved in time", body: "The incident is resolved" }
 ```
 
 ### wait_until
@@ -276,18 +311,22 @@ Suspends the run until a condition becomes true, woken reactively by a relevant 
 
 ```yaml
 actions:
-  - action: incident.create
-    config: { title: "{{ trigger.payload.systemName }} down", severity: critical }
+  - id: open_incident
+    action: incident.create
+    config:
+      title: "{{ trigger.payload.systemName }} is down"
+      severity: critical
+      systemIds: ["{{ trigger.payload.systemId }}"]
   - wait_until:
       condition: "health.system.status == 'healthy'"
       timeout_seconds: 3600        # wait up to 1h
       continue_on_timeout: true    # default; false = fail the run on timeout
   - action: incident.resolve
-    config: { incidentId: "{{ artifacts.incident.id }}" }
+    config: { incidentId: "{{ artifacts.open_incident.incident.incidentId }}" }
 ```
 
 > [!NOTE]
-> `wait_until` is reactive: at suspend time the engine extracts the `state.*` refs the condition reads and wakes the run when a matching entity change arrives, then re-evaluates the full condition. The `poll_seconds` field is now inert (a wait is no longer re-checked on a timer). See [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).
+> `wait_until` is reactive: at suspend time the engine extracts the `state.*` refs the condition reads and wakes the run when a matching entity change arrives, then re-evaluates the full condition. See [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).
 
 ### find_artifact
 
@@ -317,6 +356,10 @@ A search that matches nothing succeeds and leaves `artifacts.<id>.<name>` empty,
 Closes one artifact of THIS automation, named like any artifact reference:
 
 ```yaml
+- id: open_issue
+  find_artifact:
+    type: integration-jira.issue
+    key: subject
 - close_artifact:
     artifact: "{{ artifacts.open_issue.issue }}"
 ```
@@ -377,7 +420,7 @@ The visual editor edits a filter as a list of conditions (field, operator, value
 
 ```yaml
 triggers:
-  - event: incident.incident.created
+  - event: incident.created
     # Built with: severity "is one of" critical, major AND title "does not contain" test
     filter: '(trigger.payload.severity == "critical" || trigger.payload.severity == "major") && !(trigger.payload.title | contains("test"))'
 ```
@@ -387,7 +430,7 @@ A filter the builder cannot represent (nested groups, comparing two fields, othe
 The `contains` filter returns `true` when a string contains the substring, or an array contains the value (loose `==` semantics). It never throws: a missing field or any other type yields `false`. Because a pipe binds looser than `&&` / `||`, wrap it in parentheses when combining it with other conditions.
 
 > [!NOTE]
-> Health lifecycle events use the underscore trigger ids `healthcheck.system_degraded` / `healthcheck.system_healthy` / `healthcheck.system_health_changed` (the qualified `${pluginId}.${triggerId}`). These are now driven by the triggers the reactive `health` entity declares rather than a hook; the event ids are unchanged from an operator's point of view. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
+> Health lifecycle events use the underscore trigger ids `healthcheck.system_degraded` / `healthcheck.system_healthy` / `healthcheck.system_health_changed` (the qualified `${pluginId}.${triggerId}`). The reactive `health` entity declares them. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
 
 ### for: dwell
 
@@ -413,15 +456,19 @@ triggers:
   - event: healthcheck.check_failed
     window: { count: 5, minutes: 10 }   # 5 check failures in 10 min, per system
 actions:
-  - action: incident.create
-    config: { title: "{{ trigger.payload.systemName }} failing repeatedly", severity: warning }
+  - id: open_incident
+    action: incident.create
+    config:
+      title: "{{ trigger.payload.systemName }} is failing repeatedly"
+      severity: minor
+      systemIds: ["{{ trigger.payload.systemId }}"]
 ```
 
 A single automation covers ALL systems: the count is bucketed per partition key and fires per key, so one automation pages independently for every flapping system without enumerating them. By default the partition is the trigger's built-in context key (`systemId` for health triggers, `incidentId` for incident triggers, and so on).
 
 #### partitionBy
 
-`partitionBy` overrides the dimension the count is bucketed by. It is a bare expression (same flavour as `filter` - no `{{ }}`) evaluated against the trigger scope; the result is coerced to a string and used as the partition key.
+`partitionBy` overrides the dimension the count is bucketed by. It is a bare expression (like `filter`, no `{{ }}`) evaluated against the trigger scope; the result is coerced to a string and used as the partition key.
 
 ```yaml
 triggers:
@@ -432,7 +479,7 @@ triggers:
       partitionBy: trigger.payload.status     # per-status rate, across all systems
 ```
 
-- **Omitted (default):** the trigger's built-in context key (e.g. `systemId`) - one window per system. Existing automations are unaffected.
+- **Omitted (default):** the trigger's built-in context key (e.g. `systemId`) - one window per system.
 - **An explicit equivalent of the default** is `partitionBy: trigger.payload.systemId`.
 - **A composite key** is just an expression: `partitionBy: trigger.payload.systemId + ":" + trigger.payload.configurationId` (per system-and-check).
 - **Fallback:** if the expression evaluates to null / undefined / empty, OR it fails to evaluate, the gate falls back to the built-in context key rather than counting globally (so a typo never collapses every partition into one bucket). Evaluation errors are logged.
@@ -461,8 +508,12 @@ triggers:
     filter: 'trigger.payload.newStatus != "healthy"'   # count unhealthy transitions
     window: { count: 3, minutes: 60, refire: once }     # 3 in 60 min, per system
 actions:
-  - action: incident.create
-    config: { title: "{{ trigger.payload.systemId }} is flapping", severity: warning }
+  - id: open_incident
+    action: incident.create
+    config:
+      title: "{{ trigger.payload.systemName }} is flapping"
+      severity: minor
+      systemIds: ["{{ trigger.payload.systemId }}"]
 ```
 
 > [!NOTE]
@@ -470,7 +521,7 @@ actions:
 
 ## Conditions
 
-Conditions are pre-run gates (top-level `conditions`) or mid-run guards (the `condition` action). Beyond raw template strings and the `and` / `or` / `not` combinators, three structured variants are available. The raw template string stays the escape hatch for anything they do not cover.
+Conditions are pre-run gates (top-level `conditions`) or mid-run guards (the `condition` action). Beyond raw template strings and the `and` / `or` / `not` combinators, four structured variants are available: `numeric_state`, `time`, `state` and `outcome`. The raw template string stays the escape hatch for anything they do not cover.
 
 ### Combinators and expressions
 
@@ -521,3 +572,18 @@ conditions:
 
 > [!NOTE]
 > The system referenced by a `state` condition's `entity` must be resolved into scope - it is the trigger's context system by default, or listed in the automation's `uses_state`. The visual builder backs this field with a live system picker over the catalog, with a manual-entry fallback so an id not yet in the catalog (or a template) still round-trips.
+
+### outcome condition
+
+Whether a registered state outcome holds for the systems a target selects. The id is the outcome's own id, the one its trigger has: `maintenance.maintenance_starts` as a condition means "the system is in maintenance". `match: any` (the default) passes when at least one member holds, `match: all` only when every member holds.
+
+```yaml
+conditions:
+  - not:
+      outcome:
+        id: maintenance.maintenance_starts
+        target: { groups: [grp_payments], exclude: { systems: [sys_batch] } }
+        match: any
+```
+
+See [how outcome conditions resolve](/checkstack/developer-guide/backend/automations/sensing-layer/#outcome).

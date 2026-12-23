@@ -1,6 +1,6 @@
 ---
 title: "Notification Strategies"
-description: "The Notification Strategy system enables plugins to deliver notifications to users through external channels (email, Slack, Discord, SMS, etc.), extending beyond the platform's in-app notification…"
+description: "Deliver Checkstack notifications through your own channel: contacts, settings, message formats and results."
 ---
 
 The Notification Strategy system enables plugins to deliver notifications to users through external channels (email, Slack, Discord, SMS, etc.), extending beyond the platform's in-app notification system.
@@ -1053,8 +1053,9 @@ const telegramStrategy: NotificationStrategy = {
 Click **Connect** to link your Telegram account.
 `.trim(),
 };
+```
 
-## User Preferences
+## User preferences
 
 Users can configure their notification preferences per strategy:
 

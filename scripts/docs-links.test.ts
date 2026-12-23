@@ -9,6 +9,8 @@
  * - A `/checkstack/...` link must name a page, a file under `docs/public`, or
  *   a site the docs deploy assembles next to the pages (`_site/<dir>` in
  *   `.github/workflows/deploy-docs.yml`, e.g. Storybook).
+ * - An anchor (`/checkstack/<slug>/#heading`, `#heading`) must name a heading of
+ *   the page: a wrong one opens the page at the top, and no build step says so.
  *
  * See `.claude/rules/docs-style.md` (Cross-links).
  */
@@ -16,6 +18,7 @@ import { describe, expect, it } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Glob } from "bun";
+import { pageAnchors } from "./check-docs-links.logic";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 const CONTENT = path.join(ROOT, "docs/src/content/docs");
@@ -78,13 +81,25 @@ export function linkProblem({
   slugs,
   publicFileExists,
   subsites = [],
+  page = "",
+  anchorsOf,
 }: {
   target: string;
   slugs: ReadonlySet<string>;
   publicFileExists: (relative: string) => boolean;
   subsites?: readonly string[];
+  /** Slug of the page the link is on, for a bare `#anchor`. */
+  page?: string;
+  /** The heading anchors of a page. */
+  anchorsOf?: ReadonlyMap<string, ReadonlySet<string>>;
 }): string | undefined {
-  if (/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(target)) return undefined;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return undefined;
+  const anchor = /#(.+)$/.exec(target)?.[1];
+  const anchorProblem = (slug: string) =>
+    anchor !== undefined && anchorsOf?.get(slug)?.has(decodeURIComponent(anchor)) === false
+      ? `page "${slug}" has no heading with the anchor "#${anchor}"`
+      : undefined;
+  if (target.startsWith("#")) return anchorProblem(page);
   if (!target.startsWith("/")) {
     return "relative link (resolves against the page URL); use a /checkstack/ slug or a GitHub URL pinned to main";
   }
@@ -93,7 +108,7 @@ export function linkProblem({
   }
   const rest = target.slice(BASE.length).replace(/[?#].*$/, "");
   const slug = rest.replace(/\/+$/, "");
-  if (slugs.has(slug)) return undefined;
+  if (slugs.has(slug)) return anchorProblem(slug);
   if (subsites.includes(slug.split("/")[0])) return undefined;
   if (rest !== "" && publicFileExists(rest)) return undefined;
   return `no docs page "${slug}"`;
@@ -109,6 +124,13 @@ describe("docs links", () => {
   it("every link is a resolvable /checkstack/ slug or an absolute URL", () => {
     const docs = loadDocs();
     const slugs = new Set(docs.map(({ file }) => slugOf({ file })));
+    const anchorsOf = new Map(
+      docs.map(({ file, source }) => [
+        slugOf({ file }),
+        // "_top" is the anchor Starlight gives the page title.
+        pageAnchors({ markdown: source }).add("_top"),
+      ]),
+    );
     const publicFileExists = (relative: string) =>
       existsSync(path.join(PUBLIC, relative));
     const subsites = deployedSubsites({ workflow: readFileSync(DEPLOY_WORKFLOW, "utf8") });
@@ -122,7 +144,14 @@ describe("docs links", () => {
         ) {
           continue;
         }
-        const problem = linkProblem({ target, slugs, publicFileExists, subsites });
+        const problem = linkProblem({
+          target,
+          slugs,
+          publicFileExists,
+          subsites,
+          page: slugOf({ file }),
+          anchorsOf,
+        });
         if (problem) broken.push(`${file}: ${target} (${problem})`);
       }
     }
@@ -137,6 +166,11 @@ describe("docs links", () => {
         slugs,
         publicFileExists: (file) => file === "examples/a.yml",
         subsites: ["storybook"],
+        page: "guide/other",
+        anchorsOf: new Map([
+          ["guide/intro", new Set(["setup"])],
+          ["guide/other", new Set(["anchor"])],
+        ]),
       });
     expect(check("/checkstack/guide/intro/")).toBeUndefined();
     expect(check("/checkstack/guide/intro/#setup")).toBeUndefined();
@@ -145,6 +179,8 @@ describe("docs links", () => {
     expect(check("/checkstack/storybook/")).toBeUndefined();
     expect(check("https://github.com/enyineer/checkstack/blob/main/x.ts")).toBeUndefined();
     expect(check("#anchor")).toBeUndefined();
+    expect(check("#gone")).toContain('no heading with the anchor "#gone"');
+    expect(check("/checkstack/guide/intro/#gone")).toContain("no heading with the anchor");
     expect(check("../../core/x.ts")).toContain("relative link");
     expect(check("./intro.md")).toContain("relative link");
     expect(check("/plugins/x.ts")).toContain("outside the /checkstack/ base");

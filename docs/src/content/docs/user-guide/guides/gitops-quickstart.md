@@ -115,7 +115,7 @@ Open **Systems** (`/systems`). The `Payments API` system appears in the list, wi
 
 Change the description in the YAML:
 
-```yaml
+```yaml partial
 metadata:
   name: payments-api
   title: Payments API
@@ -139,7 +139,7 @@ For sensitive values (database passwords, satellite tokens that you mint locally
    metadata:
      name: payment-db-check
    spec:
-     strategy: postgres
+     strategy: healthcheck-postgres.postgres
      intervalSeconds: 60
      config:
        host: db.internal

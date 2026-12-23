@@ -1,6 +1,6 @@
 ---
 title: "Usage reporting internals"
-description: "Add a usage counter, size metric or category to opt-in usage reporting from a plugin, how error fingerprints are computed, and how the ingest Worker is deployed."
+description: Add a usage counter, size metric or category to opt-in usage reporting, and what may never be part of a report.
 ---
 
 Usage reporting sends an anonymous report once a day for instances that opted in. This page is for plugin authors who want their feature to appear in it, and for maintainers who deploy the receiving Worker. For what users see and what is sent, read [Usage reporting](/checkstack/user-guide/reference/usage-reporting/).

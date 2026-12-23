@@ -1,6 +1,6 @@
 ---
 title: "Setting up secret encryption"
-description: "Checkstack automatically encrypts sensitive configuration data (like OAuth client secrets, API keys, database passwords) using AES-256-GCM encryption before storing them in the database."
+description: How Checkstack encrypts stored credentials such as API keys and passwords with AES-256-GCM, and how to manage the encryption key.
 ---
 
 Checkstack automatically encrypts sensitive configuration data (like OAuth client secrets, API keys, database passwords) using AES-256-GCM encryption before storing them in the database.
