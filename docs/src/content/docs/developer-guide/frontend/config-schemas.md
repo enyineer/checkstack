@@ -44,7 +44,7 @@ The types are in [`ConfigMeta`](https://github.com/enyineer/checkstack/blob/main
 | `x-editor-types`, `x-script-testable` | `field.code` | A code editor, with a test panel |
 | `x-field-kind`, `x-field-options` | `field.custom` | A field your plugin draws itself |
 | `x-secret-id` | `secret({ id })` | The key a stored secret is kept under |
-| `x-sections` | `defineForm({ sections })` | The sections of the form: id, label and description |
+| `x-sections` | `defineForm({ sections })` | The sections of the form: id, title and description |
 | `x-messages` | `Text` labels and hints | The message ids behind the texts, for translation |
 | `x-registry-config` | `registryConfig()` | The object holds the config of a registered item, such as a strategy |
 

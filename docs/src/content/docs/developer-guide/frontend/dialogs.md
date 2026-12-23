@@ -10,7 +10,7 @@ description: "How to use Dialog, Sheet, Popover and ShownOnceDialog from @checks
 | `size` | Widest | Use for |
 | --- | --- | --- |
 | `sm` | 24rem | A short question |
-| `default` | 32rem | A form with a few fields |
+| `md` (default) | 32rem | A form with a few fields |
 | `lg` | 42rem | A longer form |
 | `xl` | 56rem | Two columns, a diff |
 | `full` | 90% of the window | A large preview |
