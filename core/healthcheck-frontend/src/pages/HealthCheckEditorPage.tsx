@@ -906,12 +906,7 @@ const HealthCheckEditorPageContent = () => {
   };
 
   const discard = async () => {
-    const ok = await confirm({
-      title: "Discard your changes?",
-      description: "Everything you changed since the last save is lost.",
-      confirmLabel: "Discard changes",
-      variant: "warning",
-    });
+    const ok = await confirm.confirmDiscard();
     if (!ok) return;
     editor.reset();
     setStaged(NO_STAGED_SYSTEMS);

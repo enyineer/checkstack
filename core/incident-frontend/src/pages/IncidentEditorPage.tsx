@@ -271,12 +271,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   useSaveShortcut({ onSave: save });
 
   const discard = async () => {
-    const ok = await confirm({
-      title: "Discard your changes?",
-      description: "Everything you changed since you opened the editor is lost.",
-      confirmLabel: "Discard changes",
-      variant: "warning",
-    });
+    const ok = await confirm.confirmDiscard();
     if (!ok) return;
     setDraft(baseline);
     setTouched({});

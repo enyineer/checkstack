@@ -869,13 +869,7 @@ export const StatusPageBuilderPage: React.FC = () => {
   const goBack = async () => {
     // Guard against losing unsaved edits; clean state leaves immediately.
     if (dirty) {
-      const confirmed = await confirm({
-        title: "Discard unsaved changes?",
-        description: "You have unsaved changes. Discard them and leave?",
-        confirmLabel: "Discard",
-        cancelLabel: "Keep editing",
-        variant: "warning",
-      });
+      const confirmed = await confirm.confirmDiscard();
       if (!confirmed) return;
     }
     leave();

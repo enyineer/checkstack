@@ -247,9 +247,6 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
           </div>
         </Alert>
       ) : undefined}
-      <p className="text-sm">
-        Type <code>{preview.primary.name}</code> to confirm.
-      </p>
     </div>
   );
 };

@@ -156,12 +156,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     if (confirmed) onDelete?.();
   };
   const requestDiscard = async () => {
-    const confirmed = await confirm({
-      title: "Discard changes?",
-      description: "Your unsaved changes to this dashboard will be lost.",
-      confirmLabel: "Discard",
-      variant: "warning",
-    });
+    const confirmed = await confirm.confirmDiscard();
     if (confirmed) exitEditing();
   };
 

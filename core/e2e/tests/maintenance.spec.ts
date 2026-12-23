@@ -145,7 +145,7 @@ test.describe("maintenance windows", () => {
 
     // The form is dirty (title, system and dates set), so Cancel opens the
     // discard-confirm modal instead of leaving immediately. Confirm the
-    // discard (modal title "Discard changes?", confirm button "Discard").
+    // discard (modal title "Discard changes?", confirm button "Discard changes").
     await editor.getByRole("button", { name: "Cancel", exact: true }).click();
     const discard = page.getByRole("dialog", { name: "Discard changes?" });
     await expect(discard).toBeVisible();

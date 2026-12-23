@@ -74,9 +74,8 @@ const TeamMemberList: React.FC<{ teamId: string; teamName: string }> = ({
       ) : (
         <ul className="space-y-0.5 pl-4">
           {(team.data?.members ?? []).map((m) => (
-            <li key={m.id} className="text-xs text-muted-foreground">
-              {m.name}{" "}
-              <span className="text-[10px] opacity-70">{m.email}</span>
+            <li key={m.id} className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              <span className="text-foreground">{m.name}</span> {m.email}
             </li>
           ))}
         </ul>
