@@ -81,7 +81,8 @@ export interface DocsPage {
 export function headingAnchor({ heading }: { heading: string }): string {
   return heading
     .trim()
-    .replace(/\s*\{#[^}]+\}\s*$/, "")
+    .replace(/\{#[^}]+\}$/, "")
+    .trim()
     .replaceAll("`", "")
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}\s_-]/gu, "")
@@ -96,10 +97,13 @@ export function pageAnchors({ markdown }: { markdown: string }): Set<string> {
   for (const line of markdown.split("\n")) {
     if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
     if (inFence) continue;
-    const match = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
-    if (!match) continue;
-    const explicit = /\{#([^}]+)\}\s*$/.exec(match[1]!);
-    const base = explicit ? explicit[1]! : headingAnchor({ heading: match[1]! });
+    const marker = /^#{1,6}[ \t]/.exec(line);
+    if (!marker) continue;
+    // A closing run of `#` is part of the markdown heading syntax, not the text.
+    const text = line.slice(marker[0].length).trim().replace(/[ \t]#+$/, "").trim();
+    if (text.length === 0) continue;
+    const explicit = /\{#([^}]+)\}$/.exec(text);
+    const base = explicit ? explicit[1]! : headingAnchor({ heading: text });
     const count = seen.get(base) ?? 0;
     seen.set(base, count + 1);
     anchors.add(count === 0 ? base : `${base}-${count}`);

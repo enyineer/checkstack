@@ -10,12 +10,11 @@
  * Checked at boot (one pod, idempotent) and after every save. A list or detail
  * read never validates; it asks the problem store for the open ones.
  */
-import { toStoredText } from "@checkstack/common";
+import { extractErrorMessage, toStoredText } from "@checkstack/common";
 import type { Logger } from "@checkstack/backend-api";
 import {
   automationProblemMessages,
   automationStoryLink,
-  type AutomationDefinition,
   type automationDefinitionBrokenProblem,
 } from "@checkstack/automation-common";
 import type { ProblemKindHandle } from "@checkstack/problems-backend-api";
@@ -174,7 +173,7 @@ export async function reportDefinitionAttention({
     } catch (error) {
       // One unreadable automation never stops the others, or the boot.
       logger.warn(
-        `could not check automation ${row.id} (${row.name}): ${error instanceof Error ? error.message : String(error)}`,
+        `could not check automation ${row.id} (${row.name}): ${extractErrorMessage(error)}`,
       );
     }
   }
@@ -201,4 +200,3 @@ export async function loadAttention({
   return result;
 }
 
-export type { AutomationDefinition };
