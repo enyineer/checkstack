@@ -31,7 +31,7 @@ The full result is `{ groups, healthy, totals, snoozed, scope, availableScopes, 
 
 ## Access
 
-The procedure requires `triage.issues.read` (a default rule). Each source is then gated separately and centrally by triage: a caller holding the source's global read rule, or a service caller, sees every system it reports; a user or application without it sees only the systems (or streams, objectives, incidents) its team grants allow; anyone else sees nothing from that source. This is handler-enforced authorization, pinned by the behavioural tests in `core/triage-backend-api/src/gate.test.ts` and documented in the procedure's `accessNote`.
+The procedure requires `triage.issues.read` (a default rule). Each source is then gated separately and centrally by triage: a caller holding the source's global read rule, or a service caller, sees every system it reports; a user or application without it sees only the systems (or streams, objectives, incidents) its team grants allow; anyone else sees nothing from that source. This is handler-enforced authorization, pinned by the behavioral tests in `core/triage-backend-api/src/gate.test.ts` and documented in the procedure's `accessNote`.
 
 ## Contributing issues
 

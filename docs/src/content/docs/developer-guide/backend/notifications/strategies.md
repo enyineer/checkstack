@@ -1086,7 +1086,7 @@ value is treated as a `version: 1` record and run through
 `strategy.userConfig.parseAssumingV1(...)`, so it is migrated forward (once the
 strategy adds migrations) and validated on every read. A strategy that does not
 declare a `userConfig` schema receives `undefined`, matching the previous
-pass-through behaviour.
+pass-through behavior.
 
 ### Contact Resolution Flow
 
