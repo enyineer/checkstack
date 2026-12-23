@@ -459,6 +459,7 @@ export class MemoryQueue<T> implements Queue<T> {
         state: delayed ? "delayed" : entry.state,
         enqueuedAt: entry.job.timestamp,
         attempts: entry.attempts + (entry.state === "active" ? 1 : 0),
+        ...(entry.job.scheduleId === undefined ? {} : { scheduleId: entry.job.scheduleId }),
         ...(entry.group === undefined ? {} : { consumerGroup: entry.group }),
         ...(delayed ? { nextRunAt: new Date(entry.availableAt) } : {}),
         startedAt: entry.startedAt,
@@ -472,6 +473,7 @@ export class MemoryQueue<T> implements Queue<T> {
     const schedules = [...this.schedules].map(
       ([id, { nextRunAt }]): JobSummary => ({
         id,
+        scheduleId: id,
         name: this.options.name,
         state: "delayed",
         enqueuedAt: new Date(now),
@@ -480,7 +482,13 @@ export class MemoryQueue<T> implements Queue<T> {
         recurring: true,
       }),
     );
-    return [...rows, ...schedules]
+    if (state === "scheduled") {
+      return schedules
+        .map((row) => ({ ...row, state }))
+        .toSorted((a, b) => Number(a.nextRunAt) - Number(b.nextRunAt));
+    }
+    // "Pending" is the work that waits; a schedule has its own list.
+    return [...rows, ...(state === "pending" ? [] : schedules)]
       .filter(
         (row) =>
           row.state === state ||

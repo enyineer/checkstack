@@ -29,6 +29,8 @@ const NOT_PLURAL: ReadonlySet<string> = new Set([
   "yes",
   "us",
   "satisfies",
+  // A unit, not a noun: "312 ms".
+  "ms",
   "exceeds",
 ]);
 

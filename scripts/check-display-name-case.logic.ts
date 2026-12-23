@@ -21,6 +21,7 @@ export const PROPER_NOUNS: ReadonlySet<string> = new Set([
   "Webex",
   "Discord",
   "Telegram",
+  "Twilio",
   "Gotify",
   "Pushover",
   "Backstage",

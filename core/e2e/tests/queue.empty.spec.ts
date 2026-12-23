@@ -78,9 +78,9 @@ test.describe("Queue admin area", () => {
     await expect(
       page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
-    // Its description is static copy that pins the live-refresh contract.
+    // Its description is static copy that says the numbers are live.
     await expect(
-      page.getByText("Live aggregated job counts.", { exact: false }),
+      page.getByText("How many jobs there are right now.", { exact: false }),
     ).toBeVisible();
 
     // The stats load must succeed, not show the error fallback.

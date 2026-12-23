@@ -3061,7 +3061,7 @@ export interface CheckstackClient {
      */
     getStreaks: InferClient<typeof SloApi>["getStreaks"];
     /**
-     * List service-level objectives with their current status and error budget, including which are breaching or at risk.
+     * List service-level objectives with their current status and error budget, including which are missed or at risk.
      */
     listObjectives: InferClient<typeof SloApi>["listObjectives"];
     /**
@@ -3435,7 +3435,7 @@ export interface CheckstackClient {
      */
     getIssueCount: InferClient<typeof TriageApi>["getIssueCount"];
     /**
-     * Return all current system problems - failing health checks (one per check), breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems, log/metric/trace….
+     * Return all current system problems - failing health checks (one per check), missed (breaching) or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems,….
      */
     getIssues: InferClient<typeof TriageApi>["getIssues"];
     /**

@@ -61,6 +61,7 @@ describe("findCountPlurals", () => {
 
   it("ignores words that end in s but are not plural nouns", () => {
     expect(findCountPlurals({ source: "{items.length} is fine" })).toEqual([]);
+    expect(findCountPlurals({ source: "{formatNumber(latencyMs)} ms" })).toEqual([]);
     expect(findCountPlurals({ source: "{obj} satisfies Foo" })).toEqual([]);
     expect(findCountPlurals({ source: "{raw.byteLength} exceeds the cap" })).toEqual([]);
   });
