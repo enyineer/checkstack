@@ -32,7 +32,7 @@ export const fooRoutes = createRoutes("foo", {
 | `EditorBody` | The page body: the section index beside the editor column. `index` (the `indexProps` of `useEditorSections`) is required; the index shows from three sections (`shouldShowSectionIndex`), so a short editor, such as a one-section settings editor, gets the full width. |
 | `EditorSection` | One opaque section card. Collapsible, with a one-line `summary` when collapsed. Collapsed content stays mounted. |
 | `EditorSectionIndex` | The sticky index of sections with blocker counts, drawn by `EditorBody`. Shown from 1440px. It is a navigation column (`data-nav-column="editor-section-index"`): beside the sidebar it makes two, the most a page may show. |
-| `EditorSaveBar` | The sticky bar: what the save does, the blockers as jump links, Cancel, Discard and the one Save. |
+| `EditorSaveBar` | The sticky bar: what the save does, the blockers as jump links after the first save attempt, Cancel, Discard and the one Save. A page whose draft goes live in a second step puts that button in `publish`. |
 | `useSaveShortcut({ onSave })` | Ctrl or Cmd + S saves. |
 | `shouldShowSectionIndex({ sectionCount })`, `editorSaveState`, `issueCountsBySection`, `editorSectionAnchor` | The pure rules behind the components. |
 
@@ -41,11 +41,13 @@ import {
   EditorBody,
   EditorSaveBar,
   EditorSection,
+  FormRow,
   PageLayout,
   useEditorSections,
   useSaveShortcut,
   type EditorIssue,
 } from "@checkstack/ui";
+import { requiredMessage } from "@checkstack/common";
 
 const SECTIONS = [
   { id: "what", title: "What" },
@@ -55,7 +57,7 @@ const SECTIONS = [
 export function FooEditorPage() {
   const issues: EditorIssue<"what" | "when">[] = draft.title.trim()
     ? []
-    : [{ section: "what", anchor: "foo-title", message: "Enter a title" }];
+    : [{ section: "what", anchor: "foo-title", message: requiredMessage({ field: "title" }) }];
   const editor = useEditorSections({ prefix: "foo", sections: SECTIONS, issues });
   const save = () => {
     if (issues.length > 0) return editor.jumpTo(issues[0].anchor);
@@ -67,7 +69,9 @@ export function FooEditorPage() {
     <PageLayout title="New foo" maxWidth="full">
       <EditorBody index={editor.indexProps}>
         <EditorSection {...editor.sectionProps("what")} summary={draft.title}>
-          <Input id="foo-title" value={draft.title} onChange={...} />
+          <FormRow label="Title" htmlFor="foo-title" required error={titleError}>
+            <Input id="foo-title" value={draft.title} onChange={...} />
+          </FormRow>
         </EditorSection>
         <EditorSection {...editor.sectionProps("when")} summary="Today, 1 hour">
           ...
@@ -97,8 +101,8 @@ Notification channels, sign-in methods, secrets backends and team channels share
 | `splitSchemaSections({ schema })` | Cuts a type's config schema into its declared `x-sections` (from `defineForm`), in order. A schema without sections is one "Settings" section; fields without a known section lead in a "Settings" section; hidden-only and empty sections are dropped. `x-advanced` fields stay in their section's "More options". |
 | `mergeSectionValue({ previous, next, keys })` | Takes one section form's change into the whole config, so two section forms never overwrite each other. |
 | `useSchemaFormSections` / `SchemaFormSections` | The section defs and save-blocking issues of a schema (each issue carries the section that holds the field), and one `EditorSection` with a `DynamicForm` per section. |
-| `ConnectorTypePicker` | The "choose a type" radiogroup of cards (icon, name, description, optional badge). With `fixed`, a compact read-only row; `onChange` adds a "Change" button. |
-| `ConnectionTestPanel` | The Test section body: idle hint, running, success, or failure with collapsible details. `resetKey` clears the result when the draft changes. |
+| `ConnectorTypePicker` | The "choose a type" radiogroup of `OptionCard`s (icon, name, description, optional badge). With `fixed`, a compact read-only row; `onChange` adds a "Change" button. |
+| `ConnectionTestPanel` | The Test section body: idle hint, running, success, or failure with collapsible details. It names the duration from one second on. `resetKey` clears the result when the draft changes. |
 | `useConnectorSetup` / `ConnectorSetupLayout` | The standard page: Type (create only), the schema's sections, your own, Test, Status (an enable switch). |
 
 ```tsx
@@ -137,14 +141,21 @@ export function ChannelSetupPage() {
           setValue(applySchemaDefaults({ schema: configSchemaOf(next), value: {} }).value);
         },
       }}
-      form={{ schema: schema!, value, onChange: setValue, idPrefix: "ch-field" }}
+      form={{
+        schema: schema!,
+        value,
+        onChange: setValue,
+        // The schema's defaults are no edit: move the saved copy along too.
+        onDefaultsFilled: setValue,
+        idPrefix: "ch-field",
+      }}
       test={{
         onTest: () => client.testChannel.mutate({ type: typeId!, config: value }),
         resetKey: JSON.stringify(value),
         disabled: setup.issues.length > 0,
         disabledReason: "Fix the settings above before testing.",
       }}
-      status={{ enabled, onEnabledChange: setEnabled }}
+      status={{ label: "Send alerts through this channel", enabled, onEnabledChange: setEnabled }}
       saveBar={{ dirty: true, saving: false, createLabel: "Add channel", onSave: save }}
     />
   );
@@ -154,7 +165,30 @@ export function ChannelSetupPage() {
 The layout is optional sugar. A page that needs extra sections lists them in `useConnectorSetup({ extraSections })` and renders them as `children` of the layout (they land after the schema's sections and before Test). A section that must come first (for example "Before you start" with setup steps) goes in `leadSections` and renders as the layout's `lead` prop, right after Type. A page with a different order composes `useConnectorSetup`, `EditorBody`, `SchemaFormSections` and the other pieces itself. Section ids `type`, `test` and `status` are reserved for the standard sections.
 
 > [!NOTE]
-> Field ids are `<idPrefix>-<key>`; pass the same `idPrefix` to `useConnectorSetup` and the form so a save-bar issue jumps to the right input, including nested fields (`resolveSchemaAnchor`).
+> Field ids are `<idPrefix>-<key>`; pass the same `idPrefix` to `useConnectorSetup` and the form so a save-bar issue jumps to the right input, including nested fields and list entries.
+
+## Opening a record changes nothing
+
+A generated form fills the schema's defaults and constants into a record that lacks them. It never reports that through `onChange`, because nobody edited anything. It calls `onDefaultsFilled` with a function that fills a value, and you apply that function to the draft and to the saved copy. The page then stays unchanged, and nothing is written until a person saves. `useEditorForm` does both with `fillDefaults`:
+
+```tsx
+const editor = useEditorForm({ data: savedConfig, toForm: (config) => config, initial: {} });
+
+<DynamicForm
+  schema={schema}
+  value={editor.form}
+  onChange={editor.setForm}
+  onDefaultsFilled={editor.fillDefaults}
+/>;
+```
+
+A default that a person cleared stays cleared.
+
+## What a failed save shows
+
+Nothing is red before the first save attempt, except a field the person changed and left. After the attempt every empty or wrong field says what it needs, the bar lists the problems ("URL: enter a full URL") and the page goes to the first one. A `DynamicForm` inside `EditorBody` learns about the attempt from the save bar. Elsewhere pass `revealAllErrors` yourself, and use `onProblemsChange` to get the problems with the DOM id of each field.
+
+The page keeps the focused control above the save bar: the bar publishes its height as `--editor-save-bar-height`, and the shell uses it as `scroll-padding-bottom`.
 
 ## Rules
 

@@ -43,7 +43,7 @@ export const httpProbeSchema = z.object({
 
 | Builder | Stored as | Renders as |
 | --- | --- | --- |
-| `field.text({ format?, minLength?, maxLength? })` | `string` | Input; `url` / `email` / `regex` checked on blur |
+| `field.text({ format?, minLength?, maxLength? })` | `string` | Input; `url` / `email` / `regex` checked when you leave the field |
 | `field.textarea()` | `string` | Multi-line input |
 | `field.number({ unit?, min?, max?, integer? })` | `number` | Number input with a unit suffix |
 | `field.percent()` | `number` (0 to 100) | Number input with `%` |
@@ -87,9 +87,9 @@ Fields with `advanced: true` go under **More options**. The form lists the advan
 
 `SchemaForm` (from `@checkstack/ui`) renders a `FormDefinition` with the platform's validation behavior:
 
-- **Error summary on submit.** Saving an invalid form shows a summary that links to each field.
-- **Inline errors after the first submit, then live.** Nothing turns red while you type a new form; after the first submit every change re-validates.
-- **Format errors on blur.** A malformed URL or e-mail is flagged when you leave the field.
+- **Error summary on submit.** Saving an invalid form shows a summary that links to each field and names the place inside a list ("Step 2, URL: enter a full URL").
+- **Errors after the first submit, then live.** Nothing is red in a form you just opened; after the first submit every empty or wrong field says what it needs, and the message follows your typing.
+- **A field you changed and left.** A wrong value is flagged when you leave the field.
 - **Sticky save bar** with the form summary, an "Unsaved changes" note and Discard while the form is dirty, and Save (`saveBar="static"` for dialogs).
 - **Submit from outside the form.** In a dialog whose buttons sit in the footer, pass `saveBar="none"` and a `formId`, and give the footer button `type="submit" form={formId}`. The button runs the form's validation, and Enter in a single-line field submits.
 - **Low-power friendly.** The form uses no blur and no infinite animation, so it needs no `isLowPower` fallback; controls inside it follow `usePerformance()`.
@@ -310,7 +310,9 @@ Every `defineSettings` with a UI is rendered by `SettingsForm` from `@checkstack
 />
 ```
 
-For a set of a few switches, pass `autoSave`: every valid change is saved at once and the form renders no save bar (`SchemaForm` with `saveBar="none"`). An invalid change stays in the form and is not saved. Settings > Health checks uses it for its one notification default.
+For a set of a few switches, pass `autoSave`: every valid change is saved at once and the form renders no save bar (`SchemaForm` with `saveBar="none"`). An invalid change stays in the form and is not saved. Opening the page saves nothing: defaults the stored record lacks are shown, never written.
+
+With a Save button, Save stays off until something changed. A `SchemaForm` of your own does the same with `requireChanges`. Settings > Health checks uses it for its one notification default.
 
 ## Hand-built forms
 
@@ -320,7 +322,7 @@ Some surfaces stay hand-built (a builder canvas, a dependency graph editor). The
 - **Short local lists.** To pick from a list you already hold (your own teams, the environments a scope source returns), give `ResourcePicker` the pair from `useLocalResourceSource({ items })` (`@checkstack/ui`): it sorts by name, filters by substring and keeps a selected id that left the list visible. Memoize `items`. Never hand-roll a search box over a checkbox list.
 - **Layout.** Fields side by side go in `FormGrid` with `FormRow` children, never a hand-rolled `grid` / `flex` row; see [Form layout](/checkstack/developer-guide/frontend/form-layout/).
 - **Primitives.** `FormRow`, `FieldGroup`, `NumberInput`, `DurationInput`, `Select` and `KeyValueEditor` (`keyLabel`, `valueLabel`, `addLabel`, `emptyText`; duplicate keys are marked inline) from `@checkstack/ui`.
-- **Errors.** Validation never goes in a toast: show it with `FormError` under the field, revealed on the first submit, and show save errors with a `FormError` above the footer.
+- **Errors.** Validation never goes in a toast: pass it to `FormRow` as `error`, revealed on the first submit (`useFormErrors` does that for simple forms, `requiredMessage` from `@checkstack/common` words an empty field), and show save errors with a `FormError` above the footer.
 - **No branching on built-in ids.** A frontend never switches or compares over `BUILTIN_*_IDS`. Derive defaults (`schema.parse({})`), editors and behavior from the part's schema or its declared metadata.
 
 Plugin field kinds in use today: `telemetry.sample-rate` (a fraction from 0 to 1 edited as a percentage) and `tracestream.sampling-policy` (the trace tail-sampling policy). Status page widgets declare editor parts for keys the shared form cannot draw: `defineWidgetEditorPart({ id, schema })` in the owning `*-common`, attached with `withWidgetEditorParts(schema, [part])`, and a renderer contributed with `defineStatusWidgetEditorPart({ id, part, component })`.
@@ -348,7 +350,8 @@ export const sloSpec = toGitOpsSpec({
 
 | Guard | Fails when |
 | --- | --- |
-| `scripts/form-hints.test.ts` | a registered config schema does not convert to JSON Schema, or a field lacks a label, enum labels or `field.duration` for a time span |
+| `scripts/form-hints.test.ts` | a registered config schema does not convert to JSON Schema, or a field lacks a label, enum labels or `field.duration` for a time span, or its texts say "optional" (the form writes that itself) |
+| `form-interaction.guard.test.tsx` in `core/ui` | opening a registered form with a saved record counts as a change, or an empty required field does not say once what it needs |
 | `scripts/form-controls.test.ts` | frontend code has a native `<select>` or a number input for a time span |
 | `scripts/form-layout.test.ts` | frontend code has a raw `<label>`, a native `<datalist>`, an `h-*` class on a control, or a hand-rolled row of labeled controls instead of `FormGrid` |
 | `scripts/form-references.test.ts` | a `field.resource` type is not registered, a `field.options` ref is not defined in a `*-common` or not contributed by a frontend, or a `field.custom` kind has no renderer |

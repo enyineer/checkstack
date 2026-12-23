@@ -144,7 +144,7 @@ export function SettingsForm<S extends z.ZodObject>({
         }}
         saving={saving}
         submitLabel={saveLabel}
-        requireChange
+        requireChanges
         keepExistingSecretFields={secrets.length > 0 ? secrets : undefined}
         saveBar={autoSave ? "none" : saveBar}
         idPrefix={idPrefix}

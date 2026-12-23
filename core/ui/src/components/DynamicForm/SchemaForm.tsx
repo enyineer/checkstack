@@ -80,7 +80,7 @@ export interface SchemaFormProps<
    * Save stays off and reads "No changes" until something changed: for the
    * settings of something that already exists.
    */
-  requireChange?: boolean;
+  requireChanges?: boolean;
   className?: string;
 }
 
@@ -114,7 +114,7 @@ export function SchemaForm<S extends z.ZodObject>({
   saving = false,
   formId,
   card = false,
-  requireChange = false,
+  requireChanges = false,
   className,
   optionsResolvers,
   ...shared
@@ -201,7 +201,7 @@ export function SchemaForm<S extends z.ZodObject>({
       })
     : [];
   const dirty = isDirty({ value, initialValue: startValue });
-  const nothingToSave = requireChange && !dirty;
+  const nothingToSave = requireChanges && !dirty;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

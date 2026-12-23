@@ -109,14 +109,14 @@ describe("SchemaForm", () => {
     expect(utils.queryByText("Unsaved changes")).toBeNull();
   });
 
-  it("keeps Save off with requireChange until something changed", () => {
+  it("keeps Save off with requireChanges until something changed", () => {
     const utils = render(
       <SchemaForm
         form={form}
         value={{ name: "Shop", url: "https://shop.example" }}
         onChange={() => {}}
         onSubmit={() => {}}
-        requireChange
+        requireChanges
       />,
     );
     expect((utils.getByRole("button", { name: "No changes" }) as HTMLButtonElement).disabled).toBe(true);
