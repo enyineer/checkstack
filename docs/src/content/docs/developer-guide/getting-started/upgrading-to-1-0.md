@@ -530,6 +530,7 @@ The compiler reports almost all of these. It does not report an old `aria-label`
 | `ConfirmationModal` | `isOpen`, `onClose`, `message`, `confirmText`, `cancelText`, `loadingText`, `variant` | `open`, `onOpenChange`, `description`, `confirmLabel`, `cancelLabel`, `pendingLabel`, `tone` |
 | `useConfirm()` | `confirm({ title, description, ... })` | `confirmDelete`, `confirmAction` or `confirmDiscard`, which write the texts |
 | `useUnsavedChangesGuard` | `prompt` | nothing, or `unfinished: { name, effect }` when only a last step is open |
+| `ConfirmationModal`, the typed name | `confirmPhraseLabel`, `confirmPhrasePlaceholder` | nothing: the instruction reads the same everywhere |
 | `useUnsavedChanges` | `message`, `DEFAULT_DISCARD_MESSAGE` | nothing: every editor asks the same question |
 | `ShownOnceDialog` | `onClose` | `onOpenChange(open)` |
 | Color by meaning: `Alert`, `Toast`, `useToast().show`, terminal entries | `variant` | `tone` |

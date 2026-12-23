@@ -8,7 +8,6 @@
 "@checkstack/api-docs-frontend": patch
 "@checkstack/auth-frontend": patch
 "@checkstack/automation-backend": patch
-"@checkstack/automation-common": patch
 "@checkstack/automation-frontend": patch
 "@checkstack/backend": patch
 "@checkstack/backend-api": patch
