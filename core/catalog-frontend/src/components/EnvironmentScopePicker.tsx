@@ -20,6 +20,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { environmentPickerLabel } from "./environment-scope.logic";
 
@@ -29,7 +30,8 @@ import { environmentPickerLabel } from "./environment-scope.logic";
  * by `OrganizationDefaultEnvironmentReporter`, which also runs in kiosk mode.)
  * Signed-in users can make the
  * current environment their own default (navigation preferences).
- * Renders nothing while the instance has no environments.
+ * Renders nothing while the instance has no environments. When their list
+ * cannot be loaded it stays, so a scope that is set can still be cleared.
  */
 export function EnvironmentScopePicker() {
   const scope = useGlobalScope();
@@ -42,8 +44,8 @@ export function EnvironmentScopePicker() {
 
   // Gate-fused: hidden (and no 403) for visitors who may not read
   // environments, e.g. guests while the Anonymous role holds no catalog rules.
-  // A picker, not a status surface: with no ready data it renders nothing.
-  const data = readyData(catalogClient.listEnvironments.useGatedQuery({}));
+  const read = catalogClient.listEnvironments.useGatedQuery({});
+  const data = readyData(read);
   const environments = useMemo(
     () => (data ?? []).toSorted((a, b) => a.name.localeCompare(b.name)),
     [data],
@@ -66,9 +68,10 @@ export function EnvironmentScopePicker() {
   // Platform surfaces (Home's scope line) name environments through this.
   useReportEnvironmentDirectory({ environments });
 
-  if (environments.length === 0) return null;
+  if (environments.length === 0 && read.state !== "error") return null;
 
   const label = environmentPickerLabel({
+    loaded: read.state === "ready",
     environments,
     environmentId: scope.environmentId,
   });
@@ -120,6 +123,15 @@ export function EnvironmentScopePicker() {
             ),
           )}
         </div>
+        {read.state === "error" && (
+          <QueryErrorState
+            compact
+            className="px-2 py-1"
+            error={read.error}
+            resource="environments"
+            onRetry={() => void read.refetch()}
+          />
+        )}
         {canSetDefault && (
           <div className="mt-2 border-t border-border pt-2">
             <Button

@@ -69,7 +69,7 @@ describe("Maintenances list page", () => {
       as: reader(),
       apis: [failing(), catalog()],
     });
-    expect(await view.findByText("Could not load the maintenances.")).toBeTruthy();
+    expect(await view.findByText("Could not load the maintenance windows.")).toBeTruthy();
     expect(view.queryByText(/No planned maintenance/)).toBeNull();
   });
 
@@ -101,7 +101,7 @@ describe("System hub maintenance section", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load the maintenances.")).toBeTruthy();
+    expect(await view.findByText("Could not load the maintenance windows.")).toBeTruthy();
     expect(view.queryByText("No maintenance history")).toBeNull();
   });
 
