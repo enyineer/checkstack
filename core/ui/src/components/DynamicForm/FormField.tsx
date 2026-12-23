@@ -244,8 +244,12 @@ export const FormField: React.FC<FormFieldProps> = ({
   if (propSchema["x-resource"] !== undefined || propSchema["x-field-kind"] !== undefined) {
     const multiple = propSchema["x-resource"]?.multiple === true;
     const structured = propSchema["x-resource"] === undefined && propSchema.type !== "string";
+    const placed = issues.filter((issue) => issue.path.length > 0);
+    // The editor lists problems with their place ("Step 2, URL: ..."), so the
+    // row does not repeat them without it.
+    const structuredRow = placed.length > 0 ? { ...outerRow, error: undefined } : outerRow;
     return (
-      <FormRow {...(structured ? outerRow : row)} htmlFor={id}>
+      <FormRow {...(structured ? structuredRow : row)} htmlFor={id}>
         <div className="space-y-2">
           {structured ? (
             <StructuredField
@@ -256,7 +260,7 @@ export const FormField: React.FC<FormFieldProps> = ({
               onChange={(val) => onChange(val)}
               invalid={problem.invalid}
               errorId={outerRow.errorId}
-              issues={issues.filter((issue) => issue.path.length > 0)}
+              issues={placed}
             />
           ) : (
             <Input

@@ -60,14 +60,17 @@ export function ConnectorTypePicker({
     return (
       <div
         id={id}
-        className={cn("flex items-center gap-3 rounded-md border border-border bg-card p-3 text-sm", className)}
+        className={cn("flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3 text-sm", className)}
       >
-        <DynamicIcon name={selectedOption?.icon} className="h-5 w-5 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1">
-          <span className="font-medium">{selectedOption?.label ?? value ?? "Unknown type"}</span>
-          {selectedOption?.description && (
-            <span className="block text-xs text-muted-foreground">{selectedOption.description}</span>
-          )}
+        {/* The badge and the button go under the text when it would get too narrow. */}
+        <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
+          <DynamicIcon name={selectedOption?.icon} className="h-5 w-5 shrink-0 text-muted-foreground" />
+          <div className="min-w-0 flex-1">
+            <span className="font-medium">{selectedOption?.label ?? value ?? "Unknown type"}</span>
+            {selectedOption?.description && (
+              <span className="block text-xs text-muted-foreground">{selectedOption.description}</span>
+            )}
+          </div>
         </div>
         {selectedOption?.badge && <Badge variant="secondary">{selectedOption.badge}</Badge>}
         {onChange && (

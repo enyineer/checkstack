@@ -81,6 +81,8 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
     }
   }, [ajv, propSchema]);
 
+  const problemsId = React.useId();
+
   // Re-seed the text when the value changes from outside.
   React.useEffect(() => {
     const serialized = JSON.stringify(value ?? null);
@@ -152,7 +154,7 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
         spellCheck={false}
         onChange={(event) => edit(event.target.value, format)}
         aria-invalid={invalid || syntax !== undefined || problems.length > 0}
-        aria-describedby={errorId}
+        aria-describedby={[errorId, listed.length > 0 ? problemsId : undefined].filter(Boolean).join(" ") || undefined}
         className={cn("min-h-40 font-mono text-xs", syntax !== undefined && "border-destructive")}
       />
       {syntax && (
@@ -161,7 +163,7 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
         </p>
       )}
       {listed.length > 0 && (
-        <ul className="space-y-0.5 text-xs text-destructive" data-testid="structured-field-problems">
+        <ul id={problemsId} className="space-y-0.5 text-xs text-destructive" data-testid="structured-field-problems">
           {listed.map((line) => (
             <li key={line}>{line}</li>
           ))}

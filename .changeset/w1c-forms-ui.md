@@ -10,6 +10,8 @@ One row for every field, one way to report a problem, and opening a record chang
 - `EditorSaveBar` has a `publish` slot. A `SchemaForm` with a sticky save bar keeps the focused control above the bar, too, and several pinned bars on one page no longer undo each other.
 - `useEditorSections` fails in development when a section has no title, instead of naming it "this section".
 - `SecretEnvEditor` and `DurationInput` fit a 320 px phone.
+- An option card shows its badge beside the title, so the description keeps the whole width. A fixed connector type wraps its badge and button on a phone.
+- The text editor of a structured field says a problem once, with its place.
 - `Input` and `PasswordField` have `leadingIcon`, `SelectItem` has `description`, `SchemaForm` has `requireChanges`, and `useFormErrors` replaces the browser's own messages in hand-written forms.
 - Long options in a `Select` wrap and stay on the screen. Radio buttons look like checkboxes. An empty list says so in one line.
 

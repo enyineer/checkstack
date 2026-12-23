@@ -284,8 +284,12 @@ export function OptionCard({
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span id={titleId} className="block text-sm font-medium text-foreground">
-          {title}
+        {/* The badge shares the title's line, so the description keeps the whole width. */}
+        <span className="flex items-start justify-between gap-2">
+          <span id={titleId} className="block min-w-0 text-sm font-medium text-foreground">
+            {title}
+          </span>
+          {badge && <span className="shrink-0">{badge}</span>}
         </span>
         {description && (
           <span
@@ -300,7 +304,6 @@ export function OptionCard({
           </span>
         )}
       </span>
-      {badge && <span className="shrink-0">{badge}</span>}
     </button>
   );
 }

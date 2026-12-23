@@ -118,6 +118,9 @@ describe("a plugin field kind in DynamicForm", () => {
       );
       const problems = container.querySelector('[data-testid="structured-field-problems"]');
       expect(problems?.textContent).toContain("Step 2, URL: enter a full URL");
+      // Said once, with its place, and tied to the text it is about.
+      expect(container.textContent?.match(/enter a full URL/gi)).toHaveLength(1);
+      expect(container.querySelector("textarea")?.getAttribute("aria-describedby")).toContain(problems?.id ?? "none");
     });
   });
 
