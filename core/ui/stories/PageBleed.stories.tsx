@@ -13,7 +13,7 @@ type Story = StoryObj<typeof PageBleed>;
 
 /** The frame stands for the shell: it sets the gutter and pads with it. */
 const Shell = ({ children }: { children: React.ReactNode }) => (
-  <div className="w-[320px] space-y-3 border border-border bg-surface px-[var(--page-gutter)] py-3 [--page-gutter:0.75rem]">
+  <div className="max-w-[320px] space-y-3 border border-border bg-surface px-[var(--page-gutter)] py-3 [--page-gutter:0.75rem]">
     <p className="text-sm text-foreground">Text in the page column.</p>
     {children}
   </div>

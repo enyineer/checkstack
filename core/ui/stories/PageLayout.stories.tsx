@@ -94,9 +94,9 @@ export const Detail: Story = { render: () => <DetailPage /> };
 
 /** A 59-character name without a space at 320 px: it breaks, nothing is cut. */
 export const DetailPhone: Story = {
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "phone" } },
   render: () => (
-    <div className="w-[320px]">
+    <div className="max-w-[320px]">
       <DetailPage />
     </div>
   ),

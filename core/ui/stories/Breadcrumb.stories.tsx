@@ -24,9 +24,9 @@ export const FourLevels: Story = {
 
 /** Open it at 320 px: only "Secrets" with a back arrow is left. */
 export const FourLevelsPhone: Story = {
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "phone" } },
   render: () => (
-    <div className="w-[320px]">
+    <div className="max-w-[320px]">
       <Breadcrumb items={FOUR_LEVELS} />
     </div>
   ),

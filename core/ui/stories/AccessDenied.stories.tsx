@@ -24,9 +24,9 @@ export const WholePage: Story = {
 
 export const WholePagePhone: Story = {
   args: WholePage.args,
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "phone" } },
   render: (args) => (
-    <div className="w-[320px]">
+    <div className="max-w-[320px]">
       <AccessDenied {...args} />
     </div>
   ),

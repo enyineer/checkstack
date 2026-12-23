@@ -22,8 +22,9 @@ export const Phone: Story = {
     subject: "notification channel",
     backTo: { label: "notification channels", to: "/settings/notifications" },
   },
+  globals: { viewport: { value: "phone" } },
   render: (args) => (
-    <div className="w-[320px]">
+    <div className="max-w-[320px]">
       <NotFound {...args} />
     </div>
   ),

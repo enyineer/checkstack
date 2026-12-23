@@ -108,9 +108,9 @@ export const Interactive: Story = {
 /** Four steps at 320 px: the labels wrap inside their own column. */
 export const Phone: Story = {
   args: { steps, activeStep: 1 },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "phone" } },
   render: (args) => (
-    <div className="w-[320px]">
+    <div className="max-w-[320px]">
       <Stepper {...args} />
     </div>
   ),

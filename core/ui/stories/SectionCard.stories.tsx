@@ -142,9 +142,9 @@ export const GroupVariant: Story = {
 };
 
 export const WrapsOnAPhone: Story = {
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "phone" } },
   render: () => (
-    <div className="w-[358px]">
+    <div className="max-w-[358px]">
       <SectionCard
         title="Your dashboards"
         meta="Pinned for everyone by your admins"
