@@ -1,12 +1,30 @@
 import React from "react";
 import { Lock, Eye } from "lucide-react";
+import { Badge } from "./Badge";
 import { cn } from "../utils";
 
+/** The audiences of an update or a link, in words. */
+const VISIBILITY_LABEL: Record<string, string> = {
+  public: "Public",
+  logged_in: "Signed-in users",
+  internal: "Internal",
+};
+
 /**
- * A small chip marking a non-public status update or link (incidents,
- * maintenances). Renders nothing for `public` items (the default, no chip
- * needed) so the timeline/link list stays quiet; `logged_in` and `internal` items get an eye / lock glyph plus a label
- * so the restricted audience reads by icon + words, not color alone.
+ * The ONE word for who may see an update or a link: badge, picker and edit
+ * history all say the same. Takes a plain string because the history carries
+ * the stored value; an audience this version does not know reads as words, not
+ * as a raw value.
+ */
+export function visibilityLabel({ visibility }: { visibility: string }): string {
+  return VISIBILITY_LABEL[visibility] ?? visibility.replaceAll(/[_-]+/g, " ");
+}
+
+/**
+ * Marks a non-public status update or link (incidents, maintenances). Renders
+ * nothing for `public` items (the default) so the timeline stays quiet;
+ * `logged_in` and `internal` items get an eye or a lock plus a word, so the
+ * audience never reads by color alone.
  *
  * Accepts a plain string so it can be reused as a `renderBadge` callback (which
  * hands back the raw visibility value) without a cast.
@@ -17,26 +35,26 @@ export const VisibilityBadge: React.FC<{ visibility: string }> = ({
   if (visibility !== "internal" && visibility !== "logged_in") return null;
   const isInternal = visibility === "internal";
   const Icon = isInternal ? Lock : Eye;
-  const label = isInternal ? "Internal" : "Logged in";
   return (
-    <span
-      className={cn(
-        // The label stays on the foreground colour so 10px text keeps AA
-        // contrast on the tinted chip in both themes; the glyph carries the hue.
-        "inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium text-foreground",
-        isInternal ? "bg-status-warn/10" : "bg-status-info/10",
-      )}
+    <Badge
+      as="span"
+      size="sm"
+      variant="outline"
+      className="gap-1 whitespace-nowrap"
       title={
         isInternal
-          ? "Internal note - visible only to managers"
-          : "Visible only to logged-in users"
+          ? "Internal note, visible only to managers"
+          : "Visible only to people who are signed in"
       }
     >
       <Icon
-        className={cn("h-3 w-3", isInternal ? "text-status-warn" : "text-status-info")}
+        className={cn(
+          "size-3 shrink-0",
+          isInternal ? "text-status-warn" : "text-status-info",
+        )}
         aria-hidden
       />
-      {label}
-    </span>
+      {visibilityLabel({ visibility })}
+    </Badge>
   );
 };

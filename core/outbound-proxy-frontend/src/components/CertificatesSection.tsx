@@ -55,7 +55,7 @@ function CertificateFacts({
         },
         {
           label: "Fingerprint",
-          value: <span className="break-all font-mono text-xs">{info.fingerprint256}</span>,
+          value: <span className="[overflow-wrap:anywhere] font-mono text-xs">{info.fingerprint256}</span>,
         },
         {
           label: "Validity",

@@ -125,3 +125,18 @@ describe("ListboxOption", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 });
+
+describe("Chip trailingIcon", () => {
+  it("stands beside the label, not inside its truncating line", () => {
+    const { getByRole, getByTestId } = render(
+      <Chip onClick={() => {}} trailingIcon={<svg data-testid="chevron" />}>
+        3 systems
+      </Chip>,
+    );
+    const slot = getByTestId("chevron").parentElement;
+    expect(slot?.className).toContain("shrink-0");
+    expect(slot?.getAttribute("aria-hidden")).toBe("true");
+    expect(slot?.closest(".truncate")).toBeNull();
+    expect(getByRole("button").textContent).toBe("3 systems");
+  });
+});

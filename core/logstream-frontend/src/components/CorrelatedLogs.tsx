@@ -11,6 +11,8 @@ import {
   Skeleton,
   QueryErrorState,
   formatDateTime,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import {
   logSeverityToKind,
@@ -55,7 +57,7 @@ function StreamGroup({
         </span>
         <Link
           to={buildSignalsLogsHref({ streamId: match.id, traceId, from, to })}
-          className="inline-flex shrink-0 items-center gap-1 text-xs text-primary transition-colors hover:underline"
+          className={cn(linkClass, "inline-flex shrink-0 items-center gap-1 text-xs")}
         >
           Open in Signals
           <ArrowUpRight className="size-3" aria-hidden />

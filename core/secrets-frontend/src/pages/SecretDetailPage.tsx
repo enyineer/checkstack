@@ -28,7 +28,7 @@ import {
   QueryErrorState,
   PageLayout,
   Skeleton,
-  StatusPill,
+  StatusBadge,
   formatDate,
   formatRelativeTime,
   FactList,
@@ -292,9 +292,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                           })}
                         </span>
                         {secret.rotateEveryDays !== null && (
-                          <StatusPill status={rotation.status}>
-                            {rotation.label}
-                          </StatusPill>
+                          <StatusBadge status={rotation.status} size="sm" label={rotation.label} />
                         )}
                       </span>
                     ),

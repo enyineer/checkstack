@@ -9,7 +9,7 @@ import {
   Input,
   Label,
   SettingsSection,
-  StatusPill,
+  StatusBadge,
   formatDate,
   LoadingSpinner,
   QueryBoundary,
@@ -183,9 +183,7 @@ export const SignInMethodsCard: React.FC = () => {
               <span className="text-sm font-medium">{nameOf(providerId)}</span>
               <span className="flex items-center gap-2 text-xs text-muted-foreground">
                 Connected {formatDate(linkedAt)}
-                <StatusPill status="up" size="sm">
-                  Connected
-                </StatusPill>
+                <StatusBadge status="up" size="sm" label="Connected" />
               </span>
             </li>
           ))}

@@ -1,7 +1,7 @@
 import * as React from "react";
 import * as AccordionPrimitive from "@radix-ui/react-accordion";
 import { ChevronDown } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTargetHeight } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 
 const Accordion = AccordionPrimitive.Root;
@@ -28,6 +28,7 @@ const AccordionTrigger = React.forwardRef<
       className={cn(
         "flex flex-1 items-center justify-between rounded py-3 font-medium transition-colors hover:text-foreground [&[data-state=open]>svg]:rotate-180",
         focusRing,
+        touchTargetHeight,
         className
       )}
       {...props}

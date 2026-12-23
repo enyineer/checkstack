@@ -2,11 +2,12 @@ import React from "react";
 import { PhoneCall } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { VoiceApi, type FlowGraph } from "@checkstack/voice-common";
+import { callStatusLabel, callTimelineLabel } from "../call-status.logic";
 import {
   Alert,
   AlertDescription,
   Button,
-  StatusPill,
+  StatusBadge,
   formatDate,
   Panel,
 } from "@checkstack/ui";
@@ -110,7 +111,7 @@ export function TestCallPanel({
         <Panel tone="inset" className="space-y-2" aria-live="polite">
           <div className="flex items-center gap-2 text-sm">
             <span className="font-medium">Last test call</span>
-            <StatusPill
+            <StatusBadge
               status={
                 record.status === "completed"
                   ? "up"
@@ -118,9 +119,9 @@ export function TestCallPanel({
                     ? "down"
                     : "neutral"
               }
-            >
-              {record.status.replaceAll("_", " ")}
-            </StatusPill>
+              size="sm"
+              label={callStatusLabel({ status: record.status })}
+            />
             {record.outcome && (
               <span className="text-muted-foreground">
                 Outcome: {record.outcome}
@@ -131,7 +132,7 @@ export function TestCallPanel({
             {record.timeline.map((entry, index) => (
               <li key={index}>
                 {formatDate(new Date(entry.at))}{" "}
-                {entry.status.replaceAll("_", " ")}
+                {callTimelineLabel({ status: entry.status })}
                 {entry.detail ? ` (${entry.detail})` : ""}
               </li>
             ))}

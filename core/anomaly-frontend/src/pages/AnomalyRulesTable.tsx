@@ -12,6 +12,8 @@ import {
   EmptyState,
   Panel,
   type DataTableColumn,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 
 interface AnomalyRulesTableProps {
@@ -107,7 +109,7 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
         ) : (
           <Link
             to={`${resolveRoute(anomalyRoutes.routes.index)}?view=open`}
-            className="text-sm text-link hover:underline"
+            className={cn(linkClass, "text-sm")}
           >
             {rule.activeAnomalyCount} open
           </Link>
@@ -121,7 +123,7 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
       cell: (rule) => (
         <Link
           to={editHref(rule)}
-          className="whitespace-nowrap text-sm text-link hover:underline"
+          className={cn(linkClass, "whitespace-nowrap text-sm")}
         >
           Edit settings
         </Link>
@@ -148,7 +150,7 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
           </div>
           <Link
             to={editHref(rule)}
-            className="mt-2 inline-block text-sm text-link hover:underline"
+            className={cn(linkClass, "mt-2 inline-block text-sm")}
           >
             Edit settings
           </Link>

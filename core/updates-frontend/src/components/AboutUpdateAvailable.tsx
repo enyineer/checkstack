@@ -1,6 +1,6 @@
 import React from "react";
 import { CircleArrowUp } from "lucide-react";
-import { Card, CardContent } from "@checkstack/ui";
+import { Card, CardContent, linkClass } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { UpdatesApi } from "@checkstack/updates-common";
 import { describeUpdateStatus } from "../logic/status-text";
@@ -32,7 +32,7 @@ export function AboutUpdateAvailable(): React.ReactElement | null {
             href={view.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-link hover:underline"
+            className={linkClass}
           >
             Release notes
           </a>

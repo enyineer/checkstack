@@ -4,7 +4,7 @@ import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
-import { cn } from "../utils";
+import { cn, linkClass } from "../utils";
 import { MENTION_SCHEME, parseMentionHref } from "@checkstack/common";
 
 /**
@@ -150,7 +150,7 @@ function makeAnchorRenderer({
         return <span className="font-medium text-foreground">{children}</span>;
       }
       return (
-        <a href={resolved} className="text-primary hover:underline">
+        <a href={resolved} className={linkClass}>
           {children}
         </a>
       );
@@ -159,7 +159,7 @@ function makeAnchorRenderer({
     return (
       <a
         href={href}
-        className="text-primary hover:underline"
+        className={linkClass}
         target="_blank"
         rel="noopener noreferrer"
       >
@@ -439,7 +439,7 @@ export function MarkdownBlock({
         sizeClasses[size],
         // Long words, URLs and inline code wrap instead of pushing past the
         // card edge on a phone; fenced code blocks scroll inside their <pre>.
-        "min-w-0 break-words [&_code]:break-all [&_pre_code]:break-normal",
+        "min-w-0 break-words [&_code]:[overflow-wrap:anywhere] [&_pre_code]:break-normal",
         prose && "prose prose-neutral dark:prose-invert max-w-none",
         className
       )}

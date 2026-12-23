@@ -49,10 +49,10 @@ export const toolCardInset =
   "rounded-md border border-border bg-surface-inset";
 
 /**
- * Chip shape matching the shared `StatusPill`, for the ONE chip that carries no
+ * Chip shape matching the shared `StatusBadge`, for the ONE chip that carries no
  * status tone: the terminal "Applied. / Declined." outcome, whose declined half
  * is a surface-inset chip outside the ok/warn/down ladder. Toned chips use
- * `StatusPill` itself.
+ * `StatusBadge` itself.
  */
 export const toolCardPill =
   "inline-flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium";

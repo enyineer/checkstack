@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Search, X } from "lucide-react";
-import { cn, type ControlSize } from "../utils";
+import { cn, type ControlSize, touchTarget } from "../utils";
 import { Input } from "./Input";
 
 export interface SearchInputProps
@@ -64,7 +64,10 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             type="button"
             aria-label="Clear search"
             onClick={clear}
-            className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(
+              "absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:right-0",
+              touchTarget,
+            )}
           >
             <X aria-hidden className="size-3.5" />
           </button>

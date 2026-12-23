@@ -1,4 +1,5 @@
 import React from "react";
+import { ChevronDown } from "lucide-react";
 import {
   accessApiRef,
   useApi,
@@ -100,6 +101,8 @@ export const ResponderControl: React.FC<{
             onClick={() => setEditing(true)}
           >
             {problem.responderUserId ? "Change responder" : "Assign responder"}
+            {/* It opens a picker in place. */}
+            <ChevronDown aria-hidden className="size-3.5" />
           </Button>
           {problem.responderUserId && (
             <Button

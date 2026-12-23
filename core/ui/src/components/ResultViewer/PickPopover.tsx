@@ -1,6 +1,6 @@
 import { createRegisteredContext } from "../../utils/registered-context";
 import React, { useContext, useRef, useState } from "react";
-import { cn } from "../../utils";
+import { cn, focusRing, touchTarget } from "../../utils";
 import { Button } from "../Button";
 import { Popover, PopoverAnchor, PopoverContent } from "../Popover";
 import { defaultPickSentence } from "./highlights.logic";
@@ -78,7 +78,7 @@ export function PickableValue({
   const triggerClass = cn(
     className,
     "rounded-sm text-left underline decoration-dotted decoration-muted-foreground underline-offset-2 hover:bg-hover hover:decoration-solid",
-    trigger === "inline" && "cursor-pointer",
+    trigger === "inline" ? "cursor-pointer" : cn(focusRing, touchTarget),
     isOpen && "bg-hover decoration-solid",
   );
   return (

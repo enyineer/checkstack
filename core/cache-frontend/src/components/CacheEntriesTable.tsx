@@ -167,7 +167,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
           const ttlTone = classifyTtlUrgency({ expiresAt: entry.expiresAt });
           return (
             <Panel>
-              <div className="break-all" title={entry.key} data-id-display="">
+              <div className="[overflow-wrap:anywhere]" title={entry.key} data-id-display="">
                 <span className={KEY_CHIP}>{truncateMiddle(entry.key)}</span>
               </div>
               <div className="mt-3 flex items-center gap-6">

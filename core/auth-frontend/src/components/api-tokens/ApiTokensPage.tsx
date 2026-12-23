@@ -26,7 +26,7 @@ import {
   SelectValue,
   SettingsPageLayout,
   SettingsSection,
-  StatusPill,
+  StatusBadge,
   Table,
   TableBody,
   TableCell,
@@ -193,7 +193,7 @@ function TokenTable({
                 {token.prefix}...
               </TableCell>
               <TableCell>
-                <StatusPill status={status.status}>{status.label}</StatusPill>
+                <StatusBadge status={status.status} size="sm" label={status.label} />
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {token.lastUsedAt

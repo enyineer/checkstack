@@ -8,6 +8,9 @@
  * against WCAG 2.x A/AA, once per theme. Every story is checked and every
  * violation fails: there is no baseline and no per-story opt-out. Fix the
  * component (or the story's misuse of it), never the check.
+ *
+ * A second pass opens every story on an emulated phone and measures every
+ * control: at least 44 by 44 px for a finger.
  */
 
 import { z } from "zod";
@@ -138,4 +141,81 @@ export function formAlignmentViolations({
     ),
   );
   return broken ? [FORM_ALIGNMENT_RULE_ID] : [];
+}
+
+/** The rule id reported when a control is too small for a finger. */
+export const TOUCH_TARGET_RULE_ID = "touch-target";
+
+/** WCAG 2.5.5: the smallest side of a control where the pointer is a finger. */
+export const TOUCH_TARGET_PX = 44;
+
+/** The phone the touch pass emulates: `pointer: coarse` matches in it. */
+export const TOUCH_VIEWPORT = { width: 390, height: 844 } as const;
+
+/** One interactive element as measured in the touch pass. */
+export interface MeasuredControl {
+  /** "button Close", "switch Email": how the report names it. */
+  name: string;
+  width: number;
+  height: number;
+  /**
+   * A finger 22px beside the center still lands on this control. True for a
+   * small control with an invisible hit area around it, false when nothing is
+   * there or when a neighbor lies on top.
+   */
+  reachable: boolean;
+}
+
+/**
+ * Stories whose controls are still too small, by story id prefix, with who
+ * brings them up to size. The list only shrinks: an entry whose stories are all
+ * clean fails the run, so nobody forgets to take it out.
+ */
+export const TOUCH_PENDING: Readonly<Record<string, string>> = {
+  // DynamicForm's own buttons: "Show value", "More options", "Pick from list".
+  "components-forms-dynamicform": "W1-C",
+  "components-forms-schemaform": "W1-C",
+  "components-layout-connectorsetup": "W1-C",
+};
+
+/** The controls of a story a finger cannot hit reliably. */
+export function smallTouchTargets({
+  controls,
+}: {
+  controls: readonly MeasuredControl[];
+}): MeasuredControl[] {
+  // Half a pixel for fractional layout.
+  const least = TOUCH_TARGET_PX - 0.5;
+  return controls.filter(
+    (control) => !control.reachable && (control.width < least || control.height < least),
+  );
+}
+
+/** The pending entry a story falls under, if any. */
+export function touchPendingEntry({
+  storyId,
+  pending = TOUCH_PENDING,
+}: {
+  storyId: string;
+  pending?: Readonly<Record<string, string>>;
+}): string | undefined {
+  return Object.keys(pending).find((prefix) => storyId.startsWith(prefix));
+}
+
+/** Pending entries none of whose stories still has a small control. */
+export function stalePendingEntries({
+  checked,
+  tooSmall,
+  pending = TOUCH_PENDING,
+}: {
+  /** Every story id the touch pass visited. */
+  checked: readonly string[];
+  /** The visited story ids with a small control. */
+  tooSmall: readonly string[];
+  pending?: Readonly<Record<string, string>>;
+}): string[] {
+  return Object.keys(pending).filter(
+    (prefix) =>
+      checked.some((id) => id.startsWith(prefix)) && !tooSmall.some((id) => id.startsWith(prefix)),
+  );
 }

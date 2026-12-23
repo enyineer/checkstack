@@ -1,4 +1,4 @@
-import { cn, StatusPill } from "@checkstack/ui";
+import { cn, StatusBadge } from "@checkstack/ui";
 import { CheckCircle2 } from "lucide-react";
 import type { AppliedCard } from "../lib/stream-parser";
 import { ProposalPreview } from "./ProposalPreview";
@@ -47,7 +47,7 @@ export function AppliedCardView({
               </p>
             </div>
           </div>
-          <StatusPill status="up">Applied</StatusPill>
+          <StatusBadge status="up" size="sm" label="Applied" />
         </div>
 
         <ProposalPreview

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTargetHeight } from "../utils";
 
 export interface RowButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type"> {
@@ -27,6 +27,7 @@ export const RowButton = React.forwardRef<HTMLButtonElement, RowButtonProps>(
         "group relative flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground transition-colors hover:bg-hover focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
         selected && "bg-selection",
         focusRing,
+        touchTargetHeight,
         className,
       )}
       {...props}

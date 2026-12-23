@@ -3,7 +3,7 @@ import { VisibilityBadge } from "../src/components/VisibilityBadge";
 
 /**
  * Marks a non-public status update or link. Public items render nothing, so
- * only restricted ones stand out (icon plus words, never colour alone).
+ * only restricted ones stand out (icon plus words, never color alone).
  */
 const meta: Meta<typeof VisibilityBadge> = {
   title: "Components/Display/VisibilityBadge",

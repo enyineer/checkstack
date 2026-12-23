@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { Check } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import {
   clampStepIndex,
@@ -106,6 +106,8 @@ export function Stepper({
               aria-label={`Go to step ${index + 1}: ${step.title}`}
               className={cn(
                 indicatorBase,
+                // Every step, so the row stays on one line.
+                touchTarget,
                 indicatorStatusClass[status],
                 "cursor-pointer hover:bg-hover",
                 focusRing,
@@ -118,6 +120,8 @@ export function Stepper({
             <span
               className={cn(
                 indicatorBase,
+                // Every step, so the row stays on one line.
+                touchTarget,
                 indicatorStatusClass[status],
                 !isLowPower && "transition-colors duration-200",
               )}

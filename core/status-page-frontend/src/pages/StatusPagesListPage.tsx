@@ -14,6 +14,8 @@ import {
   useConfirm,
   useCopyToClipboard,
   Panel,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import { Globe, Plus, ExternalLink, Trash, Pencil, Copy } from "lucide-react";
 import {
@@ -163,12 +165,12 @@ export const StatusPagesListPage: React.FC = () => {
             href={publicHref(page)}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-link hover:underline break-all"
+            className={cn(linkClass, "[overflow-wrap:anywhere]")}
           >
             {fullAddress(page)}
           </a>
         ) : (
-          <span className="break-all">{fullAddress(page)}</span>
+          <span className="[overflow-wrap:anywhere]">{fullAddress(page)}</span>
         ),
     },
     {
@@ -246,7 +248,7 @@ export const StatusPagesListPage: React.FC = () => {
                   {page.published ? "Published" : "Draft"}
                 </span>
               </div>
-              <p className="mt-1 break-all text-xs text-muted-foreground">
+              <p className="mt-1 [overflow-wrap:anywhere] text-xs text-muted-foreground">
                 {fullAddress(page)}
               </p>
               <div className="mt-3">{rowActions(page)}</div>

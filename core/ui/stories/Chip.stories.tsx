@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Chip } from "../src/components/Chip";
 import { ListboxOption } from "../src/components/ListboxOption";
@@ -62,15 +63,29 @@ export const ToneByStatus: Story = {
   ),
 };
 
-/** A click-only chip (no `selected`) is a plain button: a popover trigger. */
+/**
+ * A click-only chip (no `selected`) is a plain button. One that opens a popover
+ * or menu says so with a `trailingIcon` chevron, which never gets cut off.
+ */
 export const PopoverTriggerChip: Story = {
   render: () => (
     <Popover>
       <PopoverTrigger asChild>
-        <Chip>3 systems</Chip>
+        <Chip trailingIcon={<ChevronDown />}>3 systems</Chip>
       </PopoverTrigger>
       <PopoverContent className="w-48">Payments, Search, Auth</PopoverContent>
     </Popover>
+  ),
+};
+
+/** A long label is cut, the chevron stays. */
+export const TrailingIconWithLongLabel: Story = {
+  render: () => (
+    <div className="w-48">
+      <Chip onClick={() => {}} trailingIcon={<ChevronDown />}>
+        payments-api-gateway-production-eu-central
+      </Chip>
+    </div>
   ),
 };
 

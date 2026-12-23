@@ -59,10 +59,14 @@ const preview: Preview = {
       },
       defaultTheme: "light",
     }),
-    (Story) => (
+    (Story, { globals }) => (
       <MemoryRouter>
         <ApiProvider registry={apiRegistry}>
-          <ThemeProvider defaultTheme="light" storageKey="checkstack-storybook-theme">
+          {/* Forced, so a component that asks useTheme() (the code editor) follows the toolbar too. */}
+          <ThemeProvider
+            forcedTheme={globals.theme === "dark" ? "dark" : "light"}
+            storageKey="checkstack-storybook-theme"
+          >
             <ToastProvider>
               <PerformanceProvider>
                 {/* Mounted once by the app shell; components call useConfirm(). */}

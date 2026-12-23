@@ -138,7 +138,7 @@ export const TlsCertificateChainViewer: React.FC<ResultViewerSlotContext> = (
                 entry.subject !== undefined && {
                   label: "Subject",
                   value: (
-                    <span className="break-all">
+                    <span className="[overflow-wrap:anywhere]">
                       {index === 0 ? (
                         <Pickable context={context} field="subject" value={entry.subject} label="Subject">
                           {entry.subject}
@@ -152,7 +152,7 @@ export const TlsCertificateChainViewer: React.FC<ResultViewerSlotContext> = (
                 entry.issuer !== undefined && {
                   label: "Issuer",
                   value: (
-                    <span className="break-all">
+                    <span className="[overflow-wrap:anywhere]">
                       {index === 0 ? (
                         <Pickable context={context} field="issuer" value={entry.issuer} label="Issuer">
                           {entry.issuer}
@@ -173,11 +173,11 @@ export const TlsCertificateChainViewer: React.FC<ResultViewerSlotContext> = (
                 },
                 entry.fingerprint !== undefined && {
                   label: "Fingerprint",
-                  value: <span className="break-all font-mono">{entry.fingerprint}</span>,
+                  value: <span className="[overflow-wrap:anywhere] font-mono">{entry.fingerprint}</span>,
                 },
                 entry.altNames !== undefined && {
                   label: "Names",
-                  value: <span className="break-all">{entry.altNames}</span>,
+                  value: <span className="[overflow-wrap:anywhere]">{entry.altNames}</span>,
                 },
               ]}
             />
@@ -231,7 +231,7 @@ export const DnsRecordsViewer: React.FC<ResultViewerSlotContext> = (
                 <TableCell className="w-16 text-xs text-muted-foreground">
                   {model.recordType ?? ""}
                 </TableCell>
-                <TableCell className="break-all">
+                <TableCell className="[overflow-wrap:anywhere]">
                   <Pickable context={context} field="values" value={value} label="Records">
                     {value}
                   </Pickable>

@@ -168,7 +168,7 @@ function OpenEndpoint({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 border-t border-border bg-card px-4 pt-3">
-        <code className="min-w-0 flex-1 break-all font-mono text-xs text-muted-foreground">
+        <code className="min-w-0 flex-1 [overflow-wrap:anywhere] font-mono text-xs text-muted-foreground">
           {data.path}
         </code>
         <CopyButton

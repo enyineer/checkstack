@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { cn } from "../../utils";
+import { cn, linkClass } from "../../utils";
 import { VirtualList } from "../VirtualList";
 import { usePerformance } from "../PerformanceProvider";
 import {
@@ -85,7 +85,7 @@ function LongString({ text }: { text: string }) {
       <button
         type="button"
         tabIndex={-1}
-        className="text-link underline-offset-2 hover:underline"
+        className={linkClass}
         onClick={(event) => {
           event.stopPropagation();
           setAll(true);
@@ -337,7 +337,7 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
                   if (row.expandable) toggle(row.path);
                 }}
                 className={cn(
-                  "flex min-h-[22px] cursor-default items-center gap-1 whitespace-pre px-2 outline-none",
+                  "flex min-h-[22px] [@media(pointer:coarse)]:min-h-11 cursor-default items-center gap-1 whitespace-pre px-2 outline-none",
                   index === safeFocus && "bg-hover",
                   "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   isFilterMatch && "bg-status-info/15",

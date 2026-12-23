@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, type LucideIcon } from "lucide-react";
-import { cn } from "../utils";
+import { cn, focusRing, touchTargetHeight } from "../utils";
 import { DetailCard } from "./DetailCard";
 import { usePerformance } from "./PerformanceProvider";
 
@@ -94,7 +94,11 @@ export function CollapsibleDetailCard({
           type="button"
           onClick={() => setExpanded((open) => !open)}
           aria-expanded={expanded}
-          className="flex w-full items-center gap-2 p-[var(--d-pad)] text-left"
+          className={cn(
+            "flex w-full items-center gap-2 rounded-lg p-[var(--d-pad)] text-left focus-visible:ring-inset",
+            focusRing,
+            touchTargetHeight,
+          )}
         >
           {headerInner}
         </button>

@@ -45,6 +45,7 @@ import {
   HIDDEN_SYSTEM_LABEL,
   resolveSystemLabel,
   QueryBoundary,
+  linkClass,
 } from "@checkstack/ui";
 import { Edit2, Plus, Target, Trash} from "lucide-react";
 import { MilestoneFeed } from "../components/MilestoneFeed";
@@ -225,7 +226,7 @@ const SlosPageContent: React.FC = () => {
           to={resolveRoute(catalogRoutes.routes.systemDetail, {
             systemId: row.objective.systemId,
           })}
-          className="text-link hover:underline"
+          className={linkClass}
         >
           {row.systemName}
         </Link>
@@ -335,7 +336,7 @@ const SlosPageContent: React.FC = () => {
                 href={DOCS_SLO}
                 target="_blank"
                 rel="noreferrer"
-                className="text-link underline-offset-2 hover:underline"
+                className={linkClass}
               >
                 Learn more
               </a>

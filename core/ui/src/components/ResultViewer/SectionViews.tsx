@@ -17,6 +17,7 @@ import { cn } from "../../utils";
 import { VirtualList } from "../VirtualList";
 import { SegmentedControl } from "../SegmentedControl";
 import { Button } from "../Button";
+import { SearchInput } from "../SearchInput";
 import { ResultTree, type ResultTreeHandle } from "./ResultTree";
 import { useParsedBody } from "./useParsedBody";
 import { prefersRaw, prettyText, type ParsedBody } from "./tree.logic";
@@ -149,24 +150,23 @@ function FilterBar({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <input
+      <SearchInput
         ref={inputRef}
-        type="search"
         value={query}
-        aria-label="Filter"
+        onValueChange={onQuery}
+        ariaLabel="Filter"
         placeholder={placeholder}
-        onChange={(event) => onQuery(event.target.value)}
+        controlSize="sm"
+        className="min-w-48 flex-1"
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
             onStep(event.shiftKey);
           }
-          if (event.key === "Escape") {
-            onQuery("");
-            event.currentTarget.blur();
-          }
+          // The field itself clears on Escape; leaving it hands the keyboard
+          // back to the tree's shortcuts.
+          if (event.key === "Escape") event.currentTarget.blur();
         }}
-        className="h-7 min-w-48 flex-1 rounded border border-border-strong bg-card px-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       {summary && (
         <span role="status" className="text-xs text-muted-foreground">
@@ -630,7 +630,7 @@ export function HeadersTable({
                   </th>
                   <td
                     className={cn(
-                      "break-all px-3 py-1 font-mono",
+                      "px-3 py-1 font-mono [overflow-wrap:anywhere]",
                       highlight?.verdict === "fail" &&
                         "underline decoration-status-down decoration-2",
                     )}

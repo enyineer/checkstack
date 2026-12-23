@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import type { SidebarModeContext } from "@checkstack/frontend-api";
 import { aboutRoutes } from "@checkstack/about-common";
-import { BackLink, cn, focusRing } from "@checkstack/ui";
+import { BackLink, cn, focusRing, linkClass } from "@checkstack/ui";
 import { parseSettingsPath } from "../settings-route.logic";
 import { useSettingsModel } from "../useSettingsModel";
 import { SettingsNav } from "./SettingsNav";
@@ -40,7 +40,7 @@ export function SettingsSidebar({
       <Link
         to={resolveRoute(aboutRoutes.routes.page)}
         onClick={onNavigate}
-        className={cn("px-2 text-sm text-link hover:underline", focusRing)}
+        className={cn(linkClass, "px-2 text-sm", focusRing)}
       >
         About Checkstack
       </Link>

@@ -7,7 +7,7 @@ import {
   PopoverTrigger,
   RowAction,
   RowActions,
-  StatusPill,
+  StatusBadge,
   Table,
   TableBody,
   TableCell,
@@ -18,6 +18,8 @@ import {
   Button,
   Panel,
   Spinner,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import { countLabel, resolveRoute } from "@checkstack/common";
 import {
@@ -89,7 +91,7 @@ export function SecretsTable({
                 to={resolveRoute(secretsRoutes.routes.detail, {
                   name: secret.name,
                 })}
-                className="min-w-0 break-all font-mono text-sm text-link hover:underline"
+                className={cn(linkClass, "min-w-0 [overflow-wrap:anywhere] font-mono text-sm")}
               >
                 {secret.name}
               </Link>
@@ -107,7 +109,7 @@ export function SecretsTable({
                   ? `Rotated ${formatRelativeTime(secret.rotatedAt)}`
                   : "Never rotated"}
               </span>
-              <StatusPill status={rotation.status}>{rotation.label}</StatusPill>
+              <StatusBadge status={rotation.status} size="sm" label={rotation.label} />
             </div>
             <UsedByCell
               entry={entry}
@@ -148,7 +150,7 @@ export function SecretsTable({
                     to={resolveRoute(secretsRoutes.routes.detail, {
                       name: secret.name,
                     })}
-                    className="font-mono text-sm text-link hover:underline"
+                    className={cn(linkClass, "font-mono text-sm")}
                   >
                     {secret.name}
                   </Link>
@@ -184,7 +186,7 @@ export function SecretsTable({
                       ? formatRelativeTime(secret.rotatedAt)
                       : "Never"}
                   </span>
-                  <StatusPill status={rotation.status}>{rotation.label}</StatusPill>
+                  <StatusBadge status={rotation.status} size="sm" label={rotation.label} />
                   {secret.rotateEveryDays !== null && (
                     <span className="text-xs text-muted-foreground">
                       every {secret.rotateEveryDays}d

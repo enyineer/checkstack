@@ -15,6 +15,8 @@ import {
   type QueryBoundaryProps,
   formatWeekdayDateTime,
   SectionCard,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 import { OncallApi } from "../api";
@@ -53,7 +55,7 @@ const OnCallBody: React.FC<{
         <p className="text-muted-foreground">{summary.headline}.</p>
         <Link
           to={setupHref}
-          className="text-link underline-offset-2 hover:underline"
+          className={linkClass}
         >
           Set up on-call
         </Link>
@@ -96,7 +98,7 @@ const OnCallBody: React.FC<{
                 to={resolveRoute(oncallRoutes.routes.scheduleEdit, {
                   scheduleId: result.schedule.id,
                 })}
-                className="text-link underline-offset-2 hover:underline"
+                className={linkClass}
               >
                 {result.schedule.name}
               </Link>
@@ -151,7 +153,7 @@ const ActivePagesLine: React.FC<{ systemId: string }> = ({ systemId }) => {
   return (
     <Link
       to={resolveRoute(oncallRoutes.routes.pages)}
-      className="flex items-center gap-1.5 text-sm text-link underline-offset-2 hover:underline"
+      className={cn(linkClass, "flex items-center gap-1.5 text-sm")}
       data-testid="active-pages-line"
     >
       <BellRing className="h-3.5 w-3.5" aria-hidden />

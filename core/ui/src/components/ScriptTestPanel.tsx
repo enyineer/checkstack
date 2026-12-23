@@ -7,7 +7,7 @@ import { Label } from "./Label";
 // Deep package specifier (not "./CodeEditor"): routes through the Module
 // Federation shared singleton so this never bundles its own Monaco copy.
 import { CodeEditor } from "@checkstack/ui/code-editor";
-import { cn } from "../utils";
+import { cn, focusRing, touchTargetHeight } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import type { ResultEnvelope } from "@checkstack/common";
 import {
@@ -175,7 +175,7 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
       <button
         type="button"
         onClick={() => setPanelOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left"
+        className={cn("flex w-full items-center justify-between gap-3 rounded-sm px-3 py-2 text-left", focusRing, touchTargetHeight)}
         aria-expanded={panelOpen}
       >
         <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">

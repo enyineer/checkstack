@@ -40,6 +40,7 @@ import {
   useSaveShortcut,
   useUnsavedChangesGuard,
   type SegmentedControlOption,
+  linkClass,
 } from "@checkstack/ui";
 import {
   ScopedResourcePicker,
@@ -333,7 +334,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
             Status updates, hotlinks and team access save as you go on the{" "}
             <Link
               to={detailHref(incidentId)}
-              className="text-primary underline underline-offset-2 hover:no-underline"
+              className={linkClass}
             >
               incident page
             </Link>

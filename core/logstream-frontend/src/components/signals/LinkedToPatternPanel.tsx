@@ -21,6 +21,8 @@ import {
   StatusBadge,
   Subheading,
   formatNumber,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import {
   linkedSystemRows,
@@ -46,7 +48,7 @@ function PanelSection({
   );
 }
 
-const linkClass = "text-sm text-primary hover:underline";
+const smallLinkClass = cn(linkClass, "text-sm");
 
 /**
  * How many log lines share the sample trace (a link label, never an empty
@@ -168,7 +170,7 @@ export function LinkedToPatternPanel({
             to={resolveRoute(logstreamRoutes.routes.detail, {
               streamId: pattern.streamId,
             })}
-            className={linkClass}
+            className={smallLinkClass}
           >
             {streamName}
           </Link>
@@ -197,7 +199,7 @@ export function LinkedToPatternPanel({
                   to={resolveRoute(healthcheckRoutes.routes.edit, {
                     configId: alert.id,
                   })}
-                  className={linkClass}
+                  className={smallLinkClass}
                 >
                   {alert.name}
                 </Link>
@@ -227,7 +229,7 @@ export function LinkedToPatternPanel({
           <div className="space-y-1 text-sm">
             <Link
               to={buildHref({ kind: "traces", filters: { trace: traceId } })}
-              className={linkClass}
+              className={smallLinkClass}
             >
               {traceMatch.summary.rootServiceName ?? "Trace"}
               {traceMatch.summary.rootSpanName
@@ -249,7 +251,7 @@ export function LinkedToPatternPanel({
             {otherLines > 0 && (
               <Link
                 to={buildHref({ kind: "logs", filters: { trace: traceId } })}
-                className={linkClass}
+                className={smallLinkClass}
               >
                 {formatNumber(otherLines)} log{" "}
                 {otherLines === 1 ? "line" : "lines"} in this trace
@@ -282,7 +284,7 @@ export function LinkedToPatternPanel({
                   to={resolveRoute(catalogRoutes.routes.systemDetail, {
                     systemId: system.id,
                   })}
-                  className={linkClass}
+                  className={smallLinkClass}
                 >
                   {system.name}
                 </Link>
@@ -304,7 +306,7 @@ export function LinkedToPatternPanel({
               kind: "metrics",
               filters: { system: linkedIds },
             })}
-            className={linkClass}
+            className={smallLinkClass}
           >
             Metrics of{" "}
             {systemRows.length === 1 ? systemRows[0]!.name : "these systems"}

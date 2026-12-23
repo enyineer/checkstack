@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { act, fireEvent, render, within } from "@testing-library/react";
 import type { ResultEnvelope } from "@checkstack/common";
 import { ResultViewer } from "./ResultViewer";
-import { ResultVerdictLine, TimingPanel } from "./Panels";
+import { durationChange, ResultVerdictLine, TimingPanel } from "./Panels";
 import { ResultValue } from "./ResultValue";
 
 // happy-dom has no layout; give scroll containers a size so the virtualizer
@@ -559,5 +559,14 @@ describe("captured screenshots", () => {
     expect(getAllByRole("tab")[1]?.getAttribute("aria-selected")).toBe("true");
     fireEvent.keyDown(root, { key: "3" });
     expect(getAllByRole("tab")[2]?.getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("durationChange", () => {
+  it("says nothing changed instead of +0 ms, and signs a real difference", () => {
+    expect(durationChange({ ms: 0 })).toBe("No change");
+    expect(durationChange({ ms: 0.2 })).toBe("No change");
+    expect(durationChange({ ms: 120 })).toBe("+120ms");
+    expect(durationChange({ ms: -120 })).toBe("-120ms");
   });
 });

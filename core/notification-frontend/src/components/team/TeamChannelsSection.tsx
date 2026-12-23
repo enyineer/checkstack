@@ -14,6 +14,8 @@ import {
   formatRelativeTime,
   LoadingSpinner,
   QueryErrorState,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import type { TeamDetailSectionContext } from "@checkstack/auth-common";
@@ -269,7 +271,7 @@ function TeamFollowsCard({ teamId, readOnly }: { teamId: string; readOnly: boole
                 )}
                 <div className="min-w-0 flex-1">
                   {follow.href ? (
-                    <Link to={follow.href} className="truncate text-sm text-link hover:underline">
+                    <Link to={follow.href} className={cn(linkClass, "truncate text-sm")}>
                       {follow.label}
                     </Link>
                   ) : (

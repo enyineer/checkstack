@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronDown, ChevronRight, Plus, Search } from "lucide-react";
-import { cn } from "../../utils";
+import { cn, focusRing, touchTargetHeight } from "../../utils";
 import { useSeedFormOnOpen } from "../../hooks/useSeedFormOnOpen";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
@@ -426,7 +426,7 @@ export const StepTypePickerDisclosure: React.FC<{
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => onOpenChange(!open)}
-        className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+        className={cn("flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground", focusRing, touchTargetHeight)}
       >
         {open ? (
           <ChevronDown className="h-3.5 w-3.5" />

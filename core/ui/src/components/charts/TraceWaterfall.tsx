@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { countLabel } from "@checkstack/common";
-import { cn, focusRing } from "../../utils";
+import { cn, focusRing, touchTarget, touchTargetHeight } from "../../utils";
 import { usePerformance } from "../PerformanceProvider";
+import { useMediaQuery } from "../step-editor/useMediaQuery";
 import { StatusGlyph } from "../status/StatusGlyph";
 import { VirtualList } from "../VirtualList";
 import type { SeriesStyle } from "./chart-palette";
@@ -30,6 +31,8 @@ const FAILED_STYLE = { color: "hsl(var(--destructive))", dash: undefined };
 const FALLBACK_WIDTH_PX = 720;
 /** Fixed row height (px); keeps the virtualizer's estimate exact. */
 const ROW_HEIGHT = 30;
+/** A row on touch: its controls need 44 px. */
+const TOUCH_ROW_HEIGHT = 44;
 /** Per-depth indent of the name column, px. */
 const INDENT_PX = 12;
 
@@ -84,6 +87,9 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+
+  const coarse = useMediaQuery({ query: "(pointer: coarse)", fallback: false });
+  const rowHeight = coarse ? TOUCH_ROW_HEIGHT : ROW_HEIGHT;
 
   const rows = useMemo(
     () => flattenVisibleRows({ roots: tree.roots, collapsed }),
@@ -145,7 +151,11 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
           <button
             type="button"
             onClick={allCollapsed ? expandAll : collapseAll}
-            className="rounded-sm px-1.5 py-0.5 text-xs font-medium text-muted-foreground hover:bg-surface-inset hover:text-foreground"
+            className={cn(
+              touchTarget,
+              focusRing,
+              "rounded-sm px-1.5 py-0.5 text-xs font-medium text-muted-foreground hover:bg-surface-inset hover:text-foreground",
+            )}
           >
             {allCollapsed ? "Expand all" : "Collapse all"}
           </button>
@@ -188,7 +198,7 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
       <VirtualList
         items={rows}
         getKey={({ item }) => item.spanId}
-        estimateSize={() => ROW_HEIGHT}
+        estimateSize={() => rowHeight}
         scrollToIndex={selectedIndex}
         className={cn("min-h-0", maxHeightClassName)}
         renderItem={({ item }) => (
@@ -203,6 +213,7 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
             selected={item.spanId === selectedSpanId}
             isLowPower={isLowPower}
             formatMs={formatMs}
+            heightPx={rowHeight}
             onToggle={toggle}
             onSelect={onSpanClick}
           />
@@ -221,6 +232,7 @@ interface TraceWaterfallRowProps {
   selected: boolean;
   isLowPower: boolean;
   formatMs: (ms: number) => string;
+  heightPx: number;
   onToggle: (spanId: string) => void;
   onSelect?: (spanId: string) => void;
 }
@@ -232,6 +244,7 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
   selected,
   isLowPower,
   formatMs,
+  heightPx,
   onToggle,
   onSelect,
 }) => {
@@ -247,7 +260,7 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
         onSelect && "cursor-pointer hover:bg-surface-inset",
         selected && "bg-[hsl(var(--primary)/0.1)] ring-1 ring-inset ring-[hsl(var(--primary)/0.4)]",
       )}
-      style={{ gridTemplateColumns: template, height: ROW_HEIGHT }}
+      style={{ gridTemplateColumns: template, height: heightPx }}
     >
       {/* Name column: indent + chevron + service dot + name/service. */}
       <div
@@ -263,7 +276,11 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
             }}
             aria-label={row.collapsed ? "Expand" : "Collapse"}
             aria-expanded={!row.collapsed}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface-inset hover:text-foreground"
+            className={cn(
+              touchTarget,
+              focusRing,
+              "flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface-inset hover:text-foreground",
+            )}
           >
             {row.collapsed ? (
               <ChevronRight className="h-3.5 w-3.5" />
@@ -272,7 +289,7 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
             )}
           </button>
         ) : (
-          <span className="h-6 w-6 shrink-0" aria-hidden />
+          <span className={cn(touchTarget, "h-6 w-6 shrink-0")} aria-hidden />
         )}
         <span
           className="h-2.5 w-1 shrink-0 rounded-sm"
@@ -291,7 +308,7 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
               e.stopPropagation();
               onSelect(row.spanId);
             }}
-            className={cn(focusRing, "min-w-0 truncate rounded-sm text-left")}
+            className={cn(touchTargetHeight, focusRing, "min-w-0 truncate rounded-sm text-left")}
           >
           <span
             className={cn(

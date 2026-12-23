@@ -41,7 +41,7 @@ import {
   SelectValue,
   SettingsPageLayout,
   SettingsSection,
-  StatusPill,
+  StatusBadge,
   ResourcePicker,
   Table,
   TableBody,
@@ -439,7 +439,7 @@ function WallLinkTable({
                     Created by {link.createdByName} on {formatDate(link.createdAt)}
                   </p>
                 </div>
-                <StatusPill status={status.status}>{status.label}</StatusPill>
+                <StatusBadge status={status.status} size="sm" label={status.label} />
               </div>
               <p className="text-sm text-muted-foreground">
                 {wallLinkScopeSummary({
@@ -502,7 +502,7 @@ function WallLinkTable({
                 })}
               </TableCell>
               <TableCell>
-                <StatusPill status={status.status}>{status.label}</StatusPill>
+                <StatusBadge status={status.status} size="sm" label={status.label} />
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : "Never"}

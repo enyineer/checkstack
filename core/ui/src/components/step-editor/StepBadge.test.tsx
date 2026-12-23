@@ -103,3 +103,11 @@ describe("StepTestDrawer", () => {
     expect(document.body.textContent).toContain("Step 2 trace");
   });
 });
+
+describe("StepBadge while a step runs", () => {
+  it("has a mark of its own, like every other state", () => {
+    const { container, getByLabelText } = render(<StepBadge status="running" />);
+    expect(getByLabelText("Last run: running").textContent).toBe("Running");
+    expect(container.querySelector("svg.lucide-loader-circle, svg.lucide-loader2")).not.toBeNull();
+  });
+});

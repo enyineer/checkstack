@@ -118,7 +118,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
             : cn("py-12 justify-center", stateFootprintClass(footprint)),
         )}
       >
-        {icon && <div className="text-muted-foreground/40 mb-4">{icon}</div>}
+        {icon && <div className="text-muted-foreground mb-4">{icon}</div>}
         <p className="text-foreground font-medium">{title}</p>
         {description && (
           <div className="text-sm text-muted-foreground mt-1 max-w-prose">

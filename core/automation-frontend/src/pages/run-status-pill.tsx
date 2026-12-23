@@ -1,5 +1,5 @@
 import React from "react";
-import { cn, StatusPill } from "@checkstack/ui";
+import { cn, StatusBadge } from "@checkstack/ui";
 import type { StatusOrNeutral } from "@checkstack/common";
 import type { RunStatus } from "@checkstack/automation-common";
 
@@ -28,10 +28,10 @@ export const RunStatusPill: React.FC<{
   status: RunStatus;
   className?: string;
 }> = ({ status, className }) => (
-  <StatusPill
+  <StatusBadge
     status={RUN_STATUS_KIND[status]}
     className={cn("capitalize", className)}
-  >
-    {status === "cancelled" ? "canceled" : status}
-  </StatusPill>
+    size="sm"
+    label={status === "cancelled" ? "canceled" : status}
+  />
 );

@@ -28,7 +28,7 @@ function DiffBody({ diff }: { diff: FieldDiff[] }) {
     <div className="space-y-3">
       {diff.map((entry) => (
         <div key={entry.path} className="space-y-1">
-          <div className="break-all font-mono text-xs font-medium text-foreground">
+          <div className="[overflow-wrap:anywhere] font-mono text-xs font-medium text-foreground">
             {entry.path}
           </div>
           <SideBySideDiff

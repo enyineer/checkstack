@@ -12,6 +12,7 @@ import {
   EmptyHint,
   FactList,
   Panel,
+  linkClass,
 } from "@checkstack/ui";
 
 /** One field's value, with entity ids shown by name and linked when known. */
@@ -34,7 +35,7 @@ const EntityIds: React.FC<{ kind: EntityRefKind; ids: string[] }> = ({
           <React.Fragment key={`${id}-${index}`}>
             {index > 0 && ", "}
             {link ? (
-              <Link to={link.href} className="text-primary hover:underline">
+              <Link to={link.href} className={linkClass}>
                 {link.label}
               </Link>
             ) : (

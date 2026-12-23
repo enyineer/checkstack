@@ -15,7 +15,7 @@ import { presentMaintenanceStatus } from "../utils/badges";
  * (`presentMaintenanceStatus`), so a window reads the same on the public page
  * as everywhere else. Maintenance carries no severity, so its lifecycle is the
  * one dimension that gets the hue (see the "at most one coloured dimension per
- * row" rule on `StatusPill`).
+ * row" rule on `StatusBadge`).
  */
 
 function known(status: string): MaintenanceStatus | undefined {

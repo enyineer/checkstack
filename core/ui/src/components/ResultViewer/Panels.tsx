@@ -19,7 +19,7 @@ import {
   RotateCw,
   XCircle,
 } from "lucide-react";
-import { cn } from "../../utils";
+import { cn, focusRing, touchTargetHeight } from "../../utils";
 import { TableScroller } from "../TableScroller";
 import { Button } from "../Button";
 import { StatusBadge } from "../status/StatusBadge";
@@ -213,7 +213,7 @@ export function StageStepper({ stage }: { stage: ResultStage }) {
 function ErrorBlock({ text }: { text: string }) {
   return (
     <div className="flex items-start gap-2 rounded border border-status-down bg-card p-2">
-      <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-xs text-status-down-text">
+      <pre className="min-w-0 flex-1 whitespace-pre-wrap font-mono text-xs text-status-down-text [overflow-wrap:anywhere]">
         {text}
       </pre>
       <Button size="sm" variant="ghost" onClick={() => void copyText(text)} aria-label="Copy error">
@@ -239,6 +239,13 @@ const STATE_LABEL: Record<ResultRuleOutcome["state"], string> = {
 };
 
 const MODE_LABEL = { all: "All of", any: "Any of", none: "None of" } as const;
+
+/** A sentence that jumps to its value in the result below: a dotted underline, solid under the pointer. */
+const JUMP_CLASS = cn(
+  "rounded-sm text-foreground underline decoration-dotted underline-offset-2 hover:decoration-solid",
+  focusRing,
+  touchTargetHeight,
+);
 
 function RuleRow({
   rule,
@@ -271,7 +278,7 @@ function RuleRow({
           <button
             type="button"
             onClick={() => onJump(rule)}
-            className="text-left text-foreground underline decoration-dotted underline-offset-2 hover:decoration-solid"
+            className={cn("text-left", JUMP_CLASS)}
           >
             {sentence}
           </button>
@@ -329,12 +336,12 @@ export function RulesPanel({
                   <button
                     type="button"
                     onClick={() => onJump(item.firstRule)}
-                    className="break-all text-left font-medium text-foreground underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                    className={cn("text-left font-medium [overflow-wrap:anywhere]", JUMP_CLASS)}
                   >
                     {item.itemLabel}
                   </button>
                 ) : (
-                  <span className="break-all font-medium text-foreground">{item.itemLabel}</span>
+                  <span className="font-medium text-foreground [overflow-wrap:anywhere]">{item.itemLabel}</span>
                 )}
                 <span className={item.failing > 0 ? "text-status-down-text" : "text-muted-foreground"}>
                   {item.failing > 0 ? `${item.failing} failing` : "all passing"}
@@ -479,8 +486,15 @@ export function TimingPanel({ timings }: { timings: ResultTimings }) {
   );
 }
 
-function signed(ms: number): string {
-  return `${ms > 0 ? "+" : ms < 0 ? "-" : "±"}${measuredDuration(Math.abs(ms))}`;
+/** A difference in words: "+12ms", "-1.4s", or "No change" when nothing would show. */
+export function durationChange({ ms }: { ms: number }): string {
+  if (Math.abs(ms) < 1) return "No change";
+  return `${ms > 0 ? "+" : "-"}${measuredDuration(Math.abs(ms))}`;
+}
+
+function changeTone({ ms }: { ms: number }): string {
+  if (durationChange({ ms }) === "No change") return "font-sans text-muted-foreground";
+  return ms > 0 ? "text-status-down-text" : "text-status-up-text";
 }
 
 function shortValue(value: unknown): string {
@@ -505,7 +519,8 @@ export function DiffPanel({ diff, compareLabel }: { diff: ResultDiff; compareLab
       {diff.verdict && (
         <p>
           Verdict: {VERDICT_LABELS[diff.verdict.before]} → <strong>{VERDICT_LABELS[diff.verdict.after]}</strong>
-          {diff.durationDeltaMs !== undefined && ` (${signed(diff.durationDeltaMs)})`}
+          {diff.durationDeltaMs !== undefined &&
+            ` (duration: ${durationChange({ ms: diff.durationDeltaMs }).replace("No", "no")})`}
         </p>
       )}
       {timingChanges.length > 0 && (
@@ -526,8 +541,8 @@ export function DiffPanel({ diff, compareLabel }: { diff: ResultDiff; compareLab
                 <th scope="row" className="font-sans font-normal">{timing.label}</th>
                 <td className="text-right">{timing.before === undefined ? "-" : measuredDuration(timing.before)}</td>
                 <td className="text-right">{timing.after === undefined ? "-" : measuredDuration(timing.after)}</td>
-                <td className={cn("text-right", (timing.deltaMs ?? 0) > 0 ? "text-status-down-text" : "text-status-up-text")}>
-                  {signed(timing.deltaMs ?? 0)}
+                <td className={cn("text-right", changeTone({ ms: timing.deltaMs ?? 0 }))}>
+                  {durationChange({ ms: timing.deltaMs ?? 0 })}
                 </td>
               </tr>
             ))}

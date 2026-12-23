@@ -38,9 +38,10 @@ import {
   EmptyHint,
   IconButton,
   Panel,
-  StatusPill,
+  StatusBadge,
   Subheading,
   cn,
+  linkClass,
 } from "@checkstack/ui";
 import {
   brandHexFromHsl,
@@ -176,7 +177,7 @@ const CustomDomainSection: React.FC<{
                 href={CUSTOM_DOMAIN_DOCS}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-link hover:underline"
+                className={linkClass}
               >
                 Setup guide
               </a>
@@ -185,9 +186,7 @@ const CustomDomainSection: React.FC<{
           </div>
         </div>
         {customDomain && (
-          <StatusPill status={customDomain.verified ? "up" : "degraded"}>
-            {customDomain.verified ? "Verified" : "Pending verification"}
-          </StatusPill>
+          <StatusBadge status={customDomain.verified ? "up" : "degraded"} size="sm" label={customDomain.verified ? "Verified" : "Pending verification"} />
         )}
       </div>
 
@@ -236,7 +235,7 @@ const CustomDomainSection: React.FC<{
                   href={CUSTOM_DOMAIN_DOCS}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-link hover:underline"
+                  className={linkClass}
                 >
                   How
                 </a>
@@ -1149,7 +1148,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                       {manageLinks.get(block.type) && (
                         <Link
                           to={manageLinks.get(block.type)?.href ?? "/"}
-                          className="inline-flex text-sm text-link hover:underline"
+                          className={cn(linkClass, "inline-flex text-sm")}
                         >
                           {t(manageLinks.get(block.type)?.label ?? "")}
                         </Link>
@@ -1234,7 +1233,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-link hover:underline"
+                className={cn(linkClass, "text-xs")}
               >
                 Open published page →
               </a>

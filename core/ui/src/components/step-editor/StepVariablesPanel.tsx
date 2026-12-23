@@ -83,7 +83,7 @@ export const StepVariablesPanel: React.FC<StepVariablesPanelProps> = ({
                     <p
                       data-variable-value={row.state}
                       className={cn(
-                        "break-all font-mono text-xs",
+                        "[overflow-wrap:anywhere] font-mono text-xs",
                         row.state === "value" ? "text-foreground" : "text-muted-foreground",
                         row.state === "unset" && "italic",
                       )}

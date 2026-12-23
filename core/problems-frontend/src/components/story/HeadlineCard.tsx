@@ -1,7 +1,7 @@
 import React from "react";
 import { useText } from "@checkstack/frontend-api";
 import {
-  StatusPill,
+  StatusBadge,
   Panel,
 } from "@checkstack/ui";
 import type { ProblemStory, StoryDiff } from "@checkstack/problems-common";
@@ -36,12 +36,11 @@ export const HeadlineCard: React.FC<{
       </h2>
       {trend && diff && diff.failingThen > 0 && (
         <p className="mt-2">
-          <StatusPill
+          <StatusBadge
             status={trend === "worse" ? "down" : trend === "better" ? "up" : "neutral"}
             size="sm"
-          >
-            {trendLabel({ trend, closed })}
-          </StatusPill>
+            label={trendLabel({ trend, closed })}
+          />
         </p>
       )}
       {facts.length > 0 && (

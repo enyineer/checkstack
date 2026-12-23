@@ -21,6 +21,7 @@ import {
   SectionCard,
   formatRelativeTime,
   useDateFormatters,
+  linkClass,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { PageActions } from "../components/PageActions";
@@ -52,7 +53,7 @@ const Facts: React.FC<{ page: Page }> = ({ page }) => {
                 to={resolveRoute(catalogRoutes.routes.systemDetail, {
                   systemId: page.systemId,
                 })}
-                className="text-link hover:underline"
+                className={linkClass}
               >
                 {page.systemName ?? "Unknown system"}
               </Link>
@@ -65,7 +66,7 @@ const Facts: React.FC<{ page: Page }> = ({ page }) => {
                 to={resolveRoute(problemsRoutes.routes.detail, {
                   problemId: page.problemId,
                 })}
-                className="text-link hover:underline"
+                className={linkClass}
               >
                 Open the problem
               </Link>
@@ -78,7 +79,7 @@ const Facts: React.FC<{ page: Page }> = ({ page }) => {
                 to={resolveRoute(incidentRoutes.routes.detail, {
                   incidentId: page.incidentId,
                 })}
-                className="text-link hover:underline"
+                className={linkClass}
               >
                 Open the incident
               </Link>
@@ -174,7 +175,7 @@ const PageDetailPageContent: React.FC = () => {
                             href={link.url}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className="text-link hover:underline"
+                            className={linkClass}
                           >
                             Open there
                           </a>

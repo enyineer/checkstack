@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn, controlHeight, focusRing } from "../utils";
+import { cn, controlHeight, controlHeightSm, focusRing, touchTarget } from "../utils";
 import { nextOptionIndex } from "./OptionCard";
 import {
   Select,
@@ -151,7 +151,8 @@ function segmentClasses({
     // Guarded by selection-stable-size.test.tsx.
     focusRing,
     "whitespace-nowrap font-medium transition-colors focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
-    size === "sm" ? "h-7 px-2.5 text-xs" : cn(controlHeight, "px-3 text-sm"),
+    touchTarget,
+    size === "sm" ? cn(controlHeightSm, "px-2.5 text-xs") : cn(controlHeight, "px-3 text-sm"),
     wrap
       ? "rounded border border-border-strong bg-card"
       : !first && "border-l border-border-strong",

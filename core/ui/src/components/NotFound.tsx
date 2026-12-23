@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { ArrowLeft, BookOpen, Command, Search } from "lucide-react";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import { useFindabilityPageEvent } from "@checkstack/frontend-api";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { AppMark } from "./AppMark";
 
@@ -169,7 +169,7 @@ export const NotFound: React.FC<{
           type="button"
           onClick={() => navigate("/")}
           className={cn(
-            "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium cursor-pointer",
+            touchTarget, "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium cursor-pointer",
             "bg-primary text-primary-foreground hover:bg-primary/90",
             focusRing,
             !isLowPower && "transition-colors duration-200",
@@ -185,7 +185,7 @@ export const NotFound: React.FC<{
             type="button"
             onClick={openCommandPalette}
             className={cn(
-              "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium cursor-pointer",
+              touchTarget, "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium cursor-pointer",
               "bg-card text-foreground border border-border-strong",
               "hover:bg-hover",
               !isLowPower && "transition-colors duration-200",
@@ -214,7 +214,7 @@ export const NotFound: React.FC<{
           <a
             href={docsPath(APP_DOC_SLUGS.userGuideHome)}
             className={cn(
-              "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium",
+              touchTarget, "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium",
               "bg-card text-foreground border border-border-strong",
               "hover:bg-hover",
               !isLowPower && "transition-colors duration-200",

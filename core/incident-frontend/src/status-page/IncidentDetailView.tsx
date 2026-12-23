@@ -1,5 +1,5 @@
 import React from "react";
-import { preloadMarkdownHtml, StatusPill } from "@checkstack/ui";
+import { preloadMarkdownHtml, StatusBadge } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   StatusPageApi,
@@ -74,18 +74,15 @@ export const PublicIncidentDetailView: React.FC<PublicEventDetailContext> = ({
       <BackLink href={backHref} />
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{data.title}</h1>
-        <StatusPill
+        <StatusBadge
           status={severityStatus(data.severity)}
           size="sm"
           className="capitalize"
-        >
-          {data.severityLabel ?? data.severity}
-        </StatusPill>
+          label={data.severityLabel ?? data.severity}
+        />
         {/* Same two pills as the status page's incident block: severity owns
             the hue, the lifecycle is a neutral word (one coloured dimension). */}
-        <StatusPill status="neutral" size="sm">
-          {incidentStatusLabel(data.status)}
-        </StatusPill>
+        <StatusBadge status="neutral" size="sm" label={incidentStatusLabel(data.status)} />
       </div>
       <p className="mt-2 text-sm tabular-nums text-muted-foreground">
         Started {formatAt(data.startedAt)}

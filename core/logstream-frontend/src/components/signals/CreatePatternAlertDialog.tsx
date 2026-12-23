@@ -33,6 +33,7 @@ import {
   FormRow,
   Panel,
   DialogCancel,
+  linkClass,
 } from "@checkstack/ui";
 import { LogstreamApi } from "@checkstack/logstream-common";
 import { useManageableSystems } from "../../hooks/usePatternAlertAccess";
@@ -214,7 +215,7 @@ function PatternAlertForm({
                   to={resolveRoute(healthcheckRoutes.routes.edit, {
                     configId: alert.id,
                   })}
-                  className="text-primary hover:underline"
+                  className={linkClass}
                 >
                   {alert.name}
                 </Link>
@@ -244,7 +245,7 @@ function PatternAlertForm({
             to={resolveRoute(healthcheckRoutes.routes.edit, {
               configId: created.id,
             })}
-            className="text-primary hover:underline"
+            className={linkClass}
           >
             {created.name}
           </Link>

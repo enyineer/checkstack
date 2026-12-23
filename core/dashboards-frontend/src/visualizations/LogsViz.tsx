@@ -57,7 +57,7 @@ const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = 
             </p>
           )}
           {attributes.map(([k, v]) => (
-            <p key={k} className="break-all">
+            <p key={k} className="[overflow-wrap:anywhere]">
               <span className="text-muted-foreground">{k} </span>
               {v}
             </p>

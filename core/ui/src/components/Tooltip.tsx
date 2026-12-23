@@ -1,7 +1,7 @@
 import React from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { HelpCircle } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { usePortalContainer } from "./portalContainer";
 
@@ -45,6 +45,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
               aria-label="More information"
               className={cn(
                 focusRing, "inline-flex items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground",
+                touchTarget,
                 className,
               )}
             >

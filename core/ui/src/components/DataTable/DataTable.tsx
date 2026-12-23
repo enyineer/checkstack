@@ -7,7 +7,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
-import { cn, focusRing } from "../../utils";
+import { cn, focusRing, touchTarget } from "../../utils";
 import {
   Table,
   TableBody,
@@ -192,7 +192,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={(event) => column?.getToggleSortingHandler()?.(event)}
-                className={cn("-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium transition-colors hover:text-foreground", focusRing)}
+                className={cn("-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium transition-colors hover:text-foreground", focusRing, touchTarget)}
               >
                 {col.header}
                 {sorted === "asc" ? (

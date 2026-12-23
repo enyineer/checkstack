@@ -68,7 +68,7 @@ export function PushSnippetsPanel({
               key={endpoint.path}
               className="flex flex-wrap items-center gap-2 text-xs"
             >
-              <code className="break-all rounded bg-card px-1.5 py-0.5 font-mono">
+              <code className="[overflow-wrap:anywhere] rounded bg-card px-1.5 py-0.5 font-mono">
                 {origin}
                 {endpoint.path}
               </code>

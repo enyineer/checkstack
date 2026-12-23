@@ -46,6 +46,7 @@ import {
   type DataTableColumn,
   type DataTableFacetOption,
   RowActions,
+  RowActionMenu,
   RowAction,
   Checkbox,
   useConfirm,
@@ -473,6 +474,41 @@ const IncidentsPageContent: React.FC = () => {
       </RowActions>
     ) : null;
 
+  // A phone card spells its one main action out and keeps the rest in the
+  // menu, Delete last: as a row of icons, Delete sat right beside Resolve.
+  const cardActions = (incident: IncidentWithSystems) => {
+    if (!canAccess(incident.id)) return null;
+    const canManage = canManageIncident(incident.id);
+    return (
+      <div className="ml-auto flex items-center gap-1">
+        {canResolveIncident({ status: incident.status }) && (
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label={`Resolve ${incident.title}`}
+            onClick={() => void handleResolve(incident.id)}
+          >
+            Resolve
+          </Button>
+        )}
+        {canManage && (
+          <RowActionMenu
+            label={`More actions for ${incident.title}`}
+            items={[
+              { label: "Edit", icon: Edit2, onClick: () => handleEdit(incident) },
+              {
+                label: "Delete",
+                icon: Trash,
+                tone: "destructive",
+                onClick: () => void handleDelete(incident.id),
+              },
+            ]}
+          />
+        )}
+      </div>
+    );
+  };
+
   const columns: DataTableColumn<IncidentWithSystems>[] = [
     ...(canManageAny
       ? [
@@ -829,7 +865,7 @@ const IncidentsPageContent: React.FC = () => {
                     )}
                     <div className="mt-3 flex items-center gap-1">
                       {followButton(incident)}
-                      {rowActions(incident)}
+                      {cardActions(incident)}
                     </div>
                   </Panel>
                 );

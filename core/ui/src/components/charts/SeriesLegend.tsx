@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { countLabel } from "@checkstack/common";
-import { cn } from "../../utils";
+import { cn, focusRing, linkClass } from "../../utils";
 import { TableScroller } from "../TableScroller";
 import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
 import { useMediaQuery } from "../step-editor/useMediaQuery";
@@ -220,14 +220,13 @@ export const SeriesLegend: React.FC<SeriesLegendProps> = ({
     hasHeader: valueColumns !== undefined && valueColumns.length > 0,
   });
   const more = items.length - shown;
-  const linkClass =
-    "rounded px-1 text-xs text-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const moreClass = cn(linkClass, focusRing, "min-w-11 rounded px-1 text-left text-xs");
   const showAllButton = (
     <button
       type="button"
       onClick={onShowAll}
       style={{ minHeight: rowPx }}
-      className={linkClass}
+      className={moreClass}
     >
       Show all {countLabel({ count: items.length, singular: "series", plural: "series" })}
     </button>
@@ -249,7 +248,7 @@ export const SeriesLegend: React.FC<SeriesLegendProps> = ({
               <button
                 type="button"
                 style={{ minHeight: rowPx }}
-                className={linkClass}
+                className={moreClass}
                 aria-label={`+${more} more series. Open the full list.`}
               >
                 +{more} more

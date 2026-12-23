@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { ArrowDown, ArrowUp, Trash2, X } from "lucide-react";
-import { IconButton } from "../src/components/IconButton";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { DeleteIconButton, IconButton } from "../src/components/IconButton";
 import { CopyButton } from "../src/components/CopyButton";
 
 const meta: Meta<typeof IconButton> = {
@@ -31,7 +31,7 @@ export const Variants: Story = {
     <div className="flex items-center gap-3">
       <IconButton label="Move up" icon={<ArrowUp />} />
       <IconButton label="Move down" icon={<ArrowDown />} variant="secondary" />
-      <IconButton label="Delete" icon={<Trash2 />} variant="destructive" />
+      <IconButton label="Stop" icon={<X />} variant="destructive" />
       <IconButton label="Disabled" icon={<X />} disabled />
     </div>
   ),
@@ -43,6 +43,17 @@ export const Copy: Story = {
     <div className="flex items-center gap-3">
       <CopyButton value="https://checkstack.example.com/s/abc" label="Public link" />
       <CopyButton value="https://checkstack.example.com/s/abc" label="Public link" text="Copy link" />
+    </div>
+  ),
+};
+
+/** Every delete button that shows an icon alone: the same bin, in red, always named. */
+export const Delete: Story = {
+  render: () => (
+    <div className="flex items-center gap-3">
+      <DeleteIconButton label="Delete Checkout API" />
+      <DeleteIconButton label="Delete Payments API" size="sm" />
+      <DeleteIconButton label="Delete Search" disabled />
     </div>
   ),
 };

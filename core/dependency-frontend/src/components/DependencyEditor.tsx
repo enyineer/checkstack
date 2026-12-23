@@ -50,6 +50,7 @@ import {
   AlertDescription,
   Panel,
   Subheading,
+  linkClass,
 } from "@checkstack/ui";
 import { ImpactBadge } from "./ImpactBadge";
 import { useNeighbourStatuses } from "./useNeighbourStatuses";
@@ -447,7 +448,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
           See all dependencies on the{" "}
           <Link
             to={resolveRoute(dependencyRoutes.routes.map)}
-            className="text-primary underline underline-offset-2 hover:text-primary/80"
+            className={linkClass}
           >
             Dependency map
           </Link>

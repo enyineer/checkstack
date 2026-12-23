@@ -1,6 +1,6 @@
 import React from "react";
 import { Wrench } from "lucide-react";
-import { preloadMarkdownHtml, StatusPill, statusKindStyles } from "@checkstack/ui";
+import { preloadMarkdownHtml, StatusBadge, statusKindStyles } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   StatusPageApi,
@@ -76,10 +76,8 @@ export const PublicMaintenanceDetailView: React.FC<PublicEventDetailContext> = (
         />
         <h1 className="text-2xl font-bold tracking-tight">{data.title}</h1>
         {/* Maintenance carries no severity, so its LIFECYCLE gets the hue -
-            one coloured dimension per row (see `StatusPill`). */}
-        <StatusPill status={maintenanceStatusKind(data.status)} size="sm">
-          {maintenanceStatusLabel(data.status)}
-        </StatusPill>
+            one coloured dimension per row (see `StatusBadge`). */}
+        <StatusBadge status={maintenanceStatusKind(data.status)} size="sm" label={maintenanceStatusLabel(data.status)} />
       </div>
       <p className="mt-2 text-sm tabular-nums text-muted-foreground">
         {formatAtRange({ from: data.startAt, to: data.endAt })}

@@ -11,6 +11,7 @@ import {
   Tooltip,
   cn,
   Label,
+  linkClass,
 } from "@checkstack/ui";
 import { accessApiRef, readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
@@ -333,7 +334,7 @@ function FollowButtonInner(props: FollowButtonProps) {
       <div className="border-t border-border px-4 py-2">
         <Link
           to={resolveRoute(notificationRoutes.routes.subscriptions)}
-          className="text-xs text-link hover:underline"
+          className={cn(linkClass, "text-xs")}
           onClick={() => setOpen(false)}
         >
           Everything you follow

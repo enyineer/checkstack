@@ -6,7 +6,7 @@ import { resolveRoute } from "@checkstack/common";
 import { runStatusWord } from "./healthcheckDisplay.logic";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes, healthStatusToKind } from "@checkstack/healthcheck-common";
-import { Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading } from "@checkstack/ui";
+import { Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading, linkClass, cn } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
 import { EnvironmentPill } from "./EnvironmentPill";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
@@ -76,7 +76,7 @@ export function CheckStatusPanel({
                 : checkStatusSummary({ rows, paused })}
           </p>
         </div>
-        <Link to={allRunsHref} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+        <Link to={allRunsHref} className={cn(linkClass, "inline-flex items-center gap-1 text-sm font-medium")}>
           <History className="h-4 w-4" aria-hidden />
           All runs
         </Link>
@@ -118,7 +118,7 @@ export function CheckStatusPanel({
                         systemId: row.systemId,
                         configId: configurationId,
                       })}
-                      className="font-medium text-primary hover:underline"
+                      className={cn(linkClass, "font-medium")}
                       aria-label={`Runs on ${row.systemName}`}
                     >
                       Runs

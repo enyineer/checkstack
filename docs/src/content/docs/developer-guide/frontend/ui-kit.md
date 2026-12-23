@@ -13,7 +13,9 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | You were about to write | Use instead |
 |---|---|
 | `<button className="text-link underline">Retry</button>` | `<Button variant="link" size="inline">` |
+| `<Link className="text-primary hover:underline">` | `<Link className={linkClass}>` |
 | An icon-only `<button>` (close, remove, move up) | `IconButton` |
+| An icon-only delete button | `DeleteIconButton` |
 | A bordered toolbar or trigger `<button>` | `Button variant="secondary"` |
 | A row of toggle buttons | `SegmentedControl` (`multiple`, `allowDeselect`, `count`, `wrap`) |
 | A selectable card (`role="radio"`, `aria-pressed`) | `OptionCardGroup` + `OptionCard` |
@@ -59,12 +61,42 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 <IconButton label="Dismiss" icon={<X />} size="sm" onClick={onDismiss} />
 ```
 
+`DeleteIconButton` is every delete button that shows an icon alone: the same red bin everywhere. `label` names the thing it deletes. It takes the props of `IconButton` except `icon` and `variant`.
+
+```tsx
+<DeleteIconButton label={`Delete ${team.name}`} size="sm" onClick={onDelete} />
+```
+
 `CopyButton` copies a value with the standard toast and a check mark for two seconds. `useCopyToClipboard({ label })` returns `{ copy, copied }` for custom UI; `copyText` is the pure, testable core.
 
 ```tsx
 <CopyButton value={url} label="Public link" />              {/* icon only */}
 <CopyButton value={url} label="Public link" text="Copy link" />
 ```
+
+### Links
+
+`linkClass` is the one look of a text link: blue and underlined, always. Color alone does not mark a link for everybody, and an underline on hover never shows on a touch screen. `Button variant="link"` and the links in `Markdown` use it too.
+
+```tsx
+import { linkClass } from "@checkstack/ui";
+
+<Link to={checkPath} className={linkClass}>{check.name}</Link>
+```
+
+A link that is a whole row, card or navigation item needs no underline: its shape already shows that it can be pressed.
+
+### Touch size
+
+Every control of the kit gives a finger at least 44 by 44 px. It grows only where the pointer is a finger (`pointer: coarse`), so the desktop layout stays dense. A control you have to write by hand takes one of these classes:
+
+| Class | Use |
+|---|---|
+| `touchTarget` | the box grows to 44 by 44 px; the default choice |
+| `touchTargetHeight` | height only, for a control as wide as its text or its row |
+| `touchHitArea` | an invisible area around a control that must keep its size; only where it stands alone, because the area may cover a close neighbor |
+
+Links and buttons inside a sentence keep the height of the line.
 
 ## Choices
 
@@ -100,10 +132,10 @@ Options accept `count`, `icon` and `ariaLabel` (a descriptive accessible name fo
 <Chip selected={on} onClick={toggle}>Errors</Chip>
 <Chip variant="dashed" onClick={openPicker}>Add team</Chip>
 <Chip tone="down" selected={on} onClick={toggle} icon={<Icon />}>Error</Chip>
-<PopoverTrigger asChild><Chip>3 systems</Chip></PopoverTrigger>
+<PopoverTrigger asChild><Chip trailingIcon={<ChevronDown />}>3 systems</Chip></PopoverTrigger>
 ```
 
-A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onClick` alone it is a plain button, so it can be a popover trigger. `tone` takes a status kind and tints the icon and the selected border from the status tokens.
+A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onClick` alone it is a plain button, so it can be a popover trigger. Give a chip that opens something a `trailingIcon` chevron: it stays visible when the label is cut off. `tone` takes a status kind and tints the icon and the selected border from the status tokens.
 
 `ListboxOption` is a row of a listbox popover: put it in an element with `role="listbox"`. It is focusable and chosen with a click or Enter / Space, and it takes a `trailing` slot. In an input-driven combobox pass `managedFocus` (focus stays in the input, the row is not a tab stop) and point `aria-activedescendant` at the active row's `id`; mouse down is default-prevented so the input never blurs before the click lands. `DropdownMenuItem` is for a menu of actions.
 
@@ -125,6 +157,26 @@ A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onCli
 ```
 
 `Panel` is a bordered box inside a page, card or dialog, with an opaque fill by construction (`tone="raised"` or `"inset"`, `padding` of `none`, `sm`, `md` or `lg`). A top-level titled section is a `SectionCard`; a page surface is a `Card`.
+
+### Which surface
+
+| You have | Use |
+|---|---|
+| A titled section of a page, with rows or actions | `SectionCard` |
+| A page surface with free content | `Card` |
+| A card on a system page, or in one of its extension slots | `DetailCard` |
+| The same card, folded away until somebody opens it | `CollapsibleDetailCard` |
+| A box inside a page section, card or dialog | `Panel` |
+
+### Which label
+
+| You have | Use |
+|---|---|
+| A health or lifecycle state | `StatusBadge` (`status="neutral"` when the row already has a color) |
+| A count of problems | `CountPill` |
+| A step's last run | `StepBadge` |
+| Who can see an update or a link | `VisibilityBadge`, or `visibilityLabel({ visibility })` for the word alone |
+| A plain tag (a type, a version) | `Badge` |
 
 `Subheading` is the heading inside a card or sheet (`level` 2 to 4, `tone="title"` or `"label"`, `icon`, `count`, `actions`). It carries no outer margin: space it with the parent's `space-y-*`.
 

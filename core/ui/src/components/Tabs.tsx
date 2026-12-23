@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { CountPill } from "./status/CountPill";
 
@@ -195,6 +195,12 @@ export const Tabs: React.FC<TabsProps> = ({
   useEffect(() => {
     setOverflowing(edges.start || edges.end);
   }, [edges.start, edges.end]);
+  // Everything that sets the width of the strip's content. A label or a count
+  // that arrives later ("Runs" -> "Runs 128") widens the content while the
+  // strip itself keeps its size, so the tabs are watched too, not only the strip.
+  const contentKey = JSON.stringify(
+    items.map(({ id, label, count }) => [id, label, count?.problems, count?.total]),
+  );
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -202,6 +208,7 @@ export const Tabs: React.FC<TabsProps> = ({
     const observer =
       typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(updateEdges);
     observer?.observe(list);
+    for (const tab of list.children) observer?.observe(tab);
     // A non-passive listener: `preventDefault` keeps the page from also
     // scrolling while the wheel moves the strip.
     const onWheel = (event: WheelEvent) => {
@@ -223,7 +230,7 @@ export const Tabs: React.FC<TabsProps> = ({
       observer?.disconnect();
       list.removeEventListener("wheel", onWheel);
     };
-  }, [updateEdges, items.length]);
+  }, [updateEdges, contentKey]);
   const scrollStrip = (direction: -1 | 1) => {
     const list = listRef.current;
     if (!list) return;
@@ -345,6 +352,7 @@ export const Tabs: React.FC<TabsProps> = ({
                 "[-webkit-tap-highlight-color:transparent]",
                 focusRing,
                 "focus-visible:ring-offset-0",
+                touchTarget,
                 isActive
                   ? "border-link text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
@@ -399,6 +407,8 @@ const StripScrollButton: React.FC<{ direction: -1 | 1; onClick: () => void }> = 
     aria-label={direction < 0 ? "Scroll tabs left" : "Scroll tabs right"}
     className={cn(
       "relative z-10 flex shrink-0 items-center px-1 text-muted-foreground hover:text-foreground",
+      touchTarget,
+      "justify-center",
       direction < 0 ? "border-r border-border" : "border-l border-border",
     )}
   >

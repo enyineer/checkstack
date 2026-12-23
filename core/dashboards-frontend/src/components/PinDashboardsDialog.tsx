@@ -19,6 +19,7 @@ import {
   ResourcePicker,
   useLocalResourceSource,
   DialogCancel,
+  linkClass,
 } from "@checkstack/ui";
 
 /** What the dialog says when it has nothing to offer. */
@@ -108,7 +109,7 @@ export const PinDashboardsDialog: React.FC<{
             {pickerEmptyText({ total: data?.dashboards.length ?? 0 })}{" "}
             {(data?.dashboards.length ?? 0) === 0 && (
               <Link
-                className="text-primary underline-offset-4 hover:underline"
+                className={linkClass}
                 to={resolveRoute(dashboardsRoutes.routes.list)}
                 onClick={() => close(false)}
               >

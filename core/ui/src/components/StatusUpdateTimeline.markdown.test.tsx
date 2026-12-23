@@ -20,10 +20,13 @@ const AT = "2026-07-01T01:00:00Z";
  * text across tests in one file collides when cleanup does not run between. */
 function renderTimeline(message: string) {
   const result = render(
-    <StatusUpdateTimeline updates={[{ id: "u1", message, createdAt: AT }]} />
+    <StatusUpdateTimeline renderStatusBadge={badge} updates={[{ id: "u1", message, createdAt: AT }]} />
   );
   return { ...result, q: within(result.container) };
 }
+
+/** A caller always maps the stored value to a word; these tests are about other parts. */
+const badge = (status: string) => <span>{status}</span>;
 
 describe("StatusUpdateTimeline renders update bodies as block markdown", () => {
   it("renders a paragraph as a block <p>, not an inline <span>", () => {
@@ -65,7 +68,7 @@ describe("StatusUpdateTimeline mentions", () => {
 
   it("links a resolved mention inside a block-rendered body", () => {
     const result = render(
-      <StatusUpdateTimeline
+      <StatusUpdateTimeline renderStatusBadge={badge}
         updates={[{ id: "u1", message: MENTION, createdAt: AT }]}
         resolveMention={() => "/maintenance/abc-123"}
       />

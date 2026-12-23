@@ -1,5 +1,5 @@
 import React from "react";
-import { describeRunSubject, describeStepPath } from "./run-labels";
+import { describeRunSubject, describeStepKind, describeStepPath } from "./run-labels";
 import { useAutomationCrumbLabel } from "./automation-crumb";
 import { useRunNames } from "./use-run-names";
 import { Link, useParams } from "react-router";
@@ -396,7 +396,7 @@ const StepRow: React.FC<{
             <span className="truncate text-xs font-medium" title={step.actionPath}>
               {step.providerActionId
                 ? actionName(step.providerActionId)
-                : step.actionKind.replaceAll("_", " ")}
+                : describeStepKind({ kind: step.actionKind })}
             </span>
             <span className="text-[10px] text-muted-foreground">
               {describeStepPath(step.actionPath)}

@@ -1,5 +1,6 @@
 import React from "react";
-import { cn, focusRing } from "../../utils";
+import { cn, focusRing, touchTarget } from "../../utils";
+import { Spinner } from "../Spinner";
 import { StatusBadge } from "../status/StatusBadge";
 import { describeStepBadge, type StepRunStatus } from "./step-badge.logic";
 
@@ -33,7 +34,16 @@ export const StepBadge: React.FC<StepBadgeProps> = ({
   const [word, ...rest] = description.parts;
   const content = (
     <>
-      <StatusBadge status={description.status} label={word} size="sm" />
+      {status === "running" ? (
+        // Work in progress is no health status, so it has no status glyph:
+        // the spinner is its mark (it stands still on a low-power device).
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium leading-none text-muted-foreground">
+          <Spinner className="size-3" />
+          <span>{word}</span>
+        </span>
+      ) : (
+        <StatusBadge status={description.status} label={word} size="sm" />
+      )}
       {rest.length > 0 && (
         <span className="text-xs text-muted-foreground tabular-nums">
           {rest.join(" · ")}
@@ -48,7 +58,7 @@ export const StepBadge: React.FC<StepBadgeProps> = ({
         type="button"
         onClick={onClick}
         data-step-badge={status}
-        className={cn(base, "hover:bg-hover", focusRing, className)}
+        className={cn(base, "hover:bg-hover", focusRing, touchTarget, className)}
       >
         {content}
         <span className="sr-only">. Open test result</span>

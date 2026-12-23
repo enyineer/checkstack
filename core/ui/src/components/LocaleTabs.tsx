@@ -1,5 +1,5 @@
 import React from "react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 
 export interface LocaleTabItem {
   /** Locale code ("en", "pt-BR"). */
@@ -70,6 +70,7 @@ export function LocaleTabs({
             }}
             className={cn(
               focusRing,
+              touchTarget,
               "shrink-0 whitespace-nowrap rounded px-3 py-1 text-sm",
               selected
                 ? "bg-hover font-medium text-foreground"

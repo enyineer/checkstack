@@ -71,7 +71,7 @@ export const EnvironmentFieldsDialog: React.FC<
                         {entry.key}
                       </code>
                     </TableCell>
-                    <TableCell className="break-all font-mono text-xs">
+                    <TableCell className="[overflow-wrap:anywhere] font-mono text-xs">
                       {entry.value}
                     </TableCell>
                   </TableRow>

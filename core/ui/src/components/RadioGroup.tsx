@@ -1,6 +1,6 @@
 import { createRegisteredContext } from "../utils/registered-context";
 import * as React from "react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import { Label } from "./Label";
 
 interface RadioGroupContextValue {
@@ -108,6 +108,8 @@ export function RadioGroupItem({
         onChange={() => group.onValueChange(value)}
         className={cn(
           "mt-0.5 size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50",
+          // Beside the first line of a label that is 44px tall on touch.
+          "[@media(pointer:coarse)]:mt-3.5",
           focusRing,
         )}
       />
@@ -116,6 +118,8 @@ export function RadioGroupItem({
           htmlFor={id}
           className={cn(
             "cursor-pointer font-normal leading-snug",
+            "[@media(pointer:coarse)]:flex [@media(pointer:coarse)]:items-center",
+            touchTarget,
             isDisabled && "cursor-not-allowed opacity-50",
           )}
         >

@@ -16,7 +16,7 @@ import { DynamicIcon, type PluginIcon } from "./DynamicIcon";
 import { Badge, type BadgeProps } from "./Badge";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import { DropdownMenuItem, MenuCloseContext } from "./Menu";
-import { cn } from "../utils";
+import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
 
 /**
  * A single entry in an {@link ActionCard}'s three-dot overflow menu. Used to
@@ -211,7 +211,11 @@ export const ActionCard: React.FC<ActionCardProps> = ({
         {dragHandleProps && (
           <button
             type="button"
-            className="cursor-grab touch-none text-muted-foreground hover:text-foreground"
+            className={cn(
+              "inline-flex cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground hover:text-foreground",
+              focusRing,
+              touchTarget,
+            )}
             aria-label={`Drag ${title} to reorder`}
             data-step-drag-handle=""
             {...dragHandleProps}
@@ -222,7 +226,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
         <button
           type="button"
           onClick={handleHeaderClick}
-          className="flex min-w-0 items-center flex-1 gap-2 text-left"
+          className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left", focusRing, touchTargetHeight)}
           aria-expanded={sheetMode ? selected : isExpanded}
           aria-controls={sheetMode ? undefined : `${id}-body`}
         >

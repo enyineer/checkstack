@@ -33,6 +33,8 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import { ExternalLink } from "lucide-react";
 
@@ -541,7 +543,7 @@ export const CatalogManagement = ({
               Next, add a health check so its status reflects reality.{" "}
               <Link
                 to={newSystemNextStepHref({ systemId: justCreated.id })}
-                className="font-medium text-link underline-offset-2 hover:underline"
+                className={cn(linkClass, "font-medium")}
               >
                 Add a health check
               </Link>

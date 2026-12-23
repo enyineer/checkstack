@@ -1,5 +1,5 @@
 import React from "react";
-import { StatusPill } from "@checkstack/ui";
+import { StatusBadge } from "@checkstack/ui";
 import type { HealthDisplayKind } from "./healthcheckDisplay.logic";
 
 interface HealthStatusPillProps {
@@ -18,7 +18,5 @@ export const HealthStatusPill: React.FC<HealthStatusPillProps> = ({
   label,
   className,
 }) => (
-  <StatusPill status={status} className={className}>
-    {label}
-  </StatusPill>
+  <StatusBadge status={status} className={className} size="sm" label={label} />
 );

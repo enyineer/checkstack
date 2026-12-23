@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { Button } from "../src/components/Button";
 import { Tooltip } from "../src/components/Tooltip";
 
 const meta: Meta<typeof Tooltip> = {
@@ -25,12 +26,7 @@ export const Default: Story = {
 export const CustomTrigger: Story = {
   render: () => (
     <Tooltip content="Runs against the target every 30 seconds.">
-      <button
-        type="button"
-        className="text-sm underline decoration-dotted underline-offset-4"
-      >
-        Probe interval
-      </button>
+      <Button variant="ghost">Probe interval</Button>
     </Tooltip>
   ),
 };

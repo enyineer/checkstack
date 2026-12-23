@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Plus, X } from "lucide-react";
 import type { StatusOrNeutral } from "@checkstack/common";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
 import { statusKindStyles } from "./status/status-styles";
 
 export interface ChipProps
@@ -34,6 +34,12 @@ export interface ChipProps
   variant?: "solid" | "dashed";
   /** A leading icon. */
   icon?: React.ReactNode;
+  /**
+   * An icon after the label, on the same line: the chevron of a chip that opens
+   * a menu. Never put an icon into `children`: they are one truncating line of
+   * text, so an icon in there drops onto a second, hidden line.
+   */
+  trailingIcon?: React.ReactNode;
   disabled?: boolean;
   /** Tooltip. */
   title?: string;
@@ -68,6 +74,7 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
   selected,
   variant = "solid",
   icon,
+  trailingIcon,
   disabled,
   title,
   className,
@@ -99,6 +106,11 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
         </span>
       )}
       <span className="min-w-0 truncate">{children}</span>
+      {trailingIcon && (
+        <span aria-hidden className="inline-flex shrink-0 text-muted-foreground [&>svg]:size-3">
+          {trailingIcon}
+        </span>
+      )}
     </>
   );
   const removeName =
@@ -118,6 +130,7 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
           surface,
           "h-6 px-2 hover:bg-hover disabled:pointer-events-none disabled:opacity-50",
           focusRing,
+          touchTarget,
           className,
         )}
       >
@@ -127,14 +140,19 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
   }
 
   return (
-    <span className={cn(surface, "h-6 pl-2", onRemove ? "pr-0.5" : "pr-2", className)} title={title}>
+    <span className={cn(
+        surface,
+        "h-6 pl-2",
+        onRemove ? cn("pr-0.5", touchTargetHeight) : "pr-2",
+        className,
+      )} title={title}>
       {onClick ? (
         <button
           type="button"
           onClick={onClick}
           disabled={disabled}
           aria-pressed={selected}
-          className={cn("inline-flex min-w-0 items-center gap-1 rounded-sm", focusRing)}
+          className={cn("inline-flex min-w-0 items-center gap-1 rounded-sm", focusRing, touchTarget)}
         >
           {body}
         </button>
@@ -151,6 +169,7 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
           className={cn(
             "flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50",
             focusRing,
+            touchTarget,
           )}
         >
           <X aria-hidden className="size-3" />

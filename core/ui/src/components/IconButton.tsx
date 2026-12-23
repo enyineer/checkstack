@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Trash } from "lucide-react";
 import { cn } from "../utils";
 import { Button, type ButtonProps } from "./Button";
 
@@ -13,6 +14,14 @@ const SIZE_CLASS: Record<IconButtonSize, string> = {
   xs: "size-5 [&>svg]:size-3.5",
 };
 
+/** Variants that bring their own icon color. */
+const COLORED_VARIANTS = new Set<ButtonProps["variant"]>([
+  "primary",
+  "destructive",
+  "destructiveSolid",
+  "link",
+]);
+
 export interface IconButtonProps
   extends Omit<ButtonProps, "children" | "aria-label" | "size" | "asChild"> {
   /**
@@ -22,15 +31,16 @@ export interface IconButtonProps
   label: string;
   /** The icon (a lucide element). */
   icon: React.ReactNode;
-  /** `md` 32px (default), `sm` 24px, `xs` 20px. */
+  /** `md` 32px (default), `sm` 24px, `xs` 20px. With a finger every size is 44px. */
   size?: IconButtonSize;
 }
 
 /**
  * The ONE icon-only button (dismiss X, close, remove, move up/down, copy).
  * Ghost by default; pass `variant="secondary"` for a bordered one. It is a
- * `Button` underneath, so focus ring, hover and disabled states are the
- * kit's. For icon-only buttons use this, never a raw `<button>` (guard:
+ * `Button` underneath, so focus ring, hover, disabled states and the 44px touch
+ * target are the kit's. A destructive one has a red icon; for a delete or remove
+ * icon use {@link DeleteIconButton}. For icon-only buttons use this, never a raw `<button>` (guard:
  * `raw-button`).
  */
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
@@ -41,7 +51,13 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       size="icon"
       aria-label={label}
       title={label}
-      className={cn("shrink-0 text-muted-foreground hover:text-foreground", SIZE_CLASS[size], className)}
+      className={cn(
+        "shrink-0",
+        // The muted ink would win over the variant's own color.
+        !COLORED_VARIANTS.has(variant) && "text-muted-foreground hover:text-foreground",
+        SIZE_CLASS[size],
+        className,
+      )}
       {...props}
     >
       {icon}
@@ -49,3 +65,22 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
   ),
 );
 IconButton.displayName = "IconButton";
+
+export type DeleteIconButtonProps = Omit<IconButtonProps, "icon" | "variant">;
+
+/**
+ * The ONE delete or remove icon button: always the same bin, always the same
+ * color, so "this takes something away" looks alike in every list. `label` says
+ * what goes ("Delete Checkout API", "Remove payments from the group").
+ */
+export const DeleteIconButton = React.forwardRef<HTMLButtonElement, DeleteIconButtonProps>(
+  ({ className, ...props }, ref) => (
+    <IconButton
+      ref={ref}
+      icon={<Trash aria-hidden />}
+      className={cn("text-status-down-text hover:text-status-down-text", className)}
+      {...props}
+    />
+  ),
+);
+DeleteIconButton.displayName = "DeleteIconButton";

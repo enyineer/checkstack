@@ -27,7 +27,7 @@ const PATTERNS = [
 const SKIP = /\.(test|stories)\.tsx?$|\/generated\//;
 
 export const IMPACT_AS_STATUS =
-  /<(?:StatusBadge|StatusGlyph|StatusPill)\b[^>]*\b(?:impact|severity)\w*|\b(?:impactTypeStatusKind|impactToStatus|severityToStatusKind|severityToStatus)\b/;
+  /<(?:StatusBadge|StatusGlyph)\b[^>]*\b(?:impact|severity)\w*|\b(?:impactTypeStatusKind|impactToStatus|severityToStatusKind|severityToStatus)\b/;
 export const PLACEHOLDER_NAME =
   /\|\|\s*["'`]untitled\b|["'`]untitled["'`]/i;
 

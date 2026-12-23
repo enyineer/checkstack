@@ -46,7 +46,7 @@ export const StepTraceView: React.FC<{ trace: TraceStep }> = ({ trace }) => {
       ) : null}
       {request && (
         <Block title="Request">
-          <p className="break-all font-mono text-xs">
+          <p className="[overflow-wrap:anywhere] font-mono text-xs">
             <span className="font-semibold">{request.method}</span> {request.url}
           </p>
           <Headers label="Request headers" headers={request.headers} />
@@ -66,7 +66,7 @@ export const StepTraceView: React.FC<{ trace: TraceStep }> = ({ trace }) => {
           {response.redirects && response.redirects.length > 0 && (
             <ol className="list-decimal space-y-0.5 pl-4 text-xs text-muted-foreground">
               {response.redirects.map((hop, index) => (
-                <li key={index} className="break-all">
+                <li key={index} className="[overflow-wrap:anywhere]">
                   Redirect {hop.status} to <span className="font-mono">{hop.url}</span>
                 </li>
               ))}

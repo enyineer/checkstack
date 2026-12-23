@@ -107,15 +107,8 @@ export function MembershipChips({
   // Empty-but-addable renders a dashed "+ Noun" chip; a non-empty membership
   // renders the "N noun" count chip. Both share one Chip so the lazy-mount and
   // Popover-mounted variants look identical.
-  const triggerInner =
-    count === 0 ? (
-      capitalize(noun.one)
-    ) : (
-      <>
-        {countLabel}
-        <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden />
-      </>
-    );
+  const triggerLabel = count === 0 ? capitalize(noun.one) : countLabel;
+  const triggerChevron = count === 0 ? undefined : <ChevronDown aria-hidden />;
   const triggerAriaLabel = count === 0 ? addLabel : `${countLabel}, show list`;
 
   if (!mounted) {
@@ -123,12 +116,13 @@ export function MembershipChips({
       <Chip
         variant={count === 0 ? "dashed" : "solid"}
         aria-label={triggerAriaLabel}
+        trailingIcon={triggerChevron}
         onClick={() => {
           setMounted(true);
           setOpen(true);
         }}
       >
-        {triggerInner}
+        {triggerLabel}
       </Chip>
     );
   }
@@ -142,8 +136,12 @@ export function MembershipChips({
       }}
     >
       <PopoverTrigger asChild>
-        <Chip variant={count === 0 ? "dashed" : "solid"} aria-label={triggerAriaLabel}>
-          {triggerInner}
+        <Chip
+          variant={count === 0 ? "dashed" : "solid"}
+          aria-label={triggerAriaLabel}
+          trailingIcon={triggerChevron}
+        >
+          {triggerLabel}
         </Chip>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-2">
@@ -153,7 +151,7 @@ export function MembershipChips({
               {capitalize(noun.many)}
             </p>
             {isLocked && (
-              <p className="mb-1.5 px-1 text-[11px] text-muted-foreground">
+              <p className="mb-1.5 px-1 text-xs text-muted-foreground">
                 {lockReason ?? "Managed by GitOps"}
               </p>
             )}

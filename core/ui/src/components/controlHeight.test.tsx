@@ -94,7 +94,10 @@ describe("control height", () => {
       const { container } = render(element);
       const target = container.querySelector(frame);
       expect(target).not.toBeNull();
-      expect(heightClasses({ element: target as Element })).toEqual([expected]);
+      const [height, touchHeight] = expected.split(" ");
+      expect(heightClasses({ element: target as Element })).toEqual([height ?? ""]);
+      // 44px where the pointer is a finger.
+      expect((target as Element).className.split(/\s+/)).toContain(touchHeight ?? "");
     });
   }
 

@@ -914,7 +914,7 @@ function AppWithApis() {
             </p>
           </Panel>
           {configError && (
-            <p className="break-all text-xs text-muted-foreground">
+            <p className="[overflow-wrap:anywhere] text-xs text-muted-foreground">
               {configError.message}
             </p>
           )}

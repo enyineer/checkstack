@@ -3,7 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { DayPicker } from "react-day-picker";
 import { Button } from "./Button";
 import { Calendar, Clock } from "lucide-react";
-import { controlHeight } from "../utils";
+import { controlHeight, cn, touchTarget, focusRing } from "../utils";
 import "react-day-picker/style.css";
 import {
   dateFieldOrder,
@@ -290,7 +290,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   return (
     <div className={`flex items-center ${className ?? ""}`}>
       {/* Combined date and time container */}
-      <div className={`flex ${controlHeight} items-center overflow-hidden rounded border border-input bg-card focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background`}>
+      <div className={`flex ${controlHeight} [@media(pointer:coarse)]:h-auto [@media(pointer:coarse)]:flex-wrap items-center overflow-hidden rounded border border-input bg-card focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background`}>
         {/* Date section with calendar popup */}
         <Popover.Root open={calendarOpen} onOpenChange={setCalendarOpen}>
           <Popover.Trigger asChild>
@@ -318,7 +318,11 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                   onBlur={() => handleFieldBlur(field)}
                   placeholder={DATE_FIELD_PLACEHOLDER[field]}
                   aria-label={DATE_FIELD_LABEL[field]}
-                  className={`${field === "year" ? "w-11" : "w-7"} text-center bg-transparent border-none outline-none text-sm disabled:opacity-50`}
+                  className={cn(
+                    field === "year" ? "w-11" : "w-7",
+                    "text-center bg-transparent border-none outline-none text-sm disabled:opacity-50",
+                    touchTarget,
+                  )}
                   maxLength={field === "year" ? 4 : 2}
                   disabled={disabled}
                 />
@@ -352,7 +356,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           </Popover.Portal>
         </Popover.Root>
 
-        {!dateOnly && <div className="w-px h-6 bg-border" />}
+        {!dateOnly && <div className="h-6 w-px bg-border [@media(pointer:coarse)]:hidden" />}
 
         {/* Time section */}
         {!dateOnly && (
@@ -369,7 +373,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
             }}
             placeholder={twelveHour ? "H" : "HH"}
             aria-label="Hour"
-            className="w-6 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50"
+            className={cn("w-6 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50", touchTarget)}
             maxLength={2}
             disabled={disabled}
           />
@@ -382,7 +386,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
             onBlur={() => handleFieldBlur("minute")}
             placeholder="MM"
             aria-label="Minute"
-            className="w-6 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50"
+            className={cn("w-6 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50", touchTarget)}
             maxLength={2}
             disabled={disabled}
           />
@@ -399,7 +403,11 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                 isInternalChange.current = true;
                 onChange(buildDate(newFields));
               }}
-              className="ml-1 rounded px-1 text-xs font-medium text-muted-foreground hover:bg-hover disabled:opacity-50"
+              className={cn(
+                "ml-1 rounded px-1 text-xs font-medium text-muted-foreground hover:bg-hover disabled:opacity-50",
+                focusRing,
+                touchTarget,
+              )}
             >
               {period}
             </button>

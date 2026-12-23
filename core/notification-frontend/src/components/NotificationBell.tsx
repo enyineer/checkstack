@@ -21,6 +21,7 @@ import {
   StatusGlyph,
   QueryErrorState,
   Spinner,
+  linkClass,
 } from "@checkstack/ui";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
 import { countLabel, resolveRoute } from "@checkstack/common";
@@ -197,7 +198,7 @@ export const NotificationBell = () => {
             {notification.action && (
               <Link
                 to={notification.action.url}
-                className="text-xs text-primary hover:underline"
+                className={cn(linkClass, "text-xs")}
                 onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                 }}

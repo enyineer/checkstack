@@ -70,7 +70,7 @@ export default async function check({ fetch }) {
 };
 
 /**
- * The top-right "Expand editor" affordance opens the same editor in a large
+ * The "Expand editor" button in the column beside the code opens the same editor in a large
  * full-screen overlay. The inline editor here is deliberately short so the
  * value of expanding a long script is obvious; both editors share the same
  * value, so edits made in the overlay persist after closing it.
@@ -80,7 +80,7 @@ export const Popout: Story = {
     <Demo
       language="typescript"
       minHeight="120px"
-      initial={`// A longer script - click the expand icon (top-right) to edit it in a
+      initial={`// A longer script - click the expand button beside it to edit it in a
 // comfortable full-screen overlay. Edits sync back to the inline editor.
 import { setTimeout as sleep } from "node:timers/promises";
 

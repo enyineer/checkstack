@@ -292,7 +292,7 @@ const Chip: React.ForwardRefExoticComponent<ChipProps & React.RefAttributes<HTML
 
 ### ChipProps
 ```ts
-interface ChipProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children" | "className" | "title" | "disabled" | "type"> { children: React.ReactNode; onRemove?: () => void; removeLabel?: string; onClick?: () => void; selected?: boolean; tone?: ChipTone; variant?: "solid" | "dashed"; icon?: React.ReactNode; disabled?: boolean; title?: string; className?: string; }
+interface ChipProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children" | "className" | "title" | "disabled" | "type"> { children: React.ReactNode; onRemove?: () => void; removeLabel?: string; onClick?: () => void; selected?: boolean; tone?: ChipTone; variant?: "solid" | "dashed"; icon?: React.ReactNode; trailingIcon?: React.ReactNode; disabled?: boolean; title?: string; className?: string; }
 ```
 
 ### ChipTone
@@ -673,6 +673,16 @@ interface DefinitionNameInput { id: string; saved?: Text | StoredText | null; }
 ### DefinitionNameProps
 ```ts
 interface DefinitionNameProps { namespace: string; id: string; saved?: Text | StoredText | null; className?: string; }
+```
+
+### DeleteIconButton
+```ts
+const DeleteIconButton: React.ForwardRefExoticComponent<DeleteIconButtonProps & React.RefAttributes<HTMLButtonElement>>
+```
+
+### DeleteIconButtonProps
+```ts
+type DeleteIconButtonProps = Omit<IconButtonProps, "icon" | "variant">;
 ```
 
 ### DeltaDirection
@@ -2580,16 +2590,6 @@ interface StatusGlyphProps { status: StatusOrNeutral; size?: StatusGlyphSize; la
 type StatusGlyphSize = 8 | 10 | 12 | 16;
 ```
 
-### StatusPill
-```ts
-function StatusPill({ status, size, className, children, }: StatusPillProps): React.ReactElement
-```
-
-### StatusPillProps
-```ts
-interface StatusPillProps { status: StatusOrNeutral; size?: "sm" | "md"; className?: string; children: React.ReactNode; }
-```
-
 ### StatusRow
 ```ts
 const StatusRow: React.FC<StatusRowProps>
@@ -2617,7 +2617,7 @@ function StatusUpdateTimeline<TStatus extends string, T extends StatusUpdate<TSt
 
 ### StatusUpdateTimelineProps
 ```ts
-interface StatusUpdateTimelineProps<TStatus extends string, T extends StatusUpdate<TStatus>> { updates: T[]; renderStatusBadge?: (status: TStatus) => React.ReactNode; renderMeta?: (item: T) => React.ReactNode; renderActions?: (item: T) => React.ReactNode; renderDot?: (item: T, index: number, statusInEffect: TStatus | undefined) => React.ReactNode; resolveMention?: MentionResolver; emptyTitle?: string; emptyDescription?: string; maxHeight?: string; showTimeline?: boolean; className?: string; }
+interface StatusUpdateTimelineProps<TStatus extends string, T extends StatusUpdate<TStatus>> { updates: T[]; renderStatusBadge: (status: TStatus) => React.ReactNode; renderMeta?: (item: T) => React.ReactNode; renderActions?: (item: T) => React.ReactNode; renderDot?: (item: T, index: number, statusInEffect: TStatus | undefined) => React.ReactNode; resolveMention?: MentionResolver; emptyTitle?: string; emptyDescription?: string; maxHeight?: string; showTimeline?: boolean; className?: string; }
 ```
 
 ### StepBadge
@@ -3467,7 +3467,7 @@ function contrastRatio({ fg, bg }: { fg: string; bg: string; }): number
 
 ### controlHeight
 ```ts
-const controlHeight: "h-8"
+const controlHeight: "h-8 [@media(pointer:coarse)]:min-h-11"
 ```
 
 ### controlHeightFor
@@ -3477,7 +3477,7 @@ function controlHeightFor({ size }: { size?: ControlSize; }): string
 
 ### controlHeightSm
 ```ts
-const controlHeightSm: "h-7"
+const controlHeightSm: "h-7 [@media(pointer:coarse)]:min-h-11"
 ```
 
 ### copyText
@@ -3978,6 +3978,11 @@ function layoutDistribution({ slices, maxSlices, }: { slices: ReadonlyArray<Dist
 ### legendHeightPx
 ```ts
 function legendHeightPx({ count, rowPx, hasHeader, panelHeightPx, share, }: { count: number; rowPx: number; hasHeader: boolean; panelHeightPx: number; share?: number; }): number
+```
+
+### linkClass
+```ts
+const linkClass: "text-link underline underline-offset-2 hover:decoration-2"
 ```
 
 ### listSecretFieldKeys
@@ -4535,6 +4540,21 @@ function toastError(toast: ToastApi, action: string, error: unknown): void
 function toastSuccess(toast: ToastApi, action: string): void
 ```
 
+### touchHitArea
+```ts
+const touchHitArea: "relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:size-full [@media(pointer:coarse)]:after:min-h-11 [@media(pointer:coarse)]:after:min-w-11 [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-['']"
+```
+
+### touchTarget
+```ts
+const touchTarget: "[@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+```
+
+### touchTargetHeight
+```ts
+const touchTargetHeight: "[@media(pointer:coarse)]:min-h-11"
+```
+
 ### useActiveSection
 ```ts
 function useActiveSection(sections: ReadonlyArray<{ id: string; anchor: string; }>): string | undefined
@@ -4808,6 +4828,11 @@ function variableTemplateText({ reference }: { reference: string; }): string
 ### verdictSentence
 ```ts
 function verdictSentence({ result, subject, }: { result: Pick<ResultEnvelope, "verdict" | "summary" | "durationMs" | "stage">; subject?: string; }): string
+```
+
+### visibilityLabel
+```ts
+function visibilityLabel({ visibility }: { visibility: string; }): string
 ```
 
 ### visibleProblems

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { cn, focusRing } from "../../utils";
+import { cn, focusRing, touchTarget } from "../../utils";
 import type {
   SchemaNode,
   SchemaProperty,
@@ -111,7 +111,7 @@ function Toggle({
       onClick={onToggle}
       aria-expanded={open}
       aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
-      className={cn("-ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground", focusRing)}
+      className={cn("-ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground", focusRing, touchTarget)}
     >
       <ChevronRight className={cn("size-3.5", open && "rotate-90")} />
     </button>
@@ -160,7 +160,7 @@ function Row({
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="break-all font-mono text-sm font-medium text-link">{label}</span>
+            <span className="[overflow-wrap:anywhere] font-mono text-sm font-medium text-link">{label}</span>
             <TypeChip node={node} />
             {node.addedBy && (
               <span className={chipClass("text-muted-foreground")}>added by {node.addedBy}</span>

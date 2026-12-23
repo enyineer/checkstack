@@ -16,7 +16,7 @@ const meta: Meta<typeof DetailCard> = {
     docs: {
       description: {
         component:
-          "The canonical elevated surface for cards on the system detail / overview page and the plugin cards contributed into its extension slots (Logs / Metrics / Traces, health, dependency, SLO, incident, anomaly, maintenance). Single-sources the chrome so those cards cannot drift apart, and is enforced by the `checkstack/no-inline-detail-card-chrome` ESLint rule.",
+          "The flat, bordered surface for cards on the system detail / overview page and the plugin cards contributed into its extension slots (Logs / Metrics / Traces, health, dependency, SLO, incident, anomaly, maintenance). Single-sources the chrome so those cards cannot drift apart, and is enforced by the `checkstack/no-inline-detail-card-chrome` ESLint rule.",
       },
     },
   },
@@ -25,7 +25,7 @@ const meta: Meta<typeof DetailCard> = {
 export default meta;
 type Story = StoryObj<typeof DetailCard>;
 
-export const Elevated: Story = {
+export const Default: Story = {
   render: () => (
     <DetailCard className="max-w-md overflow-hidden">
       <CardHeader className="pb-3">
@@ -50,8 +50,7 @@ export const Elevated: Story = {
   ),
 };
 
-export const Flat: Story = {
-  name: "Flat (loading / placeholder)",
+export const Loading: Story = {
   render: () => (
     <DetailCard
       className="flex max-w-md items-center justify-center px-3 py-2"
@@ -66,8 +65,8 @@ export const StatusTinted: Story = {
   render: () => (
     <DetailCard className="max-w-md border-status-warn/30 p-4">
       <p className="text-sm text-muted-foreground">
-        A status-tinted border is a `className` override; the gradient and
-        elevation shadow stay single-sourced.
+        A status-tinted border is a `className` override; the surface stays the
+        same.
       </p>
     </DetailCard>
   ),

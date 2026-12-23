@@ -30,6 +30,8 @@ import {
   useSaveShortcut,
   useUnsavedChangesGuard,
   type EditorSaveResult,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import { normalizeMetadata } from "../../utils/normalizeMetadata.logic";
 import { ContactsEditor } from "../ContactsEditor";
@@ -336,7 +338,7 @@ export const SystemSettingsTab: React.FC<{
             {railContacts(contacts).map((contact) => (
               <li key={contact.id} className="flex gap-2">
                 {contact.email ? (
-                  <a href={`mailto:${contact.email}`} className="text-link hover:underline">
+                  <a href={`mailto:${contact.email}`} className={linkClass}>
                     {contact.name}
                   </a>
                 ) : (
@@ -373,7 +375,7 @@ export const SystemSettingsTab: React.FC<{
                   href={safeLinkHref(link.url)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-link hover:underline"
+                  className={linkClass}
                 >
                   {link.label ?? link.url}
                 </a>
@@ -405,7 +407,7 @@ export const SystemSettingsTab: React.FC<{
         {canEdit && (
           <Link
             to={resolveRoute(catalogRoutes.routes.groups)}
-            className="text-sm text-link hover:underline"
+            className={cn(linkClass, "text-sm")}
           >
             Change groups
           </Link>

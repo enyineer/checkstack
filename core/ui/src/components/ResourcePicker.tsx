@@ -2,7 +2,7 @@ import React from "react";
 import { Check, X } from "lucide-react";
 import { extractErrorMessage } from "@checkstack/common";
 
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
 import { Input } from "./Input";
 import { Popover, PopoverAnchor, PopoverContent } from "./Popover";
 import {
@@ -252,7 +252,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
               {!disabled && (
                 <button
                   type="button"
-                  className={cn(focusRing, "rounded-sm text-muted-foreground hover:text-foreground")}
+                  className={cn(focusRing, touchTarget, "inline-flex items-center justify-center rounded-sm text-muted-foreground hover:text-foreground")}
                   aria-label={`Remove ${selectedLabel(resource)}`}
                   onClick={() => onChange(removeValue({ value, id: resource.id, multiple }))}
                 >
@@ -355,7 +355,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
           {hasMore && !loading && (
             <button
               type="button"
-              className={cn(focusRing, "w-full rounded-sm px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-hover")}
+              className={cn(focusRing, touchTargetHeight, "w-full rounded-sm px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-hover")}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => void load({ nextQuery: query, offset: items.length })}
             >

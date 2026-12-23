@@ -155,7 +155,7 @@ export function TestSection({
                         {index === 0 ? "Server certificate" : `Issuer ${index}`}
                       </p>
                       <p className="break-words">{certificate.subject}</p>
-                      <p className="break-all font-mono text-xs text-muted-foreground">
+                      <p className="[overflow-wrap:anywhere] font-mono text-xs text-muted-foreground">
                         {certificate.fingerprint256}
                       </p>
                       <p className="mt-1">

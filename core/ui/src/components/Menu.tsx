@@ -1,7 +1,7 @@
 import { createRegisteredContext } from "../utils/registered-context";
 import React, { useContext } from "react";
 import { Check } from "lucide-react";
-import { cn } from "../utils";
+import { cn, focusRing, touchTargetHeight } from "../utils";
 
 export const MenuCloseContext = createRegisteredContext<{ onClose?: () => void }>(
   "ui.MenuCloseContext",
@@ -58,7 +58,9 @@ export const DropdownMenuItem: React.FC<DropdownMenuItemProps> = ({
       title={disabled ? disabledReason : undefined}
       aria-label={ariaLabel}
       className={cn(
-        "flex flex-col items-start w-full text-sm transition-colors rounded overflow-hidden disabled:pointer-events-none disabled:opacity-50",
+        "flex flex-col items-start justify-center w-full focus-visible:ring-inset text-sm transition-colors rounded overflow-hidden disabled:pointer-events-none disabled:opacity-50",
+        focusRing,
+        touchTargetHeight,
         dense ? "px-2 py-1.5" : "px-4 py-2",
         tone === "destructive"
           ? "text-status-down-text hover:bg-hover"
@@ -86,7 +88,7 @@ export const DropdownMenuItem: React.FC<DropdownMenuItemProps> = ({
       {description && (
         <span
           className={cn(
-            "text-[10px] text-muted-foreground mt-1 leading-tight text-left truncate w-full",
+            "text-xs text-muted-foreground mt-1 leading-tight text-left truncate w-full",
             icon ? "pl-7" : "",
           )}
         >

@@ -1,7 +1,7 @@
 import React from "react";
 import { CalendarCheck, Wrench } from "lucide-react";
 import {
-  StatusPill,
+  StatusBadge,
   statusKindStyles,
   Subheading,
 } from "@checkstack/ui";
@@ -65,10 +65,8 @@ export const MaintenanceRenderer: React.FC<RendererProps<MaintenanceDto>> = ({
                   <Subheading level={4}>{m.title}</Subheading>
                 </MaybeLink>
                 {/* Maintenance carries no severity, so its LIFECYCLE gets the
-                    hue - one coloured dimension per row (see `StatusPill`). */}
-                <StatusPill status={maintenanceStatusKind(m.status)} size="sm">
-                  {maintenanceStatusLabel(m.status)}
-                </StatusPill>
+                    hue - one coloured dimension per row (see `StatusBadge`). */}
+                <StatusBadge status={maintenanceStatusKind(m.status)} size="sm" label={maintenanceStatusLabel(m.status)} />
               </div>
               <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
                 {formatAtRange({ from: m.startAt, to: m.endAt })}
