@@ -8,7 +8,6 @@ import {
   AlertDescription,
   Badge,
   Button,
-  LoadingSpinner,
   QueryBoundary,
   SettingsForm,
   SettingsPageLayout,
@@ -42,11 +41,7 @@ export function UpdatesSettingsPage(): React.ReactElement {
       <QueryBoundary
         query={status}
         resource="the update status"
-        loading={
-          <div className="flex justify-center py-8">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="form"
       >
         {(data) => (
           <div className="space-y-6">

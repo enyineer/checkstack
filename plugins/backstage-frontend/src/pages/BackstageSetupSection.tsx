@@ -27,7 +27,6 @@ import {
   Badge,
   Button,
   EmptyState,
-  LoadingSpinner,
   QueryBoundary,
   Select,
   SelectContent,
@@ -135,7 +134,7 @@ export function BackstageSetupSection(): React.ReactElement {
       <QueryBoundary
         query={providers}
         resource="the Backstage providers"
-        loading={<LoadingSpinner />}
+        kind="form"
       >
         {(list) =>
           list.length === 0 ? (
@@ -246,7 +245,7 @@ function ImportPreviewBody({
 }): React.ReactElement {
   const preview = client.previewImport.useGatedQuery({ providerId });
   return (
-    <QueryBoundary query={preview} resource="the import preview" loading={<LoadingSpinner />}>
+    <QueryBoundary query={preview} resource="the import preview">
       {(result) =>
         !result.ok || result.plan === null ? (
           <p className="text-sm text-muted-foreground">

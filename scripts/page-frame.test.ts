@@ -330,6 +330,33 @@ describe("a detail page says how its object is doing (X-7)", () => {
   });
 });
 
+describe("a refused object reads like a missing one (X-5)", () => {
+  /** The object comes out of a list the person may read, so it is never refused on its own. */
+  const FROM_A_LIST: Readonly<Record<string, string>> = {
+    "core/auth-frontend/src/components/RoleEditorPage.tsx": "getRoles",
+    "core/auth-frontend/src/components/SignInMethodSetupPage.tsx": "getStrategies",
+    "core/gitops-frontend/src/pages/ProviderEditorPage.tsx": "listProviders",
+    "core/integration-frontend/src/pages/ProviderConnectionsPage.tsx": "listProviders",
+    "core/notification-frontend/src/pages/DeliveryChannelSetupPage.tsx": "getDeliveryStrategies",
+    "core/secrets-frontend/src/pages/SecretDetailPage.tsx": "listSecrets",
+    "core/storage-frontend/src/pages/AdapterSetupPage.tsx": "getOverview",
+  };
+
+  const offenders = sources
+    .filter(({ text }) => text.includes("<NotFound") && text.includes("<QueryErrorState"))
+    .filter(({ text }) => !/\b(?:isObjectMissing|isRefusal)\(/.test(text))
+    .map(({ file }) => file);
+
+  it("pages ask isObjectMissing or isRefusal before they show an error", () => {
+    // "You do not have access to the incident" says that the incident exists.
+    expect(offenders.filter((file) => !(file in FROM_A_LIST))).toEqual([]);
+  });
+
+  it("lists no page that does ask", () => {
+    expect(Object.keys(FROM_A_LIST).filter((file) => !offenders.includes(file))).toEqual([]);
+  });
+});
+
 describe("page parts come from the kit", () => {
   it("no page draws its own button (AI-42)", () => {
     const hits = sources

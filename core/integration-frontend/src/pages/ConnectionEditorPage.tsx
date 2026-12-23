@@ -9,6 +9,7 @@ import {
 } from "@checkstack/common";
 import {
   accessApiRef,
+  isObjectMissing,
   readyData,
   useApi,
   useBreadcrumbLabel,
@@ -103,7 +104,7 @@ export const ConnectionEditorPage: React.FC = () => {
   const failedRead =
     providersRead.state === "error"
       ? providersRead
-      : mode === "edit" && connectionRead.state === "error"
+      : mode === "edit" && connectionRead.state === "error" && !isObjectMissing(connectionRead)
         ? connectionRead
         : undefined;
   if (failedRead?.state === "error") {
@@ -120,7 +121,7 @@ export const ConnectionEditorPage: React.FC = () => {
   if (
     gate.loading ||
     providers === undefined ||
-    (mode === "edit" && connection === undefined && connectionRead.state !== "denied")
+    (mode === "edit" && connection === undefined && !isObjectMissing(connectionRead))
   ) {
     return (
       <PageLayout title={title} loading allowed={gate.allowed}>
