@@ -41,21 +41,21 @@ describe("scriptTestEnvelope", () => {
       scriptTestEnvelope({ stdout: "", stderr: "", durationMs: 5000, timedOut: true }).summary,
     ).toBe("Script timed out after 5000 ms");
   });
+
+  test("an exit code other than 0 is never a passed run, even when the server sends no error", () => {
+    const envelope = scriptTestEnvelope({ ...base, stdout: "disk usage 91%", exitCode: 3 });
+    expect(envelope).toMatchObject({ verdict: "failed", summary: "Script stopped with exit code 3" });
+    expect(collapsedRunLabel(envelope)).toBe("Failed");
+  });
 });
 
 describe("collapsedRunLabel / collapsedRunTone", () => {
-  test("labels each verdict for the collapsed header", () => {
+  test("labels the outcome for the collapsed header", () => {
     const envelope = scriptTestEnvelope({ ...base });
     expect(collapsedRunLabel(envelope)).toBe("Passed");
     expect(collapsedRunTone(envelope)).toBe("secondary");
     expect(collapsedRunLabel({ ...envelope, verdict: "failed" })).toBe("Failed");
-    expect(collapsedRunLabel({ ...envelope, verdict: "degraded" })).toBe("Degraded");
-    expect(collapsedRunLabel({ ...envelope, verdict: "transportFailure" })).toBe(
-      "Did not complete",
-    );
-    expect(collapsedRunLabel({ ...envelope, verdict: "error" })).toBe("Did not complete");
     expect(collapsedRunTone({ ...envelope, verdict: "failed" })).toBe("destructive");
-    expect(collapsedRunTone({ ...envelope, verdict: "degraded" })).toBe("destructive");
   });
 });
 

@@ -21,9 +21,14 @@ export interface ScriptTestPanelResult {
   error?: string;
 }
 
-/** A run is a failure if it errored or timed out. */
+/** The script ended with a code that means "it went wrong". */
+function hasBadExit(result: ScriptTestPanelResult): boolean {
+  return result.exitCode !== undefined && result.exitCode !== 0;
+}
+
+/** A run is a failure if it errored, timed out or ended with a code other than 0. */
 export function isFailedResult(result: ScriptTestPanelResult): boolean {
-  return result.error !== undefined || result.timedOut;
+  return result.error !== undefined || result.timedOut || hasBadExit(result);
 }
 
 /**
@@ -51,7 +56,7 @@ export function scriptTestEnvelope(result: ScriptTestPanelResult): ResultEnvelop
   const summary = result.timedOut
     ? `Script timed out after ${result.durationMs} ms`
     : failed
-      ? (result.error ?? "Script failed")
+      ? (result.error ?? `Script stopped with exit code ${result.exitCode}`)
       : `Script ran in ${result.durationMs} ms${exit}`;
   const sections: ResultSection[] = [];
   if (result.result !== undefined) {
@@ -71,27 +76,9 @@ export function scriptTestEnvelope(result: ScriptTestPanelResult): ResultEnvelop
   };
 }
 
-/**
- * Short label for the collapsed panel header after a run, derived from the
- * envelope the panel renders, so a host's own envelope mapping (e.g. a
- * health-check collector's "a non-zero exit is a result" semantics) drives it.
- */
+/** Short label for the collapsed panel header after a run. */
 export function collapsedRunLabel(envelope: ResultEnvelope): string {
-  switch (envelope.verdict) {
-    case "passed": {
-      return "Passed";
-    }
-    case "degraded": {
-      return "Degraded";
-    }
-    case "failed": {
-      return "Failed";
-    }
-    case "transportFailure":
-    case "error": {
-      return "Did not complete";
-    }
-  }
+  return envelope.verdict === "passed" ? "Passed" : "Failed";
 }
 
 /** Badge tone for {@link collapsedRunLabel}. */
