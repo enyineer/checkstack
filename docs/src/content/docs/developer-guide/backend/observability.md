@@ -387,14 +387,15 @@ import { getPlatformMeter, type MetricCounter } from "@checkstack/backend-api";
 
 let enqueued: MetricCounter | undefined;
 export function jobsEnqueuedCounter(): MetricCounter {
-  enqueued ??= getPlatformMeter().createCounter("checkstack.myplugin.enqueued", {
+  enqueued ??= getPlatformMeter().createCounter({
+    name: "checkstack.myplugin.enqueued",
     description: "Jobs my plugin enqueued.",
     unit: "{job}",
   });
   return enqueued;
 }
 
-jobsEnqueuedCounter().add(1, { queue: myQueue.name });
+jobsEnqueuedCounter().add({ value: 1, attributes: { queue: myQueue.name } });
 ```
 
 The scoped-DB proxy records its instruments through the host entry point

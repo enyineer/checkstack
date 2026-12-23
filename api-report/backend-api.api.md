@@ -512,17 +512,17 @@ type MetricAttributes = Record<string, string | number | boolean | undefined>;
 
 ### MetricCounter
 ```ts
-interface MetricCounter { add(value: number, attributes?: MetricAttributes): void; }
+interface MetricCounter { add(args: { value: number; attributes?: MetricAttributes; }): void; }
 ```
 
 ### MetricHistogram
 ```ts
-interface MetricHistogram { record(value: number, attributes?: MetricAttributes): void; }
+interface MetricHistogram { record(args: { value: number; attributes?: MetricAttributes; }): void; }
 ```
 
 ### MetricOptions
 ```ts
-interface MetricOptions { description?: string; unit?: string; }
+interface MetricOptions { name: string; description?: string; unit?: string; }
 ```
 
 ### Migration
@@ -627,7 +627,7 @@ interface PlatformInfo { readonly releaseVersion: string; listLoadedPlugins(): P
 
 ### PlatformMeter
 ```ts
-interface PlatformMeter { createCounter(name: string, options?: MetricOptions): MetricCounter; createHistogram(name: string, options?: MetricOptions): MetricHistogram; }
+interface PlatformMeter { createCounter(options: MetricOptions): MetricCounter; createHistogram(options: MetricOptions): MetricHistogram; }
 ```
 
 ### PluginContext

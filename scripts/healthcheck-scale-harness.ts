@@ -329,7 +329,7 @@ async function runLoad(): Promise<void> {
         recentBySystem.set(sys, arr);
         if (laneKey) lane.release(laneKey);
       }
-      healthcheckExecutionHistogram().record(dt, { status });
+      healthcheckExecutionHistogram().record({ value: dt, attributes: { status } });
     }, options: { consumerGroup: "harness", maxRetries: 0 } },
   );
 

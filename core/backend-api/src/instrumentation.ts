@@ -21,8 +21,10 @@ import { metrics, type Meter } from "@opentelemetry/api";
 /** Values a measurement is grouped by. Keep them few and bounded: never an id. */
 export type MetricAttributes = Record<string, string | number | boolean | undefined>;
 
-/** How an instrument is described to the metrics backend. */
+/** An instrument, as the metrics backend shows it. */
 export interface MetricOptions {
+  /** `checkstack.<plugin>.<name>`. */
+  name: string;
   description?: string;
   /** UCUM unit, e.g. `ms` or `{job}`. */
   unit?: string;
@@ -30,32 +32,46 @@ export interface MetricOptions {
 
 /** A value that only goes up, as {@link PlatformMeter.createCounter} returns it. */
 export interface MetricCounter {
-  add(value: number, attributes?: MetricAttributes): void;
+  add(args: { value: number; attributes?: MetricAttributes }): void;
 }
 
 /** A distribution (durations, sizes), as {@link PlatformMeter.createHistogram} returns it. */
 export interface MetricHistogram {
-  record(value: number, attributes?: MetricAttributes): void;
+  record(args: { value: number; attributes?: MetricAttributes }): void;
 }
 
 /** Creates the instruments of a plugin. */
 export interface PlatformMeter {
-  createCounter(name: string, options?: MetricOptions): MetricCounter;
-  createHistogram(name: string, options?: MetricOptions): MetricHistogram;
+  createCounter(options: MetricOptions): MetricCounter;
+  createHistogram(options: MetricOptions): MetricHistogram;
 }
 
 const METER_NAME = "@checkstack/platform";
 
 /** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
-let meter: Meter | undefined;
-function getMeter(): Meter {
-  meter ??= metrics.getMeter(METER_NAME);
+let meter: PlatformMeter | undefined;
+function getMeter(): PlatformMeter {
+  meter ??= platformMeterOf({ meter: metrics.getMeter(METER_NAME) });
   return meter;
+}
+
+/** Our meter over OpenTelemetry's. */
+export function platformMeterOf({ meter: source }: { meter: Meter }): PlatformMeter {
+  return {
+    createCounter: ({ name, ...options }) => {
+      const counter = source.createCounter(name, options);
+      return { add: ({ value, attributes }) => counter.add(value, attributes) };
+    },
+    createHistogram: ({ name, ...options }) => {
+      const histogram = source.createHistogram(name, options);
+      return { record: ({ value, attributes }) => histogram.record(value, attributes) };
+    },
+  };
 }
 
 /**
  * The platform meter, for a plugin that records its own domain metrics
- * (`getPlatformMeter().createCounter("checkstack.<plugin>.<name>")`). The
+ * (`getPlatformMeter().createCounter({ name: "checkstack.<plugin>.<name>" })`). The
  * instruments are no-ops until the host enables the exporter, so recording is
  * always safe. The scoped-database instruments stay with the host
  * (`@checkstack/backend-api/host`).
@@ -74,7 +90,8 @@ let dbTransactions: MetricCounter | undefined;
  * and how effective batching is. Attribute: `schema` (the plugin schema).
  */
 export function dbTransactionsCounter(): MetricCounter {
-  dbTransactions ??= getMeter().createCounter("checkstack.db.transactions", {
+  dbTransactions ??= getMeter().createCounter({
+    name: "checkstack.db.transactions",
     description:
       "Scoped-db transactions opened (one per standalone query, or one per withScopedTransaction batch).",
     unit: "{transaction}",
@@ -86,7 +103,8 @@ export function dbTransactionsCounter(): MetricCounter {
 let dbQueries: MetricCounter | undefined;
 /** Scoped-db query-builder executions. Attribute: `schema`. */
 export function dbQueriesCounter(): MetricCounter {
-  dbQueries ??= getMeter().createCounter("checkstack.db.queries", {
+  dbQueries ??= getMeter().createCounter({
+    name: "checkstack.db.queries",
     description: "Scoped-db query-builder executions (select/insert/update/delete/execute/$count).",
     unit: "{query}",
   });
@@ -105,7 +123,8 @@ let dbQueryDuration: MetricHistogram | undefined;
  * here — that would be unbounded cardinality.
  */
 export function dbQueryDurationHistogram(): MetricHistogram {
-  dbQueryDuration ??= getMeter().createHistogram("checkstack.db.query.duration", {
+  dbQueryDuration ??= getMeter().createHistogram({
+    name: "checkstack.db.query.duration",
     description:
       "Standalone scoped-db query wall-clock (BEGIN+SET LOCAL+query+COMMIT). Attributes: schema, operation.",
     unit: "ms",
@@ -123,13 +142,11 @@ let dbTransactionDuration: MetricHistogram | undefined;
  * slow (non-db) work inside a transaction.
  */
 export function dbTransactionDurationHistogram(): MetricHistogram {
-  dbTransactionDuration ??= getMeter().createHistogram(
-    "checkstack.db.transaction.duration",
-    {
-      description:
+  dbTransactionDuration ??= getMeter().createHistogram({
+    name: "checkstack.db.transaction.duration",
+    description:
         "withScopedTransaction batch wall-clock (connection hold time). Attribute: schema.",
       unit: "ms",
-    },
-  );
+  });
   return dbTransactionDuration;
 }

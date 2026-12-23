@@ -6,11 +6,11 @@ describe("in-memory queue metrics", () => {
     expect(queueEnqueuedCounter()).toBe(queueEnqueuedCounter());
     expect(queueProcessedCounter()).toBe(queueProcessedCounter());
     expect(() => {
-      queueEnqueuedCounter().add(1, { queue: "health-checks" });
-      queueProcessedCounter().add(1, {
+      queueEnqueuedCounter().add({ value: 1, attributes: { queue: "health-checks" } });
+      queueProcessedCounter().add({ value: 1, attributes: {
         queue: "health-checks",
         status: "completed",
-      });
+      } });
     }).not.toThrow();
   });
 });

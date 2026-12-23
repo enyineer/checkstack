@@ -325,6 +325,8 @@ An installed plugin now runs on the platform's own copy of `@checkstack/*`, `zod
 - **You emit only your own hooks**, and a hook payload schema may not transform to another type.
 - **A collector's `execute` may destructure only what it uses.** `register` infers the client and config types; `CollectorExecuteParams<TConfig, TClient>` types the parameter when you need a name for it.
 
+Own metrics take one object per call: `getPlatformMeter().createCounter({ name, description, unit })`, then `counter.add({ value: 1, attributes })` or `histogram.record({ value, attributes })`. See [Observability](/checkstack/developer-guide/backend/observability/).
+
 ### Secret backends, storage adapters and pinned artifacts
 
 - **Secret backends** are `RegistryDefinition`s from `@checkstack/secrets-backend-api` (the extension point and the types moved there from `@checkstack/secrets-backend`; `secrets-backend-local` and `secrets-backend-vault` moved to `plugins/`, same package names). `config` is the stored `Versioned`, the connection form is `connection`, writability is declared (`capabilities.write`, never inferred from `set` / `delete`), the default backend declares `capabilities.default`, `list({ cursor, limit })` is paginated and `get` returns `{ value, version?, expiresAt? }`. The id is `<pluginId>.<id>` (`secrets-backend-local.local`); the stored choice is migrated.

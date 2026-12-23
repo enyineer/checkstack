@@ -229,7 +229,7 @@ export class InMemoryQueue<T> implements Queue<T> {
   }
 
   private store({ job }: { job: StoredJob }): void {
-    queueEnqueuedCounter().add(1, { queue: this.name });
+    queueEnqueuedCounter().add({ value: 1, attributes: { queue: this.name } });
     this.inbox.add(job);
     this.wakeAt({ date: job.availableAt });
     this.advance();
@@ -470,7 +470,7 @@ export class InMemoryQueue<T> implements Queue<T> {
       }
     }
     this.finishedCounts[state]++;
-    queueProcessedCounter().add(1, { queue: this.name, status: state });
+    queueProcessedCounter().add({ value: 1, attributes: { queue: this.name, status: state } });
     const history = this[state];
     history.unshift({
       ...active,
