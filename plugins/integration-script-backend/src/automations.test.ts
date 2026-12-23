@@ -688,6 +688,8 @@ function makeGetServiceWithConfig({
     },
     get: async ({ id }) => (store.has(id) ? store.get(id) : undefined),
     getRedacted: async () => undefined,
+    getMany: async ({ entries }) =>
+      new Map(entries.flatMap(({ id }) => (store.has(id) ? [[id, store.get(id)] as const] : []))) as never,
     delete: async ({ id }) => {
       store.delete(id);
     },

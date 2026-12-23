@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 
 /**
  * Field help: the short "what is this, how does it work, show me an example"
@@ -28,13 +29,13 @@ export const FieldHelpSchema = z.object({
     .regex(/^\/[a-z0-9\-/#]*$/)
     .optional()
     .describe(
-      "Docs page path below the docs root, e.g. /user-guide/concepts/automations/.",
+      "Same-origin path of the docs page, built with docsPath() from @checkstack/common.",
     ),
 });
 
 export type FieldHelp = z.infer<typeof FieldHelpSchema>;
 
-const AUTOMATIONS_DOCS = "/user-guide/concepts/automations/";
+const AUTOMATIONS_DOCS = docsPath({ slug: APP_DOC_SLUGS.automations });
 
 /**
  * Every help entry, keyed by a stable field id. The id is also what the editor
@@ -53,7 +54,7 @@ export const AUTOMATION_FIELD_HELP = {
     details:
       "Actions are authorized as this account, not as you, so a run keeps working when you are away. Pick an account whose roles cover every action you use; otherwise those actions fail with a permission error.",
     example: "automation-bot",
-    docsPath: "/user-guide/concepts/teams-and-access/",
+    docsPath: docsPath({ slug: APP_DOC_SLUGS.teamsAndAccess }),
   },
   "automation.enabled": {
     summary: "Turns the automation on or off without deleting it.",
@@ -282,7 +283,7 @@ export const AUTOMATION_FIELD_HELP = {
     summary: "The saved login for an external system, such as Jira or Slack.",
     details:
       "Connections are set up once under Settings, then picked here, so secrets never live inside the automation.",
-    docsPath: "/user-guide/concepts/integrations/",
+    docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
   },
 
   // ─── Testing ───────────────────────────────────────────────────────────

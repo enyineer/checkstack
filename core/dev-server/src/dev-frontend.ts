@@ -18,6 +18,7 @@ import {
   frontendEntryFile,
   type DevPersona,
 } from "@checkstack/common";
+import { DOCS_BASE_PATH } from "@checkstack/common/docs-links";
 import { FEDERATION_SHARED } from "@checkstack/frontend-api/federation-shared";
 import { buildDevTailwindContent } from "./dev-frontend-css";
 import {
@@ -291,7 +292,7 @@ export function createBackendProxy({
     "/assets/plugins": { target: backendUrl, changeOrigin: true },
     "/.checkstack": { target: backendUrl, changeOrigin: true },
     "/.well-known": { target: backendUrl, changeOrigin: true },
-    "/checkstack": { target: backendUrl, changeOrigin: true },
+    [DOCS_BASE_PATH]: { target: backendUrl, changeOrigin: true },
   };
 }
 

@@ -11,7 +11,7 @@ async function secondCopy(): Promise<{
   dispose: () => void;
 }> {
   const dir = mkdtempSync(path.join(import.meta.dir, ".copy-"));
-  for (const file of ["shared-state", "plugin-errors", "plugin-error-codes"]) {
+  for (const file of ["shared-state", "plugin-errors", "plugin-error-codes", "docs-links"]) {
     copyFileSync(path.join(import.meta.dir, `${file}.ts`), path.join(dir, `${file}.ts`));
   }
   return {

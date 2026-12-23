@@ -324,6 +324,7 @@ const AutomationListContent: React.FC = () => {
           <span className="font-semibold text-foreground">
             {automation.name}
           </span>
+          <NeedsAttention automation={automation} />
           {automation.description && (
             <span className="text-xs text-muted-foreground">
               {automation.description}
@@ -442,6 +443,7 @@ const AutomationListContent: React.FC = () => {
               {automation.description}
             </span>
           )}
+          <NeedsAttention automation={automation} />
         </div>
         <div>
           {canAccess(automation.id) ? (
@@ -655,6 +657,21 @@ export const AutomationsListPanel = AutomationListContent;
  * The automation's most recent run at a glance: status pill + when, with the
  * error as a tooltip - so a failing automation stands out in the list.
  */
+/**
+ * A stored automation that cannot run as written (it names something that no
+ * longer exists): says so in the list, with the reason, without opening it.
+ */
+export const NeedsAttention: React.FC<{ automation: Automation }> = ({ automation }) => {
+  const reasons = automation.needsAttention?.reasons;
+  if (!reasons || reasons.length === 0) return null;
+  return (
+    <span className="flex flex-col gap-0.5" title={reasons.join("\n")}>
+      <StatusBadge status="degraded" label="Needs attention" />
+      <span className="text-xs text-muted-foreground">{reasons[0]}</span>
+    </span>
+  );
+};
+
 const LastRunCell: React.FC<{ lastRun: Automation["lastRun"] }> = ({ lastRun }) => {
   if (!lastRun) {
     return <span className="text-xs text-muted-foreground">Never run</span>;

@@ -1,20 +1,16 @@
 import { describe, expect, it } from "bun:test";
-import { DOCS_ROOT_URL, parseFieldHelp, resolveDocsUrl } from "./FieldHelp.logic";
+import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
+import { parseFieldHelp, resolveDocsUrl } from "./FieldHelp.logic";
 
 describe("resolveDocsUrl", () => {
-  it("joins the docs root and the path", () => {
-    expect(resolveDocsUrl({ docsPath: "/user-guide/x/" })).toBe(
-      `${DOCS_ROOT_URL}/user-guide/x/`,
-    );
+  it("keeps a same-origin docs path", () => {
+    const path = docsPath({ slug: APP_DOC_SLUGS.automations, anchor: "triggers" });
+    expect(resolveDocsUrl({ docsPath: path })).toBe(path);
   });
-  it("tolerates a trailing slash on the root", () => {
-    expect(resolveDocsUrl({ docsPath: "/a/", root: "https://d.test/" })).toBe(
-      "https://d.test/a/",
-    );
-  });
-  it("rejects missing and non-rooted paths", () => {
+  it("rejects missing paths and anything that is not a docs path", () => {
     expect(resolveDocsUrl({ docsPath: undefined })).toBeUndefined();
     expect(resolveDocsUrl({ docsPath: "https://evil.test" })).toBeUndefined();
+    expect(resolveDocsUrl({ docsPath: "/api/secret" })).toBeUndefined();
   });
 });
 

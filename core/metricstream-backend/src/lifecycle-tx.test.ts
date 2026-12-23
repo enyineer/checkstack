@@ -7,6 +7,7 @@ import type {
 import { coreHooks } from "@checkstack/backend-api";
 import {
   DEFAULT_METRIC_STREAM_CONFIG,
+  metricstreamContract,
   metricstreamResourceTypes,
 } from "@checkstack/metricstream-common";
 import { createMetricstreamService } from "./api/service";
@@ -30,6 +31,8 @@ interface World {
   db: SafeDatabase<typeof schema>;
   tx: object;
   steps: Step[];
+  /** What each update wrote, in order. */
+  sets: Array<Record<string, unknown>>;
   transactions: number;
   emitHook: EmitHookFn;
   emitted: Array<{ hook: { id: string }; payload: unknown; tx: unknown }>;
@@ -54,6 +57,7 @@ function createWorld({
 } = {}): World {
   const steps: Step[] = [];
   const emitted: World["emitted"] = [];
+  const sets: World["sets"] = [];
 
   function terminal({ step, value }: { step: Step; value: unknown[] }) {
     const run = async (): Promise<unknown[]> => {
@@ -76,7 +80,10 @@ function createWorld({
   const tx = {
     insert: () => ({ values: () => terminal({ step: "insert", value: rows }) }),
     update: () => ({
-      set: () => ({ where: () => terminal({ step: "update", value: rows }) }),
+      set: (values: Record<string, unknown>) => {
+        sets.push(values);
+        return { where: () => terminal({ step: "update", value: rows }) };
+      },
     }),
     delete: () => ({ where: () => terminal({ step: "delete", value: rows }) }),
     select: () => ({
@@ -87,6 +94,7 @@ function createWorld({
   };
   const world = {
     steps,
+    sets,
     transactions: 0,
     emitted,
     tx,
@@ -206,6 +214,23 @@ describe("stream writes record the lifecycle event through their own transaction
         tx: world.tx,
       },
     ]);
+  });
+
+  it("updateStream with one setting keeps every setting the caller left out", async () => {
+    const stored = { ...DEFAULT_METRIC_STREAM_CONFIG, seriesCap: 123, minuteRetentionHours: 5 };
+    const world = createWorld({
+      rows: [{ ...STREAM_ROW, config: stored }],
+      outerSelectRows: [{ ...STREAM_ROW, config: stored }],
+    });
+    // The request goes through the contract's own input, as on the wire.
+    const input = metricstreamContract.updateStream["~orpc"].inputSchema!.parse({
+      id: "stream-1",
+      body: { config: { hourlyRetentionDays: 30 } },
+    }) as Parameters<ReturnType<typeof service>["updateStream"]>[0];
+
+    await service(world).updateStream(input, { emitHook: world.emitHook });
+
+    expect(world.sets[0]!.config).toEqual({ ...stored, hourlyRetentionDays: 30 });
   });
 
   it("updateStream emits nothing when the update fails or matches no row", async () => {

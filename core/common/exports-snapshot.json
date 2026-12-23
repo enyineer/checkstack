@@ -30,6 +30,7 @@
       "AnomalySensitivityMultiplier": "type",
       "AnyText": "type",
       "ApiProtocolPrefix": "type",
+      "AppDocSlug": "type",
       "AppDocSlugKey": "type",
       "ArtifactTypeId": "type",
       "AssertMigrationChainOptions": "interface",
@@ -107,6 +108,8 @@
       "DEV_PERSONA_ENV": "const",
       "DEV_PERSONA_TEAM": "const",
       "DEV_PERSONA_USERS": "const",
+      "DOCS_BASE_PATH": "const",
+      "DOCS_SITE_URL": "const",
       "DURATION_STORAGE_UNITS": "const",
       "DURATION_UNIT_LABELS": "const",
       "DURATION_UNIT_MS": "const",
@@ -540,6 +543,7 @@
       "devPersonaPrincipal": "function",
       "devPersonaSchema": "const",
       "docsPath": "function",
+      "docsUrl": "function",
       "egressErrorText": "function",
       "enginesRangeSchema": "const",
       "entityKind": "function",
@@ -817,6 +821,15 @@
       "worstStatus": "function",
       "writeSystemFilter": "function",
       "zoomOutTimeRange": "function"
+    },
+    "./docs-links": {
+      "APP_DOC_SLUGS": "const",
+      "AppDocSlug": "type",
+      "AppDocSlugKey": "type",
+      "DOCS_BASE_PATH": "const",
+      "DOCS_SITE_URL": "const",
+      "docsPath": "function",
+      "docsUrl": "function"
     }
   },
   "patterns": []

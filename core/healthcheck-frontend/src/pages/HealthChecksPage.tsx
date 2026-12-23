@@ -67,7 +67,7 @@ import { healthCheckContract } from "@checkstack/healthcheck-common";
  * build served at `/checkstack/*`). Slug is centralised in `APP_DOC_SLUGS` and
  * guarded against renames by `docs-links.test.ts`.
  */
-const DOCS_HEALTH_CHECKS = docsPath(APP_DOC_SLUGS.healthChecks);
+const DOCS_HEALTH_CHECKS = docsPath({ slug: APP_DOC_SLUGS.healthChecks });
 
 /** Inline "Learn more" link to the health-checks concept docs. */
 const HealthCheckLearnMore = () => (

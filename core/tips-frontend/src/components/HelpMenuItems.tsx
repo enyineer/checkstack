@@ -29,7 +29,7 @@ export const HelpMenuItems = () => (
       icon={<BookOpen className="h-4 w-4" />}
       onClick={() => {
         globalThis.open(
-          docsPath(APP_DOC_SLUGS.userGuideHome),
+          docsPath({ slug: APP_DOC_SLUGS.userGuideHome }),
           "_blank",
           "noopener,noreferrer",
         );

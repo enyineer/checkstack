@@ -22,7 +22,7 @@ import {
   withConfigMeta,
   type AuthUser,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { APP_DOC_SLUGS, docsPath, extractErrorMessage } from "@checkstack/common";
 import { aiAgentRunnerRef, aiSkillResolverRef } from "@checkstack/ai-backend-api";
 import {
   pluginMetadata as aiPluginMetadata,
@@ -100,7 +100,7 @@ const aiActionConfigSchema = z.object({
       summary: "The AI provider connection that answers this step.",
       details:
         "Only OpenAI-compatible connections are listed. Create one under Settings first; the API key stays in the connection, not in the automation.",
-      docsPath: "/user-guide/concepts/integrations/",
+      docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
     },
   })
     .min(1)

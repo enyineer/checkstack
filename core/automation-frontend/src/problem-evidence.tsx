@@ -3,6 +3,7 @@ import { pluginMetadata } from "@checkstack/automation-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { FactList, IdText } from "@checkstack/ui";
 import {
+  automationDefinitionBrokenProblem,
   automationProblem,
   automationRunFailingProblem,
 } from "@checkstack/automation-common";
@@ -39,6 +40,20 @@ export const automationProblemEvidence = defineProblemEvidenceRenderer({
           label,
           value: value === null ? "-" : String(value),
         })),
+      ]}
+    />
+  ),
+});
+
+/** "Automation needs attention" evidence: what the stored definition refers to that does not exist. */
+export const automationDefinitionBrokenEvidence = defineProblemEvidenceRenderer({
+  scope,
+  kind: automationDefinitionBrokenProblem,
+  component: ({ evidence }) => (
+    <FactList
+      facts={[
+        { label: "Automation", value: evidence.automationName },
+        ...evidence.reasons.map((reason) => ({ label: "What is wrong", value: reason })),
       ]}
     />
   ),

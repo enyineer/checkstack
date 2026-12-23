@@ -1,10 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import {
+  healthCheckContract,
   PLATFORM_ASSIGNMENT_VALUES,
   type AssignmentDefaults,
   type AssignmentValues,
 } from "@checkstack/healthcheck-common";
 import {
+  mergeRetentionUpdate,
   normalizeAssignmentDefaults,
   planDefaultsPropagation,
   readAssignmentDefaults,
@@ -305,5 +307,40 @@ describe("removeSatelliteFromDefaults", () => {
     expect(
       removeSatelliteFromDefaults({ defaults: { satelliteIds: ["s1"] }, satelliteId: "s1" }),
     ).toBeUndefined();
+  });
+});
+
+describe("updates through the contract input keep what they leave out", () => {
+  it("an associate call that names an empty notification policy keeps the stored one", () => {
+    const input = healthCheckContract.associateSystem["~orpc"].inputSchema!.parse({
+      systemId: "11111111-1111-4111-8111-111111111111",
+      body: { configurationId: "22222222-2222-4222-8222-222222222222", notificationPolicy: {} },
+    }) as { body: Parameters<typeof resolveAssignmentWrite>[0]["body"] };
+    const existing: StoredAssignment = {
+      values: {
+        ...PLATFORM_ASSIGNMENT_VALUES,
+        notificationPolicy: { suppressDeEscalations: true },
+      },
+      inheritedFields: [],
+    };
+    const next = resolveAssignmentWrite({
+      existing,
+      body: input.body,
+      inherit: undefined,
+      defaults: undefined,
+    });
+    expect(next.values.notificationPolicy).toEqual({ suppressDeEscalations: true });
+  });
+
+  it("a retention update naming one period keeps the other two", () => {
+    const input = healthCheckContract.updateRetentionConfig["~orpc"].inputSchema!.parse({
+      systemId: "11111111-1111-4111-8111-111111111111",
+      configurationId: "22222222-2222-4222-8222-222222222222",
+      retentionConfig: { rawRetentionDays: 3 },
+    }) as { retentionConfig: Parameters<typeof mergeRetentionUpdate>[0]["update"] };
+    expect(mergeRetentionUpdate({ current: longRetention, update: input.retentionConfig })).toEqual({
+      ...longRetention,
+      rawRetentionDays: 3,
+    });
   });
 });

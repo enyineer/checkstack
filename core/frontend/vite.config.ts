@@ -21,6 +21,8 @@ import { porcelainTokens } from "../ui/src/tokens/porcelain";
 // Relative for the same reason: the host and every remote derive their shared
 // dependency set from this one module.
 import { defineFederationHost } from "../frontend-api/src/federation";
+// Relative for the same reason: the one place that knows where the docs are mounted.
+import { DOCS_BASE_PATH } from "../common/src/docs-links";
 
 // Monorepo root is 2 levels up from core/frontend
 const monorepoRoot = path.resolve(__dirname, "../..");
@@ -68,7 +70,7 @@ export default defineConfig(({ command }) => {
     "/.well-known": backendUrl,
     // In-app user guide served by the backend at /checkstack/* (distinct from
     // /.checkstack above). Requires `bun run --filter @checkstack/docs build`.
-    "/checkstack": backendUrl,
+    [DOCS_BASE_PATH]: backendUrl,
   };
 
   return {

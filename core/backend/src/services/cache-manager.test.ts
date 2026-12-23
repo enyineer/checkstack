@@ -85,6 +85,11 @@ class StubConfigService implements ConfigService {
   async getRedacted<T>({ id }: { id: string }): Promise<Partial<T> | undefined> {
     return this.store.get(id) as Partial<T> | undefined;
   }
+  async getMany({ entries }: { entries: ReadonlyArray<{ id: string }> }) {
+    return new Map(
+      entries.flatMap(({ id }) => (this.store.has(id) ? [[id, this.store.get(id)] as const] : [])),
+    ) as never;
+  }
   async delete({ id }: { id: string }): Promise<void> {
     this.store.delete(id);
   }

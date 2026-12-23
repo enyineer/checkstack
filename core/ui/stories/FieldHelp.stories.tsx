@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import { FieldHelp, LabelWithHelp } from "../src/components/FieldHelp";
 import { Input } from "../src/components/Input";
 
@@ -28,7 +29,7 @@ export const Full: Story = {
       details:
         "Pick a field, an operator and a value. The builder writes a bare expression for you (no {{ }}).",
       example: 'trigger.payload.severity == "critical"',
-      docsPath: "/user-guide/concepts/automations/",
+      docsPath: docsPath({ slug: APP_DOC_SLUGS.automations }),
     },
   },
   render: (args) => (

@@ -33,7 +33,7 @@ import {
   ldapLoginBodySchema,
   TOO_MANY_ATTEMPTS_MESSAGE,
 } from "./helpers";
-import { countLabel, extractErrorMessage, defineForm, field, Versioned } from "@checkstack/common";
+import { APP_DOC_SLUGS, countLabel, docsPath, extractErrorMessage, defineForm, field, Versioned } from "@checkstack/common";
 import { testLdapConfig } from "./test-connection";
 import { buildLdapTlsOptions } from "./ldap-tls";
 
@@ -521,7 +521,7 @@ const ldapStrategy: AuthStrategy<LdapConfig> = {
   icon: "Network",
   category: "directory",
   order: 30,
-  docsUrl: "/checkstack/user-guide/reference/authentication-strategies/",
+  docsUrl: docsPath({ slug: APP_DOC_SLUGS.authenticationStrategies }),
   keywords: ["directory", "active directory", "ad", "ldaps"],
   // Maps directory groups to roles on every sign-in.
   capabilities: { roleSync: true },

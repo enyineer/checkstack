@@ -47,6 +47,19 @@ export interface ConfigService {
   get<T>(args: { id: string; config: Versioned<T> }): Promise<T | undefined>;
 
   /**
+   * Load several configurations of one shape in ONE database read, each
+   * decrypted and migrated exactly as {@link get} does. The result holds an
+   * entry per id that has a row; an id without a row is absent. Use it
+   * wherever a page needs the same kind of row for a whole list (one per
+   * channel, per person): a `get` per item makes one query per item.
+   *
+   * A row that cannot be decrypted fails the whole call, as {@link get} does.
+   */
+  getMany<T>(args: {
+    entries: ReadonlyArray<{ id: string; config: Versioned<T> }>;
+  }): Promise<Map<string, T>>;
+
+  /**
    * Load a configuration with every secret removed, at any depth (safe to
    * return to a browser). A secret record value or array item reads as `""`.
    * `undefined` when no row exists.

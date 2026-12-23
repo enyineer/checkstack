@@ -263,6 +263,12 @@ jobs:
         if: success() || failure()
         run: bun run check:manage-capabilities 2>&1 | tee -a "$OUT"
 
+      # Every link from the app to the docs is built by the one helper and
+      # points at a page (and anchor) that exists.
+      - name: Docs links resolve
+        if: success() || failure()
+        run: bun run check:docs-links 2>&1 | tee -a "$OUT"
+
       # Every route has a valid place in the IA (.claude/rules/ia-placement.md).
       - name: IA placement of every route
         if: success() || failure()

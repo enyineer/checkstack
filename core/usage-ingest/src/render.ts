@@ -6,10 +6,10 @@ import {
   type Stats,
   type TotalEntry,
 } from "./aggregate";
+import { APP_DOC_SLUGS, docsUrl } from "@checkstack/common/docs-links";
 import type { DailyPoint } from "./store";
 
-export const DOCS_URL =
-  "https://enyineer.github.io/checkstack/user-guide/reference/usage-reporting/";
+export const DOCS_URL = docsUrl({ slug: APP_DOC_SLUGS.usageReporting });
 export const SCHEMA_URL =
   "https://github.com/enyineer/checkstack/blob/main/core/usage-reporting-common/src/report.ts";
 export const SOURCE_URL =

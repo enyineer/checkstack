@@ -7,7 +7,7 @@ import {
   authStrategyExtensionPoint,
   type AuthStrategy,
 } from "@checkstack/auth-backend-api";
-import { defineForm, field, Versioned } from "@checkstack/common";
+import { APP_DOC_SLUGS, defineForm, docsPath, field, Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 import { githubSetupUrls, testGithubConfig } from "./test-config";
@@ -81,7 +81,7 @@ export const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
   icon: "Github",
   category: "social",
   order: 10,
-  docsUrl: "/checkstack/user-guide/reference/authentication-strategies/",
+  docsUrl: docsPath({ slug: APP_DOC_SLUGS.authenticationStrategies }),
   keywords: ["oauth", "git", "social login"],
   config: new Versioned({
     version: 2,

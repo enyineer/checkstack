@@ -19,6 +19,7 @@ import {
 } from "@checkstack/automation-common";
 import {
   EMPTY_READ_SCOPE,
+  extractErrorMessage,
   resolveRoute,
 } from "@checkstack/common";
 import { eq, inArray, ilike } from "drizzle-orm";
@@ -34,6 +35,7 @@ import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import {
   automationAccess as automationRules,
   automationProblem,
+  automationDefinitionBrokenProblem,
   automationProblemsAlertType,
   automationRunFailingProblem,
   automationTarget,
@@ -87,6 +89,8 @@ import {
 } from "./artifact-lifecycle";
 import { resolveArtifactReadScope } from "./dispatch/find-artifact";
 import { createAutomationStore } from "./automation-store";
+import { reportDefinitionAttention } from "./definition-attention";
+import { collectDefinitionIssues } from "./validate-definition";
 import {
   backfillActionConfigSecrets,
   createActionConfigSecrets,
@@ -457,6 +461,12 @@ export default createBackendPlugin({
             );
           },
         });
+        // Stored automations that refer to something that no longer exists:
+        // no notification (the admin finds it in the problems list and on the
+        // automation itself), only the shared problem state.
+        const definitionProblems = problemsPoint.register({
+          kind: automationDefinitionBrokenProblem,
+        });
         const automationProblems = problemsPoint.register({ kind: automationProblem,
           notify: async (context) => {
             await clients.notification.notifyFollowers(
@@ -480,6 +490,7 @@ export default createBackendPlugin({
         const deleteProblemsOf = async (automationId: string) => {
           await runFailingProblems.deleteForSubject({ automationId });
           await automationProblems.deleteForSubject({ automationId });
+          await definitionProblems.deleteForSubject({ automationId });
         };
 
         // Action-config `secret()` fields: extracted into the internal secret
@@ -627,7 +638,7 @@ export default createBackendPlugin({
         };
         // The ONE automation write path: the router and the GitOps kind both
         // write through it, so validation and side effects cannot diverge.
-        const automationWrites = createAutomationWrites({
+        const baseWrites = createAutomationWrites({
           automationStore,
           registries: {
             triggerRegistry,
@@ -640,6 +651,53 @@ export default createBackendPlugin({
             await emitHookHolder.current?.(args);
           },
         });
+        // Every save re-checks the saved definition for the "needs attention"
+        // problem, so a fix (or a new break) shows without waiting for a boot.
+        // Fail-open: the write has committed, the check is only information.
+        const definitionCheck = (definition: unknown) =>
+          collectDefinitionIssues(definition, {
+            triggerRegistry,
+            actionRegistry,
+            artifactTypes: artifactTypeRegistry,
+            outcomes: { outcomes: outcomeRegistry, targets: targetProviderRegistry },
+          });
+        const recheckDefinition = async (automationId: string) => {
+          try {
+            const [row] = await typedDb
+              .select({
+                id: schema.automations.id,
+                name: schema.automations.name,
+                definition: schema.automations.definition,
+              })
+              .from(schema.automations)
+              .where(eq(schema.automations.id, automationId))
+              .limit(1);
+            if (!row) return;
+            await reportDefinitionAttention({
+              rows: [row],
+              check: definitionCheck,
+              handle: definitionProblems,
+              logger,
+            });
+          } catch (error) {
+            logger.warn(
+              `could not re-check automation ${automationId}: ${extractErrorMessage(error)}`,
+            );
+          }
+        };
+        const automationWrites: AutomationWrites = {
+          ...baseWrites,
+          create: async (args) => {
+            const created = await baseWrites.create(args);
+            await recheckDefinition(created.automation.id);
+            return created;
+          },
+          update: async (args) => {
+            const updated = await baseWrites.update(args);
+            if (updated) await recheckDefinition(updated.automation.id);
+            return updated;
+          },
+        };
         writesHolder.current = automationWrites;
 
         // Bind the DB-backed transition store to the registry (the extension
@@ -843,6 +901,7 @@ export default createBackendPlugin({
             rpcClient,
           }),
           actionConfigSecrets,
+          attention: definitionProblems,
           // Outcome targets: registries + a reader bound to the caller, so a
           // target provider sees exactly what the caller may see.
           targets: {
@@ -947,7 +1006,14 @@ export default createBackendPlugin({
         env.registerCleanup({ name: "stop-automation", run: stopAutomation });
 
         logger.debug("✅ Automation Backend initialized.");
-        return { automationStore, dispatchDeps, actionConfigSecrets, advisoryLock };
+        return {
+          automationStore,
+          dispatchDeps,
+          actionConfigSecrets,
+          advisoryLock,
+          definitionCheck,
+          definitionProblems,
+        };
       },
 
       afterPluginsReady: async ({
@@ -1272,6 +1338,41 @@ export default createBackendPlugin({
           name: "Bringing stored automations to the current format",
           logger,
           run: () => runDefinitionUpgradeMigration({ db: database, logger, emitHook }),
+        });
+
+        // Tell the admin which stored automations can never run as written
+        // (a field a trigger no longer has, a removed action), without them
+        // opening the editor. The registries are complete here. One pod does
+        // the scan; the answer lives in the shared problem store, so every
+        // pod reads the same. Idempotent, fail-open.
+        await runUpgradeStep({
+          name: "Checking stored automations for things that no longer exist",
+          logger,
+          run: async () => {
+            const { advisoryLock, definitionCheck, definitionProblems } = initResult;
+            const lock = await advisoryLock.tryAcquire("automation-definition-attention-scan");
+            if (!lock) return;
+            try {
+              const rows = await database
+                .select({
+                  id: schema.automations.id,
+                  name: schema.automations.name,
+                  definition: schema.automations.definition,
+                })
+                .from(schema.automations);
+              const result = await reportDefinitionAttention({
+                rows,
+                check: definitionCheck,
+                handle: definitionProblems,
+                logger,
+              });
+              logger.info(
+                `checked ${result.checked} stored automation(s): ${result.broken} need attention, ${result.cleared} fixed`,
+              );
+            } finally {
+              await lock.release();
+            }
+          },
         });
 
         // Move inline action-config secrets written before the extraction

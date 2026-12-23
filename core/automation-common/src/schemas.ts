@@ -1111,6 +1111,16 @@ export const AutomationSchema = z.object({
    */
   runAs: z.string().nullable(),
   managedBy: z.string().optional().describe("GitOps provider id when managed declaratively"),
+  /**
+   * Present when the stored definition refers to something that can never
+   * resolve (for example a field a trigger does not have), so the automation
+   * cannot run as written. One plain sentence per problem; absent when the
+   * automation is fine or the server could not tell.
+   */
+  needsAttention: z
+    .object({ reasons: z.array(z.string()) })
+    .optional()
+    .describe("Why the stored automation cannot run as written, when it cannot."),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });

@@ -194,6 +194,7 @@ Use when one `.describe()` sentence is not enough to explain a field. The config
 
 ```typescript
 import { configString } from "@checkstack/backend-api";
+import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 
 const schema = z.object({
   channel: configString({
@@ -201,13 +202,13 @@ const schema = z.object({
       summary: "The Slack channel the message is posted to.",
       details: "The bot must be a member of the channel.",
       example: "#ops-alerts",
-      docsPath: "/user-guide/guides/wire-up-slack/",
+      docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
     },
   }).describe("Slack channel."),
 });
 ```
 
-Keep `summary` to one sentence and `example` to a value an author could paste. `docsPath` is relative to the docs root. Help adds detail; it does not repeat the label or the `.describe()` text.
+Keep `summary` to one sentence and `example` to a value an author could paste. `docsPath` is a link to a page of the platform docs, built with `docsPath()` (never typed by hand): it is a same-origin path, so it works on the operator's own domain and shows the docs of the running version. `bun run check:docs-links` fails when a link is written by hand or names a page or heading that does not exist; to link a new page, add its slug to `APP_DOC_SLUGS` in `@checkstack/common`. Text that is read outside the app (a CLI message, a log line) uses `docsUrl()`, the absolute address on the public docs site. Help adds detail; it does not repeat the label or the `.describe()` text.
 
 Every field kind renders the button: text, textarea, secret, multi-type editor, picker (`x-options-resolver`, with or without the template toggle), enum, number, boolean, array and JSON record. Attach help to a non-string field with `configNumber` / `configBoolean`, or with `withConfigMeta` for an enum, array or record. Metadata set on an `.optional()` / `.default()` wrapper is merged over the inner schema's, so wrapping a helper that already returns a default (such as `requestTimeoutMs()`) keeps the help:
 

@@ -60,6 +60,11 @@ function memoryConfig() {
       const { token: _token, ...rest } = value;
       return rest as never;
     },
+    async getMany({ entries }) {
+      return new Map(
+        entries.flatMap(({ id }) => (store.has(id) ? [[id, store.get(id)] as const] : [])),
+      ) as never;
+    },
     async set({ id, data }) {
       store.set(id, data);
     },

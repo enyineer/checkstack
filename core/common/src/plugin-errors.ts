@@ -1,10 +1,10 @@
+import { APP_DOC_SLUGS, docsPath } from "./docs-links";
 import { PLUGIN_ERROR_CODES, type PluginErrorCode } from "./plugin-error-codes";
 
 export { PLUGIN_ERROR_CODES, type PluginErrorCode } from "./plugin-error-codes";
 
 /** The page that explains every code, one section per code. */
-export const PLUGIN_ERRORS_DOC_PATH =
-  "/checkstack/developer-guide/reference/boot-rules/";
+export const PLUGIN_ERRORS_DOC_PATH = docsPath({ slug: APP_DOC_SLUGS.bootRules });
 
 const BRAND = Symbol.for("checkstack.PluginRuleError");
 

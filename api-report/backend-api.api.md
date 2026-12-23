@@ -172,7 +172,7 @@ interface ConfigSecretLeaf { path: SecretPathSegment[]; secretId: string | undef
 
 ### ConfigService
 ```ts
-interface ConfigService { set<T>(args: { id: string; config: Versioned<T>; data: T; complete?: boolean; }): Promise<void>; get<T>(args: { id: string; config: Versioned<T>; }): Promise<T | undefined>; getRedacted<T>(args: { id: string; config: Versioned<T>; }): Promise<Partial<T> | undefined>; delete(args: { id: string; }): Promise<void>; list(): Promise<string[]>; }
+interface ConfigService { set<T>(args: { id: string; config: Versioned<T>; data: T; complete?: boolean; }): Promise<void>; get<T>(args: { id: string; config: Versioned<T>; }): Promise<T | undefined>; getMany<T>(args: { entries: ReadonlyArray<{ id: string; config: Versioned<T>; }>; }): Promise<Map<string, T>>; getRedacted<T>(args: { id: string; config: Versioned<T>; }): Promise<Partial<T> | undefined>; delete(args: { id: string; }): Promise<void>; list(): Promise<string[]>; }
 ```
 
 ### ConfigValidationIssue

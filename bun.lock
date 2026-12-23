@@ -4298,6 +4298,7 @@
       "name": "@checkstack/usage-ingest",
       "version": "0.0.0",
       "dependencies": {
+        "@checkstack/common": "workspace:*",
         "@checkstack/usage-reporting-common": "workspace:*",
         "zod": "^4.0.0",
       },

@@ -1,7 +1,11 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, renderProblemEvidence } from "@checkstack/test-utils-frontend";
-import { automationProblemEvidence, automationRunFailingEvidence } from "./problem-evidence";
+import {
+  automationDefinitionBrokenEvidence,
+  automationProblemEvidence,
+  automationRunFailingEvidence,
+} from "./problem-evidence";
 
 afterEach(() => cleanup());
 
@@ -60,5 +64,20 @@ describe("automationProblemEvidence", () => {
       evidence: { unrelated: true },
     });
     expect(empty).toBe(true);
+  });
+});
+
+describe("automationDefinitionBrokenEvidence", () => {
+  it("lists what is wrong in plain words", () => {
+    const { text, empty } = renderProblemEvidence({
+      renderer: automationDefinitionBrokenEvidence,
+      evidence: {
+        automationName: "Slow checks",
+        reasons: ['When 1: No field "p95LatencyMs".'],
+      },
+    });
+    expect(empty).toBe(false);
+    expect(text).toContain("Slow checks");
+    expect(text).toContain('No field "p95LatencyMs"');
   });
 });

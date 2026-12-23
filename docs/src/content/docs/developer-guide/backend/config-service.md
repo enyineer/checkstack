@@ -52,6 +52,10 @@ The ids are scoped to your plugin, and they are persisted: a row is found by its
 interface ConfigService {
   get<T>(args: { id: string; config: Versioned<T> }): Promise<T | undefined>;
   getRedacted<T>(args: { id: string; config: Versioned<T> }): Promise<Partial<T> | undefined>;
+  /** Many rows of one shape in ONE database read; an id without a row is absent. */
+  getMany<T>(args: {
+    entries: ReadonlyArray<{ id: string; config: Versioned<T> }>;
+  }): Promise<Map<string, T>>;
   set<T>(args: {
     id: string;
     config: Versioned<T>;
@@ -62,6 +66,17 @@ interface ConfigService {
   /** The config ids of your plugin. */
   list(): Promise<string[]>;
 }
+```
+
+## Read a whole list at once
+
+A page that needs the same kind of row for every item of a list (one per channel, per person) must not call `get` once per item: that is one database query per item. `getMany` reads all the rows in one query and answers exactly what `get` answers for each of them (migrated, decrypted, validated):
+
+```ts
+const stored = await config.getMany({
+  entries: strategies.map((strategy) => ({ id: `strategy.${strategy.id}.meta`, config: metaConfig })),
+});
+const enabled = strategies.filter((strategy) => stored.get(`strategy.${strategy.id}.meta`)?.enabled);
 ```
 
 ## Secrets

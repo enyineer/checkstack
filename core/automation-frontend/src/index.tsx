@@ -12,6 +12,7 @@ import { automationTourContribution } from "@checkstack/automation-common";
 import {
   automationProblemEvidence,
   automationRunFailingEvidence,
+  automationDefinitionBrokenEvidence,
 } from "./problem-evidence";
 import { automationStoryLinkResolver } from "./story-links";
 
@@ -127,6 +128,7 @@ export default createFrontendPlugin({
   extensions: [
     defineTourChapters({ scope: ext, contribution: automationTourContribution }),
     automationRunFailingEvidence, automationProblemEvidence,
+    automationDefinitionBrokenEvidence,
     automationStoryLinkResolver,
   ],
   // Settings > Organization > Automation settings (run retention).

@@ -10,6 +10,11 @@ A scaffolded plugin has the packages it needs. To add this one:
 bun add @checkstack/common
 ```
 
+Import from:
+
+- `@checkstack/common`
+- `@checkstack/common/docs-links`
+
 ## Read on
 
 - [Common packages](https://enyineer.github.io/checkstack/developer-guide/common/plugins/)

@@ -1,9 +1,10 @@
 import React from "react";
+import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "@checkstack/ui";
 import { MonitorOff } from "lucide-react";
 
 /** Where the browser images are documented. */
-export const BROWSER_DOCS_URL = "/checkstack/user-guide/guides/run-browser-checks/";
+export const BROWSER_DOCS_URL = docsPath({ slug: APP_DOC_SLUGS.runBrowserChecks });
 
 /**
  * Said at the top of the step editor when this server cannot run browser

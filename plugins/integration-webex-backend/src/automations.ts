@@ -11,7 +11,9 @@ import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
 import { connectionStoreRef } from "@checkstack/integration-backend";
 import {
+  APP_DOC_SLUGS,
   defineAccessRule,
+  docsPath,
   extractErrorMessage,
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
@@ -51,7 +53,7 @@ export const webexPostMessageConfigSchema = z.object({
       summary: "The saved Webex bot login this step posts with.",
       details:
         "Connections are set up once under Settings. The space list loads through it, so choose it first.",
-      docsPath: "/user-guide/concepts/integrations/",
+      docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
     },
   })
     .min(1)

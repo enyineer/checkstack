@@ -82,7 +82,7 @@ function CollectionSection(): React.ReactElement {
           stays on this instance.{" "}
           <a
             className="underline"
-            href={docsPath(APP_DOC_SLUGS.findabilityTelemetry)}
+            href={docsPath({ slug: APP_DOC_SLUGS.findabilityTelemetry })}
           >
             What is collected
           </a>

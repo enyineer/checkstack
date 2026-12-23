@@ -55,6 +55,7 @@ const GROUPS = {
     "check:story-coverage",
     "check:disclosure",
     "check:ui-kit",
+    "check:docs-links",
     "check:docs-ui-paths",
     "check:storybook",
   ],

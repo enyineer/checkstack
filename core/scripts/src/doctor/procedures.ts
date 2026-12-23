@@ -2,6 +2,8 @@
  * Contract mistakes no type and no boot check catches: they lose data later.
  */
 import {
+  APP_DOC_SLUGS,
+  docsUrl,
   qualifyResourceType,
   type AccessRule,
   type ProcedureMetadata,
@@ -9,7 +11,7 @@ import {
 import { z } from "zod";
 import type { LoadedModule } from "./contracts";
 
-const DOCS = "https://enyineer.github.io/checkstack/developer-guide";
+const TEAMS_DOCS = docsUrl({ slug: APP_DOC_SLUGS.teamsDeveloperGuide });
 
 interface ContractProcedure {
   name: string;
@@ -155,7 +157,7 @@ export function auditTeamScopedDeletes({ module }: { module: LoadedModule }): st
         ? 'resultsKey: "<the output field with the per-id results>"'
         : `idParam: ${JSON.stringify(idParam ?? (keys.length === 1 ? keys[0] : "<the input field with the id>"))}`;
     return [
-      `${name}: it deletes a \`${type}\`, which teams can be granted, without declaring it, so its grants outlive it. Add \`deletes: { resourceType: <the resource>.type, ${source} }\` to the procedure. See ${DOCS}/backend/teams/.`,
+      `${name}: it deletes a \`${type}\`, which teams can be granted, without declaring it, so its grants outlive it. Add \`deletes: { resourceType: <the resource>.type, ${source} }\` to the procedure. See ${TEAMS_DOCS}.`,
     ];
   });
 }
