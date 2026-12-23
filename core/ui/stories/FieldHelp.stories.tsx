@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
-import { FieldHelp, LabelWithHelp } from "../src/components/FieldHelp";
+import { FieldHelp } from "../src/components/FieldHelp";
+import { FormRow } from "../src/components/FormRow";
 import { Input } from "../src/components/Input";
 
 const meta: Meta<typeof FieldHelp> = {
@@ -57,17 +58,17 @@ export const WithinAForm: Story = {
   args: { subject: "Run as", help: { summary: "Service account to run as." } },
   render: () => (
     <div className="max-w-sm space-y-1 p-8">
-      <LabelWithHelp
+      <FormRow
+        label="Run as"
         htmlFor="run-as"
-        help={{
-          summary: "The service account whose permissions the automation uses.",
-          details: "Pick an account whose roles cover every action you use.",
+        hint="The service account whose permissions the automation uses."
+        more={{
+          summary: "Pick an account whose roles cover every action you use.",
           example: "automation-bot",
         }}
       >
-        Run as
-      </LabelWithHelp>
-      <Input id="run-as" placeholder="Pick an account" />
+        <Input id="run-as" placeholder="Pick an account" />
+      </FormRow>
     </div>
   ),
 };

@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { formatDuration, resolveRoute } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -27,7 +27,6 @@ import {
   type DataTableColumn,
   EmptyState,
   formatDateTime,
-  formatSecondsShort,
   QueryErrorState,
   RowAction,
   RowActions,
@@ -185,7 +184,7 @@ export const ProviderList = () => {
       header: "Interval",
       cell: ({ provider }) => (
         <span className="tabular-nums text-muted-foreground">
-          every {formatSecondsShort({ seconds: provider.syncInterval })}
+          every {formatDuration({ ms: provider.syncInterval * 1000 })}
         </span>
       ),
     },
@@ -314,7 +313,7 @@ export const ProviderList = () => {
                       <div className="truncate">{provider.pathPattern}</div>
                       <div className="flex items-center gap-2">
                         <span className="tabular-nums">
-                          every {formatSecondsShort({ seconds: provider.syncInterval })}
+                          every {formatDuration({ ms: provider.syncInterval * 1000 })}
                         </span>
                         <span>·</span>
                         <Badge

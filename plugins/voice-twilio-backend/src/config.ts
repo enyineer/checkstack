@@ -82,7 +82,7 @@ export const twilioConfigSchema = defineForm(
       sayVoice: field.ui(configString({}).trim().max(64).optional(), {
         label: "Twilio voice",
         description:
-          "Optional. A Twilio voice for spoken prompts, for example Polly.Joanna. Leave empty to match the language.",
+          "A Twilio voice for spoken prompts, for example Polly.Joanna. Leave empty to match the language.",
         section: "calls",
         advanced: true,
       }),
@@ -98,7 +98,7 @@ export const twilioConfigSchema = defineForm(
         {
           label: "API key SID",
           description:
-            "Optional. When set, calls are placed with this API key instead of the auth token.",
+            "When set, calls are placed with this API key instead of the auth token.",
           section: "account",
           advanced: true,
         },

@@ -1,11 +1,12 @@
 import { createRegisteredContext } from "../utils/registered-context";
 import * as React from "react";
 import { cn } from "../utils";
+import { FieldHelp, type FieldHelpContent } from "./FieldHelp";
 import { FormError } from "./FormError";
 import { Label } from "./Label";
 import { FormControlIdContext } from "./form-control-id";
 
-/** A row spans four tracks: label line, hint, control, help / error. */
+/** A row spans four tracks: label line, help, control, error. */
 const FORM_ROW_SPAN = "row-span-4 mt-4";
 
 const FormGridContext = createRegisteredContext(
@@ -23,10 +24,14 @@ export interface FormRowProps {
    * `aria-label`.
    */
   htmlFor?: string;
-  /** Short helper text under the label. */
+  /**
+   * The one help text of the field, between label and control: one sentence
+   * that says what the field does or what its value means. Anything longer goes
+   * into `more`. Never write "optional" here; that is what `optional` is for.
+   */
   hint?: React.ReactNode;
-  /** Helper text under the control (format, example, consequence). */
-  help?: React.ReactNode;
+  /** Longer help (how it works, an example, a docs link) behind "Learn more". */
+  more?: FieldHelpContent;
   /** Inline error under the control. */
   error?: string;
   /** DOM id of the label element, for a control group's `aria-labelledby`. */
@@ -39,6 +44,15 @@ export interface FormRowProps {
    */
   icon?: React.ReactNode;
   required?: boolean;
+  /** Says "Optional" in muted text after the label. */
+  optional?: boolean;
+  /** Something small on the right of the label line. */
+  action?: React.ReactNode;
+  /**
+   * The field is a group of controls (a list, a set of cards), so there is no
+   * single one the label could focus. The label then names the group.
+   */
+  group?: boolean;
   /** Label and control on one line (switches). */
   inline?: boolean;
   /** Smaller label for dense editors (panel options). */
@@ -48,13 +62,13 @@ export interface FormRowProps {
 }
 
 /**
- * One labelled control in a hand-built form: label, helper text, the control
- * and its inline error, laid out the same everywhere. Use it where a form is
- * not rendered from a schema (`SchemaForm` lays out its own fields).
+ * One labelled control: a label line (label, star or "Optional"), one sentence
+ * of help, the control and its inline error, laid out the same everywhere. The
+ * generated forms (`SchemaForm`, `DynamicForm`) draw every field with it too.
  *
  * Inside a `FormGrid` the row spans four grid tracks through CSS subgrid
- * (label line, hint, control, help), so rows side by side line their labels,
- * controls and help up no matter how long a hint is or whether a label has an
+ * (label line, help, control, error), so rows side by side line their labels,
+ * controls and errors up no matter how long a hint is or whether a label has an
  * icon. The label line has a fixed height for the same reason.
  */
 export const FormRow: React.FC<FormRowProps> = ({
@@ -62,11 +76,14 @@ export const FormRow: React.FC<FormRowProps> = ({
   htmlFor,
   labelId,
   hint,
-  help,
+  more,
   error,
   errorId,
   icon,
   required,
+  optional,
+  action,
+  group = false,
   inline = false,
   size = "default",
   className,
@@ -74,31 +91,36 @@ export const FormRow: React.FC<FormRowProps> = ({
 }) => {
   const generatedId = React.useId();
   const controlId = htmlFor ?? generatedId;
+  const groupLabelId = group ? (labelId ?? `${controlId}-label`) : undefined;
   const inGrid = React.useContext(FormGridContext);
   const control =
-    htmlFor === undefined ? (
-      <FormControlIdContext.Provider value={generatedId}>{children}</FormControlIdContext.Provider>
+    group || htmlFor === undefined ? (
+      // The controls of a group are named one by one, never by the row's id.
+      <FormControlIdContext.Provider value={group ? undefined : generatedId}>{children}</FormControlIdContext.Provider>
     ) : (
       children
     );
   const labelNode = (
     <Label
-      id={labelId}
-      htmlFor={controlId}
+      id={groupLabelId ?? labelId}
+      htmlFor={group ? undefined : controlId}
       required={required}
-      className={cn("flex items-center gap-1.5", size === "sm" && "text-xs")}
+      optional={optional}
+      icon={icon}
+      className={cn(size === "sm" && "text-xs")}
     >
-      {icon !== undefined && (
-        <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-muted-foreground" aria-hidden="true">
-          {icon}
-        </span>
-      )}
-      <span>{label}</span>
+      {label}
     </Label>
   );
-  const hintNode = hint !== undefined && (
+  const hintNode = (hint !== undefined || more !== undefined) && (
     <p className={cn("mt-0.5 text-muted-foreground", size === "sm" ? "text-[11px]" : "text-xs")}>
       {hint}
+      {more !== undefined && (
+        <>
+          {hint !== undefined && " "}
+          <FieldHelp help={more} subject={label} appearance="text" />
+        </>
+      )}
     </p>
   );
   if (inline) {
@@ -111,35 +133,44 @@ export const FormRow: React.FC<FormRowProps> = ({
           className,
         )}
       >
-        <div>
+        <div className="min-w-0 flex-1">
           {labelNode}
           {hintNode}
+          {error && (
+            <FormError id={errorId} className="mt-1 text-xs">
+              {error}
+            </FormError>
+          )}
         </div>
         {control}
-        {error && <FormError id={errorId}>{error}</FormError>}
       </div>
     );
   }
   return (
     <div
       data-form-row=""
+      // A jump to the field lands on the group itself.
+      {...(group
+        ? { role: "group", id: htmlFor, tabIndex: -1, "aria-labelledby": groupLabelId }
+        : {})}
       className={cn(
-        "grid min-w-0 gap-y-0",
+        "group/row grid min-w-0 grid-cols-[minmax(0,1fr)] gap-y-0",
+        group && "rounded outline-none",
         inGrid ? cn(FORM_ROW_SPAN, "grid-rows-subgrid") : "grid-rows-[auto_auto_auto_auto]",
         className,
       )}
     >
-      <div className="flex h-5 items-center">{labelNode}</div>
+      <div className={cn("flex min-h-5 items-center gap-2", action !== undefined && "justify-between")}>
+        {labelNode}
+        {action}
+      </div>
       <div>{hintNode}</div>
       <div data-form-control="" className="mt-1.5 min-w-0">
         {control}
       </div>
       <div>
-        {help !== undefined && (
-          <p className="mt-1 text-xs text-muted-foreground">{help}</p>
-        )}
         {error && (
-          <FormError id={errorId} className="mt-1">
+          <FormError id={errorId} className="mt-1 text-xs">
             {error}
           </FormError>
         )}

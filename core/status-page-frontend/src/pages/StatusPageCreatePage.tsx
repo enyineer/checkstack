@@ -168,7 +168,7 @@ export const StatusPageCreatePage: React.FC = () => {
                 placeholder="Acme Status"
               />
             </FormRow>
-            <FormRow label="Address" htmlFor={CREATE_FIELD_IDS.slug} help="Filled in from the title until you change it.">
+            <FormRow label="Address" htmlFor={CREATE_FIELD_IDS.slug} hint="Filled in from the title until you change it.">
               <Input
                 id={CREATE_FIELD_IDS.slug}
                 value={draft.slug}

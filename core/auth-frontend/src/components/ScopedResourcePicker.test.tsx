@@ -96,7 +96,7 @@ describe("ScopedResourcePicker", () => {
   it("keeps a selection the caller can no longer pick, labelled", async () => {
     render(<Harness initial={["s1", "gone"]} />);
     await waitFor(() => expect(screen().getByText("Checkout")).toBeDefined());
-    expect(screen().getByText("(No longer accessible)")).toBeDefined();
+    expect(screen().getByText(/No longer accessible/)).toBeDefined();
   });
 
   it("returns the ids as an array when picking several", async () => {

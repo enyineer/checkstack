@@ -1,6 +1,9 @@
 import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
+import { defineForm } from "@checkstack/common";
+import { z } from "zod";
+import { SchemaForm } from "../components/DynamicForm";
 import { EditorSaveBar } from "../components/EditorPage";
 import { SHELL_BOTTOM_OFFSET_VAR } from "./shell-scroll";
 import { useShellBottomBar } from "./useShellBottomBar";
@@ -28,6 +31,23 @@ describe("useShellBottomBar", () => {
     expect(offset()).toBe("150px");
     view.unmount();
     expect(offset()).toBe("");
+  });
+
+  it("keeps room for the tallest of several bars, and for the one that stays", () => {
+    const view = render(<><Bar key="a" height={60} /><Bar key="b" height={90} /></>);
+    expect(offset()).toBe("90px");
+    view.rerender(<><Bar key="a" height={60} /></>);
+    expect(offset()).toBe("60px");
+  });
+
+  it("is used by a form with a sticky save bar, and not by a static one", () => {
+    const form = defineForm(z.object({ name: z.string() }));
+    const formWith = (saveBar: "sticky" | "static") => (
+      <SchemaForm form={form} value={{ name: "a" }} onChange={() => {}} onSubmit={() => {}} saveBar={saveBar} />
+    );
+    const bars = (view: ReturnType<typeof render>) => view.container.querySelectorAll("[data-shell-bottom-bar]").length;
+    expect(bars(render(formWith("sticky")))).toBe(1);
+    expect(bars(render(formWith("static")))).toBe(0);
   });
 
   it("covers nothing when the bar is not pinned", () => {

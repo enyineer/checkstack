@@ -19,6 +19,7 @@ import {
   Checkbox,
   FormError,
   BackLink,
+  useFormErrors,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { userFacingErrorText } from "@checkstack/common";
@@ -51,6 +52,7 @@ export const ChangePasswordPage = () => {
     }
   }, [newPassword]);
 
+  const formErrors = useFormErrors();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(undefined);
@@ -64,11 +66,6 @@ export const ChangePasswordPage = () => {
     const result = passwordSchema.safeParse(newPassword);
     if (!result.success) {
       setError(result.error.issues[0].message);
-      return;
-    }
-
-    if (!currentPassword) {
-      setError("Current password is required");
       return;
     }
 
@@ -133,7 +130,7 @@ export const ChangePasswordPage = () => {
             Enter your current password and choose a new password.
           </CardDescription>
         </CardHeader>
-        <form onSubmit={handleSubmit}>
+        <form {...formErrors.formProps({ onSubmit: handleSubmit })}>
           <CardContent className="space-y-4">
             {error && (
               <Alert variant="error">
@@ -149,33 +146,29 @@ export const ChangePasswordPage = () => {
 
             <div className="space-y-2">
               <Label htmlFor="currentPassword">Current password</Label>
-              <div className="relative">
-                <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <PasswordField
-                  id="currentPassword"
-                  placeholder="Enter current password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="pl-10"
-                  required
-                  autoFocus
-                />
-              </div>
+              <PasswordField
+                leadingIcon={<Key />}
+                id="currentPassword"
+                placeholder="Enter current password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+                autoFocus
+              />
+              <FormError>{formErrors.errorOf("currentPassword")}</FormError>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="newPassword">New password</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <PasswordField
-                  id="newPassword"
-                  placeholder="Enter new password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="pl-10"
-                  required
-                />
-              </div>
+              <PasswordField
+                leadingIcon={<Lock />}
+                id="newPassword"
+                placeholder="Enter new password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+              />
+              <FormError>{formErrors.errorOf("newPassword")}</FormError>
               {validationErrors.length > 0 && (
                 <ul className="text-sm text-muted-foreground list-disc pl-5 space-y-1">
                   {validationErrors.map((validationError, i) => (
@@ -189,17 +182,15 @@ export const ChangePasswordPage = () => {
 
             <div className="space-y-2">
               <Label htmlFor="confirmPassword">Confirm new password</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <PasswordField
-                  id="confirmPassword"
-                  placeholder="Confirm new password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="pl-10"
-                  required
-                />
-              </div>
+              <PasswordField
+                leadingIcon={<Lock />}
+                id="confirmPassword"
+                placeholder="Confirm new password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+              />
+              <FormError>{formErrors.errorOf("confirmPassword")}</FormError>
               {confirmPassword && newPassword !== confirmPassword && (
                 <FormError>Passwords do not match</FormError>
               )}

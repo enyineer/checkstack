@@ -1,0 +1,77 @@
+import React, { useState } from "react";
+import { Trash } from "lucide-react";
+import { Button } from "../Button";
+import { ConfirmationModal } from "../ConfirmationModal";
+import { isArrayItemNonTrivial } from "./utils";
+
+/**
+ * A single editable row in the array editor. Wraps the rendered item field with
+ * a remove button. Removal of a NON-trivial item (one that holds any
+ * user-entered value) is gated behind the shared accessible
+ * {@link ConfirmationModal}; empty / just-added rows are removed immediately so
+ * the common "add then change my mind" flow stays frictionless.
+ */
+export const ArrayItemRow: React.FC<{
+  item: unknown;
+  label: string;
+  /** Object rows get a titled header; a single-input row keeps its own label. */
+  isObject: boolean;
+  onRemove: () => void;
+  children: React.ReactNode;
+}> = ({ item, label, isObject, onRemove, children }) => {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const handleRemoveClick = () => {
+    if (isArrayItemNonTrivial(item)) {
+      setConfirmOpen(true);
+      return;
+    }
+    onRemove();
+  };
+
+  const removeButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={handleRemoveClick}
+      aria-label={`Remove ${label}`}
+      className="gap-1 text-destructive"
+    >
+      <Trash className="h-3.5 w-3.5" />
+      Remove
+    </Button>
+  );
+
+  return (
+    <div className="group">
+      {isObject ? (
+        <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium text-foreground">{label}</span>
+            {removeButton}
+          </div>
+          {children}
+        </div>
+      ) : (
+        <div className="relative rounded-lg border border-border bg-card p-4">
+          {/* Inside the card, on the label's line - never hanging off a corner. */}
+          <div className="absolute right-2 top-2">{removeButton}</div>
+          {children}
+        </div>
+      )}
+      <ConfirmationModal
+        isOpen={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          onRemove();
+        }}
+        title="Remove item?"
+        message={`This will remove "${label}" and its values. This cannot be undone.`}
+        confirmText="Remove"
+        variant="danger"
+      />
+    </div>
+  );
+};

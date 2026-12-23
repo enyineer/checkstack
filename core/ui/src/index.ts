@@ -119,6 +119,7 @@ export * from "./hooks/useTimeZonePreference";
 export * from "./components/TimeZoneBoundary";
 export * from "./hooks/useInitOnceForKey";
 export * from "./hooks/useEditorForm";
+export { useFormErrors, type FormErrors } from "./hooks/useFormErrors";
 export * from "./hooks/useSeedFormOnOpen";
 export * from "./components/ListEmptyState";
 export * from "./components/NoResultsState";

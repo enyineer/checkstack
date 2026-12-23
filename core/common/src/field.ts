@@ -1,6 +1,7 @@
 import { sharedState } from "./shared-state";
 import { assertDottedId } from "./qualified-id";
 import { pluginError } from "./plugin-errors";
+import { rangeMessage } from "./glossary";
 import { z } from "zod";
 
 import type { ResourceType } from "./access-utils";
@@ -405,8 +406,12 @@ function durationSchema<S extends DurationStorageUnit | "object">(
   const minMs = ui.min === undefined ? undefined : requireDurationLiteral(ui.min);
   const maxMs = ui.max === undefined ? undefined : requireDurationLiteral(ui.max);
   for (const preset of ui.presets ?? []) requireDurationLiteral(preset);
-  const tooSmall = `Must be at least ${minMs === undefined ? "" : formatDuration({ ms: minMs })}.`;
-  const tooLarge = `Must be at most ${maxMs === undefined ? "" : formatDuration({ ms: maxMs })}.`;
+  const outOfRange =
+    rangeMessage({
+      ...(minMs === undefined ? {} : { min: formatDuration({ ms: minMs }) }),
+      ...(maxMs === undefined ? {} : { max: formatDuration({ ms: maxMs }) }),
+      thing: "a time",
+    }) ?? "Enter a time.";
   let schema: z.ZodTypeAny;
   if (ui.storedAs === "object") {
     schema = DurationObjectSchema.superRefine((value, ctx) => {
@@ -416,8 +421,8 @@ function durationSchema<S extends DurationStorageUnit | "object">(
           : "minutes" in value
             ? value.minutes * 60_000
             : value.hours * 3_600_000;
-      if (minMs !== undefined && ms < minMs) ctx.addIssue({ code: "custom", message: tooSmall });
-      if (maxMs !== undefined && ms > maxMs) ctx.addIssue({ code: "custom", message: tooLarge });
+      if (minMs !== undefined && ms < minMs) ctx.addIssue({ code: "custom", message: outOfRange });
+      if (maxMs !== undefined && ms > maxMs) ctx.addIssue({ code: "custom", message: outOfRange });
     });
   } else {
     const unitMs = DURATION_UNIT_MS[ui.storedAs as DurationStorageUnit];
@@ -425,10 +430,10 @@ function durationSchema<S extends DurationStorageUnit | "object">(
     if (ui.storedAs === "ms") number = number.int();
     else if (ui.integer) {
       const unitName = DURATION_UNIT_LABELS[ui.storedAs as DurationStorageUnit].many;
-      number = number.int({ message: `Must be a whole number of ${unitName}.` });
+      number = number.int({ message: `Enter a whole number of ${unitName}.` });
     }
-    if (minMs !== undefined) number = number.min(minMs / unitMs, { message: tooSmall });
-    if (maxMs !== undefined) number = number.max(maxMs / unitMs, { message: tooLarge });
+    if (minMs !== undefined) number = number.min(minMs / unitMs, { message: outOfRange });
+    if (maxMs !== undefined) number = number.max(maxMs / unitMs, { message: outOfRange });
     schema = number;
   }
   return withUi({

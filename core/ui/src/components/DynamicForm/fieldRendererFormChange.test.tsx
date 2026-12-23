@@ -89,6 +89,7 @@ const Harness: React.FC<{
   return (
     <FormHostProvider value={{ secretNames: ["one", "two"] }}>
       <DynamicForm
+        onDefaultsFilled={() => {}}
         schema={schema}
         value={value}
         onValidChange={onValid}

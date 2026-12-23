@@ -1,5 +1,19 @@
 import { useCallback } from "react";
+import { sharedState } from "@checkstack/common";
 import { SHELL_BOTTOM_BAR_ATTR, SHELL_BOTTOM_OFFSET_VAR } from "./shell-scroll";
+
+/** The pinned bars on the page (this browser tab) and the height each covers. */
+const covering = sharedState({
+  key: "ui.shellBottomBars",
+  create: () => new Map<HTMLElement, number>(),
+});
+
+/** A page can hold several pinned bars, one per form: the tallest one counts. */
+function publishTallest(): void {
+  const { style } = document.documentElement;
+  if (covering.size === 0) style.removeProperty(SHELL_BOTTOM_OFFSET_VAR);
+  else style.setProperty(SHELL_BOTTOM_OFFSET_VAR, `${Math.max(...covering.values())}px`);
+}
 
 /**
  * Ref for a bar that is pinned to the bottom of the page (a save bar). It
@@ -11,23 +25,23 @@ import { SHELL_BOTTOM_BAR_ATTR, SHELL_BOTTOM_OFFSET_VAR } from "./shell-scroll";
 export function useShellBottomBar(): (element: HTMLElement | null) => (() => void) | undefined {
   return useCallback((element) => {
     if (!element || element.closest("[role=dialog]")) return;
-    const root = document.documentElement;
     element.setAttribute(SHELL_BOTTOM_BAR_ATTR, "");
     const publish = () => {
       const { position, bottom } = getComputedStyle(element);
-      if (position !== "sticky") {
-        root.style.removeProperty(SHELL_BOTTOM_OFFSET_VAR);
-        return;
+      if (position === "sticky") {
+        covering.set(element, Math.ceil(element.offsetHeight + (Number.parseFloat(bottom) || 0)));
+      } else {
+        covering.delete(element);
       }
-      const covered = element.offsetHeight + (Number.parseFloat(bottom) || 0);
-      root.style.setProperty(SHELL_BOTTOM_OFFSET_VAR, `${Math.ceil(covered)}px`);
+      publishTallest();
     };
     publish();
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(publish);
     observer?.observe(element);
     return () => {
       observer?.disconnect();
-      root.style.removeProperty(SHELL_BOTTOM_OFFSET_VAR);
+      covering.delete(element);
+      publishTallest();
     };
   }, []);
 }

@@ -50,7 +50,7 @@ const slackConfigSchemaV1 = defineForm(
     sections: [
       {
         id: "app",
-        title: "Slack app (optional)",
+        title: "Slack app",
         description:
           "Users bring their own incoming webhook, so nothing here is required. Each extra unlocks one feature.",
       },
@@ -78,7 +78,7 @@ const slackUserConfigSchema = defineForm(
     channelId: field.ui(configString({}).max(64).optional(), {
       label: "Channel ID",
       description:
-        "Optional channel ID (for example C0123456789) of the webhook's channel. With the bot token configured by your admin, updates of an incident are posted as replies in one thread.",
+        "Channel ID (for example C0123456789) of the webhook's channel. With the bot token configured by your admin, updates of an incident are posted as replies in one thread.",
       help: {
         summary: "In Slack, open the channel details and copy the Channel ID at the bottom.",
       },
@@ -109,7 +109,7 @@ const slackTeamAddressSchema = defineForm(
     .object({
       webhookUrl: field.ui(configString({}).url().max(2048).optional(), {
         label: "Webhook URL",
-        description: "Slack incoming webhook URL of the team's channel. Optional when you pick a channel.",
+        description: "Slack incoming webhook URL of the team's channel. Not needed when you pick a channel.",
         placeholder: "https://hooks.slack.com/services/...",
         section: "channel",
       }),

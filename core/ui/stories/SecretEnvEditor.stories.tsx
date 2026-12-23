@@ -29,7 +29,7 @@ const Demo = ({
         onChange={setValue}
         secretNames={secretNames}
       />
-      <pre className="text-xs text-muted-foreground">
+      <pre className="whitespace-pre-wrap break-all text-xs text-muted-foreground">
         {JSON.stringify(value, null, 2)}
       </pre>
     </div>

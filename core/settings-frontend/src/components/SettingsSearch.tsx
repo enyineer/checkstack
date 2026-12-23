@@ -136,35 +136,29 @@ export function SettingsSearch({
 
   return (
     <div className="space-y-1">
-      <div className="relative">
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          ref={inputRef}
-          type="search"
-          role="combobox"
-          aria-expanded={showResults}
-          aria-controls={resultsId}
-          aria-label="Search settings"
-          placeholder="Find a settings page"
-          value={query}
-          onFocus={() => setBrowsing(true)}
-          onBlur={(event) => {
-            // Keep the list while focus moves into it (a click on a result).
-            const next = event.relatedTarget;
-            if (next instanceof Node && listRef.current?.contains(next)) return;
-            setBrowsing(false);
-          }}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setSelected(-1);
-          }}
-          onKeyDown={onKeyDown}
-          className="pl-8"
-        />
-      </div>
+      <Input
+        leadingIcon={<Search />}
+        ref={inputRef}
+        type="search"
+        role="combobox"
+        aria-expanded={showResults}
+        aria-controls={resultsId}
+        aria-label="Search settings"
+        placeholder="Find a settings page"
+        value={query}
+        onFocus={() => setBrowsing(true)}
+        onBlur={(event) => {
+          // Keep the list while focus moves into it (a click on a result).
+          const next = event.relatedTarget;
+          if (next instanceof Node && listRef.current?.contains(next)) return;
+          setBrowsing(false);
+        }}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setSelected(-1);
+        }}
+        onKeyDown={onKeyDown}
+      />
       {showResults && (
         <div
           ref={listRef}

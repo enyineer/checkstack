@@ -14,7 +14,7 @@ import {
 import { DwellInput } from "./DwellInput";
 import { isSubjectTarget } from "@checkstack/automation-common";
 import { useAutomationRegistry } from "./registry-context";
-import { useOptionalAutomationDefinition } from "./AutomationDefinitionContext";
+import { useFillStepDefaults, useOptionalAutomationDefinition } from "./AutomationDefinitionContext";
 import { TargetPicker } from "./target/TargetPicker";
 import {
   IF_NO_SUBJECT_OPTIONS,
@@ -80,6 +80,7 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
   });
   const match: ConditionMatch = value.outcome.match ?? "any";
   const current = MATCH_OPTIONS.find((option) => option.value === match);
+  const fillStepDefaults = useFillStepDefaults({ typeKey: "id", type: value.outcome.id, config: value.outcome.config ?? {} });
   const patch = (next: Partial<OutcomeCondition["outcome"]>) =>
     onChange({ outcome: { ...value.outcome, ...next } });
 
@@ -185,6 +186,7 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
             schema={paramsSchema}
             value={value.outcome.config ?? {}}
             onChange={(next) => patch({ config: next })}
+            onDefaultsFilled={fillStepDefaults}
           />
         </fieldset>
       )}

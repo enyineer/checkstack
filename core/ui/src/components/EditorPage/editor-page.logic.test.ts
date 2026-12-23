@@ -38,7 +38,7 @@ describe("editorSaveState", () => {
       enabled: false,
     });
     expect(editorSaveState({ mode: "edit", dirty: true, failedCount: 0 })).toEqual({
-      label: "Save",
+      label: "Save changes",
       enabled: true,
     });
   });

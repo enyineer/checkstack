@@ -19,19 +19,19 @@ describe("DynamicForm x-help", () => {
     },
   };
 
-  it("shows an 'i' button only for fields that declare help", () => {
+  it("shows Learn more only for fields that declare help", () => {
     const { queryByRole } = render(
-      <DynamicForm schema={schema} value={{}} onChange={() => {}} />,
+      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{}} onChange={() => {}} />,
     );
-    expect(queryByRole("button", { name: "Help: Channel" })).toBeTruthy();
-    expect(queryByRole("button", { name: "Help: Plain" })).toBeNull();
+    expect(queryByRole("button", { name: "Learn more: Channel" })).toBeTruthy();
+    expect(queryByRole("button", { name: "Learn more: Plain" })).toBeNull();
   });
 
   it("opens the help popover with the schema's text", () => {
     const { getByRole, getByText } = render(
-      <DynamicForm schema={schema} value={{}} onChange={() => {}} />,
+      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{}} onChange={() => {}} />,
     );
-    fireEvent.click(getByRole("button", { name: "Help: Channel" }));
+    fireEvent.click(getByRole("button", { name: "Learn more: Channel" }));
     expect(getByText("The Slack channel the message goes to.")).toBeTruthy();
     expect(getByText("#ops")).toBeTruthy();
   });
@@ -57,23 +57,25 @@ describe("DynamicForm x-help on every field kind", () => {
   };
 
   it.each(["Enabled", "Token", "Tags", "System"])(
-    "renders the help button for %s",
+    "renders Learn more for %s",
     async (label) => {
       const { findByRole } = render(
         <DynamicForm
+          onDefaultsFilled={() => {}}
           schema={schema}
           value={{}}
           onChange={() => {}}
           optionsResolvers={optionsResolvers}
         />,
       );
-      expect(await findByRole("button", { name: `Help: ${label}` })).toBeTruthy();
+      expect(await findByRole("button", { name: `Learn more: ${label}` })).toBeTruthy();
     },
   );
 
-  it("renders the help button for a picker that also takes a template", async () => {
+  it("renders Learn more for a picker that also takes a template", async () => {
     const { findByRole } = render(
       <DynamicForm
+        onDefaultsFilled={() => {}}
         schema={schema}
         value={{}}
         onChange={() => {}}
@@ -81,14 +83,15 @@ describe("DynamicForm x-help on every field kind", () => {
         templateCompletionProvider={() => null}
       />,
     );
-    expect(await findByRole("button", { name: "Help: System" })).toBeTruthy();
+    expect(await findByRole("button", { name: "Learn more: System" })).toBeTruthy();
   });
 
   // The "none" editor mode renders no code editor, which cannot load under
   // the DOM test setup; the label row is the same for every mode.
-  it("renders the help button for a multi-type editor field", () => {
+  it("renders Learn more for a multi-type editor field", () => {
     const { queryByRole } = render(
       <DynamicForm
+        onDefaultsFilled={() => {}}
         schema={{
           type: "object",
           properties: {
@@ -99,6 +102,6 @@ describe("DynamicForm x-help on every field kind", () => {
         onChange={() => {}}
       />,
     );
-    expect(queryByRole("button", { name: "Help: Body" })).toBeTruthy();
+    expect(queryByRole("button", { name: "Learn more: Body" })).toBeTruthy();
   });
 });

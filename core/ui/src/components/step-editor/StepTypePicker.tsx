@@ -220,20 +220,17 @@ export function StepTypePicker<T extends StepTypeOption>({
             inside it, so a long description never resizes the dialog. */}
         <div className="grid grid-cols-1 md:h-[min(68dvh,560px)] md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-rows-[minmax(0,1fr)]">
           <div className="flex min-h-0 min-w-0 flex-col gap-3 p-4 md:border-r md:border-border">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                ref={searchRef}
-                autoFocus
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={activeSpec?.searchPlaceholder}
-                aria-label="Search"
-                aria-controls={listId}
-                aria-activedescendant={activeDomId}
-                className="pl-9"
-              />
-            </div>
+            <Input
+              leadingIcon={<Search />}
+              ref={searchRef}
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={activeSpec?.searchPlaceholder}
+              aria-label="Search"
+              aria-controls={listId}
+              aria-activedescendant={activeDomId}
+            />
             {tabs.length > 1 && (
               <Tabs
                 items={tabItems}

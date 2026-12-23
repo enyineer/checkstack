@@ -34,8 +34,8 @@ describe("ConnectionTestPanel", () => {
     const { getByRole, findByText } = render(<ConnectionTestPanel onTest={() => run.promise} />);
     fireEvent.click(getByRole("button", { name: "Run test" }));
     expect((getByRole("button", { name: "Testing..." }) as HTMLButtonElement).disabled).toBe(true);
-    await act(async () => run.resolve({ ok: true, message: "Authenticated as bot", durationMs: 850 }));
-    expect(await findByText(/Authenticated as bot \(850 ms\)/)).toBeTruthy();
+    await act(async () => run.resolve({ ok: true, message: "Authenticated as bot", durationMs: 1250 }));
+    expect(await findByText(/Authenticated as bot \(1.2 s\)/)).toBeTruthy();
     expect(getByRole("alert").textContent).toContain("Connection works");
   });
 

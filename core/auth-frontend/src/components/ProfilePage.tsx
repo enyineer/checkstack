@@ -19,6 +19,8 @@ import {
   SettingsPageLayout,
   SettingsSection,
   QueryErrorState,
+  useFormErrors,
+  FormError,
 } from "@checkstack/ui";
 import { useSettingsSectionShown } from "@checkstack/frontend-api";
 import { deriveInitial } from "./identity.logic";
@@ -93,6 +95,7 @@ export const ProfilePage = () => {
     },
   });
 
+  const formErrors = useFormErrors();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(undefined);
@@ -169,7 +172,7 @@ export const ProfilePage = () => {
                 resource="your profile"
               />
             ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form {...formErrors.formProps({ onSubmit: handleSubmit })} className="space-y-4">
               <div className="flex items-center gap-3">
                 <span
                   data-avatar
@@ -208,18 +211,16 @@ export const ProfilePage = () => {
 
               <div className="space-y-2" id="field-name">
                 <Label htmlFor="name">Display name</Label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="name"
-                    type="text"
-                    placeholder="Your name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="pl-10"
-                    required
-                  />
-                </div>
+                <Input
+                  leadingIcon={<User />}
+                  id="name"
+                  type="text"
+                  placeholder="Your name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+                <FormError>{formErrors.errorOf("name")}</FormError>
               </div>
 
               <div className="space-y-2" id="field-email">
@@ -232,19 +233,17 @@ export const ProfilePage = () => {
                     />
                   )}
                 </div>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="your@email.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="pl-10"
-                    disabled={!hasCredentialAccount}
-                    required
-                  />
-                </div>
+                <Input
+                  leadingIcon={<Mail />}
+                  id="email"
+                  type="email"
+                  placeholder="your@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={!hasCredentialAccount}
+                  required
+                />
+                <FormError>{formErrors.errorOf("email")}</FormError>
                 {!hasCredentialAccount && (
                   <p className="text-xs text-muted-foreground">
                     Your sign-in provider manages your email address.

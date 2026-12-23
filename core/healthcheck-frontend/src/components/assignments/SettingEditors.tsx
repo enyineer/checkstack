@@ -370,6 +370,8 @@ export function NotificationPolicyEditor({
           const parsed = NotificationPolicySchema.safeParse(next);
           if (parsed.success) onChange(parsed.data);
         }}
+        // The policy always holds every key.
+        onDefaultsFilled={() => {}}
       />
     </fieldset>
   );

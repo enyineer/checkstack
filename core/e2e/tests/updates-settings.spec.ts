@@ -130,7 +130,7 @@ test("the outbound proxy section configures a proxy", async ({ page }) => {
   ).toHaveValue("localhost, 127.0.0.1, .internal", { timeout: NAV });
   const proxyUrl = page.getByLabel("Proxy URL", { exact: false });
   await expect(proxyUrl).toHaveValue("");
-  await expect(proxyUrl).toHaveAttribute("placeholder", "Enter secret value");
+  await expect(proxyUrl).toHaveAttribute("placeholder", "http://proxy.internal:3128");
   await expect(
     page.getByText("A value is stored. Leave empty to keep it."),
   ).toHaveCount(0);

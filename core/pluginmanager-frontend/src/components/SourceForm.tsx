@@ -102,6 +102,7 @@ const FieldsSourceForm: React.FC<Props & { source: InstallSource }> = ({
         schema={source.fields ?? { type: "object", properties: {} }}
         value={value}
         onChange={setValue}
+        onDefaultsFilled={setValue}
         onValidChange={setValid}
       />
       <Button

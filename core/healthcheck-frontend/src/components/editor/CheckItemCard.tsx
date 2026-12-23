@@ -13,6 +13,7 @@ import {
   listSecretFieldKeys,
   Panel,
   Subheading,
+  type DynamicFormProps,
   type FormPart,
   type TemplateCompletionProvider,
 } from "@checkstack/ui";
@@ -37,6 +38,8 @@ export interface CheckItemCardProps {
    */
   storedSecretKeys: string[] | undefined;
   onConfigChange: (config: Record<string, unknown>) => void;
+  /** Defaults the form fills in: for the draft and the saved check. */
+  onDefaultsFilled: DynamicFormProps["onDefaultsFilled"];
   onValidChange: (valid: boolean) => void;
   onRemove: () => void;
   /** Hide "Remove" (the only item, or read-only). */
@@ -68,6 +71,7 @@ export function CheckItemCard({
   collectorDef,
   storedSecretKeys,
   onConfigChange,
+  onDefaultsFilled,
   onValidChange,
   onRemove,
   removable,
@@ -121,10 +125,11 @@ export function CheckItemCard({
           schema={collectorDef.configSchema}
           value={entry.config}
           onChange={onConfigChange}
+          onDefaultsFilled={onDefaultsFilled}
           // Validity covers the whole item: report it once, from the card.
           {...(part === "essential" ? { onValidChange: reportValid } : {})}
           part={part}
-          showInlineErrors={showInlineErrors}
+          revealAllErrors={showInlineErrors}
           idPrefix={`hc-item-${entry.id}`}
           templatePreviewContext={templatePreviewContext}
           resolversDependencyKey={resolversDependencyKey}

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import type { ErrorObject } from "ajv";
 import {
-  describeProblemPath,
   formatStructured,
   parseStructured,
+  problemLine,
   schemaProblems,
 } from "./structuredField.logic";
 
@@ -46,26 +47,37 @@ describe("parseStructured", () => {
   });
 });
 
+const steps = {
+  type: "array",
+  title: "Steps",
+  items: { type: "object", properties: { url: { type: "string", title: "URL" } }, required: ["url"] },
+} as const;
+
 describe("schemaProblems", () => {
-  it("turns JSON pointers into paths with array indexes", () => {
-    expect(
-      schemaProblems({
-        errors: [
-          { instancePath: "/2/url", message: "must be string" },
-          { instancePath: "", message: "must be array" },
-          { instancePath: "/0", message: undefined },
-        ],
-      }),
-    ).toEqual([
-      { path: [2, "url"], message: "must be string" },
-      { path: [], message: "must be array" },
-      { path: [0], message: "is invalid" },
-    ]);
-    expect(schemaProblems({ errors: null })).toEqual([]);
+  const error = (part: Partial<ErrorObject>): ErrorObject => ({
+    keyword: "type",
+    schemaPath: "#",
+    params: { type: "array" },
+    instancePath: "",
+    ...part,
   });
 
-  it("describes a path with 1-based positions", () => {
-    expect(describeProblemPath({ path: [2, "url"] })).toBe("#3 > url");
-    expect(describeProblemPath({ path: [] })).toBe("");
+  it("turns validator errors into problems in people's words, by place", () => {
+    const problems = schemaProblems({
+      propSchema: steps as never,
+      label: "Steps",
+      errors: [
+        error({ instancePath: "/2", keyword: "required", params: { missingProperty: "url" } }),
+        error({}),
+      ],
+    });
+    expect(problems).toEqual([
+      { path: [2, "url"], message: "Enter a URL." },
+      { path: [], message: "Enter a list." },
+    ]);
+    expect(problemLine({ problem: problems[0]!, propSchema: steps as never, label: "Steps" })).toBe(
+      "Step 3, URL: enter a URL",
+    );
+    expect(schemaProblems({ errors: null, propSchema: steps as never, label: "Steps" })).toEqual([]);
   });
 });

@@ -174,7 +174,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
       )}
 
       {pending && (
-        <form
+        <form noValidate
           className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
@@ -219,7 +219,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
               Sign in with {channel}
             </Button>
           )}
-          <form
+          <form noValidate
             className="space-y-2"
             onSubmit={(event) => {
               event.preventDefault();

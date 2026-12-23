@@ -13,6 +13,8 @@ import {
   formatDate,
   LoadingSpinner,
   QueryBoundary,
+  useFormErrors,
+  FormError,
 } from "@checkstack/ui";
 import {
   readyData,
@@ -105,6 +107,7 @@ export const SignInMethodsCard: React.FC = () => {
     }
   };
 
+  const formErrors = useFormErrors();
   const submitForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formFor) return;
@@ -221,7 +224,7 @@ export const SignInMethodsCard: React.FC = () => {
         {formFor && (
           <form
             className="space-y-3 rounded-md border border-border bg-card p-3"
-            onSubmit={(e) => void submitForm(e)}
+            {...formErrors.formProps({ onSubmit: (e) => void submitForm(e) })}
           >
             <p className="text-sm font-medium">
               Connect {nameOf(formFor.id)}
@@ -242,6 +245,7 @@ export const SignInMethodsCard: React.FC = () => {
                   }
                   required
                 />
+                <FormError>{formErrors.errorOf(`connect-${field.name}`)}</FormError>
               </div>
             ))}
             <div className="flex justify-end gap-2">

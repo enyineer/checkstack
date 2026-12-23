@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { connectionTestResultSchema, formatTestDuration, rejectionToResult } from "./connection-test.logic";
+import { connectionTestResultSchema, rejectionToResult, testDurationNote } from "./connection-test.logic";
 
 describe("connectionTestResultSchema", () => {
   it("accepts a result with and without the optional fields", () => {
@@ -15,10 +15,12 @@ describe("connectionTestResultSchema", () => {
   });
 });
 
-describe("formatTestDuration", () => {
-  it("shows milliseconds under a second, seconds above", () => {
-    expect(formatTestDuration({ durationMs: 850 })).toBe("850 ms");
-    expect(formatTestDuration({ durationMs: 1250 })).toBe("1.2 s");
+describe("testDurationNote", () => {
+  it("says how long a test took from one second up, and nothing below", () => {
+    expect(testDurationNote({ durationMs: undefined })).toBeUndefined();
+    expect(testDurationNote({ durationMs: 0 })).toBeUndefined();
+    expect(testDurationNote({ durationMs: 850 })).toBeUndefined();
+    expect(testDurationNote({ durationMs: 1250 })).toBe("1.2 s");
   });
 });
 

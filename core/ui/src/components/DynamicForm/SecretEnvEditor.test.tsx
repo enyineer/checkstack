@@ -49,7 +49,7 @@ describe("SecretEnvEditor secret-name highlight", () => {
     const utils = render(<Harness />);
     fireEvent.click(utils.getByRole("button", { name: /Add secret/ }));
 
-    const secretField = utils.getByPlaceholderText("secret name");
+    const secretField = utils.getByPlaceholderText("Secret name");
     act(() => {
       fireEvent.focus(secretField);
     });

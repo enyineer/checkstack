@@ -13,6 +13,7 @@ import {
   Card,
   Disclosure,
 } from "@checkstack/ui";
+import { useFillStepDefaults } from "./AutomationDefinitionContext";
 import { TargetPicker } from "./target/TargetPicker";
 import { behaviorOptions, type BehaviorOption } from "./outcomes.logic";
 
@@ -54,6 +55,7 @@ export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
         { value: behavior, label: behavior === "first" ? "First" : "All", description: "Not supported by this outcome." },
       ];
   const current = choices.find((option) => option.value === behavior);
+  const fillStepDefaults = useFillStepDefaults({ typeKey: "event", type: value.event, config: value.config ?? {} });
   const hasMore =
     value.filter !== undefined || value.for !== undefined || value.window !== undefined;
   const [moreOpen, setMoreOpen] = React.useState(hasMore);
@@ -124,6 +126,7 @@ export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
             optionsResolvers={optionsResolvers}
             value={value.config ?? {}}
             onChange={(next) => onChange({ ...value, config: next })}
+            onDefaultsFilled={fillStepDefaults}
           />
         </fieldset>
       )}

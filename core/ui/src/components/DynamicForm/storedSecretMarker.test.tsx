@@ -45,6 +45,7 @@ function Harness({
   const [value, setValue] = useState(initial);
   return (
     <DynamicForm
+      onDefaultsFilled={() => {}}
       schema={schema}
       value={value}
       onChange={(next) => {
@@ -70,7 +71,7 @@ describe("SecretField with a stored-secret marker", () => {
     expect(getByText("Stored secret")).toBeTruthy();
     expect(container.innerHTML).not.toContain(AUTOMATION_SECRET_MARKER_PREFIX);
     expect(container.querySelector("input")).toBeNull();
-    expect(queryByRole("button", { name: "Help: Token" })).toBeTruthy();
+    expect(queryByRole("button", { name: "Learn more: Token" })).toBeTruthy();
   });
 
   it("Clear writes the clear sentinel and Undo restores the marker", () => {
@@ -98,7 +99,7 @@ describe("SecretField with a stored-secret marker", () => {
 
   it("a typed value still renders as a normal password input", () => {
     const { container, queryByText } = render(
-      <DynamicForm schema={schema} value={{ token: "typed" }} onChange={() => {}} />,
+      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{ token: "typed" }} onChange={() => {}} />,
     );
     expect(container.querySelector("input")?.value).toBe("typed");
     expect(queryByText("Stored secret")).toBeNull();

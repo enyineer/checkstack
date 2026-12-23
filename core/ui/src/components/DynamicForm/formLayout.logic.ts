@@ -112,6 +112,12 @@ function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** An empty list or record: nothing was entered, whichever of the two it is. */
+function isEmptyCollection(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  return Object.keys(value).length === 0;
+}
+
 /**
  * The labels of the "More options" fields whose value differs from the
  * default, so a collapsed "More options" still says what was changed.
@@ -128,7 +134,7 @@ export function changedAdvancedLabels({
     const value = values[key];
     if (value === undefined || value === "") continue;
     if (propSchema.default !== undefined && sameValue(value, propSchema.default)) continue;
-    if (propSchema.default === undefined && Array.isArray(value) && value.length === 0) continue;
+    if (propSchema.default === undefined && isEmptyCollection(value)) continue;
     out.push(fieldLabel({ key, propSchema }));
   }
   return out;

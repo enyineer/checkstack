@@ -293,7 +293,7 @@ In the editor, the **Concurrency mode** picker names each mode (**Single**, **Pa
 
 ## Durations in the editor
 
-Every time span in the editor (a delay, a wait step's timeout, a dwell, a rate window) is one duration input: quick picks for the common values, or a number with a unit picker. The value is stored as the definition already stores it (`delay.seconds`, `timeout_seconds`, `window.minutes`, a `for:` object such as `{ minutes: 5 }`), so YAML and GitOps files do not change. A value outside the allowed range shows its limit under the input, for example "Must be at most 1 day." for a delay. A wait step's timeout is optional: switch off **Stop waiting after** to wait until the run resumes.
+Every time span in the editor (a delay, a wait step's timeout, a dwell, a rate window) is one duration input: quick picks for the common values, or a number with a unit picker. The value is stored as the definition already stores it (`delay.seconds`, `timeout_seconds`, `window.minutes`, a `for:` object such as `{ minutes: 5 }`), so YAML and GitOps files do not change. A value outside the allowed range shows the allowed limits under the input. A wait step's timeout is optional: switch off **Stop waiting after** to wait until the run resumes.
 
 ## Build, test, and debug
 

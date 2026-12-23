@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { GLOSSARY, forbiddenWordsIn, loadErrorText, requiredMessage } from "./glossary";
+import {
+  GLOSSARY,
+  forbiddenWordsIn,
+  issueText,
+  loadErrorText,
+  midSentence,
+  rangeMessage,
+  requiredMessage,
+} from "./glossary";
 
 const words = (text: string) => forbiddenWordsIn({ text }).map(({ word }) => word);
 
@@ -50,4 +58,37 @@ describe("requiredMessage", () => {
 
 test("loadErrorText is one sentence", () => {
   expect(loadErrorText({ thing: "the jobs" })).toBe("Could not load the jobs.");
+});
+
+describe("rangeMessage", () => {
+  test("names both limits, or the one there is", () => {
+    expect(rangeMessage({ min: "0", max: "100", unit: "%" })).toBe("Enter a number from 0 to 100%.");
+    expect(rangeMessage({ min: "1 second", max: "5 minutes", thing: "a time" })).toBe(
+      "Enter a time from 1 second to 5 minutes.",
+    );
+    expect(rangeMessage({ min: "1", unit: "MB" })).toBe("Enter 1 MB or more.");
+    expect(rangeMessage({ max: "90 days" })).toBe("Enter 90 days or less.");
+    expect(rangeMessage({})).toBeUndefined();
+  });
+});
+
+describe("issueText", () => {
+  test("joins the place and the message into one line", () => {
+    expect(issueText({ place: "Step 2, URL", message: "Enter a full URL." })).toBe(
+      "Step 2, URL: enter a full URL",
+    );
+  });
+
+  test("leaves a message without a place alone and keeps a second sentence", () => {
+    expect(issueText({ message: "Enter a name." })).toBe("Enter a name.");
+    expect(issueText({ place: "Name", message: "Already taken. Choose another one." })).toBe(
+      "Name: already taken. Choose another one.",
+    );
+  });
+
+  test("keeps acronyms and product names capitalized", () => {
+    expect(midSentence({ text: "URL of the page" })).toBe("URL of the page");
+    expect(midSentence({ text: "Slack channel" })).toBe("Slack channel");
+    expect(midSentence({ text: "User name" })).toBe("user name");
+  });
 });

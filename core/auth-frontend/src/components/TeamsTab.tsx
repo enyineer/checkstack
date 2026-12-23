@@ -407,12 +407,13 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
               <FormError id="team-name-error">{nameError}</FormError>
             </div>
             <div>
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description" optional>
+                Description
+              </Label>
               <Textarea
                 id="description"
                 value={formDescription}
                 onChange={(e) => setFormDescription(e.target.value)}
-                placeholder="Optional description"
                 rows={3}
               />
             </div>

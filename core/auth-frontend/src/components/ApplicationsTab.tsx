@@ -386,7 +386,8 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               <FormRow
                 label="Description"
                 htmlFor="create-application-description"
-                hint="Optional. What the application does, so others know why it has access."
+                optional
+                hint="What the application does, so others know why it has access."
               >
                 <Input
                   id="create-application-description"

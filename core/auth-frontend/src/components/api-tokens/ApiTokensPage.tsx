@@ -90,7 +90,7 @@ function CreateTokenDialog({
         {created ? (
           <CopyableValue value={created} label="API token" shownOnce />
         ) : (
-          <form
+          <form noValidate
             id="create-api-token"
             className="space-y-4"
             onSubmit={(event) => {

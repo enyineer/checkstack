@@ -4,9 +4,9 @@ import { SegmentedControl } from "../SegmentedControl";
 import { Textarea } from "../Textarea";
 import { getAjv, loadAjv } from "./ajv-loader";
 import {
-  describeProblemPath,
   formatStructured,
   parseStructured,
+  problemLine,
   schemaProblems,
   type SchemaProblem,
   type StructuredFormat,
@@ -20,6 +20,8 @@ export interface StructuredFieldIssue {
 
 export interface StructuredFieldProps {
   id: string;
+  /** The field's label; it names the entries of a list ("Step 2"). */
+  label: string;
   value: unknown;
   /** The field's JSON Schema node; the typed text is validated against it. */
   propSchema: JsonSchemaProperty;
@@ -48,6 +50,7 @@ const FORMATS = [
  */
 export const StructuredField: React.FC<StructuredFieldProps> = ({
   id,
+  label,
   value,
   propSchema,
   onChange,
@@ -78,6 +81,8 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
     }
   }, [ajv, propSchema]);
 
+  const problemsId = React.useId();
+
   // Re-seed the text when the value changes from outside.
   React.useEffect(() => {
     const serialized = JSON.stringify(value ?? null);
@@ -104,7 +109,7 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
     }
     setSyntax(undefined);
     if (validate && !validate(parsed.value)) {
-      setProblems(schemaProblems({ errors: validate.errors }));
+      setProblems(schemaProblems({ errors: validate.errors, propSchema, label }));
       return;
     }
     setProblems([]);
@@ -123,9 +128,12 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
     setSyntax(undefined);
   };
 
+  // One line per problem: the text's own first, then what the server said about
+  // the saved value, unless it says the same.
   const listed = [
-    ...problems,
-    ...issues.map((issue) => ({ path: [...issue.path], message: issue.message })),
+    ...new Set(
+      [...problems, ...issues].map((problem) => problemLine({ problem, propSchema, label })),
+    ),
   ];
 
   return (
@@ -146,7 +154,7 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
         spellCheck={false}
         onChange={(event) => edit(event.target.value, format)}
         aria-invalid={invalid || syntax !== undefined || problems.length > 0}
-        aria-describedby={errorId}
+        aria-describedby={[errorId, listed.length > 0 ? problemsId : undefined].filter(Boolean).join(" ") || undefined}
         className={cn("min-h-40 font-mono text-xs", syntax !== undefined && "border-destructive")}
       />
       {syntax && (
@@ -155,14 +163,9 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
         </p>
       )}
       {listed.length > 0 && (
-        <ul className="space-y-0.5 text-xs text-destructive" data-testid="structured-field-problems">
-          {listed.map((problem, index) => (
-            <li key={`${describeProblemPath({ path: problem.path })}:${index}`}>
-              {problem.path.length > 0 && (
-                <span className="font-mono">{describeProblemPath({ path: problem.path })}: </span>
-              )}
-              {problem.message}
-            </li>
+        <ul id={problemsId} className="space-y-0.5 text-xs text-destructive" data-testid="structured-field-problems">
+          {listed.map((line) => (
+            <li key={line}>{line}</li>
           ))}
         </ul>
       )}

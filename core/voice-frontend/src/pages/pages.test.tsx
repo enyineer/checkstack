@@ -239,7 +239,6 @@ describe("voice settings page", () => {
     await fresh.findByText("Platform alert call");
     await waitFor(() => expect(fresh.queryByText("Password")).not.toBeNull());
     expect(fresh.queryByPlaceholderText("••••••••")).toBeNull();
-    expect(fresh.queryByPlaceholderText("Enter secret value")).not.toBeNull();
     cleanup();
     const stored = await renderHome({
       rules: [MANAGE, READ, OPERATE, PROVIDER],

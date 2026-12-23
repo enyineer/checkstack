@@ -83,7 +83,7 @@ const lookupConfigSchema = z.object({
     .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Name server to ask instead of the system default (optional).",
+      "Name server to ask. Empty asks the system default.",
     )
     .meta({ title: "Name server" }),
 });

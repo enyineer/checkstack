@@ -136,7 +136,7 @@ const notificationSendConfigSchema = z.object({
   })
     .max(100)
     .optional()
-    .describe("Optional action button label"),
+    .describe("Label of the action button"),
   actionUrl: configString({
     "x-help": {
       summary: "Where the button goes, as a full URL.",
@@ -147,7 +147,7 @@ const notificationSendConfigSchema = z.object({
   })
     .max(2048)
     .optional()
-    .describe("Optional action button URL"),
+    .describe("Where the action button leads"),
 });
 
 export type NotificationSendConfig = z.infer<

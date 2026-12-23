@@ -1,15 +1,15 @@
 import React from "react";
-
-import { EmptyState } from "../../index";
+import { useIssuesRevealed } from "../EditorPage/issue-reveal";
 
 import type { DynamicFormProps } from "./types";
-import {
-  applySchemaDefaults,
-} from "./utils";
+import { applySchemaConstants, fillForm } from "./utils";
+import { isDeepEqual } from "../../hooks/useEditorForm";
 import { deriveClientFieldErrors } from "./validation.logic";
 import { useStoredSecretPaths } from "./useStoredSecretPaths";
+import { fieldIdForPath } from "../field-element";
 import { FormBody } from "./FormBody";
-import { errorForField } from "./formLayout.logic";
+import { errorForField, layoutForm } from "./formLayout.logic";
+import type { FieldProblem } from "./fieldMessages.logic";
 import {
   reportedIssuesToErrors,
   withReportedIssues,
@@ -26,9 +26,11 @@ import { useAjvReady } from "./ajv-loader";
  * secrets, colors, templates, dynamic options, and discriminated unions.
  */
 export const DynamicForm: React.FC<DynamicFormProps> = ({
-  schema,
-  value,
+  schema: givenSchema,
+  value: givenValue,
   onChange,
+  onDefaultsFilled,
+  onProblemsChange,
   onValidChange,
   optionsResolvers,
   resolversDependencyKey,
@@ -46,7 +48,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   sdkTypesResetKey,
   importablePackages,
   templatePreviewContext,
-  showInlineErrors = false,
+  revealAllErrors: revealProp,
   fieldErrors,
   keepExistingSecretFields: loadedSecretFields,
   idPrefix,
@@ -55,6 +57,42 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   // Ajv (JSON-Schema validation) loads lazily; start it now so it is ready long
   // before the first submit.
   useAjvReady();
+
+  // On an editor page the save bar knows about the attempt; elsewhere the
+  // caller says so.
+  const revealedByPage = useIssuesRevealed();
+  const revealAllErrors = revealProp ?? revealedByPage ?? false;
+
+  // A caller may build an equal schema again on every render. Only a different
+  // one opens a new form: a default the person cleared must not come back.
+  const lastSchema = React.useRef(givenSchema);
+  if (lastSchema.current !== givenSchema && !isDeepEqual(lastSchema.current, givenSchema)) {
+    lastSchema.current = givenSchema;
+  }
+  const schema = lastSchema.current;
+
+  // The schema whose defaults were handed to the owner. Until then the form
+  // draws the filled value itself, so nothing flickers; afterwards the owner's
+  // value is the truth, and a default the person cleared stays cleared.
+  const filledFor = React.useRef<typeof schema | undefined>(undefined);
+  const value = React.useMemo(() => {
+    if (!schema?.properties) return givenValue;
+    return filledFor.current === schema
+      ? applySchemaConstants({ schema, value: givenValue })
+      : fillForm({ schema, value: givenValue });
+  }, [schema, givenValue]);
+  React.useEffect(() => {
+    if (!schema?.properties) return;
+    const opening = filledFor.current !== schema;
+    filledFor.current = schema;
+    if (value === givenValue) return;
+    onDefaultsFilled((target) =>
+      opening
+        ? fillForm({ schema, value: target })
+        : applySchemaConstants({ schema, value: target }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the value or the schema changes; a new callback identity must not hand the defaults over again
+  }, [schema, value, givenValue]);
 
   const keepExistingSecretFields = useStoredSecretPaths({
     schema,
@@ -65,25 +103,14 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   // Track previous validity to avoid redundant callbacks
   const prevValidRef = React.useRef<boolean | undefined>(undefined);
 
-  // Top-level field keys the user has interacted with (touched + blurred).
-  // Client-side inline errors only show for touched fields so the form does
-  // not nag while the user is still filling it in for the first time.
-  const [touched, setTouched] = React.useState<Record<string, boolean>>({});
+  // Fields the person changed, and of those the ones they left. Before a save
+  // attempt only the latter show their problem: nothing shouts while typing.
+  const changed = React.useRef(new Set<string>());
+  const [left, setLeft] = React.useState<ReadonlySet<string>>(() => new Set());
 
   // The page's resolvers plus every resolver plugins contributed through
   // `OptionsResolverSlot` (stable identity).
   const resolvers = useFormOptionsResolvers(optionsResolvers);
-
-  // Initialize form with default values from schema
-  React.useEffect(() => {
-    if (!schema || !schema.properties) return;
-
-    // Only update when a default fills a key the value lacks. Comparing
-    // JSON strings fired on key order alone and dirtied pristine editors.
-    const filled = applySchemaDefaults({ schema, value });
-    if (filled.changed) onChange(filled.value);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentional: runs only on schema change. Including onChange would re-fire on parent re-renders; including value would cause an infinite loop since this effect calls onChange(merged)
-  }, [schema]);
 
   // Single source of truth for client-side validation: the same per-field
   // error map drives both the inline messages and the validity boolean
@@ -109,27 +136,31 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
     }
   }, [schema, clientErrors, onValidChange]);
 
-  if (
-    !schema ||
-    !schema.properties ||
-    Object.keys(schema.properties).length === 0
-  ) {
-    return (
-      <EmptyState
-        title="No configuration required"
-        description="This component doesn't require any configuration."
-      />
-    );
+  // Report every problem in the order of the fields.
+  const reportProblems = React.useRef(onProblemsChange);
+  reportProblems.current = onProblemsChange;
+  const lastReported = React.useRef("[]");
+  React.useEffect(() => {
+    if (!reportProblems.current || !schema?.properties) return;
+    const problems = problemsInFormOrder({ schema, value, errors: clientErrors, idPrefix });
+    const serialized = JSON.stringify(problems);
+    if (serialized === lastReported.current) return;
+    lastReported.current = serialized;
+    reportProblems.current(problems);
+  }, [schema, value, clientErrors, idPrefix]);
+
+  // A schema without fields has nothing to draw. A page that wants to say so
+  // does it in its own words.
+  if (!schema?.properties || Object.keys(schema.properties).length === 0) {
+    return null;
   }
 
   // Inline messages: server-supplied `fieldErrors` (exact key or a nested
-  // `key.*` path) always show; client errors only when inline errors are
-  // enabled AND the field has been touched.
+  // `key.*` path) always show; the form's own after a save attempt, or for a
+  // field the person changed and left.
   const shownErrors: Record<string, string> = {};
-  if (showInlineErrors) {
-    for (const [key, message] of Object.entries(clientErrors)) {
-      if (touched[key]) shownErrors[key] = message;
-    }
+  for (const [path, message] of Object.entries(clientErrors)) {
+    if (revealAllErrors || left.has(path.split(".")[0] ?? path)) shownErrors[path] = message;
   }
   if (fieldErrors) {
     for (const key of Object.keys(schema.properties)) {
@@ -175,12 +206,11 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
         templatePreviewContext,
       }}
       onFieldChange={({ key, value: val }) => {
-        // First interaction marks the field touched so its inline required
-        // error can appear (covers touched-then-blanked).
-        if (showInlineErrors && !touched[key]) {
-          setTouched((prev) => ({ ...prev, [key]: true }));
-        }
+        changed.current.add(key);
         onChange({ ...value, [key]: val });
+      }}
+      onFieldBlur={(key) => {
+        if (changed.current.has(key) && !left.has(key)) setLeft(new Set([...left, key]));
       }}
       onFieldsChange={({ patch }) => onChange({ ...value, ...patch })}
       onReportIssues={({ key, issues }) =>
@@ -189,3 +219,32 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
     />
   );
 };
+
+/** The form's problems as a page lists them: in field order, with the DOM id of each field. */
+function problemsInFormOrder({
+  schema,
+  value,
+  errors,
+  idPrefix,
+}: {
+  schema: DynamicFormProps["schema"];
+  value: Record<string, unknown>;
+  errors: Readonly<Record<string, string>>;
+  idPrefix: string | undefined;
+}): FieldProblem[] {
+  const order = layoutForm({ schema, values: value })
+    .flatMap((section) => [...section.fields, ...section.advanced])
+    .map((field) => field.key);
+  const position = (path: string): number => {
+    const index = order.indexOf(path.split(".")[0] ?? path);
+    return index === -1 ? order.length : index;
+  };
+  return Object.entries(errors)
+    .map(([path, message]) => ({
+      path,
+      message,
+      kind: "other" as const,
+      fieldId: fieldIdForPath({ idPrefix, path }),
+    }))
+    .toSorted((a, b) => position(a.path) - position(b.path));
+}

@@ -46,12 +46,13 @@ describe("ConnectorTypePicker", () => {
   it("moves and selects with the arrow keys, skipping a disabled card", () => {
     const onSelect = mock(() => {});
     const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" onSelect={onSelect} />);
-    fireEvent.keyDown(getByRole("radio", { name: /Slack/ }), { key: "ArrowRight" });
+    getByRole("radio", { name: /Slack/ }).focus();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
     expect(onSelect).toHaveBeenLastCalledWith("email");
-    fireEvent.keyDown(getByRole("radio", { name: /Email/ }), { key: "ArrowRight" });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
     // Teams is disabled: wraps to Slack.
     expect(onSelect).toHaveBeenLastCalledWith("slack");
-    fireEvent.keyDown(getByRole("radio", { name: /Slack/ }), { key: "End" });
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
     expect(onSelect).toHaveBeenLastCalledWith("email");
   });
 
@@ -78,6 +79,7 @@ describe("ConnectorTypePicker", () => {
 
   it("is opaque", () => {
     const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" onSelect={() => {}} />);
-    expect(getByRole("radio", { name: /Slack/ }).className).toContain("bg-card");
+    expect(getByRole("radio", { name: /Slack/ }).className).toContain("bg-selection");
+    expect(getByRole("radio", { name: /Email/ }).className).toContain("bg-card");
   });
 });

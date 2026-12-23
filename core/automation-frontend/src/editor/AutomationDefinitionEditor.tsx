@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, QueryErrorState, Spinner } fr
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import {
   AutomationDefinitionProvider,
+  type FillDefinitionDefaults,
 } from "./AutomationDefinitionContext";
 import {
   AutomationRegistryProvider,
@@ -24,6 +25,8 @@ import type { ExampleDataChoice } from "./example-data.logic";
 export interface AutomationDefinitionEditorProps {
   value: AutomationDefinition;
   onChange: (next: AutomationDefinition) => void;
+  /** Defaults a step's form fills in: for the draft and the saved copy. */
+  onDefaultsFilled: FillDefinitionDefaults;
   disabled?: boolean;
   /**
    * Id of the automation being edited, if it already exists (omitted for
@@ -65,7 +68,7 @@ export const AutomationDefinitionEditor: React.FC<
     initialExampleRunId={props.initialExampleRunId}
     onExampleChoiceChange={props.onExampleChoiceChange}
   >
-    <AutomationDefinitionProvider definition={props.value}>
+    <AutomationDefinitionProvider definition={props.value} onDefaultsFilled={props.onDefaultsFilled}>
       <EditorBody {...props} />
     </AutomationDefinitionProvider>
   </AutomationRegistryProvider>

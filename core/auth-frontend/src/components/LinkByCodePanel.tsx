@@ -138,7 +138,7 @@ export const LinkByCodePanel: React.FC<{
       </Button>
 
       {openChannel && (
-        <form className="space-y-2" onSubmit={submit}>
+        <form noValidate className="space-y-2" onSubmit={submit}>
           <Label htmlFor="link-code">
             Enter the code sent to {openChannel.label}
           </Label>

@@ -1,11 +1,11 @@
 import React from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, CircleExclamationPoint, Hourglass, Loader2, Play } from "lucide-react";
-import { cn } from "../../utils";
+import { cn, focusRing, touchHitArea } from "../../utils";
 import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "../Alert";
 import { Button } from "../Button";
 import { usePerformance } from "../PerformanceProvider";
 import {
-  formatTestDuration,
+  testDurationNote,
   rejectionToResult,
   type ConnectionTestResult,
   type ConnectionTestState,
@@ -43,7 +43,7 @@ function FailureDetails({ details }: { details: string }) {
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        className={cn(focusRing, touchHitArea, "flex items-center gap-1 rounded text-xs text-muted-foreground hover:text-foreground")}
       >
         {open ? <ChevronDown className="size-3.5" aria-hidden /> : <ChevronRight className="size-3.5" aria-hidden />}
         {open ? "Hide details" : "Show details"}
@@ -107,6 +107,8 @@ export function ConnectionTestPanel({
   };
 
   const running = state.phase === "running";
+  const duration =
+    state.phase === "done" ? testDurationNote({ durationMs: state.result.durationMs }) : undefined;
   const SpinnerIcon = isLowPower ? Hourglass : Loader2;
   return (
     <div className={cn("space-y-3", className)}>
@@ -139,7 +141,7 @@ export function ConnectionTestPanel({
             <AlertTitle>Connection works</AlertTitle>
             <AlertDescription>
               {state.result.message}
-              {state.result.durationMs !== undefined && ` (${formatTestDuration({ durationMs: state.result.durationMs })})`}
+              {duration && ` (${duration})`}
             </AlertDescription>
           </AlertContent>
         </Alert>
@@ -153,7 +155,7 @@ export function ConnectionTestPanel({
             <AlertTitle>Connection failed</AlertTitle>
             <AlertDescription>
               {state.result.message}
-              {state.result.durationMs !== undefined && ` (${formatTestDuration({ durationMs: state.result.durationMs })})`}
+              {duration && ` (${duration})`}
             </AlertDescription>
             {state.result.details && <FailureDetails details={state.result.details} />}
           </AlertContent>

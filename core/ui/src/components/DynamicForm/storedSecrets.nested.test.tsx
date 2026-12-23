@@ -44,6 +44,7 @@ function Harness({ onValue }: { onValue?: (value: Record<string, unknown>) => vo
   const [value, setValue] = useState<Record<string, unknown>>(loaded);
   return (
     <DynamicForm
+      onDefaultsFilled={() => {}}
       schema={schema}
       value={value}
       onChange={(next) => {

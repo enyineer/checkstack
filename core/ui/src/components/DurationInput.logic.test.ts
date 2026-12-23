@@ -58,8 +58,8 @@ describe("DurationInput logic", () => {
   });
 
   it("words bounds problems for people", () => {
-    expect(durationBoundsError({ ms: 1000, min: "5s" })).toBe("Must be at least 5 seconds.");
-    expect(durationBoundsError({ ms: 2 * 3_600_000, max: "1h" })).toBe("Must be at most 1 hour.");
+    expect(durationBoundsError({ ms: 1000, min: "5s" })).toBe("Enter 5 seconds or more.");
+    expect(durationBoundsError({ ms: 2 * 3_600_000, max: "1h" })).toBe("Enter 1 hour or less.");
     expect(durationBoundsError({ ms: 10_000, min: "5s", max: "1h" })).toBeUndefined();
     expect(durationBoundsError({ ms: undefined, min: "5s" })).toBeUndefined();
   });

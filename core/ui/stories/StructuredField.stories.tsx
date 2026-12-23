@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { Label } from "../src/components/Label";
+import { FormRow } from "../src/components/FormRow";
 import { StructuredField } from "../src/components/DynamicForm/StructuredField";
 
 const meta: Meta<typeof StructuredField> = {
@@ -34,16 +34,16 @@ const Demo: React.FC<{ issues?: Array<{ path: Array<string | number>; message: s
 }) => {
   const [value, setValue] = React.useState<unknown>([{ id: "login", url: "https://example.com" }]);
   return (
-    <div className="w-full max-w-[560px] max-w-full space-y-1">
-      <Label htmlFor="structured-demo">Steps</Label>
+    <FormRow label="Steps" htmlFor="structured-demo" className="w-full max-w-[560px]">
       <StructuredField
         id="structured-demo"
+        label="Steps"
         value={value}
         propSchema={schema as never}
         onChange={setValue}
         issues={issues}
       />
-    </div>
+    </FormRow>
   );
 };
 

@@ -138,6 +138,11 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             }
             config={config}
             onConfigChange={(next) => editor.patch({ config: next })}
+            onDefaultsFilled={(fill) =>
+              editor.fillDefaults((form) =>
+                form.pluginId === selectedPluginId ? { ...form, config: fill(form.config) } : form,
+              )
+            }
             storedSecretFields={
               selectedPluginId === editor.data?.pluginId
                 ? editor.data?.storedSecretFields

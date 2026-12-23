@@ -107,7 +107,7 @@ export const PrometheusScrapeConfigSchema = z.object({
     .max(4096)
     .optional()
     .describe(
-      "Optional bearer token sent as an Authorization header. Stored encrypted; supports a ${{ secrets.NAME }} reference.",
+      "Bearer token sent as an Authorization header. Stored encrypted; supports a ${{ secrets.NAME }} reference.",
     ),
 });
 export type PrometheusScrapeConfig = z.infer<typeof PrometheusScrapeConfigSchema>;

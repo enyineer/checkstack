@@ -32,3 +32,8 @@ export const Required: Story = {
     </div>
   ),
 };
+
+/** The muted word for a field that may stay empty. */
+export const Optional: Story = {
+  render: () => <Label optional>Description</Label>,
+};

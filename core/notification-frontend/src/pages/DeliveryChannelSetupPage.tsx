@@ -120,7 +120,7 @@ const ChannelSetupForm: React.FC<{
 
   // The draft starts from the stored settings with the schema defaults filled
   // in, so an untouched page is not dirty.
-  const [initial] = useState(() => ({
+  const [initial, setInitial] = useState(() => ({
     config: applySchemaDefaults({ schema, value: strategy.config ?? {} }).value,
     layout: layoutSchema
       ? applySchemaDefaults({ schema: layoutSchema, value: strategy.layoutConfig ?? {} }).value
@@ -276,6 +276,10 @@ const ChannelSetupForm: React.FC<{
         schema,
         value: config,
         onChange: setConfig,
+        onDefaultsFilled: (fill) => {
+          setConfig(fill);
+          setInitial((previous) => ({ ...previous, config: fill(previous.config) }));
+        },
         idPrefix: CHANNEL_FIELD_PREFIX,
         keptSecrets,
         errors: fieldErrors,
@@ -325,7 +329,10 @@ const ChannelSetupForm: React.FC<{
             schema={layoutSchema}
             value={layout}
             onChange={setLayout}
-            showInlineErrors
+            onDefaultsFilled={(fill) => {
+              setLayout(fill);
+              setInitial((previous) => ({ ...previous, layout: fill(previous.layout) }));
+            }}
             fieldErrors={layoutErrors}
             idPrefix={CHANNEL_LAYOUT_FIELD_PREFIX}
           />

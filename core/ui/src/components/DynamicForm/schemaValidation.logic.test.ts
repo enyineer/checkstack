@@ -38,9 +38,9 @@ describe("validateWithZod", () => {
     const byPath = Object.fromEntries(problems.map((problem) => [problem.path, problem]));
     expect(byPath.url).toEqual({ path: "url", kind: "format", message: "Enter a full URL, e.g. https://example.com." });
     expect(byPath.email.kind).toBe("format");
-    expect(byPath.timeoutMs.message).toBe("Must be at least 1 second.");
-    expect(byPath.retries).toEqual({ path: "retries", kind: "range", message: "Must be at most 5." });
-    expect(byPath.token).toEqual({ path: "token", kind: "required", message: "Token is required." });
+    expect(byPath.timeoutMs.message).toBe("Enter a time from 1 second to 1 minute.");
+    expect(byPath.retries).toEqual({ path: "retries", kind: "range", message: "Enter a number from 0 to 5." });
+    expect(byPath.token).toEqual({ path: "token", kind: "required", message: "Enter a token." });
   });
 
   it("skips a blank secret kept from the stored value", () => {
@@ -62,8 +62,8 @@ describe("validateAgainstJsonSchema", () => {
     });
     const byPath = Object.fromEntries(problems.map((problem) => [problem.path, problem.message]));
     expect(byPath.url).toBe("Enter a full URL, e.g. https://example.com.");
-    expect(byPath.timeoutMs).toBe("Must be at most 1 minute.");
-    expect(byPath.token).toBe("Token is required.");
+    expect(byPath.timeoutMs).toBe("Enter a time from 1 second to 1 minute.");
+    expect(byPath.token).toBe("Enter a token.");
   });
 
   it("ignores fields hidden by a condition", () => {

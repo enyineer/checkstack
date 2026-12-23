@@ -23,6 +23,8 @@ import {
   usePerformance,
   cn,
   linkClass,
+  useFormErrors,
+  FormError,
 } from "@checkstack/ui";
 import { useEnabledStrategies } from "../hooks/useEnabledStrategies";
 import { SocialProviderButton } from "./SocialProviderButton";
@@ -63,6 +65,7 @@ export const RegisterPage = () => {
   const checkingRegistration = registrationRead.state === "loading";
   const registrationAllowed = registrationData?.allowRegistration ?? true;
 
+  const formErrors = useFormErrors();
   const handleCredentialRegister = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -289,7 +292,7 @@ export const RegisterPage = () => {
           <div className="space-y-4">
             {/* Credential Registration Form */}
             {hasCredential && (
-              <form className="space-y-4" onSubmit={handleCredentialRegister}>
+              <form className="space-y-4" {...formErrors.formProps({ onSubmit: handleCredentialRegister })}>
                 <div className="space-y-2">
                   <Label htmlFor="name">Name</Label>
                   <Input
@@ -300,6 +303,7 @@ export const RegisterPage = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                   />
+                  <FormError>{formErrors.errorOf("name")}</FormError>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
@@ -311,6 +315,7 @@ export const RegisterPage = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
+                  <FormError>{formErrors.errorOf("email")}</FormError>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">Password</Label>
@@ -320,6 +325,7 @@ export const RegisterPage = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
+                  <FormError>{formErrors.errorOf("password")}</FormError>
                   {validationErrors.length > 0 && (
                     <ul className="text-sm text-muted-foreground list-disc pl-5 space-y-1">
                       {validationErrors.map((validationError, i) => (

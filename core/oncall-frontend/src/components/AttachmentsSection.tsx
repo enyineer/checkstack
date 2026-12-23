@@ -302,7 +302,7 @@ export const AttachmentsSection: React.FC<{
           )}
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="oc-attach-policy">Escalation policy (optional)</Label>
+          <Label htmlFor="oc-attach-policy" optional>Escalation policy</Label>
           <Select
             value={policyId ?? NO_POLICY}
             onValueChange={(next) =>
@@ -324,8 +324,8 @@ export const AttachmentsSection: React.FC<{
         </div>
         {canRaiseAlerts && (
           <div className="grid gap-2">
-            <Label htmlFor="oc-attach-secret">
-              Alert service key (optional)
+            <Label htmlFor="oc-attach-secret" optional>
+              Alert service key
             </Label>
             <Select
               value={serviceSecret ?? NO_SECRET}
@@ -359,7 +359,7 @@ export const AttachmentsSection: React.FC<{
         )}
         {canRaiseAlerts && serviceSecret && (
           <FormGrid>
-            <FormRow label="Alert priority (optional)" htmlFor="oc-attach-priority">
+            <FormRow label="Alert priority" optional htmlFor="oc-attach-priority">
               <Input
                 id="oc-attach-priority"
                 value={priority}
@@ -368,7 +368,7 @@ export const AttachmentsSection: React.FC<{
                 onChange={(event) => setPriority(event.target.value)}
               />
             </FormRow>
-            <FormRow label="Escalation target (optional)" htmlFor="oc-attach-escalation">
+            <FormRow label="Escalation target" optional htmlFor="oc-attach-escalation">
               <Input
                 id="oc-attach-escalation"
                 value={escalationTarget}

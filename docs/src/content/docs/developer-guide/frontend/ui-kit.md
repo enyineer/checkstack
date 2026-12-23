@@ -36,6 +36,9 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | A "Loading..." paragraph | `Skeleton`, `Spinner label="..."`, `QueryBoundary` |
 | A destructive error line for a failed read | `QueryErrorState compact` |
 | A destructive error line under a field (`live={false}`: an error value in a table cell) | `FormError` |
+| An icon laid over an input with `pl-9` | `leadingIcon` on `Input` / `PasswordField` |
+| "(optional)" in a label | `optional` on `FormRow` / `Label` |
+| The browser's own form messages | `useFormErrors` |
 | A hand-made progress bar | `ProgressBar` (several parts: `DistributionBar`) |
 | `navigator.clipboard.writeText` | `useCopyToClipboard`, `CopyButton`, `CopyableValue` |
 | `date-fns` `format()` / `formatDistanceToNow()` | `DateTimeText`, `useDateFormatters` |

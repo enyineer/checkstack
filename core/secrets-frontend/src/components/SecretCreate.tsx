@@ -118,7 +118,7 @@ const Section: React.FC<{
     teamId,
   });
   return (
-    <form
+    <form noValidate
       className="space-y-2 border-t border-border pt-2"
       aria-label="New secret"
       onSubmit={(event) => {

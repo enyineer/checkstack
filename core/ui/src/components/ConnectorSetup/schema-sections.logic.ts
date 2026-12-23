@@ -1,4 +1,7 @@
-import { formatDuration } from "@checkstack/common";
+import { formatDuration, midSentence, storedDurationToMs } from "@checkstack/common";
+import { fieldIdForPath } from "../field-element";
+import { listItemNoun, problemSentence } from "../DynamicForm/fieldMessages.logic";
+import { fieldLabel } from "../DynamicForm/utils";
 import type { EditorIssue } from "../EditorPage";
 import { prepareConfigSubmit } from "../DynamicForm/configSubmit.logic";
 import type { JsonSchema, JsonSchemaProperty } from "../DynamicForm/types";
@@ -99,27 +102,34 @@ export function mergeSectionValue({
   return merged;
 }
 
-/** `300` seconds -> "5 min". */
-export function formatSecondsShort({ seconds }: { seconds: number }): string {
-  return formatDuration({ ms: seconds * 1000, style: "compact" });
-}
+/** A time field that says how often something runs. */
+const REPEATS = /interval|every|how often|frequency/i;
 
 function describeValue({
+  key,
   property,
   value,
 }: {
+  key: string;
   property: JsonSchemaProperty;
   value: unknown;
 }): string | undefined {
   if (value === undefined || value === null || value === "") return undefined;
-  const label = property.title ?? "";
+  const label = fieldLabel({ key, propSchema: property });
   if (typeof value === "boolean") return value ? label : undefined;
-  if (Array.isArray(value)) return value.length === 0 ? undefined : `${value.length} ${label.toLowerCase()}`;
+  if (Array.isArray(value)) {
+    if (value.length === 0) return undefined;
+    const noun = value.length === 1 ? listItemNoun({ label, propSchema: property }) : label;
+    return `${value.length} ${midSentence({ text: noun })}`;
+  }
   if (typeof value === "string" && property["x-enum-labels"]?.[value]) {
     return property["x-enum-labels"][value].label;
   }
-  if (typeof value === "number" && property["x-duration"]) {
-    return `every ${formatSecondsShort({ seconds: value })}`;
+  const duration = property["x-duration"];
+  if (typeof value === "number" && duration) {
+    const storedAs = typeof duration === "object" && duration.storedAs !== "object" ? duration.storedAs : "s";
+    const text = formatDuration({ ms: storedDurationToMs({ value, storedAs: storedAs ?? "s" }) ?? 0 });
+    return REPEATS.test(`${key} ${label}`) ? `every ${text}` : `${label} ${text}`;
   }
   if (typeof value === "object") return undefined;
   return String(value);
@@ -145,16 +155,18 @@ export function schemaSectionSummary({
     if (!property || property["x-hidden"]) continue;
     const current = value[key];
     if (property["x-secret"]) {
-      const label = property.title ?? key;
+      const label = fieldLabel({ key, propSchema: property });
       if (typeof current === "string" && current.trim() !== "") parts.push(`${label} set`);
       else if (keptSecrets.includes(key)) parts.push(`${label} stored`);
-      else parts.push(`No ${label.toLowerCase()}`);
+      else parts.push(`No ${midSentence({ text: label })}`);
       continue;
     }
-    const described = describeValue({ property, value: current });
+    const described = describeValue({ key, property, value: current });
     if (described) parts.push(described);
   }
-  return parts.length === 0 ? "Not set yet" : parts.join(", ");
+  if (parts.length === 0) return "Not set yet";
+  const line = parts.join(", ");
+  return line.startsWith("every ") ? `E${line.slice(1)}` : line;
 }
 
 /**
@@ -165,56 +177,14 @@ export function schemaSectionSummary({
  * the one given to the section forms.
  */
 export function schemaFieldAnchor({ idPrefix, path }: { idPrefix: string; path: string }): string {
-  const [key = path, ...rest] = path.split(".");
-  let id = `${idPrefix}-${key}`;
-  for (const segment of rest) {
-    id = /^\d+$/.test(segment) ? `${id}[${segment}]` : `${id}.${segment}`;
-  }
-  return id;
-}
-
-/** One nesting step at the end of a field id: `.child` or `[index]`. */
-const LAST_NESTED_SEGMENT = /(?:\.[^.[\]]+|\[\d+\])$/;
-
-/**
- * An anchor and its ancestors, deepest first:
- * `p-a[0].b` -> `p-a[0].b`, `p-a[0]`, `p-a`. An anchor outside the field
- * namespace (a section, the type picker) is its own only entry.
- */
-export function schemaAnchorChain({ idPrefix, anchor }: { idPrefix: string; anchor: string }): string[] {
-  if (!anchor.startsWith(`${idPrefix}-`)) return [anchor];
-  const chain = [anchor];
-  let current = anchor;
-  while (LAST_NESTED_SEGMENT.test(current)) {
-    current = current.replace(LAST_NESTED_SEGMENT, "");
-    chain.push(current);
-  }
-  return chain;
-}
-
-/**
- * Where a jump to `anchor` lands: the deepest field of its chain that is on
- * the page (`exists`), else the nearest ancestor that is, else the top-level
- * field. A nested error then focuses its own input, not its parent's.
- */
-export function resolveSchemaAnchor({
-  idPrefix,
-  anchor,
-  exists,
-}: {
-  idPrefix: string;
-  anchor: string;
-  exists: (id: string) => boolean;
-}): string {
-  const chain = schemaAnchorChain({ idPrefix, anchor });
-  return chain.find((id) => exists(id)) ?? chain.at(-1) ?? anchor;
+  return fieldIdForPath({ idPrefix, path });
 }
 
 /**
  * What blocks the save, each anchored on its field: every invalid config
- * field in section order. Messages name the field. A nested error is
- * anchored on its own (deepest) field id; resolve it with
- * `resolveSchemaAnchor` when jumping, since a nested input may not render.
+ * field in section order. Messages name the field and, for a nested one, its
+ * place ("Step 2, URL: enter a full URL"). A nested error is anchored on its
+ * own (deepest) field id; the jump falls back to the nearest field around it.
  * `section` is the issue's section id, so the save bar's counts and the
  * section index badges land on the right section.
  */
@@ -242,12 +212,10 @@ export function schemaSectionIssues({
     });
     if (prepared.ok) continue;
     for (const [path, message] of Object.entries(prepared.errors)) {
-      const key = path.split(".")[0] ?? path;
-      const label = section.schema.properties?.[key]?.title ?? key;
       issues.push({
         section: section.id,
         anchor: schemaFieldAnchor({ idPrefix, path }),
-        message: message.includes(label) ? message.replace(/\.$/, "") : `${label}: ${message.replace(/\.$/, "")}`,
+        message: problemSentence({ schema: section.schema, path, message }),
       });
     }
   }
@@ -284,9 +252,13 @@ export function serverFieldIssues({
 }): EditorIssue[] {
   const issues: EditorIssue[] = [];
   for (const [path, message] of Object.entries(errors)) {
-    const section = sectionOfFieldPath({ sections, path });
-    if (section === undefined) continue;
-    issues.push({ section, anchor: schemaFieldAnchor({ idPrefix, path }), message });
+    const section = sections.find((entry) => entry.keys.includes(path.split(".")[0] ?? path));
+    if (!section) continue;
+    issues.push({
+      section: section.id,
+      anchor: schemaFieldAnchor({ idPrefix, path }),
+      message: problemSentence({ schema: section.schema, path, message }),
+    });
   }
   return issues;
 }

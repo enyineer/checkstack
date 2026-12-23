@@ -197,7 +197,7 @@ export function PronunciationsView({
       )}
 
       {canManage && (
-        <form
+        <form noValidate
           className="space-y-3 rounded-md border border-border bg-card p-3"
           onSubmit={(event) => {
             event.preventDefault();

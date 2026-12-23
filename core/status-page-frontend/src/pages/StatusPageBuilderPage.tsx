@@ -997,7 +997,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                     </SelectContent>
                   </Select>
                 </FormRow>
-                <FormRow label="Link color" htmlFor="status-page-brand-color" help="Your brand color, used for links and the focus ring. Status colors and buttons stay unchanged.">
+                <FormRow label="Link color" htmlFor="status-page-brand-color" hint="Your brand color, used for links and the focus ring. Status colors and buttons stay unchanged.">
                   <BrandColorField
                     id="status-page-brand-color"
                     hsl={brandColor}
@@ -1011,7 +1011,8 @@ export const StatusPageBuilderPage: React.FC = () => {
                     onChange={(e) => setLogoUrl(e.target.value)}
                   />
                 </FormRow>
-                <FormRow label="Visible environments" htmlFor="status-page-environments" help="Leave empty to show all environments. When set, the page shows status, incidents, maintenance and uptime only for systems in the selected environments (a system in several environments appears when any of them is shown)." className="sm:col-span-2">
+                <FormRow label="Visible environments" htmlFor="status-page-environments" hint="Leave empty to show all environments."
+            more={{ summary: "When set, the page shows status, incidents, maintenance and uptime only for systems in the selected environments (a system in several environments appears when any of them is shown)." }} className="sm:col-span-2">
                   <ResourcePicker
                     id="status-page-environments"
                     multiple
@@ -1125,7 +1126,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                             ),
                           )
                         }
-                        placeholder="Block heading (optional)"
+                        placeholder="Block heading"
                         aria-label="Block heading"
                       />
                       <WidgetConfigEditor

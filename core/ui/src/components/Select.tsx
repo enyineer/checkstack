@@ -12,6 +12,15 @@ import type {
   SelectValueProps,
 } from "./primitive-props";
 
+/**
+ * The look of every button that opens a list and shows the chosen value
+ * (`SelectTrigger`, the searchable pickers of the generated forms): the same
+ * border, opaque fill and text as `Input`. The height comes on top, from
+ * `controlHeightFor`. Never copy these classes; a second copy drifts.
+ */
+export const selectTriggerClass =
+  "flex w-full min-w-0 items-center justify-between gap-2 rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:line-clamp-1";
+
 const Select: React.FC<SelectProps> = SelectPrimitive.Root;
 
 const SelectGroup: React.ForwardRefExoticComponent<
@@ -32,14 +41,14 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      focusRing, controlHeightFor({ size: controlSize }), "flex w-full items-center justify-between rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
+      focusRing, controlHeightFor({ size: controlSize }), selectTriggerClass,
       className
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 opacity-50" />
+      <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -83,7 +92,7 @@ SelectScrollDownButton.displayName =
 const SelectContent = React.forwardRef<
   HTMLDivElement,
   SelectContentProps
->(({ className, children, position = "popper", ...props }, ref) => {
+>(({ className, children, position = "popper", collisionPadding = 8, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   return (
     <SelectPrimitive.Portal>
@@ -93,10 +102,15 @@ const SelectContent = React.forwardRef<
           "relative z-[100] max-h-96 min-w-[8rem] overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-float",
           !isLowPower && "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
           position === "popper" &&
+            // As wide as its longest option, but never wider than a readable
+            // line (or the trigger), and never past the edge of the screen.
+            "max-w-[min(var(--radix-select-content-available-width),max(var(--radix-select-trigger-width),24rem))]",
+          position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
           className
         )}
         position={position}
+        collisionPadding={collisionPadding}
         {...props}
       >
       <SelectScrollUpButton />
@@ -130,12 +144,23 @@ SelectLabel.displayName = SelectPrimitive.Label.displayName;
 
 const SelectItem = React.forwardRef<
   HTMLDivElement,
-  SelectItemProps
->(({ className, children, ...props }, ref) => (
+  SelectItemProps & {
+    /**
+     * A muted line under the option that explains it. It shows in the open
+     * list only: the closed control repeats just the option's name.
+     */
+    description?: React.ReactNode;
+  }
+>(({ className, children, description, ...props }, ref) => {
+  const nameId = React.useId();
+  const descriptionId = React.useId();
+  return (
   <SelectPrimitive.Item
     ref={ref}
+    // Everything the option shows is its name, the explanation included.
+    {...(description ? { "aria-labelledby": `${nameId} ${descriptionId}` } : {})}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none rounded focus:bg-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none rounded focus:bg-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       touchTargetHeight,
       className
     )}
@@ -147,9 +172,19 @@ const SelectItem = React.forwardRef<
       </SelectPrimitive.ItemIndicator>
     </span>
 
-    <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+    <span className="min-w-0 break-words">
+      <span id={nameId}>
+        <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      </span>{" "}
+      {description && (
+        <span id={descriptionId} className="block text-xs text-muted-foreground">
+          {description}
+        </span>
+      )}
+    </span>
   </SelectPrimitive.Item>
-));
+  );
+});
 SelectItem.displayName = SelectPrimitive.Item.displayName;
 
 const SelectSeparator = React.forwardRef<

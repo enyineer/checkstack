@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
-import { cn, focusRing } from "../../utils";
+import { cn, controlHeight, focusRing } from "../../utils";
+import { selectTriggerClass } from "../Select";
 
 import {
   Badge,
@@ -10,7 +11,6 @@ import {
   DialogTitle,
   DialogDescription,
   Input,
-  LabelWithHelp,
   Select,
   SelectContent,
   SelectItem,
@@ -45,7 +45,6 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   id,
   label,
   description,
-  help,
   value,
   isRequired,
   resolverName,
@@ -57,8 +56,9 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   optionsResolvers,
   resolversDependencyKey,
   onChange,
-  hideHeader,
   onOptionsLoaded,
+  invalid = false,
+  errorId,
 }) => {
   // Resolver options always carry STRING values, but a number/integer field
   // stores a NUMBER. Bridge both directions here: `valueString` is what option
@@ -237,21 +237,31 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   }, [options, valueString]);
 
   const cleanDesc = getCleanDescription(description);
-  const header = hideHeader ? undefined : (
-    <div>
-      <LabelWithHelp
-        htmlFor={id}
-        help={help}
-        subject={label}
-        required={isRequired}
+  // Loading and failed share the size and the opaque fill of the control they
+  // stand in for, so nothing jumps when the options arrive.
+  if (loading || error) {
+    return (
+      <div
+        id={id}
+        role={error ? "alert" : "status"}
+        className={cn(
+          controlHeight,
+          selectTriggerClass,
+          "justify-start",
+          error && "h-auto min-h-8 border-destructive text-destructive",
+        )}
       >
-        {label}
-      </LabelWithHelp>
-      {cleanDesc && (
-        <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
-      )}
-    </div>
-  );
+        {error ? (
+          <span className="[&]:line-clamp-none">{error}</span>
+        ) : (
+          <>
+            <Spinner size="sm" className="text-muted-foreground" />
+            <span className="text-muted-foreground">Loading options...</span>
+          </>
+        )}
+      </div>
+    );
+  }
 
   // Catalog style: a trigger button + a browsable modal of cards showing each
   // option's label AND description, so the operator can tell options apart by
@@ -260,35 +270,22 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   if (optionsStyle === "catalog") {
     const selected = options.find((opt) => opt.value === valueString);
     return (
-      <div className="space-y-2">
-        {header}
-        {loading ? (
-          <div className="flex items-center gap-2 h-10 px-3 border rounded-md bg-muted/50">
-            <Spinner size="sm" className="text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">
-              Loading options...
-            </span>
-          </div>
-        ) : error ? (
-          <div className="flex items-center h-10 px-3 border border-destructive rounded-md bg-destructive/10">
-            <span className="text-sm text-destructive">{error}</span>
-          </div>
-        ) : (
+      <div>
           <button
             id={id}
             type="button"
+            aria-invalid={invalid}
+            aria-describedby={errorId}
             onClick={() => setCatalogOpen(true)}
             className={cn(
-              focusRing,
-              "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left",
+              focusRing, controlHeight, selectTriggerClass,
             )}
           >
             <span className={selected ? "" : "text-muted-foreground"}>
               {selected?.label ?? `Choose ${label}`}
             </span>
-            <ChevronDown className="h-4 w-4 opacity-50" />
+            <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
           </button>
-        )}
         <Dialog open={catalogOpen} onOpenChange={setCatalogOpen}>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
@@ -352,16 +349,16 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   // Render searchable dropdown with search inside
   if (
     searchable &&
-    !loading &&
-    !error &&
     (options.length > 0 || searchQuery.trim() !== "")
   ) {
     return (
-      <div className="space-y-2">
-        {header}
+      <div>
         <div className="relative">
           <button
+            id={id}
             type="button"
+            aria-invalid={invalid}
+            aria-describedby={errorId}
             // A dropdown, not a disclosure: combobox semantics (the popup is a listbox).
             role="combobox"
             aria-haspopup="listbox"
@@ -370,14 +367,13 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             aria-label={`${label}: ${selectedLabel || "none selected"}`}
             onClick={() => setOpen(!open)}
             className={cn(
-              focusRing,
-              "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+              focusRing, controlHeight, selectTriggerClass,
             )}
           >
             <span className={selectedLabel ? "" : "text-muted-foreground"}>
               {selectedLabel || selectPlaceholder(label)}
             </span>
-            <ChevronDown className="h-4 w-4 opacity-50" />
+            <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
           </button>
           {open && (
             <div className="absolute z-[100] mt-1 w-full rounded-md border border-border bg-popover shadow-float">
@@ -470,21 +466,8 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
 
   // Regular dropdown
   return (
-    <div className="space-y-2">
-      {header}
+    <div>
       <div className="relative">
-        {loading ? (
-          <div className="flex items-center gap-2 h-10 px-3 border rounded-md bg-muted/50">
-            <Spinner size="sm" className="text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">
-              Loading options...
-            </span>
-          </div>
-        ) : error ? (
-          <div className="flex items-center h-10 px-3 border border-destructive rounded-md bg-destructive/10">
-            <span className="text-sm text-destructive">{error}</span>
-          </div>
-        ) : (
           <Select
             value={valueString}
             onValueChange={(val) =>
@@ -492,7 +475,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             }
             disabled={options.length === 0}
           >
-            <SelectTrigger id={id}>
+            <SelectTrigger id={id} aria-invalid={invalid} aria-describedby={errorId}>
               <SelectValue
                 placeholder={
                   options.length === 0
@@ -511,13 +494,12 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                 </SelectItem>
               )}
               {options.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
+                <SelectItem key={opt.value} value={opt.value} description={opt.description}>
                   {opt.label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        )}
       </div>
     </div>
   );

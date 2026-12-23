@@ -14,9 +14,6 @@ const ROOT = join(import.meta.dir, "..");
 const PATTERNS = ["core/*/src/**/*.{ts,tsx}", "plugins/*/src/**/*.{ts,tsx}"];
 const SKIP = /\.(test|stories)\.tsx?$|\/generated\/|node_modules/;
 const STICKY_BOTTOM = /["'`\s:]sticky(?=\s)[^"'`]*\s-?(?:[\w[\]-]+:)*-?bottom-/;
-/** Being rewritten in batch W1-C, which adopts the hook and removes the entry. */
-const PENDING: readonly string[] = ["core/ui/src/components/DynamicForm/SchemaForm.tsx"];
-
 function offendersIn({ source }: { source: string }): number[] {
   if (/ref=\{[^}]*\}/.test(source) && source.includes("useShellBottomBar()")) return [];
   const lines = source.split("\n");
@@ -45,7 +42,6 @@ describe("bars pinned to the bottom of the page", () => {
         if (offendersIn({ source: readFileSync(join(ROOT, file), "utf8") }).length > 0) offenders.add(file);
       }
     }
-    // Exact: a new bar fails, and so does an entry that is fixed but still listed.
-    expect([...offenders].toSorted()).toEqual([...PENDING].toSorted());
+    expect([...offenders].toSorted()).toEqual([]);
   });
 });

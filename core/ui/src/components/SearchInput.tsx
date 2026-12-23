@@ -36,11 +36,8 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
     };
     return (
       <div className={cn("relative", className)}>
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        />
         <Input
+          leadingIcon={<Search />}
           {...rest}
           ref={ref}
           type="text"
@@ -57,7 +54,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
               clear();
             }
           }}
-          className="pl-8 pr-8"
+          className="pr-8"
         />
         {value !== "" && (
           <button

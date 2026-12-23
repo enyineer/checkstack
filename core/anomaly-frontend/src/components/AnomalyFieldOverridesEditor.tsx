@@ -197,6 +197,8 @@ function FieldOverrideRow({
               idPrefix={`anomaly-field-${index}`}
               fieldErrors={errors}
               onChange={(next) => onChange(nextFieldOverride({ override, previous: value, next }))}
+              // A default is not an override: the row shows it and stores nothing.
+              onDefaultsFilled={() => {}}
             />
           </fieldset>
         </div>

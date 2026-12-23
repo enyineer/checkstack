@@ -89,7 +89,7 @@ export function TeamVerifyFields({
           <FormError>{challenge.note}</FormError>
         ))}
       {challenge?.challengeId && (
-        <form
+        <form noValidate
           className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();

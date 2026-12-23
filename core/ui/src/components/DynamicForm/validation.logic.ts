@@ -1,8 +1,9 @@
 import { z } from "zod";
 
-import type { JsonSchema, JsonSchemaProperty } from "./types";
+import type { JsonSchema } from "./types";
 import { secretAtPath } from "./storedSecrets.logic";
 import { fieldLabel, isValueEmpty, isFieldHiddenByCondition } from "./utils";
+import { emptyFieldMessage, problemFromIssue } from "./fieldMessages.logic";
 
 /**
  * A map from a field path to a human-readable validation message. The path
@@ -18,11 +19,18 @@ export type FieldErrorMap = Record<string, string>;
  * backend attaches the original `ZodError.issues` array to the
  * `ORPCError.data` payload; oRPC serializes it to JSON and the client
  * deserializes it, so we re-parse it here rather than trusting its shape.
- * Only the fields we actually consume are required.
+ * Only the fields we actually consume are required; the rest say what kind of
+ * problem it is, so the form words it itself (`problemFromIssue`).
  */
 const serverZodIssueSchema = z.object({
   path: z.array(z.union([z.string(), z.number()])),
   message: z.string(),
+  code: z.string().optional(),
+  origin: z.string().optional(),
+  format: z.string().optional(),
+  expected: z.string().optional(),
+  minimum: z.number().optional(),
+  maximum: z.number().optional(),
 });
 
 /**
@@ -86,7 +94,7 @@ export function deriveServerFieldErrors({
     const fieldPath = issue.path.map(String).join(".");
 
     if (mapped[fieldPath] === undefined) {
-      mapped[fieldPath] = issue.message;
+      mapped[fieldPath] = problemFromIssue({ schema, path: fieldPath, issue }).message;
     }
   }
 
@@ -123,15 +131,40 @@ export function deriveClientFieldErrors({
   keepExistingSecretFields?: readonly string[];
 }): FieldErrorMap {
   const errors: FieldErrorMap = {};
-  const properties = schema.properties;
-  if (!properties) return errors;
+  collectEmptyFields({
+    schema,
+    value,
+    root: value,
+    keepExisting: new Set(keepExistingSecretFields),
+    prefix: "",
+    errors,
+  });
+  return errors;
+}
 
-  const keepExisting = new Set(keepExistingSecretFields);
-  const requiredKeys = schema.required ?? [];
-
-  for (const key of requiredKeys) {
-    const propSchema: JsonSchemaProperty | undefined = properties[key];
-    if (!propSchema) continue;
+/** Walk the required fields of an object, and of the required objects inside it. */
+function collectEmptyFields({
+  schema,
+  value,
+  root,
+  keepExisting,
+  prefix,
+  errors,
+}: {
+  schema: Pick<JsonSchema, "properties" | "required">;
+  value: Record<string, unknown>;
+  /** The whole form value: conditions name top-level fields. */
+  root: Record<string, unknown>;
+  keepExisting: ReadonlySet<string>;
+  prefix: string;
+  errors: FieldErrorMap;
+}): void {
+  const properties = schema.properties ?? {};
+  // In the order the form shows them.
+  const required = new Set(schema.required);
+  for (const [key, propSchema] of Object.entries(properties)) {
+    if (!required.has(key)) continue;
+    const path = `${prefix}${key}`;
 
     // Hidden fields are auto-populated; the user cannot act on them.
     if (propSchema["x-hidden"]) continue;
@@ -140,18 +173,36 @@ export function deriveClientFieldErrors({
     if (propSchema.default !== undefined) continue;
 
     const hiddenWhen = propSchema["x-hidden-when"];
-    if (hiddenWhen && isFieldHiddenByCondition(hiddenWhen, value)) continue;
+    if (hiddenWhen && isFieldHiddenByCondition(hiddenWhen, root)) continue;
+
+    // A fixed key is filled in by the form, never by the person.
+    if (propSchema.const !== undefined) continue;
+
+    // Name the empty field INSIDE a group, so the message stands at it.
+    if (propSchema.type === "object" && propSchema.properties && !propSchema["x-field-kind"]) {
+      const nested = value[key];
+      collectEmptyFields({
+        schema: propSchema,
+        value:
+          typeof nested === "object" && nested !== null && !Array.isArray(nested)
+            ? (nested as Record<string, unknown>)
+            : {},
+        root,
+        keepExisting,
+        prefix: `${path}.`,
+        errors,
+      });
+      continue;
+    }
 
     if (!isValueEmpty(value[key], propSchema)) continue;
 
     // A blank secret that already has a stored value is "keep existing",
     // not missing-required.
-    if (propSchema["x-secret"] === true && keepExisting.has(key)) continue;
+    if (propSchema["x-secret"] === true && keepExisting.has(path)) continue;
 
-    errors[key] = `${fieldLabel({ key, propSchema })} is required.`;
+    errors[path] = emptyFieldMessage({ label: fieldLabel({ key, propSchema }), propSchema });
   }
-
-  return errors;
 }
 
 /**

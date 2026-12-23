@@ -1,8 +1,9 @@
 import React from "react";
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 import { userFacingErrorText } from "@checkstack/common";
 
-import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
+import { cn, focusRing, touchTargetHeight } from "../utils";
+import { Chip } from "./Chip";
 import { Input } from "./Input";
 import { Popover, PopoverAnchor, PopoverContent } from "./Popover";
 import {
@@ -241,25 +242,18 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
       {selected.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label={`Selected ${noun}s`}>
           {selected.map((resource) => (
-            <li
-              key={resource.id}
-              className={cn(
-                "inline-flex max-w-full items-center gap-1 rounded border border-border-strong bg-surface-inset px-2 py-0.5 text-xs",
-                !resource.accessible && "text-muted-foreground",
-              )}
-            >
-              <span className="truncate">{selectedLabel(resource)}</span>
-              {!resource.accessible && <span>(No longer accessible)</span>}
-              {!disabled && (
-                <button
-                  type="button"
-                  className={cn(focusRing, touchTarget, "inline-flex shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground")}
-                  aria-label={`Remove ${selectedLabel(resource)}`}
-                  onClick={() => onChange(removeValue({ value, id: resource.id, multiple }))}
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
+            <li key={resource.id} className="max-w-full">
+              <Chip
+                removeLabel={`Remove ${selectedLabel(resource)}`}
+                {...(disabled
+                  ? {}
+                  : { onRemove: () => onChange(removeValue({ value, id: resource.id, multiple })) })}
+                className={cn(!resource.accessible && "text-muted-foreground")}
+              >
+                {resource.accessible
+                  ? selectedLabel(resource)
+                  : `${selectedLabel(resource)} (No longer accessible)`}
+              </Chip>
             </li>
           ))}
         </ul>

@@ -1112,7 +1112,12 @@ const HealthCheckEditorPageContent = () => {
         part={part}
         value={draft.strategyConfig}
         idPrefix="hc-strategy"
-        showInlineErrors={showAllIssues}
+        revealAllErrors={showAllIssues}
+        onDefaultsFilled={(fill) =>
+          editor.fillDefaults((form) =>
+            form.strategyId === draft.strategyId ? { ...form, strategyConfig: fill(form.strategyConfig) } : form,
+          )
+        }
         onChange={(strategyConfig) => updateDraft((previous) => ({ ...previous, strategyConfig }))}
         {...(part === "essential" ? { onValidChange: setStrategyConfigValid } : {})}
         templatePreviewContext={schemaHasTemplatableFields(strategy.configSchema) ? templatePreviewContext : undefined}
@@ -1156,6 +1161,14 @@ const HealthCheckEditorPageContent = () => {
         updateDraft((previous) => ({
           ...previous,
           collectors: previous.collectors.map((candidate) => (candidate.id === entry.id ? { ...candidate, config } : candidate)),
+        }))
+      }
+      onDefaultsFilled={(fill) =>
+        editor.fillDefaults((form) => ({
+          ...form,
+          collectors: form.collectors.map((candidate) =>
+            candidate.id === entry.id ? { ...candidate, config: fill(candidate.config) } : candidate,
+          ),
         }))
       }
       onValidChange={(valid) =>
@@ -1394,7 +1407,8 @@ const HealthCheckEditorPageContent = () => {
                         schema={nameSchema}
                         value={{ name: draft.name }}
                         idPrefix="hc-name"
-                        showInlineErrors={showAllIssues}
+                        revealAllErrors={showAllIssues}
+                        onDefaultsFilled={() => {}}
                         onChange={(next) => {
                           const name = typeof next.name === "string" ? next.name : "";
                           updateDraft((previous) => withEditedName({ draft: previous, name }));

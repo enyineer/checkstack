@@ -205,7 +205,7 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
                   Secret test overrides
                 </span>
                 <p className="text-xs text-muted-foreground">
-                  Optional. Left empty, each secret is injected as a{" "}
+                  Left empty, each secret is injected as a{" "}
                   <code className="font-mono">__SECRET_NAME__</code> placeholder.
                   Any value you type is a test override only - masked from the
                   output and never your real secret.

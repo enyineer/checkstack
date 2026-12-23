@@ -25,7 +25,7 @@ Never put an `h-*` class on a control: pass `controlSize="sm"` instead. A contro
 
 ## Label and lay out with FormRow and FormGrid
 
-`FormRow` is one labeled control: a label line, an optional `hint` under the label, the control, then `help` and `error` under the control. Side-by-side fields go in a `FormGrid`, which collapses to one column on small screens:
+`FormRow` is one labeled control: the label line, one sentence of help (`hint`), the control, then the `error`. The label line carries the star of a `required` field or the muted word of an `optional` one, so never write "(optional)" into a label, a hint or a placeholder. Longer help goes in `more`, which opens behind the "i" next to the label. Side-by-side fields go in a `FormGrid`, which collapses to one column on small screens:
 
 ```tsx
 import { FormGrid, FormRow, Input, NumberInput } from "@checkstack/ui";
@@ -38,8 +38,8 @@ import { KeyRound } from "lucide-react";
   <FormRow
     label="Retries"
     htmlFor="retries"
-    hint="How often a failed request is repeated."
-    help="0 disables retries."
+    optional
+    hint="How often a failed request is repeated. 0 turns it off."
     error={retriesError}
     errorId="retries-error"
   >
@@ -50,7 +50,7 @@ import { KeyRound } from "lucide-react";
 
 How the alignment is guaranteed:
 
-- Each `FormRow` in a `FormGrid` spans four grid tracks (label line, hint, control, help or error) through CSS subgrid. A hint, an icon or an error on one row makes that track taller for every row in the same row group, so the controls stay on one line.
+- Each `FormRow` in a `FormGrid` spans four grid tracks (label line, hint, control, error) through CSS subgrid. A hint, an icon or an error on one row makes that track taller for every row in the same row group, so the controls stay on one line.
 - The label line has a fixed height, so an `icon` (rendered before the label text) can never move the control.
 - `columns` is 1 to 4 (default 2). For uneven columns pass a class, for example `className="sm:grid-cols-[1fr_8rem]"`; the rows still share tracks.
 - A button next to the fields (Refresh, Clear filters) goes in `FormGridAction`, which sits on the control line.
@@ -60,6 +60,45 @@ Outside a `FormGrid` a `FormRow` lays itself out as a plain column.
 
 > [!NOTE]
 > Subgrid needs a browser from late 2023 or newer. Older browsers still render the rows, only without cross-column alignment.
+
+## Put an icon in an input
+
+Pass `leadingIcon` to `Input` or `PasswordField`. The control makes the room for it, so do not lay an icon over an input that has its own `pl-9`.
+
+```tsx
+import { Mail } from "lucide-react";
+
+<Input leadingIcon={<Mail aria-hidden />} aria-label="Email" type="email" />;
+```
+
+## Report a missing or wrong value
+
+The browser's own messages appear in the browser's language and look like nothing else in the app. `useFormErrors` turns them off and gives you our words instead. The rules stay on the inputs (`required`, `type="email"`, `minLength`).
+
+```tsx
+import { Button, FormRow, Input, useFormErrors } from "@checkstack/ui";
+
+export function SubscribeForm({ onSubscribe }: { onSubscribe: () => void }) {
+  const errors = useFormErrors();
+  return (
+    <form
+      {...errors.formProps({
+        onSubmit: (event) => {
+          event.preventDefault();
+          onSubscribe();
+        },
+      })}
+    >
+      <FormRow label="Email" htmlFor="email" required error={errors.errorOf("email")}>
+        <Input id="email" type="email" required />
+      </FormRow>
+      <Button type="submit">Subscribe</Button>
+    </form>
+  );
+}
+```
+
+`onSubmit` runs only when every field is fine. Before that the first wrong field gets the focus. A form without such rules takes a plain `noValidate`.
 
 ## Free text with suggestions
 
@@ -81,6 +120,7 @@ import { SuggestInput } from "@checkstack/ui";
 | Guard | Fails when |
 | --- | --- |
 | `scripts/form-layout.test.ts` | frontend code has a raw `<label>` (use `Label` or `FormRow`), a `<datalist>` or `list=` on an input, an `h-*` class on a control, or a grid / flex container whose direct children hold two or more labeled controls (use `FormGrid`) |
+| `scripts/form-parts.test.ts` | a label, hint or placeholder says "optional", an input is padded for a hand-placed icon, a `<form>` lets the browser report problems, or a page guards unsaved changes without a save bar |
 | `core/ui/src/components/controlHeight.test.tsx` | a control in `@checkstack/ui` does not carry the shared height, or carries another `h-*` |
 | `bun run storybook:test` | rows side by side in a `FormGrid` story do not share their control top (measured in Chromium) |
 

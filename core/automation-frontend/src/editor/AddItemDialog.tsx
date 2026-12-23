@@ -63,7 +63,7 @@ const defaultRenderTargetPicker: NonNullable<AddItemDialogProps["renderTargetPic
   dimensions,
 }) => (
   <TargetPicker
-    label="About (optional)"
+    label="About"
     hint="Pick systems first to see only the outcomes that apply to them."
     value={value}
     onChange={onChange}
@@ -163,7 +163,7 @@ export const AddItemDialogView: React.FC<
             label={
               hasInclude(target)
                 ? "Only outcomes for the picked target"
-                : "Pick the systems first (optional)"
+                : "Pick the systems first, if you like"
             }
             open={targetOpen}
             onOpenChange={setTargetOpen}

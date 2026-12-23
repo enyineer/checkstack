@@ -26,6 +26,7 @@ import type {
 import type { FieldIssue } from "@checkstack/frontend-api";
 import type { FieldHelpContent } from "../FieldHelp.logic";
 import type { FieldErrorMap } from "./validation.logic";
+import type { FieldProblem } from "./fieldMessages.logic";
 
 /**
  * JSON Schema property with DynamicForm-specific x-* extensions for config rendering.
@@ -68,6 +69,9 @@ export interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaPro
   examples?: unknown[]; // JSON Schema examples (shown as an example)
   minimum?: number;
   maximum?: number;
+  exclusiveMinimum?: number;
+  minItems?: number;
+  maxItems?: number;
   minLength?: number;
   maxLength?: number;
   pattern?: string;
@@ -192,7 +196,29 @@ export type EditorStarterTemplates = Partial<
 export interface DynamicFormProps {
   schema: JsonSchema;
   value: Record<string, unknown>;
+  /** Called when the person changes a field. Never called by the form itself. */
   onChange: (value: Record<string, unknown>) => void;
+  /**
+   * Called when the form opens on a value that lacks something the schema
+   * knows: a default (a field a newer version added) or a fixed key. It gets a
+   * function that fills them in. Apply it to your form value AND to the value
+   * you compare it with, so opening a record is not a change:
+   *
+   * - `useEditorForm`: `(fill) => editor.fillDefaults((form) => ({ ...form, config: fill(form.config) }))`
+   * - a plain `useState`: pass its setter, and the setter of the saved copy too.
+   *
+   * Nothing is saved by this; the filled values are stored with the next save
+   * the person makes.
+   */
+  onDefaultsFilled: (
+    fill: (value: Record<string, unknown>) => Record<string, unknown>,
+  ) => void;
+  /**
+   * Called with every problem the form has right now, in the order of its
+   * fields, whether it is shown or not. `fieldId` is the DOM id to jump to, so
+   * a save bar can name the first problem and lead there.
+   */
+  onProblemsChange?: (problems: readonly FieldProblem[]) => void;
   /**
    * Optional callback when form validity changes.
    * Reports true if all required fields are filled.
@@ -308,13 +334,12 @@ export interface DynamicFormProps {
    */
   templatePreviewContext?: TemplatePreviewContext;
   /**
-   * Opt-in. When `true`, the form shows inline per-field validation messages
-   * (for empty required fields) REACTIVELY once a field has been touched and
-   * blurred, so the user can see WHY the submit button is disabled without
-   * the form nagging while they are still typing. Defaults to `false`, so
-   * every existing consumer is visually unchanged unless it opts in.
+   * Show the message of EVERY field that still needs something, touched or
+   * not. Set it once a save was tried and failed. Before that the form only
+   * shows a problem of a field the person has changed or left, so nothing is
+   * red on a form that was just opened.
    */
-  showInlineErrors?: boolean;
+  revealAllErrors?: boolean;
   /**
    * Optional externally-supplied per-field error messages, keyed by field
    * path (dot-joined for nested object fields, e.g. `spendCap.tokenBudget`).
@@ -362,6 +387,8 @@ export interface FormFieldProps {
   propSchema: JsonSchemaProperty;
   value: unknown;
   isRequired?: boolean;
+  /** Says "Optional" after the label (see `isMarkedOptional`). */
+  isOptional?: boolean;
   formValues: Record<string, unknown>;
   /**
    * Replace several top-level fields of the form at once (forwarded to a
@@ -404,22 +431,12 @@ export interface FormFieldProps {
    */
   siblingSecretEnv?: Record<string, string>;
   /**
-   * Whether this field currently has an inline validation error. When true the
-   * top-level Label/Input render their invalid affordance (`aria-invalid` +
-   * destructive styling). Additive; defaults to no error.
-   */
-  invalid?: boolean;
-  /**
-   * The form's flat error map (`steps.2.url` -> message). A contributed
+   * The messages the form shows right now, by path (`steps.2.url`). Each
+   * field draws the one of its own `path` under itself. A contributed
    * renderer receives the entries under this field as `issues` with paths
    * relative to the field.
    */
   fieldErrors?: Readonly<Record<string, string>>;
-  /**
-   * DOM id of the inline error node (rendered by the parent form), wired to the
-   * field control's `aria-describedby` so assistive tech links field -> error.
-   */
-  errorId?: string;
   /** Dotted path of this field from the form root (`auth.password`, `hooks.0.token`). */
   path: string;
   /**
@@ -429,8 +446,6 @@ export interface FormFieldProps {
    * {@link SECRET_CLEAR_SENTINEL} so the backend removes the stored value.
    */
   storedSecretPaths?: ReadonlySet<string>;
-  /** Called when the field's input loses focus (format checks run on blur). */
-  onBlur?: () => void;
   /** Callback when value changes. Omit val to clear the field. */
   onChange: (val?: unknown) => void;
 }
@@ -439,12 +454,15 @@ export interface FormFieldProps {
 /** Props for the DynamicOptionsField component */
 export interface DynamicOptionsFieldProps {
   id: string;
+  /** Names the control; the label itself is drawn by the row around it. */
   label: string;
+  /** Shown in the catalog dialog. */
   description?: string;
-  /** Optional rich help (`x-help`) shown behind an "i" button next to the label. */
-  help?: FieldHelpContent;
   value: unknown;
   isRequired?: boolean;
+  /** The field shows a problem, and the id of its message. */
+  invalid?: boolean;
+  errorId?: string;
   resolverName: string;
   dependsOn?: string[];
   searchable?: boolean;
@@ -471,8 +489,6 @@ export interface DynamicOptionsFieldProps {
   resolversDependencyKey?: string;
   /** Callback when value changes. Omit val to clear the field. */
   onChange: (val?: unknown) => void;
-  /** Skip the label/description header (a wrapper renders it). */
-  hideHeader?: boolean;
   /** Called after each options fetch with the result (or the error). */
   onOptionsLoaded?: (result: { options: ResolverOption[]; error?: string }) => void;
 }
@@ -480,6 +496,8 @@ export interface DynamicOptionsFieldProps {
 /** Props for the JsonField component */
 export interface JsonFieldProps {
   id: string;
+  /** The field's label; names the entries in a problem ("Header 2"). */
+  label: string;
   value: Record<string, unknown>;
   propSchema: JsonSchemaProperty;
   onChange: (val: Record<string, unknown>) => void;

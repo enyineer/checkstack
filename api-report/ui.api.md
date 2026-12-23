@@ -32,37 +32,22 @@ interface AccessDeniedProps { pageTitle?: string; reason?: string; ask?: React.R
 
 ### Accordion
 ```ts
-const Accordion: React.ForwardRefExoticComponent<AccordionProps & React.RefAttributes<HTMLDivElement>>
+const Accordion: React.ForwardRefExoticComponent<(AccordionPrimitive.AccordionSingleProps | AccordionPrimitive.AccordionMultipleProps) & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### AccordionContent
 ```ts
-const AccordionContent: React.ForwardRefExoticComponent<AccordionContentProps & React.RefAttributes<HTMLDivElement>>
-```
-
-### AccordionContentProps
-```ts
-interface AccordionContentProps extends PrimitiveBoxProps { forceMount?: true; }
+const AccordionContent: React.ForwardRefExoticComponent<Omit<AccordionPrimitive.AccordionContentProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### AccordionItem
 ```ts
-const AccordionItem: React.ForwardRefExoticComponent<AccordionItemProps & React.RefAttributes<HTMLDivElement>>
-```
-
-### AccordionItemProps
-```ts
-interface AccordionItemProps extends PrimitiveBoxProps { value: string; disabled?: boolean; }
-```
-
-### AccordionProps
-```ts
-type AccordionProps = (AccordionBaseProps & { type: "single"; value?: string; defaultValue?: string; onValueChange?(value: string): void; collapsible?: boolean; }) | (AccordionBaseProps & { type: "multiple"; value?: string[]; defaultValue?: string[]; onValueChange?: (value: string[]) => void; });
+const AccordionItem: React.ForwardRefExoticComponent<Omit<AccordionPrimitive.AccordionItemProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### AccordionTrigger
 ```ts
-const AccordionTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
+const AccordionTrigger: React.ForwardRefExoticComponent<Omit<AccordionPrimitive.AccordionTriggerProps & React.RefAttributes<HTMLButtonElement>, "ref"> & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### AcquireTypes
@@ -152,12 +137,12 @@ interface BackLinkProps { to?: string; onClick?: () => void; asChild?: boolean; 
 
 ### Badge
 ```ts
-function Badge({ className, variant, size, mono, truncate, title, children, ...props }: BadgeProps): React.JSX.Element
+function Badge({ className, variant, size, mono, truncate, as, title, children, ...props }: BadgeProps): React.JSX.Element
 ```
 
 ### BadgeProps
 ```ts
-interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> { variant?: "default" | "secondary" | "destructive" | "outline"; children?: React.ReactNode; size?: "md" | "sm"; mono?: boolean; truncate?: boolean; }
+interface BadgeProps extends Omit<React.HTMLAttributes<HTMLElement>, "children">, Omit<VariantProps<typeof badgeVariants>, "mono" | "truncate"> { children?: React.ReactNode; size?: "md" | "sm"; mono?: boolean; truncate?: boolean; as?: "div" | "span"; }
 ```
 
 ### Breadcrumb
@@ -180,14 +165,9 @@ interface BreadcrumbProps extends React.HTMLAttributes<HTMLElement> { items: rea
 const Button: React.ForwardRefExoticComponent<ButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
-### ButtonLook
-```ts
-interface ButtonLook { variant?: "primary" | "secondary" | "ghost" | "destructive" | "destructiveSolid" | "link"; size?: "default" | "sm" | "lg" | "icon" | "inline"; }
-```
-
 ### ButtonProps
 ```ts
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook { asChild?: boolean; }
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> { asChild?: boolean; }
 ```
 
 ### COMBOBOX_ANCHOR_ATTR
@@ -330,11 +310,6 @@ interface ChipProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 
 type ChipTone = StatusOrNeutral | "info";
 ```
 
-### ClassNameValue
-```ts
-type ClassNameValue = string | number | bigint | boolean | null | undefined | Record<string, unknown> | ClassNameValue[];
-```
-
 ### ClickableCard
 ```ts
 const ClickableCard: React.ForwardRefExoticComponent<ClickableCardProps & React.RefAttributes<HTMLDivElement>>
@@ -382,7 +357,7 @@ function CollapsibleDetailCard({ icon: Icon, title, count, collapsible, defaultE
 
 ### CollapsibleDetailCardProps
 ```ts
-interface CollapsibleDetailCardProps { icon?: IconComponent; title: ReactNode; count?: ReactNode; collapsible?: boolean; defaultExpanded?: boolean; children?: ReactNode; className?: string; bodyClassName?: string; }
+interface CollapsibleDetailCardProps { icon?: LucideIcon; title: ReactNode; count?: ReactNode; collapsible?: boolean; defaultExpanded?: boolean; children?: ReactNode; className?: string; bodyClassName?: string; }
 ```
 
 ### ColorPicker
@@ -502,7 +477,7 @@ function ConnectorTypePicker({ options, value, onSelect, ariaLabel, id, fixed, o
 
 ### ConnectorTypePickerProps
 ```ts
-interface ConnectorTypePickerProps { options: ReadonlyArray<ConnectorTypeOption>; value: string | null; onSelect?: (id: string) => void; ariaLabel?: string; id?: string; fixed?: boolean; onChange?: () => void; className?: string; }
+interface ConnectorTypePickerProps { options: ReadonlyArray<ConnectorTypeOption>; value: string | undefined; onSelect?: (id: string) => void; ariaLabel?: string; id?: string; fixed?: boolean; onChange?: () => void; className?: string; }
 ```
 
 ### ContextSampleEditor
@@ -578,6 +553,11 @@ const DENSITY_STORAGE_KEY: "checkstack-ui-density"
 ### DISTRIBUTION_OTHER_ID
 ```ts
 const DISTRIBUTION_OTHER_ID: "__other"
+```
+
+### DOCS_ROOT_URL
+```ts
+const DOCS_ROOT_URL: "https://enyineer.github.io/checkstack"
 ```
 
 ### DangerZone
@@ -677,7 +657,7 @@ const DateTimePicker: React.FC<DateTimePickerProps>
 
 ### DateTimePickerProps
 ```ts
-interface DateTimePickerProps { value: Date | null; onChange: (date: Date | null) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; dateOnly?: boolean; className?: string; }
+interface DateTimePickerProps { value: Date | undefined; onChange: (date: Date | undefined) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; dateOnly?: boolean; className?: string; }
 ```
 
 ### DateTimeText
@@ -757,17 +737,17 @@ type DetailCardProps = React.HTMLAttributes<HTMLDivElement>;
 
 ### Dialog
 ```ts
-const Dialog: React.FC<DialogProps>
+const Dialog: React.FC<DialogPrimitive.DialogProps>
 ```
 
 ### DialogCancel
 ```ts
-const DialogCancel: React.ForwardRefExoticComponent<Omit<ButtonProps, "asChild" | "variant"> & { variant?: "secondary" | "primary"; } & React.RefAttributes<HTMLButtonElement>>
+const DialogCancel: React.ForwardRefExoticComponent<Omit<ButtonProps, "variant" | "asChild"> & { variant?: "secondary" | "primary"; } & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### DialogClose
 ```ts
-const DialogClose: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
+const DialogClose: React.ForwardRefExoticComponent<DialogPrimitive.DialogCloseProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### DialogContent
@@ -777,12 +757,7 @@ const DialogContent: React.ForwardRefExoticComponent<DialogContentProps & Dialog
 
 ### DialogDescription
 ```ts
-const DialogDescription: React.ForwardRefExoticComponent<DialogDescriptionProps & React.RefAttributes<HTMLParagraphElement>>
-```
-
-### DialogDescriptionProps
-```ts
-interface DialogDescriptionProps extends React.ComponentPropsWithoutRef<"p">, AsChildProps { }
+const DialogDescription: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogDescriptionProps & React.RefAttributes<HTMLParagraphElement>, "ref"> & React.RefAttributes<HTMLParagraphElement>>
 ```
 
 ### DialogFooter
@@ -797,37 +772,22 @@ const DialogHeader: { ({ className, ...props }: React.HTMLAttributes<HTMLDivElem
 
 ### DialogOverlay
 ```ts
-const DialogOverlay: React.ForwardRefExoticComponent<PrimitiveBoxProps & { forceMount?: true; } & React.RefAttributes<HTMLDivElement>>
+const DialogOverlay: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogOverlayProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### DialogPortal
 ```ts
-const DialogPortal: React.FC<DialogPortalProps>
-```
-
-### DialogPortalProps
-```ts
-interface DialogPortalProps { children?: React.ReactNode; container?: Element | DocumentFragment | null; forceMount?: true; }
-```
-
-### DialogProps
-```ts
-interface DialogProps extends OpenStateProps { modal?: boolean; }
+const DialogPortal: React.FC<DialogPrimitive.DialogPortalProps>
 ```
 
 ### DialogTitle
 ```ts
-const DialogTitle: React.ForwardRefExoticComponent<DialogTitleProps & React.RefAttributes<HTMLHeadingElement>>
-```
-
-### DialogTitleProps
-```ts
-interface DialogTitleProps extends React.ComponentPropsWithoutRef<"h2">, AsChildProps { }
+const DialogTitle: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogTitleProps & React.RefAttributes<HTMLHeadingElement>, "ref"> & React.RefAttributes<HTMLHeadingElement>>
 ```
 
 ### DialogTrigger
 ```ts
-const DialogTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
+const DialogTrigger: React.ForwardRefExoticComponent<DialogPrimitive.DialogTriggerProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### Disclosure
@@ -912,7 +872,7 @@ const DynamicForm: React.FC<DynamicFormProps>
 
 ### DynamicFormProps
 ```ts
-interface DynamicFormProps { schema: JsonSchema; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onValidChange?: (isValid: boolean) => void; optionsResolvers?: Record<string, OptionsResolver>; resolversDependencyKey?: string; templateProperties?: TemplateProperty[]; templateCompletionProvider?: TemplateCompletionProvider; templatableFieldsOnly?: boolean; typeDefinitions?: string; shellEnvVars?: ShellEnvVar[]; starterTemplates?: EditorStarterTemplates; scriptTestRenderer?: ScriptTestRenderer; secretNames?: string[]; acquireTypes?: AcquireTypes; acquireResetKey?: string; sdkTypes?: ReadonlyArray<AcquiredTypeFile>; sdkTypesResetKey?: string; importablePackages?: string[]; templatePreviewContext?: TemplatePreviewContext; showInlineErrors?: boolean; fieldErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; idPrefix?: string; part?: "essential" | "rest"; }
+interface DynamicFormProps { schema: JsonSchema; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onDefaultsFilled: (fill: (value: Record<string, unknown>) => Record<string, unknown>) => void; onProblemsChange?: (problems: readonly FieldProblem[]) => void; onValidChange?: (isValid: boolean) => void; optionsResolvers?: Record<string, OptionsResolver>; resolversDependencyKey?: string; templateProperties?: TemplateProperty[]; templateCompletionProvider?: TemplateCompletionProvider; templatableFieldsOnly?: boolean; typeDefinitions?: string; shellEnvVars?: ShellEnvVar[]; starterTemplates?: EditorStarterTemplates; scriptTestRenderer?: ScriptTestRenderer; secretNames?: string[]; acquireTypes?: AcquireTypes; acquireResetKey?: string; sdkTypes?: ReadonlyArray<AcquiredTypeFile>; sdkTypesResetKey?: string; importablePackages?: string[]; templatePreviewContext?: TemplatePreviewContext; revealAllErrors?: boolean; fieldErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; idPrefix?: string; part?: "essential" | "rest"; }
 ```
 
 ### DynamicIcon
@@ -922,7 +882,7 @@ function DynamicIcon({ name, className, fallback: FallbackIcon, }: DynamicIconPr
 
 ### DynamicIconProps
 ```ts
-interface DynamicIconProps { name?: PluginIcon; className?: string; fallback?: IconComponent; }
+interface DynamicIconProps { name?: PluginIcon; className?: string; fallback?: LucideIcon; }
 ```
 
 ### EDITOR_TYPE_LABELS
@@ -952,7 +912,7 @@ function EditorBody({ index, children, className, }: { index: EditorSectionIndex
 
 ### EditorForm
 ```ts
-interface EditorForm<TData, TForm> { form: TForm; setForm: (next: TForm | ((previous: TForm) => TForm)) => void; patch: (change: Partial<TForm>) => void; data: TData | undefined; isLoading: boolean; isError: boolean; isDenied: boolean; error: unknown; refetch: () => void; isSeeded: boolean; baseline: TForm; dirty: boolean; reset: () => void; markSaved: () => void; isSubmitting: boolean; submit: (run: (form: TForm) => Promise<unknown>) => Promise<boolean>; }
+interface EditorForm<TData, TForm> { form: TForm; setForm: (next: TForm | ((previous: TForm) => TForm)) => void; patch: (change: Partial<TForm>) => void; fillDefaults: (fill: (value: TForm) => TForm) => void; data: TData | undefined; isLoading: boolean; isError: boolean; isDenied: boolean; error: unknown; refetch: () => void; isSeeded: boolean; baseline: TForm; dirty: boolean; reset: () => void; markSaved: () => void; isSubmitting: boolean; submit: (run: (form: TForm) => Promise<unknown>) => Promise<boolean>; }
 ```
 
 ### EditorIssue
@@ -982,12 +942,12 @@ interface EditorMarker { startLineNumber: number; startColumn: number; endLineNu
 
 ### EditorSaveBar
 ```ts
-function EditorSaveBar({ mode, summary, detail, warning, issues, dirty, saving, results, readOnlyReason, createLabel, saveLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
+function EditorSaveBar({ mode, summary, detail, warning, issues, dirty, saving, results, readOnlyReason, createLabel, saveLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
 ```
 
 ### EditorSaveBarProps
 ```ts
-interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; saving: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; saveLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
+interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; saving: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; saveLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
 ```
 
 ### EditorSaveResult
@@ -1107,12 +1067,12 @@ interface FieldHelpContent { summary: string; details?: string; example?: string
 
 ### FieldHelpProps
 ```ts
-interface FieldHelpProps { help: FieldHelpContent | undefined; subject: string; className?: string; }
+interface FieldHelpProps { help: FieldHelpContent | undefined; subject: string; appearance?: "icon" | "text"; className?: string; }
 ```
 
 ### FieldProblem
 ```ts
-interface FieldProblem { path: string; message: string; kind: FieldProblemKind; }
+interface FieldProblem { path: string; message: string; kind: FieldProblemKind; fieldId?: string; }
 ```
 
 ### FieldProblemKind
@@ -1128,6 +1088,11 @@ const FormError: React.ForwardRefExoticComponent<FormErrorProps & React.RefAttri
 ### FormErrorProps
 ```ts
 interface FormErrorProps extends React.HTMLAttributes<HTMLParagraphElement> { children?: React.ReactNode; live?: boolean; }
+```
+
+### FormErrors
+```ts
+interface FormErrors { formProps: (input: { onSubmit: (event: React.FormEvent<HTMLFormElement>) => void; }) => { noValidate: true; onSubmit: (event: React.FormEvent<HTMLFormElement>) => void; onInput: (event: React.FormEvent<HTMLFormElement>) => void; }; errorOf: (id: string) => string | undefined; }
 ```
 
 ### FormGrid
@@ -1172,7 +1137,7 @@ const FormRow: React.FC<FormRowProps>
 
 ### FormRowProps
 ```ts
-interface FormRowProps { label: string; htmlFor?: string; hint?: React.ReactNode; help?: React.ReactNode; error?: string; labelId?: string; errorId?: string; icon?: React.ReactNode; required?: boolean; inline?: boolean; size?: "default" | "sm"; className?: string; children: React.ReactNode; }
+interface FormRowProps { label: string; htmlFor?: string; hint?: React.ReactNode; more?: FieldHelpContent; error?: string; labelId?: string; errorId?: string; icon?: React.ReactNode; required?: boolean; optional?: boolean; action?: React.ReactNode; group?: boolean; inline?: boolean; size?: "default" | "sm"; className?: string; children: React.ReactNode; }
 ```
 
 ### FormatBytesOptions
@@ -1325,11 +1290,6 @@ interface IconButtonProps extends Omit<ButtonProps, "children" | "aria-label" | 
 type IconButtonSize = "md" | "sm" | "xs";
 ```
 
-### IconComponent
-```ts
-type IconComponent = React.ComponentType<{ className?: string; size?: number | string; strokeWidth?: number | string; style?: React.CSSProperties; role?: string; "aria-hidden"?: boolean | "true" | "false"; "aria-label"?: string; }>;
-```
-
 ### IconName
 ```ts
 type IconName = LucideIconName | BrandIconName;
@@ -1357,7 +1317,7 @@ const Input: React.ForwardRefExoticComponent<InputProps & React.RefAttributes<HT
 
 ### InputProps
 ```ts
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> { invalid?: boolean; appearance?: "field" | "bare"; controlSize?: ControlSize; }
+interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> { invalid?: boolean; appearance?: "field" | "bare"; controlSize?: ControlSize; leadingIcon?: React.ReactNode; }
 ```
 
 ### InstanceScopeBanner
@@ -1377,7 +1337,7 @@ type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & { "x-sections"?: FormSect
 
 ### JsonSchemaProperty
 ```ts
-interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> { "x-secret"?: boolean; "x-suggest"?: "time-zone" | "language-tag"; "x-color"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-hidden"?: boolean; "x-searchable"?: boolean; "x-editor-types"?: EditorType[]; "x-hidden-when"?: Record<string, string[]>; "x-dur ...[len=1261 sha1=3b9748dfb8dc]
+interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> { "x-secret"?: boolean; "x-suggest"?: "time-zone" | "language-tag"; "x-color"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-hidden"?: boolean; "x-searchable"?: boolean; "x-editor-types"?: EditorType[]; "x-hidden-when"?: Record<string, string[]>; "x-dur ...[len=1326 sha1=08cf76c8ee3b]
 ```
 
 ### Kbd
@@ -1427,32 +1387,12 @@ interface LabelBox { left: number; right: number; top: number; bottom: number; }
 
 ### LabelProps
 ```ts
-interface LabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> { required?: boolean; }
-```
-
-### LabelWithHelp
-```ts
-const LabelWithHelp: React.FC<LabelWithHelpProps>
-```
-
-### LabelWithHelpProps
-```ts
-interface LabelWithHelpProps extends LabelProps { help: FieldHelpContent | undefined; subject?: string; rowClassName?: string; }
+interface LabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> { required?: boolean; optional?: boolean; icon?: React.ReactNode; }
 ```
 
 ### LaidOutDistributionSlice
 ```ts
 interface LaidOutDistributionSlice extends DistributionSlice { fraction: number; leftFraction: number; }
-```
-
-### LayerContentProps
-```ts
-interface LayerContentProps extends PrimitiveBoxProps { forceMount?: true; onOpenAutoFocus?: (event: Event) => void; onCloseAutoFocus?: (event: Event) => void; onEscapeKeyDown?: (event: KeyboardEvent) => void; onPointerDownOutside?: (event: OutsidePointerEvent) => void; onFocusOutside?: (event: OutsideFocusEvent) => void; onInteractOutside?: (event: OutsidePointerEvent | OutsideFocusEvent) => void; }
-```
-
-### LayerPositionProps
-```ts
-interface LayerPositionProps { side?: "top" | "right" | "bottom" | "left"; sideOffset?: number; align?: "start" | "center" | "end"; alignOffset?: number; avoidCollisions?: boolean; collisionPadding?: number | Partial<Record<"top" | "right" | "bottom" | "left", number>>; }
 ```
 
 ### LinksEditor
@@ -1770,16 +1710,6 @@ type OptionsResolver = (formValues: Record<string, unknown>, request?: OptionsRe
 interface OptionsResult { items: ResolverOption[]; nextCursor?: string; truncated?: boolean; }
 ```
 
-### OutsideFocusEvent
-```ts
-type OutsideFocusEvent = CustomEvent<{ originalEvent: FocusEvent; }>;
-```
-
-### OutsidePointerEvent
-```ts
-type OutsidePointerEvent = CustomEvent<{ originalEvent: PointerEvent; }>;
-```
-
 ### PANEL_WIDTH_STORAGE_KEY
 ```ts
 const PANEL_WIDTH_STORAGE_KEY: "checkstack.step-panel.width"
@@ -1942,22 +1872,17 @@ interface PluginOption { id: string; label: string; description?: string; config
 
 ### Popover
 ```ts
-const Popover: React.FC<PopoverProps>
+const Popover: React.FC<PopoverPrimitive.PopoverProps>
 ```
 
 ### PopoverAnchor
 ```ts
-const PopoverAnchor: React.ForwardRefExoticComponent<PopoverAnchorProps & React.RefAttributes<HTMLDivElement>>
-```
-
-### PopoverAnchorProps
-```ts
-interface PopoverAnchorProps extends PrimitiveBoxProps { virtualRef?: React.RefObject<{ getBoundingClientRect: () => DOMRect; } | null>; }
+const PopoverAnchor: React.ForwardRefExoticComponent<PopoverPrimitive.PopoverAnchorProps & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### PopoverClose
 ```ts
-const PopoverClose: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
+const PopoverClose: React.ForwardRefExoticComponent<PopoverPrimitive.PopoverCloseProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### PopoverContent
@@ -1965,14 +1890,9 @@ const PopoverClose: React.ForwardRefExoticComponent<PrimitiveButtonProps & React
 const PopoverContent: React.ForwardRefExoticComponent<PopoverContentProps & React.RefAttributes<HTMLDivElement>>
 ```
 
-### PopoverProps
-```ts
-interface PopoverProps extends OpenStateProps { modal?: boolean; }
-```
-
 ### PopoverTrigger
 ```ts
-const PopoverTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
+const PopoverTrigger: React.ForwardRefExoticComponent<PopoverPrimitive.PopoverTriggerProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### PopupPlacement
@@ -1993,16 +1913,6 @@ interface PorcelainPalette { ground: string; surface: string; inset: string; ink
 ### PorcelainTheme
 ```ts
 type PorcelainTheme = "light" | "dark";
-```
-
-### PrimitiveBoxProps
-```ts
-interface PrimitiveBoxProps extends React.ComponentPropsWithoutRef<"div">, AsChildProps { }
-```
-
-### PrimitiveButtonProps
-```ts
-interface PrimitiveButtonProps extends React.ComponentPropsWithoutRef<"button">, AsChildProps { }
 ```
 
 ### ProgressBar
@@ -2132,7 +2042,7 @@ const ResourcePicker: React.FC<ResourcePickerProps>
 
 ### ResourcePickerProps
 ```ts
-interface ResourcePickerProps { id?: string; multiple?: boolean; value: string | readonly string[] | null; onChange: (next: string | string[] | null) => void; search: (args: { query: string; offset: number; }) => Promise<ResourcePage>; resolveSelected: (ids: string[]) => Promise<SelectedResource[]>; noun?: string; placeholder?: string; disabled?: boolean; invalid?: boolean; "aria-label"?: string; "aria-describedby"?: string; onBlur?: () => void; }
+interface ResourcePickerProps { id?: string; multiple?: boolean; value: string | readonly string[] | undefined; onChange: (next: string | string[] | undefined) => void; search: (args: { query: string; offset: number; }) => Promise<ResourcePage>; resolveSelected: (ids: string[]) => Promise<SelectedResource[]>; noun?: string; placeholder?: string; disabled?: boolean; invalid?: boolean; "aria-label"?: string; "aria-describedby"?: string; onBlur?: () => void; }
 ```
 
 ### ResultCustomViewProps
@@ -2332,12 +2242,12 @@ const STEP_VARIABLE_NAMESPACE: "steps"
 
 ### SchemaForm
 ```ts
-function SchemaForm<S extends z.ZodObject>({ form, value, onChange, onSubmit, initialValue, onDiscard, submitLabel, serverErrors, keepExistingSecretFields, saveBar, idPrefix, saving, formId, card, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
+function SchemaForm<S extends z.ZodObject>({ form, value: givenValue, onChange, onSubmit, initialValue, onDiscard, submitLabel, serverErrors, keepExistingSecretFields, saveBar, idPrefix, saving, formId, card, requireChanges, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
 ```
 
 ### SchemaFormProps
 ```ts
-interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps { form: FormDefinition<S>; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onSubmit: (value: z.output<S>) => void | Promise<void>; initialValue?: Record<string, unknown>; onDiscard?: () => void; submitLabel?: string; serverErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; saveBar?: "sticky" | "static" | "none"; idPrefix?: string; saving?: boolean; formId?: string; card?: boolean; className?: string; }
+interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps { form: FormDefinition<S>; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onSubmit: (value: z.output<S>) => void | Promise<void>; initialValue?: Record<string, unknown>; onDiscard?: () => void; submitLabel?: string; serverErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; saveBar?: "sticky" | "static" | "none"; idPrefix?: string; saving?: boolean; formId?: string; card?: boolean; requireChanges?: boolean; className?: string; }
 ```
 
 ### SchemaFormSection
@@ -2347,12 +2257,12 @@ interface SchemaFormSection { id: string; title: string; description?: string; k
 
 ### SchemaFormSections
 ```ts
-function SchemaFormSections({ schema, value, onChange, errors, idPrefix, optionsResolvers, keptSecrets, summaries, sectionProps, resetKey, }: SchemaFormSectionsProps): React.ReactElement
+function SchemaFormSections({ schema, value, onChange, onDefaultsFilled, errors, idPrefix, optionsResolvers, keptSecrets, summaries, sectionProps, resetKey, }: SchemaFormSectionsProps): React.ReactElement
 ```
 
 ### SchemaFormSectionsProps
 ```ts
-interface SchemaFormSectionsProps { schema: JsonSchema; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; errors?: FieldErrorMap; idPrefix: string; optionsResolvers?: Record<string, OptionsResolver>; keptSecrets?: readonly string[]; summaries?: Readonly<Record<string, string>>; sectionProps: (id: string) => Omit<EditorSectionProps, "children">; resetKey?: string | number; }
+interface SchemaFormSectionsProps { schema: JsonSchema; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onDefaultsFilled: DynamicFormProps["onDefaultsFilled"]; errors?: FieldErrorMap; idPrefix: string; optionsResolvers?: Record<string, OptionsResolver>; keptSecrets?: readonly string[]; summaries?: Readonly<Record<string, string>>; sectionProps: (id: string) => Omit<EditorSectionProps, "children">; resetKey?: string | number; }
 ```
 
 ### SchemaTree
@@ -2527,62 +2437,42 @@ type SegmentedControlProps<TValue extends string> = SegmentedControlBaseProps<TV
 
 ### Select
 ```ts
-const Select: React.FC<SelectProps>
+const Select: React.FC<SelectPrimitive.SelectProps>
 ```
 
 ### SelectContent
 ```ts
-const SelectContent: React.ForwardRefExoticComponent<SelectContentProps & React.RefAttributes<HTMLDivElement>>
-```
-
-### SelectContentProps
-```ts
-interface SelectContentProps extends PrimitiveBoxProps, LayerPositionProps, Pick<LayerContentProps, "onCloseAutoFocus" | "onEscapeKeyDown" | "onPointerDownOutside"> { position?: "item-aligned" | "popper"; }
+const SelectContent: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectContentProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### SelectGroup
 ```ts
-const SelectGroup: React.ForwardRefExoticComponent<PrimitiveBoxProps & React.RefAttributes<HTMLDivElement>>
+const SelectGroup: React.ForwardRefExoticComponent<SelectPrimitive.SelectGroupProps & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### SelectItem
 ```ts
-const SelectItem: React.ForwardRefExoticComponent<SelectItemProps & React.RefAttributes<HTMLDivElement>>
-```
-
-### SelectItemProps
-```ts
-interface SelectItemProps extends PrimitiveBoxProps { value: string; disabled?: boolean; textValue?: string; }
+const SelectItem: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectItemProps & React.RefAttributes<HTMLDivElement>, "ref"> & { description?: React.ReactNode; } & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### SelectLabel
 ```ts
-const SelectLabel: React.ForwardRefExoticComponent<PrimitiveBoxProps & React.RefAttributes<HTMLDivElement>>
-```
-
-### SelectProps
-```ts
-interface SelectProps extends OpenStateProps { value?: string; defaultValue?: string; onValueChange?(value: string): void; dir?: "ltr" | "rtl"; name?: string; autoComplete?: string; disabled?: boolean; required?: boolean; form?: string; }
+const SelectLabel: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectLabelProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### SelectSeparator
 ```ts
-const SelectSeparator: React.ForwardRefExoticComponent<PrimitiveBoxProps & React.RefAttributes<HTMLDivElement>>
+const SelectSeparator: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectSeparatorProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### SelectTrigger
 ```ts
-const SelectTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & { controlSize?: ControlSize; } & React.RefAttributes<HTMLButtonElement>>
+const SelectTrigger: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectTriggerProps & React.RefAttributes<HTMLButtonElement>, "ref"> & { controlSize?: ControlSize; } & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### SelectValue
 ```ts
-const SelectValue: React.ForwardRefExoticComponent<SelectValueProps & React.RefAttributes<HTMLSpanElement>>
-```
-
-### SelectValueProps
-```ts
-interface SelectValueProps extends Omit<React.ComponentPropsWithoutRef<"span">, "placeholder">, AsChildProps { placeholder?: React.ReactNode; }
+const SelectValue: React.ForwardRefExoticComponent<SelectPrimitive.SelectValueProps & React.RefAttributes<HTMLSpanElement>>
 ```
 
 ### SelectedResource
@@ -2632,7 +2522,7 @@ function SettingsForm<S extends z.ZodObject>({ settings, value, onSave, saving, 
 
 ### SettingsFormProps
 ```ts
-interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> { settings: Pick<SettingsStoreDefinition<S>, "schema" | "default">; value: Partial<z.input<S>> | undefined; onSave: (value: z.output<S>) => void | Promise<unknown>; saving?: boolean; saveLabel: string; autoSave?: boolean; id?: string; idPrefix?: string; saveBar?: "sticky" | "static"; storedSecretFields?: readonly string[]; }
+interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> { settings: Pick<SettingsStoreDefinition<S>, "schema" | "default">; value: Partial<z.input<S>> | undefined; onSave: (value: z.output<S>) => void | Promise<unknown>; saving?: boolean; saveLabel?: string; autoSave?: boolean; id?: string; idPrefix?: string; saveBar?: "sticky" | "static"; storedSecretFields?: readonly string[]; }
 ```
 
 ### SettingsLink
@@ -2672,7 +2562,7 @@ interface SettingsSectionProps { id: string; title?: string; description?: React
 
 ### Sheet
 ```ts
-const Sheet: React.FC<DialogProps>
+const Sheet: React.FC<DialogPrimitive.DialogProps>
 ```
 
 ### SheetBody
@@ -2682,7 +2572,7 @@ const SheetBody: { ({ className, ...props }: React.HTMLAttributes<HTMLDivElement
 
 ### SheetClose
 ```ts
-const SheetClose: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
+const SheetClose: React.ForwardRefExoticComponent<DialogPrimitive.DialogCloseProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### SheetContent
@@ -2692,7 +2582,7 @@ const SheetContent: React.ForwardRefExoticComponent<SheetContentProps & React.Re
 
 ### SheetDescription
 ```ts
-const SheetDescription: React.ForwardRefExoticComponent<DialogDescriptionProps & React.RefAttributes<HTMLParagraphElement>>
+const SheetDescription: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogDescriptionProps & React.RefAttributes<HTMLParagraphElement>, "ref"> & React.RefAttributes<HTMLParagraphElement>>
 ```
 
 ### SheetHeader
@@ -2702,22 +2592,22 @@ const SheetHeader: { ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 
 ### SheetOverlay
 ```ts
-const SheetOverlay: React.ForwardRefExoticComponent<PrimitiveBoxProps & { forceMount?: true; } & React.RefAttributes<HTMLDivElement>>
+const SheetOverlay: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogOverlayProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### SheetPortal
 ```ts
-const SheetPortal: React.FC<DialogPortalProps>
+const SheetPortal: React.FC<DialogPrimitive.DialogPortalProps>
 ```
 
 ### SheetTitle
 ```ts
-const SheetTitle: React.ForwardRefExoticComponent<DialogTitleProps & React.RefAttributes<HTMLHeadingElement>>
+const SheetTitle: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogTitleProps & React.RefAttributes<HTMLHeadingElement>, "ref"> & React.RefAttributes<HTMLHeadingElement>>
 ```
 
 ### SheetTrigger
 ```ts
-const SheetTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
+const SheetTrigger: React.ForwardRefExoticComponent<DialogPrimitive.DialogTriggerProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### ShellEnvVar
@@ -2792,7 +2682,7 @@ const Spinner: React.FC<SpinnerProps>
 
 ### SpinnerProps
 ```ts
-interface SpinnerProps extends Omit<React.ComponentPropsWithoutRef<IconComponent>, "size" | "className"> { icon?: IconComponent; label?: string; size?: keyof typeof sizeClasses; className?: string; }
+interface SpinnerProps extends Omit<React.ComponentProps<typeof Loader2>, "ref"> { icon?: LucideIcon; label?: string; size?: keyof typeof sizeClasses; className?: string; }
 ```
 
 ### SplitPane
@@ -3230,6 +3120,11 @@ interface TemplateProperty { path: string; templateRef?: string; type: string; d
 const TemplateValueInput: React.FC<TemplateValueInputProps>
 ```
 
+### TemplateValueInputActions
+```ts
+interface TemplateValueInputActions { insertVariable: () => void; }
+```
+
 ### TemplateValueInputMode
 ```ts
 type TemplateValueInputMode = "template" | "expression";
@@ -3237,7 +3132,7 @@ type TemplateValueInputMode = "template" | "expression";
 
 ### TemplateValueInputProps
 ```ts
-interface TemplateValueInputProps { id?: string; value: string; onChange: (value: string) => void; placeholder?: string; mode?: TemplateValueInputMode; templateProperties?: TemplateProperty[]; completionProvider?: TemplateCompletionProvider; className?: string; disabled?: boolean; autoFocus?: boolean; "aria-label"?: string; inputRef?: React.Ref<HTMLInputElement>; }
+interface TemplateValueInputProps { id?: string; value: string; onChange: (value: string) => void; placeholder?: string; mode?: TemplateValueInputMode; templateProperties?: TemplateProperty[]; completionProvider?: TemplateCompletionProvider; className?: string; disabled?: boolean; autoFocus?: boolean; "aria-label"?: string; inputRef?: React.Ref<HTMLInputElement>; actionsRef?: React.Ref<TemplateValueInputActions>; invalid?: boolean; "aria-describedby"?: string; }
 ```
 
 ### TerminalEntry
@@ -3362,7 +3257,7 @@ type ToastApi = ReturnType<typeof useToast>;
 
 ### ToastProps
 ```ts
-interface ToastProps { variant?: "default" | "success" | "error" | "warning" | "info"; id: string; message: string; duration?: number; onDismiss: (id: string) => void; }
+interface ToastProps extends VariantProps<typeof toastVariants> { id: string; message: string; duration?: number; onDismiss: (id: string) => void; }
 ```
 
 ### ToastProvider
@@ -3682,7 +3577,7 @@ function buildVariableSections({ groups, values, }: { groups: readonly StepVaria
 
 ### buttonVariants
 ```ts
-const buttonVariants: ({ variant, size, className, }?: ButtonLook & { className?: string; }) => string
+const buttonVariants: (props?: (ConfigVariants<{ variant: { primary: string; secondary: string; ghost: string; destructive: string; destructiveSolid: string; link: string; }; size: { default: string; sm: string; lg: string; icon: string; inline: string; }; }> & ClassProp) | undefined) => string
 ```
 
 ### chartCardChromeClass
@@ -3697,7 +3592,7 @@ function clampPercent(value: number | null | undefined): number | null
 
 ### cn
 ```ts
-function cn(...inputs: ClassNameValue[]): string
+function cn(...inputs: ClassValue[]): string
 ```
 
 ### collectParentSpanIds
@@ -3747,7 +3642,7 @@ const confirmButtonVariant: ({ variant, mainAction, }: { variant: ConfirmationVa
 
 ### confirmationVariantStyles
 ```ts
-const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; Icon: IconComponent; }>
+const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; Icon: LucideIcon; }>
 ```
 
 ### connectionTestResultSchema
@@ -4055,11 +3950,6 @@ function formatPercent(value: number, opts?: FormatPercentOptions): string
 function formatRelativeTime(value: DateInput | null | undefined, { style, now }?: FormatRelativeTimeOptions): string
 ```
 
-### formatSecondsShort
-```ts
-function formatSecondsShort({ seconds }: { seconds: number; }): string
-```
-
 ### formatShare
 ```ts
 function formatShare({ fraction }: { fraction: number; }): string
@@ -4073,11 +3963,6 @@ function formatSpanDuration(ms: number): string
 ### formatStepDuration
 ```ts
 function formatStepDuration({ ms }: { ms: number; }): string
-```
-
-### formatTestDuration
-```ts
-function formatTestDuration({ durationMs }: { durationMs: number; }): string
 ```
 
 ### formatTime
@@ -4312,7 +4197,7 @@ function listSecretFieldKeys(schema: JsonSchema): string[]
 
 ### loadAjv
 ```ts
-function loadAjv(): Promise<void>
+function loadAjv(): Promise<AjvInstance>
 ```
 
 ### matchesStepTypeQuery
@@ -4373,11 +4258,6 @@ function nextHiddenSet({ hidden, allIds, id, isolate, }: { hidden: ReadonlySet<s
 ### nextOptionIndex
 ```ts
 function nextOptionIndex({ key, current, count, }: { key: string; current: number; count: number; }): number | undefined
-```
-
-### nextRadioIndex
-```ts
-function nextRadioIndex({ key, current, disabled, }: { key: string; current: number; disabled: readonly boolean[]; }): number | undefined
 ```
 
 ### nextSegmentedSelection
@@ -4502,7 +4382,7 @@ const resolveDensity: ({ value, fallback, }: { value: unknown; fallback?: Densit
 
 ### resolveDocsUrl
 ```ts
-function resolveDocsUrl({ docsPath, }: { docsPath: string | undefined; }): string | undefined
+function resolveDocsUrl({ docsPath, root, }: { docsPath: string | undefined; root?: string; }): string | undefined
 ```
 
 ### resolveEffectiveStatuses
@@ -4535,11 +4415,6 @@ function resolveLocalResources({ items, ids, }: { items: readonly PickableResour
 function resolveQueryBoundaryState<TData>({ query, queries, isEmpty, isMissing, checkEmpty, }: { query: GatedRead<TData>; queries?: GatedRead<unknown>[]; isEmpty: (data: TData) => boolean; isMissing?: (data: TData) => boolean; checkEmpty: boolean; }): QueryBoundaryState<TData>
 ```
 
-### resolveSchemaAnchor
-```ts
-function resolveSchemaAnchor({ idPrefix, anchor, exists, }: { idPrefix: string; anchor: string; exists: (id: string) => boolean; }): string
-```
-
 ### resolveSystemLabel
 ```ts
 function resolveSystemLabel({ systems, systemId, }: { systems: ReadonlyArray<{ id: string; name: string; }>; systemId: string; }): string
@@ -4553,11 +4428,6 @@ function rowMatchesSearch<TData>({ row, searchAccessors, query, }: { row: TData;
 ### scaleLinear
 ```ts
 function scaleLinear({ value, domain, range, }: { value: number; domain: Range; range: Range; }): number
-```
-
-### schemaAnchorChain
-```ts
-function schemaAnchorChain({ idPrefix, anchor }: { idPrefix: string; anchor: string; }): string[]
 ```
 
 ### schemaFieldAnchor
@@ -4625,6 +4495,11 @@ function segmentedFits({ contentWidth, containerWidth, hysteresis, wasFitting, }
 const selectKeptPrevious: <T>({ data, previous, isFetching, }: { data: T[]; previous: T[]; isFetching: boolean; }) => { data: T[]; isStale: boolean; }
 ```
 
+### selectTriggerClass
+```ts
+const selectTriggerClass: "flex w-full min-w-0 items-center justify-between gap-2 rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:line-clamp-1"
+```
+
 ### selectVisibleToasts
 ```ts
 const selectVisibleToasts: <T>({ toasts, cap, }: { toasts: readonly T[]; cap?: number; }) => { visible: T[]; overflowCount: number; }
@@ -4657,7 +4532,7 @@ function serverFieldIssues({ sections, errors, idPrefix, }: { sections: readonly
 
 ### serverValidationDataSchema
 ```ts
-const serverValidationDataSchema: z.ZodObject<{ code: z.ZodLiteral<"CONFIG_VALIDATION">; issues: z.ZodArray<z.ZodObject<{ path: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>; message: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const serverValidationDataSchema: z.ZodObject<{ code: z.ZodLiteral<"CONFIG_VALIDATION">; issues: z.ZodArray<z.ZodObject<{ path: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>; message: z.ZodString; code: z.ZodOptional<z.ZodString>; origin: z.ZodOptional<z.ZodString>; format: z.ZodOptional<z.ZodString>; expected: z.ZodOptional<z.ZodString>; minimum: z.ZodOptional<z.ZodNumber>; maximum: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### serviceStyles
@@ -4703,11 +4578,6 @@ const shouldBlockNavigation: ({ isDirty, currentPathname, nextPathname, }: { isD
 ### shouldInitForKey
 ```ts
 function shouldInitForKey({ value, key, initialisedKey, }: { value: unknown; key: string | number | null | undefined; initialisedKey: string | number | null | undefined; }): boolean
-```
-
-### shouldRevealIssues
-```ts
-function shouldRevealIssues({ dirty, attempted, }: { dirty: boolean; attempted: boolean; }): boolean
 ```
 
 ### shouldSeedOnOpen
@@ -4815,11 +4685,6 @@ function suggestOperator(value: unknown, unit?: string): RuleOperator
 function summarizeCategories({ cells, }: { cells: ReadonlyArray<CategoryCell>; }): { dominant: string | null; counts: Record<string, number>; total: number; }
 ```
 
-### tabStopIndex
-```ts
-function tabStopIndex({ selected, disabled, }: { selected: number; disabled: readonly boolean[]; }): number
-```
-
 ### tableMinWidth
 ```ts
 function tableMinWidth({ columns, fixedLayout, }: { columns: readonly MinWidthColumn[]; fixedLayout: boolean; }): string | undefined
@@ -4833,6 +4698,11 @@ function teamColumn<TData>({ teams, ...overrides }: { teams: (row: TData) => rea
 ### templateRefFor
 ```ts
 function templateRefFor({ namespace, stepId, name, }: { namespace?: string; stepId: string; name: string; }): string
+```
+
+### testDurationNote
+```ts
+function testDurationNote({ durationMs }: { durationMs: number | undefined; }): string | undefined
 ```
 
 ### timeColumn
@@ -4922,7 +4792,7 @@ const useConfirm: () => ConfirmFn
 
 ### useConnectorSetup
 ```ts
-function useConnectorSetup({ prefix, mode, schema, value, stored, keptSecrets, idPrefix, typeId, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; stored?: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; leadSections?: Rea ...[len=1326 sha1=c184e88ddb38]
+function useConnectorSetup({ prefix, mode, schema, value, stored, keptSecrets, idPrefix, typeId, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; stored?: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; leadSections?: Rea ...[len=1287 sha1=29f748f9541f]
 ```
 
 ### useCopyToClipboard
@@ -4983,6 +4853,11 @@ function useEditorForm<TData, TForm>({ useLoader, data: providedData, key, toFor
 ### useEditorSections
 ```ts
 function useEditorSections<Id extends string>({ prefix, sections, issues, initialExpanded, }: { prefix: string; sections: ReadonlyArray<EditorSectionDef<Id>>; issues?: ReadonlyArray<EditorIssue<Id>>; initialExpanded?: ReadonlyArray<Id>; }): { active: string | undefined; issueCounts: Record<Id, number>; anchorOf: (id: Id) => string; isExpanded: (id: Id) => boolean; setExpanded: (id: Id, open: boolean) => void; jumpTo: (anchor: string) => void; sectionProps: (id: Id) => { anchor: string; title: string; collapsible: boolean; expanded: boolean; onExpandedChange: (open: boolean) => void; issueCount: Record<Id, number>[Id]; }; indexProps: { onJump: (anchor: string) => void; active?: string | undefined; sections: { anchor: string; id: Id; title: string; }[]; issues: Record<Id, number>; }; }
+```
+
+### useFormErrors
+```ts
+function useFormErrors(): FormErrors
 ```
 
 ### useFormHost

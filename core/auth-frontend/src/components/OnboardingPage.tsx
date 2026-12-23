@@ -24,6 +24,7 @@ import {
   usePerformance,
   cn,
   FormError,
+  useFormErrors,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { PasswordField } from "./PasswordField";
@@ -71,6 +72,7 @@ export const OnboardingPage = () => {
     }
   }, [onboardingStatus, navigate]);
 
+  const formErrors = useFormErrors();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(undefined);
@@ -176,7 +178,7 @@ export const OnboardingPage = () => {
           title="Welcome to Checkstack"
           description="Create your administrator account to get started"
         />
-        <form onSubmit={handleSubmit}>
+        <form {...formErrors.formProps({ onSubmit: handleSubmit })}>
           <CardContent className="space-y-4">
             {error && (
               <Alert variant="error">
@@ -192,50 +194,44 @@ export const OnboardingPage = () => {
 
             <div className="space-y-2">
               <Label htmlFor="name">Name</Label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="name"
-                  type="text"
-                  placeholder="Your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="pl-10"
-                  required
-                  autoFocus
-                />
-              </div>
+              <Input
+                leadingIcon={<User />}
+                id="name"
+                type="text"
+                placeholder="Your name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                autoFocus
+              />
+              <FormError>{formErrors.errorOf("name")}</FormError>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="admin@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="pl-10"
-                  required
-                />
-              </div>
+              <Input
+                leadingIcon={<Mail />}
+                id="email"
+                type="email"
+                placeholder="admin@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+              <FormError>{formErrors.errorOf("email")}</FormError>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <PasswordField
-                  id="password"
-                  placeholder="Create a strong password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="pl-10"
-                  required
-                />
-              </div>
+              <PasswordField
+                leadingIcon={<Lock />}
+                id="password"
+                placeholder="Create a strong password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <FormError>{formErrors.errorOf("password")}</FormError>
               <ul className="space-y-1 pt-1">
                 {passwordCriteria.map((criterion) => (
                   <li
@@ -260,17 +256,15 @@ export const OnboardingPage = () => {
 
             <div className="space-y-2">
               <Label htmlFor="confirmPassword">Confirm password</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <PasswordField
-                  id="confirmPassword"
-                  placeholder="Confirm your password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="pl-10"
-                  required
-                />
-              </div>
+              <PasswordField
+                leadingIcon={<Lock />}
+                id="confirmPassword"
+                placeholder="Confirm your password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+              />
+              <FormError>{formErrors.errorOf("confirmPassword")}</FormError>
               {confirmPassword && password !== confirmPassword && (
                 <FormError>Passwords do not match</FormError>
               )}

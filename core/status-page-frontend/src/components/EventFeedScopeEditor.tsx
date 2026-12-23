@@ -171,7 +171,7 @@ export const EventFeedScopeEditor: React.FC<
       {includedSystems.length > 0 && (
         <Panel padding="sm" className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">
-            Public labels (optional)
+            Public labels
           </p>
           <p className="text-[11px] text-muted-foreground">
             Shown publicly instead of the system name, also on the detail

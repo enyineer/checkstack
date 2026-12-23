@@ -155,7 +155,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
       )}
 
       {admin.hasDirectory && draft && (
-        <form
+        <form noValidate
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();

@@ -215,7 +215,7 @@ function CreateWallLinkDialog({
         {createdUrl ? (
           <CopyableValue value={createdUrl} label="Wall link" shownOnce />
         ) : (
-          <form
+          <form noValidate
             id="create-wall-link"
             className="space-y-4"
             onSubmit={(event) => {

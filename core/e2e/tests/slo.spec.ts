@@ -66,7 +66,7 @@ test.describe("SLOs", () => {
     // EDGE: no system picked.
     await createButton.click();
     await expect(
-      page.getByRole("button", { name: "System is required." }),
+      page.getByRole("button", { name: "Choose a system." }),
     ).toBeVisible();
     await expect(systemField).toHaveAttribute("aria-invalid", "true");
     await expect(page).toHaveURL(/\/slos\/new/);
@@ -78,14 +78,14 @@ test.describe("SLOs", () => {
       label: /^System/,
       name: SYSTEM_NAME,
     });
-    await expect(page.getByText("System is required.")).toHaveCount(0);
+    await expect(page.getByText("Choose a system.")).toHaveCount(0);
 
     // EDGE: a target above 100 is rejected (range is 0-100).
     const targetInput = page.getByRole("spinbutton", { name: /^Target/ });
     await targetInput.fill("150");
     await targetInput.blur();
     await expect(
-      page.getByRole("button", { name: "Must be at most 100%." }),
+      page.getByRole("button", { name: "Enter a number from 0 to 100%." }),
     ).toBeVisible();
     await expect(targetInput).toHaveAttribute("aria-invalid", "true");
 
@@ -93,7 +93,7 @@ test.describe("SLOs", () => {
     await targetInput.fill("-5");
     await targetInput.blur();
     await expect(
-      page.getByRole("button", { name: "Must be at least 0%." }),
+      page.getByRole("button", { name: "Enter a number from 0 to 100%." }),
     ).toBeVisible();
     await expect(targetInput).toHaveAttribute("aria-invalid", "true");
 
@@ -105,7 +105,7 @@ test.describe("SLOs", () => {
     await windowInput.fill("0");
     await windowInput.blur();
     await expect(
-      page.getByRole("button", { name: "Must be at least 1 day." }),
+      page.getByRole("button", { name: "Enter a time from 1 day to 3650 days." }),
     ).toBeVisible();
     await expect(windowInput).toHaveAttribute("aria-invalid", "true");
 

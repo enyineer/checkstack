@@ -115,7 +115,8 @@ export function AnomalySettingsForm({
         <FormRow
           label="Baseline window"
           htmlFor="baselineWindow"
-          help="How much history to use when computing each metric's baseline. Longer windows are smoother but slower to react to legitimate changes."
+          hint="How much history each metric's baseline uses."
+          more={{ summary: "A longer window is smoother, but slower to follow a change that is meant to stay." }}
         >
           <Select
             value={baselineWindow}

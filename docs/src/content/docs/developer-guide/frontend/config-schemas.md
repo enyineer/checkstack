@@ -487,6 +487,7 @@ import { automationScriptTestRenderer } from "./editor/ScriptTestRenderer";
   schema={configSchema}
   value={formValue}
   onChange={setFormValue}
+  onDefaultsFilled={fillDefaults}
   typeDefinitions={typeDefinitions}
   shellEnvVars={shellEnvVars}
   scriptTestRenderer={automationScriptTestRenderer}
@@ -528,6 +529,7 @@ show suggestions when typing {% raw %}`{{`{% endraw %}:
   schema={configSchema}
   value={formValue}
   onChange={setFormValue}
+  onDefaultsFilled={fillDefaults}
   templateProperties={[
     { path: "payload.incident.title", type: "string" },
     { path: "payload.incident.severity", type: "string" },
@@ -634,7 +636,7 @@ A secret is required unless you make it optional. Never give it a default:
 ```typescript
 const schema = z.object({
   // Optional secret (can be empty)
-  password: secret().max(4096).optional().describe("Password (optional)"),
+  password: secret().max(4096).optional().describe("Password"),
   
   // Required secret: the form asks for it once and keeps it afterwards
   apiKey: secret().max(4096).describe("API Key"),
@@ -726,13 +728,15 @@ configSchema: toJsonSchema(p.config.schema)
 
 ## Inline validation errors
 
-`DynamicForm` can surface validation problems inline on the offending field
-instead of only via a toast. Both behaviors are opt-in, so forms that do not
-pass the new props are visually and behaviorally unchanged.
+`DynamicForm` shows each validation problem under the field it is about. A form
+that was just opened shows none; a field shows its problem once the person
+changed and left it, and every field does after a save attempt.
 
 | Prop | Type | Purpose |
 | --- | --- | --- |
-| `showInlineErrors` | `boolean` | When `true`, renders a per-field error under each touched field for empty required fields. Defaults to `false`. |
+| `onDefaultsFilled` | `(fill) => void` | Required. The form filled in defaults or constants the value lacked. Apply `fill` to the draft AND the saved copy, so opening a record is no change. |
+| `revealAllErrors` | `boolean` | Show every problem, touched or not. Set it after a save attempt. Inside `EditorBody` the save bar does that for you. |
+| `onProblemsChange` | `(problems) => void` | Every problem in the order of the fields, with the DOM id to jump to. |
 | `fieldErrors` | `Record<string, string>` | Externally-supplied messages keyed by field path (dot-joined for nested object fields, e.g. `spendCap.tokenBudget`). Use it to display SERVER validation errors inline. |
 | `keepExistingSecretFields` | `string[]` | EDIT mode only. The secrets whose value is already stored server-side, as the dotted paths a read returns (`password`, `auth.password`, `hooks.0.token`). A blank input there means "keep existing" and counts as valid. The form follows list items that move. |
 

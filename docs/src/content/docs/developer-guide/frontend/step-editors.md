@@ -146,7 +146,7 @@ ext.slot(FieldRendererSlot, {
 
 The kind id is emitted as `x-field-kind` in the JSON Schema; this is the editor kind of the field. `DynamicForm` renders the field through `FieldRendererSlot`. The renderer receives `FieldRendererProps`, including:
 
-- `issues`: every validation problem inside the value with a path relative to the field, for example `{ path: [2, "url"], message }`. Show each on the card at `path[0]`.
+- `issues`: every validation problem inside the value with a path relative to the field, for example `{ path: [2, "url"], message }`. Show each on the card at `path[0]`: the form itself only shows a problem of the whole field. The list is empty until the form shows problems.
 - `hostValues`: values of the hosting page, for example the strategy config.
 - `secretNames`: the stored secrets the user may reference (empty when the host does not know them).
 - `reportIssues(issues)`: tell the form about problems only the renderer can see (a reference to a step that does not run before, a duplicate id). While the list is not empty the form is invalid: `onValidChange` reports false and the page's Save is blocked, like any other field error. Paths are relative to the field. Its identity is stable, so it can sit in an effect's dependencies; it ignores a repeat, and you call it with `[]` when the renderer unmounts.

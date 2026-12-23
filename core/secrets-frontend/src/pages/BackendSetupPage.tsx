@@ -119,7 +119,7 @@ const BackendSetupForm: React.FC<{
       values: schema ? applySchemaDefaults({ schema, value: seed.values }).value : {},
     };
   };
-  const [initial] = useState(() => seedFor(config.activeBackend));
+  const [initial, setInitial] = useState(() => seedFor(config.activeBackend));
 
   const [typeId, setTypeId] = useState(config.activeBackend);
   const [value, setValue] = useState<Record<string, unknown>>(initial.values);
@@ -294,6 +294,13 @@ const BackendSetupForm: React.FC<{
         onChange: (next) => {
           setValue(next);
           setFormError(undefined);
+        },
+        onDefaultsFilled: (fill) => {
+          setValue(fill);
+          // The baseline belongs to the active backend, not to one you look at.
+          if (typeId === config.activeBackend) {
+            setInitial((previous) => ({ ...previous, values: fill(previous.values) }));
+          }
         },
         errors: fieldErrors,
         idPrefix: BACKEND_FIELD_PREFIX,

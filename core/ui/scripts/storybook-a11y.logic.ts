@@ -171,12 +171,7 @@ export interface MeasuredControl {
  * brings them up to size. The list only shrinks: an entry whose stories are all
  * clean fails the run, so nobody forgets to take it out.
  */
-export const TOUCH_PENDING: Readonly<Record<string, string>> = {
-  // DynamicForm's own buttons: "Show value", "More options", "Pick from list".
-  "components-forms-dynamicform": "W1-C",
-  "components-forms-schemaform": "W1-C",
-  "components-layout-connectorsetup": "W1-C",
-};
+export const TOUCH_PENDING: Readonly<Record<string, string>> = {};
 
 /** The controls of a story a finger cannot hit reliably. */
 export function smallTouchTargets({

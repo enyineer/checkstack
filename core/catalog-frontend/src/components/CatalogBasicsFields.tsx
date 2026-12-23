@@ -45,7 +45,7 @@ export const CatalogBasicsFields: React.FC<{
       <FormError id={`${anchors.name}-error`}>{nameError}</FormError>
     </div>
     <div className="space-y-2">
-      <Label htmlFor={`${prefix}-description`}>Description (optional)</Label>
+      <Label htmlFor={`${prefix}-description`} optional>Description</Label>
       <Textarea
         id={`${prefix}-description`}
         placeholder={descriptionPlaceholder}

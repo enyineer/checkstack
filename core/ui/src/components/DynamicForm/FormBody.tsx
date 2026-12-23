@@ -2,15 +2,15 @@ import React from "react";
 import { ChevronRight } from "lucide-react";
 import type { FieldIssue } from "@checkstack/frontend-api";
 
-import { FormError } from "../FormError";
 import { useDisclosure } from "../Disclosure";
-import { cn, focusRing } from "../../utils";
+import { cn, focusRing, touchTargetHeight } from "../../utils";
 import type { DynamicFormProps, FormFieldProps, JsonSchema } from "./types";
 import { fieldLabel, findSecretEnvSibling, isFieldRequired } from "./utils";
+import { fieldDomId } from "../field-element";
 import { FormField } from "./FormField";
+import { isMarkedOptional } from "./fieldRow.logic";
 import {
   changedAdvancedLabels,
-  errorForField,
   hasErrorIn,
   layoutForm,
   type FormPart,
@@ -64,11 +64,6 @@ export interface FormBodyProps {
   shared: SharedFieldProps;
 }
 
-/** The DOM id of a top-level field. */
-export function fieldDomId({ idPrefix = "field", key }: { idPrefix?: string; key: string }): string {
-  return `${idPrefix}-${key}`;
-}
-
 /**
  * The field layout shared by `DynamicForm` and `SchemaForm`: sections
  * (`defineForm`), `x-order`, and a per-section "More options" that names the
@@ -104,8 +99,6 @@ export const FormBody: React.FC<FormBodyProps> = ({
   const renderField = ({ key, propSchema }: LaidOutField) => {
     const isRequired = isFieldRequired({ key, required: schema.required, propSchema });
     const id = fieldDomId({ idPrefix, key });
-    const fieldError = errorForField({ key, errors });
-    const errorId = fieldError ? `${id}-error` : undefined;
     const props: FormFieldProps = {
       ...shared,
       // Prefix the id to prevent DOM clobbering when field names match
@@ -113,12 +106,11 @@ export const FormBody: React.FC<FormBodyProps> = ({
       id,
       fieldKey: key,
       label: fieldLabel({ key, propSchema }),
-      invalid: Boolean(fieldError),
-      errorId,
       fieldErrors: errors,
       propSchema,
       value: value[key],
       isRequired,
+      isOptional: isMarkedOptional({ key, schema }),
       formValues: value,
       siblingSecretEnv: rootSecretEnv,
       path: key,
@@ -134,15 +126,10 @@ export const FormBody: React.FC<FormBodyProps> = ({
     return (
       <div
         key={key}
-        className="space-y-1.5"
+        data-field={id}
         onBlur={onFieldBlur ? () => onFieldBlur(key) : undefined}
       >
         <FormField {...props} />
-        {fieldError && (
-          <FormError id={errorId} className="text-xs">
-            {fieldError}
-          </FormError>
-        )}
       </div>
     );
   };
@@ -161,7 +148,7 @@ export const FormBody: React.FC<FormBodyProps> = ({
                 {section.title}
               </h3>
               {section.description && (
-                <p className="mt-0.5 text-sm text-muted-foreground">{section.description}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{section.description}</p>
               )}
             </div>
           )}
@@ -207,6 +194,7 @@ const MoreOptions: React.FC<{
         aria-controls={id}
         className={cn(
           focusRing,
+          touchTargetHeight,
           "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium",
         )}
       >

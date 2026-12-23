@@ -31,6 +31,7 @@ import {
   FormGrid,
   FormRow,
 } from "@checkstack/ui";
+import { useFillStepDefaults } from "./AutomationDefinitionContext";
 import {
   AUTOMATION_DURATION_FIELDS,
   type Trigger,
@@ -225,6 +226,8 @@ const TriggerCard: React.FC<{
     names,
   });
 
+  const fillStepDefaults = useFillStepDefaults({ typeKey: "event", type: value.event, config: value.config ?? {} });
+
   const menuItems: ActionCardMenuItem[] = disabled
     ? []
     : [
@@ -388,6 +391,7 @@ const TriggerCard: React.FC<{
                   optionsResolvers={optionsResolvers}
                   value={value.config ?? {}}
                   onChange={(next) => onChange({ ...value, config: next })}
+                  onDefaultsFilled={fillStepDefaults}
                 />
               </div>
             )}
@@ -465,7 +469,7 @@ const WindowInput: React.FC<{
             className="text-xs"
           />
         </FormRow>
-        <FormRow label="Fire" htmlFor={`${baseId}-refire`} size="sm" help={<>{WINDOW_REFIRE_LABELS[value.refire].description}</>}>
+        <FormRow label="Fire" htmlFor={`${baseId}-refire`} size="sm" hint={WINDOW_REFIRE_LABELS[value.refire].description}>
           <Select
             value={value.refire}
             onValueChange={(next) =>

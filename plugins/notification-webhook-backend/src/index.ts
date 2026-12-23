@@ -51,7 +51,7 @@ const webhookUserConfigSchemaV1 = defineForm(
     signingSecret: field.ui(secret().max(1024).optional(), {
       label: "Signing secret",
       description:
-        "Optional shared secret. When set, requests carry an HMAC-SHA256 signature header so your receiver can verify authenticity.",
+        "Shared secret. When set, requests carry an HMAC-SHA256 signature header so your receiver can verify authenticity.",
       help: {
         summary: "Choose any long random string and configure the same value in your receiver.",
       },

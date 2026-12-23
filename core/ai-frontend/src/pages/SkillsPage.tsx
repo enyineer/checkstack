@@ -349,7 +349,8 @@ const SkillsContent: React.FC = () => {
                   <FormRow
                     label="System prompt"
                     htmlFor="skill-system-prompt"
-                    hint="Optional. Guidance added to the system prompt while this skill is active."
+                    optional
+                    hint="Guidance added to the system prompt while this skill is active."
                   >
                     <Textarea
                       id="skill-system-prompt"
@@ -364,7 +365,8 @@ const SkillsContent: React.FC = () => {
                   <FormRow
                     label="Starter prompt"
                     htmlFor="skill-starter-prompt"
-                    hint="Optional. Seeded into the chat composer or the analyze prompt to help you start."
+                    optional
+                    hint="Seeded into the chat composer or the analyze prompt to help you start."
                   >
                     <Textarea
                       id="skill-starter-prompt"

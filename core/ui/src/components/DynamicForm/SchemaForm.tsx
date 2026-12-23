@@ -9,9 +9,12 @@ import type { FormDefinition } from "@checkstack/common";
 import { countLabel, secretsOptionalSchema } from "@checkstack/common";
 
 import { Button } from "../Button";
-import { cn, focusRing } from "../../utils";
+import { cn, focusRing, linkClass } from "../../utils";
+import { useShellBottomBar } from "../../shell-scroll";
+import { fieldIdForPath, findFieldElement, focusField } from "../field-element";
+import { problemSentence } from "./fieldMessages.logic";
 import type { JsonSchema } from "./types";
-import { FormBody, fieldDomId, type SharedFieldProps } from "./FormBody";
+import { FormBody, type SharedFieldProps } from "./FormBody";
 import { useFormOptionsResolvers } from "./FormHost";
 import { layoutForm } from "./formLayout.logic";
 import { extractDefaults } from "./utils";
@@ -41,7 +44,7 @@ export interface SchemaFormProps<
    * defaults to the first `value` the form received.
    */
   initialValue?: Record<string, unknown>;
-  /** Reset to `initialValue`. Shown as "Discard" while there are changes. */
+  /** Reset to `initialValue`. Shown as "Discard changes" while there are changes. */
   onDiscard?: () => void;
   submitLabel?: string;
   /** Field problems the server reported, by path. Always shown. */
@@ -57,7 +60,7 @@ export interface SchemaFormProps<
   idPrefix?: string;
   /**
    * A save the caller runs outside `onSubmit` (a mutation's `isPending`) is
-   * in flight: Save reads "Saving…" and is disabled, as for an awaited
+   * in flight: Save reads "Saving..." and is disabled, as for an awaited
    * `onSubmit`.
    */
   saving?: boolean;
@@ -74,6 +77,11 @@ export interface SchemaFormProps<
    * leave it off inside a Card, Dialog or Sheet that already frames it.
    */
   card?: boolean;
+  /**
+   * Save stays off and reads "No changes" until something changed: for the
+   * settings of something that already exists.
+   */
+  requireChanges?: boolean;
   className?: string;
 }
 
@@ -87,19 +95,19 @@ export interface SchemaFormProps<
  * other problem appears on the first Save, as a summary on top (each line
  * jumps to its field) and inline under each field, then follows your edits
  * live. "More options" opens by itself when it holds an error. Save is never
- * disabled (except while saving), so a click always explains what is missing.
+ * disabled for a problem, so a click always explains what is missing.
  *
  * The save bar is a solid surface with no blur or animation, so it costs
  * nothing on low-power devices.
  */
 export function SchemaForm<S extends z.ZodObject>({
   form,
-  value,
+  value: givenValue,
   onChange,
   onSubmit,
   initialValue,
   onDiscard,
-  submitLabel = "Save",
+  submitLabel = "Save changes",
   serverErrors,
   keepExistingSecretFields,
   saveBar = "sticky",
@@ -107,6 +115,7 @@ export function SchemaForm<S extends z.ZodObject>({
   saving = false,
   formId,
   card = false,
+  requireChanges = false,
   className,
   optionsResolvers,
   ...shared
@@ -115,6 +124,13 @@ export function SchemaForm<S extends z.ZodObject>({
     () => form.toJsonSchema() as JsonSchema,
     [form],
   );
+  // The form shows and saves the schema's defaults for keys the value lacks,
+  // but never reports them by itself: opening a form changes nothing.
+  const value = React.useMemo(
+    () => ({ ...extractDefaults(jsonSchema), ...givenValue }),
+    [jsonSchema, givenValue],
+  );
+  const pinnedBarRef = useShellBottomBar();
   const resolvers = useFormOptionsResolvers(optionsResolvers);
   const [submitted, setSubmitted] = React.useState(false);
   const [submittingOwn, setSubmitting] = React.useState(false);
@@ -129,13 +145,6 @@ export function SchemaForm<S extends z.ZodObject>({
     () => ({ ...extractDefaults(jsonSchema), ...(initialValue ?? baseline) }),
     [jsonSchema, initialValue, baseline],
   );
-
-  // Apply schema defaults once, like DynamicForm.
-  React.useEffect(() => {
-    const merged = { ...extractDefaults(jsonSchema), ...value };
-    if (JSON.stringify(merged) !== JSON.stringify(value)) onChange(merged);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the form changes; including value/onChange would loop
-  }, [jsonSchema]);
 
   const keep = useStoredSecretPaths({
     schema: jsonSchema,
@@ -193,10 +202,8 @@ export function SchemaForm<S extends z.ZodObject>({
         fieldOrder,
       })
     : [];
-  const dirty = isDirty({
-    value: { ...extractDefaults(jsonSchema), ...value },
-    initialValue: startValue,
-  });
+  const dirty = isDirty({ value, initialValue: startValue });
+  const nothingToSave = requireChanges && !dirty;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -264,18 +271,17 @@ export function SchemaForm<S extends z.ZodObject>({
             {summary.map((item) => (
               <li key={item.path}>
                 <a
-                  href={`#${fieldDomId({ idPrefix, key: item.fieldKey })}`}
-                  className="underline underline-offset-2 hover:text-foreground"
+                  href={`#${fieldIdForPath({ idPrefix, path: item.path })}`}
+                  className={cn(linkClass, focusRing, "rounded")}
                   onClick={(event) => {
                     event.preventDefault();
-                    const target = document.querySelector<HTMLElement>(
-                      `#${CSS.escape(fieldDomId({ idPrefix, key: item.fieldKey }))}`,
-                    );
-                    target?.scrollIntoView({ block: "center" });
-                    target?.focus();
+                    const element = findFieldElement({
+                      id: fieldIdForPath({ idPrefix, path: item.path }),
+                    });
+                    if (element) focusField({ element });
                   }}
                 >
-                  {item.message}
+                  {problemSentence({ schema: jsonSchema, path: item.path, message: item.message })}
                 </a>
               </li>
             ))}
@@ -303,14 +309,18 @@ export function SchemaForm<S extends z.ZodObject>({
       </div>
       {saveBar !== "none" && (
         <div
+          ref={saveBar === "sticky" ? pinnedBarRef : undefined}
           className={cn(
-            "flex flex-wrap items-center justify-end gap-3 border-t border-border bg-card py-3",
-            card && "px-4",
+            "flex flex-wrap items-center justify-end gap-3 border-t border-border py-3",
+            // Without a card of its own the row has the surface it stands on; only
+            // a sticky row needs a fill, for the fields that scroll under it.
+            card && "bg-card px-4",
+            !card && saveBar === "sticky" && "-mx-1 bg-background px-1",
             saveBar === "sticky" && "sticky bottom-0 z-10",
           )}
         >
           {formSummary && (
-            <p className="mr-auto min-w-0 truncate text-sm text-muted-foreground">
+            <p className="mr-auto line-clamp-2 min-w-0 text-sm text-muted-foreground">
               {formSummary}
             </p>
           )}
@@ -326,11 +336,11 @@ export function SchemaForm<S extends z.ZodObject>({
               onClick={onDiscard}
               disabled={submitting}
             >
-              Discard
+              Discard changes
             </Button>
           )}
-          <Button type="submit" disabled={submitting}>
-            {submitting ? "Saving…" : submitLabel}
+          <Button type="submit" disabled={submitting || nothingToSave}>
+            {submitting ? "Saving..." : nothingToSave ? "No changes" : submitLabel}
           </Button>
         </div>
       )}

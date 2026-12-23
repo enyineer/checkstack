@@ -45,7 +45,7 @@ const telegramConfigSchemaV1 = defineForm(
       {
         label: "Webhook secret",
         description:
-          "Secret token for the Acknowledge button webhook (optional, enables the button)",
+          "Secret token of the Acknowledge button webhook. Set it to show the button.",
         help: {
           summary:
             "Any string of letters, digits, underscore or hyphen that you choose. Telegram sends it back with every button press so Checkstack can verify the call.",

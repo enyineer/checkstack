@@ -16,6 +16,10 @@ export interface TimeOfDayInputProps {
   className?: string;
 }
 
+/** One number box: the text and placeholder of `Input`. The frame around both dims them when disabled. */
+const SEGMENT =
+  "w-7 border-none bg-transparent text-center text-sm text-foreground outline-none placeholder:text-muted-foreground placeholder:italic disabled:cursor-not-allowed";
+
 /** Split a `"HH:mm"` string into its fields, tolerating partial input. */
 function split(value: string | undefined): { hour: string; minute: string } {
   if (!value) return { hour: "", minute: "" };
@@ -132,7 +136,7 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
         onBlur={() => handleBlur("hour")}
         placeholder="HH"
         aria-label="Hour"
-        className={cn("w-7 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50", touchTarget)}
+        className={cn(SEGMENT, touchTarget)}
         maxLength={2}
         disabled={disabled}
       />
@@ -145,7 +149,7 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
         onBlur={() => handleBlur("minute")}
         placeholder="MM"
         aria-label="Minute"
-        className={cn("w-7 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50", touchTarget)}
+        className={cn(SEGMENT, touchTarget)}
         maxLength={2}
         disabled={disabled}
       />
@@ -156,7 +160,7 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
           disabled={disabled}
           onClick={flipPeriod}
           className={cn(
-            "ml-1 rounded px-1 text-xs font-medium text-muted-foreground hover:bg-hover disabled:opacity-50",
+            "ml-1 rounded px-1 text-xs font-medium text-muted-foreground hover:bg-hover",
             focusRing,
             touchTarget,
           )}

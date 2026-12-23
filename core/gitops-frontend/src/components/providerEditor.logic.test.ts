@@ -116,8 +116,8 @@ describe("providerEditorIssues", () => {
       ["repository", "gp-field-target"],
       ["sync", "gp-field-syncInterval"],
     ]);
-    expect(issues[0]!.message).toContain("Target");
-    expect(issues[1]!.message).toContain("Sync every");
+    expect(issues[0]!.message).toBe("Enter a target");
+    expect(issues[1]!.message).toMatch(/sync every|time/i);
   });
 
   it("has nothing to fix for a valid config", () => {
@@ -165,7 +165,7 @@ describe("providerSaveSummary", () => {
   it("says what the save does", () => {
     expect(
       providerSaveSummary({ mode: "create", typeLabel: "GitHub", value: { target: "acme/infra", syncInterval: 300 } }),
-    ).toBe("Adds a GitHub provider that syncs acme/infra every 5 min.");
+    ).toBe("Adds a GitHub provider that syncs acme/infra every 5 minutes.");
     expect(providerSaveSummary({ mode: "create", typeLabel: undefined, value: {} })).toBe("Adds a provider.");
     expect(providerSaveSummary({ mode: "edit", typeLabel: "GitLab", value: { target: "grp" } })).toBe(
       "Saves the GitLab provider for grp. The next sync uses the new settings.",

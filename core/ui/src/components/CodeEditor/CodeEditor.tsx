@@ -145,7 +145,9 @@ export const CodeEditor = ({
 
   return (
     <div className={cn("flex items-start", EDITOR_FRAME)}>
-      <div data-editor-body className="min-w-0 flex-1">
+      {/* The field's id, so a jump to its problem lands in the code. It takes
+          the focus itself until Monaco is there. */}
+      <div id={id} tabIndex={-1} data-editor-body className="min-w-0 flex-1 outline-none">
         {TypefoxEditor ? (
           <TypefoxEditor id={editorId} {...sharedEditorProps} />
         ) : (

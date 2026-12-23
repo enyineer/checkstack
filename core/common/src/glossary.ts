@@ -134,6 +134,62 @@ export function requiredMessage({
   return `${verb === "enter" ? "Enter" : "Choose"} ${noun}.`;
 }
 
+/**
+ * What to say about a value outside its limits: "Enter a number from 0 to
+ * 100.", "Enter 1 second or more.", "Enter 90 days or less." The bounds are
+ * already written for people ("5", "1 minute"); `unit` follows a number
+ * ("%", "MB"). `undefined` when there is no limit to name.
+ */
+export function rangeMessage({
+  min,
+  max,
+  unit = "",
+  thing = "a number",
+}: {
+  min?: string;
+  max?: string;
+  unit?: string;
+  /** What is entered: "a number" or "a time". */
+  thing?: string;
+}): string | undefined {
+  const suffix = unit === "" ? "" : unit === "%" ? "%" : ` ${unit}`;
+  if (min !== undefined && max !== undefined) {
+    return `Enter ${thing} from ${min} to ${max}${suffix}.`;
+  }
+  if (min !== undefined) return `Enter ${min}${suffix} or more.`;
+  if (max !== undefined) return `Enter ${max}${suffix} or less.`;
+  return undefined;
+}
+
+/** A first word that keeps its capital inside a sentence: an acronym or a mixed-case name. */
+const KEEPS_CASE = /^.+[A-Z0-9]/;
+
+/** Product names that stay capitalized inside a sentence. */
+const PROPER_NAMES = new Set([
+  "Backstage", "Bitbucket", "Checkstack", "Discord", "Docker", "Git", "Google", "Gotify",
+  "Grafana", "Jenkins", "Jira", "Kubernetes", "Mattermost", "Microsoft", "Postgres",
+  "Prometheus", "Pushover", "Redis", "Slack", "Steam", "Teams", "Telegram", "Twilio", "Webex",
+]);
+
+/** Text as it reads after a colon or inside a sentence: "Bot token" -> "bot token", "URL" stays. */
+export function midSentence({ text }: { text: string }): string {
+  const trimmed = text.trim();
+  const first = trimmed.split(/[\s,.]/)[0] ?? "";
+  if (KEEPS_CASE.test(first) || PROPER_NAMES.has(first)) return trimmed;
+  return trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
+}
+
+/**
+ * A problem with the place it is in, as one line: "Step 2, URL: enter a full
+ * URL". Without a place the message stands alone, unchanged.
+ */
+export function issueText({ place, message }: { place?: string; message: string }): string {
+  if (!place) return message;
+  const text = midSentence({ text: message });
+  const oneSentence = !/[.!?]\s/.test(text);
+  return `${place}: ${oneSentence ? text.replace(/\.$/, "") : text}`;
+}
+
 /** A thing that starts with its own article or pronoun needs no "the". */
 const HAS_FIRST_WORD =
   /^(?:the|this|that|these|those|a|an|all|your|its|their|what|who)\s/i;

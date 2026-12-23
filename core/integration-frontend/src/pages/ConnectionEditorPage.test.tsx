@@ -152,7 +152,7 @@ describe("ConnectionEditorPage: edit", () => {
     fireEvent.click((await view.findAllByLabelText("Edit Prod Jira"))[0]!);
     await waitFor(() => expect(byId(view, "ic-name").value).toBe("Prod Jira"));
     typeInto(byId(view, "ic-name"), "Prod Jira EU");
-    fireEvent.click(await view.findByRole("button", { name: "Save" }));
+    fireEvent.click(await view.findByRole("button", { name: "Save changes" }));
     expect(await view.findByText("Jira connections")).toBeTruthy();
     expect(callsOf(view, "updateConnection")[0]?.input).toEqual({
       id: "c1",

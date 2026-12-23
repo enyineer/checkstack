@@ -120,7 +120,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
           autoFocus
         />
       </FormRow>
-      <FormRow label="Description" htmlFor={`${ids}-description`} hint="Optional.">
+      <FormRow label="Description" htmlFor={`${ids}-description`} optional>
         <Textarea
           id={`${ids}-description`}
           rows={3}

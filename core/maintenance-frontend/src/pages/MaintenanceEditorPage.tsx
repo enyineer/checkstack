@@ -408,7 +408,7 @@ function MaintenanceEditorForm({
             <FormError id="mt-title-error">{titleError}</FormError>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="mt-description">Description</Label>
+            <Label htmlFor="mt-description" optional>Description</Label>
             <MarkdownEditor
               id="mt-description"
               value={draft.description}
@@ -481,7 +481,7 @@ function MaintenanceEditorForm({
               label="End"
               labelId={endLabelId}
               required
-              help="Set by the duration, or pick an exact end."
+              hint="Set by the duration, or pick an exact end."
               error={endError}
               errorId="mt-end-error"
             >
@@ -618,7 +618,6 @@ function MaintenanceEditorForm({
                 setOwnerTeamError(null);
               }}
               allowGlobal
-              label="Owning team (optional)"
               error={ownerTeamError}
               parentResourceType={catalogResourceTypes.system}
               parentResourceIds={draft.systemIds}

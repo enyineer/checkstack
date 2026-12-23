@@ -60,9 +60,10 @@ describe("SchemaForm", () => {
     expect(utils.queryByRole("alert")).toBeNull();
     expect(utils.getByText("Basics")).toBeTruthy();
 
-    fireEvent.click(utils.getByRole("button", { name: "Save" }));
+    fireEvent.click(utils.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(utils.getByText("Fix 2 problems to save")).toBeTruthy());
-    expect(utils.getAllByText("Name is required.").length).toBe(2);
+    expect(utils.getByText("Enter a name.")).toBeTruthy();
+    expect(utils.getByText("Enter a name")).toBeTruthy();
     expect(submitted).toEqual([]);
   });
 
@@ -78,7 +79,7 @@ describe("SchemaForm", () => {
       expect(utils.getByText("Enter a full URL, e.g. https://example.com.")).toBeTruthy(),
     );
     // The required error of the untouched name field still waits for submit.
-    expect(utils.queryByText("Name is required.")).toBeNull();
+    expect(utils.queryByText("Enter a name.")).toBeNull();
   });
 
   it("submits the parsed value, marks changes and offers discard", async () => {
@@ -91,12 +92,34 @@ describe("SchemaForm", () => {
     await waitFor(() => expect(utils.getByText("Unsaved changes")).toBeTruthy());
     expect(utils.getByText("Checks https://shop.example")).toBeTruthy();
 
-    fireEvent.click(utils.getByRole("button", { name: "Save" }));
+    fireEvent.click(utils.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(submitted).toHaveLength(1));
     expect(submitted[0]).toEqual({ name: "Shop 2", url: "https://shop.example", retries: 1 });
 
-    fireEvent.click(utils.getByRole("button", { name: "Discard" }));
+    fireEvent.click(utils.getByRole("button", { name: "Discard changes" }));
     await waitFor(() => expect(utils.queryByText("Unsaved changes")).toBeNull());
+  });
+
+  it("never reports the defaults it shows: opening a form changes nothing", () => {
+    const changes: unknown[] = [];
+    const utils = render(
+      <SchemaForm form={form} value={{ name: "Shop" }} onChange={(next) => changes.push(next)} onSubmit={() => {}} />,
+    );
+    expect(changes).toEqual([]);
+    expect(utils.queryByText("Unsaved changes")).toBeNull();
+  });
+
+  it("keeps Save off with requireChanges until something changed", () => {
+    const utils = render(
+      <SchemaForm
+        form={form}
+        value={{ name: "Shop", url: "https://shop.example" }}
+        onChange={() => {}}
+        onSubmit={() => {}}
+        requireChanges
+      />,
+    );
+    expect((utils.getByRole("button", { name: "No changes" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("opens More options on an error inside and names changed values while closed", async () => {
@@ -111,9 +134,9 @@ describe("SchemaForm", () => {
     typeInto(utils.container.querySelector("#field-retries") as HTMLElement, "9");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(utils.getByRole("button", { name: "Save" }));
+    fireEvent.click(utils.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
-    expect(utils.getAllByText("Must be at most 5.").length).toBeGreaterThan(0);
+    expect(utils.getByText("Enter a number from 0 to 5.")).toBeTruthy();
   });
 
   it("lets the user fold More options even while a field inside has an error, and says so", async () => {
@@ -123,7 +146,7 @@ describe("SchemaForm", () => {
     const toggle = utils.getByRole("button", { name: /More options/ });
     fireEvent.click(toggle);
     typeInto(utils.container.querySelector("#field-retries") as HTMLElement, "9");
-    fireEvent.click(utils.getByRole("button", { name: "Save" }));
+    fireEvent.click(utils.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
     // The toggle is not dead: it folds, and the hidden error is named.
     fireEvent.click(toggle);
@@ -160,7 +183,7 @@ describe("SchemaForm", () => {
     }
     const utils = render(<External />);
     expect(utils.container.querySelector("form")?.id).toBe("external-form");
-    expect(utils.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(utils.queryByRole("button", { name: "Save changes" })).toBeNull();
 
     fireEvent.click(utils.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(submitted).toHaveLength(1));

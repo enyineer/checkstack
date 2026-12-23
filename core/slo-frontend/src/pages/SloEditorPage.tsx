@@ -322,7 +322,6 @@ const SloEditorPageContent: React.FC = () => {
                 setOwnerTeamError(null);
               }}
               allowGlobal
-              label="Owning team (optional)"
               error={ownerTeamError}
             />
           </EditorSection>
