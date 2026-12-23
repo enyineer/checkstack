@@ -127,7 +127,9 @@ const t = createTestPlugin({
   services: [
     provideService(outboundNetworkRef, {
       fetchVerified: async () => new Blob(["model"]).stream(),
-      planDownload: async () => ({ candidates: [] }),
+      planDownload: async () => {
+        throw new Error("not used here");
+      },
       externalFetch: () => fetch,
     }),
   ],
