@@ -386,14 +386,14 @@ export function defineWidgetType<TConfig, TDto, TDetail = never>(
     publicSystemLabels,
     ...meta
   } = spec;
-  const parse = (raw: unknown): Promise<TConfig> => config.parseAssumingV1(raw);
+  const parse = (raw: unknown): Promise<TConfig> => config.parseStoredAssumingV1({ rawData: raw });
   const registration: WidgetTypeRegistration = {
     ...meta,
     [widgetTypeBrand]: true,
     config,
     dtoSchema,
     dtoVersion: dtoVersion ?? 1,
-    boundResources: (raw) => boundResources(config.validate(raw)),
+    boundResources: (raw) => boundResources(config.validateStored({ data: raw })),
     resolvePublic: async ({ config: raw, ctx }) =>
       resolvePublic({ config: await parse(raw), ctx }),
   };
@@ -417,7 +417,7 @@ export function defineWidgetType<TConfig, TDto, TDetail = never>(
     // Synchronous (the status page merges labels while it lays out blocks), so
     // it validates the stored config like `boundResources` does.
     registration.publicSystemLabels = ({ config: raw }) =>
-      publicSystemLabels({ config: config.validate(raw) });
+      publicSystemLabels({ config: config.validateStored({ data: raw }) });
   }
   return registration;
 }

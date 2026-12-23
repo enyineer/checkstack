@@ -245,6 +245,10 @@
     "createPolicy": {
       "input": {
         "properties": {
+          "description": {
+            "maxLength": 1000,
+            "type": "string"
+          },
           "levels": {
             "items": {
               "properties": {
@@ -385,6 +389,10 @@
     "createSchedule": {
       "input": {
         "properties": {
+          "description": {
+            "maxLength": 1000,
+            "type": "string"
+          },
           "externalScheduleId": {
             "maxLength": 200,
             "type": "string"
@@ -998,6 +1006,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "title": {
+                    "maxLength": 300,
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -1134,6 +1146,17 @@
             "additionalProperties": false,
             "properties": {
               "createdAt": {},
+              "description": {
+                "anyOf": [
+                  {
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "id": {
                 "maxLength": 255,
                 "minLength": 1,
@@ -1296,6 +1319,17 @@
             "additionalProperties": false,
             "properties": {
               "createdAt": {},
+              "description": {
+                "anyOf": [
+                  {
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "externalScheduleId": {
                 "anyOf": [
                   {
@@ -2001,6 +2035,10 @@
                   "type": "null"
                 }
               ]
+            },
+            "title": {
+              "maxLength": 300,
+              "type": "string"
             }
           },
           "required": [
@@ -2098,6 +2136,10 @@
               ],
               "type": "object"
             },
+            "description": {
+              "maxLength": 2000,
+              "type": "string"
+            },
             "docsUrl": {
               "maxLength": 500,
               "type": "string"
@@ -2182,6 +2224,17 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "id": {
               "maxLength": 200,
               "minLength": 1,
@@ -2289,6 +2342,17 @@
           "additionalProperties": false,
           "properties": {
             "createdAt": {},
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "id": {
               "maxLength": 255,
               "minLength": 1,
@@ -2454,6 +2518,17 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "id": {
               "maxLength": 200,
               "minLength": 1,
@@ -2524,6 +2599,10 @@
                 "alerts"
               ],
               "type": "object"
+            },
+            "description": {
+              "maxLength": 2000,
+              "type": "string"
             },
             "docsUrl": {
               "maxLength": 500,
@@ -2603,6 +2682,17 @@
           "additionalProperties": false,
           "properties": {
             "createdAt": {},
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "externalScheduleId": {
               "anyOf": [
                 {
@@ -3892,6 +3982,17 @@
     "updatePolicy": {
       "input": {
         "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "maxLength": 255,
             "minLength": 1,
@@ -4031,6 +4132,17 @@
     "updateSchedule": {
       "input": {
         "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "externalScheduleId": {
             "anyOf": [
               {

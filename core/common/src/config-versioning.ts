@@ -3,7 +3,7 @@ import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 import { extractErrorMessage } from "./error-utils";
 import type { MigrationChain, MigrationStep } from "./migration";
-import { parseStoredConfig } from "./stored-config";
+import { parseConfigUpdate, parseStoredConfig } from "./stored-config";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Storage Interfaces (simple data shapes for DB/API)
@@ -336,6 +336,47 @@ export class Versioned<T, TIn = unknown> {
     return this.strictValidate(migrated.data);
   }
 
+  /**
+   * Validate an EDIT of a config that was stored UNVERSIONED. Migrates both the
+   * edited and the stored value, then validates strictly like
+   * {@link parseStrictAssumingV1}, but a field that still holds its stored
+   * value may exceed a limit tightened since it was saved
+   * ({@link parseConfigUpdate}). `storedData: undefined` is a new config.
+   *
+   * @throws ZodError with the problems the edit introduced
+   * @throws Error on migration failure
+   */
+  async parseStrictUpdateAssumingV1({
+    rawData,
+    storedData,
+  }: {
+    rawData: unknown;
+    storedData: unknown;
+  }): Promise<T> {
+    const migrated = await this.migrateToVersion({ version: 1, data: rawData });
+    let stored: unknown;
+    if (storedData !== undefined && storedData !== null) {
+      try {
+        const migratedStored = await this.migrateToVersion({ version: 1, data: storedData });
+        stored = migratedStored.data;
+      } catch {
+        // A stored value that no longer migrates grandfathers nothing.
+        stored = undefined;
+      }
+    }
+    return parseConfigUpdate({ schema: this.strictSchema(), data: migrated.data, stored });
+  }
+
+  /** Validate an EDIT of an already-current config; see {@link parseConfigUpdate}. */
+  validateUpdate({ data, stored }: { data: unknown; stored: unknown }): T {
+    return parseConfigUpdate({ schema: this.schema, data, stored });
+  }
+
+  /** Validate an already-current STORED config; see {@link parseStoredConfig}. */
+  validateStored({ data }: { data: unknown }): T {
+    return parseStoredConfig({ schema: this.schema, data });
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
   // Data Creation (wrap new data)
   // ─────────────────────────────────────────────────────────────────────────
@@ -428,14 +469,17 @@ export class Versioned<T, TIn = unknown> {
    * a normal parse. Used by {@link parseStrictAssumingV1}.
    */
   private strictValidate(data: unknown): T {
-    if (this.schema instanceof z.ZodObject) {
-      // `.strict()` only narrows accepted keys; the parsed output shape is
-      // identical to the base object schema's, but its inferred type loses
-      // the `T` brand. The cast restores it without changing runtime
-      // behaviour.
-      return this.schema.strict().parse(data) as T;
-    }
-    return this.schema.parse(data);
+    return this.strictSchema().parse(data);
+  }
+
+  private strictSchema(): z.ZodType<T> {
+    // `.strict()` only narrows accepted keys; the parsed output shape is
+    // identical to the base object schema's, but its inferred type loses
+    // the `T` brand. The cast restores it without changing runtime
+    // behaviour.
+    return this.schema instanceof z.ZodObject
+      ? (this.schema.strict() as unknown as z.ZodType<T>)
+      : this.schema;
   }
 
   // ─────────────────────────────────────────────────────────────────────────

@@ -136,14 +136,15 @@ describe("dashboards boot-time lifecycle emissions", () => {
     expect(callTx[0]).toBe(writeTx[0]?.tx);
   });
 
-  it("a failed role read emits nothing and never throws", async () => {
+  it("a failed role read emits nothing and asks for another attempt", async () => {
     const { calls, emitHook } = recorder();
-    await rewriteReplacedRoles({
+    const run = rewriteReplacedRoles({
       service: transactional({ replaceVisibleRole: async () => ["d1"] }).service,
       auth: { getReplacedRoles: async () => { throw new Error("down"); } },
       emitHook,
       logger,
     });
+    await expect(run).rejects.toThrow("down");
     expect(calls).toEqual([]);
   });
 

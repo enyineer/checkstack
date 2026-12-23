@@ -257,6 +257,12 @@ const ruleShape = {
     .describe(
       "Optional rule: when the field is not present the rule is skipped instead of failing.",
     ),
+  legacyComparison: z
+    .boolean()
+    .optional()
+    .describe(
+      "Set by the upgrade on a rule written before 1.0: it keeps comparing as it did (a missing or null field counts as empty, a list is compared as a whole). Leave it out for a new rule.",
+    ),
 };
 
 /** A rule inside a group: the group's severity applies. */

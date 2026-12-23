@@ -3,6 +3,7 @@ import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import { useTheme } from "@checkstack/ui";
 import { ThemeApi } from "@checkstack/theme-common";
+import { forgetChoices, wasChosen } from "../hooks/early-choices";
 
 /**
  * Headless component that synchronizes theme on app initialization.
@@ -53,11 +54,12 @@ export const ThemeSynchronizer = () => {
 
     // For logged-in users, apply theme from backend when query succeeds
     if (session?.user && themeData) {
-      setTheme(themeData.theme);
+      if (!wasChosen({ field: "theme" })) setTheme(themeData.theme);
       hasSyncedRef.current = true;
     } else if (!session?.user) {
       // For non-logged-in users, local storage theme is already applied
       // by ThemeProvider, so nothing to do
+      forgetChoices();
       hasSyncedRef.current = true;
     }
   }, [session, isPending, setTheme, themeData]);

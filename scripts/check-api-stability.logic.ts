@@ -51,23 +51,26 @@ const ANNOTATION_KEYS = new Set([
   "contentMediaType",
 ]);
 
+/** Keywords whose keys are names the contract chose (a field may be called `title`), never annotations. */
+const NAME_MAP_KEYS = new Set(["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"]);
+
 function isJson(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Stable JSON string without documentation-only annotations. */
 export function canonicalize(value: unknown): string {
-  const strip = (node: unknown): unknown => {
-    if (Array.isArray(node)) return node.map((child) => strip(child));
+  const strip = ({ node, names }: { node: unknown; names: boolean }): unknown => {
+    if (Array.isArray(node)) return node.map((child) => strip({ node: child, names: false }));
     if (!isJson(node)) return node;
     const out: Json = {};
     for (const key of Object.keys(node).toSorted()) {
-      if (ANNOTATION_KEYS.has(key)) continue;
-      out[key] = strip(node[key]);
+      if (!names && ANNOTATION_KEYS.has(key)) continue;
+      out[key] = strip({ node: node[key], names: !names && NAME_MAP_KEYS.has(key) });
     }
     return out;
   };
-  return JSON.stringify(strip(value));
+  return JSON.stringify(strip({ node: value, names: false }));
 }
 
 function typesOf(schema: Json): string[] | undefined {

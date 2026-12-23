@@ -221,11 +221,14 @@ export function resolveSchemaAnchor({
 export function schemaSectionIssues({
   sections,
   value,
+  stored,
   keptSecrets = [],
   idPrefix,
 }: {
   sections: readonly SchemaFormSection[];
   value: Record<string, unknown>;
+  /** The saved config being edited (see `prepareConfigSubmit`). */
+  stored?: Record<string, unknown>;
   keptSecrets?: readonly string[];
   idPrefix: string;
 }): EditorIssue[] {
@@ -234,6 +237,7 @@ export function schemaSectionIssues({
     const prepared = prepareConfigSubmit({
       schema: section.schema,
       value,
+      stored,
       keepExistingSecretFields: [...keptSecrets],
     });
     if (prepared.ok) continue;

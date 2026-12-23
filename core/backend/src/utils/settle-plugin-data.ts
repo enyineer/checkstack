@@ -53,7 +53,7 @@ export async function settlePluginData({
 }): Promise<void> {
   const { pluginId, previousPluginIds = [] } = metadata;
   if (owner?.kind === "installed") {
-    await reclaimDisplacedData({ client, schema, packageName });
+    await reclaimDisplacedData({ client, schema, packageName, pluginId });
   } else if (owner && migrationsFolder) {
     owner.onDisplaced(
       await displaceForeignData({

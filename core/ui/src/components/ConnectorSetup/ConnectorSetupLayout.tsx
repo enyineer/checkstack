@@ -37,6 +37,7 @@ export function useConnectorSetup({
   mode,
   schema,
   value,
+  stored,
   keptSecrets,
   idPrefix,
   typeId,
@@ -52,6 +53,8 @@ export function useConnectorSetup({
   /** The chosen type's config schema (undefined until a type is chosen). */
   schema: JsonSchema | undefined;
   value: Record<string, unknown>;
+  /** The saved config being edited (see `prepareConfigSubmit`). */
+  stored?: Record<string, unknown>;
   keptSecrets?: readonly string[];
   /** The `idPrefix` of the section forms (field ids are `<idPrefix>-<key>`). */
   idPrefix: string;
@@ -69,6 +72,7 @@ export function useConnectorSetup({
   const form = useSchemaFormSections({
     schema,
     value,
+    stored,
     idPrefix,
     ...(keptSecrets ? { keptSecrets } : {}),
   });

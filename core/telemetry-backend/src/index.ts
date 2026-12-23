@@ -1,6 +1,7 @@
 import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
-import { createBackendPlugin, coreServices, runOnce, type SafeDatabase, containsPattern, configRegistryValidatorExtensionPoint } from "@checkstack/backend-api";
+import {
+  runUpgradeStep, createBackendPlugin, coreServices, runOnce, type SafeDatabase, containsPattern, configRegistryValidatorExtensionPoint } from "@checkstack/backend-api";
 import { moveClearSourceSecrets } from "./clear-secret-backfill";
 import { createTelemetryConfigValidator } from "./config-registry-validator";
 import {
@@ -357,17 +358,18 @@ export default createBackendPlugin({
         const { telemetry, inheritance } = initResult;
         // Every source type is registered now: secrets an older release stored
         // in the clear move into the secret store before the first run.
-        try {
-          await moveClearSourceSecrets({
-            db: database as SafeDatabase<typeof schema>,
-            sourceRegistry,
-            internalSecrets,
-            advisoryLock,
-            logger,
-          });
-        } catch (error) {
-          logger.warn(`telemetry: moving clear secrets failed; continuing: ${String(error)}`);
-        }
+        await runUpgradeStep({
+          name: "Moving the secrets of telemetry sources into the secret store",
+          logger,
+          run: () =>
+            moveClearSourceSecrets({
+              db: database as SafeDatabase<typeof schema>,
+              sourceRegistry,
+              internalSecrets,
+              advisoryLock,
+              logger,
+            }),
+        });
         try {
           await telemetry.reconcileAll();
         } catch (error) {
@@ -386,8 +388,11 @@ export default createBackendPlugin({
         // migrated in WITHOUT grants (see grant-backfill.ts). Runs here so every
         // signal owner's sink (and its `streamResourceType`) is registered and
         // auth-backend is ready. Advisory-locked + marker-gated + fail-open.
-        try {
-          await backfillPromotedSourceGrants({
+        await runUpgradeStep({
+          name: "Copying team access from streams to their telemetry sources",
+          logger,
+          run: () =>
+            backfillPromotedSourceGrants({
             db: database as SafeDatabase<typeof schema>,
             sinkRegistry,
             rpcClient,
@@ -395,12 +400,8 @@ export default createBackendPlugin({
             advisoryLock,
             logger,
             inheritance,
-          });
-        } catch (error) {
-          logger.warn(
-            `telemetry: promoted-grants backfill failed; continuing: ${String(error)}`,
-          );
-        }
+            }),
+        });
       },
     });
   },

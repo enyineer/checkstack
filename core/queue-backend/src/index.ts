@@ -1,3 +1,4 @@
+import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
@@ -66,7 +67,7 @@ export default createBackendPlugin({
 
         // 4. Register oRPC router
         const queueRouter = createQueueRouter({ settings });
-        rpc.registerRouter({ router: queueRouter, contract: queueContract });
+        rpc.registerRouter({ router: queueRouter, contract: queueContract, legacyApi });
         // Settings > Platform > Queue and cache (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [queueAndCacheSettingsPage] },

@@ -61,6 +61,8 @@ contract between a domain and the telemetry channel:
 export interface SatelliteCapabilityHandler {
   /** The capability kind this handler owns, qualified by the registering plugin (e.g. "logstream.forward"). */
   kind: string;
+  /** The unqualified kind of agents released before 1.0 ("logstream"); accepted inbound, used outbound to them. */
+  preVersioningKind?: string;
 
   /**
    * The newest payload version this handler understands (>= 1). Inbound

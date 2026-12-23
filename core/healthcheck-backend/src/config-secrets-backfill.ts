@@ -32,7 +32,8 @@ import { announceConfigurationsUpdated } from "./configuration-lifecycle";
  *
  * Returns the ids of the configurations it rewrote (each already announced
  * as `core.resource.updated` in the transaction that rewrote it). Fail-open per row: one row with an unregistered strategy (plugin removed)
- * or a broken shape must not wedge boot - it is logged and left as-is; the
+ * or a broken shape must not wedge boot - it is logged and left as-is, the other rows are
+ * done, and the pass throws at the end so it is repeated; the
  * executor treats its bare literal exactly as before (legacy pass-through).
  */
 export async function backfillConfigSecrets({
@@ -64,6 +65,7 @@ export async function backfillConfigSecrets({
     const rows = await db.select().from(healthCheckConfigurations);
     let migratedRows = 0;
     let movedValues = 0;
+    let leftRows = 0;
 
     for (const { id: rowId } of rows) {
       // Serialize each row's read-modify-write under the SAME per-config lock
@@ -129,6 +131,7 @@ export async function backfillConfigSecrets({
             migratedIds.push(row.id);
             movedValues += extracted.extracted;
           } catch (error) {
+            leftRows++;
             logger.warn(
               `Config-secrets backfill: failed for configuration ${row.id}, leaving as-is`,
               error,
@@ -143,6 +146,7 @@ export async function backfillConfigSecrets({
         `Config-secrets backfill: moved ${movedValues} inline secret value(s) from ${migratedRows} configuration(s) into the internal secret store`,
       );
     }
+    if (leftRows > 0) throw new Error(`${leftRows} configuration(s) are left`);
     return migratedIds;
   } finally {
     await lock.release();

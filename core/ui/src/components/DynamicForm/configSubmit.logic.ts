@@ -18,10 +18,16 @@ import {
 export function prepareConfigSubmit({
   schema,
   value,
+  stored,
   keepExistingSecretFields = [],
 }: {
   schema: JsonSchema;
   value: Record<string, unknown>;
+  /**
+   * The saved config the form started from (edit mode). A field still holding
+   * its saved value may exceed a limit that was tightened after it was saved.
+   */
+  stored?: Record<string, unknown>;
   keepExistingSecretFields?: string[];
 }):
   | { ok: true; config: Record<string, unknown> }
@@ -32,7 +38,7 @@ export function prepareConfigSubmit({
     void loadAjv();
     return { ok: false, errors: {}, loading: true };
   }
-  const problems = validateAgainstJsonSchema({ schema, value, keepExistingSecretFields });
+  const problems = validateAgainstJsonSchema({ schema, value, stored, keepExistingSecretFields });
   if (problems.length > 0) {
     const errors: FieldErrorMap = {};
     for (const problem of problems) errors[problem.path] ??= problem.message;

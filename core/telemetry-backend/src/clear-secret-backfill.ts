@@ -25,7 +25,8 @@ import {
  * Runs on every boot: a row with markers or references only is skipped, so a
  * re-run after an interruption finishes the rest. One pod runs it at a time, and
  * a row is only rewritten while it still holds the config that was read. A row
- * that fails is logged and still works (its value is used as stored).
+ * that fails is logged, still works (its value is used as stored) and makes
+ * the step throw at the end, so it is tried again (`runUpgradeStep`).
  */
 export async function moveClearSourceSecrets({
   db,
@@ -43,6 +44,7 @@ export async function moveClearSourceSecrets({
   const lock = await advisoryLock.tryAcquire("telemetry:clear-secret-backfill");
   if (!lock) return [];
   const moved: string[] = [];
+  let left = 0;
   try {
     const rows = await db
       .select({
@@ -82,8 +84,9 @@ export async function moveClearSourceSecrets({
           );
         moved.push(row.id);
       } catch (error) {
+        left += 1;
         logger.warn(
-          `telemetry: could not move the secrets of source ${row.id} into the secret store; it is tried again at the next start: ${extractErrorMessage(error)}`,
+          `telemetry: could not move the secrets of source ${row.id} into the secret store; it keeps working as stored: ${extractErrorMessage(error)}`,
         );
       }
     }
@@ -92,6 +95,7 @@ export async function moveClearSourceSecrets({
         `telemetry: moved the secrets of ${moved.length} source(s) into the secret store.`,
       );
     }
+    if (left > 0) throw new Error(`the secrets of ${left} source(s) are left`);
     return moved;
   } finally {
     await lock.release();

@@ -14,6 +14,7 @@ import {
   type UiDensity,
   type UiPreferencesUpdate,
 } from "@checkstack/theme-common";
+import { noteChoice } from "./early-choices";
 
 export interface UseUiPreferencesResult {
   /** Current layout density. */
@@ -87,6 +88,9 @@ export const useUiPreferences = (): UseUiPreferencesResult => {
       };
       apply(changes);
       if (!isPersisted) return;
+      for (const field of ["density", "reduceMotion", "timeZone"] as const) {
+        if (changes[field] !== undefined) noteChoice({ field });
+      }
       mutateAsync(changes).catch((error: unknown) => {
         toast.error(
           extractErrorMessage(error, "Failed to save interface preferences"),

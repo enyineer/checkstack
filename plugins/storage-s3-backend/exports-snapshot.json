@@ -17,6 +17,10 @@
       "s3StorageAdapter": "const",
       "signRequest": "function",
       "uriEncode": "function"
+    },
+    "./testing": {
+      "FakeS3": "interface",
+      "startFakeS3": "function"
     }
   },
   "patterns": []

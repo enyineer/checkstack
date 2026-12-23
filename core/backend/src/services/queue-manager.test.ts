@@ -22,6 +22,7 @@ import type {
   ListJobsResult,
 } from "@checkstack/queue-api";
 import {
+  redactConfigSecrets,
   unregisterAllRegistriesByOwner,
   type ConfigService,
   type Logger,
@@ -198,7 +199,11 @@ function memoryConfigService(): ConfigService & {
       store.set(id, data);
     },
     get: async ({ id }) => store.get(id) as never,
-    getRedacted: async () => undefined,
+    getRedacted: async <T,>({ id, config }: { id: string; config: Versioned<T> }) => {
+      if (!store.has(id)) return;
+      const data = z.record(z.string(), z.unknown()).parse(store.get(id));
+      return redactConfigSecrets({ schema: config.schema, data }) as Partial<T>;
+    },
     delete: async ({ id }) => {
       store.delete(id);
     },
@@ -604,6 +609,34 @@ describe("QueueManagerImpl — setActiveBackend (provider selection + lifecycle)
     });
     expect(used.at(-1)).toEqual({ host: "b" });
     expect(config.store.get("redis")).toEqual({ host: "b" });
+  });
+});
+
+describe("QueueManagerImpl - a saved config above a tightened limit", () => {
+  const redisWith = ({ maxHost }: { maxHost: number }) =>
+    fakePlugin("redis", {
+      configSchema: z.object({
+        host: z.string().max(maxHost).describe("Host"),
+        password: secret().max(200).optional().describe("Password"),
+        concurrency: z.number().min(1).max(100).default(10).describe("Concurrency"),
+      }),
+      queueFactory: () => new FakeQueue({}),
+    });
+
+  test("the form shows it, an unrelated edit saves, a longer value does not", async () => {
+    const host = "redis.internal.example";
+    const { manager, config } = makeManager([fakePlugin("memory"), redisWith({ maxHost: 5 })]);
+    config.store.set("redis", { host, password: "stored-pw", concurrency: 10 });
+
+    const shown = await manager.getConfigView({ pluginId: "redis" });
+    expect(shown.config).toEqual({ host, concurrency: 10 });
+    expect(shown.storedSecretFields).toEqual(["password"]);
+
+    await manager.setActiveBackend({ pluginId: "redis", config: { host, password: "", concurrency: 20 } });
+    expect(config.store.get("redis")).toEqual({ host, password: "stored-pw", concurrency: 20 });
+    await expect(
+      manager.setActiveBackend({ pluginId: "redis", config: { host: `${host}.other`, concurrency: 20 } }),
+    ).rejects.toThrow();
   });
 });
 

@@ -90,8 +90,23 @@ describe("reconcileWithSelfHeal", () => {
           throw mismatch();
         },
         reinstall: async () => ({ started: false, reason: "locked" }),
+        waitMs: 5,
+        pollMs: 1,
       }),
     ).rejects.toThrow("locked");
+  });
+
+  test("waits for the pod that is already repairing the archives", async () => {
+    let calls = 0;
+    await reconcileWithSelfHeal({
+      reconcile: async () => {
+        if (++calls < 4) throw new BlobUnavailableError({ integrity: "sha-a" });
+      },
+      reinstall: async () => ({ started: false, reason: "locked" }),
+      logger: { warn: () => {} },
+      pollMs: 1,
+    });
+    expect(calls).toBe(4);
   });
 });
 

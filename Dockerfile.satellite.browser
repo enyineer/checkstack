@@ -38,7 +38,7 @@ COPY plugins ./plugins
 # `docs` workspace is required for Bun's workspace resolver to succeed
 # even though the satellite never runs the docs site.
 COPY docs/package.json ./docs/package.json
-# Only the three prune scripts (repo-root `scripts/`, NOT the `core/scripts`
+# Only the prune and check scripts (repo-root `scripts/`, NOT the `core/scripts`
 # workspace package) are needed, and only in this deps stage - they are never
 # copied into the final image, and the satellite has no dependency on them. Copy
 # exactly those files so the satellite build isn't coupled to the rest of the
@@ -46,6 +46,7 @@ COPY docs/package.json ./docs/package.json
 COPY scripts/prune-for-satellite.ts \
   scripts/satellite-prune.logic.ts \
   scripts/workspace-packages.ts \
+  scripts/verify-installed-dependencies.ts \
   ./scripts/
 
 RUN --mount=type=cache,target=/root/.bun/install/cache \
@@ -54,6 +55,9 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
   timeout 300 bun install --frozen-lockfile --production && break || \
   { echo "Attempt $i failed, retrying in 5s..."; sleep 5; }; \
   done || true
+
+# `|| true` above also hides a full disk or a lost download: check the result.
+RUN bun scripts/verify-installed-dependencies.ts
 
 # Prune to only the packages the satellite image needs, computed from the
 # dependency graph rather than a fragile name pattern. The keep-set is the
@@ -146,9 +150,11 @@ ENV CHECKSTACK_BROWSER_EXECUTABLE=/usr/bin/chromium
 
 HEALTHCHECK NONE
 
-# NON-ROOT supervisor (see the core Dockerfile rationale). The satellite has no
-# data/plugins dirs to own; per-run script scratch lives under world-writable
-# /tmp, so no extra chown is required.
+# NON-ROOT supervisor (see the core Dockerfile rationale). It must own the data
+# directory: the script packages synced from the core live there. Per-run script
+# scratch lives under the world-writable /tmp.
+RUN mkdir -p /app/data && chown -R 65532:65532 /app/data
+ENV CHECKSTACK_DATA_DIR=/app/data
 USER 65532:65532
 
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/docker-entrypoint-satellite.sh"]

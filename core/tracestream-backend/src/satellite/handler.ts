@@ -98,6 +98,7 @@ export function createTracestreamSatelliteCapabilityHandler({
 
   return {
     kind: TRACESTREAM_CAPABILITY_KIND,
+    preVersioningKind: "tracestream",
     advertises: [
       {
         id: "trace-receivers",

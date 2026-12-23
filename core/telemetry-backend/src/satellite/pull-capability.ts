@@ -539,6 +539,7 @@ export function createTelemetryPullCapabilityHandler({
 
   return {
     kind: TELEMETRY_PULL_CAPABILITY_KIND,
+    preVersioningKind: "telemetry-pull",
     advertises: [
       {
         id: TELEMETRY_PULL_ADVERTISED_CAPABILITY,

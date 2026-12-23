@@ -1,3 +1,4 @@
+import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import {
   createBackendPlugin,
@@ -425,7 +426,7 @@ export default createBackendPlugin({
           systemHub,
           platformClientsFor,
         });
-        rpc.registerRouter({ router: catalogRouter, contract: catalogContract });
+        rpc.registerRouter({ router: catalogRouter, contract: catalogContract, legacyApi });
         registerCatalogEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         // Catalog owns the "system" and "group" follow targets: users follow

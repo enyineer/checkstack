@@ -10,6 +10,7 @@ export {
   migrationChain,
   assertMigrationChainFromV1,
   parseStoredConfig,
+  parseConfigUpdate,
   formatIssuePath,
 } from "@checkstack/common";
 export type {

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { resolveResolutionRoot } from "./resolution-root";
+import { PackageSync } from "./package-sync";
+import { resolveResolutionRoot, resolveResolutionRootFromStore } from "./resolution-root";
 import { storePaths } from "./data-dir";
 
 describe("resolveResolutionRoot", () => {
@@ -55,6 +56,32 @@ describe("resolveResolutionRoot", () => {
       expect(res.reason).toContain("not ready on this satellite");
       expect(res.reason).toContain("none materialized");
     }
+  });
+
+  test("waits for packages that are being put in place, and only then", async () => {
+    const sync = new PackageSync();
+    const finish = sync.begin();
+    const bySet = resolveResolutionRoot({ desiredLockfileHash: "hash-1", storeRoot, sync });
+    const byStore = resolveResolutionRootFromStore(storeRoot, sync);
+    await Bun.sleep(20);
+    await materialize("hash-1");
+    finish();
+    expect((await bySet).mode).toBe("ready");
+    expect((await byStore).mode).toBe("ready");
+
+    // In place already: later work in progress holds nothing up.
+    sync.begin();
+    expect((await resolveResolutionRootFromStore(storeRoot, sync)).mode).toBe("ready");
+  });
+
+  test("does not wait for a sync that failed or never ends", async () => {
+    const sync = new PackageSync();
+    await sync.track({ work: Promise.reject(new Error("offline")) }).catch(() => {});
+    expect((await resolveResolutionRootFromStore(storeRoot, sync)).mode).toBe("none");
+    sync.begin();
+    const startedAt = Date.now();
+    await sync.settled({ timeoutMs: 30 });
+    expect(Date.now() - startedAt).toBeLessThan(5000);
   });
 
   test("returns mode:notReady when current points at a DIFFERENT hash", async () => {

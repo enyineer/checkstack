@@ -124,7 +124,8 @@ export async function backfillPromotedSourceGrants({
   inheritance?: ResourceInheritanceRegistry;
 }): Promise<void> {
   // Fast path (before taking any lock): later boots skip instantly.
-  if (await isDone(internalSecrets)) return;
+  const before = await readProgress(internalSecrets);
+  if (before.done) return;
 
   const lock = await advisoryLock.tryAcquire(PROMOTED_GRANTS_BACKFILL_LOCK_KEY);
   if (!lock) {
@@ -137,7 +138,8 @@ export async function backfillPromotedSourceGrants({
   try {
     // Re-check inside the lock: another pod may have just finished and marked
     // done between the fast-path read and acquiring the lock.
-    if (await isDone(internalSecrets)) return;
+    const progress = await readProgress(internalSecrets);
+    if (progress.done) return;
 
     const auth: GrantBackfillAuthClient = rpcClient.forPlugin(AuthApi);
     const rows = await db
@@ -149,8 +151,11 @@ export async function backfillPromotedSourceGrants({
       .where(inArray(telemetrySources.sourceTypeId, [...PROMOTED_SOURCE_TYPE_IDS]));
 
     let backfilled = 0;
-    let failures = 0;
+    const failed: string[] = [];
     for (const source of rows) {
+      // Only what an earlier attempt left: a source created since then may be
+      // without grants on purpose.
+      if (progress.left && !progress.left.has(source.id)) continue;
       try {
         const existing = await auth.listObjectRelations({
           objectType: telemetryResourceTypes.source,
@@ -169,21 +174,20 @@ export async function backfillPromotedSourceGrants({
         });
         if (wrote) backfilled += 1;
       } catch (error) {
-        failures += 1;
+        failed.push(source.id);
         logger.warn(
           `telemetry: promoted-grants backfill failed for source ${source.id}: ${String(error)}`,
         );
       }
     }
 
-    // Systemic failure (every source errored - e.g. auth unreachable): do NOT
-    // mark done, so the next boot retries. Otherwise the scan completed; record
-    // the marker so it never runs again.
-    if (rows.length > 0 && failures === rows.length) {
-      logger.warn(
-        "telemetry: promoted-grants backfill: every source failed; leaving it unmarked to retry on next boot",
-      );
-      return;
+    // Remember what is left, so only that is tried again.
+    if (failed.length > 0) {
+      await internalSecrets.set({
+        parts: PROMOTED_GRANTS_BACKFILL_MARKER,
+        value: `${LEFT_PREFIX}${failed.join(",")}`,
+      });
+      throw new Error(`${failed.length} telemetry source(s) are left`);
     }
     await internalSecrets.set({
       parts: PROMOTED_GRANTS_BACKFILL_MARKER,
@@ -199,13 +203,19 @@ export async function backfillPromotedSourceGrants({
   }
 }
 
-async function isDone(
+const LEFT_PREFIX = "left:";
+
+/** `left`: the ids an earlier attempt could not do; undefined before the first. */
+async function readProgress(
   internalSecrets: InternalSecretsService,
-): Promise<boolean> {
-  return (
-    (await internalSecrets.get({ parts: PROMOTED_GRANTS_BACKFILL_MARKER })) ===
-    "done"
-  );
+): Promise<{ done: boolean; left?: ReadonlySet<string> }> {
+  const value = await internalSecrets.get({ parts: PROMOTED_GRANTS_BACKFILL_MARKER });
+  return {
+    done: value === "done",
+    left: value?.startsWith(LEFT_PREFIX)
+      ? new Set(value.slice(LEFT_PREFIX.length).split(","))
+      : undefined,
+  };
 }
 
 /**

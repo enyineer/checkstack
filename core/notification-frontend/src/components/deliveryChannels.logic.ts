@@ -277,16 +277,19 @@ export function channelTestInput({
   strategyId,
   schema,
   value,
+  stored,
   keptSecrets,
 }: {
   strategyId: string;
   schema: JsonSchema;
   value: Record<string, unknown>;
+  /** The saved settings (see `prepareConfigSubmit`). */
+  stored?: Record<string, unknown>;
   keptSecrets: string[];
 }):
   | { ok: true; input: { strategyId: string; config: Record<string, unknown> } }
   | { ok: false; errors: FieldErrorMap } {
-  const prepared = prepareConfigSubmit({ schema, value, keepExistingSecretFields: keptSecrets });
+  const prepared = prepareConfigSubmit({ schema, value, stored, keepExistingSecretFields: keptSecrets });
   if (!prepared.ok) return prepared;
   return { ok: true, input: { strategyId, config: prepared.config } };
 }

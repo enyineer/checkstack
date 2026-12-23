@@ -247,7 +247,7 @@ export interface CheckstackClient {
      */
     searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
   };
-  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isManagerOfTeam" | "isTeamManager" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "myTeamGrantTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "testStrategy" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "hasPeopleFromBeforeAccessModel" | "isManagerOfTeam" | "isTeamManager" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "myTeamGrantTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "testStrategy" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
     /**
      * Make a user a manager of a team.
      * Side effects: Adds the user as a team manager, who can then manage the team's membership.
@@ -524,6 +524,10 @@ export interface CheckstackClient {
      * Ask whether a principal holds a type-level creator grant on an object type (service only).
      */
     hasCreateCapability: InferClient<typeof AuthApi>["hasCreateCapability"];
+    /**
+     * Tell whether anybody used this instance before the 1.0 access model (service only).
+     */
+    hasPeopleFromBeforeAccessModel: InferClient<typeof AuthApi>["hasPeopleFromBeforeAccessModel"];
     /**
      * Ask whether a user manages or belongs to one team (service only).
      */
@@ -3493,7 +3497,7 @@ export interface CheckstackClient {
      */
     unsnoozeSystem: InferClient<typeof TriageApi>["unsnoozeSystem"];
   };
-  updates: Omit<InferClient<typeof UpdatesApi>, "checkNow" | "getStatus" | "getUpdatesSettings" | "updateUpdatesSettings"> & {
+  updates: Omit<InferClient<typeof UpdatesApi>, "checkNow" | "getStatus" | "getUpdatesSettings" | "getUpgradeSummary" | "updateUpdatesSettings"> & {
     /**
      * Check GitHub now for a newer Checkstack release.
      * Side effects: Calls GitHub for the releases of enyineer/checkstack, stores the result and, when a newer release is available and admin notifications are on, sends one notification to platform admins.
@@ -3507,6 +3511,10 @@ export interface CheckstackClient {
      * Get the update check settings: whether this instance checks GitHub for a newer Checkstack release, which release line counts (stable or release candidates), and whether admins are notified.
      */
     getUpdatesSettings: InferClient<typeof UpdatesApi>["getUpdatesSettings"];
+    /**
+     * Get what the last Checkstack upgrade changed for this instance: the releases it moved between and the entries that apply here.
+     */
+    getUpgradeSummary: InferClient<typeof UpdatesApi>["getUpgradeSummary"];
     /**
      * Change the update check settings: turn the daily check on or off, choose the release line (stable or release candidates), and turn admin notifications on or off.
      * Side effects: Writes data.

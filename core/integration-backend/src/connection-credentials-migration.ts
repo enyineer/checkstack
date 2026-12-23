@@ -236,5 +236,8 @@ export async function migrateConnectionCredentials(params: {
       `Connection credential migration: ${result.migrated} migrated, ${result.skipped} skipped, ${result.failed} failed (of ${result.total}).`,
     );
   }
+  if (result.failed > 0) {
+    throw new Error(`the credentials of ${result.failed} connection(s) are left`);
+  }
   return result;
 }

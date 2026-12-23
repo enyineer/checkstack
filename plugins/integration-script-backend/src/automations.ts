@@ -477,7 +477,9 @@ export interface ScriptContext {
 function extractExternalId(value: unknown): string | undefined {
   if (!value || typeof value !== "object") return;
   const obj = value as Record<string, unknown>;
-  const candidate = obj.id;
+  // `externalId` is what scripts written before 1.0 return; they are stored in
+  // automations and must keep reporting their reference.
+  const candidate = obj.id ?? obj.externalId;
   if (typeof candidate === "string") return candidate;
   if (typeof candidate === "number") return String(candidate);
   return;

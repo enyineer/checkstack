@@ -36,5 +36,15 @@ export const updatesSettingsPage = defineSettingsPage({
       ],
       order: 1,
     },
+    {
+      id: "last-upgrade",
+      label: "What changed",
+      description: "What the last upgrade changed for this instance.",
+      keywords: ["upgrade", "migration", "new", "changes", "1.0"],
+      gate: { procedure: updatesContract.getUpgradeSummary },
+      fields: [],
+      aiTools: ["updates.getUpgradeSummary"],
+      order: 2,
+    },
   ],
 });

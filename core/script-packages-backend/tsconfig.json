@@ -53,7 +53,13 @@
       "path": "../storage-backend-api"
     },
     {
+      "path": "../storage-common"
+    },
+    {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../updates-backend-api"
     }
   ]
 }

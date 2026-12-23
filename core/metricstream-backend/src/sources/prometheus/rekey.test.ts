@@ -215,13 +215,15 @@ describe("rekeyMigratedScrapeBearers", () => {
       tryAcquire: mock(async () => ({ release })),
     } as unknown as AdvisoryLockService;
 
-    await rekeyMigratedScrapeBearers({
+    const run = rekeyMigratedScrapeBearers({
       rpcClient,
       internalSecrets,
       advisoryLock,
       logger: createMockLogger(),
     });
 
+    // And it asks for another attempt.
+    await expect(run).rejects.toThrow("1 Prometheus scrape source(s) are left");
     expect(rekeyed).toEqual(["src-1", "src-3"]);
     expect(release).toHaveBeenCalledTimes(1);
   });

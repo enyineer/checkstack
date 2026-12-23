@@ -415,6 +415,9 @@
                                       "maxLength": 500,
                                       "type": "string"
                                     },
+                                    "legacyComparison": {
+                                      "type": "boolean"
+                                    },
                                     "match": {
                                       "enum": [
                                         "every",
@@ -529,6 +532,9 @@
                               "jsonPath": {
                                 "maxLength": 500,
                                 "type": "string"
+                              },
+                              "legacyComparison": {
+                                "type": "boolean"
                               },
                               "match": {
                                 "enum": [
@@ -1091,6 +1097,9 @@
                                   "maxLength": 500,
                                   "type": "string"
                                 },
+                                "legacyComparison": {
+                                  "type": "boolean"
+                                },
                                 "match": {
                                   "enum": [
                                     "every",
@@ -1206,6 +1215,9 @@
                           "jsonPath": {
                             "maxLength": 500,
                             "type": "string"
+                          },
+                          "legacyComparison": {
+                            "type": "boolean"
                           },
                           "match": {
                             "enum": [
@@ -1590,6 +1602,9 @@
                                   "maxLength": 500,
                                   "type": "string"
                                 },
+                                "legacyComparison": {
+                                  "type": "boolean"
+                                },
                                 "match": {
                                   "enum": [
                                     "every",
@@ -1704,6 +1719,9 @@
                           "jsonPath": {
                             "maxLength": 500,
                             "type": "string"
+                          },
+                          "legacyComparison": {
+                            "type": "boolean"
                           },
                           "match": {
                             "enum": [
@@ -2092,6 +2110,9 @@
                                   "maxLength": 500,
                                   "type": "string"
                                 },
+                                "legacyComparison": {
+                                  "type": "boolean"
+                                },
                                 "match": {
                                   "enum": [
                                     "every",
@@ -2207,6 +2228,9 @@
                           "jsonPath": {
                             "maxLength": 500,
                             "type": "string"
+                          },
+                          "legacyComparison": {
+                            "type": "boolean"
                           },
                           "match": {
                             "enum": [
@@ -3402,6 +3426,30 @@
               },
               "type": "object"
             },
+            "deprecated": {
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "replacedBy": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "since": {
+                  "maxLength": 50,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            },
+            "description": {
+              "type": "string"
+            },
             "displayName": {
               "type": "string"
             },
@@ -3430,6 +3478,9 @@
                   "items": {
                     "additionalProperties": false,
                     "properties": {
+                      "description": {
+                        "type": "string"
+                      },
                       "enumLabels": {
                         "additionalProperties": {
                           "type": "string"
@@ -3535,6 +3586,9 @@
                                 "jsonPath": {
                                   "maxLength": 500,
                                   "type": "string"
+                                },
+                                "legacyComparison": {
+                                  "type": "boolean"
                                 },
                                 "match": {
                                   "enum": [
@@ -3656,6 +3710,9 @@
                           "jsonPath": {
                             "maxLength": 500,
                             "type": "string"
+                          },
+                          "legacyComparison": {
+                            "type": "boolean"
                           },
                           "match": {
                             "enum": [
@@ -4045,6 +4102,9 @@
                                       "maxLength": 500,
                                       "type": "string"
                                     },
+                                    "legacyComparison": {
+                                      "type": "boolean"
+                                    },
                                     "match": {
                                       "enum": [
                                         "every",
@@ -4160,6 +4220,9 @@
                               "jsonPath": {
                                 "maxLength": 500,
                                 "type": "string"
+                              },
+                              "legacyComparison": {
+                                "type": "boolean"
                               },
                               "match": {
                                 "enum": [
@@ -4839,6 +4902,9 @@
                                         "maxLength": 500,
                                         "type": "string"
                                       },
+                                      "legacyComparison": {
+                                        "type": "boolean"
+                                      },
                                       "match": {
                                         "enum": [
                                           "every",
@@ -4954,6 +5020,9 @@
                                 "jsonPath": {
                                   "maxLength": 500,
                                   "type": "string"
+                                },
+                                "legacyComparison": {
+                                  "type": "boolean"
                                 },
                                 "match": {
                                   "enum": [
@@ -6569,6 +6638,30 @@
               },
               "type": "object"
             },
+            "deprecated": {
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "replacedBy": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "since": {
+                  "maxLength": 50,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            },
+            "description": {
+              "type": "string"
+            },
             "displayName": {
               "type": "string"
             },
@@ -6713,6 +6806,9 @@
                                           "maxLength": 500,
                                           "type": "string"
                                         },
+                                        "legacyComparison": {
+                                          "type": "boolean"
+                                        },
                                         "match": {
                                           "enum": [
                                             "every",
@@ -6829,6 +6925,9 @@
                                     "maxLength": 500,
                                     "type": "string"
                                   },
+                                  "legacyComparison": {
+                                    "type": "boolean"
+                                  },
                                   "match": {
                                     "enum": [
                                       "every",
@@ -6931,6 +7030,9 @@
                       "type": "string"
                     },
                     "type": "object"
+                  },
+                  "description": {
+                    "type": "string"
                   },
                   "featured": {
                     "type": "number"
@@ -7684,6 +7786,9 @@
                                     "maxLength": 500,
                                     "type": "string"
                                   },
+                                  "legacyComparison": {
+                                    "type": "boolean"
+                                  },
                                   "match": {
                                     "enum": [
                                       "every",
@@ -7799,6 +7904,9 @@
                             "jsonPath": {
                               "maxLength": 500,
                               "type": "string"
+                            },
+                            "legacyComparison": {
+                              "type": "boolean"
                             },
                             "match": {
                               "enum": [
@@ -8765,6 +8873,9 @@
                                   "maxLength": 500,
                                   "type": "string"
                                 },
+                                "legacyComparison": {
+                                  "type": "boolean"
+                                },
                                 "match": {
                                   "enum": [
                                     "every",
@@ -8879,6 +8990,9 @@
                           "jsonPath": {
                             "maxLength": 500,
                             "type": "string"
+                          },
+                          "legacyComparison": {
+                            "type": "boolean"
                           },
                           "match": {
                             "enum": [
@@ -9045,6 +9159,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "description": {
+                  "type": "string"
+                },
                 "enumLabels": {
                   "additionalProperties": {
                     "type": "string"
@@ -9869,6 +9986,9 @@
                                       "maxLength": 500,
                                       "type": "string"
                                     },
+                                    "legacyComparison": {
+                                      "type": "boolean"
+                                    },
                                     "match": {
                                       "enum": [
                                         "every",
@@ -9983,6 +10103,9 @@
                               "jsonPath": {
                                 "maxLength": 500,
                                 "type": "string"
+                              },
+                              "legacyComparison": {
+                                "type": "boolean"
                               },
                               "match": {
                                 "enum": [
@@ -10372,6 +10495,9 @@
                                   "maxLength": 500,
                                   "type": "string"
                                 },
+                                "legacyComparison": {
+                                  "type": "boolean"
+                                },
                                 "match": {
                                   "enum": [
                                     "every",
@@ -10487,6 +10613,9 @@
                           "jsonPath": {
                             "maxLength": 500,
                             "type": "string"
+                          },
+                          "legacyComparison": {
+                            "type": "boolean"
                           },
                           "match": {
                             "enum": [
@@ -10922,6 +11051,9 @@
                                   "maxLength": 500,
                                   "type": "string"
                                 },
+                                "legacyComparison": {
+                                  "type": "boolean"
+                                },
                                 "match": {
                                   "enum": [
                                     "every",
@@ -11036,6 +11168,9 @@
                           "jsonPath": {
                             "maxLength": 500,
                             "type": "string"
+                          },
+                          "legacyComparison": {
+                            "type": "boolean"
                           },
                           "match": {
                             "enum": [

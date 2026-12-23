@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { IndexedBlob } from "./stores";
 import { sha256Hex } from "@checkstack/storage-backend-api";
-import { importLegacyBlobs, legacyS3Key } from "./legacy-blob-import";
+import { importLegacyBlobs, importLegacyBlobsOnce, legacyS3Key } from "./legacy-blob-import";
 
 const row = (integrity: string, legacyBackend: string): IndexedBlob => ({
   integrity,
@@ -56,7 +56,7 @@ describe("legacy archive import", () => {
       markImported: h.deps.markImported,
       logger: h.deps.logger,
     });
-    expect(result).toEqual({ imported: 2, unreadable: 0 });
+    expect(result).toEqual({ imported: 2, unreadable: 0, failed: 0 });
     expect(h.marked.map((m) => m.sha256).toSorted()).toEqual(
       [sha256Hex({ bytes: pg }), sha256Hex({ bytes: s3 })].toSorted(),
     );
@@ -72,7 +72,7 @@ describe("legacy archive import", () => {
       markImported: h.deps.markImported,
       logger: h.deps.logger,
     });
-    expect(result).toEqual({ imported: 0, unreadable: 1 });
+    expect(result).toEqual({ imported: 0, unreadable: 1, failed: 0 });
     expect(h.marked).toEqual([]);
     expect(h.warnings[0]).toContain("reinstall republishes");
   });
@@ -103,7 +103,7 @@ describe("legacy archive import", () => {
       markImported: h.deps.markImported,
       logger: h.deps.logger,
     });
-    expect(result).toEqual({ imported: 0, unreadable: 1 });
+    expect(result).toEqual({ imported: 0, unreadable: 0, failed: 1 });
     expect(h.marked).toEqual([]);
   });
 
@@ -111,5 +111,62 @@ describe("legacy archive import", () => {
     expect(legacyS3Key({ integrity: "sha512-AbC+/=" })).toBe(
       `script-packages/blobs/${Buffer.from("sha512-AbC+/=").toString("hex")}`,
     );
+  });
+});
+
+describe("importLegacyBlobsOnce", () => {
+  test("pods that start together import once, and none goes on before the archives are there", async () => {
+    let rows = [row("sri-a", "postgres")];
+    let locked = false;
+    let imports = 0;
+    const seen: number[] = [];
+    const pod = async () => {
+      await importLegacyBlobsOnce({
+        listLegacy: async () => rows,
+        tryLock: async () => {
+          if (locked) return null;
+          locked = true;
+          return {
+            release: async () => {
+              locked = false;
+            },
+          };
+        },
+        importRows: async () => {
+          imports += 1;
+          await Bun.sleep(20);
+          rows = [];
+          return { failed: 0 };
+        },
+        pollMs: 2,
+      });
+      seen.push(rows.length);
+    };
+    await Promise.all([pod(), pod(), pod()]);
+    expect(imports).toBe(1);
+    expect(seen).toEqual([0, 0, 0]);
+  });
+
+  test("an instance without old archives never takes the lock", async () => {
+    await importLegacyBlobsOnce({
+      listLegacy: async () => [],
+      tryLock: () => Promise.reject(new Error("took the lock")),
+      importRows: async () => ({ failed: 0 }),
+    });
+  });
+
+  test("asks for another attempt when an archive could not be stored", async () => {
+    let released = false;
+    const run = importLegacyBlobsOnce({
+      listLegacy: async () => [row("sri-a", "postgres")],
+      tryLock: async () => ({
+        release: async () => {
+          released = true;
+        },
+      }),
+      importRows: async () => ({ failed: 1 }),
+    });
+    await expect(run).rejects.toThrow("1 package archive(s) are left");
+    expect(released).toBe(true);
   });
 });

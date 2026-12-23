@@ -169,7 +169,7 @@ describe("backfillConfigSecrets", () => {
     expect(migratedIds).toEqual([]);
   });
 
-  it("a failing emit rolls the row's rewrite back and the row is not reported", async () => {
+  it("a failing emit rolls the row's rewrite back and asks for another attempt", async () => {
     const row = {
       id: "cfg-rb",
       strategyId: "gone.strategy",
@@ -203,7 +203,7 @@ describe("backfillConfigSecrets", () => {
         return result;
       },
     };
-    const migratedIds = await backfillConfigSecrets({
+    const run = backfillConfigSecrets({
       db: db as never,
       registry: { getStrategy: mock(() => undefined) } as never,
       collectorRegistry: {
@@ -222,6 +222,6 @@ describe("backfillConfigSecrets", () => {
       logger: noopLogger,
     });
     expect(committed).toEqual([]);
-    expect(migratedIds).toEqual([]);
+    await expect(run).rejects.toThrow("1 configuration(s) are left");
   });
 });

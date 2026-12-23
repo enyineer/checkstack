@@ -1,5 +1,6 @@
+import { legacyApi } from "./legacy-api";
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
-import { configRegistryValidatorExtensionPoint, createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { runUpgradeStep, configRegistryValidatorExtensionPoint, createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { encryptClearProviderConfigs } from "./clear-secret-backfill";
 import { createGitopsNotificationAccessResolver } from "./notification-access";
@@ -211,7 +212,7 @@ export default createBackendPlugin({
             await syncProblems.deleteForSubject({ providerId });
           },
         });
-        rpc.registerRouter({ router, contract: gitopsContract });
+        rpc.registerRouter({ router, contract: gitopsContract, legacyApi });
         // JSON Schemas of the kinds at a stable URL, for editor validation
         // (`/api/gitops/v1/schemas/<Kind>.json`). A plain HTTP route: never versioned.
         rpc.registerHttpHandler({ handler: createSchemasHandler({ kindRegistry }), path: "/v1/schemas" }
@@ -290,7 +291,11 @@ export default createBackendPlugin({
 
         const db = database as SafeDatabase<typeof schema>;
 
-        await encryptClearProviderConfigs({ db, providerTypes, advisoryLock, logger });
+        await runUpgradeStep({
+          name: "Encrypting the secrets of GitOps providers",
+          logger,
+          run: () => encryptClearProviderConfigs({ db, providerTypes, advisoryLock, logger }),
+        });
 
         // Resolve ${{ secrets.NAME }} via the central Secrets platform
         // (secretResolverRef) instead of reading the gitops secrets table

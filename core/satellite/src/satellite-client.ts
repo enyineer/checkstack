@@ -1,3 +1,4 @@
+import { fromPreVersioningKind, toPreVersioningKind } from "./pre-versioning-core";
 import { type SandboxPolicy } from "@checkstack/common";
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -100,6 +101,8 @@ export class SatelliteClient {
   private reconnectAttempt = 0;
   private startTime = Date.now();
   private connected = false;
+  /** The core announced no protocol version: it was released before 1.0. */
+  private preVersioningCore = false;
   private readonly resultBuffer = new ResultBuffer();
   private readonly config: SatelliteClientConfig;
   // Pending script-package request promises, resolved when the matching
@@ -420,6 +423,7 @@ export class SatelliteClient {
         this.config.logger?.info(
           `Authenticated as ${msg.satelliteId}, received ${countLabel({ count: msg.assignments.length, singular: "assignment" })}`,
         );
+        this.preVersioningCore = msg.protocolVersion === undefined;
         this.connected = true;
         this.reconnectAttempt = 0;
         this.startHeartbeat();
@@ -547,7 +551,7 @@ export class SatelliteClient {
 
       case "capability_config": {
         this.config.onCapabilityConfig?.({
-          kind: msg.kind,
+          kind: fromPreVersioningKind({ kind: msg.kind }),
           version: msg.version ?? 1,
           payload: msg.payload,
         });
@@ -663,7 +667,11 @@ export class SatelliteClient {
 
   private sendMessage(msg: SatelliteToCoreMessage): void {
     if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(msg));
+      const wire =
+        this.preVersioningCore && "kind" in msg
+          ? { ...msg, kind: toPreVersioningKind({ kind: msg.kind }) }
+          : msg;
+      this.ws.send(JSON.stringify(wire));
     }
   }
 

@@ -88,6 +88,31 @@
             "configVersion": {
               "type": "number"
             },
+            "deprecated": {
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "replacedBy": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "since": {
+                  "maxLength": 50,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            },
+            "description": {
+              "maxLength": 2000,
+              "type": "string"
+            },
             "docsUrl": {
               "maxLength": 500,
               "type": "string"

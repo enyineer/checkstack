@@ -175,6 +175,26 @@ env.registerInit({
 });
 ```
 
+### One-time data upgrades
+
+A migration file changes your own tables. When an upgrade needs more (a registry, another plugin, the secret store), run it in `afterPluginsReady` through `runUpgradeStep`. A failure then does not stop the platform from starting, and the step is repeated in the background until it succeeds. With a plain `try`/`catch`, a database that stalls for a moment leaves the work undone until somebody restarts.
+
+```ts
+import { runUpgradeStep } from "@checkstack/backend-api";
+
+afterPluginsReady: async ({ logger, initResult: { store } }) => {
+  await runUpgradeStep({
+    name: "Moving widget tokens into the secret store",
+    logger,
+    run: () => store.moveTokensToSecrets(),
+  });
+},
+```
+
+`run` must be idempotent, safe on several instances at once, and must throw when anything is left to do.
+
+The platform itself decides which data your plugin continues with, before your migrations run: after a rename (`previousPluginIds`), or when a built-in plugin has taken your id. That is repeated for up to 21 seconds and never in the background, because your migrations would then run on the wrong tables. When it keeps failing, your plugin does not start, its data stays as it was, and the next start tries again.
+
 ## Services
 
 Register a service other plugins can depend on with a `ServiceRef`:

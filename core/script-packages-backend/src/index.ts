@@ -1,6 +1,10 @@
+import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
+import { storageRoutes } from "@checkstack/storage-common";
+import { legacyApi } from "./legacy-api";
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import path from "node:path";
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  runUpgradeStep, createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { createScriptPackagesNotificationAccessResolver } from "./notification-access";
@@ -45,6 +49,7 @@ import {
   createLegacyPostgresReader,
   createLegacyS3Reader,
   importLegacyBlobs,
+  importLegacyBlobsOnce,
 } from "./legacy-blob-import";
 import { resolveScriptPackagesDir, storePaths } from "./data-dir";
 import {
@@ -65,6 +70,7 @@ import { runInstallNow } from "./install-controller";
 import { createCentralResolver } from "./resolver";
 import { resolveRegistryRequestConfig } from "./registry-request-config";
 import { createReconcileFsDeps } from "./reconcile-fs";
+import { packageSync } from "./package-sync";
 import { reconcileToHash } from "./reconciler";
 import { serializeCalls } from "./serialize";
 import { convergeOnStartup } from "./reconcile-self-heal";
@@ -106,6 +112,9 @@ let storedEmitChanged: ((lockfileHash: string) => Promise<void>) | undefined;
 let storedEmitSandboxPolicyChanged:
   | ((policy: SandboxPolicy) => Promise<void>)
   | undefined;
+
+// Scripts wait for the packages from init until the sync below has ended.
+let finishStartupSync: (() => void) | undefined;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -159,6 +168,7 @@ export default createBackendPlugin({
         secrets,
         storage,
       }) => {
+        finishStartupSync = packageSync.begin();
         // Problem kinds are contributed from init (register() only declares).
         vulnerabilityProblems.registerOn({ extensionPoint: env.getExtensionPoint(problemKindExtensionPoint), logger });
         // The installed tree is one resource with no per-object grants: a
@@ -168,6 +178,16 @@ export default createBackendPlugin({
         env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
           createScriptPackagesNotificationAccessResolver({ authClient }),
         );
+        env.getExtensionPoint(upgradeNoticeExtensionPoint).register({
+          id: "s3-variables-unused",
+          since: "1.0.0",
+          kind: "changed",
+          title: "Script package archives moved out of your S3 bucket",
+          body:
+            "The archives were copied into Checkstack's own file storage, and the CHECKSTACK_SCRIPT_PACKAGES_S3_* variables are only read to do that. You can remove them. To keep files in S3, connect the bucket under Storage and move them there.",
+          link: { label: "Storage", href: resolveRoute(storageRoutes.routes.home) },
+          applies: async () => createLegacyS3Reader() !== undefined,
+        });
         const { internal: internalSecrets } = secrets;
         logger.debug("📦 Initializing Script Packages Backend...");
 
@@ -358,7 +378,7 @@ export default createBackendPlugin({
             return new Map(satellites.map((s) => [s.id, s.name]));
           },
         });
-        rpc.registerRouter({ router, contract: scriptPackagesContract });
+        rpc.registerRouter({ router, contract: scriptPackagesContract, legacyApi });
 
         // Raw, HTTP-cacheable route for editor lazy ATA (package `.d.ts`
         // closures). Served outside oRPC so the response can carry
@@ -458,47 +478,49 @@ export default createBackendPlugin({
         // or when no token is set. Never drops the legacy value until the
         // platform copy reads back identically.
         if (registryToken) {
-          try {
-            const registry = createRegistryConfigStore(database);
-            const currentRef = await registry.authSecretRef();
-            const reg = await registry.get();
-            const outcome = await migrateRegistryTokenToPlatform({
-              currentRef,
-              tokenStore: registryToken,
-              rewrite: async (marker) => {
-                await registry.set({
-                  registryUrl: reg.registryUrl,
-                  scopedRegistries: reg.scopedRegistries,
-                  ignoreScripts: reg.ignoreScripts,
-                  authSecretRef: marker,
-                });
-              },
-            });
-            if (outcome === "migrated") {
-              logger.debug(
-                "🔐 Migrated script-package registry token onto the secrets platform.",
-              );
-            }
-          } catch (error) {
-            logger.error(
-              `Registry-token migration failed: ${extractErrorMessage(error)}`,
-            );
-          }
+          await runUpgradeStep({
+            name: "Moving the script package registry token into the secret store",
+            logger,
+            run: async () => {
+              const registry = createRegistryConfigStore(database);
+              const currentRef = await registry.authSecretRef();
+              const reg = await registry.get();
+              const outcome = await migrateRegistryTokenToPlatform({
+                currentRef,
+                tokenStore: registryToken,
+                rewrite: async (marker) => {
+                  await registry.set({
+                    registryUrl: reg.registryUrl,
+                    scopedRegistries: reg.scopedRegistries,
+                    ignoreScripts: reg.ignoreScripts,
+                    authSecretRef: marker,
+                  });
+                },
+              });
+              if (outcome === "migrated") {
+                logger.debug(
+                  "🔐 Migrated script-package registry token onto the secrets platform.",
+                );
+              }
+            },
+          });
         }
 
         // One-time import of package archives stored before the Storage
         // platform (Postgres or env-configured S3). Elected under the installer
-        // lock so one pod does it; idempotent, never deletes the old data. It
+        // lock so one pod does it while the others wait; idempotent, never deletes the old data. It
         // runs BEFORE the startup converge below so an imported archive is
         // used instead of a needless reinstall.
-        try {
-          const legacy = await blobIndex.listLegacy();
-          if (legacy.length > 0) {
-            const lock = await installerLock.tryInstallerLock();
-            if (lock) {
-              try {
-                await importLegacyBlobs({
-                  rows: legacy,
+        await runUpgradeStep({
+          name: "Moving script package archives into Storage",
+          logger,
+          run: async ({ isRetry }) => {
+            await importLegacyBlobsOnce({
+              listLegacy: () => blobIndex.listLegacy(),
+              tryLock: () => installerLock.tryInstallerLock(),
+              importRows: ({ rows }) =>
+                importLegacyBlobs({
+                  rows,
                   readers: {
                     postgres: createLegacyPostgresReader({ db: database }),
                     s3: createLegacyS3Reader(),
@@ -509,17 +531,14 @@ export default createBackendPlugin({
                     debug: (message) => logger.debug(message),
                     warn: (message) => logger.warn(message),
                   },
-                });
-              } finally {
-                await lock.release();
-              }
-            }
-          }
-        } catch (error) {
-          logger.error(
-            `Importing legacy package archives failed: ${extractErrorMessage(error)}`,
-          );
-        }
+                }),
+            });
+            // The start below has gone on without them: converge again.
+            if (!isRetry) return;
+            const { lockfileHash, manifest } = await installState.load();
+            if (lockfileHash) await reconcileLocal({ lockfileHash, manifest });
+          },
+        });
 
         // Let the installer (in init's triggerInstall) emit the hook.
         storedEmitChanged = async (lockfileHash: string) => {
@@ -550,10 +569,12 @@ export default createBackendPlugin({
             logger,
             fetchBlob: (input) => archives.fetchBlob(input),
           });
-          await reconcileToHash({
-            lockfileHash: input.lockfileHash,
-            manifest: input.manifest,
-            deps,
+          await packageSync.track({
+            work: reconcileToHash({
+              lockfileHash: input.lockfileHash,
+              manifest: input.manifest,
+              deps,
+            }),
           });
         });
 
@@ -601,6 +622,8 @@ export default createBackendPlugin({
           logger.error(
             `Startup script-package reconcile failed: ${extractErrorMessage(error)}`,
           );
+        } finally {
+          finishStartupSync?.();
         }
 
         // Scheduled recurring vulnerability audit: run `bun audit` against the
@@ -682,6 +705,7 @@ export {
   BlobIntegrityError,
   BlobUnavailableError,
 } from "./blob-hash";
+export { packageSync } from "./package-sync";
 export { computeMissingBlobs } from "./reconcile-diff";
 export { atomicSymlinkSwap, readCurrentTarget } from "./atomic-symlink";
 export {

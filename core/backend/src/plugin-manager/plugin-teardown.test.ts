@@ -99,6 +99,7 @@ describe("uninstallDataTargets", () => {
       pluginIds: ["widget"],
       schemasToDrop: ["plugin_widget"],
       schemasKept: [],
+      configOwners: ["widget"],
       unresolved: [],
     });
   });
@@ -122,6 +123,7 @@ describe("uninstallDataTargets", () => {
       pluginIds: [],
       schemasToDrop: [],
       schemasKept: [],
+      configOwners: [],
       unresolved: ["@acme/widget"],
     });
   });
@@ -156,7 +158,7 @@ describe("uninstallDataTargets", () => {
     });
   });
 
-  it("drops the schema that was moved aside for a built-in plugin", () => {
+  it("drops the schema and the configs that were moved aside for a built-in plugin", () => {
     expect(
       uninstallDataTargets({
         rows: [
@@ -168,8 +170,12 @@ describe("uninstallDataTargets", () => {
           },
         ],
         remaining: [],
-      }).schemasToDrop,
-    ).toEqual(["plugin_healthcheck__acme_nats"]);
+      }),
+    ).toMatchObject({
+      pluginIds: [],
+      schemasToDrop: ["plugin_healthcheck__acme_nats"],
+      configOwners: ["plugin_healthcheck__acme_nats"],
+    });
   });
 });
 

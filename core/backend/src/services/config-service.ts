@@ -224,13 +224,14 @@ export class ConfigServiceImpl implements ConfigService {
     const run = async () => {
       try {
         const record = await this.readRecord(configId);
-        if (!record || config.needsMigration(record)) return;
+        if (!record) return;
         const { schema } = config;
-        if (!hasUnencryptedSecret({ schema, data: record.data })) return;
+        const data = await this.migrated({ config, record });
+        if (!hasUnencryptedSecret({ schema, data })) return;
         await this.write({
           configId,
           config,
-          data: record.data,
+          data,
           onlyIfStillStored: record,
         });
         this.logger.info(
@@ -262,23 +263,13 @@ export class ConfigServiceImpl implements ConfigService {
     // once the secret fields are decrypted)
     const migratedData = await this.migrated({ config, record: storedRecord });
 
-    // Decrypt secrets
-    const decryptedData = this.decryptSecrets(config.schema, migratedData);
-
-    // Auto-save if migrated
-    if (config.needsMigration(storedRecord)) {
-      await this.write({
-        configId,
-        config,
-        data: decryptedData,
-        onlyIfStillStored: storedRecord,
-      });
-    } else if (
-      hasUnencryptedSecret({ schema: config.schema, data: migratedData })
-    ) {
+    if (hasUnencryptedSecret({ schema: config.schema, data: migratedData })) {
       this.scheduleReencrypt({ configId, config });
     }
-    return decryptedData;
+    // The row keeps its version until somebody saves it. A read that wrote the
+    // newer version back would break pods of the previous release, which still
+    // read this row while an upgrade is rolled out.
+    return this.decryptSecrets(config.schema, migratedData);
   }
 
   async get<T>({
@@ -291,17 +282,17 @@ export class ConfigServiceImpl implements ConfigService {
     const decryptedData = await this.load({ id: configId, config });
     if (decryptedData === undefined) return undefined;
 
-    // Validate with schema. Bounds enforce on WRITE; a stored config that only
-    // exceeds a limit tightened since it was saved still loads (with ONE
-    // warning) so an upgrade never locks an operator out. Any other validation
-    // issue still throws.
+    // Validate with schema. A limit applies to NEW values: a stored config that
+    // only exceeds a limit tightened since it was saved loads, works and can be
+    // saved again as it is, so there is nothing for an operator to do (hence
+    // debug). Any other validation issue still throws.
     return parseStoredConfig({
       schema: config.schema,
       data: decryptedData,
       onBoundViolation: ({ paths }) => {
-        this.logger.warn(
-          `Stored config "${configId}" of plugin "${this.pluginId}" exceeds the 1.0 limit ` +
-            `at: ${paths.join(", ") || "(root)"}. Loaded as stored; save the config to fix.`,
+        this.logger.debug(
+          `Stored config "${configId}" of plugin "${this.pluginId}" is above a newer limit ` +
+            `at: ${paths.join(", ") || "(root)"}. Its values keep working as stored.`,
           { pluginId: this.pluginId, configId, paths }
         );
       },

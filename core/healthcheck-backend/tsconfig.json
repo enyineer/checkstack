@@ -131,6 +131,9 @@
       "path": "../triage-common"
     },
     {
+      "path": "../updates-backend-api"
+    },
+    {
       "path": "../usage-reporting-backend-api"
     }
   ]

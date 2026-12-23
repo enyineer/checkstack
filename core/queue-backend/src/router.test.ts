@@ -85,6 +85,27 @@ describe("Queue Router", () => {
     settings: mockSettings,
   });
 
+  it("getConfiguration returns the active backend's settings without its secrets", async () => {
+    // The row belongs to the host, so reading it as this plugin found nothing
+    // and the settings page showed an empty form for a configured Redis.
+    const getConfigView = mock(async () => ({
+      config: { host: "redis.internal" },
+      storedSecretFields: ["password"],
+    }));
+    const context = createMockRpcContext({
+      user: mockUser,
+      queueManager: {
+        ...mockManager,
+        getConfigView,
+      },
+    });
+    const result = await call(router.getConfiguration, undefined, { context });
+    expect(result).toMatchObject({
+      config: { host: "redis.internal" },
+      storedSecretFields: ["password"],
+    });
+  });
+
   it("getPlugins returns list of plugins", async () => {
     const context = createMockRpcContext({
       user: mockUser,

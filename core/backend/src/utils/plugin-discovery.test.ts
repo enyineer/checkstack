@@ -319,7 +319,7 @@ describe("syncPluginsToDatabase", () => {
         })),
       })),
       insert: mock(() => ({
-        values: mock(() => Promise.resolve()),
+        values: mock(() => ({ onConflictDoNothing: mock(() => Promise.resolve()) })),
       })),
       update: mock(() => ({
         set: mock(() => ({

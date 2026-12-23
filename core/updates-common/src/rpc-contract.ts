@@ -1,7 +1,7 @@
 import { createClientDefinition, proc } from "@checkstack/common";
 import { updatesAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
-import { UpdateCheckResultSchema, UpdatesStatusSchema } from "./schemas";
+import { UpdateCheckResultSchema, UpdatesStatusSchema, UpgradeSummarySchema } from "./schemas";
 import { updatesSettings } from "./update-check-settings";
 
 /**
@@ -45,6 +45,18 @@ export const updatesContract = {
         "Run the Checkstack update check immediately: ask GitHub for the newest release on the chosen line and return the result. Use it after changing the release line, or to refresh the status on the Updates settings page.",
     },
   }).output(UpdateCheckResultSchema),
+
+  getUpgradeSummary: proc({
+    ai: {
+      title: "Get upgrade summary",
+      effect: "read",
+      description:
+        "Get what the last Checkstack upgrade changed for this instance: the releases it moved between and the entries that apply here. Data is migrated automatically; an entry of kind action names the one thing a person has to change, usually in another system.",
+    },
+    userType: "user",
+    access: [updatesAccess.settings],
+    instanceAccess: { by: "global" },
+  }).output(UpgradeSummarySchema),
 
   // The update-check get/update procedures.
   ...updatesSettings.procedures,

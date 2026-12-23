@@ -133,3 +133,14 @@ export function checkJsonPathSyntax(path: string): string | undefined {
     return `Invalid JSONPath: ${extractErrorMessage(error)}`;
   }
 }
+
+/**
+ * The value(s) of a path unwrapped: a definite path yields its value
+ * (`undefined` when absent), a path that can match several yields a list.
+ * Throws like {@link queryJsonPath}.
+ */
+export function extractJsonPathValue({ path, json }: { path: string; json: unknown }): unknown {
+  if (!isJsonInput(json)) return undefined;
+  const value: unknown = JSONPath({ path, json, wrap: false, eval: false });
+  return value;
+}

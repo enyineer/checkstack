@@ -4,9 +4,17 @@
     "createDashboard": {
       "input": {
         "properties": {
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
           "panels": {
             "items": {
               "properties": {
+                "description": {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
                 "gridPos": {
                   "properties": {
                     "h": {
@@ -92,6 +100,10 @@
                   "maxItems": 10,
                   "type": "array"
                 },
+                "title": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
                 "type": {
                   "maxLength": 128,
                   "minLength": 1,
@@ -156,6 +168,11 @@
             "minLength": 1,
             "type": "string"
           },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
           "visibility": {
             "enum": [
               "team",
@@ -191,6 +208,12 @@
               "null"
             ]
           },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -198,6 +221,10 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "description": {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
                 "gridPos": {
                   "additionalProperties": false,
                   "properties": {
@@ -287,6 +314,10 @@
                   "maxItems": 10,
                   "type": "array"
                 },
+                "title": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
                 "type": {
                   "maxLength": 128,
                   "minLength": 1,
@@ -351,6 +382,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "title": {
+            "type": "string"
           },
           "updatedAt": {},
           "visibility": {
@@ -441,6 +475,12 @@
                   "null"
                 ]
               },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "id": {
                 "type": "string"
               },
@@ -448,6 +488,10 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "description": {
+                      "maxLength": 2000,
+                      "type": "string"
+                    },
                     "gridPos": {
                       "additionalProperties": false,
                       "properties": {
@@ -537,6 +581,10 @@
                       "maxItems": 10,
                       "type": "array"
                     },
+                    "title": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
                     "type": {
                       "maxLength": 128,
                       "minLength": 1,
@@ -602,6 +650,9 @@
                 },
                 "type": "array"
               },
+              "title": {
+                "type": "string"
+              },
               "updatedAt": {},
               "visibility": {
                 "enum": [
@@ -658,6 +709,12 @@
                     "null"
                   ]
                 },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "id": {
                   "type": "string"
                 },
@@ -677,6 +734,9 @@
                     "type": "string"
                   },
                   "type": "array"
+                },
+                "title": {
+                  "type": "string"
                 },
                 "updatedAt": {},
                 "visibility": {
@@ -723,6 +783,12 @@
                     "null"
                   ]
                 },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "id": {
                   "type": "string"
                 },
@@ -742,6 +808,9 @@
                     "type": "string"
                   },
                   "type": "array"
+                },
+                "title": {
+                  "type": "string"
                 },
                 "updatedAt": {},
                 "visibility": {
@@ -832,6 +901,9 @@
                       },
                       "publicSafe": {
                         "type": "boolean"
+                      },
+                      "title": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -890,6 +962,12 @@
                   "null"
                 ]
               },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "id": {
                 "type": "string"
               },
@@ -897,6 +975,10 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "description": {
+                      "maxLength": 2000,
+                      "type": "string"
+                    },
                     "gridPos": {
                       "additionalProperties": false,
                       "properties": {
@@ -986,6 +1068,10 @@
                       "maxItems": 10,
                       "type": "array"
                     },
+                    "title": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
                     "type": {
                       "maxLength": 128,
                       "minLength": 1,
@@ -1051,6 +1137,9 @@
                 },
                 "type": "array"
               },
+              "title": {
+                "type": "string"
+              },
               "updatedAt": {},
               "visibility": {
                 "enum": [
@@ -1107,6 +1196,12 @@
                     "null"
                   ]
                 },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "id": {
                   "type": "string"
                 },
@@ -1126,6 +1221,9 @@
                     "type": "string"
                   },
                   "type": "array"
+                },
+                "title": {
+                  "type": "string"
                 },
                 "updatedAt": {},
                 "visibility": {
@@ -1197,6 +1295,12 @@
                     "null"
                   ]
                 },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "id": {
                   "type": "string"
                 },
@@ -1216,6 +1320,9 @@
                     "type": "string"
                   },
                   "type": "array"
+                },
+                "title": {
+                  "type": "string"
                 },
                 "updatedAt": {},
                 "visibility": {
@@ -1341,6 +1448,17 @@
     "updateDashboard": {
       "input": {
         "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "maxLength": 255,
             "minLength": 1,
@@ -1349,6 +1467,10 @@
           "panels": {
             "items": {
               "properties": {
+                "description": {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
                 "gridPos": {
                   "properties": {
                     "h": {
@@ -1434,6 +1556,10 @@
                   "maxItems": 10,
                   "type": "array"
                 },
+                "title": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
                 "type": {
                   "maxLength": 128,
                   "minLength": 1,
@@ -1488,6 +1614,11 @@
             "maxItems": 20,
             "type": "array"
           },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
           "visibility": {
             "enum": [
               "team",
@@ -1523,6 +1654,12 @@
               "null"
             ]
           },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -1530,6 +1667,10 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "description": {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
                 "gridPos": {
                   "additionalProperties": false,
                   "properties": {
@@ -1619,6 +1760,10 @@
                   "maxItems": 10,
                   "type": "array"
                 },
+                "title": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
                 "type": {
                   "maxLength": 128,
                   "minLength": 1,
@@ -1683,6 +1828,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "title": {
+            "type": "string"
           },
           "updatedAt": {},
           "visibility": {

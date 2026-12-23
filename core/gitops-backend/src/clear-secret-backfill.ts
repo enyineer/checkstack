@@ -31,6 +31,7 @@ export async function encryptClearProviderConfigs({
   const lock = await advisoryLock.tryAcquire("gitops:clear-secret-backfill");
   if (!lock) return [];
   const encrypted: string[] = [];
+  let left = 0;
   try {
     const rows = await db
       .select({ id: providers.id, type: providers.type, config: providers.config })
@@ -52,14 +53,16 @@ export async function encryptClearProviderConfigs({
           );
         encrypted.push(row.id);
       } catch (error) {
+        left += 1;
         logger.warn(
-          `GitOps: could not encrypt the stored secrets of provider ${row.id}; it is tried again at the next start: ${extractErrorMessage(error)}`,
+          `GitOps: could not encrypt the stored secrets of provider ${row.id}; it keeps working as stored: ${extractErrorMessage(error)}`,
         );
       }
     }
     if (encrypted.length > 0) {
       logger.info(`GitOps: encrypted the stored secrets of ${encrypted.length} provider(s).`);
     }
+    if (left > 0) throw new Error(`the secrets of ${left} provider(s) are left`);
     return encrypted;
   } finally {
     await lock.release();

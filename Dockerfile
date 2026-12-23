@@ -36,8 +36,8 @@ COPY docs ./docs
 #   - https://github.com/oven-sh/bun/issues/7274 (--omit=optional inconsistent)
 #
 # TODO: Remove "|| true" once Bun properly handles optional dependency failures
-# by exiting 0 when only optional deps fail. Until then, we verify core packages
-# are installed correctly in the next step.
+# by exiting 0 when only optional deps fail. Until then, the next step checks that
+# every required package is there.
 #
 RUN --mount=type=cache,target=/root/.bun/install/cache \
   for i in 1 2 3; do \
@@ -46,10 +46,8 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
   { echo "Attempt $i failed (timeout or error), retrying in 5s..."; sleep 5; }; \
   done || true
 
-# Verify core packages installed correctly (catches real failures vs optional)
-RUN test -d core/backend/node_modules/hono && test -d core/backend/node_modules/drizzle-orm && \
-  echo "✓ Core packages verified" || \
-  (echo "ERROR: Core packages missing! Check bun install output above." && exit 1)
+# `|| true` above also hides a full disk or a lost download: check the result.
+RUN bun scripts/verify-installed-dependencies.ts
 
 # Build frontend
 RUN bun run --filter '@checkstack/frontend' build
@@ -76,6 +74,7 @@ COPY plugins ./plugins
 # the manifest to be present, otherwise `bun install` fails with
 # "Workspace not found 'docs'".
 COPY docs/package.json ./docs/package.json
+COPY scripts/verify-installed-dependencies.ts ./scripts/
 
 RUN --mount=type=cache,target=/root/.bun/install/cache \
   for i in 1 2 3; do \
@@ -83,6 +82,9 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
   timeout 300 bun install --frozen-lockfile --production && break || \
   { echo "Attempt $i failed (timeout or error), retrying in 5s..."; sleep 5; }; \
   done || true
+
+# `|| true` above also hides a full disk or a lost download: check the result.
+RUN bun scripts/verify-installed-dependencies.ts
 
 # Remove development-only folders
 RUN rm -rf core/scripts core/test-utils-backend core/test-utils-frontend

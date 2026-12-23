@@ -113,10 +113,26 @@ describe("coverRulesWithCapabilities", () => {
 
 describe("isUsersRoleUncustomized", () => {
   const args = {
-    defaultRuleIds: ["blog.post.read"],
+    defaultRuleIds: ["blog.post.read", "blog.view.read"],
+    // `blog.view.read` was a default whose feature this release no longer has.
+    registeredRuleIds: ["blog.post.read", "blog.page.read"],
     viewerRuleIds: ["blog.page.read"],
     disabledDefaultRuleIds: [] as string[],
   };
+
+  it("ignores a default the role held whose feature is gone (saved catalog views)", () => {
+    expect(
+      isUsersRoleUncustomized({ ...args, usersRules: ["blog.post.read", "blog.view.read"] })
+        .uncustomized,
+    ).toBe(true);
+    expect(
+      isUsersRoleUncustomized({
+        ...args,
+        usersRules: ["blog.post.read"],
+        disabledDefaultRuleIds: ["blog.view.read"],
+      }).uncustomized,
+    ).toBe(true);
+  });
 
   it("is uncustomized when it only holds viewer or default rules", () => {
     expect(

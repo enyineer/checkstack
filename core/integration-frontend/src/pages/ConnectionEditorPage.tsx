@@ -204,7 +204,8 @@ const ConnectionEditorForm: React.FC<{
     [providerName],
   );
   useAjvReady(); // issues below validate with lazily loaded Ajv
-  const issues = connectionEditorIssues({ name, schema, value: config, keepExistingSecretFields });
+  const stored = connection ? initial.config : undefined;
+  const issues = connectionEditorIssues({ name, schema, value: config, stored, keepExistingSecretFields });
   const editor = useEditorSections<ConnectionSectionId>({ prefix: CONNECTION_EDITOR_PREFIX, sections, issues });
 
   const dirty = connectionEditorDirty({ initial, value: { name, config } });
@@ -271,7 +272,7 @@ const ConnectionEditorForm: React.FC<{
       editor.jumpTo(settingsIssues[0]!.anchor);
       return;
     }
-    const prepared = prepareConfigSubmit({ schema, value: config, keepExistingSecretFields });
+    const prepared = prepareConfigSubmit({ schema, value: config, stored, keepExistingSecretFields });
     if (prepared.ok) testDraft.mutate({ providerId: provider.qualifiedId, config: prepared.config });
   };
 
@@ -281,7 +282,7 @@ const ConnectionEditorForm: React.FC<{
       editor.jumpTo(issues[0]!.anchor);
       return;
     }
-    const prepared = prepareConfigSubmit({ schema, value: config, keepExistingSecretFields });
+    const prepared = prepareConfigSubmit({ schema, value: config, stored, keepExistingSecretFields });
     if (!prepared.ok) {
       setFieldErrors(prepared.errors);
       return;

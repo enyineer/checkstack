@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { storePaths } from "./data-dir";
 import { readCurrentTarget } from "./atomic-symlink";
+import { packageSync, type PackageSync } from "./package-sync";
 
 /**
  * What a script-execution call site should do about package resolution.
@@ -15,7 +16,8 @@ import { readCurrentTarget } from "./atomic-symlink";
  *                 `resolutionRoot` so `import "<pkg>"` resolves.
  *  - `notReady` — packages ARE configured but this host hasn't materialized
  *                 the desired hash yet (cold start, mid-reconcile, or a
- *                 failed reconcile). The caller MUST surface a clear error
+ *                 failed reconcile), also after waiting for a sync in
+ *                 progress. The caller MUST surface a clear error
  *                 on any package import rather than running against a stale
  *                 or empty tree. `reason` is a ready-to-surface message.
  */
@@ -55,10 +57,28 @@ export async function resolveResolutionRoot({
   desiredLockfileHash,
   storeRoot,
   hostLabel = "central backend",
+  sync = packageSync,
 }: {
   desiredLockfileHash: string | null;
   storeRoot: string;
   hostLabel?: string;
+  sync?: Pick<PackageSync, "settled">;
+}): Promise<ResolutionRootStatus> {
+  const args = { desiredLockfileHash, storeRoot, hostLabel };
+  const status = await readResolutionRoot(args);
+  if (status.mode !== "notReady") return status;
+  await sync.settled();
+  return readResolutionRoot(args);
+}
+
+async function readResolutionRoot({
+  desiredLockfileHash,
+  storeRoot,
+  hostLabel,
+}: {
+  desiredLockfileHash: string | null;
+  storeRoot: string;
+  hostLabel: string;
 }): Promise<ResolutionRootStatus> {
   if (desiredLockfileHash === null) {
     return { mode: "none" };
@@ -88,12 +108,15 @@ export async function resolveResolutionRoot({
  * packages RPC) as well as core. Execution safety does NOT depend on the
  * `notReady` distinction: the runner always disables Bun auto-install, so a
  * missing package errors regardless. This resolver simply points the runner
- * at the synced tree when one exists.
+ * at the synced tree when one exists. Without one it waits for a sync in
+ * progress first, so a check that is due right after a start finds its packages.
  */
 export async function resolveResolutionRootFromStore(
   storeRoot: string,
+  sync: Pick<PackageSync, "settled"> = packageSync,
 ): Promise<ResolutionRootStatus> {
   const paths = storePaths(storeRoot);
+  if (!(await symlinkResolvesToTree(paths.current))) await sync.settled();
   if (await symlinkResolvesToTree(paths.current)) {
     return { mode: "ready", root: paths.current };
   }

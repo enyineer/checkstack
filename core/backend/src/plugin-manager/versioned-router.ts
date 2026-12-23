@@ -8,6 +8,8 @@ import {
   type PluginMetadata,
 } from "@checkstack/common";
 import { ObservableContractMap } from "../services/contract-registry";
+import type { LegacyApi } from "@checkstack/backend-api";
+import { clearPluginLegacyApi, setPluginLegacyApi } from "./legacy-api-dispatch";
 import {
   clearPluginSettings,
   markPluginRouted,
@@ -31,6 +33,7 @@ export function registerVersionedRouter({
   router,
   contract,
   version,
+  legacyApi,
 }: {
   routers: Map<string, unknown>;
   contracts: Map<string, unknown>;
@@ -38,7 +41,9 @@ export function registerVersionedRouter({
   router: unknown;
   contract: unknown;
   version?: number;
+  legacyApi?: LegacyApi;
 }): number {
+  if (legacyApi) setPluginLegacyApi({ pluginId: metadata.pluginId, legacyApi });
   const resolved = version ?? resolveApiVersion({ metadata });
   if (!Number.isInteger(resolved) || resolved < 1) {
     throw pluginError({ code: "CSP412", message: `Invalid API version ${String(resolved)} for plugin '${metadata.pluginId}'` });
@@ -88,6 +93,7 @@ export function deregisterVersionedRouters({
     if (parseApiRouterKey({ key }).pluginId === pluginId) routers.delete(key);
   }
   clearPluginSettings({ pluginId });
+  clearPluginLegacyApi({ pluginId });
   if (contracts instanceof ObservableContractMap) {
     contracts.deleteAllVersions({ pluginId });
   } else {

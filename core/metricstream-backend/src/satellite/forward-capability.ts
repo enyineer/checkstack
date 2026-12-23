@@ -145,6 +145,7 @@ export function createMetricstreamForwardHandler({
 
   return {
     kind: METRICSTREAM_TELEMETRY_KIND,
+    preVersioningKind: "metricstream",
     payloadVersion: 1,
     handleTelemetryBatch,
   };

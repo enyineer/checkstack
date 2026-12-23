@@ -17,6 +17,12 @@
       "path": "../outbound-proxy-common"
     },
     {
+      "path": "../tips-common"
+    },
+    {
+      "path": "../tips-frontend"
+    },
+    {
       "path": "../ui"
     },
     {

@@ -29,6 +29,8 @@
     "@checkstack/secrets-backend": "workspace:*",
     "@checkstack/secrets-common": "workspace:*",
     "@checkstack/storage-backend-api": "workspace:*",
+    "@checkstack/storage-common": "workspace:*",
+    "@checkstack/updates-backend-api": "workspace:*",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
     "zod": "^4.0.0"

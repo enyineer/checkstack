@@ -1,5 +1,12 @@
 {
   "extends": "@checkstack/tsconfig/common.json",
+  "compilerOptions": {
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ]
+  },
   "include": [
     "src"
   ]

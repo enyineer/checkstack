@@ -90,6 +90,12 @@ describe.skipIf(!isIntegrationEnabled())("displaced plugin data (real Postgres)"
         [schema],
       )
     ).rows.map((row) => row.table_name);
+  const configs = async () =>
+    (
+      await pool.query<{ row: string }>(
+        "SELECT plugin_id || '/' || config_id AS row FROM plugin_configs ORDER BY 1",
+      )
+    ).rows.map(({ row }) => row);
   const BUILTIN = [{ when: 1000, sql: 'CREATE TABLE "streams" ("id" text PRIMARY KEY);' }];
 
   beforeAll(async () => {
@@ -115,6 +121,8 @@ describe.skipIf(!isIntegrationEnabled())("displaced plugin data (real Postgres)"
       DROP SCHEMA IF EXISTS "plugin_nats__acme_nats" CASCADE;
       DROP SCHEMA IF EXISTS "plugin_acme-nats" CASCADE;
       DELETE FROM plugins;
+      DELETE FROM plugin_configs;
+      INSERT INTO plugin_configs (plugin_id, config_id, data) VALUES ('nats', 'settings', '{"from":"acme"}');
       INSERT INTO plugins (name, version, path, is_uninstallable, metadata_plugin_id)
         VALUES ('@acme/nats', '1.0.0', '/nowhere', true, 'nats');`);
     displaced = [];
@@ -130,6 +138,8 @@ describe.skipIf(!isIntegrationEnabled())("displaced plugin data (real Postgres)"
     expect(await tables(SCHEMA)).toEqual(["streams"]);
     const { rows } = await pool.query(`SELECT * FROM "plugin_nats__acme_nats"."subjects"`);
     expect(rows).toEqual([{ id: "kept" }]);
+    // The built-in plugin must not read the other one's config as its own.
+    expect(await configs()).toEqual(["plugin_nats__acme_nats/settings"]);
 
     // The next start finds it settled.
     await migrateBuiltin(BUILTIN);
@@ -148,12 +158,13 @@ describe.skipIf(!isIntegrationEnabled())("displaced plugin data (real Postgres)"
         ]),
         migrationsSchema: "plugin_acme-nats",
         settleOwnership: (args) =>
-          reclaimDisplacedData({ ...args, packageName: "@acme/nats" }),
+          reclaimDisplacedData({ ...args, packageName: "@acme/nats", pluginId: "acme-nats" }),
       });
       const { rows } = await pool.query(`SELECT * FROM "plugin_acme-nats"."subjects"`);
       expect(rows, `attempt ${attempt}`).toEqual([{ id: "kept" }]);
     }
     expect(await tables(SCHEMA)).toEqual(["streams"]);
+    expect(await configs()).toEqual(["acme-nats/settings"]);
   });
 
   it("lets a built-in plugin migrate that shared its schema all along", async () => {
@@ -166,6 +177,7 @@ describe.skipIf(!isIntegrationEnabled())("displaced plugin data (real Postgres)"
     ]);
     expect(displaced).toEqual([{ packageName: "@acme/nats", schema: undefined }]);
     expect(await tables(SCHEMA)).toEqual(["consumers", "streams", "subjects"]);
+    expect(await configs()).toEqual(["nats/settings"]);
   });
 
   it("does nothing without a clash", async () => {

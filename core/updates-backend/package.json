@@ -20,6 +20,7 @@
     "@checkstack/notification-backend-api": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/outbound-proxy-backend-api": "workspace:*",
+    "@checkstack/updates-backend-api": "workspace:*",
     "@checkstack/updates-common": "workspace:*",
     "@orpc/server": "1.15.0",
     "zod": "^4.0.0"

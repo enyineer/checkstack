@@ -104,7 +104,7 @@ export interface BackfillAuth {
  * Give every migrated schedule and policy without an owner the owning team of
  * its system, through the auth API (never cross-plugin SQL). Idempotent: an
  * object that has an owner is left alone, so a second boot writes nothing.
- * Failures are logged; the next boot retries.
+ * Throws when it could not finish, so `runUpgradeStep` repeats it.
  */
 export async function backfillMigratedOwners({
   service,
@@ -122,58 +122,51 @@ export async function backfillMigratedOwners({
     }): Promise<Map<string, string>>;
   };
   auth: BackfillAuth;
-  logger: { info(message: string): void; warn(message: string): void };
+  logger: { info(message: string): void };
   scheduleType: string;
   policyType: string;
 }): Promise<number> {
-  try {
-    const items = migratedObjects({
-      attachments: await service.listAllAttachments(),
+  const items = migratedObjects({
+    attachments: await service.listAllAttachments(),
+  });
+  if (items.length === 0) return 0;
+  const owned = new Set<string>();
+  for (const [objectKind, objectType] of [
+    ["schedule", scheduleType],
+    ["policy", policyType],
+  ] as const) {
+    const ids = items
+      .filter((i) => i.objectKind === objectKind)
+      .map((i) => i.objectId);
+    if (ids.length === 0) continue;
+    const { owners } = await auth.getObjectOwners({
+      objectType,
+      objectIds: ids,
+      fallbackToEditors: true,
     });
-    if (items.length === 0) return 0;
-    const owned = new Set<string>();
-    for (const [objectKind, objectType] of [
-      ["schedule", scheduleType],
-      ["policy", policyType],
-    ] as const) {
-      const ids = items
-        .filter((i) => i.objectKind === objectKind)
-        .map((i) => i.objectId);
-      if (ids.length === 0) continue;
-      const { owners } = await auth.getObjectOwners({
-        objectType,
-        objectIds: ids,
-        fallbackToEditors: true,
-      });
-      for (const o of owners) owned.add(o.objectId);
-    }
-    const systemOwnerTeam = await directory.ownerTeamIds({
-      kind: "system",
-      ids: [...new Set(items.map((i) => i.systemId))],
-    });
-    const writes = planOwnerWrites({
-      items,
-      ownedObjectIds: owned,
-      systemOwnerTeam,
-    });
-    for (const write of writes) {
-      await auth.writeRelation({
-        objectType: write.objectKind === "schedule" ? scheduleType : policyType,
-        objectId: write.objectId,
-        teamId: write.teamId,
-        relation: "owner",
-      });
-    }
-    if (writes.length > 0) {
-      logger.info(
-        `On-call: gave ${writes.length} migrated schedule(s) and polic(ies) an owning team`,
-      );
-    }
-    return writes.length;
-  } catch (error) {
-    logger.warn(
-      `On-call owner backfill failed (retried at the next boot): ${String(error)}`,
-    );
-    return 0;
+    for (const o of owners) owned.add(o.objectId);
   }
+  const systemOwnerTeam = await directory.ownerTeamIds({
+    kind: "system",
+    ids: [...new Set(items.map((i) => i.systemId))],
+  });
+  const writes = planOwnerWrites({
+    items,
+    ownedObjectIds: owned,
+    systemOwnerTeam,
+  });
+  for (const write of writes) {
+    await auth.writeRelation({
+      objectType: write.objectKind === "schedule" ? scheduleType : policyType,
+      objectId: write.objectId,
+      teamId: write.teamId,
+      relation: "owner",
+    });
+  }
+  if (writes.length > 0) {
+    logger.info(
+      `On-call: gave ${writes.length} migrated schedule(s) and polic(ies) an owning team`,
+    );
+  }
+  return writes.length;
 }

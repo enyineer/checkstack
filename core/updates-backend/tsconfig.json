@@ -23,6 +23,9 @@
       "path": "../outbound-proxy-backend-api"
     },
     {
+      "path": "../updates-backend-api"
+    },
+    {
       "path": "../updates-common"
     }
   ]

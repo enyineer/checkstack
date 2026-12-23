@@ -10,7 +10,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ## Listings
 
 - [Frontend slots](/checkstack/developer-guide/reference/extension-catalog/all-slots/): 72 definitions, one line each.
-- [Backend extension points](/checkstack/developer-guide/reference/extension-catalog/all-extension-points/): 67 definitions, one line each.
+- [Backend extension points](/checkstack/developer-guide/reference/extension-catalog/all-extension-points/): 68 definitions, one line each.
 
 ## Plugins
 
@@ -53,6 +53,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - [tracestream](/checkstack/developer-guide/reference/extension-catalog/tracestream/): 1 slot, 0 extension points
 - [triage](/checkstack/developer-guide/reference/extension-catalog/triage/): 6 slots, 0 extension points
 - [triage-backend-api](/checkstack/developer-guide/reference/extension-catalog/triage-backend-api/): 0 slots, 8 extension points
+- [updates-backend-api](/checkstack/developer-guide/reference/extension-catalog/updates-backend-api/): 0 slots, 1 extension point
 - [usage-reporting-backend-api](/checkstack/developer-guide/reference/extension-catalog/usage-reporting-backend-api/): 0 slots, 1 extension point
 - [voice](/checkstack/developer-guide/reference/extension-catalog/voice/): 1 slot, 0 extension points
 - [voice-backend-api](/checkstack/developer-guide/reference/extension-catalog/voice-backend-api/): 0 slots, 6 extension points

@@ -1,3 +1,4 @@
+import { legacyApi } from "./legacy-api";
 import { DeliveryRetryPayloadSchema, deliveryRetryJobId, deliveryRetryWorker, type EnqueueDeliveryRetry } from "./delivery-retry";
 import {
   createWebhookFetch,
@@ -13,6 +14,7 @@ import {
 } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
 import {
+  runUpgradeStep,
   createBackendPlugin,
   coreServices,
   coreHooks,
@@ -482,7 +484,7 @@ export default createBackendPlugin({
 
         // The retention get / update procedures are served by the platform.
         env.registerSettings({ definition: retentionSettings });
-        rpc.registerRouter({ router, contract: notificationContract });
+        rpc.registerRouter({ router, contract: notificationContract, legacyApi });
 
         // Buttons on chat messages call back here:
         // POST /api/notification/interactions/<strategyQualifiedId>. Each
@@ -633,13 +635,11 @@ export default createBackendPlugin({
 
         // Every channel is registered now. In the background: reading every
         // person's settings must not hold up the start.
-        void strategyService
-          .healStoredConfigs({ advisoryLock, logger })
-          .catch((error: unknown) =>
-          logger.warn(
-            `Reading the stored channel settings failed: ${extractErrorMessage(error)}`,
-          ),
-        );
+        void runUpgradeStep({
+          name: "Encrypting the stored channel settings",
+          logger,
+          run: () => strategyService.healStoredConfigs({ advisoryLock, logger }),
+        });
 
         // A deleted team takes its channels and follows with it. One pod
         // claims each change (work-queue); auth stays ignorant of the listener.
@@ -785,7 +785,11 @@ export default createBackendPlugin({
         onHook({
           hook: coreHooks.pluginsReady,
           listener: async () => {
-            await follows.flush({
+            await runUpgradeStep({
+              name: "Saving follow targets and turning subscriptions into follows",
+              logger,
+              run: () =>
+                follows.flush({
               logger,
               persist: {
                 target: (record) => persistTarget({ database: db, record }),
@@ -801,6 +805,7 @@ export default createBackendPlugin({
                   }
                 },
               },
+                }),
             });
           },
           options: { mode: "instance-local" },
@@ -811,16 +816,16 @@ export default createBackendPlugin({
         // each channel's directory. Both are idempotent, so N pods booting is
         // harmless; the sync job dedupes per channel and minute.
         for (const strategy of identity.personalStrategies()) {
-          try {
+          await runUpgradeStep({
+            name: `Keeping the saved addresses of ${strategy.qualifiedId}`,
+            logger,
+            run: async () => {
             await identity.ensureLegacyImported(strategy);
             if (strategy.personal.directory) {
               await enqueueIdentitySync({ strategyId: strategy.qualifiedId });
             }
-          } catch (error) {
-            logger.error(
-              `[identity] Upgrade of ${strategy.qualifiedId} failed (retried on the next boot or sync): ${extractErrorMessage(error)}`,
-            );
-          }
+            },
+          });
         }
 
         logger.debug("✅ Notification Backend afterPluginsReady complete.");

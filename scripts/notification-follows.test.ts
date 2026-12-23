@@ -121,7 +121,9 @@ describe("notification follows", () => {
       /\b(notifyForSubscription|createSubscriptionFactory|defineSubscription|NotificationSubscriptionsManager|BulkSubscriptionStatusProvider|SubscriptionSubControlsSlot|resolveSubscriptionInheritance|getMySubscriptionStatus)\b/;
     const offenders = sources({ pattern: "{core,plugins}/*/src/**/*.{ts,tsx}" })
       .filter(({ source }) => old.test(source))
-      .map(({ file }) => file);
+      .map(({ file }) => file)
+      // Answers 0.x API clients that still call the old procedure names.
+      .filter((file) => file !== "core/notification-backend/src/legacy-api.ts");
     expect(offenders).toEqual([]);
   });
 

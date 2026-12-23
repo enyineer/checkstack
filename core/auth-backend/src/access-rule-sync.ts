@@ -64,12 +64,16 @@ export async function seedSystemRoles({
       }
       continue;
     }
-    await database.insert(schema.role).values({
-      id: role.id,
-      name: role.name,
-      description: role.description,
-      isSystem: true,
-    });
+    // Pods of an upgrade start at the same moment and all find the role missing.
+    await database
+      .insert(schema.role)
+      .values({
+        id: role.id,
+        name: role.name,
+        description: role.description,
+        isSystem: true,
+      })
+      .onConflictDoNothing();
     logger.info(`   -> Created '${role.id}' role.`);
   }
 }
@@ -129,22 +133,14 @@ export async function syncAccessRulesToDb({
   logger.debug(`🔑 Syncing ${countLabel({ count: accessRules.length, singular: "access rule" })} to database...`);
 
   for (const rule of accessRules) {
-    const existing = await database
-      .select()
-      .from(schema.accessRule)
-      .where(eq(schema.accessRule.id, rule.id));
-
-    if (existing.length === 0) {
-      await database
-        .insert(schema.accessRule)
-        .values({ id: rule.id, description: rule.description });
-      logger.debug(`   -> Created access rule: ${rule.id}`);
-    } else {
-      await database
-        .update(schema.accessRule)
-        .set({ description: rule.description })
-        .where(eq(schema.accessRule.id, rule.id));
-    }
+    // One upsert, because several pods sync at the same moment on an upgrade.
+    await database
+      .insert(schema.accessRule)
+      .values({ id: rule.id, description: rule.description })
+      .onConflictDoUpdate({
+        target: schema.accessRule.id,
+        set: { description: rule.description },
+      });
   }
 
   // Only perform orphan cleanup and default sync when doing a full sync
@@ -263,10 +259,13 @@ async function syncPublicDefaultAccessRulesToAnonymousRole({
     }
 
     if (!heldSet.has(rule.id)) {
-      await database.insert(schema.roleAccessRule).values({
-        roleId: ANONYMOUS_ROLE_ID,
-        accessRuleId: rule.id,
-      });
+      await database
+        .insert(schema.roleAccessRule)
+        .values({ roleId: ANONYMOUS_ROLE_ID, accessRuleId: rule.id })
+        .onConflictDoUpdate({
+          target: [schema.roleAccessRule.roleId, schema.roleAccessRule.accessRuleId],
+          set: { superseded: false },
+        });
       changed = true;
       logger.debug(
         `   -> Assigned public default access rule ${rule.id} to anonymous role`,

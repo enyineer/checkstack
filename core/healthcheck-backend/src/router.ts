@@ -598,6 +598,9 @@ export const createHealthCheckRouter = (opts: {
         }
         const errors = await collectConfigurationIssues({
           input: toValidate,
+          stored: input.existingConfigurationId
+            ? await service.getConfiguration(input.existingConfigurationId)
+            : undefined,
           registry: opts.registry,
           collectorRegistry: opts.collectorRegistry,
         });
@@ -1162,6 +1165,7 @@ export const createHealthCheckRouter = (opts: {
           config: merged.config,
           collectors: merged.collectors,
         },
+        stored,
         registry: opts.registry,
         collectorRegistry: opts.collectorRegistry,
       });

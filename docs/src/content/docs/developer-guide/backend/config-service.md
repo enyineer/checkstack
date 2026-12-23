@@ -105,12 +105,11 @@ A secret is only kept for the exact entry it belongs to. An array item is recogn
 ```ts
 import { mergeConfigSecrets } from "@checkstack/backend-api";
 
-const merged = mergeConfigSecrets({
-  schema: githubConfig.schema,
-  incoming: input,
-  stored: await config.get({ id: "github", config: githubConfig }),
+const stored = await config.get({ id: "github", config: githubConfig });
+const data = githubConfig.validateUpdate({
+  data: mergeConfigSecrets({ schema: githubConfig.schema, incoming: input, stored }),
+  stored,
 });
-const data = githubConfig.validate(merged);
 await config.set({ id: "github", config: githubConfig, data, complete: true });
 ```
 
@@ -137,32 +136,37 @@ A schema such as `z.record(z.string(), z.unknown())` tells nobody what is inside
 
 ## Versions and migrations
 
-The `Versioned` carries the migrations (see [Versioned configs](/checkstack/developer-guide/backend/versioned-configs/)). A row at an older version is migrated when it is read, and saved back.
+The `Versioned` carries the migrations (see [Versioned configs](/checkstack/developer-guide/backend/versioned-configs/)). A row at an older version is migrated each time it is read, and it keeps its version until somebody saves it. Pods of the previous release can so keep reading it while an upgrade is rolled out. A migration must therefore be a pure function: give it an id or a date and every read returns another one.
 
-Rows of rarely used configs stay old until someone reads them. If your plugin knows all its configs, read them once at the start:
+A value that was stored in the clear, for example before its field became a `secret()`, is encrypted ten minutes after a read, when a rolling upgrade is over. If your plugin knows all its configs, read them once at the start, so a rarely used one does not stay in the clear:
 
 ```ts
-import { healStoredConfigs } from "@checkstack/backend-api";
+import { healStoredConfigs, runUpgradeStep } from "@checkstack/backend-api";
 
 afterPluginsReady: async ({ config, advisoryLock, logger }) => {
-  await healStoredConfigs({
-    owner: pluginMetadata.pluginId,
-    configService: config,
-    configs: strategies.list().map(({ id, config }) => ({ id, config })),
-    advisoryLock,
+  await runUpgradeStep({
+    name: "Encrypting the stored strategy settings",
     logger,
+    run: () =>
+      healStoredConfigs({
+        owner: pluginMetadata.pluginId,
+        configService: config,
+        configs: strategies.list().map(({ id, config }) => ({ id, config })),
+        advisoryLock,
+        logger,
+      }),
   });
 },
 ```
 
-This also encrypts a value that was stored in the clear, for example before its field became a `secret()`.
-
 ## Tightened limits and stored configs
 
-A new release may tighten a limit (`.max`, `.min`, a format). Limits apply when a config is written; reads accept older values:
+A new release may tighten a limit (`.max`, `.min`, a format). Limits apply to new values. A stored value keeps working and can be saved again unchanged, so nobody has to edit a setting because of an upgrade:
 
-- When every problem of a stored row is a limit, `get` returns the stored value, fills the other defaults and logs one warning that names the config and the fields.
+- When every problem of a stored row is a limit, `get` returns the stored value, fills the other defaults and logs the config and the fields at debug level.
 - Any other problem (a wrong type, a missing required field) throws.
+- A save judges the edit only. `Versioned.validateUpdate({ data, stored })` accepts a field that still holds its stored value, also when a list item moved, and rejects a new value above the limit. Forms apply the same rule when you pass them the saved config (`prepareConfigSubmit({ schema, value, stored })`).
+- A plugin that validates a config right before it uses it (a client, a connection) calls `Versioned.validateStored({ data })`, never `validate`. `HealthCheckStrategyBase` does this for you.
 - `getRedacted` does not validate.
 
 Code that reads a stored config without `ConfigService` uses `Versioned.parseStoredAssumingV1` for the same behavior:
@@ -171,7 +175,7 @@ Code that reads a stored config without `ConfigService` uses `Versioned.parseSto
 const config = await strategy.config.parseStoredAssumingV1({
   rawData: row.config,
   onBoundViolation: ({ paths }) =>
-    logger.warn(`Config ${row.id} exceeds the limit at: ${paths.join(", ")}.`),
+    logger.debug(`Config ${row.id} is above a newer limit at: ${paths.join(", ")}.`),
 });
 ```
 

@@ -38,6 +38,10 @@
             },
             "type": "object"
           },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -135,6 +139,12 @@
             "type": "integer"
           },
           "createdAt": {},
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -356,6 +366,12 @@
             "type": "integer"
           },
           "createdAt": {},
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -504,6 +520,9 @@
                     "type": "string"
                   },
                   "type": "object"
+                },
+                "description": {
+                  "type": "string"
                 },
                 "displayName": {
                   "type": "string"
@@ -744,6 +763,12 @@
                   "type": "integer"
                 },
                 "createdAt": {},
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "enabled": {
                   "type": "boolean"
                 },
@@ -1103,6 +1128,17 @@
                 },
                 "type": "object"
               },
+              "description": {
+                "anyOf": [
+                  {
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "enabled": {
                 "type": "boolean"
               },
@@ -1210,6 +1246,12 @@
             "type": "integer"
           },
           "createdAt": {},
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "enabled": {
             "type": "boolean"
           },

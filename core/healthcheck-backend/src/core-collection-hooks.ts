@@ -97,8 +97,8 @@ export function buildCoreCollectionHooks({
       const parsed = await registered.collector.config.parseStoredAssumingV1({
         rawData: rawCollectorConfig,
         onBoundViolation: ({ paths }) =>
-          logger.warn(
-            `Health check collector "${entry.collectorId}" config exceeds the 1.0 limit at: ${paths.join(", ")}. Run with stored values; save the check to fix.`,
+          logger.debug(
+            `Health check collector "${entry.collectorId}" config is above a newer limit at: ${paths.join(", ")}. Its values keep working as stored.`,
           ),
       });
       return parsed as Record<string, unknown>;

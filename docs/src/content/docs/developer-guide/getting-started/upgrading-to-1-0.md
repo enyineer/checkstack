@@ -3,7 +3,7 @@ title: "Upgrading to 1.0 for plugin authors"
 description: "What a Checkstack plugin looks like in 1.0: package layout, registration, access, labels, AI parity, testing and tooling, with the canonical snippet for each."
 ---
 
-Checkstack 1.0 freezes the plugin API. No third-party plugins existed before 1.0, so there is nothing to migrate and this page is not a changelog of earlier releases. It describes what a plugin looks like in 1.0, area by area, with the canonical snippet for each and a link to the guide page that goes deeper. If you run Checkstack rather than build plugins, read [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/) instead.
+Checkstack 1.0 freezes the plugin API. No third-party plugins existed before 1.0, so there is nothing to migrate and this page is not a changelog of earlier releases. It describes what a plugin looks like in 1.0, area by area, with the canonical snippet for each and a link to the guide page that goes deeper. If you run Checkstack rather than build plugins, there is nothing to do: see [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/). Plugin authors are the only people who ever need a migration guide.
 
 The fastest way to see every area working together is to scaffold a plugin and read it. `create-checkstack-plugin` writes a single-package plugin with a real contract, router, page and tests, and the snippets below are taken from that scaffold.
 

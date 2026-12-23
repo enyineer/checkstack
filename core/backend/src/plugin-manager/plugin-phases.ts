@@ -77,6 +77,58 @@ function phaseError({
   });
 }
 
+/** Waits between the attempts to settle a plugin's data. */
+const SETTLE_RETRY_DELAYS_MS = [1000, 5000, 15_000];
+
+/**
+ * Repeat a migration pass whose `settle` step failed, on a fresh connection.
+ *
+ * Unlike the one-time steps of a plugin (`runUpgradeStep`), this one must not
+ * be repeated in the background: the migrations that follow would create an
+ * empty schema where the plugin's data belongs, or run on somebody else's
+ * tables, and a later rename would pull the tables from under a running plugin.
+ * So the plugin waits, and when settling keeps failing it does not migrate and
+ * does not start. Its data is as it was, because every step is one transaction.
+ *
+ * Nothing records that settling is done: the next install can bring a new
+ * clash, so it runs at every start and finds nothing to do.
+ */
+export async function withSettleRetry<T>({
+  pluginId,
+  run,
+  delaysMs = SETTLE_RETRY_DELAYS_MS,
+}: {
+  pluginId: string;
+  /** Wrap the settle step in `guard`: only its failures are repeated. */
+  run: (args: {
+    guard: (settle: () => Promise<void>) => Promise<void>;
+  }) => Promise<T>;
+  delaysMs?: readonly number[];
+}): Promise<T> {
+  for (let index = 0; ; index++) {
+    let failedToSettle = false;
+    try {
+      return await run({
+        guard: async (settle) => {
+          try {
+            await settle();
+          } catch (error) {
+            failedToSettle = true;
+            throw error;
+          }
+        },
+      });
+    } catch (error) {
+      const delayMs = delaysMs[index];
+      if (!failedToSettle || delayMs === undefined) throw error;
+      rootLogger.warn(
+        `Plugin '${pluginId}': could not settle which data it uses, trying again in ${delayMs / 1000} s. ${extractErrorMessage(error)}`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
 const migrationError = (args: { pluginId: string; cause: unknown }) =>
   phaseError({
     ...args,
@@ -136,15 +188,21 @@ export async function migratePlugin({
     // Its settings have an id too, and an earlier version may have had tables.
     if (previousPluginIds.length > 0) {
       try {
-        await withPluginLock({
-          pool: adminPool,
+        await withSettleRetry({
           pluginId,
-          fn: (client) =>
-            settle({
-              client,
-              schema: getPluginSchemaName(pluginId),
-              migrationsFolder: undefined,
-            }),
+          run: ({ guard }) =>
+            guard(() =>
+              withPluginLock({
+                pool: adminPool,
+                pluginId,
+                fn: (client) =>
+                  settle({
+                    client,
+                    schema: getPluginSchemaName(pluginId),
+                    migrationsFolder: undefined,
+                  }),
+              }),
+            ),
         });
       } catch (error) {
         throw migrationError({ pluginId, cause: error });
@@ -159,11 +217,15 @@ export async function migratePlugin({
     rootLogger.debug(
       `   -> Running migrations for ${pluginId} from ${migrationsFolder}`,
     );
-    const drift = await runPluginMigrations({
-      pool: adminPool,
-      migrationsFolder: runtime.folder,
-      migrationsSchema: getPluginSchemaName(pluginId),
-      settleOwnership: settle,
+    const drift = await withSettleRetry({
+      pluginId,
+      run: ({ guard }) =>
+        runPluginMigrations({
+          pool: adminPool,
+          migrationsFolder: runtime.folder,
+          migrationsSchema: getPluginSchemaName(pluginId),
+          settleOwnership: (args) => guard(() => settle(args)),
+        }),
     });
     const warnings = driftWarnings({ pluginId, drift });
     for (const warning of warnings) rootLogger.warn(`⚠️  ${warning}`);

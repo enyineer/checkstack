@@ -169,6 +169,13 @@
       "when": 1797378230263,
       "tag": "0023_mcp_write_level_scopes_for_existing_clients",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797956640495,
+      "tag": "0024_dusty_shiver_man",
+      "breakpoints": true
     }
   ]
 }

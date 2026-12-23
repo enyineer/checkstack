@@ -839,8 +839,14 @@ export class StatusPageService {
   }
 
   /** Every problem of a layout's block configs (empty when it is valid). */
-  validateLayout(layout: readonly LayoutBlockInput[]): LayoutIssue[] {
-    return validateLayoutConfigs({ layout, registry: this.deps.registry });
+  validateLayout({
+    layout,
+    stored,
+  }: {
+    layout: readonly LayoutBlockInput[];
+    stored?: readonly LayoutBlockInput[];
+  }): LayoutIssue[] {
+    return validateLayoutConfigs({ layout, stored, registry: this.deps.registry });
   }
 
   listWidgetTypes(): WidgetTypeDescriptor[] {

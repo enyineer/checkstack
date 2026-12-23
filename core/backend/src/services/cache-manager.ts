@@ -18,7 +18,7 @@ import {
   type SettingsService,
 } from "@checkstack/backend-api";
 import { z } from "zod";
-import { withKeptSecrets } from "./kept-secrets";
+import { validateSubmittedConfig } from "./kept-secrets";
 import {
   defineSettings,
   extractErrorMessage,
@@ -403,14 +403,12 @@ export class CacheManagerImpl implements CacheManager {
         message: `Cache backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
       });
     }
-    const validated = plugin.config.validate(
-      await withKeptSecrets({
-        configService: this.configService,
-        id: pluginId,
-        config: plugin.config,
-        submitted: config,
-      }),
-    );
+    const validated = await validateSubmittedConfig({
+      configService: this.configService,
+      id: pluginId,
+      config: plugin.config,
+      submitted: config,
+    });
     return this.probeBackend({ plugin, config: validated });
   }
 
@@ -459,14 +457,12 @@ export class CacheManagerImpl implements CacheManager {
       });
     }
 
-    const validated = newPlugin.config.validate(
-      await withKeptSecrets({
-        configService: this.configService,
-        id: pluginId,
-        config: newPlugin.config,
-        submitted: config,
-      }),
-    );
+    const validated = await validateSubmittedConfig({
+      configService: this.configService,
+      id: pluginId,
+      config: newPlugin.config,
+      submitted: config,
+    });
 
     this.logger.info("🔍 Testing new cache provider...");
     const result = await this.probeBackend({

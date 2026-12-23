@@ -36,6 +36,9 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../updates-backend-api"
     }
   ]
 }

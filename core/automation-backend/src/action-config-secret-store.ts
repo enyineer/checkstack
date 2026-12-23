@@ -223,6 +223,7 @@ export async function backfillActionConfigSecrets({
 
   let migratedRows = 0;
   let movedValues = 0;
+  let leftRows = 0;
   try {
     const rows = await db
       .select({ id: automations.id })
@@ -254,6 +255,7 @@ export async function backfillActionConfigSecrets({
           movedValues += prepared.extracted;
         });
       } catch (error) {
+        leftRows++;
         logger.warn(
           `Action-config secrets backfill: failed for automation ${id}, leaving as-is`,
           error,
@@ -265,6 +267,7 @@ export async function backfillActionConfigSecrets({
         `Action-config secrets backfill: moved ${movedValues} inline secret value(s) from ${migratedRows} automation(s) into the internal secret store`,
       );
     }
+    if (leftRows > 0) throw new Error(`${leftRows} automation(s) are left`);
   } finally {
     await lock.release();
   }

@@ -14,6 +14,7 @@ import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import {
   coreServices,
   AuthService,
+  AuthUser,
   RpcContext,
   Logger,
   Fetch,
@@ -35,8 +36,10 @@ import {
   stripVersionSegment,
   unknownVersionBody,
 } from "./versioned-router";
+import { serveLegacyProcedure } from "./legacy-api-dispatch";
 import { rootLogger } from "../logger";
 import { extractErrorMessage } from "@checkstack/common";
+import { authenticationUnavailableResponse } from "./request-authentication";
 import { mapPgErrorToHttp, isClientRejection } from "./pg-http-errors";
 import { matchTopLevelHandler } from "./top-level-handlers";
 
@@ -107,15 +110,17 @@ function createServiceGetter(registry: ServiceRegistry) {
  */
 async function resolveRequestContext({
   c,
+  request,
   pluginId,
   deps,
 }: {
   c: Context;
+  request: Request;
   pluginId: string;
   deps: RouteHandlerDeps;
 }): Promise<ContextResult> {
   const getService = createServiceGetter(deps.registry);
-  const pathname = new URL(c.req.raw.url).pathname;
+  const pathname = new URL(request.url).pathname;
 
   const logger = await getService(coreServices.logger);
   const auth = await getService(coreServices.auth);
@@ -159,7 +164,14 @@ async function resolveRequestContext({
     };
   }
 
-  const user = await (auth as AuthService).authenticate(c.req.raw);
+  let user: AuthUser | undefined;
+  try {
+    user = await (auth as AuthService).authenticate(request);
+  } catch (error) {
+    const response = authenticationUnavailableResponse({ error, pathname });
+    if (!response) throw error;
+    return { ok: false, response };
+  }
 
   const pluginMetadata: PluginMetadata | undefined =
     deps.pluginMetadataRegistry.get(pluginId);
@@ -223,7 +235,7 @@ async function resolveRequestContext({
     // auth (session cookie / bearer) when it re-enters the router as the same
     // user - e.g. an AI tool's user-scoped rpcClient (proposeTool/applyTool).
     // Also read by correlationMiddleware for the inbound correlation id.
-    requestHeaders: c.req.raw.headers,
+    requestHeaders: request.headers,
     // Headers a procedure (or middleware) adds to its response, merged onto
     // the actual Response by the handler below (e.g. the session cookies of a
     // browser-flow sign-in, the correlation id).
@@ -409,8 +421,8 @@ export function createApiRouteHandler({
     return sortedHandlers.find(([path]) => pathname.startsWith(path))?.[1];
   }
 
-  return async function handleApiRequest(c: Context) {
-    const pathname = new URL(c.req.raw.url).pathname;
+  async function serve({ c, request }: { c: Context; request: Request }): Promise<Response> {
+    const pathname = new URL(request.url).pathname;
 
     // Top-level `/api/{segment}` mounts (e.g. push-check pings) are not plugin
     // ids: serve them BEFORE plugin resolution and authentication, because the
@@ -420,9 +432,19 @@ export function createApiRouteHandler({
       pathname,
       isPluginId: (id) => pluginMetadataRegistry.has(id),
     });
-    if (topLevel) return topLevel(c.req.raw);
+    if (topLevel) return topLevel(request);
 
     const split = splitVersionedApiPath({ pathname, prefix: "/api" });
+    if (split && !split.versioned) {
+      const legacy = await serveLegacyProcedure({
+        request,
+        prefix: "/api",
+        pluginId: split.pluginId,
+        procedure: split.rest.slice(1),
+        dispatch: (current) => serve({ c, request: current }),
+      });
+      if (legacy) return legacy;
+    }
     const pluginId = split?.pluginId ?? (c.req.param("pluginId") || "");
     const version = split?.version ?? DEFAULT_API_VERSION;
     const versioned = split?.versioned ?? false;
@@ -443,13 +465,13 @@ export function createApiRouteHandler({
         );
       }
 
-    const result = await resolveRequestContext({ c, pluginId, deps });
+    const result = await resolveRequestContext({ c, request, pluginId, deps });
     if (!result.ok) return result.response;
     const { context, logger } = result.resolved;
 
     if (router === undefined) {
-      logger.debug(`RPC mismatch for: ${c.req.method} ${pathname}`);
-      if (httpHandler) return httpHandler(c.req.raw);
+      logger.debug(`RPC mismatch for: ${request.method} ${pathname}`);
+      if (httpHandler) return httpHandler(request);
       return c.json({ error: "Not Found" }, 404);
     }
 
@@ -478,7 +500,7 @@ export function createApiRouteHandler({
 
     const { matched, response } = await rpcHandler.handle(
       stripVersionSegment({
-        request: c.req.raw,
+        request,
         pluginId,
         version,
         versioned,
@@ -494,13 +516,15 @@ export function createApiRouteHandler({
       return c.newResponse(merged.body, merged);
     }
 
-    logger.debug(`RPC mismatch for: ${c.req.method} ${pathname}`);
+    logger.debug(`RPC mismatch for: ${request.method} ${pathname}`);
 
     // Fall through to native plugin HTTP handlers (longest prefix first).
-    if (httpHandler) return httpHandler(c.req.raw);
+    if (httpHandler) return httpHandler(request);
 
     return c.json({ error: "Not Found" }, 404);
-  };
+  }
+
+  return (c: Context): Promise<Response> => serve({ c, request: c.req.raw });
 }
 
 /**
@@ -524,9 +548,19 @@ export function createRestRouteHandler({
     pluginMetadataRegistry,
   };
 
-  return async function handleRestRequest(c: Context) {
-    const pathname = new URL(c.req.raw.url).pathname;
+  async function serve({ c, request }: { c: Context; request: Request }): Promise<Response> {
+    const pathname = new URL(request.url).pathname;
     const split = splitVersionedApiPath({ pathname, prefix: "/rest" });
+    if (split && !split.versioned) {
+      const legacy = await serveLegacyProcedure({
+        request,
+        prefix: "/rest",
+        pluginId: split.pluginId,
+        procedure: split.rest.slice(1),
+        dispatch: (current) => serve({ c, request: current }),
+      });
+      if (legacy) return legacy;
+    }
     const pluginId = split?.pluginId ?? (c.req.param("pluginId") || "");
     const version = split?.version ?? DEFAULT_API_VERSION;
     const versioned = split?.versioned ?? false;
@@ -543,12 +577,12 @@ export function createRestRouteHandler({
       );
     }
 
-    const result = await resolveRequestContext({ c, pluginId, deps });
+    const result = await resolveRequestContext({ c, request, pluginId, deps });
     if (!result.ok) return result.response;
     const { context, logger } = result.resolved;
 
     if (router === undefined) {
-      logger.debug(`REST mismatch for: ${c.req.method} ${pathname}`);
+      logger.debug(`REST mismatch for: ${request.method} ${pathname}`);
       return c.json({ error: "Not Found" }, 404);
     }
 
@@ -592,7 +626,7 @@ export function createRestRouteHandler({
 
     const { matched, response } = await restHandler.handle(
       stripVersionSegment({
-        request: c.req.raw,
+        request,
         pluginId,
         version,
         versioned,
@@ -608,9 +642,11 @@ export function createRestRouteHandler({
       return c.newResponse(merged.body, merged);
     }
 
-    logger.debug(`REST mismatch for: ${c.req.method} ${pathname}`);
+    logger.debug(`REST mismatch for: ${request.method} ${pathname}`);
     return c.json({ error: "Not Found" }, 404);
-  };
+  }
+
+  return (c: Context): Promise<Response> => serve({ c, request: c.req.raw });
 }
 
 /**

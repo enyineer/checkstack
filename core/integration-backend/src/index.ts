@@ -1,4 +1,6 @@
+import { legacyApi } from "./legacy-api";
 import {
+  runUpgradeStep,
   createBackendPlugin,
   coreServices,
   createExtensionPoint,
@@ -145,7 +147,7 @@ export default createBackendPlugin({
           connectionStore,
           logger,
         });
-        rpc.registerRouter({ router, contract: integrationContract });
+        rpc.registerRouter({ router, contract: integrationContract, legacyApi });
 
         env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [integrationSettingsPage] },
@@ -182,18 +184,21 @@ export default createBackendPlugin({
         advisoryLock,
         initResult,
       }) => {
-        await encryptCredentialBackups({
-          configService: config,
-          advisoryLock,
+        await runUpgradeStep({
+          name: "Encrypting the backups of connection credentials",
           logger,
+          run: () =>
+            encryptCredentialBackups({
+              configService: config,
+              advisoryLock,
+              logger,
+            }),
         });
-        try {
-          await initResult.runCredentialMigration();
-        } catch (error) {
-          logger.error(
-            `Connection credential migration failed: ${String(error)}`,
-          );
-        }
+        await runUpgradeStep({
+          name: "Moving connection credentials into the secret store",
+          logger,
+          run: () => initResult.runCredentialMigration(),
+        });
       },
     });
   },

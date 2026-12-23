@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { z } from "zod";
+import { isBrandedInstance } from "@checkstack/common";
 
 /**
  * AES-256-GCM at-rest encryption for secret material (plugin config secrets,
@@ -39,6 +40,8 @@ const AUTH_TAG_LENGTH = 16;
 /** AES-256 key length in bytes. */
 const KEY_LENGTH = 32;
 
+const DECRYPTION_ERROR_BRAND = Symbol.for("checkstack.backend-api.DecryptionError");
+
 /**
  * Typed error raised when a value cannot be decrypted with ANY configured key
  * (primary or previous), or when the value is structurally malformed. Callers
@@ -49,6 +52,18 @@ const KEY_LENGTH = 32;
  * plaintext - only structural context safe to log.
  */
 export class DecryptionError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [DECRYPTION_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: DecryptionError,
+      brand: DECRYPTION_ERROR_BRAND,
+      value,
+    });
+  }
+
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
     this.name = "DecryptionError";

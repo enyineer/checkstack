@@ -168,6 +168,9 @@
                   ],
                   "type": "string"
                 },
+                "title": {
+                  "type": "string"
+                },
                 "url": {
                   "type": [
                     "string",
@@ -923,6 +926,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "description": {
+                  "type": "string"
+                },
                 "name": {
                   "maxLength": 214,
                   "minLength": 1,

@@ -62,16 +62,18 @@ function setup() {
     scheduleTimer: async () => {},
     scheduleDispatch: async () => {},
   });
-  const open = async () => {
-    const result = await health.report({
+  const report = ({ severity, minute }: { severity: "warning" | "error" | "critical"; minute: number }) =>
+    health.report({
       key: { systemId: "sys-1", environmentId: null },
       condition: "bad",
       story: fixtureStory(),
-      severity: "error",
+      severity,
       title: "Checkout failing",
       evidence: { failingChecks: ["http"] },
-      observedAt: new Date("2026-06-01T00:00:00Z"),
+      observedAt: new Date(Date.UTC(2026, 5, 1, 0, minute)),
     });
+  const open = async () => {
+    const result = await report({ severity: "error", minute: 0 });
     return result.problemId ?? "";
   };
   const set = (args: {
@@ -89,7 +91,7 @@ function setup() {
     });
   const detail = (id: string) =>
     service.getProblem({ user: SERVICE, auth, id });
-  return { service, open, set, detail };
+  return { service, open, report, set, detail };
 }
 
 describe.skipIf(!isIntegrationEnabled())("problem responder (Postgres)", () => {
@@ -102,6 +104,47 @@ describe.skipIf(!isIntegrationEnabled())("problem responder (Postgres)", () => {
   });
   beforeEach(async () => {
     await testDb.pool.query("TRUNCATE problems, problem_source_events CASCADE");
+  });
+
+  it("a check that reports while the responder is set does not wedge the problem", async () => {
+    const env = setup();
+    const id = await env.open();
+    // The responder is being set: entry and counter are written, not committed.
+    const client = await testDb.pool.connect();
+    let report: Promise<unknown>;
+    try {
+      await client.query("BEGIN");
+      const { rows } = await client.query("SELECT seq FROM problems WHERE id = $1 FOR UPDATE", [id]);
+      const next = Number(rows[0].seq) + 1;
+      await client.query(
+        "INSERT INTO problem_events (problem_id, seq, at, type) VALUES ($1, $2, now(), 'responder')",
+        [id, next],
+      );
+      await client.query("UPDATE problems SET seq = $2 WHERE id = $1", [id, next]);
+      report = env.report({ severity: "error", minute: 1 });
+      await Bun.sleep(200);
+      await client.query("COMMIT");
+    } finally {
+      client.release();
+    }
+    await report;
+    // Each of these writes an entry after the responder's.
+    await env.report({ severity: "critical", minute: 2 });
+    await env.set({ id, userId: "u1" });
+    const { events } = await env.detail(id);
+    expect(events.map((event) => event.type).toSorted()).toEqual([
+      "escalated", "opened", "responder", "responder",
+    ]);
+  });
+
+  it("frees a problem a release candidate left with a counter behind its timeline", async () => {
+    const env = setup();
+    const id = await env.open();
+    await env.set({ id, userId: "u1" });
+    await testDb.pool.query("UPDATE problems SET seq = seq - 1 WHERE id = $1", [id]);
+    await env.report({ severity: "critical", minute: 1 });
+    const { events } = await env.detail(id);
+    expect(events.map((event) => event.type)).toContain("escalated");
   });
 
   it("sets, names, changes and clears the responder with a timeline entry each time", async () => {

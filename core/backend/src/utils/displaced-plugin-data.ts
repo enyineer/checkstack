@@ -96,6 +96,11 @@ export async function displaceForeignData({
       "UPDATE public.plugins SET data_schema = $1 WHERE name = ANY($2)",
       [aside, squatters.map(({ name }) => name)],
     );
+    // Its configs too. The built-in plugin never ran here, so none is its own.
+    await client.query(
+      "UPDATE public.plugin_configs SET plugin_id = $1 WHERE plugin_id = $2",
+      [aside, pluginId],
+    );
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
@@ -116,10 +121,13 @@ export async function reclaimDisplacedData({
   client,
   packageName,
   schema,
+  pluginId,
 }: {
   client: PoolClient;
   packageName: string;
   schema: string;
+  /** The id the package has now. */
+  pluginId: string;
 }): Promise<void> {
   const { rows } = await client.query<{ data_schema: string }>(
     "SELECT data_schema FROM public.plugins WHERE name = $1 AND data_schema IS NOT NULL AND data_schema <> $2",
@@ -139,6 +147,13 @@ export async function reclaimDisplacedData({
       schema,
       from,
     ]);
+    await client.query(
+      `UPDATE public.plugin_configs AS c SET plugin_id = $1
+        WHERE plugin_id = $2 AND NOT EXISTS (
+          SELECT 1 FROM public.plugin_configs AS own
+           WHERE own.plugin_id = $1 AND own.config_id = c.config_id)`,
+      [pluginId, from],
+    );
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");

@@ -322,6 +322,9 @@
                       },
                       "type": "object"
                     },
+                    "description": {
+                      "type": "string"
+                    },
                     "homepage": {
                       "type": "string"
                     },
@@ -407,6 +410,9 @@
                   "type": "string"
                 },
                 "previousPluginId": {
+                  "type": "string"
+                },
+                "title": {
                   "type": "string"
                 }
               },
@@ -644,6 +650,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "description": {
+                  "type": "string"
+                },
                 "fields": {
                   "additionalProperties": {},
                   "propertyNames": {
@@ -896,6 +905,10 @@
                   },
                   "type": "object"
                 },
+                "description": {
+                  "minLength": 1,
+                  "type": "string"
+                },
                 "exports": {
                   "anyOf": [
                     {
@@ -1096,6 +1109,10 @@
                   "type": "string"
                 },
                 "type": "object"
+              },
+              "description": {
+                "minLength": 1,
+                "type": "string"
               },
               "exports": {
                 "anyOf": [

@@ -43,9 +43,11 @@ import {
 } from "./model";
 import {
   childJsonPath,
+  extractJsonPathValue,
   isIndefiniteJsonPath,
   queryJsonPath,
 } from "./json-path";
+import { evaluateLegacyOperator } from "./legacy-rule";
 import { checkRulePattern, MAX_PATTERN_INPUT_CHARS } from "./safe-pattern";
 
 // ============================================================================
@@ -587,6 +589,60 @@ function candidatesOf({
   return found.values;
 }
 
+/** Evaluate a rule written before 1.0 with the comparison it was written for. */
+function legacyOutcome({
+  rule,
+  result,
+  readSource,
+  subject,
+  phrase,
+  unit,
+}: {
+  rule: GroupMemberRule;
+  result: Record<string, unknown>;
+  readSource: ReturnType<typeof createSourceReader>;
+  subject: string;
+  phrase: string;
+  unit?: string;
+}): Pick<RuleOutcome, "state" | "reason" | "actual" | "actualType" | "message"> {
+  const field = sourceFieldOf(rule.field);
+  const path = rule.jsonPath?.trim();
+  let actual: unknown = result[field];
+  if (path) {
+    const source = readSource(field);
+    if (source.error === "missing" || source.json === null) {
+      return { state: "fail", reason: "notFound", message: `${subject} not found` };
+    }
+    if (source.error) {
+      return { state: "error", reason: "sourceNotJson", message: `Rule cannot run: ${source.error}` };
+    }
+    try {
+      actual = extractJsonPathValue({ path, json: source.json });
+    } catch (error) {
+      return {
+        state: "error",
+        reason: "invalidPath",
+        message: `Rule cannot run: invalid JSONPath: ${extractErrorMessage(error)}`,
+      };
+    }
+  }
+  const observed =
+    actual === undefined ? {} : { actual, actualType: actualTypeOf(actual) };
+  // A JSONPath rule compared with the expected value as text.
+  const expected = path && rule.value !== undefined ? String(rule.value) : rule.value;
+  if (evaluateLegacyOperator({ operator: rule.operator, actual, expected })) {
+    return { state: "pass", ...observed };
+  }
+  return actual === undefined
+    ? { state: "fail", reason: "notFound", message: `${subject} not found` }
+    : {
+        state: "fail",
+        reason: "mismatch",
+        ...observed,
+        message: `${subject} should ${phrase}, but was ${formatValue({ value: actual, unit })}`,
+      };
+}
+
 /** Evaluate one rule against a result. */
 export function evaluateRule({
   rule,
@@ -612,6 +668,10 @@ export function evaluateRule({
     operator: rule.operator,
     unit,
   })}`;
+
+  if (rule.legacyComparison) {
+    return { ...base, ...legacyOutcome({ rule, result, readSource, subject, phrase, unit }) };
+  }
 
   const found = lookup({ rule, result, readSource });
 

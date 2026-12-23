@@ -44,7 +44,7 @@ Every plugin contract carries its own integer version, default `1`. A version is
 | oRPC RPC | `/api/<pluginId>/v<N>/<procedure>` | `/api/<pluginId>/<procedure>` |
 | REST / OpenAPI | `/rest/<pluginId>/v<N>/<procedure>` | `/rest/<pluginId>/<procedure>` |
 
-The unversioned paths are a **permanent alias of v1**. Every pre-1.0 URL, script and integration keeps working and will keep working. An unknown version returns a `404` with a body that lists the versions the plugin does serve:
+The unversioned paths are a **permanent alias of v1**. They are also what clients written for Checkstack 0.x call, so they answer the way 0.x did: a renamed procedure, a renamed input field and a response field that is gone are translated (see [Keeping 0.x clients working](#keeping-0x-clients-working)). The versioned paths never translate. Every pre-1.0 URL, script and integration keeps working and will keep working. An unknown version returns a `404` with a body that lists the versions the plugin does serve:
 
 ```json
 {
@@ -52,6 +52,27 @@ The unversioned paths are a **permanent alias of v1**. Every pre-1.0 URL, script
   "code": "UNKNOWN_API_VERSION"
 }
 ```
+
+### Keeping 0.x clients working
+
+A plugin that existed before 1.0 lists its translations in `src/legacy-api.ts` and passes them with its router. Each one serves a 0.x procedure by calling current procedures as the same caller, so authorization is never bypassed:
+
+```ts
+import { legacyGone, legacyInputFields, legacyRename, type LegacyApi } from "@checkstack/backend-api";
+
+export const legacyApi: LegacyApi = {
+  getSystems: legacyRename({ to: "listSystems" }),
+  disassociateSystem: legacyInputFields({
+    to: "disassociateSystem",
+    fields: { configId: "configurationId" },
+  }),
+  createView: legacyGone({ message: "Saved views were removed. Link to a filtered page instead." }),
+};
+
+rpc.registerRouter({ router, contract, legacyApi });
+```
+
+`scripts/legacy-api-coverage.test.ts` compares the recorded 0.149.0 contracts with the current ones and fails when a difference has no translation. A plugin that is new in 1.0 needs none: from 1.0 on, a breaking change is a new contract version.
 
 Other entry points follow the same scheme:
 

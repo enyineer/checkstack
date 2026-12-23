@@ -91,9 +91,15 @@ describe("HealthCheckStrategyBase", () => {
   it("never connects with a config its schema rejects", async () => {
     const strategy = new PingStrategy();
     await expect(
-      strategy.createClient({ config: { host: "" } }),
+      strategy.createClient({ config: { host: 5 } }),
     ).rejects.toThrow();
     expect(strategy.connectedWith).toEqual([]);
+  });
+
+  it("still connects with a stored value above a limit that a later release tightened", async () => {
+    const strategy = new PingStrategy();
+    await strategy.createClient({ config: { host: "example.com", timeout: 700_000 } });
+    expect(strategy.connectedWith).toEqual([{ host: "example.com", timeout: 700_000 }]);
   });
 });
 

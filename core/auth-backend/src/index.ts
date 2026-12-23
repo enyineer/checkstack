@@ -1,3 +1,6 @@
+import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
+import { authUpgradeNotices } from "./upgrade-notices";
+import { legacyApi } from "./legacy-api";
 import { mcp } from "@better-auth/mcp";
 import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 import { buildAuthGuidance } from "./ai/guidance";
@@ -1109,7 +1112,7 @@ export default createBackendPlugin({
         // platform; a saved change reloads authentication on every pod.
         env.registerSettings({ definition: registrationSettings, onChange: reloadAuth });
         env.registerSettings({ definition: mcpOAuthSettings, onChange: reloadAuth });
-        rpc.registerRouter({ router: authRouter, contract: authContract });
+        rpc.registerRouter({ router: authRouter, contract: authContract, legacyApi });
 
         // 5. Register Better Auth native handler.
         //
@@ -1177,6 +1180,24 @@ export default createBackendPlugin({
 
         // All auth management endpoints are now via oRPC (see ./router.ts)
         // Note: Admin user seeding removed - handled via onboarding flow
+
+        const upgradeNotices = env.getExtensionPoint(upgradeNoticeExtensionPoint);
+        for (const notice of authUpgradeNotices({
+          db: database as SafeDatabase<typeof schema>,
+          hasExternalSignIn: async () => {
+            for (const strategy of strategyStore.list()) {
+              if (
+                strategy.kind !== "local-credential" &&
+                (await getStrategyEnabled({ strategy, configService: config }))
+              ) {
+                return true;
+              }
+            }
+            return false;
+          },
+        })) {
+          upgradeNotices.register(notice);
+        }
 
         // Register command palette commands
         env.getExtensionPoint(searchProviderExtensionPoint).register({

@@ -486,6 +486,10 @@
     "createApplication": {
       "input": {
         "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": "string"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -509,6 +513,12 @@
                 "maxLength": 255,
                 "minLength": 1,
                 "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "id": {
                 "maxLength": 255,
@@ -607,6 +617,10 @@
               "responder",
               "editor"
             ],
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 500,
             "type": "string"
           },
           "extraRules": {
@@ -831,6 +845,10 @@
     "createTeam": {
       "input": {
         "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": "string"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -1559,6 +1577,9 @@
             "anonymousUsable": {
               "type": "boolean"
             },
+            "description": {
+              "type": "string"
+            },
             "id": {
               "maxLength": 255,
               "minLength": 1,
@@ -1595,6 +1616,12 @@
               "maxLength": 255,
               "minLength": 1,
               "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "id": {
               "maxLength": 255,
@@ -1651,6 +1678,12 @@
               },
               "type": "array"
             },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "id": {
               "maxLength": 255,
               "minLength": 1,
@@ -1683,6 +1716,9 @@
                   "items": {
                     "additionalProperties": false,
                     "properties": {
+                      "description": {
+                        "type": "string"
+                      },
                       "id": {
                         "maxLength": 200,
                         "minLength": 1,
@@ -1737,6 +1773,9 @@
                           "via"
                         ],
                         "type": "object"
+                      },
+                      "title": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -1755,6 +1794,9 @@
                   "type": "array"
                 },
                 "pluginId": {
+                  "type": "string"
+                },
+                "title": {
                   "type": "string"
                 }
               },
@@ -1779,7 +1821,13 @@
                   },
                   "type": "array"
                 },
+                "description": {
+                  "type": "string"
+                },
                 "id": {
+                  "type": "string"
+                },
+                "title": {
                   "type": "string"
                 }
               },
@@ -1817,6 +1865,9 @@
                   },
                   "type": "array"
                 },
+                "description": {
+                  "type": "string"
+                },
                 "id": {
                   "enum": [
                     "viewer",
@@ -1833,6 +1884,9 @@
                     "edit",
                     "admin"
                   ],
+                  "type": "string"
+                },
+                "title": {
                   "type": "string"
                 },
                 "wildcard": {
@@ -1975,6 +2029,10 @@
                             "maxLength": 100,
                             "type": "string"
                           },
+                          "description": {
+                            "maxLength": 500,
+                            "type": "string"
+                          },
                           "label": {
                             "maxLength": 200,
                             "type": "string"
@@ -2051,6 +2109,31 @@
                   "type": "object"
                 }
               ]
+            },
+            "deprecated": {
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "replacedBy": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "since": {
+                  "maxLength": 50,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            },
+            "description": {
+              "maxLength": 2000,
+              "type": "string"
             },
             "docsUrl": {
               "maxLength": 500,
@@ -2899,6 +2982,12 @@
               ],
               "type": "object"
             },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "extraRules": {
               "items": {
                 "type": "string"
@@ -2994,6 +3083,31 @@
             "configVersion": {
               "type": "number"
             },
+            "deprecated": {
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "replacedBy": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "since": {
+                  "maxLength": 50,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            },
+            "description": {
+              "maxLength": 2000,
+              "type": "string"
+            },
             "docsUrl": {
               "maxLength": 500,
               "type": "string"
@@ -3066,6 +3180,9 @@
               "items": {
                 "additionalProperties": false,
                 "properties": {
+                  "description": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -3147,6 +3264,12 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "maxLength": 255,
             "minLength": 1,
@@ -3279,6 +3402,12 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "id": {
               "maxLength": 255,
               "minLength": 1,
@@ -3501,6 +3630,13 @@
           "hasCapability"
         ],
         "type": "object"
+      }
+    },
+    "hasPeopleFromBeforeAccessModel": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "type": "boolean"
       }
     },
     "isManagerOfTeam": {
@@ -6138,6 +6274,17 @@
     "updateApplication": {
       "input": {
         "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "maxLength": 255,
             "minLength": 1,
@@ -6205,6 +6352,10 @@
               "responder",
               "editor"
             ],
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 500,
             "type": "string"
           },
           "extraRules": {
@@ -6286,6 +6437,17 @@
     "updateTeam": {
       "input": {
         "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "maxLength": 255,
             "minLength": 1,

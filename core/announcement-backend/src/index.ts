@@ -1,3 +1,4 @@
+import { legacyApi } from "./legacy-api";
 import { defineDashboardWidgetSpec } from "@checkstack/dashboards-common";
 import {
   dashboardBlockExtensionPoint,
@@ -67,7 +68,7 @@ export default createBackendPlugin({
 
         // Create and register the announcement router
         const router = createAnnouncementRouter(db, signalService, cache);
-        rpc.registerRouter({ router, contract: announcementContract });
+        rpc.registerRouter({ router, contract: announcementContract, legacyApi });
 
         // Register commands in the command palette
         env.getExtensionPoint(searchProviderExtensionPoint).register({

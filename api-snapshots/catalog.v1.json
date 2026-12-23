@@ -210,6 +210,10 @@
     "createEnvironment": {
       "input": {
         "properties": {
+          "description": {
+            "maxLength": 10000,
+            "type": "string"
+          },
           "metadata": {
             "additionalProperties": {},
             "propertyNames": {
@@ -238,6 +242,12 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {},
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "fieldsHidden": {
             "type": "boolean"
           },
@@ -367,6 +377,10 @@
     "createSystem": {
       "input": {
         "properties": {
+          "description": {
+            "maxLength": 10000,
+            "type": "string"
+          },
           "metadata": {
             "additionalProperties": {},
             "propertyNames": {
@@ -395,6 +409,12 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {},
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -577,6 +597,12 @@
               "additionalProperties": false,
               "properties": {
                 "createdAt": {},
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "id": {
                   "type": "string"
                 },
@@ -640,6 +666,12 @@
             "additionalProperties": false,
             "properties": {
               "createdAt": {},
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "fieldsHidden": {
                 "type": "boolean"
               },
@@ -713,6 +745,12 @@
             "additionalProperties": false,
             "properties": {
               "createdAt": {},
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "id": {
                 "type": "string"
               },
@@ -857,6 +895,9 @@
                       "type": "null"
                     }
                   ]
+                },
+                "title": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -1214,6 +1255,9 @@
                     },
                     "statusLabel": {
                       "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -1250,6 +1294,9 @@
                     },
                     "startsAt": {},
                     "status": {
+                      "type": "string"
+                    },
+                    "title": {
                       "type": "string"
                     }
                   },
@@ -1343,6 +1390,9 @@
                 },
                 "sourceId": {
                   "type": "string"
+                },
+                "title": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -1421,6 +1471,12 @@
           "additionalProperties": false,
           "properties": {
             "createdAt": {},
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "fieldsHidden": {
               "type": "boolean"
             },
@@ -1658,6 +1714,12 @@
           "additionalProperties": false,
           "properties": {
             "createdAt": {},
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "fieldsHidden": {
               "type": "boolean"
             },
@@ -1849,6 +1911,12 @@
               "additionalProperties": false,
               "properties": {
                 "createdAt": {},
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "id": {
                   "type": "string"
                 },
@@ -2048,6 +2116,12 @@
           "additionalProperties": false,
           "properties": {
             "createdAt": {},
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "fieldsHidden": {
               "type": "boolean"
             },
@@ -2117,6 +2191,12 @@
           "additionalProperties": false,
           "properties": {
             "createdAt": {},
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "fieldsHidden": {
               "type": "boolean"
             },
@@ -2247,6 +2327,17 @@
         "properties": {
           "data": {
             "properties": {
+              "description": {
+                "anyOf": [
+                  {
+                    "maxLength": 10000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "metadata": {
                 "anyOf": [
                   {
@@ -2286,6 +2377,12 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {},
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "fieldsHidden": {
             "type": "boolean"
           },
@@ -2430,6 +2527,17 @@
         "properties": {
           "data": {
             "properties": {
+              "description": {
+                "anyOf": [
+                  {
+                    "maxLength": 10000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "metadata": {
                 "anyOf": [
                   {
@@ -2469,6 +2577,12 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {},
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "type": "string"
           },

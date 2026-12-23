@@ -27,6 +27,7 @@ import {
   updatesSettings,
   type UpdatesStatus,
 } from "@checkstack/updates-common";
+import { LastUpgradeSection } from "../components/LastUpgradeSection";
 import { describeUpdateStatus, updateStatusText } from "../logic/status-text";
 
 /**
@@ -37,6 +38,7 @@ export function UpdatesSettingsPage(): React.ReactElement {
   const client = usePluginClient(UpdatesApi);
   const status = client.getStatus.useGatedQuery();
   const showUpdateCheck = useSettingsSectionShown("update-check");
+  const showLastUpgrade = useSettingsSectionShown("last-upgrade");
 
   return (
     <SettingsPageLayout
@@ -55,6 +57,7 @@ export function UpdatesSettingsPage(): React.ReactElement {
         {(data) => (
           <div className="space-y-6">
             {showUpdateCheck && <UpdateCheckSection status={data} />}
+            {showLastUpgrade && <LastUpgradeSection />}
             <p className="text-sm text-muted-foreground">
               Calls this instance makes to the public internet, including this
               update check and usage reports, go through the proxy and trusted certificates configured in{" "}

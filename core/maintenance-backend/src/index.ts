@@ -1,3 +1,4 @@
+import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import { problemMuteSourceExtensionPoint } from "@checkstack/problems-backend-api";
 import { wireMaintenanceProblems, withMuteEnded } from "./problems";
@@ -299,7 +300,7 @@ export default createBackendPlugin({
           cache,
           entityHandle: maintenanceEntityHandle,
         });
-        rpc.registerRouter({ router, contract: maintenanceContract });
+        rpc.registerRouter({ router, contract: maintenanceContract, legacyApi });
 
         const hubSignals = relaySystemSituationChanges(signalService);
         const onAutomationWrite: AutomationWriteFollowUp = async (change) => {

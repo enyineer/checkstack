@@ -17,6 +17,7 @@ import type {
 } from "@checkstack/telemetry-backend-api";
 import { ORPCError } from "@orpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import {
   extractErrorMessage,
   isSecretClearSentinel,
@@ -701,7 +702,7 @@ export function createTelemetryService({
           secretFields,
           sourceId: id,
         });
-        nextConfig = parseConfig({ type, config: configToStore });
+        nextConfig = parseConfig({ type, config: configToStore, stored: existing.config });
         await secretStore.apply({ sourceId: id, toStore, toClear });
       }
 
@@ -1130,14 +1131,20 @@ function assertSatelliteAllowed({
 function parseConfig({
   type,
   config,
+  stored,
 }: {
   type: RegisteredTelemetrySourceType;
   config: Record<string, unknown>;
+  /** The stored config of an edited source: its values may stay above a tightened limit. */
+  stored?: Record<string, unknown>;
 }): Record<string, unknown> {
-  const result = type.config.safeValidate(config);
-  if (!result.success) {
+  let parsed: unknown;
+  try {
+    parsed = type.config.validateUpdate({ data: config, stored });
+  } catch (error) {
+    if (!(error instanceof z.ZodError)) throw error;
     throw new ORPCError("BAD_REQUEST", {
-      message: `Invalid source config: ${result.error.issues
+      message: `Invalid source config: ${error.issues
         .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
         .join("; ")}`,
     });
@@ -1146,7 +1153,7 @@ function parseConfig({
   // config is always a JSON object persisted to the jsonb column; narrow it for
   // storage. (Unavoidable cast: the registry stores config schemas signal- and
   // config-erased.)
-  return result.data as Record<string, unknown>;
+  return parsed as Record<string, unknown>;
 }
 
 /**
@@ -1167,7 +1174,7 @@ export async function resolveRunnableConfig({
   secretStore: SourceSecretStore;
 }): Promise<unknown> {
   const resolved = await secretStore.resolve({ config, sourceId });
-  return parseConfig({ type, config: resolved });
+  return parseConfig({ type, config: resolved, stored: resolved });
 }
 
 /**

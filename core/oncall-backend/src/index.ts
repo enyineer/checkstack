@@ -1,5 +1,5 @@
 import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/notification-backend-api";
-import { OUTWARD_STALE_AFTER_SECONDS,
+import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS,
   createBackendPlugin,
   coreServices,
   containsPattern,
@@ -787,15 +787,19 @@ export default createBackendPlugin({
         });
 
         // Schedules and policies the first migration created from "on call"
-        // contacts get their system's owning team (idempotent, retried at the
-        // next boot when it fails).
-        void backfillMigratedOwners({
+        // contacts get their system's owning team (idempotent).
+        void runUpgradeStep({
+          name: "Giving on-call schedules and policies their owning team",
+          logger,
+          run: () =>
+            backfillMigratedOwners({
           service,
           directory,
           auth,
           logger,
           scheduleType: scheduleResource.type,
           policyType: policyResource.type,
+            }),
         });
 
         // A deleted team drops every grant ("objectType" absent): its

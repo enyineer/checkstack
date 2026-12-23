@@ -86,6 +86,15 @@ const ALLOWED: ReadonlyArray<{ file: string; reason: string }> = [
     reason:
       "Persisted-data migration of the pre-1.0 default role rules (the rule ids stored in role rows at that time).",
   },
+  ...[
+    "core/auth-backend/src/legacy-api.ts",
+    "core/gitops-backend/src/legacy-api.ts",
+    "core/secrets-backend/src/legacy-api.ts",
+  ].map((file) => ({
+    file,
+    reason:
+      "Translates calls of 0.x API clients: the ids such a client sends or expects are history and cannot be derived from today's registries.",
+  })),
   // ---- access presets: the platform OWNS the preset vocabulary (1.0 access redesign) ----
   {
     file: "core/auth-common/src/guest-presets.ts",

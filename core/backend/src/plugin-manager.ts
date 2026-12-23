@@ -32,6 +32,7 @@ import { newOwnedContractRules } from "./plugin-manager/contract-access-rules";
 import { registerCoreServices } from "./plugin-manager/core-services";
 import { createExtensionPointManager } from "./plugin-manager/extension-points";
 import type { SkippedPlugin } from "./plugin-manager/host-compatibility";
+import { hasPluginThatNeedsUpdate } from "./plugin-manager/upgrade-notice";
 import { bodyLimitFor } from "./plugin-manager/http-body-limits";
 import { PluginHttpHandlers } from "./plugin-manager/plugin-http-handlers";
 import { isBuiltinPluginId } from "./plugin-manager/plugin-identity";
@@ -415,6 +416,16 @@ export class PluginManager {
         isPluginId: (id) => this.pluginMetadataRegistry.has(id),
       }) ?? bodyLimitFor({ handlers: this.pluginHttpHandlers, pathname })
     );
+  }
+
+  /**
+   * Whether an installed plugin does not start on this release. Not only by its
+   * declared range: a plugin from before 1.0 declares none and fails on the
+   * first API that changed. One that only lacks another plugin (CSP112) does
+   * not count: the missing one does, when it was left out here.
+   */
+  hasIncompatiblePlugins(): boolean {
+    return hasPluginThatNeedsUpdate({ skipped: [...this.skippedPlugins.values()] });
   }
 
   /**

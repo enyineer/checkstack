@@ -197,6 +197,18 @@ describe("backfillActionConfigSecrets", () => {
     expect(writes).toHaveLength(1);
   });
 
+  it("asks for another attempt when an automation could not be rewritten", async () => {
+    const { secrets } = setup();
+    const { db } = fakeDb({ id: "legacy-1", definition: definition("pre-channel-literal") });
+    const run = backfillActionConfigSecrets({
+      db: { ...db, update: () => { throw new Error("connection timeout"); } } as never,
+      secrets,
+      advisoryLock: lock as never,
+      logger,
+    });
+    await expect(run).rejects.toThrow("1 automation(s) are left");
+  });
+
   it("skips when another pod holds the backfill lock", async () => {
     const { secrets } = setup();
     const { db, writes } = fakeDb({ id: "x", definition: definition("lit") });

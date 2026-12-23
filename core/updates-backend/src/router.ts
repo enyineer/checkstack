@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { implementContract, type ContractRouter } from "@checkstack/backend-api";
-import { updatesContract } from "@checkstack/updates-common";
+import { updatesContract, type UpgradeSummary } from "@checkstack/updates-common";
 import type { UpdatesService } from "./service";
 
 const os = implementContract(updatesContract);
@@ -12,8 +12,10 @@ const os = implementContract(updatesContract);
  */
 export function createUpdatesRouter({
   service,
+  getUpgradeSummary,
 }: {
   service: UpdatesService;
+  getUpgradeSummary: () => Promise<UpgradeSummary>;
 }): Omit<
   ContractRouter<typeof updatesContract>,
   | "getUpdatesSettings"
@@ -23,6 +25,8 @@ export function createUpdatesRouter({
 > {
   return os.router({
     getStatus: os.getStatus.handler(() => service.getStatus()),
+
+    getUpgradeSummary: os.getUpgradeSummary.handler(() => getUpgradeSummary()),
 
     checkNow: os.checkNow.handler(async () => {
       const outcome = await service.checkNow();

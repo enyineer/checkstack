@@ -37,7 +37,7 @@ type AssertionGroup = z.infer<typeof AssertionGroupSchema>;
 
 ### AssertionGroupSchema
 ```ts
-const AssertionGroupSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ ma ...[len=1452 sha1=990fb1d44afb]
+const AssertionGroupSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ ma ...[len=1499 sha1=d9f42f61cc7f]
 ```
 
 ### AssertionItem
@@ -47,7 +47,7 @@ type AssertionItem = z.infer<typeof AssertionItemSchema>;
 
 ### AssertionItemSchema
 ```ts
-const AssertionItemSchema: z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; oper ...[len=2707 sha1=5cccc2f113ac]
+const AssertionItemSchema: z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; oper ...[len=2801 sha1=2ed5a3bd0a73]
 ```
 
 ### AssertionRule
@@ -57,7 +57,7 @@ type AssertionRule = z.infer<typeof AssertionRuleSchema>;
 
 ### AssertionRuleSchema
 ```ts
-const AssertionRuleSchema: z.ZodObject<{ severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "less ...[len=1258 sha1=9c394fd15fa0]
+const AssertionRuleSchema: z.ZodObject<{ severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "less ...[len=1305 sha1=9bbe00939c88]
 ```
 
 ### AssertionSet
@@ -72,12 +72,12 @@ interface AssertionSetEvaluation { verdict: AssertionVerdict; rules: RuleOutcome
 
 ### AssertionSetInputSchema
 ```ts
-const AssertionSetInputSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=2774 sha1=7e3dee145fe0]
+const AssertionSetInputSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=2868 sha1=72c73bd2b791]
 ```
 
 ### AssertionSetSchema
 ```ts
-const AssertionSetSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodStr ...[len=2718 sha1=632d2f93c9c8]
+const AssertionSetSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodStr ...[len=2812 sha1=333b04b24678]
 ```
 
 ### AssertionVerdict
@@ -282,7 +282,7 @@ type GroupMemberRule = z.infer<typeof GroupMemberRuleSchema>;
 
 ### GroupMemberRuleSchema
 ```ts
-const GroupMemberRuleSchema: z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: "notContains"; notMatches: "notMatches"; notIncludes: "notIncludes"; lengthEquals: "lengthEquals"; lengthGreaterThan: "lengthGreaterThan"; lengthLessThan: "lengthLessThan"; exists: "exists"; notExists: "notExists"; isNull: "isNull"; isNotNull: "isNotNull"; isEmpty: "isEmpty"; isNotEmpty: "isNotEmpty"; isTrue: "isTrue"; isFalse: "isFalse"; }>; value: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean, z.ZodNull]>>; expectedType: z.ZodDefault<z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; any: "any"; }>>; match: z.ZodOptional<z.ZodEnum<{ any: "any"; every: "every"; none: "none"; index: "index"; }>>; index: z.ZodOptional<z.ZodNumber>; optional: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
+const GroupMemberRuleSchema: z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual";  ...[len=1221 sha1=76285c97f463]
 ```
 
 ### GroupModeSchema
@@ -378,6 +378,26 @@ type JobSpec = JobSchedule & { id: string; label: string; retries?: number; stal
 ### LateBoundHook
 ```ts
 interface LateBoundHook<TArgs> { set: (next: ((args: TArgs) => Promise<void>) | undefined) => void; notify: (args: TArgs) => Promise<void>; }
+```
+
+### LegacyApi
+```ts
+type LegacyApi = Readonly<Record<string, LegacyProcedure>>;
+```
+
+### LegacyCall
+```ts
+type LegacyCall = (args: { procedure: string; input?: unknown; }) => Promise<unknown>;
+```
+
+### LegacyProcedure
+```ts
+type LegacyProcedure = (args: { input: unknown; call: LegacyCall; }) => Promise<unknown>;
+```
+
+### LegacyProcedureGoneError
+```ts
+class LegacyProcedureGoneError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly [LEGACY_PROCEDURE_GONE_ERROR_BRAND]: true; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### LoadedPluginInfo
@@ -667,7 +687,7 @@ interface RegisterResourceOptions { inherits?: { parent: ResourceDefinition | Re
 
 ### RegisterRouterOptions
 ```ts
-interface RegisterRouterOptions { version?: number; }
+interface RegisterRouterOptions { version?: number; legacyApi?: LegacyApi; }
 ```
 
 ### RegisterSettingsOptions
@@ -947,7 +967,7 @@ interface VerificationService { issue(input: VerificationIssueInput): Promise<Ve
 
 ### Versioned
 ```ts
-class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1201 sha1=6c50934095ee]
+class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1435 sha1=b20889e27acb]
 ```
 
 ### VersionedOptions
@@ -1285,6 +1305,36 @@ function keepReadableObjects<T extends { id: string; }>({ items, ...filter }: Re
 function keepReadableObjectsByKey<T extends { id: string; }>({ itemsByKey, ...filter }: ReadableFilterArgs & { itemsByKey: Record<string, T[]>; }): Promise<Record<string, T[]>>
 ```
 
+### legacyBareId
+```ts
+function legacyBareId({ to }: { to: string; }): LegacyProcedure
+```
+
+### legacyGone
+```ts
+function legacyGone({ message }: { message: string; }): LegacyProcedure
+```
+
+### legacyInputFields
+```ts
+function legacyInputFields({ to, fields, }: { to: string; fields: Readonly<Record<string, string>>; }): LegacyProcedure
+```
+
+### legacyOutput
+```ts
+function legacyOutput({ to, add, }: { to: string; add: (output: unknown) => unknown; }): LegacyProcedure
+```
+
+### legacyRename
+```ts
+function legacyRename({ to }: { to: string; }): LegacyProcedure
+```
+
+### legacyWholeList
+```ts
+function legacyWholeList({ to, key }: { to: string; key?: string; }): LegacyProcedure
+```
+
 ### listConfigSecrets
 ```ts
 function listConfigSecrets({ schema, data, }: { schema: z.ZodTypeAny; data: Record<string, unknown> | undefined; }): ConfigSecretLeaf[]
@@ -1348,6 +1398,11 @@ function optional<TDefinition extends ClientDefinition>(definition: TDefinition)
 ### orThrow
 ```ts
 function orThrow<T>({ value, what, id, message, }: { value: T | undefined | null; what: string; id?: string; message?: string; }): T
+```
+
+### parseConfigUpdate
+```ts
+function parseConfigUpdate<T>({ schema, data, stored, }: { schema: z.ZodType<T>; data: unknown; stored: unknown; }): T
 ```
 
 ### parseRetryAfter
@@ -1510,6 +1565,11 @@ function runDeclaredProcedureEffects({ procedure, ...rest }: DeclaredEffectsArgs
 function runOnce<Args extends unknown[]>(fn: (...args: Args) => Promise<void>): (...args: Args) => Promise<void>
 ```
 
+### runUpgradeStep
+```ts
+function runUpgradeStep({ name, run, logger, delaysMs, }: { name: string; run: (args: { isRetry: boolean; }) => Promise<unknown>; logger: Pick<Logger, "info" | "warn" | "error">; delaysMs?: readonly number[]; }): Promise<void>
+```
+
 ### sanitizeOAuthReturnUrl
 ```ts
 function sanitizeOAuthReturnUrl({ returnUrl, fallback, }: { returnUrl: string | undefined | null; fallback: string; }): string
@@ -1590,6 +1650,16 @@ function withConfigMeta<T extends z.ZodTypeAny>({ schema, meta, }: { schema: T; 
 function withDecryptedField<T extends object, K extends string>({ data, key, }: { data: T; key: K; }): T
 ```
 
+### withFields
+```ts
+function withFields(fields: (record: Record<string, unknown>) => Record<string, unknown>): (output: unknown) => unknown
+```
+
+### withItemFields
+```ts
+function withItemFields(fields: (record: Record<string, unknown>) => Record<string, unknown>): (output: unknown) => unknown
+```
+
 ### withScopedTransaction
 ```ts
 function withScopedTransaction<S extends Record<string, unknown>, R>({ db, run, }: { db: SafeDatabase<S>; run: (tx: ScopedTransaction<S>) => Promise<R>; }): Promise<R>
@@ -1651,7 +1721,7 @@ interface CreateExternalFetchOptions { proxyUrl?: string; noProxy?: string; user
 
 ### DecryptionError
 ```ts
-class DecryptionError { cause?: unknown; constructor(message: string, options: { cause?: unknown; } | undefined); message: string; name: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class DecryptionError { cause?: unknown; constructor(message: string, options: { cause?: unknown; } | undefined); message: string; name: string; readonly [DECRYPTION_ERROR_BRAND]: true; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### ExternalFetch

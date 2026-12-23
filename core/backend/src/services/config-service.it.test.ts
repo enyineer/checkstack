@@ -1,6 +1,6 @@
 /**
- * Postgres conformance of the rewrite a READ triggers (a migrated config, or a
- * secret an older release stored in the clear): it lands only while the row
+ * Postgres conformance of the rewrite a READ triggers (a secret an older release
+ * stored in the clear): it lands only while the row
  * still holds what was read, so it never undoes a save another pod made in
  * between. Gated behind `CHECKSTACK_IT=1`.
  */
@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeou
 import { resolve } from "node:path";
 import {
   Versioned,
+  migrationChain,
   secret,
   type Logger,
   type SafeDatabase,
@@ -74,6 +75,35 @@ describe.skipIf(!isIntegrationEnabled())("config service (Postgres)", () => {
     expect(row.url).toBe("old");
     expect(isEncrypted(row.tls.ca ?? "")).toBe(true);
     expect((await pod(0).get({ id: "c", config }))?.tls.ca).toBe("clear");
+  });
+
+  it("leaves a row of an older version alone, so a pod of the previous release can read it", async () => {
+    const renamed = new Versioned({
+      version: 2,
+      schema: z.object({ address: z.string(), tls: z.object({ ca: secret().optional() }).default({}) }),
+      migrations: migrationChain<{ url: string; tls: { ca?: string } }>({
+        examples: [{ url: "old", tls: {} }],
+      }).step({
+        fromVersion: 1,
+        toVersion: 2,
+        description: "url is now address",
+        migrate: ({ url, tls }) => ({ address: url, tls }),
+      }),
+    });
+    const before = await stored();
+    expect(await pod(60_000).get({ id: "c", config: renamed })).toEqual({ address: "old", tls: { ca: "clear" } });
+    await settle();
+    expect(await stored()).toEqual(before);
+
+    // Once the rollout is over, the clear secret is encrypted in the new shape.
+    await pod(0).get({ id: "c", config: renamed });
+    await settle();
+    const { rows } = await testDb.pool.query<{ data: { version: number; data: { address: string; tls: { ca: string } } } }>(
+      "SELECT data FROM plugin_configs WHERE config_id = 'c'",
+    );
+    expect(rows[0]?.data).toMatchObject({ version: 2, data: { address: "old" } });
+    expect(isEncrypted(rows[0]?.data.data.tls.ca ?? "")).toBe(true);
+    expect(await pod(0).get({ id: "c", config: renamed })).toEqual({ address: "old", tls: { ca: "clear" } });
   });
 
   it("does not undo a save that happens between the read and the rewrite", async () => {

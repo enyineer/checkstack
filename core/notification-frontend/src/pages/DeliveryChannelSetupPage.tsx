@@ -158,6 +158,7 @@ const ChannelSetupForm: React.FC<{
     mode: "edit",
     schema: hasFields ? schema : undefined,
     value: config,
+    stored: initial.config,
     keptSecrets,
     idPrefix: CHANNEL_FIELD_PREFIX,
     typeId: strategy.qualifiedId,
@@ -196,13 +197,13 @@ const ChannelSetupForm: React.FC<{
 
   const save = () => {
     setFormError(undefined);
-    const prepared = prepareConfigSubmit({ schema, value: config, keepExistingSecretFields: keptSecrets });
+    const prepared = prepareConfigSubmit({ schema, value: config, stored: initial.config, keepExistingSecretFields: keptSecrets });
     if (!prepared.ok) {
       setFieldErrors(prepared.errors);
       return;
     }
     const preparedLayout = layoutSchema
-      ? prepareConfigSubmit({ schema: layoutSchema, value: layout })
+      ? prepareConfigSubmit({ schema: layoutSchema, value: layout, stored: initial.layout })
       : undefined;
     if (preparedLayout && !preparedLayout.ok) {
       setLayoutErrors(preparedLayout.errors);
@@ -238,6 +239,7 @@ const ChannelSetupForm: React.FC<{
       strategyId: strategy.qualifiedId,
       schema,
       value: config,
+      stored: initial.config,
       keptSecrets,
     });
     if (!planned.ok) {

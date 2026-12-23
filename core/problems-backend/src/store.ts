@@ -10,6 +10,7 @@ import {
   isNull,
   lt,
   lte,
+  max,
   ne,
   or,
   sql,
@@ -422,10 +423,29 @@ export function listFilterSql({ filter }: { filter: ProblemListFilter }): SQL | 
 export function createProblemStore({ db }: { db: ProblemsDb }) {
   const t = schema.problems;
 
-  const loadForUpdate = async ({ tx, problemId }: { tx: Tx; problemId: string }) => {
-    const [row] = await tx.select().from(t).where(eq(t.id, problemId)).for("update");
-    return row;
+  /**
+   * Read the row to change, LOCKED: every writer takes `seq` from it for the
+   * next timeline entry. A writer that read without the lock wrote an old `seq`
+   * back over a concurrent one, and each later entry then collided for good.
+   * `seq` is never behind the timeline here, which frees a problem left so.
+   */
+  const lockRow = async ({ tx, where }: { tx: Tx; where: SQL | undefined }) => {
+    const [row] = await tx
+      .select()
+      .from(t)
+      .where(where)
+      .orderBy(desc(t.openedAt), desc(t.createdAt))
+      .limit(1)
+      .for("update");
+    if (!row) return;
+    const [timeline] = await tx
+      .select({ last: max(schema.problemEvents.seq) })
+      .from(schema.problemEvents)
+      .where(eq(schema.problemEvents.problemId, row.id));
+    return { ...row, seq: Math.max(row.seq, timeline?.last ?? 0) };
   };
+  const loadForUpdate = ({ tx, problemId }: { tx: Tx; problemId: string }) =>
+    lockRow({ tx, where: eq(t.id, problemId) });
 
   return {
     /**
@@ -494,12 +514,10 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
             };
           }
         }
-        const [latestRow] = await tx
-          .select()
-          .from(t)
-          .where(and(eq(t.kindId, identity.kindId), eq(t.dedupeKey, identity.dedupeKey)))
-          .orderBy(desc(t.openedAt), desc(t.createdAt))
-          .limit(1);
+        const latestRow = await lockRow({
+          tx,
+          where: and(eq(t.kindId, identity.kindId), eq(t.dedupeKey, identity.dedupeKey)),
+        });
         const reportVersion = report.evidenceVersion ?? 1;
         let latest = latestRow ? rowToRecord(latestRow) : null;
         if (latest && migrateEvidence) {

@@ -10,12 +10,14 @@
 
 export { createServiceRef, type ServiceRef } from "./service-ref";
 export * from "./extension-point";
+export * from "./legacy-api";
 export * from "./owned-registry";
 export * from "./config-registry-validator";
 export * from "./core-services";
 export * from "./infrastructure-extension-points";
 export * from "./plugin-system";
 export * from "./run-once";
+export * from "./upgrade-step";
 export * from "./jobs";
 export * from "./errors";
 export * from "./clients";

@@ -36,3 +36,32 @@ export const UpdatesStatusSchema = z.object({
   lastCheck: UpdateCheckResultSchema.nullable(),
 });
 export type UpdatesStatus = z.infer<typeof UpdatesStatusSchema>;
+
+/** One thing an upgrade changed for this instance. */
+export const UpgradeNoticeEntrySchema = z.object({
+  id: z.string(),
+  kind: z
+    .enum(["changed", "action"])
+    .describe("changed: nothing to do. action: a person has to change something, usually in another system."),
+  title: z.string(),
+  body: z.string(),
+  link: z.object({ label: z.string(), href: z.string() }).nullable(),
+});
+export type UpgradeNoticeEntry = z.infer<typeof UpgradeNoticeEntrySchema>;
+
+/** The last upgrade of this instance and what it changed. */
+export const UpgradeSummarySchema = z.object({
+  upgrade: z
+    .object({
+      from: z
+        .string()
+        .nullable()
+        .describe("The release before the upgrade; null when it kept no record (0.x and the 1.0 candidates)."),
+      to: z.string(),
+      upgradedAt: z.string().datetime().nullable(),
+    })
+    .nullable()
+    .describe("null on an instance that was never upgraded."),
+  entries: z.array(UpgradeNoticeEntrySchema),
+});
+export type UpgradeSummary = z.infer<typeof UpgradeSummarySchema>;

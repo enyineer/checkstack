@@ -77,7 +77,7 @@ const UpdateOutcomeSchema: z.ZodEnum<{ error: "error"; ok: "ok"; }>
 
 ### UpdatesApi
 ```ts
-const UpdatesApi: ClientDefinition<{ getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, $ZodTypeInternals<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseL ...[len=2906 sha1=66f744f86da2]
+const UpdatesApi: ClientDefinition<{ getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, $ZodTypeInternals<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseL ...[len=3541 sha1=d6722298aa55]
 ```
 
 ### UpdatesFollowResource
@@ -113,6 +113,26 @@ type UpdatesStatus = z.infer<typeof UpdatesStatusSchema>;
 ### UpdatesStatusSchema
 ```ts
 const UpdatesStatusSchema: z.ZodObject<{ runningVersion: z.ZodString; releaseLine: z.ZodEnum<{ stable: "stable"; rc: "rc"; }>; enabled: z.ZodBoolean; source: z.ZodEnum<{ admin: "admin"; environment: "environment"; }>; lastCheck: z.ZodNullable<z.ZodObject<{ checkedAt: z.ZodString; outcome: z.ZodEnum<{ error: "error"; ok: "ok"; }>; latestVersion: z.ZodNullable<z.ZodString>; updateAvailable: z.ZodBoolean; url: z.ZodNullable<z.ZodString>; reason: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+```
+
+### UpgradeNoticeEntry
+```ts
+type UpgradeNoticeEntry = z.infer<typeof UpgradeNoticeEntrySchema>;
+```
+
+### UpgradeNoticeEntrySchema
+```ts
+const UpgradeNoticeEntrySchema: z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ action: "action"; changed: "changed"; }>; title: z.ZodString; body: z.ZodString; link: z.ZodNullable<z.ZodObject<{ label: z.ZodString; href: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+```
+
+### UpgradeSummary
+```ts
+type UpgradeSummary = z.infer<typeof UpgradeSummarySchema>;
+```
+
+### UpgradeSummarySchema
+```ts
+const UpgradeSummarySchema: z.ZodObject<{ upgrade: z.ZodNullable<z.ZodObject<{ from: z.ZodNullable<z.ZodString>; to: z.ZodString; upgradedAt: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; entries: z.ZodArray<z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ action: "action"; changed: "changed"; }>; title: z.ZodString; body: z.ZodString; link: z.ZodNullable<z.ZodObject<{ label: z.ZodString; href: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### compareVersions
@@ -172,12 +192,12 @@ const updatesCollapseKey: (entityIds_0: string, ...entityIds: string[]) => strin
 
 ### updatesContract
 ```ts
-const updatesContract: { getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, $ZodTypeInternals<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable ...[len=2893 sha1=cb1d4f1396ec]
+const updatesContract: { getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, $ZodTypeInternals<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable ...[len=3528 sha1=109c87f755a2]
 ```
 
 ### updatesRoutes
 ```ts
-const updatesRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "updates"; readonly group: "platform"; readonly label: "Updates"; readonly description: "Check for Checkstack updates. The outbound proxy for calls to the public internet lives on its own page."; readonly icon: "CircleArrowUp"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly [" ...[len=1965 sha1=f7f6d2db995b]
+const updatesRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "updates"; readonly group: "platform"; readonly label: "Updates"; readonly description: "Check for Checkstack updates. The outbound proxy for calls to the public internet lives on its own page."; readonly icon: "CircleArrowUp"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly [" ...[len=2947 sha1=20c35aea5573]
 ```
 
 ### updatesSettings
@@ -187,7 +207,7 @@ const updatesSettings: SettingsDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.
 
 ### updatesSettingsPage
 ```ts
-const updatesSettingsPage: { readonly pluginId: string; readonly id: "updates"; readonly group: "platform"; readonly label: "Updates"; readonly description: "Check for Checkstack updates. The outbound proxy for calls to the public internet lives on its own page."; readonly icon: "CircleArrowUp"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["update", "upgrade", "rel ...[len=1939 sha1=54bb442414e2]
+const updatesSettingsPage: { readonly pluginId: string; readonly id: "updates"; readonly group: "platform"; readonly label: "Updates"; readonly description: "Check for Checkstack updates. The outbound proxy for calls to the public internet lives on its own page."; readonly icon: "CircleArrowUp"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["update", "upgrade", "rel ...[len=2921 sha1=88239262adcd]
 ```
 
 ### updatesTarget

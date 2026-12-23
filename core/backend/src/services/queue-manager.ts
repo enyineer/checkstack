@@ -25,7 +25,7 @@ import {
 } from "@checkstack/backend-api";
 import { z } from "zod";
 import { QueueProxy, type ReplacedDelegate } from "./queue-proxy";
-import { withKeptSecrets } from "./kept-secrets";
+import { validateSubmittedConfig } from "./kept-secrets";
 import type { SkippedJobsRecorder } from "./skipped-jobs";
 import {
   countLabel,
@@ -335,14 +335,12 @@ export class QueueManagerImpl implements QueueManager {
         message: `Queue backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
       });
     }
-    const validated = plugin.config.validate(
-      await withKeptSecrets({
-        configService: this.configService,
-        id: pluginId,
-        config: plugin.config,
-        submitted: config,
-      }),
-    );
+    const validated = await validateSubmittedConfig({
+      configService: this.configService,
+      id: pluginId,
+      config: plugin.config,
+      submitted: config,
+    });
     return this.probeBackend({ plugin, config: validated });
   }
 
@@ -391,21 +389,19 @@ export class QueueManagerImpl implements QueueManager {
       });
     }
 
-    // 2. Keep the stored secrets the form left blank, then validate
-    const config = newPlugin.config.validate(
-      await withKeptSecrets({
-        configService: this.configService,
-        id: pluginId,
-        config: newPlugin.config,
-        submitted,
-      }),
-    );
+    // 2. Keep the stored secrets the form left blank, then validate the edit
+    const config = await validateSubmittedConfig({
+      configService: this.configService,
+      id: pluginId,
+      config: newPlugin.config,
+      submitted,
+    });
 
     // 3. Test connection
     this.logger.info("🔍 Testing queue connection...");
     const outcome = await this.probeBackend({
       plugin: newPlugin,
-      config: newPlugin.config.validate(config),
+      config,
     });
     if (!outcome.ok) {
       this.logger.error(`❌ Connection test failed: ${outcome.message}`);

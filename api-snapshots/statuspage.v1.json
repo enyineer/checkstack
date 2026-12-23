@@ -23,6 +23,11 @@
             "maxLength": 255,
             "minLength": 1,
             "type": "string"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
@@ -225,6 +230,9 @@
             ],
             "type": "object"
           },
+          "title": {
+            "type": "string"
+          },
           "updatedAt": {
             "type": "string"
           },
@@ -344,6 +352,9 @@
           {
             "additionalProperties": false,
             "properties": {
+              "description": {
+                "type": "string"
+              },
               "id": {
                 "type": "string"
               },
@@ -378,6 +389,9 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "title": {
+                "type": "string"
               },
               "updates": {
                 "items": {
@@ -444,6 +458,9 @@
           {
             "additionalProperties": false,
             "properties": {
+              "description": {
+                "type": "string"
+              },
               "endAt": {
                 "type": "string"
               },
@@ -461,6 +478,9 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "title": {
+                "type": "string"
               },
               "updates": {
                 "items": {
@@ -673,6 +693,9 @@
                   "mode"
                 ],
                 "type": "object"
+              },
+              "title": {
+                "type": "string"
               }
             },
             "required": [
@@ -905,6 +928,9 @@
                 ],
                 "type": "object"
               },
+              "title": {
+                "type": "string"
+              },
               "updatedAt": {
                 "type": "string"
               },
@@ -1066,6 +1092,9 @@
                 "slug": {
                   "type": "string"
                 },
+                "title": {
+                  "type": "string"
+                },
                 "updatedAt": {
                   "type": "string"
                 },
@@ -1204,6 +1233,9 @@
                     "type": "string"
                   },
                   "type": "object"
+                },
+                "description": {
+                  "type": "string"
                 },
                 "displayName": {
                   "type": "string"
@@ -1564,6 +1596,9 @@
             ],
             "type": "object"
           },
+          "title": {
+            "type": "string"
+          },
           "updatedAt": {
             "type": "string"
           },
@@ -1803,6 +1838,9 @@
               "mode"
             ],
             "type": "object"
+          },
+          "title": {
+            "type": "string"
           },
           "updatedAt": {
             "type": "string"
@@ -2121,6 +2159,9 @@
             ],
             "type": "object"
           },
+          "title": {
+            "type": "string"
+          },
           "updatedAt": {
             "type": "string"
           },
@@ -2414,6 +2455,9 @@
             ],
             "type": "object"
           },
+          "title": {
+            "type": "string"
+          },
           "updatedAt": {
             "type": "string"
           },
@@ -2592,6 +2636,11 @@
               }
             },
             "type": "object"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
           },
           "visibility": {
             "enum": [
@@ -2799,6 +2848,9 @@
               "mode"
             ],
             "type": "object"
+          },
+          "title": {
+            "type": "string"
           },
           "updatedAt": {
             "type": "string"
@@ -3039,6 +3091,9 @@
               "mode"
             ],
             "type": "object"
+          },
+          "title": {
+            "type": "string"
           },
           "updatedAt": {
             "type": "string"

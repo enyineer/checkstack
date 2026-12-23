@@ -1,7 +1,13 @@
 import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
-import { normalizeAssertionSet } from "@checkstack/common";
+import {
+  isAssertionGroup,
+  normalizeAssertionSet,
+  readAssertionSet,
+  type AssertionRule,
+} from "@checkstack/common";
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import { ORPCError } from "@orpc/server";
+import { z } from "zod";
 import {
   validateCollectorAssertions,
   type AssertionIssue,
@@ -26,6 +32,76 @@ export function normalizeCollectorEntries<T extends EntryWithAssertions>(
       : { ...entry, assertions: normalizeAssertionSet(entry.assertions) },
   );
 }
+
+/** What makes two rules the same rule, whoever wrote them down. */
+function ruleIdentity({
+  field,
+  jsonPath,
+  operator,
+  value,
+}: {
+  field: string;
+  jsonPath?: string;
+  operator: string;
+  value?: unknown;
+}): string {
+  // 0.x wrote a JSONPath rule's field as `body.$`, and any value as text.
+  return JSON.stringify([
+    field.replace(/\.\$$/, ""),
+    jsonPath?.trim() ?? "",
+    operator,
+    value === undefined ? null : String(value),
+  ]);
+}
+
+/** The keys a rule written for 0.x can have. */
+const LEGACY_RULE_KEYS = new Set(["field", "jsonPath", "operator", "value"]);
+
+/**
+ * Let a rule written for 0.x keep its comparison when it is sent again. A Git
+ * manifest or an API script from before the upgrade still says
+ * `{ field, operator, value }`; when the stored check holds that very rule with
+ * `legacyComparison`, it is the same rule and keeps its id and its result. A
+ * rule that uses any 1.0 key, or that is not stored, is a new rule.
+ */
+export function carryLegacyRules<T extends EntryWithAssertions>({
+  collectors,
+  stored,
+}: {
+  collectors: ReadonlyArray<T> | undefined;
+  stored: ReadonlyArray<EntryWithAssertions> | null | undefined;
+}): T[] | undefined {
+  if (!collectors) return undefined;
+  const legacyByCollector = new Map<string, Map<string, AssertionRule>>();
+  for (const entry of stored ?? []) {
+    for (const item of readAssertionSet(entry.assertions)) {
+      if (isAssertionGroup(item) || !item.legacyComparison) continue;
+      const rules = legacyByCollector.get(entry.collectorId) ?? new Map<string, AssertionRule>();
+      rules.set(ruleIdentity(item), item);
+      legacyByCollector.set(entry.collectorId, rules);
+    }
+  }
+  if (legacyByCollector.size === 0) return [...collectors];
+  return collectors.map((entry) => {
+    const legacy = legacyByCollector.get(entry.collectorId);
+    if (!legacy || !Array.isArray(entry.assertions)) return entry;
+    return {
+      ...entry,
+      assertions: entry.assertions.map((rule) => {
+        if (!Object.keys(rule).every((key) => LEGACY_RULE_KEYS.has(key))) return rule;
+        const parsed = LegacyRuleSchema.safeParse(rule);
+        return (parsed.success && legacy.get(ruleIdentity(parsed.data))) || rule;
+      }),
+    };
+  });
+}
+
+const LegacyRuleSchema = z.object({
+  field: z.string(),
+  jsonPath: z.string().optional(),
+  operator: z.string(),
+  value: z.unknown().optional(),
+});
 
 /**
  * Validate every collector's rules against its result contract: the field

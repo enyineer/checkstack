@@ -156,8 +156,17 @@ export function createAutomationWrites({
 
   // The SAME checks the editor and the AI dry run show (`validateDefinition`),
   // so an API / SDK / GitOps write cannot store what the editor refuses.
-  const problemsOf = async (definition: AutomationDefinition): Promise<ReferenceIssues> => ({
-    errors: await collectDefinitionIssues(definition, registries),
+  const problemsOf = async ({
+    definition,
+    stored,
+  }: {
+    definition: AutomationDefinition;
+    stored: AutomationDefinition | undefined;
+  }): Promise<ReferenceIssues> => ({
+    errors: await collectDefinitionIssues(definition, {
+      ...registries,
+      storedActions: stored?.actions,
+    }),
     warnings: collectReferenceIssues({ definition, ...registries }).warnings,
   });
 
@@ -173,9 +182,9 @@ export function createAutomationWrites({
     definition: AutomationDefinition;
     stored: AutomationDefinition | undefined;
   }): Promise<ReferenceIssues> => {
-    const next = await problemsOf(definition);
+    const next = await problemsOf({ definition, stored });
     if (!stored) return next;
-    const before = await problemsOf(stored);
+    const before = await problemsOf({ definition: stored, stored });
     return {
       errors: withoutKnownIssues({ issues: next.errors, known: before.errors }),
       warnings: withoutKnownIssues({ issues: next.warnings, known: before.warnings }),

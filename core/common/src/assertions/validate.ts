@@ -41,6 +41,19 @@ function validateRule({
   path: Array<string | number>;
   assertable?: ReadonlyArray<AssertableFieldDto>;
 }): AssertionIssue[] {
+  // A rule kept from before 1.0 runs as it always did; only a number that is no
+  // number (typed in the editor) can make it useless.
+  if (rule.legacyComparison) {
+    return (isNumericOperator(rule.operator) || LENGTH_OPERATORS.has(rule.operator)) &&
+      !isNumberLike(rule.value)
+      ? [
+          {
+            path: [...path, "value"],
+            message: `${JSON.stringify(rule.value ?? "")} is not a number; enter a number.`,
+          },
+        ]
+      : [];
+  }
   const issues: AssertionIssue[] = [];
   const field = rule.field.endsWith(".$") ? rule.field.slice(0, -2) : rule.field;
   const declared = assertable?.find((entry) => entry.field === field);

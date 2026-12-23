@@ -124,7 +124,7 @@ describe("content widget resolvePublic — config defaults to public DTO", () =>
   test("an invalid config (wrong type) fails closed by rejecting", async () => {
     await expect(
       byId("statuspage.heading").resolvePublic({
-        config: { level: 99 },
+        config: { level: "big" },
         ctx,
       }),
     ).rejects.toThrow();

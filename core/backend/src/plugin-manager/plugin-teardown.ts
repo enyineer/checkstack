@@ -91,6 +91,8 @@ export function uninstallDataTargets({
   pluginIds: string[];
   schemasToDrop: string[];
   schemasKept: KeptSchema[];
+  /** Whose rows in `plugin_configs` go; data moved aside took its configs along. */
+  configOwners: string[];
   /** Packages whose plugin id was never recorded, so their data is unknown. */
   unresolved: string[];
 } {
@@ -117,7 +119,17 @@ export function uninstallDataTargets({
       if (!moved) schemasToDrop.push(schema);
     }
   }
-  return { pluginIds: owned, schemasToDrop, schemasKept, unresolved };
+  const dropped = new Set(schemasToDrop);
+  const aside = rows.flatMap(({ dataSchema }) =>
+    dataSchema && dropped.has(dataSchema) ? [dataSchema] : [],
+  );
+  return {
+    pluginIds: owned,
+    schemasToDrop,
+    schemasKept,
+    configOwners: [...new Set([...owned, ...aside])],
+    unresolved,
+  };
 }
 
 /** True when an access rule id belongs to the plugin (`<pluginId>.<rest>`). */

@@ -149,6 +149,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
     mode: "edit",
     schema: hasSettings ? strategy.configSchema : undefined,
     value: config,
+    stored: initial.config,
     keptSecrets,
     idPrefix: SIGN_IN_METHOD_FIELD_PREFIX,
     typeId: strategy.id,
@@ -210,6 +211,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
     const prepared = prepareConfigSubmit({
       schema: strategy.configSchema,
       value: config,
+      stored: initial.config,
       keepExistingSecretFields: keptSecrets,
     });
     if (!prepared.ok) {
@@ -225,6 +227,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
       ? prepareConfigSubmit({
           schema: strategy.configSchema,
           value: config,
+          stored: initial.config,
           keepExistingSecretFields: keptSecrets,
         })
       : { ok: true as const, config: {} };

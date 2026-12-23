@@ -76,6 +76,12 @@ export interface ValidateDefinitionDeps {
    * after the plugin id).
    */
   artifactTypes?: Pick<ArtifactTypeRegistry, "getArtifactType">;
+  /**
+   * The steps stored now, when an existing automation is edited. A step field
+   * that still holds a stored value may exceed a limit tightened since it was
+   * saved, so an old automation stays editable.
+   */
+  storedActions?: ActionInput[];
 }
 
 /**
@@ -1008,6 +1014,7 @@ async function validateAction(
     await collectVersionedIssues({
       config: registered.config,
       value: action.config,
+      stored: storedConfigsOf({ actions: deps.storedActions, actionId: action.action }),
       basePath: [...path, "config"],
       issues,
     });
@@ -1120,14 +1127,25 @@ export function waitForTriggerIssues({
 async function collectVersionedIssues({
   config,
   value,
+  stored = [],
   basePath,
   issues,
 }: {
   config: Versioned<unknown>;
   value: unknown;
+  /** Stored configs of the same step kind (see `ValidateDefinitionDeps.storedActions`). */
+  stored?: unknown[];
   basePath: Array<string | number>;
   issues: DefinitionIssue[];
 }): Promise<void> {
+  for (const candidate of stored) {
+    try {
+      await config.parseStrictUpdateAssumingV1({ rawData: value, storedData: candidate });
+      return;
+    } catch {
+      // Not covered by this stored step; the plain check below reports why.
+    }
+  }
   try {
     await config.parseStrictAssumingV1(value);
   } catch (error) {
@@ -1167,6 +1185,43 @@ function toPathSegment(segment: PropertyKey): string | number {
 }
 
 // ─── Save-time comparison ───────────────────────────────────────────────
+
+/** The stored configs of every step that runs `actionId`, at any nesting depth. */
+function storedConfigsOf({
+  actions,
+  actionId,
+}: {
+  actions: ActionInput[] | undefined;
+  actionId: string;
+}): unknown[] {
+  return (actions ?? []).flatMap((action): unknown[] =>
+    "action" in action
+      ? action.action === actionId
+        ? [action.config]
+        : []
+      : childActionLists(action).flatMap((child) =>
+          storedConfigsOf({ actions: child.actions, actionId }),
+        ),
+  );
+}
+
+/** The nested step lists of a control-flow step, with their path suffix. */
+function childActionLists(
+  action: ActionInput,
+): Array<{ actions: ActionInput[]; suffix: Array<string | number> }> {
+  if ("choose" in action) {
+    const branches = action.choose.map((branch, branchIndex) => ({
+      actions: branch.sequence,
+      suffix: ["choose", branchIndex, "sequence"],
+    }));
+    return action.else ? [...branches, { actions: action.else, suffix: ["else"] }] : branches;
+  }
+  if ("parallel" in action) return [{ actions: action.parallel, suffix: ["parallel"] }];
+  if ("repeat" in action) {
+    return [{ actions: action.repeat.sequence, suffix: ["repeat", "sequence"] }];
+  }
+  return [];
+}
 
 /** An issue without its position: the same problem after steps moved around it. */
 function issueKey({ path, message }: DefinitionIssue): string {

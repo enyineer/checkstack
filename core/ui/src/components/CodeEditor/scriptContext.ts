@@ -219,6 +219,8 @@ function buildIntegrationTypes(payloadType: string): string {
 interface IntegrationScriptResult {
   /** External ID for tracking (e.g. ticket number, message ID). */
   id?: string;
+  /** The same as "id". Scripts written before 1.0 return it, and they keep working. */
+  externalId?: string;
 }
 
 /**

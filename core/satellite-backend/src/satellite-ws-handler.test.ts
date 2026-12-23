@@ -1002,6 +1002,28 @@ describe("SatelliteWsHandler", () => {
       });
     });
 
+    it("keeps an agent released before 1.0 working: its kinds in, its kinds out", async () => {
+      const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
+      const { ws, onMessage } = await authedWithRouter({
+        kind: "logstream.forward",
+        preVersioningKind: "logstream",
+        handleTelemetryBatch,
+        buildCapabilityConfig: async () => ({ targets: [] }),
+      });
+      // `authenticate` above carries no protocolVersion, like every 0.x agent.
+      expect(lastMessageOfType(ws, "capability_config")).toMatchObject({ kind: "logstream" });
+      await onMessage(
+        JSON.stringify({
+          type: "telemetry_batch",
+          batchId: "old-1",
+          kind: "logstream",
+          payload: [{ line: "a" }],
+        }),
+      );
+      expect(handleTelemetryBatch).toHaveBeenCalledTimes(1);
+      expect(lastMessageOfType(ws, "telemetry_ack")).toMatchObject({ batchId: "old-1", accepted: 1 });
+    });
+
     it("refuses a telemetry batch stamped newer than the handler understands (terminal, handler never runs)", async () => {
       const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
       const { ws, onMessage } = await authedWithRouter({
