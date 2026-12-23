@@ -416,7 +416,7 @@ function MaintenanceEditorForm({
             <FormError id="mt-title-error">{titleError}</FormError>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="mt-description">Description</Label>
+            <Label htmlFor="mt-description" optional>Description</Label>
             <MarkdownEditor
               id="mt-description"
               value={draft.description}
