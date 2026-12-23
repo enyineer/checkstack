@@ -39,8 +39,8 @@ The generator emits all files under `core/sdk/` and commits them:
 |---|---|
 | `src/client.ts` | Typed `CheckstackClient` interface + `createCheckstackClient` runtime factory |
 | `src/contracts.ts` | Re-exports every `*Api` `ClientDefinition` object |
-| `src/healthcheck.ts` | `defineHealthCheck` runtime + `HealthCheckScript{Context,Result}` types |
-| `src/integration.ts` | `defineIntegration` runtime + `IntegrationScript{Context,Result}` types |
+| `src/healthcheck.ts` | `defineHealthCheck` runtime + `HealthCheckScriptContext` and `HealthCheckScriptResult` types |
+| `src/integration.ts` | `defineIntegration` runtime + `IntegrationScriptContext` and `IntegrationScriptResult` types |
 | `generated/index.d.ts` | Root subpath declaration (for `exports."."`) |
 | `generated/healthcheck.d.ts` | `./healthcheck` subpath declaration |
 | `generated/integration.d.ts` | `./integration` subpath declaration |

@@ -144,7 +144,7 @@ itServices.asterisk   // { host, port, ariPort, ariUrl, ariUser, ariPassword, rt
 | `CHECKSTACK_IT_PROTOCOLS=1` | Turns on `describeItService` suites. Without it the plain `integration` job skips them, because that job has none of these services. |
 | `CHECKSTACK_IT_SKIP_SERVICES` | Comma separated service names to skip, for example `keycloak,jenkins` on a small machine. Unknown names throw. |
 | `CHECKSTACK_IT_<SERVICE>_HOST`, `CHECKSTACK_IT_<SERVICE>_PORT` | Override one service's host or port. `<SERVICE>` is the compose name in capitals, with `_` for `-` (`DNS_DRIFT`, `LDAP_TLS`). |
-| `CHECKSTACK_IT_<SERVICE>_<NAME>_PORT` | Override a further port of a service: `MAILPIT_API`, `MAILPIT_TLS` and `MAILPIT_TLS_API`, `KEYCLOAK_MANAGEMENT`, `ASTERISK_ARI`, `GREENMAIL_POP3`, `GREENMAIL_IMAP`, `GREENMAIL_SMTPS`, `GREENMAIL_IMAPS`, `GREENMAIL_POP3S`, `DOVECOT_IMAPS`, `DOVECOT_POP3`, `DOVECOT_POP3S`, `MOSQUITTO_ANONYMOUS`, `MOSQUITTO_TLS`, `LDAP_TLS_LDAPS`. |
+| `CHECKSTACK_IT_<NAME>` | Override a further port of a service. `<NAME>` is one of `MAILPIT_API_PORT`, `MAILPIT_TLS_PORT` and `MAILPIT_TLS_API_PORT`, `KEYCLOAK_MANAGEMENT_PORT`, `ASTERISK_ARI_PORT`, `GREENMAIL_POP3_PORT`, `GREENMAIL_IMAP_PORT`, `GREENMAIL_SMTPS_PORT`, `GREENMAIL_IMAPS_PORT`, `GREENMAIL_POP3S_PORT`, `DOVECOT_IMAPS_PORT`, `DOVECOT_POP3_PORT`, `DOVECOT_POP3S_PORT`, `MOSQUITTO_ANONYMOUS_PORT`, `MOSQUITTO_TLS_PORT`, `LDAP_TLS_LDAPS_PORT`. |
 | `CHECKSTACK_IT_SSH_KEY_PATH`, `CHECKSTACK_IT_SSH_RSA_KEY_PATH` | Override the SSH private key files. |
 
 ## In-process servers

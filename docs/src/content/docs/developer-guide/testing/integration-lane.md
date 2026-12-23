@@ -170,7 +170,7 @@ The seam tests pin exactly these external-runtime contracts:
 
 | Seam | File | Asserts |
 |------|------|---------|
-| Advisory-lock affinity + release | `core/backend-api/src/advisory-lock.it.test.ts` | Two `tryAcquire(sameKey)` on real Postgres: the first returns a handle, the second returns `null`; after `release()` a third succeeds; killing the holding connection auto-releases the lock. |
+| Advisory-lock affinity + release | `core/backend-api/src/advisory-lock.it.test.ts` | Two `tryAcquire` calls with the same key on real Postgres: the first returns a handle, the second returns `null`; after `release()` a third succeeds; killing the holding connection auto-releases the lock. |
 | Atomic dwell claim | `core/automation-backend/src/dispatch/dwell.it.test.ts` | Two concurrent `delete(id)` claims on real Postgres - exactly one returns a row (`RETURNING`), the other empty. |
 | Wake-index ON CONFLICT race | `core/automation-backend/src/entity/wake-index.it.test.ts` | Concurrent inserts of the same `(waitLockId, ref)` under `ON CONFLICT DO NOTHING` yield exactly one row; the intersection lookup returns the wait. |
 | BullMQ consumer-group exactly-once | `core/automation-backend/src/dispatch/stage1.it.test.ts` | Two workers, one `ENTITY_CHANGED` emit on real Redis/BullMQ - the handler runs exactly once. |

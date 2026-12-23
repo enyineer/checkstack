@@ -315,7 +315,7 @@ An action declares an optional `dryRun` so the editor's **Test this step** panel
 2. **No network.** Never call an external service, not even a read-only endpoint. Describe the request instead. Read-only calls to the platform itself (your own service, or `rpcClient` as the service account) are fine, and they also prove the service account may read the target.
 3. **Validate against live state.** Check that the target (system, incident, issue key, connection) exists and is usable, and report every problem at once with `dryRunProblems`.
 4. **Return the plan.** Use `dryRunPlan({ summary, payload })`. The payload is the exact request, input or `before`/`after` diff the real run would use, with secrets redacted (`redactHeaders`, `redactSecretsInText`).
-5. **Share the plan with `execute`.** Extract one pure `plan` / `buildRequest` function and call it from both `execute` and `dryRun`, so the preview can never drift from the real call.
+5. **Share the plan with `execute`.** Extract one pure function that builds the request and call it from both `execute` and `dryRun`, so the preview can never drift from the real call.
 
 ```ts
 import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";

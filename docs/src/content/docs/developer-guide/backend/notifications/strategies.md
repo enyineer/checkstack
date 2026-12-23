@@ -428,7 +428,7 @@ The builders bind the plugin id at module load, so renaming a plugin updates eve
 | `@checkstack/maintenance-common` | `maintenanceCollapseKey(id)` | `"maintenance.maintenance.<id>"` |
 | `@checkstack/anomaly-common` | `anomalyCollapseKey(systemId, fieldPath)` | `"anomaly.anomaly.<sys>.<field>"` |
 | `@checkstack/healthcheck-common` | `healthProblemCollapseKey(problemId)` | `"healthcheck.check-problem.<id>"` |
-| `@checkstack/dependency-common` | `dependencyUpstreamCollapseKey(upstreamId)` | `"dependency.upstream.<id>"` |
+| `@checkstack/dependency-common` | `dependencyUpstreamCollapseKey(systemId)` | `"dependency.upstream.<id>"` |
 
 ### Dispatching about many systems: `notifyFollowers`
 
@@ -768,7 +768,7 @@ const html = wrapInEmailLayout({
 - Responsive design (works on mobile) and compatible with major email clients
 - Importance as an outlined header label: info is neutral gray, warning uses the degraded color and critical the down color
 - Optional logo, a custom button color (`primaryColor` / `accentColor`, default ink) and footer links; links stay cobalt
-- `EMAIL_COLORS` exports the literal Porcelain hexes for strategies that need them (email clients cannot read CSS variables)
+- Email clients cannot read CSS variables: write literal hex colors in your own markup
 
 
 ## Strategy Interface

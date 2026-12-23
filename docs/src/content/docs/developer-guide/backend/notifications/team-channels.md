@@ -74,7 +74,7 @@ A new channel, and a channel whose address changed, is unverified and receives n
 
 Every URL in an address passes the outbound egress guard before it is stored, so a manager cannot point a channel at cloud metadata or another blocked host.
 
-`updateTeamChannel` with a changed address works like create: the address is validated (secret fields left blank keep the stored value, `mergeKeptSecrets`), `verifiedAt` is cleared and a fresh code is sent to the new address, returned as `code`. A rename or a schedule change keeps the verification.
+`updateTeamChannel` with a changed address works like create: the address is validated (secret fields left blank keep the stored value, `mergeConfigSecrets`), `verifiedAt` is cleared and a fresh code is sent to the new address, returned as `code`. A rename or a schedule change keeps the verification.
 
 ## Who may manage a team's channels
 
@@ -130,7 +130,7 @@ Team channels reuse the personal delivery machinery rather than a copy of it. Th
 | Threads | `notification_team_thread_messages` |
 | Code rate limit | Shared cache, fixed one-minute window per team |
 
-Every read resolves from Postgres or the shared cache, so each pod answers the same. When a team is deleted, a work-queue hook on `auth.teamGrantsChanged` (one pod claims each change) removes its channels, their stored addresses and its follows.
+Every read resolves from Postgres or the shared cache, so each pod answers the same. When a team is deleted, a work-queue hook on `auth.team-grants.changed` (one pod claims each change) removes its channels, their stored addresses and its follows.
 
 ## AI
 

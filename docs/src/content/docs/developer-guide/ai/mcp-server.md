@@ -118,7 +118,7 @@ A mutate or destructive call is applied directly: the MCP client's own tool appr
 The write level of a connection is `min(choice, ceiling)`:
 
 - **The ceiling** is the `writeTools` setting of `ai.mcp-oauth` (default `all`), shared from `@checkstack/auth-common`. It is the most any connection may get.
-- **The choice** is what the user picked for THIS connection on the OAuth consent screen, limited to the levels at or below the ceiling, defaulting to `none` (read-only). It is stored with the grant as one of the write-level scopes (see [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/)) and attached to the narrowed principal as `mcpWriteTools`, so it survives token refresh.
+- **The choice** is what the user picked for THIS connection on the OAuth consent screen, limited to the levels at or below the ceiling, defaulting to `none` (read-only). It is stored with the grant as one of the write-level scopes (see [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/)) and read from the scopes of the token on every call (`writeToolsLevelFromScopes`), so it survives a token refresh.
 
 | Effective level | Listed and callable |
 | --- | --- |

@@ -30,7 +30,7 @@ flowchart LR
 
 1. **Platform Executor** calls the strategy's `createClient({ config, signal })` to establish a connection
 2. **Collectors** receive the connected `TransportClient` via their `execute()` method
-3. **Results** are stored in `metadata.collectors.[instanceUUID]` with `_collectorId` metadata
+3. **Results** are stored in `metadata.collectors[<instance id>]` with `_collectorId` metadata
 
 ### Collector Instance Identification
 
