@@ -29,7 +29,7 @@ Extension point ids follow `<owner>.<noun>`, with ONE singular camelCase noun (`
 ```ts
 import { Versioned, type RegistryDefinition } from "@checkstack/common";
 
-interface RegistryDefinition<TConfig> {
+interface RegistryDefinition<TConfig, TCapabilities> {
   id: string; // unique within the owning registry
   label: Text; // sentence case, shown in the UI
   description?: Text;
@@ -43,7 +43,7 @@ interface RegistryDefinition<TConfig> {
   stability?: "stable" | "beta" | "experimental";
   since?: string;
   keywords?: readonly Text[];
-  capabilities?: Readonly<Record<string, boolean | number | string>>;
+  capabilities?: TCapabilities; // flags, numbers or strings, readable without the code
 }
 ```
 
@@ -70,7 +70,7 @@ One concept has one name in every contract, whether you register a definition in
 
 Verbs follow the same idea. You contribute with `register(definition)`, where the argument IS the definition. `register` returns nothing, or a handle that does something for you (the speech library returns where your downloaded files are); a contribution leaves with its plugin, so there is no `dispose` and no `unregister`. A helper that declares something is called `define*` or `create*` and takes one object with `plugin: pluginMetadata`.
 
-`scripts/plugin-contract-names.test.ts` holds every extension point and every slot of this repository to this table, and `scripts/plugin-facing-object-args.test.ts` checks the one-object rule.
+In this repository, `scripts/plugin-contract-names.test.ts` holds every extension point and every slot of this repository to this table, and `scripts/plugin-facing-object-args.test.ts` checks the one-object rule.
 
 A queue backend, for example:
 
@@ -93,7 +93,7 @@ export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
 - Mark secret fields with `secret()` (see [Secrets](/checkstack/developer-guide/backend/secrets/)).
 - The wire DTOs keep their field names (`connectionSchema`, `configSchema`) so API snapshots do not change; the DTO builders map `config` onto them. The auth strategy DTOs serve the shared registry metadata (`label`, `description`, `icon`, `order`, `category`, ...) like every other registry.
 - Auth strategies are registry definitions like the others: `label`, `config` (a `Versioned`) and the shared metadata, plus a declared `kind`. Registration runs the bounds audit; `Versioned` checks the migration chain at construction. The ids of the four built-ins (`credential`, `github`, `ldap`, `saml`) are stored without a prefix; the id of every new strategy gets one.
-- Registry classes for health checks (`StrategyRegistry`, `CollectorRegistryStore`, `createHealthCheckRegistries`) live in `core/healthcheck-execution`; the health-check plugin owns them, registers both extension points and provides the read side as `healthcheckServices.healthCheckRegistry` and `healthcheckServices.collectorRegistry`. These resolve qualified ids (`<pluginId>.<id>`) only. The handle is bound to the calling plugin, so there is no `pluginMetadata` argument. A few handles register by kind (`usageMetricsExtensionPoint.register({ kind: "counter", ... })`) or carry a second operation that is not a registry entry (`entityKindExtensionPoint.registerKindExtension`, `triageScopeExtensionPoint.provideDirectory`).
+- Registry classes for health checks (`StrategyRegistry`, `CollectorRegistryStore`, `createHealthCheckRegistries`) live in `core/healthcheck-execution`; the health-check plugin owns them, registers both extension points and provides the read side as `healthcheckServices.healthCheckRegistry` and `healthcheckServices.collectorRegistry`. These resolve qualified ids (`<pluginId>.<id>`) only. The handle is bound to the calling plugin, so there is no `pluginMetadata` argument. Some definitions carry a `kind` when one point takes several shapes (`usageMetricsExtensionPoint.register({ kind: "counter", ... })`).
 - A data source or widget's wall-screen snapshot reader travels WITH its block: `dashboardBlockExtensionPoint.register({ ...spec, snapshot: reader })` registers once.
 
 ## How to write an id
@@ -151,7 +151,7 @@ const registry = createOwnedRegistry<MyDefinition>({
 // in the extension point factory: ({ plugin }) => ({ register: (definition) => { registry.register({ owner: plugin, definition }); } })
 ```
 
-`@checkstack/common` has the id helpers: `qualifyId`, `parseQualifiedId`, `isQualifiedBy`, `assertQualifiedBy`, `qualifiedIdSchema`. `scripts/registry-owned.test.ts` fails when a package owns an extension point without an owned registry.
+`@checkstack/common` has the id helpers: `qualifyId`, `parseQualifiedId`, `isQualifiedBy`, `assertQualifiedBy`, `qualifiedIdSchema`. In this repository, `scripts/registry-owned.test.ts` fails when a package owns an extension point without an owned registry.
 
 ### Qualifying persisted ids later
 
@@ -281,7 +281,7 @@ Run your plugin's `register()` and `init()` with `createTestPlugin` in a unit te
 
 The rules are part of the extension point: `createExtensionPoint({ plugin, id, contributions })` says for each method in which form the owner receives the id (`local`, `qualified`, `legacy`, `given`; the contributor writes the local id in every case but `given`) and which configs are audited. In this repository `scripts/extension-point-contributions.test.ts` keeps them in step with the registries.
 
-Add a test with an OLD stored row (an earlier version, a secret written in the old form) and assert it still loads through `config.parse`. `scripts/registry-stored-config-compat.test.ts` does this for every telemetry source and status-page widget, and `scripts/registry-id-stability.test.ts` pins every registered id and config version against a baseline that must never be regenerated.
+Add a test with an OLD stored row (an earlier version, a secret written in the old form) and assert it still loads through `config.parse`. In this repository, `scripts/registry-stored-config-compat.test.ts` does this for every telemetry source and status-page widget, and `scripts/registry-id-stability.test.ts` pins every registered id and config version against a baseline that must never be regenerated.
 
 ## Next steps
 

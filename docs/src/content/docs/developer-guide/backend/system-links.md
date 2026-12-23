@@ -1,5 +1,5 @@
 ---
-title: Stream to system links
+title: "Stream to system links"
 description: "How log, metric and trace streams link to catalog systems: the shared contract, the readable guard and the places a link shows up."
 ---
 
@@ -84,4 +84,21 @@ operator explicitly clicks to add; nothing is ever auto-applied.
 > Health-check ASSIGNMENTS remain the mechanism for "this check probes
 > this system". Stream links are about observability data ownership -
 > which system's logs/metrics/traces these are - and power navigation,
-> signals, and (later) AI context, not health state.
+> and signals, not health state.
+
+## Test it
+
+Every procedure of your stream plugin runs through `callRouter`, with the catalog as a fake. Prove that a system the caller cannot see is refused:
+
+```ts
+import { callRouterError, userPrincipal } from "@checkstack/test-utils-backend";
+
+const error = await callRouterError({
+  procedure: router.setSystemLinks, // built with a catalog client that lists no systems
+  input: { streamId: "stream-1", systemIds: ["hidden-system"] },
+  as: userPrincipal({ rules: ["mystream.stream.manage"] }),
+});
+expect(error.code).toBe("FORBIDDEN");
+```
+
+See [Backend utilities](/checkstack/developer-guide/testing/backend-utilities/).

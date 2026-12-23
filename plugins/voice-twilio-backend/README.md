@@ -9,4 +9,4 @@ Twilio Programmable Voice provider for the voice platform.
 - `src/schema.ts` / `src/store.ts` - the per-call table the webhooks coordinate through (any pod can answer).
 
 See the admin guide at `docs/src/content/docs/user-guide/` (voice) and the developer note at
-`docs/src/content/docs/developer-guide/backend/voice-twilio-provider.md`.
+`docs/src/content/docs/developer-guide/internals/voice-twilio-provider.md`.

@@ -1,5 +1,5 @@
 ---
-title: "Observability: Correlation IDs and Structured Logging"
+title: "Observability: correlation ids and structured logging"
 description: How every backend request gets a correlation id, plugin id and user id in its logs, and how your handler adds fields and metrics.
 ---
 
@@ -85,33 +85,26 @@ async function importBatch({ context }) {
 }
 ```
 
-`Logger.child` is optional on the interface so minimal test mocks do
-not have to implement it; production Winston loggers always do.
-Handlers that depend on it should branch on presence and fall back to
-the base logger when the method is absent.
+`Logger.child` is optional in the interface, so fall back to the base logger
+when it is absent. The platform's own logger always has it.
 
 ## Structured metadata vs. varargs
 
-The `Logger` methods accept a trailing argument list (`...args: unknown[]`)
-so the long-standing varargs callsites - `logger.error("…", err)` where
-`err` is an `Error`, or `logger.info("…", value1, value2)` - keep
-working unchanged. Winston's `splat` handling treats:
+The `Logger` methods accept a trailing argument list (`...args: unknown[]`).
+The logger treats:
 
 - a single trailing **`Error` instance** as a special-cased error
   payload (with `stack` and `message`), and
 - a single trailing **plain object** as structured metadata that gets
   merged into the log entry.
 
-For NEW code, prefer the structured-metadata shape:
+Prefer the structured-metadata shape:
 
 ```ts
 logger.info("imported items", { count, durationMs, source });
 ```
 
-Both shapes flow through the same vararg slot in the interface, so no
-overload churn is needed; the choice is purely stylistic and
-operational (structured metadata is far easier to grep in a log
-aggregator).
+Structured metadata is far easier to search in a log aggregator.
 
 > [!CAUTION]
 > The structured-metadata object is forwarded verbatim to the log
@@ -405,3 +398,21 @@ in-memory queue define their own instruments in their own packages
 `plugins/queue-memory-backend/src/metrics.ts`), so DB, health-check, and queue
 metrics populate with no per-plugin work. The platform keeps no domain metric
 names in `@checkstack/backend-api`.
+
+### Test what you log
+
+`createTestPlugin` gives your plugin a mock logger. Read it back and assert the call:
+
+```ts
+import { coreServices } from "@checkstack/backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+
+const t = createTestPlugin({ plugin });
+await t.boot();
+expect(t.services.get(coreServices.logger).info).toHaveBeenCalledWith(
+  "imported items",
+  expect.objectContaining({ count: 3 }),
+);
+```
+
+Instruments need no mock: they do nothing until the host turns the exporter on.

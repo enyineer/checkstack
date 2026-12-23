@@ -3,6 +3,8 @@ title: "Trace streams"
 description: "Distributed tracing in Checkstack: OTLP span ingestion into trace streams, tail-based sampling, storage tiers and the trace query API."
 ---
 
+This page is for people who change the tracestream plugin. To send traces into a stream from a plugin, read [Telemetry sources](/checkstack/developer-guide/backend/telemetry-sources/).
+
 The tracestream plugin adds the third observability signal next to log streams and metric streams: a **trace stream** receives spans (OTLP or native JSON), keeps a searchable per-trace summary index, tail-samples which traces retain their full span data, and aggregates per-operation RED buckets with real p95 latency. Trace streams are team-scopable exactly like their siblings, and they contribute the `traces` sink to the [telemetry platform](/checkstack/developer-guide/backend/telemetry-sources/), so configured telemetry sources can route spans into a bound trace stream.
 
 ## Architecture
@@ -18,7 +20,7 @@ core/tracestream-frontend  -> stream list/detail, trace search, waterfall
 @checkstack/ui             -> TraceWaterfall chart component
 ```
 
-All storage access goes through **port interfaces** (`src/storage/ports.ts`); the Postgres adapters are the only drizzle consumers. This is the deliberate seam for a future alternative trace store.
+All storage access goes through **port interfaces** (`src/storage/ports.ts`); the Postgres adapters are the only drizzle consumers.
 
 ## Ingestion
 
@@ -51,15 +53,16 @@ Head sampling drops exactly the traces an operator cares about, so tracestream d
 
 ## Query API
 
-The contract (`@checkstack/tracestream-common`) mirrors the reviewed stream RLAC modes. The notable reads: `searchTraces` (keyset-paginated summary search by service, operation, status, duration and time), `getTrace` (summary + spans for the waterfall), `getOpBuckets` (per-operation RED buckets with digest-backed `p95Ms`), `listServices` / `listOperations`, `getStreamOverview`, and the cross-stream `findTraceById`, which post-filters matches by the caller's stream grants - it powers every "View trace" jump the correlation phase adds. The Signals explorer reads across streams with `searchTracesAcrossStreams` (keyset cursor `(startTs, traceId, streamId)`) and `listServicesAcrossStreams`, scoped and authorized in the handler like the logstream multi-stream reads (see [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/)). `countTracesAcrossStreams` backs the tab count (`countSummariesInStreams`: one grouped count over `trace_summaries`). A trace stream has a nullable `environmentId` (`trace_streams.environment_id`, a bare catalog environment id with no foreign key, set on `createStream` and `updateStream`, where `null` clears it). The environment must exist in the catalog: `createStream` and `updateStream` reject an unknown id with a BAD_REQUEST (`createEnvironmentValidator` from `@checkstack/telemetry-backend-api`, backed by the catalog `getEnvironment` read). The catalog emits the `core.resource.deleted` hook (`coreHooks.resourceDeleted`, resource type `catalog.environment`) when an environment is deleted, from the admin API and from GitOps; the plugin subscribes in work-queue mode and sets `environment_id` to null on affected streams (`clearDeletedEnvironment`, idempotent). The storage port's `listForScope` returns it so the scope's `environmentId` keeps the streams of that environment plus the streams with none. Investigation links use `buildSignalsTraceHref`, which opens the trace on the Signals Traces tab over a window around the trace; `buildViewTraceHref` still targets the stream's own page.
+The contract (`@checkstack/tracestream-common`) mirrors the reviewed stream RLAC modes. The notable reads: `searchTraces` (keyset-paginated summary search by service, operation, status, duration and time), `getTrace` (summary + spans for the waterfall), `getOpBuckets` (per-operation RED buckets with digest-backed `p95Ms`), `listServices` / `listOperations`, `getStreamOverview`, and the cross-stream `findTraceById`, which post-filters matches by the caller's stream grants - it powers every "View trace" jump. The Signals explorer reads across streams with `searchTracesAcrossStreams` (keyset cursor `(startTs, traceId, streamId)`) and `listServicesAcrossStreams`, scoped and authorized in the handler like the logstream multi-stream reads (see [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/)). `countTracesAcrossStreams` backs the tab count (`countSummariesInStreams`: one grouped count over `trace_summaries`). A trace stream has a nullable `environmentId` (`trace_streams.environment_id`, a bare catalog environment id with no foreign key, set on `createStream` and `updateStream`, where `null` clears it). The environment must exist in the catalog: `createStream` and `updateStream` reject an unknown id with a BAD_REQUEST (`createEnvironmentValidator` from `@checkstack/telemetry-backend-api`, backed by the catalog `getEnvironment` read). The catalog emits the `core.resource.deleted` hook (`coreHooks.resourceDeleted`, resource type `catalog.environment`) when an environment is deleted, from the admin API and from GitOps; the plugin subscribes in work-queue mode and sets `environment_id` to null on affected streams (`clearDeletedEnvironment`, idempotent). The storage port's `listForScope` returns it so the scope's `environmentId` keeps the streams of that environment plus the streams with none. Investigation links use `buildSignalsTraceHref`, which opens the trace on the Signals Traces tab over a window around the trace; `buildViewTraceHref` still targets the stream's own page.
 
 ## Lifecycle events
 
-Every committed write to a trace stream announces the generic `core.resource.created`, `core.resource.updated` or `core.resource.deleted` hook with `resourceType: tracestreamResourceTypes.stream` and the affected ids (ids only; a listener re-reads the record through the API). The handlers call `emitResourceLifecycle` from `@checkstack/backend-api` after the service call returns, so a failed write emits nothing.
+Every committed write to a trace stream announces the generic `core.resource.created`, `core.resource.updated` or `core.resource.deleted` hook with `resourceType: tracestreamResourceTypes.stream` and the affected ids (ids only; a listener re-reads the record through the API). The service calls `emitResourceLifecycle` from `@checkstack/backend-api` with the transaction of the write (`tx`), so the event commits or rolls back with it.
 
 ```ts
 await emitResourceLifecycle({
-  emitHook: context.emitHook,
+  tx,
+  emitHook,
   event: "updated",
   resourceType: tracestreamResourceTypes.stream,
   ids: [stream.id],

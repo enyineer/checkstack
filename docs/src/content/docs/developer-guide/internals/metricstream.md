@@ -3,7 +3,9 @@ title: Metric streams backend
 description: Metric ingestion, push endpoints and telemetry sources, series storage and counter math, cardinality bounds and the health integration.
 ---
 
-The metric-stream plugin ingests metrics from pluggable sources, folds them into per-minute series aggregates, and exposes each stream as a health-check strategy. It lives in `metricstream-{common,backend,frontend}` and deliberately mirrors the [log streams backend](/checkstack/developer-guide/backend/logstream/): the same package shape, RLAC model, token scheme, flush design, retention tiers, and reference-protection lessons. Shared ingest primitives (source-token kit, authenticator with negative caching, pre-auth rate limiting, capped body reading, the bounded buffer and flush loop, and the telemetry batch-item helpers) come from `@checkstack/ingest-utils`, extracted from logstream so both plugins run one implementation. The OTLP wire codec lives in the browser-safe leaf `@checkstack/otlp-wire`; import it from there, not from `ingest-utils`.
+This page is for people who change the metricstream plugin. To send metrics into a stream from a plugin, read [Telemetry sources](/checkstack/developer-guide/backend/telemetry-sources/).
+
+The metric-stream plugin ingests metrics from pluggable sources, folds them into per-minute series aggregates, and exposes each stream as a health-check strategy. It lives in `metricstream-{common,backend,frontend}` and is built like the [log streams backend](/checkstack/developer-guide/internals/logstream/): the same package shape, access model, token scheme, flush design and retention tiers. Shared ingest primitives (source-token kit, authenticator with negative caching, pre-auth rate limiting, capped body reading, the bounded buffer and flush loop, and the telemetry batch-item helpers) come from `@checkstack/ingest-utils`. The OTLP wire codec lives in the browser-safe leaf `@checkstack/otlp-wire`; import it from there, not from `ingest-utils`.
 
 ## Where metrics enter
 
@@ -13,7 +15,7 @@ Metrics reach a stream two ways, both feeding the one shared `MetricIngestSink` 
 - **Telemetry-platform sources.** Configured ingestion (a Prometheus scrape) is a [telemetry source type](/checkstack/developer-guide/backend/telemetry-sources/), not a metricstream-owned mechanism. metricstream contributes the `metricstream.prometheus-scrape` pull source type, the `metricstream.push` push source type, and a `metrics` sink to the telemetry platform; the platform owns scheduling (its core reconciler) and satellite dispatch (the generic `telemetry-pull` capability), and routes the parsed series into the bound stream through the sink.
 
 > [!NOTE]
-> metricstream owns no scrape scheduling, queue or scrape-target storage. Scrape targets from earlier releases were migrated into `metricstream.prometheus-scrape` telemetry source instances (telemetry-backend migration `0001`), and a boot-time re-key moves any inline bearer secret into the telemetry platform's own secret channel.
+> metricstream owns no scrape scheduling, queue or scrape-target storage.
 
 The Prometheus scrape's URL passes the foundation SSRF egress guard (scheme allowlist plus the metadata/link-local deny ranges), whether it runs on core or a satellite; private RFC1918 space is deliberately allowed because internal exporters are the primary use case - the same trust model as the HTTP health check.
 
@@ -44,7 +46,7 @@ Both bucket reads select at most 20,000 series. `seriesLimit` is set when a sele
 
 - **Cardinality**: new series past the stream's `seriesCap` are dropped at flush (best-effort per pod-flush; bounded, self-correcting cross-pod overshoot), counted on the activity row, and surfaced as a deduplicated `series_cap` important event.
 - **Requests**: per-request datapoint caps, body-size and gzip-inflation caps, per-stream soft rate limits, and the pre-auth per-IP limiter mirror logstream exactly.
-- **Storage**: minute buckets roll into hourly atomically and age out per the stream's retention config; series and name registry rows are removed once their data is gone - unless a health check references the metric name, which protects the registry entries (the logstream protected-pattern lesson applied from day one).
+- **Storage**: minute buckets roll into hourly atomically and age out per the stream's retention config; series and name registry rows are removed once their data is gone - unless a health check references the metric name, which protects the registry entries.
 - A responsiveness load guard (`load-guard.it.test.ts`) locks in event-loop and same-pool probe latency bounds at 20k+ datapoints per second offered, with exact accepted-versus-persisted accounting.
 
 ## Multi-stream reads
@@ -53,11 +55,12 @@ Both bucket reads select at most 20,000 series. `seriesLimit` is set when a sele
 
 ## Lifecycle events
 
-Every committed write to a metric stream announces the generic `core.resource.created`, `core.resource.updated` or `core.resource.deleted` hook with `resourceType: metricstreamResourceTypes.stream` and the affected ids (ids only; a listener re-reads the record through the API). The handlers call `emitResourceLifecycle` from `@checkstack/backend-api` after the service call returns, so a failed write emits nothing.
+Every committed write to a metric stream announces the generic `core.resource.created`, `core.resource.updated` or `core.resource.deleted` hook with `resourceType: metricstreamResourceTypes.stream` and the affected ids (ids only; a listener re-reads the record through the API). The service calls `emitResourceLifecycle` from `@checkstack/backend-api` with the transaction of the write (`tx`), so the event commits or rolls back with it.
 
 ```ts
 await emitResourceLifecycle({
-  emitHook: context.emitHook,
+  tx,
+  emitHook,
   event: "updated",
   resourceType: metricstreamResourceTypes.stream,
   ids: [stream.id],

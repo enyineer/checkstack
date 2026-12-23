@@ -57,7 +57,7 @@ export function defineCapabilities<LocalKey extends string>(
 
 ### Display names come from plugin metadata
 
-The group heading of a capability in the role editor, the Guest access page, the Access checker and every AI answer is the plugin's display name. Declare it once, in sentence case, as `title` on `definePluginMetadata` (for example `title: "Health checks"`, never a title-cased plugin id like "Healthcheck"). `defineCapabilities` copies it onto each capability as `pluginTitle` and `auth.getCapabilities` serves it, so the frontend keeps no label map. `bun run check:capabilities` reports a plugin whose capabilities have no title.
+The group heading of a capability in the role editor, the Guest access page, the Access checker and every AI answer is the plugin's display name. Declare it once, in sentence case, as `title` on `definePluginMetadata` (for example `title: "Health checks"`, never a title-cased plugin id like "Healthcheck"). `defineCapabilities` copies it onto each capability as `pluginTitle` and `auth.getCapabilities` serves it, so the frontend keeps no label map. `bun run doctor` in your plugin (`bun run check:capabilities` in this repository) reports a plugin whose capabilities have no title.
 
 Resource types follow the same rule: give the resource a `label` and a `labelPlural` (both are required) and `auth.getResourceKinds` returns both, so a team page reads "Health checks" instead of a raw `healthcheck` id.
 
@@ -153,7 +153,7 @@ A dashboard data source spec (`defineDashboardDataSourceSpec`) must declare `req
 bun run check:capabilities
 ```
 
-The check fails on any registry issue, on a capability rule that no access rule defines, and on an access rule that belongs to no capability. It runs in CI (`pr-checks.yml`) and in `bun run check`.
+The check fails on any registry issue, on a capability rule that no access rule defines, and on an access rule that belongs to no capability. This command belongs to the Checkstack repository. In your own plugin, `bun run doctor` checks your capabilities.
 
 ## Personal state needs no capability
 
@@ -216,7 +216,7 @@ Escalation protection: a caller may only grant capabilities (and raw rules) they
 
 ### Guest presets
 
-`GUEST_ACCESS_PRESETS` in `@checkstack/auth-common` are named sets of guest-safe capabilities an admin applies to the Anonymous role in one step (Published pages only, Degraded systems, Status overview). They name capabilities by id. `auth-common` is a platform package and cannot import the domain `*-common` packages, so the ids are checked against the real registry by `bun run check:capabilities`:
+`GUEST_ACCESS_PRESETS` in `@checkstack/auth-common` are named sets of guest-safe capabilities an admin applies to the Anonymous role in one step (Published pages only, Degraded systems, Status overview). They name capabilities by id. `auth-common` is a platform package and cannot import the domain `*-common` packages, so the ids are checked against the real registry by `bun run check:capabilities` in this repository:
 
 ```ts
 import { GUEST_ACCESS_PRESETS, validateGuestPresets } from "@checkstack/auth-common";
@@ -229,3 +229,15 @@ Applying one sets exactly those capabilities (plus their `requires`) on Anonymou
 ### Agents and the API
 
 `auth.getCapabilities` returns the registry grouped by feature with the presets and guest presets, `auth.previewRoleChange` is the dry run (issues, capability diff, affected users, warnings), and `auth.proposeRole` is the AI mutate tool that wraps it. Roles are created and updated with `auth.createCustomRole` and `auth.updateCustomRole` only; the former flat-rule-list `createRole` and `updateRole` are removed.
+
+## Test it
+
+`createTestPlugin` lists what your plugin registered, and `validateCapabilityRegistry` finds mistakes in it:
+
+```ts
+import { validateCapabilityRegistry } from "@checkstack/common";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+
+const t = createTestPlugin({ plugin });
+expect(validateCapabilityRegistry({ capabilities: t.capabilities })).toEqual([]);
+```

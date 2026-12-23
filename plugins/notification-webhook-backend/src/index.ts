@@ -89,15 +89,17 @@ JSON payload to that URL for every notification the user is subscribed to.
 
 - Users configure their own URL (and optional signing secret) in their personal
   notification settings.
-- URLs that resolve to loopback, private/internal, cloud-metadata, or link-local
-  addresses are rejected to prevent server-side request forgery (SSRF).
+- URLs that resolve to the Checkstack server itself, to cloud-metadata or to
+  link-local addresses are rejected. Other private addresses are allowed, so an
+  endpoint in your own network works.
 - Set a request **timeout** below.
 `.trim();
 
 const userInstructions = `
 ## Set up your webhook
 
-1. Enter the **URL** of a publicly reachable HTTPS endpoint you control.
+1. Enter the **URL** of an HTTPS endpoint you control. Checkstack must be able to
+   reach it.
 2. Optionally set a **signing secret**. When set, each request includes an
    \`X-Checkstack-Signature\` header (\`sha256=<hmac>\`) computed over
    \`<timestamp>.<body>\`, plus an \`X-Checkstack-Timestamp\` header. Verify it
@@ -105,7 +107,8 @@ const userInstructions = `
 3. The request body is a stable JSON envelope (\`version\`, \`type\`, \`title\`,
    \`body\`, \`importance\`, \`action\`, \`subjects\`, \`timestamp\`).
 
-> **Note**: Internal/private addresses are blocked for security.
+> **Note**: Addresses of the Checkstack server itself and cloud-metadata
+> addresses are blocked. Other addresses in your own network work.
 `.trim();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

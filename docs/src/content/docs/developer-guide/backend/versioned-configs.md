@@ -560,7 +560,7 @@ Always:
 2. Keep backups before upgrading
 3. Validate migrated data
 
-## Next Steps
+## Next steps
 
 - [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/)
 - [Health Check System](/checkstack/developer-guide/backend/healthchecks/data-management/)

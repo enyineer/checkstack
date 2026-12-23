@@ -11,6 +11,8 @@
  *   `.github/workflows/deploy-docs.yml`, e.g. Storybook).
  * - An anchor (`/checkstack/<slug>/#heading`, `#heading`) must name a heading of
  *   the page: a wrong one opens the page at the top, and no build step says so.
+ * - A moved page keeps its old address (`docs/redirects.mjs`): the redirect must
+ *   end at a page, and no page may take the old address again.
  *
  * See `.claude/rules/docs-style.md` (Cross-links).
  */
@@ -18,6 +20,7 @@ import { describe, expect, it } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Glob } from "bun";
+import { movedPages } from "../docs/redirects.mjs";
 import { pageAnchors } from "./check-docs-links.logic";
 
 const ROOT = path.resolve(import.meta.dir, "..");
@@ -156,6 +159,13 @@ describe("docs links", () => {
       }
     }
     expect(broken).toEqual([]);
+  });
+
+  it("every moved page redirects to a page", () => {
+    const slugs = new Set(loadDocs().map(({ file }) => slugOf({ file })));
+    const moved = Object.entries(movedPages);
+    expect(moved.filter(([, to]) => !slugs.has(to))).toEqual([]);
+    expect(moved.filter(([from]) => slugs.has(from))).toEqual([]);
   });
 
   it("recognises the patterns", () => {

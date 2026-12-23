@@ -38,7 +38,7 @@ Node type ids are persisted on every node, so they are qualified with the contri
 
 **Outcome cards are end cards.** `voice.action` is one node type with three variants (Acknowledge, Escalate, Decline) that show as distinct palette cards. It is terminal: its `enter` says the confirmation and ends the call with the outcome (`CallOutcome` is `acknowledge`, `escalate`, `decline`, `timeout` or `hangup`). Behaviour is never a setting on a decision card: what `escalate` does lives in the on-call plugin, which reads the outcome from `voice.call.finished` (see the on-call guide), so a plugin that contributes its own end card does the same. One node type with an `action` field (rather than three types) keeps the validator's `recordsOutcome` rule and the editor's variant palette working unchanged; a plugin adds an outcome by contributing a node type of its own. Migration `0009_outcome_cards_terminal` folded what followed an outcome card (fixed Say cards, then a Hang up) into its `confirm` and dropped the `done` edge.
 
-**Ports are data.** A node type declares its ports as `PortDeclaration`s (`fixed` or `list`, see `flow-node-type.ts`) derived from the node's own configuration, for example "one port per item of `intents`, named `intent:{id}`, labeled `Says: {label}`". Data (not a function) is what lets the server-side validator and the editor in the browser compute the very same ports from `resolvePorts` / `outputPortsOf({ node, catalog })`. An output with no edge is an `unconnected-output` error: a call ends only at a `voice.hangup` node (ending a call is never a setting on an output; the old `endPorts` field was converted into Hang up nodes by migration `0008_hangup_nodes_for_end_ports`). `ports.test.ts` is a guard: every node type must declare its ports, and the validator must report each of them as unconnected until it is connected.
+**Ports are data.** A node type declares its ports as `PortDeclaration`s (`fixed` or `list`, see `flow-node-type.ts`) derived from the node's own configuration, for example "one port per item of `intents`, named `intent:{id}`, labeled `Says: {label}`". Data (not a function) is what lets the server-side validator and the editor in the browser compute the very same ports from `resolvePorts` / `outputPortsOf({ node, catalog })`. An output with no edge is an `unconnected-output` error: a call ends only at a `voice.hangup` node.
 
 **The catalog.** The backend serves every registered node type as a `FlowNodeTypeInfo` (`listFlowNodeTypes`): label and description resolved to strings, icon, category, ports, the JSON Schema of its configuration, the configuration of a new node, its variants (the palette shows "Acknowledge" and "Decline" as two variants of `voice.action`), and flags the validator needs (`asksCaller`, `recordsOutcome`, `textFields`). The pure functions of `voice-common` (`validateCallFlow`, `newFlowNode`, `outlineOrder`, ...) take a `FlowNodeCatalog` built from it, so a plugin's node type is validated and edited like a built-in one.
 
@@ -46,7 +46,7 @@ Node type ids are persisted on every node, so they are qualified with the contri
 
 **Loops.** A graph may loop, but every loop must pass through a node that asks the caller (`asksCaller: true`; `voice.keypress` and `voice.listen`). Such a node declares a retry limit (`maxVisits` of its `wait` step) and the interpreter counts every entry into it (whatever edge led there): past it the call ends as a `timeout`. `loop-without-limit` rejects a cycle made only of nodes that never ask the caller, which would run forever.
 
-The AI parts of a call have time budgets a flow can set, with platform defaults (compiled into every node, so a provider never guesses): `budgetSeconds` of an assistant-written `voice.say` node (default 4, at most 15), and `transcribeSeconds` (default 10, at most 30) and `assistantSeconds` (default 6, at most 20) of a `voice.listen` node. Past a budget the fallback text is spoken, the answer counts as not heard, or the node asks again; a call never waits longer. See [Speech recognition latency](#speech-recognition-latency).
+The AI parts of a call have time budgets a flow can set, with platform defaults (compiled into every node, so a provider never guesses): `budgetSeconds` of an assistant-written `voice.say` node (default 4, at most 15), and `transcribeSeconds` (default 10, at most 30) and `assistantSeconds` (default 6, at most 20) of a `voice.listen` node. Past a budget the fallback text is spoken, the answer counts as not heard, or the node asks again; a call never waits longer. See [Speech recognition latency](/checkstack/developer-guide/internals/speech-providers/#speech-recognition-latency).
 
 `compileCallFlow({ flow, locale, variables, nodes })` (async) compiles every node with its node type: the locale is resolved (falling back to `en`), `{{variables}}` are rendered (values are sanitized for speech), each node's edges are folded into `routes` (port to node id) and the result is the `CompiledCallFlow` a provider receives (`{ flowId, locale, messages, entryNodeId, nodes }`). A compiled node is `{ id, type, routes, compose?, ...the node type's compiled fields }`. It throws a `FlowCompileError` naming the node when its type is not installed or its configuration does not parse. The stored flow lives in `call_flows.graph` (a `jsonb` column); the compiled flow of a placed call in `call_records.compiled_flow`.
 
@@ -176,7 +176,7 @@ export default createFrontendPlugin({
 });
 ```
 
-A new node starts from `defaultConfig` (plus `configVersion` when your schema is above version 1) and may be incomplete while it is edited; the backend validates it on save. Test a node type end to end the way `core/voice-backend/src/flow-nodes/plugin-node.test.ts` does: register it on a registry with `flowNodeTypeExtensionFor`, validate, compile and interpret a flow that uses it, and check the migration from an older `configVersion`.
+A new node starts from `defaultConfig` (plus `configVersion` when your schema is above version 1) and may be incomplete while it is edited; the backend validates it on save. Test a node type end to end: register it on a registry with `flowNodeTypeExtensionFor`, validate, compile and interpret a flow that uses it, and check the migration from an older `configVersion`.
 
 ## The call flow editor
 
@@ -189,7 +189,7 @@ A new node starts from `defaultConfig` (plus `configVersion` when your schema is
 
 Connecting never needs a drag. Drag is one input; **tap to connect** is another: `tapPort` selects an output, `tapNode` connects it to the node activated next (`tapHangup` adds a Hang up node there), and the picker (`applyDestination`) is the third. The canvas nodes and edges are derived from the graph (`toCanvasNodes`, `toCanvasEdges`); a drag, a connection or a delete is written back as a graph edit. Each output is a labeled button (`aria-label` "Press 1 of alert: goes to acknowledge. Select to choose where it goes.") with its own drag handle, so everything is reachable by keyboard. `usePerformance().isLowPower` removes the minimap and the animated edges.
 
-The editor knows no node type by name: palette, icons, ports, summaries and the inspector come from the catalog (`listFlowNodeTypes`) and from the editors plugins contributed to `FlowNodeEditorSlot`; a node type without an editor gets the generic form. The editors of the six built-in node types (`flow-editor/builtin-editors.tsx`) register in that slot like any plugin's. `scripts/flow-node-types-open.test.ts` guards that the flow machinery stays free of node type names.
+The editor knows no node type by name: palette, icons, ports, summaries and the inspector come from the catalog (`listFlowNodeTypes`) and from the editors plugins contributed to `FlowNodeEditorSlot`; a node type without an editor gets the generic form. The editors of the six built-in node types (`flow-editor/builtin-editors.tsx`) register in that slot like any plugin's.
 
 Problems come from `validateCallFlow` (structure, instantly) and the backend's `validateFlow` (each node's own configuration, debounced), and the script preview from `previewFlow`. They are shown on the node and the exact output, in the problem list (which focuses the node) and in the save bar; the page blocks Save while any exists.
 
@@ -234,7 +234,7 @@ env.registerInit({
 
 Report these events with `onEvent`: `ringing`, `answered`, `no_answer`, `busy`, `failed`, `completed`, `digits` (with `stepId`), `speech` (with `stepId`, `text`, `confidence` and optionally the assistant's `reply`) and `timeout` (with `stepId`, when the prompt got no answer). `callId` makes placement idempotent: placing the same id twice must not dial twice.
 
-A provider that cannot keep a call in one process (Twilio reports from webhooks that land on any pod) does not use `onEvent`. It reports and reads through `voiceProviderHostRef`, a service the voice platform provides (`getCall`, `reportEvent`, `respond`, `resolveConfig`, all scoped to the calling provider and backed by the call record). See the [Twilio provider](/checkstack/developer-guide/backend/voice-twilio-provider/).
+A provider that cannot keep a call in one process (Twilio reports from webhooks that land on any pod) does not use `onEvent`. It reports and reads through `voiceProviderHostRef`, a service the voice platform provides (`getCall`, `reportEvent`, `respond`, `resolveConfig`, all scoped to the calling provider and backed by the call record). See the [Twilio provider](/checkstack/developer-guide/internals/voice-twilio-provider/).
 
 Provider ids are qualified by the contributing plugin (`voice-sip.sip`, `voice-twilio.twilio`); the host binds your plugin id and a duplicate throws, naming both plugins. A provider that reports through the provider host passes its QUALIFIED id. A provider declares what it can do in `capabilities` (the platform reads `capabilities.usesPlatformSpeech`, never the id) and its stored settings are a `Versioned` config, so a later shape change is a new version with a migration.
 
@@ -242,64 +242,13 @@ In development and tests the platform registers a `voice.fake` provider whose co
 
 ## Text to speech
 
-```ts
-export interface TtsEngine {
-  id: string;
-  label: Text;
-  precedence?: number;              // higher wins among available engines
-  checkAvailable(): Promise<{ available: true } | { available: false; reason: string }>;
-  synthesize(args: { text: string; locale: string; voice?: string }): Promise<TtsResult>;
-}
-// TtsResult: { audio: Uint8Array (8 kHz mono 16-bit PCM), format: "pcm_s16le_8k", durationMs }
-```
+A provider without its own speech receives a `TtsSynthesizer`, and a plugin can contribute an engine. [Speech providers](/checkstack/developer-guide/backend/speech-providers/) has the full contract of an engine and of its entry in the speech library.
 
-The engines come from the speech library (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)): Flite and espeak-ng run as subprocesses from the data volume (they are downloaded on request, never part of the image), and remote servers use an OpenAI-compatible client. If no engine is installed or configured, `checkAvailable` reports a configuration error that the voice settings and the test call show; nothing crashes. Synthesized prompts are cached keyed by engine, locale, voice and text, so every pod reuses them; a model engine (`chunked`) is spoken in short chunks that stream to the provider (`TtsSynthesizer.synthesizeStream`) and are cached per chunk in shared storage (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)). `@checkstack/voice-backend-api` exports `resamplePcm16` and `pcm16ToUlaw` for providers that need G.711.
+The engines come from the speech library (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)): Flite and espeak-ng run as subprocesses from the data volume (they are downloaded on request, never part of the image), and remote servers use an OpenAI-compatible client. If no engine is installed or configured, `checkAvailable` reports a configuration error that the voice settings and the test call show; nothing crashes. Synthesized prompts are cached keyed by engine, locale, voice and text, so every pod reuses them; a model engine (`chunked`) is spoken in short chunks that stream to the provider (`TtsSynthesizer.synthesizeStream`) and are cached per chunk in shared storage (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)). `@checkstack/voice-backend-api` exports `resamplePcm16`; the G.711 codecs live in the SIP provider.
 
 ## Speech to text
 
-```ts
-export interface SpeechToTextEngine {
-  id: string;
-  label: Text;
-  precedence?: number;              // higher wins among available engines
-  checkAvailable(): Promise<{ available: true } | { available: false; reason: string }>;
-  transcribe(args: {
-    audio: Uint8Array;              // 8 kHz mono 16-bit PCM
-    format: "pcm_s16le_8k" | "g711_ulaw_8k";
-    locale: string;
-    hints?: readonly string[];      // the node's phrases: a vocabulary bias
-    signal?: AbortSignal;
-  }): Promise<{ text: string; confidence: number }>;
-}
-```
-
-Contribute an engine with `speechToTextEngineExtensionPoint`. The whisper.cpp engine (the `speech-whisper` plugin) runs **whisper.cpp** (`whisper-cli`, built from the pinned MIT source in the `whisper-build` stage of the `Dockerfile`; the Alpine package is not used because it pulls GPL codecs into the image) as a subprocess with an argument array, the small English model, and the node's phrases as the initial prompt. The audio travels through a private temp directory that is always removed; confidence is the mean token probability.
-
-The model is not part of the image. `plugins/speech-whisper-backend/src/speech-model.ts` pins three English-only models (commit-pinned Hugging Face URLs, sizes and SHA-256): `whisper-small.en` (488 MB, more accurate), `whisper-base.en` (148 MB, about 3 times faster) and `whisper-tiny.en`. They are the **variants** of the `whisper-cpp` library entry: an install holds exactly one (`pinsOf({ entry, variantId })`), the administrator picks it on the whisper.cpp card, and `recommendedVariantOf({ variants, cpuCount })` proposes the first variant whose `minCpuCores` fits (`small.en` from 4 cores up, else `base.en`). `cpuCount` and whisper's thread count come from `effectiveCpuCount()` (exported by `voice-backend-api`), the smaller of the host's cores and the container's CPU quota (cgroup v2 `cpu.max`, or cgroup v1 `cpu.cfs_quota_us` over `cpu.cfs_period_us`, rounded down and never below 1), because `navigator.hardwareConcurrency` ignores `docker run --cpus` and Kubernetes limits. Installing, switching and uninstalling use the speech library procedures (`installSpeechEntry({ entryId, variantId? })`, `uninstallSpeechEntry`), not model-specific RPCs; there is no second model store.
-
-### Where the model lives with several pods
-
-Whisper models use the same state as every library entry (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)):
-
-- **The decision is shared.** The install row of `whisper-cpp` in `speech_installs` pins the chosen model (URL, SHA-256, size). Uninstalling deletes the row.
-- **The file is per pod.** Each pod's reconciler keeps it at `<CHECKSTACK_DATA_DIR>/voice/engines/whisper-cpp/<file>` and reports `ready` in `speech_pod_installs` only when the stamp of the pins is on its volume. `localFile({ entryId })` hands that path to the whisper engine, and only once the file is ready on THIS pod.
-- **Shared storage.** With a large-file storage adapter the model is downloaded once, under a database lease, into the `voice-speech` namespace; the other pods pull it from there. An administrator can also upload the file (`PUT /api/voice/speech-upload/<entryId>/<sha256>`), so no pod needs internet access.
-- **A shared volume needs no change.** If every pod mounts the same `voice/engines/` directory the stamp is already there and nothing is downloaded twice.
-
-**Upgrade path.** Before the library, the model was chosen in a config row (`speech-model.selected`), kept in `voice/models/` and reported in `speech-pod.<pod>` rows. `library/legacy-whisper.ts` imports that choice as an install row once (`insertInstallIfAbsent`, whichever pod boots first), deletes the old rows, and on every pod re-hashes the old file and moves it into the downloads folder when it matches the pin, so it is not downloaded again. A guard test (`speech-guards.test.ts`) fails when any other file mentions the old store.
-
-### Speech recognition latency
-
-Measured with whisper.cpp 1.9.6 on an Apple M2 Max, CPU only (`-ng`), median of 3 runs after a warm-up, speech synthesized by espeak-ng, the whole `transcribe` call (process start, model load, inference):
-
-| Audio | small.en 1 thread | small.en 2 | small.en 4 | base.en 1 | base.en 2 | base.en 4 |
-|---|---|---|---|---|---|---|
-| "What is wrong?" (1.3 s) | 8.4 s | 5.0 s | 3.0 s | 2.9 s | 1.7 s | 1.0 s |
-| "Yes, I will take it." (1.9 s) | 9.8 s | 5.3 s | 3.2 s | 3.1 s | 1.7 s | 1.1 s |
-| a 3.3 s sentence | 11.0 s | 6.2 s | 4.0 s | 3.7 s | 2.1 s | 1.3 s |
-| a 6.8 s sentence | 13.3 s | 7.1 s | 4.9 s | 4.5 s | 2.4 s | 1.4 s |
-
-The runtime image (Alpine, whisper.cpp 1.9.3, linux/arm64, CPU quota set with `docker run --cpus`) agrees: `small.en` answers "What is wrong?" and "Yes, I will take it." in 5.2 to 6.4 s with 2 CPUs and 3.6 s with 4; `base.en` in 2.1 s with 2 CPUs. `small.en` meets a 4 to 6 second answer budget only with about 4 free cores, and an M2 core is faster than a typical cloud vCPU. So: **use `base.en` on a server with 1 or 2 cores**, `small.en` with 4 or more, and raise a listen node's `transcribeSeconds` if the server is slow. `base.en` is less accurate on unusual words (the robotic espeak voice turned "yes" into nothing on some runs); the phrase hints and the keys cover that. Re-measure on your hardware with `plugins/speech-whisper-backend/src/whisper-engine.real.test.ts` (it prints the latency of each phrase when `WHISPER_MODEL_PATH` is set).
+Contribute an engine with `speechToTextEngineExtensionPoint`; [Speech providers](/checkstack/developer-guide/backend/speech-providers/) has the full contract.
 
 Providers get speech to text through `placeCall`'s `stt` argument, a `SpeechTranscriber`:
 
@@ -307,6 +256,7 @@ Providers get speech to text through `placeCall`'s `stt` argument, a `SpeechTran
 - `transcribe()` never throws. It returns `undefined` when no engine is ready, the pod is busy (at most 2 run at once and 6 wait; the rest are refused at once), the engine fails, or the time budget passes (`timeoutMs`, which the SIP provider sets from the node's `transcribeSeconds`; default 10 seconds, never more than 30). The provider treats that as an answer not understood, and the node's retry limit and no-answer output apply. Transcription runs in the call's worker, never on a request.
 
 A provider that has its own speech recognition (Twilio) does not use `stt`: it reports the text and confidence it got in the `speech` event, and the platform never transcribes it again (a guard test pins that only the speech service calls `transcribe`).
+
 
 ## The call assistant
 
@@ -347,7 +297,7 @@ env.getExtensionPoint(callConversationEngineExtensionPoint).register(createCallA
 
 ## The voice notification strategy
 
-The plugin registers a `voice` notification strategy. A user saves a phone number or SIP address as their channel config. The flow of a call is chosen in this order: the `callFlowId` the notification carries (an on-call escalation level sets it; `NotificationPayload.callFlowId` is an opaque string the strategy passes on as `requestedFlowId`), else the default flow of the person's team, else the global default, else the built-in text. An unknown or deleted `callFlowId` falls through to the defaults. The platform mints an acknowledge handle for every message to the channel; a key mapped to **acknowledge** resolves it through `directAcknowledgeServiceRef` from `@checkstack/notification-backend`, which runs the action as the person called, exactly like a chat button click after the chat account is linked.
+The plugin registers a `voice` notification strategy. A user saves a phone number or SIP address as their channel config. The flow of a call is chosen in this order: the `callFlowId` the notification carries (an on-call escalation level sets it; `NotificationPayload.callFlowId` is an opaque string the strategy passes on as `requestedFlowId`), else the default flow of the person's team, else the global default, else the built-in text. An unknown or deleted `callFlowId` falls through to the defaults. The platform mints an acknowledge handle for every message to the channel; a key mapped to **acknowledge** resolves it through `directAcknowledgeServiceRef` from `@checkstack/notification-backend-api`, which runs the action as the person called, exactly like a chat button click after the chat account is linked.
 
 Placing a call is a queue job (`voice-place-call`, idempotent on the call id) so it runs on exactly one pod. Call records, the interpreter state and the acknowledge handle live in Postgres, so any pod can handle the next provider event.
 
@@ -355,7 +305,7 @@ A call whose provider never reports an end (a lost webhook, a pod that died mid-
 
 ## Lifecycle announcements
 
-Creating, updating or deleting a call flow announces `core.resource.created`, `updated` or `deleted` for `voiceResourceTypes.callFlow`. Making a flow its scope's default also announces `updated` with `changedFields: ["isDefault"]` for the flow that lost the default. The speech library hook is `voice.speech-library.changed` (the old id `voice.speech-library.changed` is still drained).
+Creating, updating or deleting a call flow announces `core.resource.created`, `updated` or `deleted` for `voiceResourceTypes.callFlow`. Making a flow its scope's default also announces `updated` with `changedFields: ["isDefault"]` for the flow that lost the default. The speech library hook is `voice.speech-library.changed`.
 
 ## Access
 

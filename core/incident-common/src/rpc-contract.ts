@@ -292,7 +292,7 @@ export const incidentContract = {
         "Notifies everyone who follows the incident, an affected system, one of their groups or all incidents, with the title, severity and initial message.",
       ],
       notes: [
-        "You need manage on each referenced system, or a create-capability grant on incidents.",
+        "A team member needs the Responder role or higher on each referenced system, or a create grant on incidents. A role with the operate incidents rule may use any system.",
         "The incident can carry a health override that forces the affected systems' derived health.",
       ],
       idempotent: false,
@@ -314,7 +314,8 @@ export const incidentContract = {
     // `setResourceOwner`. The `idField: "id"` tells the middleware which field
     // of the response carries the new resource's id. Grants are keyed by
     // incident id, matching the `TeamAccessEditor` usage in IncidentEditor.
-    // Anyone who can MANAGE a referenced system may create one for it; the
+    // A team grant at OPERATE (Responder) or higher on every referenced system
+    // authorizes it; the
     // result stays globally readable. Falls back to a per-type
     // create-capability grant when no parent gate matches.
     instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id", parent: { type: catalogResourceTypes.system, idParam: "systemIds" } },

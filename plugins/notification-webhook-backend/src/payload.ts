@@ -24,7 +24,7 @@ export const webhookSubjectSchema = z.object({
 /**
  * The JSON body POSTed to a subscriber's webhook URL. This is the plugin's
  * public contract - documented under
- * `docs/.../notifications/webhook-channel`. Keep it additive.
+ * `docs/src/content/docs/user-guide/guides/receive-webhook-notifications.md`. Keep it additive.
  */
 export const webhookPayloadSchema = z.object({
   /** Envelope version; receivers switch on this. */
