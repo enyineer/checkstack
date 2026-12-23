@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
+import { ArrayItemRow } from "../src/components/DynamicForm/ArrayItemRow";
 import { FieldFallbackNotice } from "../src/components/DynamicForm/ContributedField";
 import { DynamicOptionsField } from "../src/components/DynamicForm/DynamicOptionsField";
 import { FormBody } from "../src/components/DynamicForm/FormBody";
@@ -7,6 +8,11 @@ import { FormField } from "../src/components/DynamicForm/FormField";
 import { JsonField } from "../src/components/DynamicForm/JsonField";
 import { MultiTypeEditorField } from "../src/components/DynamicForm/MultiTypeEditorField";
 import { PickOrTemplateField } from "../src/components/DynamicForm/PickOrTemplateField";
+import {
+  SecretField,
+  SecretRecordField,
+  SecretTextareaField,
+} from "../src/components/DynamicForm/SecretFields";
 import type {
   JsonSchema,
   JsonSchemaProperty,
@@ -199,3 +205,68 @@ export const FallbackNotice: Story = {
     </div>
   ),
 };
+
+const SecretFieldsDemo = () => {
+  const [token, setToken] = useState("");
+  const [key, setKey] = useState("");
+  const [headers, setHeaders] = useState<Record<string, unknown>>({ Authorization: "" });
+  return (
+    <div className="max-w-md space-y-6">
+      <SecretField
+        id="part-token"
+        row={{ label: "API token", required: true }}
+        value={token}
+        storedSecret
+        onChange={(next) => setToken(typeof next === "string" ? next : "")}
+      />
+      <SecretTextareaField
+        id="part-key"
+        row={{ label: "Private key", hint: "The whole file, with its first and last line." }}
+        value={key}
+        onChange={(next) => setKey(typeof next === "string" ? next : "")}
+      />
+      <SecretRecordField
+        id="part-headers"
+        row={{ label: "Secret headers", optional: true }}
+        path="headers"
+        value={headers}
+        onChange={(next) =>
+          setHeaders(typeof next === "object" && next !== null ? { ...next } : {})
+        }
+      />
+    </div>
+  );
+};
+
+/** One secret line, a secret of several lines, and named secrets. */
+export const SecretFields: Story = { render: () => <SecretFieldsDemo /> };
+
+const ArrayItemRowDemo = () => {
+  const [hosts, setHosts] = useState(["api.example.com", ""]);
+  return (
+    <div className="max-w-md space-y-3">
+      {hosts.map((host, index) => (
+        <ArrayItemRow
+          key={index}
+          item={host}
+          label={`Host ${index + 1}`}
+          isObject={false}
+          onRemove={() => setHosts(hosts.filter((_, at) => at !== index))}
+        >
+          <FormRow label={`Host ${index + 1}`} htmlFor={`host-${index}`}>
+            <Input
+              id={`host-${index}`}
+              value={host}
+              onChange={(event) =>
+                setHosts(hosts.map((old, at) => (at === index ? event.target.value : old)))
+              }
+            />
+          </FormRow>
+        </ArrayItemRow>
+      ))}
+    </div>
+  );
+};
+
+/** One entry of a list. A filled entry asks before it goes, an empty one does not. */
+export const ListEntry: Story = { render: () => <ArrayItemRowDemo /> };

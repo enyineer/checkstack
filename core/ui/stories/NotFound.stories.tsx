@@ -3,6 +3,7 @@ import {
   NotFound,
   PageNotFound as PageNotFoundPage,
 } from "../src/components/NotFound";
+import { PageWayOut } from "../src/components/pageWayOut";
 
 const meta: Meta<typeof NotFound> = {
   title: "Components/Feedback/NotFound",
@@ -32,3 +33,12 @@ export const Phone: Story = {
 
 /** An address that leads nowhere. */
 export const PageNotFound: Story = { render: () => <PageNotFoundPage /> };
+
+/** The ways out every such page ends with: Home, and back when there is a page to go back to. */
+export const WaysOut: StoryObj = {
+  render: () => (
+    <div className="flex flex-wrap gap-2">
+      <PageWayOut />
+    </div>
+  ),
+};

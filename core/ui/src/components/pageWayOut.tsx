@@ -15,7 +15,7 @@ function hasPreviousPage(): boolean {
 }
 
 /** "Go back", drawn only when the app has a page to go back to. */
-export function GoBackButton(): React.ReactElement | null {
+function GoBackButton(): React.ReactElement | null {
   const navigate = useNavigate();
   if (!hasPreviousPage()) return null;
   return (
