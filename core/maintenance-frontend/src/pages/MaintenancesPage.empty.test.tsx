@@ -1,5 +1,5 @@
 import "@checkstack/test-utils-frontend/setup";
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   adminPersona,
   cleanup,
@@ -40,6 +40,15 @@ describe("MaintenancesPage with no maintenance", () => {
 });
 
 describe("MaintenancesPage on a phone", () => {
+  // A list mounts only the layout that fits, so the screen has to be a phone.
+  const desktopWidth = window.innerWidth;
+  beforeEach(() => {
+    window.innerWidth = 390;
+  });
+  afterEach(() => {
+    window.innerWidth = desktopWidth;
+  });
+
   it("spells the main action out and keeps Delete in the menu, last", async () => {
     const now = new Date();
     const view = await renderPlugin({
@@ -71,11 +80,11 @@ describe("MaintenancesPage on a phone", () => {
         mockApi(CatalogApi, { listSystems: async () => ({ systems: [] }) }),
       ],
     });
-    const buttons = await view.findAllByRole("button", { name: "Complete Checkout is slow" });
-    // The card shows the word; the table row beside it (desktop) shows an icon.
-    const button = buttons.find((candidate) => candidate.textContent === "Complete");
-    expect(button).toBeDefined();
-    const actions = button?.parentElement;
+    const button = await view.findByRole("button", { name: "Complete Checkout is slow" });
+    // Cards spell the action out; only the table shows it as an icon.
+    expect(button.textContent).toBe("Complete");
+    expect(view.container.querySelector("table")).toBeNull();
+    const actions = button.parentElement;
     expect(actions?.textContent).not.toContain("Delete");
     expect(actions?.querySelector('[aria-label^="Delete"]')).toBeNull();
     const menu = view.getByRole("button", { name: "More actions for Checkout is slow" });
