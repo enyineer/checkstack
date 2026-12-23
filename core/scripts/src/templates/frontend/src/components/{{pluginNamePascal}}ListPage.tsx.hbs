@@ -4,21 +4,21 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   DataTable,
-  DateTimeText,
   ListEmptyState,
   PageLayout,
   QueryBoundary,
-  RowAction,
-  RowActions,
+  timeColumn,
   useConfirm,
-  type DataTableColumn,
+  type ListColumns,
 } from "@checkstack/ui";
 import { {{pluginNamePascal}}Api, type {{pluginNamePascal}}Item } from "{{commonImport up=1}}";
 import { Create{{pluginNamePascal}}ItemDialog } from "./Create{{pluginNamePascal}}ItemDialog";
 
+const ITEM_NOUN = { singular: "item", plural: "items" };
+
 export const {{pluginNamePascal}}ListPage = () => {
   const client = usePluginClient({{pluginNamePascal}}Api);
-  const confirm = useConfirm();
+  const { confirmDelete } = useConfirm();
   const [creating, setCreating] = useState(false);
 
   // A gated read: it never fires for a caller the contract refuses.
@@ -35,60 +35,53 @@ export const {{pluginNamePascal}}ListPage = () => {
     onSuccess: () => setCreating(false),
   });
   const deleteItem = client.deleteItem.useGatedMutation({
-    toast: { ok: "Item deleted", fail: "Failed to delete item" },
+    toast: { ok: "Item deleted" },
   });
 
-  const handleDelete = async (item: {{pluginNamePascal}}Item) => {
-    const confirmed = await confirm({
-      title: "Delete item",
-      description: `Delete "${item.name}"? This cannot be undone.`,
-      confirmLabel: "Delete",
-      variant: "danger",
+  // The dialog stays open while the item is being deleted and shows the reason
+  // in place when that fails, so the mutation needs no failure toast.
+  const askToDelete = (item: {{pluginNamePascal}}Item) =>
+    confirmDelete({
+      type: "item",
+      name: item.name,
+      loses: "Its description goes with it.",
+      run: () => deleteItem.mutateAsync({ id: item.id }),
     });
-    if (confirmed) deleteItem.mutate({ id: item.id });
-  };
 
-  const columns: DataTableColumn<{{pluginNamePascal}}Item>[] = [
-    {
-      id: "name",
-      header: "Name",
-      cell: (item) => <span className="font-medium">{item.name}</span>,
-      sortValue: (item) => item.name,
-      searchValue: (item) => item.name,
-    },
-    {
-      id: "description",
-      header: "Description",
-      cell: (item) => item.description,
-      searchValue: (item) => item.description ?? "",
-    },
-    {
-      id: "createdAt",
-      header: "Created",
-      cell: (item) => <DateTimeText value={item.createdAt} />,
-      sortValue: (item) => item.createdAt.getTime(),
-    },
-    ...(deleteItem.allowed
-      ? [
-          {
-            id: "actions",
-            header: "Actions",
-            headClassName: "text-right",
-            cell: (item: {{pluginNamePascal}}Item) => (
-              <RowActions>
-                <RowAction
-                  icon={Trash2}
-                  label={`Delete ${item.name}`}
-                  tone="destructive"
-                  disabled={deleteItem.isPending}
-                  onClick={() => void handleDelete(item)}
-                />
-              </RowActions>
-            ),
-          },
-        ]
-      : []),
-  ];
+  // Say what each column IS. The table orders them, drops the less important
+  // ones when it gets narrow, and draws the same slots as cards on a phone.
+  const columns: ListColumns<{{pluginNamePascal}}Item> = {
+    name: { text: (item) => item.name },
+    facts: [
+      {
+        id: "description",
+        header: "Description",
+        priority: "low",
+        card: true,
+        width: "16rem",
+        cell: (item) => item.description,
+        searchValue: (item) => item.description ?? "",
+      },
+      timeColumn({
+        id: "createdAt",
+        header: "Created",
+        value: (item) => item.createdAt,
+      }),
+    ],
+    actions: (item) =>
+      deleteItem.allowed
+        ? {
+            more: [
+              {
+                icon: Trash2,
+                label: "Delete",
+                tone: "destructive",
+                onClick: () => void askToDelete(item),
+              },
+            ],
+          }
+        : undefined,
+  };
 
   const createButton = createItem.allowed ? (
     <Button onClick={() => setCreating(true)}>New item</Button>
@@ -100,9 +93,9 @@ export const {{pluginNamePascal}}ListPage = () => {
         {(items) => (
           <DataTable
             data={items}
+            noun={ITEM_NOUN}
             columns={columns}
             getRowId={(item) => item.id}
-            searchPlaceholder="Search items..."
             emptyState={
               <ListEmptyState
                 resource="items"

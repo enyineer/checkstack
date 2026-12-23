@@ -51,4 +51,5 @@ export const upgradeNoticeExtensionPoint = createExtensionPoint<UpgradeNoticeExt
   description:
     "Tell administrators once what an upgrade changed for their instance, with the exact fix when a person has to act.",
   since: "1.0.0",
+  contributions: { register: { ids: "local" } },
 });

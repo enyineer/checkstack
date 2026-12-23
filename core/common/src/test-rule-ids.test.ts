@@ -6,6 +6,7 @@ import { testRuleIds } from "./test-rule-ids";
 const read = defineAccessRule(testPluginMetadata({ pluginId: "widget" }), {
   resource: "item",
   label: "Item",
+  labelPlural: "Items",
   level: "read",
   description: "Read items",
 });

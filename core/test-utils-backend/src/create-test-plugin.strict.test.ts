@@ -73,7 +73,7 @@ describe("createTestPlugin refuses what the host refuses", () => {
       createTestPlugin({
         plugin: pluginWith({
           register: (env) => {
-            for (const cron of crons) env.registerJob({ id: "tick", cron, run: async () => {} });
+            for (const cron of crons) env.registerJob({ id: "tick", label: "Tick", cron, run: async () => {} });
           },
         }),
       });
