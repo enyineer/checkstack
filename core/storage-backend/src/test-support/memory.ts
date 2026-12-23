@@ -118,6 +118,11 @@ export function createMemoryConfig(): ConfigService & {
     async getRedacted({ id }) {
       return data.get(id) as never;
     },
+    async getMany({ entries }) {
+      return new Map(
+        entries.flatMap(({ id }) => (data.has(id) ? [[id, data.get(id)] as const] : [])),
+      ) as never;
+    },
     async delete({ id }) {
       data.delete(id);
     },

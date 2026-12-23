@@ -52,6 +52,8 @@ function fakeConfigService(): ConfigService {
   return {
     get: async ({ id }) => store.get(id) as never,
     getRedacted: async ({ id }) => store.get(id) as never,
+    getMany: async ({ entries }) =>
+      new Map(entries.flatMap(({ id }) => (store.has(id) ? [[id, store.get(id)] as const] : []))) as never,
     set: async ({ id, data }) => {
       store.set(id, data);
     },

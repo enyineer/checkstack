@@ -56,7 +56,7 @@ export const automationDefinitionBrokenProblem = defineProblemKind({
   localId: "definition-broken",
   label: "Automation needs attention",
   description: "A stored automation refers to something that does not exist, so it cannot run as written.",
-  icon: "TriangleAlert",
+  icon: "CircleExclamationPoint",
   key: new Versioned({ version: 1, schema: z.object({ automationId: z.string() }) }),
   evidence: new Versioned({ version: 1, schema: z.object({
     automationName: z.string(),

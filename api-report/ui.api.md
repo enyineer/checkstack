@@ -545,11 +545,6 @@ const DENSITY_STORAGE_KEY: "checkstack-ui-density"
 const DISTRIBUTION_OTHER_ID: "__other"
 ```
 
-### DOCS_ROOT_URL
-```ts
-const DOCS_ROOT_URL: "https://enyineer.github.io/checkstack"
-```
-
 ### DangerZone
 ```ts
 function DangerZone({ id, title, description, actionLabel, actionIcon, confirm, onConfirm, pending, disabled, }: DangerZoneProps): React.ReactElement
@@ -4312,7 +4307,7 @@ const resolveDensity: ({ value, fallback, }: { value: unknown; fallback?: Densit
 
 ### resolveDocsUrl
 ```ts
-function resolveDocsUrl({ docsPath, root, }: { docsPath: string | undefined; root?: string; }): string | undefined
+function resolveDocsUrl({ docsPath, }: { docsPath: string | undefined; }): string | undefined
 ```
 
 ### resolveEffectiveStatuses

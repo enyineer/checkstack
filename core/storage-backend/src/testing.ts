@@ -174,6 +174,11 @@ export async function createTestFolderStorage({
     async getRedacted({ id }) {
       return rows.get(id) as never;
     },
+    async getMany({ entries }) {
+      return new Map(
+        entries.flatMap(({ id }) => (rows.has(id) ? [[id, rows.get(id)] as const] : [])),
+      ) as never;
+    },
     async set({ id, data }) {
       rows.set(id, data);
     },

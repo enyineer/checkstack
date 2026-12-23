@@ -3492,6 +3492,21 @@
           "name": {
             "type": "string"
           },
+          "needsAttention": {
+            "additionalProperties": false,
+            "properties": {
+              "reasons": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "reasons"
+            ],
+            "type": "object"
+          },
           "runAs": {
             "type": [
               "string",
@@ -5283,6 +5298,21 @@
           },
           "name": {
             "type": "string"
+          },
+          "needsAttention": {
+            "additionalProperties": false,
+            "properties": {
+              "reasons": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "reasons"
+            ],
+            "type": "object"
           },
           "runAs": {
             "type": [
@@ -10941,6 +10971,21 @@
                 "name": {
                   "type": "string"
                 },
+                "needsAttention": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "reasons": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "reasons"
+                  ],
+                  "type": "object"
+                },
                 "runAs": {
                   "type": [
                     "string",
@@ -14001,6 +14046,21 @@
           "name": {
             "type": "string"
           },
+          "needsAttention": {
+            "additionalProperties": false,
+            "properties": {
+              "reasons": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "reasons"
+            ],
+            "type": "object"
+          },
           "runAs": {
             "type": [
               "string",
@@ -17046,6 +17106,21 @@
           },
           "name": {
             "type": "string"
+          },
+          "needsAttention": {
+            "additionalProperties": false,
+            "properties": {
+              "reasons": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "reasons"
+            ],
+            "type": "object"
           },
           "runAs": {
             "type": [

@@ -111,7 +111,6 @@
       "DEFAULT_STATE_FOOTPRINT": "const",
       "DENSITY_STORAGE_KEY": "const",
       "DISTRIBUTION_OTHER_ID": "const",
-      "DOCS_ROOT_URL": "const",
       "DangerZone": "function",
       "DangerZoneProps": "interface",
       "DataTable": "function",

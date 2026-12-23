@@ -60,7 +60,7 @@ function validator() {
       describeInvalidField: ({ field }) =>
         field === "latencyMs" ? undefined : `No field "${field}".`,
     }),
-    { pluginId: "demo", title: "Demo" },
+    { pluginId: "demo" },
   );
   const deps = { triggerRegistry, actionRegistry: createActionRegistry() };
   return (definition: unknown) => collectDefinitionIssues(definition, deps);

@@ -16,6 +16,7 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
+import type { ResourceType } from "@checkstack/common";
 import type { Pool } from "pg";
 import * as schema from "./schema";
 import { RelationTupleStore } from "./relation-tuple-store";
@@ -58,8 +59,8 @@ describe.skipIf(!isIntegrationEnabled())("myTeamGrantTypes next to the older ans
     inheritance.register({
       owner: { pluginId: "incident" },
       edge: {
-        childType: INCIDENT,
-        parentType: SYSTEM,
+        childType: INCIDENT as ResourceType,
+        parentType: SYSTEM as ResourceType,
         kind: "operational",
         parentsOf: async () => new Map(),
         childrenOf: async () => new Map(),

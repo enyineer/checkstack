@@ -27,7 +27,7 @@ const ANOMALY_SENSITIVITY_MULTIPLIERS: readonly [0.5, 0.7, 1, 1.5, 2, 2.5, 3]
 
 ### APP_DOC_SLUGS
 ```ts
-const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/slo"; readonly incidents: "user-guide/concepts/incidents"; readonly automations: "user-guide/concepts/automations"; readonly findabilityTelemetry: "user-guide/reference/findability-telemetry"; }
+const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/ ...[len=1404 sha1=2b3344ef16f6]
 ```
 
 ### AUTOMATION_SECRET_MARKER_PREFIX
@@ -138,6 +138,11 @@ type AnyText = Text | StoredText;
 ### ApiProtocolPrefix
 ```ts
 type ApiProtocolPrefix = "/api" | "/rest";
+```
+
+### AppDocSlug
+```ts
+type AppDocSlug = (typeof APP_DOC_SLUGS)[AppDocSlugKey];
 ```
 
 ### AppDocSlugKey
@@ -518,6 +523,16 @@ const DEV_PERSONA_TEAM: { readonly id: "dev-team"; readonly name: "Dev team"; re
 ### DEV_PERSONA_USERS
 ```ts
 const DEV_PERSONA_USERS: { readonly editor: { readonly id: "dev-editor"; readonly name: "Dev Editor"; readonly email: "editor@checkstack.local"; }; readonly viewer: { readonly id: "dev-viewer"; readonly name: "Dev Viewer"; readonly email: "viewer@checkstack.local"; }; }
+```
+
+### DOCS_BASE_PATH
+```ts
+const DOCS_BASE_PATH: "/checkstack"
+```
+
+### DOCS_SITE_URL
+```ts
+const DOCS_SITE_URL: "https://enyineer.github.io/checkstack"
 ```
 
 ### DURATION_STORAGE_UNITS
@@ -1197,7 +1212,7 @@ const PLUGIN_API_VERSION: 1
 
 ### PLUGIN_ERRORS_DOC_PATH
 ```ts
-const PLUGIN_ERRORS_DOC_PATH: "/checkstack/developer-guide/reference/boot-rules/"
+const PLUGIN_ERRORS_DOC_PATH: string
 ```
 
 ### PLUGIN_ERROR_CODES
@@ -2683,7 +2698,12 @@ const devPersonaSchema: z.ZodEnum<{ admin: "admin"; viewer: "viewer"; editor: "e
 
 ### docsPath
 ```ts
-function docsPath(slug: string): string
+function docsPath({ slug, anchor, }: { slug: AppDocSlug; anchor?: string; }): string
+```
+
+### docsUrl
+```ts
+function docsUrl({ slug, anchor, }: { slug: AppDocSlug; anchor?: string; }): string
 ```
 
 ### egressErrorText
@@ -4055,5 +4075,42 @@ function writeSystemFilter({ searchParams, systemId, systemName, }: { searchPara
 ### zoomOutTimeRange
 ```ts
 function zoomOutTimeRange({ range, }: { range: ResolvedTimeRange; }): TimeRange
+```
+
+## entry ./docs-links
+
+### APP_DOC_SLUGS
+```ts
+const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/ ...[len=1404 sha1=2b3344ef16f6]
+```
+
+### AppDocSlug
+```ts
+type AppDocSlug = (typeof APP_DOC_SLUGS)[AppDocSlugKey];
+```
+
+### AppDocSlugKey
+```ts
+type AppDocSlugKey = keyof typeof APP_DOC_SLUGS;
+```
+
+### DOCS_BASE_PATH
+```ts
+const DOCS_BASE_PATH: "/checkstack"
+```
+
+### DOCS_SITE_URL
+```ts
+const DOCS_SITE_URL: "https://enyineer.github.io/checkstack"
+```
+
+### docsPath
+```ts
+function docsPath({ slug, anchor, }: { slug: AppDocSlug; anchor?: string; }): string
+```
+
+### docsUrl
+```ts
+function docsUrl({ slug, anchor, }: { slug: AppDocSlug; anchor?: string; }): string
 ```
 

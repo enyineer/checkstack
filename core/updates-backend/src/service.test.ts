@@ -17,6 +17,11 @@ function fakeConfigService(store: Map<string, unknown>): ConfigService {
     async getRedacted<T>(): Promise<Partial<T> | undefined> {
       throw new Error("not used in these tests");
     },
+    async getMany({ entries }: { entries: ReadonlyArray<{ id: string }> }) {
+      return new Map(
+        entries.flatMap(({ id }) => (store.has(id) ? [[id, store.get(id)] as const] : [])),
+      ) as never;
+    },
     async delete({ id }: { id: string }): Promise<void> {
       store.delete(id);
     },

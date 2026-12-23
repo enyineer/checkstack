@@ -79,6 +79,23 @@ export function createDatabaseConfigReader({
       });
     },
     getRedacted: readOnly,
+    // The prefetch reader serves a handful of known ids at boot, never a page.
+    async getMany<T>({
+      entries,
+    }: {
+      entries: ReadonlyArray<{ id: string; config: Versioned<T> }>;
+    }): Promise<Map<string, T>> {
+      const found = new Map<string, T>();
+      for (const { id, config } of entries) {
+        const data = await load({ id, config });
+        if (data === undefined) continue;
+        found.set(
+          id,
+          parseStoredConfig({ schema: config.schema, data, onBoundViolation: () => {} }),
+        );
+      }
+      return found;
+    },
     set: readOnly,
     delete: readOnly,
     async list(): Promise<string[]> {

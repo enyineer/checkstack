@@ -199,6 +199,8 @@ function memoryConfigService(): ConfigService & {
       store.set(id, data);
     },
     get: async ({ id }) => store.get(id) as never,
+    getMany: async ({ entries }) =>
+      new Map(entries.flatMap(({ id }) => (store.has(id) ? [[id, store.get(id)] as const] : []))) as never,
     getRedacted: async <T,>({ id, config }: { id: string; config: Versioned<T> }) => {
       if (!store.has(id)) return;
       const data = z.record(z.string(), z.unknown()).parse(store.get(id));

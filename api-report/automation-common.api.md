@@ -17,7 +17,7 @@ const AUTOMATION_DURATION_FIELDS: { readonly dwell: { readonly storedAs: "object
 
 ### AUTOMATION_FIELD_HELP
 ```ts
-const AUTOMATION_FIELD_HELP: { readonly "automation.name": { readonly summary: "A short name that says what the automation does."; readonly details: "Shown in the list, in run history and in notifications. Describe the outcome, not the mechanism."; readonly example: "Open a Jira issue when a critical incident starts"; }; readonly "automation.runAs": { readonly summary: "The service account whose p ...[len=13591 sha1=c3e92a48050b]
+const AUTOMATION_FIELD_HELP: { readonly "automation.name": { readonly summary: "A short name that says what the automation does."; readonly details: "Shown in the list, in run history and in notifications. Describe the outcome, not the mechanism."; readonly example: "Open a Jira issue when a critical incident starts"; }; readonly "automation.runAs": { readonly summary: "The service account whose p ...[len=13266 sha1=9be5b1433e47]
 ```
 
 ### AUTOMATION_PROBLEM_KEY_MAX
@@ -102,7 +102,7 @@ type Automation = z.infer<typeof AutomationSchema>;
 
 ### AutomationApi
 ```ts
-const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }, z.core.$ZodTypeInternals<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; a ...[len=54881 sha1=0291a28fb14b]
+const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }, z.core.$ZodTypeInternals<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; a ...[len=55371 sha1=1266e54feeb3]
 ```
 
 ### AutomationArtifact
@@ -177,7 +177,7 @@ type AutomationListItem = z.infer<typeof AutomationListItemSchema>;
 
 ### AutomationListItemSchema
 ```ts
-const AutomationListItemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; fil ...[len=2853 sha1=50947a55db09]
+const AutomationListItemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; fil ...[len=2951 sha1=df86f58373cf]
 ```
 
 ### AutomationMode
@@ -212,7 +212,7 @@ const AutomationRunStepSchema: z.ZodObject<{ id: z.ZodString; runId: z.ZodString
 
 ### AutomationSchema
 ```ts
-const AutomationSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; filter: z.Z ...[len=2542 sha1=e125d8b1a53d]
+const AutomationSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; filter: z.Z ...[len=2640 sha1=3eaed328f891]
 ```
 
 ### AutomationStatus
@@ -857,7 +857,7 @@ type SavedAutomation = z.infer<typeof SavedAutomationSchema>;
 
 ### SavedAutomationSchema
 ```ts
-const SavedAutomationSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; filter ...[len=2717 sha1=fe83812d394a]
+const SavedAutomationSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; filter ...[len=2815 sha1=2db5a9eda44e]
 ```
 
 ### ScriptTestContext
@@ -1297,7 +1297,12 @@ const automationCapabilities: Record<"view" | "edit" | "manageSettings" | "run",
 
 ### automationContract
 ```ts
-const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }, z.core.$ZodTypeInternals<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: Acces ...[len=54868 sha1=32ac7699cc08]
+const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }, z.core.$ZodTypeInternals<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: Acces ...[len=55358 sha1=525a1ac48801]
+```
+
+### automationDefinitionBrokenProblem
+```ts
+const automationDefinitionBrokenProblem: ProblemKind<{ automationId: string; }, { automationName: string; reasons: string[]; }>
 ```
 
 ### automationProblem
@@ -1312,7 +1317,7 @@ const automationProblemCollapseKey: (entityIds_0: string, ...entityIds: string[]
 
 ### automationProblemMessages
 ```ts
-const automationProblemMessages: { readonly failedAtStep: MessageRef; readonly failedRepeatedAtStep: MessageRef; readonly failed: MessageRef; readonly failedRepeated: MessageRef; readonly symptomStepFailed: MessageRef; readonly itemRun: MessageRef; readonly stepName: MessageRef; readonly itemBuiltInStep: MessageRef; readonly itemStepContext: MessageRef; readonly factError: MessageRef; readonly factFailedInARow: MessageRef; readonly factStep: MessageRef; readonly userProblemTitle: MessageRef; readonly userSymptom: MessageRef; readonly userItemDetails: MessageRef; readonly userFactField: MessageRef; readonly linkAutomation: MessageRef; readonly linkOpenRun: MessageRef; readonly linkOpenAutomation: MessageRef; }
+const automationProblemMessages: { readonly failedAtStep: MessageRef; readonly failedRepeatedAtStep: MessageRef; readonly failed: MessageRef; readonly failedRepeated: MessageRef; readonly symptomStepFailed: MessageRef; readonly itemRun: MessageRef; readonly stepName: MessageRef; readonly itemBuiltInStep: MessageRef; readonly itemStepContext: MessageRef; readonly factError: MessageRef; readonly factFailedInARow: MessageRef; readonly factStep: MessageRef; readonly userProblemTitle: MessageRef; readonly userSymptom: MessageRef; readonly userItemDetails: MessageRef; readonly userFactField: MessageRef; readonly linkAutomation: MessageRef; readonly linkOpenRun: MessageRef; readonly linkOpenAutomation: MessageRef; readonly brokenHeadline: MessageRef; readonly brokenSymptom: MessageRef; readonly brokenFactWhat: MessageRef; readonly brokenFactWhere: MessageRef; }
 ```
 
 ### automationProblemsAlertType

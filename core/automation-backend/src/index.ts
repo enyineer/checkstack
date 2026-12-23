@@ -1006,7 +1006,14 @@ export default createBackendPlugin({
         env.registerCleanup({ name: "stop-automation", run: stopAutomation });
 
         logger.debug("✅ Automation Backend initialized.");
-        return { automationStore, dispatchDeps, actionConfigSecrets, advisoryLock };
+        return {
+          automationStore,
+          dispatchDeps,
+          actionConfigSecrets,
+          advisoryLock,
+          definitionCheck,
+          definitionProblems,
+        };
       },
 
       afterPluginsReady: async ({
@@ -1342,10 +1349,11 @@ export default createBackendPlugin({
           name: "Checking stored automations for things that no longer exist",
           logger,
           run: async () => {
+            const { advisoryLock, definitionCheck, definitionProblems } = initResult;
             const lock = await advisoryLock.tryAcquire("automation-definition-attention-scan");
             if (!lock) return;
             try {
-              const rows = await typedDb
+              const rows = await database
                 .select({
                   id: schema.automations.id,
                   name: schema.automations.name,

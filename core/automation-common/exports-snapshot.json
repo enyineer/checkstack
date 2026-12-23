@@ -262,6 +262,7 @@
       "automationAiTools": "const",
       "automationCapabilities": "const",
       "automationContract": "const",
+      "automationDefinitionBrokenProblem": "const",
       "automationProblem": "const",
       "automationProblemCollapseKey": "const",
       "automationProblemMessages": "const",

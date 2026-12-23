@@ -132,6 +132,7 @@ describe("Teams and Resource Access Control", () => {
   const mockConfigService = {
     get: mock(() => Promise.resolve(undefined)),
     getRedacted: mock(() => Promise.resolve({})),
+    getMany: mock(() => Promise.resolve(new Map())),
     set: mock(() => Promise.resolve()),
     delete: mock(() => Promise.resolve()),
     list: mock(() => Promise.resolve([])),
