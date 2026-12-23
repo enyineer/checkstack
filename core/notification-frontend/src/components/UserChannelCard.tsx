@@ -19,13 +19,12 @@ import {
   CopyableValue,
   ResultVerdictLine,
   StatusBadge,
-  type PluginIcon,
   formatDate,
   useDisclosure,
   Panel,
 } from "@checkstack/ui";
 import type { MyChannelIdentity } from "@checkstack/notification-common";
-import { simpleTestEnvelope } from "@checkstack/common";
+import { simpleTestEnvelope, type PluginIcon } from "@checkstack/common";
 import {
   deriveTestErrorMessage,
   deriveTestRejectionMessage,

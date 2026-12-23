@@ -1,9 +1,13 @@
 import { z } from "zod";
-import { field, defineCollectorResult, extractErrorMessage } from "@checkstack/common";
 import {
+  field,
+  defineCollectorResult,
+  extractErrorMessage,
   Versioned,
   configString,
   configNumber,
+} from "@checkstack/common";
+import {
   MAX_IDENTIFIER_CHARS,
   MAX_VALUE_CHARS,
   MAX_KEY_CHARS,

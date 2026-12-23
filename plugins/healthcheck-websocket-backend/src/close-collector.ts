@@ -1,6 +1,10 @@
 import { z } from "zod";
-import { defineCollectorResult, extractErrorMessage, field } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
+import {
+  defineCollectorResult,
+  extractErrorMessage,
+  field,
+  Versioned,
+} from "@checkstack/common";
 import {
   type HealthCheckRunForAggregation,
   type CollectorResult,

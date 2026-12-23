@@ -4,7 +4,8 @@ import {
   type PluginSource,
 } from "@checkstack/common";
 import { parseInstallerSource } from "./parse-source";
-import { createExternalFetch, type PluginInstaller, type FetchedTarball, type InstalledArtifact } from "@checkstack/backend-api/host";
+import { type PluginInstaller, type FetchedTarball, type InstalledArtifact } from "@checkstack/backend-api";
+import { createExternalFetch } from "@checkstack/backend-api/host";
 import {
   extractPackageJson,
   tryExtractBundle,

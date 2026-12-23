@@ -1,9 +1,9 @@
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, type Versioned } from "@checkstack/common";
 import { ZodError } from "zod";
 import type { AdvisoryLockService } from "./advisory-lock";
 import type { ConfigService } from "./config-service";
 import { DecryptionError } from "./encryption";
-import type { Logger } from "./types";
 
 /**
  * Boot step: read every stored config a plugin knows the schema of, once. A

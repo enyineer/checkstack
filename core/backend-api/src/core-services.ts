@@ -1,4 +1,7 @@
-import { corePlugin } from "@checkstack/common";
+import {
+  corePlugin,
+  Logger,
+} from "@checkstack/common";
 import type { GitOpsLockService } from "./gitops-lock";
 import { createServiceRef } from "./service-ref";
 import type { RpcService } from "./rpc";
@@ -8,7 +11,7 @@ import type { ConfigService, SettingsService } from "./config-service";
 import type { SecretsService } from "./secrets-service";
 import type { SignalService } from "@checkstack/signal-common";
 import { SafeDatabase } from "./plugin-system";
-import { Logger, Fetch, AuthService, RpcClient } from "./types";
+import { Fetch, AuthService, RpcClient } from "./types";
 import type { EventBus } from "./event-bus-types";
 import type { AdvisoryLockService } from "./advisory-lock";
 import type { InstanceRuntime } from "./instance-runtime";

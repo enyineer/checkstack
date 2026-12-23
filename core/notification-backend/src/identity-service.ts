@@ -10,8 +10,16 @@
  */
 import { personalAddressKey, type NotificationPersonalChannel, type NotificationStrategyRegistry, type PersonalDirectoryEntry, type PersonalLoginSpec, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { ORPCError } from "@orpc/server";
-import { notFound, sanitizeOAuthReturnUrl, type Logger, type VerificationService } from "@checkstack/backend-api";
-import { extractErrorMessage, resolveText } from "@checkstack/common";
+import {
+  notFound,
+  sanitizeOAuthReturnUrl,
+  type VerificationService,
+} from "@checkstack/backend-api";
+import {
+  extractErrorMessage,
+  resolveText,
+  type Logger,
+} from "@checkstack/common";
 import type {
   ChannelIdentityAdmin,
   ConfirmIdentityCodeResult,

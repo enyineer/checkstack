@@ -203,7 +203,7 @@ describe("public-host resolver ownership", () => {
     expect((await reg.resolve("status.acme.com"))?.pluginId).toBe("status-page");
   });
 
-  it("throws on a duplicate id and lets the owner unregister, clearing cached misses", async () => {
+  it("throws on a duplicate id, and clears cached misses when resolvers come and go", async () => {
     const reg = createPublicHostRegistry();
     const handle = reg.extensionPoint({ plugin: { pluginId: "status-page" } as never });
     handle.register({ id: "domains", label: "Test resolver", resolve: async () => null });
@@ -220,10 +220,8 @@ describe("public-host resolver ownership", () => {
     // The new resolver is consulted despite the cached miss.
     expect(await reg.resolve("status.acme.com")).toEqual(owned("acme"));
 
-    // Another plugin cannot drop it; the owner can.
-    reg.extensionPoint({ plugin: { pluginId: "other" } as never }).unregister({ id: "late" });
-    expect(await reg.resolve("status.acme.com")).toEqual(owned("acme"));
-    handle.unregister({ id: "late" });
+    // Uninstalling the owner drops it, and the hosts it answered.
+    unregisterAllRegistriesByOwner({ pluginId: "status-page" });
     expect(await reg.resolve("status.acme.com")).toBeNull();
   });
 });

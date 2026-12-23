@@ -12,12 +12,12 @@ import type {
   EventBus,
   JobDefinition,
   InstanceRuntime,
-  Logger,
   RpcClient,
   RpcService,
   SafeDatabase,
   WorkerRegistrar,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { defineHook } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import { SYSTEM_ACTOR, defineHook } from "@checkstack/common";
 import {
   createMockLogger,
   createMockQueueManager,

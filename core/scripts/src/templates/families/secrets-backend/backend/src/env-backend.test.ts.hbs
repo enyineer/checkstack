@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { auditConfigBounds } from "@checkstack/backend-api";
 import { secretBackendExtensionPoint } from "@checkstack/secrets-backend-api";
 import { createTestPlugin } from "@checkstack/test-utils-backend";
 import plugin from "./index";
@@ -25,7 +24,6 @@ describe("{{pluginBaseName}} secrets backend", () => {
     expect(backend.capabilities.write).toBe(false);
     expect(backend.set).toBeUndefined();
     expect(BACKEND_ID).toBe("{{pluginBaseName}}.{{localName}}");
-    expect(auditConfigBounds({ schema: backend.config.schema })).toEqual([]);
   });
 
   it("resolves a secret by name and answers undefined for an unknown or empty one", async () => {
@@ -47,6 +45,6 @@ describe("{{pluginBaseName}} secrets backend", () => {
 
   it("reports how many secrets it can see", async () => {
     const backend = createEnvSecretBackend({ env: environment });
-    expect((await backend.test?.())?.ok).toBe(true);
+    expect((await backend.testConnection?.())?.ok).toBe(true);
   });
 });

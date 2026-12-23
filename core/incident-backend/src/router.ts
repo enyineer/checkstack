@@ -12,7 +12,6 @@ import {
   ListIncidentsInputSchema } from "@checkstack/incident-common";
 import {
   readScopeOf,
-  Logger,
   type EventBus,
   implementContract,
   notFound,
@@ -31,7 +30,11 @@ import {
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
-import { filterIdsByReadScope, type InferClient } from "@checkstack/common";
+import {
+  filterIdsByReadScope,
+  type InferClient,
+  Logger,
+} from "@checkstack/common";
 import {
   notifyAffectedSystems,
   removeIncidentFollowResource,

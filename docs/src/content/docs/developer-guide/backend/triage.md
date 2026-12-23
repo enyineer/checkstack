@@ -115,7 +115,7 @@ Register the source from your plugin's `init` and wire its change notifications 
 ```ts
 import {
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
+  triageIssueSourceExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
 
@@ -127,7 +127,7 @@ const signalService = withTriageNotify({
   notifier: triageNotifier,
 });
 
-env.getExtensionPoint(triageIssuesExtensionPoint).register(
+env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
   createIncidentTriageSource({ service, notifier: triageNotifier }),
 );
 ```
@@ -232,7 +232,7 @@ Keep `describe` to one set-based read per batch of ids, never one query per syst
 
 A task source declares the kinds it reports (`kinds: [{ id, label, actionLabel?, rank?, dueNoun? }]`, ids qualified by your plugin). Triage fills each task with the kind's `kindLabel`, `actionLabel`, `rank` (strip order) and `dueNoun` (a due countdown reads "Maintenance in 2 h"); a draft that names an undeclared kind is dropped and logged. The frontend keeps no table of task kinds.
 
-`triageTasksExtensionPoint` collects per-principal task sources. Unlike issue sources, a task source receives the principal and enforces its own access, usually with `filterAccessibleIds` and the manage rule:
+`triageTaskSourceExtensionPoint` collects per-principal task sources. Unlike issue sources, a task source receives the principal and enforces its own access, usually with `filterAccessibleIds` and the manage rule:
 
 | Source | Task kind | Who sees it |
 | --- | --- | --- |
@@ -337,7 +337,7 @@ Plugins extend the table from the frontend through three slots of `@checkstack/t
 | `TriageGroupActionsSlot` (`triage.home.group-actions`) | `{ group }` (a `TriageGroup`) | Extra buttons in an expanded row, next to Acknowledge and Snooze. |
 | `TriageGroupDetailSlot` (`triage.home.group-detail`) | `{ group }` | Extra content at the bottom of an expanded row. |
 
-The row slots are mounted only for expanded rows, and their context is memoized per group (the `group` object keeps its reference while unchanged), so a filler re-renders only when its group changes. Keep fillers lean: no per-row queries. To add PROBLEMS to the table, do not use a slot: contribute an issue source through `triageIssuesExtensionPoint` (above), or a task through `triageTasksExtensionPoint`.
+The row slots are mounted only for expanded rows, and their context is memoized per group (the `group` object keeps its reference while unchanged), so a filler re-renders only when its group changes. Keep fillers lean: no per-row queries. To add PROBLEMS to the table, do not use a slot: contribute an issue source through `triageIssueSourceExtensionPoint` (above), or a task through `triageTaskSourceExtensionPoint`.
 
 ```tsx
 import { createSlotExtension } from "@checkstack/frontend-api";

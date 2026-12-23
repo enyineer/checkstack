@@ -3,11 +3,13 @@ import {
   compileCallFlow as compileFlow,
   noCallResponder,
   noSpeechTranscriber,
-  type CallEvent,
-  type PlaceCallRequest,
   type TtsSynthesizer,
   wholeSynthesizer,
 } from "@checkstack/voice-backend-api";
+import {
+  type CallEvent,
+  type PlaceCallRequest,
+} from "@checkstack/voice-common";
 import { createSipVoiceProvider } from "./provider";
 import { EndpointPool } from "./sip/endpoint-pool";
 import { tonePcm } from "./rtp/tone";

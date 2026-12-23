@@ -18,7 +18,8 @@ import {
   createCatalogWriteService,
   type CatalogWriteService,
 } from "./services/catalog-writes";
-import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type * as schema from "./schema";
 import { NotificationApi } from "@checkstack/notification-common";
 import { AuthApi } from "@checkstack/auth-common";

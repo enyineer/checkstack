@@ -4,7 +4,6 @@ import {
   createBackendPlugin,
   createExtensionPoint,
   createServiceRef,
-  defineHook,
   implementContract,
   optional,
 } from "@checkstack/backend-api";
@@ -12,7 +11,10 @@ import {
   createClientDefinition,
   defineResource,
   proc,
-  type PluginMetadata, testPluginMetadata } from "@checkstack/common";
+  type PluginMetadata,
+  testPluginMetadata,
+  defineHook,
+} from "@checkstack/common";
 import { z } from "zod";
 import { callRouter, callRouterError, teamPrincipal, userPrincipal } from "./call-router";
 import { createTestPlugin, provideService, stubExtensionPoint } from "./create-test-plugin";

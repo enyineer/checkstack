@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { toJsonSchema, type RpcClient } from "@checkstack/backend-api";
+import { type RpcClient } from "@checkstack/backend-api";
 import {
   defineAccessRule,
   defineAiToolRef,
   foreignResourceType,
   proc as typedProc,
   type InstanceAccess,
+  toJsonSchema,
 } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import {

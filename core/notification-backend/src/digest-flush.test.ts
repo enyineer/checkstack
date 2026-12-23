@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   DIGEST_CLAIM_LEASE_MS,
   digestRetryDelayMs,

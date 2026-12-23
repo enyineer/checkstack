@@ -21,11 +21,8 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  Versioned,
-  type ConfigService,
-  type SafeDatabase,
-} from "@checkstack/backend-api";
+import { type ConfigService, type SafeDatabase } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import {
   Sha256Accumulator,
   bytesToStream,

@@ -1,4 +1,3 @@
-import { Versioned } from "@checkstack/backend-api";
 /**
  * Built-in DERIVE source type: synthesize spans from correlated log records.
  * Platform-generic (consumes only {@link NormalizedLogRecord}), so it lives in
@@ -18,7 +17,7 @@ import { Versioned } from "@checkstack/backend-api";
  */
 
 import { z } from "zod";
-import { field } from "@checkstack/common";
+import { field, Versioned } from "@checkstack/common";
 import {
   DERIVE_INPUT_LOG_STREAM_TYPE,
   LOG_TO_TRACE_LOCAL_ID,

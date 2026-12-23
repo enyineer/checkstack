@@ -1,5 +1,4 @@
 import { type WebSocketRouteHandler, type WsConnection, type WsConnectionHandlers } from "@checkstack/backend-api/host";
-import type { Logger } from "@checkstack/backend-api";
 
 import { countLabel, extractErrorMessage } from "@checkstack/common";
 import type { SatelliteService } from "./service";
@@ -20,7 +19,7 @@ import {
   type TestResultMessage,
   type TestRunMessage,
 } from "@checkstack/satellite-common";
-import type { SandboxPolicy } from "@checkstack/common";
+import type { SandboxPolicy, Logger } from "@checkstack/common";
 import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import {
   readCapabilityPayload,

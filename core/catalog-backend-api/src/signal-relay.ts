@@ -18,7 +18,7 @@ export interface SituationRelay<T = unknown> {
 }
 
 /** Build a typed {@link SituationRelay} (keeps `payload` typed at the call site). */
-export function situationRelay<T>(relay: SituationRelay<T>): SituationRelay {
+export function defineSituationRelay<T>(relay: SituationRelay<T>): SituationRelay {
   return relay as unknown as SituationRelay;
 }
 

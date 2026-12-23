@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   createDiscordStrategy,
   discordChannelOptions,

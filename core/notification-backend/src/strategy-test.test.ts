@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import { secret } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/backend-api";
+import { secret } from "@checkstack/common";
+import type { Logger } from "@checkstack/common";
 import {
   buildTestNotification,
   testStrategyDraft,

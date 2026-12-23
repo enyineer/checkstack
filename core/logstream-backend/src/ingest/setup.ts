@@ -1,16 +1,16 @@
 import type {
   SafeDatabase,
-  Logger,
   RpcService,
   EventBus,
   HookUnsubscribe,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { CacheManager } from "@checkstack/cache-api";
 import type { CachedScope } from "@checkstack/cache-utils";
 import type { SignalService } from "@checkstack/signal-common";
 import {
   createPushTokenLookup,
-  telemetryPushTokenInvalidatedHook,
+  telemetryHooks,
   type PushTokenVerifier,
   type TelemetryPushTokenInvalidatedPayload,
 } from "@checkstack/telemetry-backend-api";
@@ -49,7 +49,7 @@ import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-a
 
 /**
  * Converge this pod's ingest-auth caches to a platform push-token lifecycle
- * event ({@link telemetryPushTokenInvalidatedHook}). The PLATFORM now owns push
+ * event ({@link telemetryHooks.pushTokenInvalidated}). The PLATFORM now owns push
  * instance lifecycle (create/rotate/enable/disable/delete) and emits this hook,
  * so unlike the old logstream-owned API path there is NO other writer clearing
  * the SHARED cache - this consumer does both the shared-cache converge and the
@@ -338,7 +338,7 @@ export function registerIngestEndpoints({
   if (eventBus) {
     void eventBus
       .subscribe({
-        hook: telemetryPushTokenInvalidatedHook,
+        hook: telemetryHooks.pushTokenInvalidated,
         listener: async (payload: TelemetryPushTokenInvalidatedPayload) => {
           // Filter to OUR push source type: a foreign push type's token event
           // never touches this plugin's ingest caches.

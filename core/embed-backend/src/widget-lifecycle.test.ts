@@ -4,8 +4,8 @@ import {
   coreHooks,
   unregisterAllRegistriesByOwner,
   type EmitHookFn,
-  type Logger,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import { defineEmbedWidget } from "@checkstack/embed-backend-api";
 import {

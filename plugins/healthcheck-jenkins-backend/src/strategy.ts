@@ -1,8 +1,5 @@
 import { z } from "zod";
 import {
-  Versioned,
-  configString,
-  secret,
   MAX_URL_CHARS,
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
@@ -36,7 +33,12 @@ import {
   type JenkinsRequest,
   type JenkinsResponse,
 } from "./transport-client";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  Versioned,
+  configString,
+  secret,
+} from "@checkstack/common";
 
 // ============================================================================
 // SCHEMAS

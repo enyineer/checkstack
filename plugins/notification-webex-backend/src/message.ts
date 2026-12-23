@@ -1,4 +1,11 @@
-import { SUBJECT_STATUS_EMOJI, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationPayload } from "@checkstack/notification-backend-api";
+import {
+  omittedSubjectCount,
+  stripUnsafeMarkdownLinks,
+  toRichNotification,
+  truncateText,
+  type NotificationPayload,
+} from "@checkstack/notification-backend-api";
+import { SUBJECT_STATUS_EMOJI } from "@checkstack/notification-common";
 
 /** Webex rejects a markdown message above 7439 bytes. */
 export const WEBEX_MAX_MARKDOWN_BYTES = 7439;

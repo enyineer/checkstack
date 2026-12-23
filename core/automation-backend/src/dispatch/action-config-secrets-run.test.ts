@@ -7,12 +7,8 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import {
-  Versioned,
-  coreServices,
-  secret,
-  type ServiceRef,
-} from "@checkstack/backend-api";
+import { coreServices, type ServiceRef } from "@checkstack/backend-api";
+import { Versioned, secret } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { createActionRegistry } from "../action-registry";

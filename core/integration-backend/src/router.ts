@@ -1,7 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import {
-  type Logger,
   type SafeDatabase,
   implementContract,
   notFound,
@@ -13,6 +12,7 @@ import {
   type ConnectionTestResult,
   resolveOptionalText,
   resolveText,
+  type Logger,
 } from "@checkstack/common";
 import { maskSecrets } from "@checkstack/secrets-common";
 import {

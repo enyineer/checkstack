@@ -14,7 +14,11 @@
  * `scripts/automation-templates.test.ts` validates them against the real
  * outcomes (`scripts/automation-template-scenarios.test.ts` runs them).
  */
-import { defineAutomationTemplate, qualifiedCapabilityId, type AutomationTemplateInput } from "@checkstack/automation-backend-api";
+import {
+  defineAutomationTemplate,
+  qualifiedCapabilityId,
+  type AutomationTemplateInput,
+} from "@checkstack/automation-common";
 import { automationPrimitiveIds } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/incident-common";
 import { incidentCreatedTrigger } from "./automations";

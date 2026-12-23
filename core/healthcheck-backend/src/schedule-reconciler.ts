@@ -19,13 +19,13 @@
  * one pod mutates the schedule at a time.
  */
 import { eq, and, max } from "drizzle-orm";
-import type { Logger, AdvisoryLockService } from "@checkstack/backend-api";
+import type { AdvisoryLockService } from "@checkstack/backend-api";
 import {
   isPushStrategy,
   type HealthCheckRegistry,
 } from "@checkstack/healthcheck-backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { healthCheckConfigurations, systemHealthChecks, healthCheckRuns } from "./schema";

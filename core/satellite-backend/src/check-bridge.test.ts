@@ -1,10 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import type { ResultMessage } from "@checkstack/satellite-common";
-import {
-  satelliteCheckBridgeExtensionPoint,
-  type SatelliteCheckBridge,
-} from "@checkstack/satellite-backend-api";
+import { satelliteCheckBridgeExtensionPoint, type SatelliteCheckBridge } from "@checkstack/satellite-backend-api/host";
 import { SatelliteCheckBridgeHost } from "./check-bridge";
 
 const result: ResultMessage = {

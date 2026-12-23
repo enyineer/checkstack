@@ -99,12 +99,7 @@ export {
 } from "./tracked-subprocess";
 
 // Plugin installation and the artifact store.
-export type {
-  FetchedTarball,
-  InstalledArtifact,
-  PluginInstaller,
-  PluginInstallerRegistry,
-} from "./plugin-source";
+export type { PluginInstallerRegistry } from "./plugin-source";
 export type { PluginArtifactStore } from "./plugin-artifact-store";
 export type {
   WebSocketRouteRegistry,

@@ -29,7 +29,7 @@
  * longer met but the change that should have re-armed it was missed. The
  * sweeper only ever DELETES a latch (re-arms); it never fires.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 
 import type { AutomationStore } from "../automation-store";

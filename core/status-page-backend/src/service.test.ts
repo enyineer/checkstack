@@ -1,7 +1,7 @@
-import { Versioned } from "@checkstack/backend-api";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
-import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
+import type { RpcClient, SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { StatusPageService } from "./service";
 import type {
   RegisteredWidgetType,
@@ -10,7 +10,7 @@ import type {
 import type { StatusPageRow } from "./schema";
 import * as schema from "./schema";
 import { BUILTIN_WIDGET_IDS } from "@checkstack/status-page-common";
-import { field, foreignResourceType } from "@checkstack/common";
+import { field, foreignResourceType, Versioned } from "@checkstack/common";
 
 /** Minimal chainable fake of the drizzle query used by resolvePublished. */
 function fakeDb(row: StatusPageRow | undefined): SafeDatabase<typeof schema> {

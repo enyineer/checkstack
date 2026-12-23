@@ -1,11 +1,16 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, type RpcClient } from "@checkstack/backend-api";
+import { type RpcClient } from "@checkstack/backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { defineAction, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { dispatchTrigger } from "./engine";
-import { defineAccessRule, definePluginMetadata, testPluginMetadata } from "@checkstack/common";
+import {
+  defineAccessRule,
+  definePluginMetadata,
+  testPluginMetadata,
+  Versioned,
+} from "@checkstack/common";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";

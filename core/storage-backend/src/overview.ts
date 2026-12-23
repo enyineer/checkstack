@@ -1,5 +1,4 @@
-import { toJsonSchema } from "@checkstack/backend-api";
-import { resolveText } from "@checkstack/common";
+import { resolveText, toJsonSchema } from "@checkstack/common";
 import type { RegisteredStorageAdapter } from "@checkstack/storage-backend-api";
 import {
   STORAGE_SIZE_CLASSES,

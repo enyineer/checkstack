@@ -6,9 +6,9 @@ import {
   type ConsumeOptions,
   type QueueManager,
 } from "@checkstack/queue-api";
-import type { Logger, Hook, HookSubscribeOptions } from "@checkstack/backend-api";
-import { defineHook } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import type { HookSubscribeOptions } from "@checkstack/backend-api";
+import type { Logger, Hook } from "@checkstack/common";
+import { SYSTEM_ACTOR, defineHook } from "@checkstack/common";
 import {
   createMockLogger,
   createMockQueueManager,

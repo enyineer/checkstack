@@ -1,9 +1,6 @@
 import { defaultEsmScriptRunner, type EsmScriptRunResult } from "@checkstack/backend-api/sandbox";
 import { z } from "zod";
 import {
-  Versioned,
-  configString,
-  withConfigMeta,
   requestTimeoutMs,
   MAX_SCRIPT_CHARS,
   maxEntries,
@@ -36,6 +33,9 @@ import {
   extractErrorMessage,
   defineCollectorResult,
   toRecord,
+  Versioned,
+  configString,
+  withConfigMeta,
 } from "@checkstack/common";
 import {
   secretEnvMappingSchema,

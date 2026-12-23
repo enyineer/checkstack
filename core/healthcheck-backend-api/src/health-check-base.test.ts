@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
+import { defineCollectorResult, Versioned } from "@checkstack/common";
 import { aggregatedCounter, VersionedAggregated } from "./aggregated-result";
 import { mergeCounter } from "./incremental-aggregation";
 import { baseStrategyConfigSchema } from "./base-strategy-config";

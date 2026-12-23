@@ -1,6 +1,7 @@
 import { pluginMetadata } from "@checkstack/gitops-common";
 import { z } from "zod";
-import { createExtensionPoint, type Logger } from "@checkstack/backend-api";
+import { createExtensionPoint } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import type {
   AccessRule,
   PluginIcon,

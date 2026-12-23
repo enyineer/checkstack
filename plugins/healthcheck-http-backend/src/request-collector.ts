@@ -1,8 +1,6 @@
 import { z } from "zod";
-import { field } from "@checkstack/common";
+import { field, Versioned, configString } from "@checkstack/common";
 import {
-  Versioned,
-  configString,
   MAX_URL_CHARS,
   MAX_KEY_CHARS,
   MAX_VALUE_CHARS,

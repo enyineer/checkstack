@@ -14,8 +14,14 @@
  * remove one.
  */
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import { defineOutcome, type AutomationOutcomeExtensionPoint, type DefinedOutcome, type OutcomeAnchor, type TargetDimension } from "@checkstack/automation-backend-api";
+import { Versioned } from "@checkstack/common";
+import {
+  defineOutcome,
+  type AutomationOutcomeExtensionPoint,
+  type DefinedOutcome,
+  type OutcomeAnchor,
+} from "@checkstack/automation-backend-api";
+import { type TargetDimension } from "@checkstack/automation-common";
 import { healthEntity, type HealthEntityState } from "./health-entity";
 import {
   encodeHealthEntityId,

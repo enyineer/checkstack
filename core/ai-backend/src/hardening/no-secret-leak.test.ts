@@ -1,6 +1,6 @@
 import { describe, expect, test, mock } from "bun:test";
 import { z } from "zod";
-import { isSecretSchema, toJsonSchema } from "@checkstack/backend-api";
+import { isSecretSchema, toJsonSchema } from "@checkstack/common";
 import {
   AiChatIntegrationSchema,
   AiConversationSchema,

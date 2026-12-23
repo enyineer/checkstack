@@ -6,6 +6,11 @@
  * freely, a contract package (`*-backend-api`, `*-common`, `backend-api`) is
  * what 1.0 freezes. So no `*-backend` package exports an extension point or a
  * service ref, and no package under `plugins/` depends on a `*-backend`.
+ *
+ * What only the platform wires (a point with one contributor) is in the `./host`
+ * entry of its contract package, which no plugin imports. And a name has one
+ * home: a contract package does not pass on what another package exports, or an
+ * editor offers the same import twice.
  */
 import { describe, expect, it } from "bun:test";
 import { Glob } from "bun";
@@ -30,6 +35,19 @@ export function runtimeImports({ source }: { source: string }): string[] {
   return [...source.matchAll(RUNTIME_IMPORT)].map((match) => match[1] ?? "");
 }
 
+/** A contract package: what plugin authors compile against. */
+const CONTRACT_PACKAGE =
+  /^core\/(?:[a-z0-9-]+-(?:common|backend-api|frontend-api)|common|backend-api|frontend-api|queue-api|cache-api)\//;
+
+/** Workspace packages a source passes on: `export { x } from "@checkstack/y"`. */
+export function passedOnPackages({ source }: { source: string }): string[] {
+  return [
+    ...source.matchAll(
+      /export\s+(?:type\s+)?(?:\*|\{[^}]*\})\s*from\s+"(@checkstack\/[^"]+)"/g,
+    ),
+  ].map((match) => match[1] ?? "");
+}
+
 describe("guard: contracts live in contract packages", () => {
   it("sees a contract export and a runtime import", () => {
     expect(
@@ -51,6 +69,65 @@ describe("guard: contracts live in contract packages", () => {
       if (isTest(file) || !RUNTIME_PACKAGE.test(file)) continue;
       const source = readFileSync(path.join(ROOT, file), "utf8");
       for (const name of contractExports({ source })) bad.push(`${file}: ${name}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("a point with one contributor is offered by a ./host entry only", () => {
+    const bad: string[] = [];
+    let points = 0;
+    for (const file of new Glob("core/*/src/**/*.ts").scanSync({ cwd: ROOT })) {
+      if (isTest(file)) continue;
+      const source = readFileSync(path.join(ROOT, file), "utf8");
+      for (const match of source.matchAll(
+        /export\s+const\s+(\w+)[^=]*=\s*createSingleOwnerExtensionPoint\b/g,
+      )) {
+        points += 1;
+        const src = path.join(ROOT, file.split("/").slice(0, 3).join("/"));
+        const specifier = `./${path.relative(src, path.join(ROOT, file)).replace(/\.ts$/, "")}`;
+        const entry = (name: string) => {
+          const target = path.join(src, name);
+          return existsSync(target) ? readFileSync(target, "utf8") : "";
+        };
+        if (!entry("host.ts").includes(`"${specifier}"`)) {
+          bad.push(`${file}: ${match[1]} is not in the ./host entry`);
+        }
+        if (entry("index.ts").includes(`"${specifier}"`)) {
+          bad.push(`${file}: ${match[1]} is in the public entry`);
+        }
+      }
+    }
+    expect(points).toBeGreaterThanOrEqual(3);
+    expect(bad).toEqual([]);
+  });
+
+  it("no plugin imports the ./host entry of a contract package", () => {
+    const bad: string[] = [];
+    for (const pattern of [
+      "plugins/*/src/**/*.{ts,tsx}",
+      "core/scripts/src/templates/**/*.hbs",
+    ]) {
+      for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) {
+        if (isTest(file)) continue;
+        const source = readFileSync(path.join(ROOT, file), "utf8");
+        // `@checkstack/backend-api/host` has its own guard (backend-api-surface).
+        if (/"@checkstack\/[a-z0-9-]+-backend-api\/host"/.test(source)) bad.push(file);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("a contract package does not pass on another package's exports", () => {
+    expect(
+      passedOnPackages({
+        source: 'export { a } from "@checkstack/common";\nexport type { B } from "./b";',
+      }),
+    ).toEqual(["@checkstack/common"]);
+    const bad: string[] = [];
+    for (const file of new Glob("core/*/src/**/*.{ts,tsx}").scanSync({ cwd: ROOT })) {
+      if (isTest(file) || !CONTRACT_PACKAGE.test(file)) continue;
+      const source = readFileSync(path.join(ROOT, file), "utf8");
+      for (const name of passedOnPackages({ source })) bad.push(`${file}: ${name}`);
     }
     expect(bad).toEqual([]);
   });

@@ -41,8 +41,12 @@ export function setVersion({
 }
 
 const STRATEGY = `
-import { secret, Versioned } from "@checkstack/backend-api";
-import { defineTransportPlugin, type TransportClient } from "@checkstack/common";
+import {
+  defineTransportPlugin,
+  type TransportClient,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   VersionedAggregated,

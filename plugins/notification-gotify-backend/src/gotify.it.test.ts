@@ -10,7 +10,7 @@
 import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createMockLogger, describeItService, itServices } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { createGotifyStrategy } from "./index";
 

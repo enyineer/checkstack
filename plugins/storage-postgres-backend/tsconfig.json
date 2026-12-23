@@ -17,6 +17,9 @@
       "path": "../../core/storage-backend-api"
     },
     {
+      "path": "../../core/storage-common"
+    },
+    {
       "path": "../../core/test-utils-backend"
     }
   ]

@@ -1,5 +1,6 @@
 import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
-import type { HookUnsubscribe, Logger } from "@checkstack/backend-api";
+import type { HookUnsubscribe } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import type { SignalService } from "@checkstack/signal-common";

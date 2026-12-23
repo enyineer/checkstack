@@ -1,7 +1,10 @@
-import { extractErrorMessage, trimTrailingSlashes } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  trimTrailingSlashes,
+  toInputJsonSchema,
+} from "@checkstack/common";
 import {
   opaqueBearerToken,
-  toInputJsonSchema,
   type AuthService,
   type AuthUser,
 } from "@checkstack/backend-api";

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, type Logger } from "@checkstack/backend-api";
-import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
+import {
+  definePluginMetadata,
+  testPluginMetadata,
+  Versioned,
+  type Logger,
+} from "@checkstack/common";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
 import {
   AutomationDefinitionSchema,

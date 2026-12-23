@@ -1,9 +1,10 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { type NotificationInteractionHandler, type NotificationInteractionOutcome, type NotificationStrategy, type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { ORPCError } from "@orpc/server";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import {
   buildLinkUrl,

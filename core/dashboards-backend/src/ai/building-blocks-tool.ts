@@ -1,6 +1,9 @@
 import { z } from "zod";
-import { toJsonSchema } from "@checkstack/backend-api";
-import { resolveText, type CapabilityDefinition } from "@checkstack/common";
+import {
+  resolveText,
+  type CapabilityDefinition,
+  toJsonSchema,
+} from "@checkstack/common";
 import {
   BUILTIN_VISUALIZATION_SPECS,
   DASHBOARD_GRID_COLUMNS,

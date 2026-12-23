@@ -4,7 +4,8 @@ import { SignalServiceImpl } from "../src/signal-service-impl";
 import { SIGNAL_BROADCAST_HOOK, SIGNAL_USER_HOOK } from "../src/hooks";
 import { createSignal } from "@checkstack/signal-common";
 import { z } from "zod";
-import type { EventBus, Logger } from "@checkstack/backend-api";
+import type { EventBus } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 // Test signals
 const fixturePlugin = testPluginMetadata({ pluginId: "test" });

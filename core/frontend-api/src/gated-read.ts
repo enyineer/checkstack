@@ -26,7 +26,7 @@
  * never a global all-clear. Word empty states accordingly
  * ({@link emptyStateTitle}).
  */
-export type ReadScope = "all" | "visible";
+export type ReadCoverage = "all" | "visible";
 
 /** Controls every read result carries, whatever its state. */
 export interface ReadControls {
@@ -49,7 +49,7 @@ export type ReadState<TData> =
   | {
       state: "ready";
       data: TData;
-      scope: ReadScope;
+      scope: ReadCoverage;
       /** The data is a placeholder (e.g. the previous page) while loading. */
       isPlaceholderData: boolean;
       /** When the data was last fetched (epoch ms). */
@@ -85,7 +85,7 @@ export function resolveReadState<TData>({
   callerEnabled: boolean;
   allowed: boolean;
   accessLoading: boolean;
-  scope: ReadScope;
+  scope: ReadCoverage;
   query: ReadQuerySnapshot<TData>;
 }): ReadState<TData> {
   if (!callerEnabled && query.data === undefined && !query.isError) {
@@ -112,7 +112,7 @@ export function resolveReadState<TData>({
  * the caller's team grants (a `listFilter` / `record` / `parentRecord` read)
  * and the caller does not hold the rule globally, else `all`.
  */
-export function readScopeOf({
+export function coverageOf({
   filtered,
   viaGlobalRule,
 }: {
@@ -120,7 +120,7 @@ export function readScopeOf({
   filtered: boolean;
   /** The caller holds the procedure's rule globally. */
   viaGlobalRule: boolean;
-}): ReadScope {
+}): ReadCoverage {
   return filtered && !viaGlobalRule ? "visible" : "all";
 }
 
@@ -135,7 +135,7 @@ export function emptyStateTitle({
 }: {
   /** Plural noun, e.g. "incidents". */
   resource: string;
-  scope: ReadScope;
+  scope: ReadCoverage;
 }): string {
   return scope === "visible" ? `No ${resource} you can see` : `No ${resource} yet`;
 }
@@ -222,7 +222,7 @@ export function staticRead<TData>(
   read:
     | { state: "denied" | "loading" | "idle" }
     | { state: "error"; error: Error }
-    | { state: "ready"; data: TData; scope?: ReadScope },
+    | { state: "ready"; data: TData; scope?: ReadCoverage },
   controls: Partial<ReadControls> = {},
 ): GatedRead<TData> {
   const base: ReadControls = {

@@ -1,6 +1,6 @@
 import { type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   buildSlackPayload,
   createSlackStrategy,

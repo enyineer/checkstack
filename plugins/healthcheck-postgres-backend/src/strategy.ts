@@ -1,16 +1,10 @@
 import { z } from "zod";
 import { Client, type ClientConfig } from "pg";
 import {
-  Versioned,
-  configString,
-  secret,
-  configNumber,
-  configBoolean,
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
   MAX_PEM_CHARS,
-  migrationChain,
   resolveOutboundCaIf,
   withTrustCheckstackCertificates,
 } from "@checkstack/backend-api";
@@ -45,7 +39,15 @@ import {
   type SqlQueryRequest,
   type SqlQueryResult,
 } from "./transport-client";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  Versioned,
+  configString,
+  secret,
+  configNumber,
+  configBoolean,
+  migrationChain,
+} from "@checkstack/common";
 
 // ============================================================================
 // SCHEMAS

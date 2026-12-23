@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   signalStatusKind,
   type SystemSignalTone,
-} from "@checkstack/catalog-common";
+} from "@checkstack/triage-common";
 import {
   problemToneStyles,
   resolveProblemToneStyle,

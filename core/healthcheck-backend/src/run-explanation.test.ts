@@ -1,12 +1,11 @@
 import { z } from "zod";
 import { describe, expect, it } from "bun:test";
-import { Versioned } from "@checkstack/backend-api";
 import {
   urlForInstanceName,
   type CollectorRegistry,
   type RegisteredCollector,
 } from "@checkstack/healthcheck-backend-api";
-import { defineCollectorResult } from "@checkstack/common";
+import { defineCollectorResult, Versioned } from "@checkstack/common";
 import {
   describeCollectorInstance,
   envelopeCollectorsFor,

@@ -1,7 +1,8 @@
 import { createWebhookFetch, postJson, type NotificationInteractionHttpResponse, type NotificationInteractionOutcome, type NotificationStrategyRegistry, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { CHAT_LINK_CLICKER_PARAM } from "@checkstack/notification-common";
 import { ORPCError } from "@orpc/server";
-import type { Logger, RpcClient, VerificationService } from "@checkstack/backend-api";
+import type { RpcClient, VerificationService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   extractErrorMessage,
   resolveRoute,

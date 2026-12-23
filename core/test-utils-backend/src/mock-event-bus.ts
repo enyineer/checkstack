@@ -4,10 +4,10 @@
  */
 import type {
   EventBus,
-  Hook,
   HookEventMeta,
   HookSubscribeOptions,
 } from "@checkstack/backend-api";
+import type { Hook } from "@checkstack/common";
 
 export interface MockEventBusOptions {
   /** If true, auto-resolves all subscriptions */

@@ -19,7 +19,6 @@ import {
   coreServices,
   coreHooks,
   configRegistryValidatorExtensionPoint,
-  type Logger,
 } from "@checkstack/backend-api";
 import { createNotificationConfigValidator } from "./config-registry-validator";
 import {
@@ -36,6 +35,7 @@ import {
   extractErrorMessage,
   resolveRoute,
   type AccessRule,
+  type Logger,
 } from "@checkstack/common";
 import { createScopedCache } from "@checkstack/cache-api";
 import { createIdentityService } from "./identity-service";

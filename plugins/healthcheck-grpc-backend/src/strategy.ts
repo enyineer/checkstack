@@ -1,11 +1,8 @@
 import { z } from "zod";
 import * as grpc from "@grpc/grpc-js";
 import {
-  Versioned,
-  configString,
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
-  migrationChain,
   resolveOutboundCaIf,
   withTrustCheckstackCertificates,
 } from "@checkstack/backend-api";
@@ -39,7 +36,12 @@ import {
   type GrpcHealthRequest,
   type GrpcHealthResponse,
 } from "./transport-client";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  Versioned,
+  configString,
+  migrationChain,
+} from "@checkstack/common";
 
 // ============================================================================
 // SCHEMAS

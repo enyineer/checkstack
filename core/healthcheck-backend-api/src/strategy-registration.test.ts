@@ -1,9 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { secret, Versioned } from "@checkstack/backend-api";
 import {
   defineTransportPlugin,
   testPluginMetadata,
   type TransportClient,
+  secret,
+  Versioned,
 } from "@checkstack/common";
 import type { HealthCheckStrategyExtensionPoint } from "./index";
 import {

@@ -1,14 +1,16 @@
 import { z } from "zod";
 import {
-  Versioned,
-  configString,
-  secret,
-  configNumber,
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
   MAX_PEM_CHARS,
 } from "@checkstack/backend-api";
+import {
+  Versioned,
+  configString,
+  secret,
+  configNumber,
+} from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,

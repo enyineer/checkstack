@@ -11,15 +11,13 @@ import {
   TriageInputError,
   type TriageSourceCache,
 } from "./service";
+import { type TriageSystemDirectory } from "@checkstack/triage-backend-api/host";
 import {
   createGuestPrincipal,
   type SystemAccessResolver,
   type TriageIssueSource,
 } from "@checkstack/triage-backend-api";
-import {
-  createTriageChangeNotifier,
-  type TriageSystemDirectory,
-} from "@checkstack/triage-backend-api";
+import { createTriageChangeNotifier } from "@checkstack/triage-backend-api";
 import { resolution, testKind, testScope } from "./kinds.test-utils";
 
 const meta = testPluginMetadata({ pluginId: "test" });

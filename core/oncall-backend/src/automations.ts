@@ -1,17 +1,19 @@
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
 import {
   defineAction,
   defineTrigger,
   dryRunPlan,
   dryRunProblems,
-  entityRef,
-  entityRefArray,
   type DefinedAction,
   type DefinedTrigger,
 } from "@checkstack/automation-backend-api";
+import { entityRef, entityRefArray } from "@checkstack/automation-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  configString,
+  Versioned,
+} from "@checkstack/common";
 import { ProblemsApi } from "@checkstack/problems-common";
 import {
   OncallApi,

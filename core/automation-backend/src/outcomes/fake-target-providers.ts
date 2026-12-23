@@ -6,9 +6,9 @@
 import type { RpcClient } from "@checkstack/backend-api";
 import type {
   AutomationTargetProvider,
-  TargetDimension,
   TargetReader,
 } from "@checkstack/automation-backend-api";
+import type { TargetDimension } from "@checkstack/automation-common";
 import type { TargetProviderLookup } from "./target-resolver";
 
 export interface FakeDimensionData {

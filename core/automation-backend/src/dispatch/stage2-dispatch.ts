@@ -18,7 +18,8 @@
  * Mirrors the delay / dwell consumer wiring. `consumerGroup:
  * "automation-dispatch-run"`, `maxRetries: 3`.
  */
-import type { Logger, WorkOutcome, WorkerDefinition } from "@checkstack/backend-api";
+import type { WorkOutcome, WorkerDefinition } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { dispatchRunWorker } from "../jobs";
 import {
   DispatchJobSchema,

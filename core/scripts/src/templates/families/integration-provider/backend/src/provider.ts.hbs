@@ -3,9 +3,12 @@ import {
   defineForm,
   extractErrorMessage,
   field,
-  Versioned, type ConnectionTestOutcome
+  Versioned,
+  type ConnectionTestOutcome,
+  configString,
+  secret,
 } from "@checkstack/common";
-import { configString, MAX_URL_CHARS, secret } from "@checkstack/backend-api";
+import { MAX_URL_CHARS } from "@checkstack/backend-api";
 import type { ConnectionOption, GetConnectionOptionsParams, IntegrationProvider } from "@checkstack/integration-backend-api";
 
 /**

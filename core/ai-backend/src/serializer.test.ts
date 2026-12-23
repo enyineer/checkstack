@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import {
-  toInputJsonSchema,
-  toJsonSchema,
-  secret,
-} from "@checkstack/backend-api";
+import { toInputJsonSchema, toJsonSchema, secret } from "@checkstack/common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { serializeTool, serializeTools } from "./serializer";
 

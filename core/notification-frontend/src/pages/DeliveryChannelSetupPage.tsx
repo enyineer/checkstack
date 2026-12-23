@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, type ConnectionTestResult } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -18,7 +18,6 @@ import {
   CopyableValue,
   DynamicForm,
   EditorSection,
-  type ConnectionTestResult,
   type FieldErrorMap,
   type JsonSchema,
   LoadingSpinner,

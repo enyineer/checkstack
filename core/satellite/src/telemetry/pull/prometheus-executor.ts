@@ -39,8 +39,8 @@ import {
   createGuardedFetch,
   resolveAndValidateHost,
   DEFAULT_EGRESS_DENY_CIDRS,
-  type Logger,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import {
   SCRAPE_TARGET_URL_SCHEMES,
   capScrapeSeries,

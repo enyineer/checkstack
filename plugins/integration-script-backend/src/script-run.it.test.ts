@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { createMockLogger, describeItInProcess } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { createScriptRunAction, createShellRunAction } from "./automations";
 

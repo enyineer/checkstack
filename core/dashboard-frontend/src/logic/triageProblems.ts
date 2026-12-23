@@ -1,5 +1,5 @@
 import type { IconName, StatusKind } from "@checkstack/common";
-import type { SystemSignalTone } from "@checkstack/catalog-common";
+import type { SystemSignalTone } from "@checkstack/triage-common";
 import {
   countTones,
   groupTone,

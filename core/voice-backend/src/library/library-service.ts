@@ -1,11 +1,12 @@
 import { hostname } from "node:os";
 import { ORPCError } from "@orpc/server";
-import { Versioned, type ConfigService } from "@checkstack/backend-api";
+import { type ConfigService } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
   resolveText,
   runConnectionTest,
   type ConnectionTestResult,
+  Versioned,
 } from "@checkstack/common";
 import {
   StorageError,

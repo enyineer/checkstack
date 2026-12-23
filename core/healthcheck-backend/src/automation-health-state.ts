@@ -1,7 +1,6 @@
-import type { Logger } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
-import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api";
+import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 import type { HealthCheckService } from "./service";
 
 /**

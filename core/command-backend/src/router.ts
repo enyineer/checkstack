@@ -1,8 +1,4 @@
-import {
-  type RpcContext,
-  type Logger,
-  implementContract,
-} from "@checkstack/backend-api";
+import { type RpcContext, implementContract } from "@checkstack/backend-api";
 import {
   evaluateGate,
   extractErrorMessage,
@@ -14,6 +10,7 @@ import {
   type GatePrincipal,
   type TeamGrantLevel,
   type TeamGrantTypes,
+  type Logger,
 } from "@checkstack/common";
 import {
   commandContract,

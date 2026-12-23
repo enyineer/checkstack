@@ -1,9 +1,12 @@
 import { z } from "zod";
-import { field, extractErrorMessage } from "@checkstack/common";
 import {
+  field,
+  extractErrorMessage,
   Versioned,
   configString,
   secret,
+} from "@checkstack/common";
+import {
   resolveAndValidateHost,
   MAX_IDENTIFIER_CHARS,
   MAX_PEM_CHARS,

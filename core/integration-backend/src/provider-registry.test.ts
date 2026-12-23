@@ -1,4 +1,4 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, Versioned, secret } from "@checkstack/common";
 /**
  * Provider registry behaviour tests — scoped to connection-management
  * after the Automation Platform migration. Subscription / delivery
@@ -7,11 +7,7 @@ import { testPluginMetadata } from "@checkstack/common";
  */
 import { describe, expect, it, beforeEach } from "bun:test";
 import { z } from "zod";
-import {
-  Versioned,
-  secret,
-  unregisterAllRegistriesByOwner,
-} from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import {
   createIntegrationProviderRegistry,
   type IntegrationProviderRegistry,

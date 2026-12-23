@@ -1,7 +1,6 @@
 import { type ResourceResolverRegistry } from "@checkstack/backend-api/host";
 import { ORPCError } from "@orpc/server";
 import {
-  type Logger,
   type RealUser,
   type RpcContext,
   implementContract,
@@ -13,7 +12,7 @@ import {
   STARRED_LIMIT,
   type NavItem,
 } from "@checkstack/navigation-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import type { NavigationStore } from "./store";
 import { refreshNavItemLabels, toNavItems } from "./items";
 import { createReadableIds } from "./read-access";

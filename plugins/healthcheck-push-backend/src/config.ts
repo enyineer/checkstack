@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { field } from "@checkstack/common";
-import { configNumber, MAX_TIMEOUT_MS } from "@checkstack/backend-api";
+import { field, configNumber } from "@checkstack/common";
+import { MAX_TIMEOUT_MS } from "@checkstack/backend-api";
 import { baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
 import { cronParseProblem, timezoneProblem } from "./schedule";
 

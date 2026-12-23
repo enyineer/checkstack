@@ -2,9 +2,9 @@ import type { PluginMetadata, TransportClient } from "@checkstack/common";
 import {
   createOwnedRegistry,
   assertNoSecretTemplatableConflict,
-  validateSecretIds,
   enforceConfigBounds,
 } from "@checkstack/backend-api";
+import { validateSecretIds } from "@checkstack/common";
 import type {
   CollectorRegistry,
   CollectorStrategy,
@@ -69,26 +69,18 @@ export class CollectorRegistryStore implements CollectorRegistry {
     };
   }
 
-  /**
-   * Register a collector for its owning plugin. The returned handle withdraws it
-   * again.
-   */
+  /** Register a collector for its owning plugin. */
   register({
     collector,
     owner,
   }: {
     collector: CollectorStrategy<TransportClient<unknown, unknown>>;
     owner: PluginMetadata;
-  }): { dispose(): void } {
-    const entry = this.registry.register({
+  }): void {
+    this.registry.register({
       owner,
       definition: { id: collector.id, collector, ownerPlugin: owner },
     });
-    return {
-      dispose: () => {
-        this.registry.unregister({ id: entry.id, entry });
-      },
-    };
   }
 
   /** Remove every collector a plugin registered (tests; uninstall uses the roster). */

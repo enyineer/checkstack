@@ -1,10 +1,10 @@
 import { describe, test, expect } from "bun:test";
 import type {
   EmitHookFn,
-  Logger,
   RpcClient,
   SafeDatabase,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { coreHooks } from "@checkstack/backend-api";
 import { statusPageResourceTypes } from "@checkstack/status-page-common";
 import { StatusPageService } from "./service";

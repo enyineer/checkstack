@@ -2,7 +2,7 @@ import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { UserSchedule } from "./delivery-stores";
 import {
   createFakeVerificationService,

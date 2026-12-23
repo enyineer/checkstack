@@ -1,12 +1,11 @@
 import { describe, it, expect, mock } from "bun:test";
 import { z } from "zod";
-import { secret, Versioned } from "@checkstack/backend-api";
 import type {
   InternalSecretsService,
   SecretResolverService,
 } from "@checkstack/secrets-backend";
 import { internalSecretName } from "@checkstack/secrets-common";
-import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
+import { SECRET_CLEAR_SENTINEL, secret, Versioned } from "@checkstack/common";
 import { HealthCheckService } from "./service";
 import {
   healthcheckSecretMarker,

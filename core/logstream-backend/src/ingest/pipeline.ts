@@ -21,11 +21,10 @@ import {
   type RecordImportantEventInput,
   type SeverityBand,
 } from "@checkstack/logstream-common";
-import { countLabel } from "@checkstack/common";
+import { countLabel, type Logger } from "@checkstack/common";
 import {
   withScopedTransaction,
   type SafeDatabase,
-  type Logger,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import * as schema from "../schema";

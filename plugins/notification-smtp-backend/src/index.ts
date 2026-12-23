@@ -1,5 +1,10 @@
 import { type NotificationFailureKind, htmlMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
-import { createBackendPlugin, Versioned, configString, configNumber, configBoolean, secret, migrationChain, resolveOutboundCaIf, withDecryptedField, withTrustCheckstackCertificates } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  resolveOutboundCaIf,
+  withDecryptedField,
+  withTrustCheckstackCertificates,
+} from "@checkstack/backend-api";
 import { z } from "zod";
 import { createTransport, type Transporter } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
@@ -12,7 +17,17 @@ import {
   buildThreadHeaders,
   generateMessageId,
 } from "./message";
-import { egressErrorText, defineForm, field } from "@checkstack/common";
+import {
+  egressErrorText,
+  defineForm,
+  field,
+  Versioned,
+  configString,
+  configNumber,
+  configBoolean,
+  secret,
+  migrationChain,
+} from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SMTP Configuration Schema

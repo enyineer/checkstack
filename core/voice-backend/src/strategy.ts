@@ -6,8 +6,12 @@ import {
   type NotificationStrategy,
 } from "@checkstack/notification-backend-api";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import { defineForm, extractErrorMessage, field } from "@checkstack/common";
+import {
+  defineForm,
+  extractErrorMessage,
+  field,
+  Versioned,
+} from "@checkstack/common";
 import { SUPPORTED_LOCALES } from "@checkstack/voice-common";
 import {
   buildCallVariables,

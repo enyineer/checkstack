@@ -1,10 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
-import type {
-  PluginArtifactStore,
-  PluginInstaller,
-} from "@checkstack/backend-api/host";
+import type { PluginInstaller } from "@checkstack/backend-api";
+import type { PluginArtifactStore } from "@checkstack/backend-api/host";
 import { npmPluginSourceSchema } from "@checkstack/common";
 import { DefaultPluginInstallerRegistry } from "./installer-registry";
 import { parseInstallerSource } from "./parse-source";

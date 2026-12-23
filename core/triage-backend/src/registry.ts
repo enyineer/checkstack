@@ -4,18 +4,8 @@ import {
   danglingKindReferences,
   type TriageIssueKindDefinition,
 } from "@checkstack/triage-common";
-import type {
-  TriageCoverageGap,
-  TriageIssueSource,
-  TriageResponderProvider,
-  TriageScopeProvider,
-  TriageSystemDirectory,
-  TriageTaskKindDefinition,
-  TriageTaskSource,
-  TriageTimelineProvider,
-  TriageUnsubscribe,
-  TriageWallViewProvider,
-} from "@checkstack/triage-backend-api";
+import type { TriageSystemDirectory } from "@checkstack/triage-backend-api/host";
+import type { TriageCoverageGap, TriageIssueSource, TriageResponderProvider, TriageScopeProvider, TriageTaskKindDefinition, TriageTaskSource, TriageTimelineProvider, TriageUnsubscribe, TriageWallViewProvider } from "@checkstack/triage-backend-api";
 
 /** Default position of a responder provider that sets no `priority`. */
 const DEFAULT_PRIORITY = 100;

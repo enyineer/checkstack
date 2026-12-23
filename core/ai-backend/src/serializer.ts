@@ -1,5 +1,9 @@
-import { toInputJsonSchema, toJsonSchema } from "@checkstack/backend-api";
-import { resolveOptionalText, resolveText } from "@checkstack/common";
+import {
+  resolveOptionalText,
+  resolveText,
+  toInputJsonSchema,
+  toJsonSchema,
+} from "@checkstack/common";
 import type { AiTool, AiToolDescriptor } from "@checkstack/ai-common";
 
 /**

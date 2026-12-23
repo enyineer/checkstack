@@ -2,11 +2,11 @@ import { describe, expect, it } from "bun:test";
 import {
   compileCallFlow as compileFlow,
   type CallResponder,
-  type SpeechReply,
   type SpeechTranscriber,
   type TtsSynthesizer,
   wholeSynthesizer,
 } from "@checkstack/voice-backend-api";
+import { type SpeechReply } from "@checkstack/voice-common";
 import type { FlowGraph } from "@checkstack/voice-common";
 import { runFlow, type FlowCall } from "./flow-runner";
 import type { GatherResult, ListenResult } from "./outbound-call";

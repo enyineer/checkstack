@@ -47,10 +47,7 @@ export interface CollectorRegistry {
  * that uses it, so a registered id never changes.
  */
 export interface HealthCheckCollectorExtensionPoint {
-  /**
-   * Contribute a collector. Returns a handle whose `dispose()` withdraws it
-   * again.
-   */
+  /** Contribute a collector. It leaves when the plugin is uninstalled. */
   register<
     TClient extends TransportClient<unknown, unknown>,
     TConfig,
@@ -58,9 +55,7 @@ export interface HealthCheckCollectorExtensionPoint {
     TAggregatedFields extends AggregatedResultShape,
   >(
     collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields>,
-  ): {
-    dispose(): void;
-  };
+  ): void;
 }
 
 /**

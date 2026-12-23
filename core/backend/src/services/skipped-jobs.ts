@@ -1,5 +1,6 @@
 import { desc, gt, sql } from "drizzle-orm";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { countLabel, extractErrorMessage } from "@checkstack/common";
 import type { SkippedJobs } from "@checkstack/queue-api";
 import { queueSkippedJobs } from "../schema";

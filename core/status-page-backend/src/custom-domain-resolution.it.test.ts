@@ -25,7 +25,8 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import * as schema from "./schema";
 import { statusPages } from "./schema";
 import { StatusPageService } from "./service";

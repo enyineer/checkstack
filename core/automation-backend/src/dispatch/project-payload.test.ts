@@ -5,8 +5,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { defineHook, Versioned } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import { SYSTEM_ACTOR, defineHook, Versioned } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createTriggerRegistry } from "../trigger-registry";

@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { Versioned, type AuthUser, type RpcClient } from "@checkstack/backend-api";
-import { field, foreignResourceType, testPluginMetadata } from "@checkstack/common";
+import { type AuthUser, type RpcClient } from "@checkstack/backend-api";
+import {
+  field,
+  foreignResourceType,
+  testPluginMetadata,
+  Versioned,
+} from "@checkstack/common";
 import {
   StatusPageProposeInputSchema,
   type StatusPage,

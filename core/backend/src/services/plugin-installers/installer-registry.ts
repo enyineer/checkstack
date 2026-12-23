@@ -1,9 +1,6 @@
-import {
-  createOwnedRegistry,
-  type OwnedRegistry,
-} from "@checkstack/backend-api";
+import { createOwnedRegistry, type OwnedRegistry, type PluginInstaller, type FetchedTarball } from "@checkstack/backend-api";
 import { type PluginSource } from "@checkstack/common";
-import { type PluginInstaller, type PluginInstallerRegistry, type FetchedTarball, type PluginArtifactStore } from "@checkstack/backend-api/host";
+import { type PluginInstallerRegistry, type PluginArtifactStore } from "@checkstack/backend-api/host";
 import { NpmPluginInstaller } from "./npm-installer";
 import { TarballPluginInstaller } from "./tarball-installer";
 import { GithubPluginInstaller } from "./github-installer";

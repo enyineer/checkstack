@@ -4,8 +4,8 @@ import {
   OptionCard,
   OptionCardGroup,
   Subheading,
-  type LucideIconName,
 } from "@checkstack/ui";
+import { type LucideIconName } from "@checkstack/common";
 import type { SourceTypeDescriptor } from "@checkstack/telemetry-common";
 
 export interface SourceTypeCatalogProps {

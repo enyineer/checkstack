@@ -1,4 +1,4 @@
-import { defineHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import { AiToolEffectSchema, pluginMetadata } from "@checkstack/ai-common";
 import { z } from "zod";
 

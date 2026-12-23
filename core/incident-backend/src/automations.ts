@@ -10,18 +10,19 @@
  * `incidentId` — the dispatch engine uses it to scope artifact lookups
  * and to match `wait_for_trigger` waits against the same incident.
  */
-import { defineArtifactType, entityRefArray } from "@checkstack/automation-backend-api";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
+import { entityRefArray } from "@checkstack/automation-common";
 import { z } from "zod";
+import { type AuthUser, type EventBus } from "@checkstack/backend-api";
+import type { ProblemLinkHandle } from "@checkstack/problems-backend-api";
 import {
+  extractErrorMessage,
+  field,
   configBoolean,
   configString,
   Versioned,
   withConfigMeta,
-  type AuthUser,
-  type EventBus,
-} from "@checkstack/backend-api";
-import type { ProblemLinkHandle } from "@checkstack/problems-backend-api";
-import { extractErrorMessage, field } from "@checkstack/common";
+} from "@checkstack/common";
 import {
   catalogResourceTypes,
   CatalogApi,

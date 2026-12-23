@@ -41,7 +41,7 @@ import {
   defineTelemetrySourceType,
   telemetrySourceExtensionPoint,
 } from "@checkstack/telemetry-backend-api";
-import { Versioned, configString } from "@checkstack/backend-api";
+import { Versioned, configString } from "@checkstack/common";
 import { z } from "zod";
 
 const cloudwatchSource = defineTelemetrySourceType({

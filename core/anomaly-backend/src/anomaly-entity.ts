@@ -26,10 +26,10 @@ import { inArray } from "drizzle-orm";
 import { entityKind } from "@checkstack/common";
 import type {
   EmitHookFn,
-  Logger,
   SafeDatabase,
   ScopedQueryRunner,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { anomalyHooks } from "@checkstack/anomaly-common";
 import {
   defineEntityType,

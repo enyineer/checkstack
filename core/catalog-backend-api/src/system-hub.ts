@@ -1,5 +1,6 @@
 import { pluginMetadata } from "@checkstack/catalog-common";
-import { createExtensionPoint, type Hook } from "@checkstack/backend-api";
+import { createExtensionPoint } from "@checkstack/backend-api";
+import { type Hook } from "@checkstack/common";
 import type { AccessRule, Text } from "@checkstack/common";
 import type {
   CatalogAccessAuth,
@@ -156,7 +157,7 @@ export interface SystemHubContributor {
  * Build a typed {@link SystemHubChangeHook} (keeps `payload` typed at the call
  * site while the contributor stores the erased form).
  */
-export function systemHubChangeHook<T>(hook: {
+export function defineSystemHubChangeHook<T>(hook: {
   hook: Hook<T>;
   systemIds: (payload: T) => string[];
 }): SystemHubChangeHook {

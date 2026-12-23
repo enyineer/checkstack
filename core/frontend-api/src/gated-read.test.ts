@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   emptyStateTitle,
-  readScopeOf,
+  coverageOf,
   readyData,
   resolveReadState,
   staticRead,
@@ -72,9 +72,9 @@ describe("resolveReadState", () => {
 
 describe("read scope and empty-state wording", () => {
   it("is visible only for a filtered read without the global rule", () => {
-    expect(readScopeOf({ filtered: true, viaGlobalRule: false })).toBe("visible");
-    expect(readScopeOf({ filtered: true, viaGlobalRule: true })).toBe("all");
-    expect(readScopeOf({ filtered: false, viaGlobalRule: false })).toBe("all");
+    expect(coverageOf({ filtered: true, viaGlobalRule: false })).toBe("visible");
+    expect(coverageOf({ filtered: true, viaGlobalRule: true })).toBe("all");
+    expect(coverageOf({ filtered: false, viaGlobalRule: false })).toBe("all");
   });
 
   it("never words a filtered empty result as a global all-clear", () => {

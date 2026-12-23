@@ -23,8 +23,12 @@
  * such wait, so the condition re-resolves its target and re-reads the
  * durable state (`reEnrichWaitScope`) like after an entity change.
  */
-import { defineHook, type Logger } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR, extractErrorMessage } from "@checkstack/common";
+import {
+  SYSTEM_ACTOR,
+  extractErrorMessage,
+  defineHook,
+  type Logger,
+} from "@checkstack/common";
 import {
   TargetMembershipChangedSchema,
   type TargetMembershipChanged,

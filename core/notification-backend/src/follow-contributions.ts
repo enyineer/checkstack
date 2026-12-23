@@ -1,10 +1,9 @@
 import {
   createOwnedRegistry,
   type ExtensionPointFactory,
-  type Logger,
   type SafeDatabase,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import {
   alertTypeToRecord,
   targetToRegistration,

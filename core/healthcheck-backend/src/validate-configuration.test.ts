@@ -1,13 +1,16 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
 import type {
   HealthCheckRegistry,
   CollectorRegistry,
   RegisteredStrategy,
   RegisteredCollector,
 } from "@checkstack/healthcheck-backend-api";
-import { defineCollectorResult, testPluginMetadata } from "@checkstack/common";
+import {
+  defineCollectorResult,
+  testPluginMetadata,
+  Versioned,
+} from "@checkstack/common";
 import {
   healthResultJSONPath,
   type CollectorConfigEntry,

@@ -1,5 +1,5 @@
 import { pluginMetadata } from "@checkstack/automation-common";
-import { defineHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import { z } from "zod";
 
 /**

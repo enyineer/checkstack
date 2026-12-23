@@ -1,4 +1,10 @@
-import { testPluginMetadata } from "@checkstack/common";
+import {
+  testPluginMetadata,
+  Versioned,
+  configString,
+  secret,
+  type Logger,
+} from "@checkstack/common";
 /**
  * Typed connection access: `eraseIntegrationProvider` erases a provider at the
  * registry boundary (parsing raw config through the provider's schema), and
@@ -7,13 +13,7 @@ import { testPluginMetadata } from "@checkstack/common";
  */
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import {
-  Versioned,
-  configString,
-  secret,
-  type ConfigService,
-  type Logger,
-} from "@checkstack/backend-api";
+import { type ConfigService } from "@checkstack/backend-api";
 import { type ConnectionStore, ConnectionConfigInvalidError, type GetConnectionOptionsParams, type IntegrationProvider } from "@checkstack/integration-backend-api";
 import { createConnectionStore } from "./connection-store";
 import { createIntegrationProviderRegistry } from "./provider-registry";

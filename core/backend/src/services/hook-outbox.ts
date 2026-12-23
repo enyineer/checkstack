@@ -1,7 +1,8 @@
 import { and, asc, inArray, isNull, lt, or, sql, eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { extractErrorMessage } from "@checkstack/common";
-import type { Logger, OutboxExecutor } from "@checkstack/backend-api";
+import type { OutboxExecutor } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { HookEventMeta } from "@checkstack/backend-api";
 import { hookOutbox } from "../schema";
 import type { SafeDatabase } from "@checkstack/backend-api";

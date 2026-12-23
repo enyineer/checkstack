@@ -47,8 +47,8 @@ import { inArray, ilike } from "drizzle-orm";
 import {
   createSystemAccessResolver,
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
-  triageTasksExtensionPoint,
+  triageIssueSourceExtensionPoint,
+  triageTaskSourceExtensionPoint,
   triageTimelineExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
@@ -326,7 +326,7 @@ export default createBackendPlugin({
         // tables with the SAME deriver the dashboard filler uses; triage gates
         // them on `maintenance.read` and marks the system's failing checks as
         // expected during the window.
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createMaintenanceTriageSource({
             service: maintenanceService,
             notifier: triageNotifier,
@@ -337,7 +337,7 @@ export default createBackendPlugin({
           createMaintenanceTimelineProvider({ service: maintenanceService }),
         );
         // "My tasks": windows starting within 24 h, for their managers.
-        env.getExtensionPoint(triageTasksExtensionPoint).register(
+        env.getExtensionPoint(triageTaskSourceExtensionPoint).register(
           createMaintenanceTaskSource({
             service: maintenanceService,
             resolver: createSystemAccessResolver(rpcClient),

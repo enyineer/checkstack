@@ -4,8 +4,8 @@ import { assertQualifiedBy } from "@checkstack/common";
 import { isBuiltinTargetDimension } from "@checkstack/automation-common";
 import type {
   AutomationTargetProvider,
-  TargetDimension,
 } from "@checkstack/automation-backend-api";
+import type { TargetDimension } from "@checkstack/automation-common";
 
 /**
  * A registered provider plus the plugin that contributed it. The provider is

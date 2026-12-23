@@ -14,7 +14,7 @@ import {
   ExtensionSlot,
   useApi,
   accessApiRef,
-  type ReadScope,
+  type ReadCoverage,
 } from "@checkstack/frontend-api";
 import {
   CatalogSystemActionsSlot,
@@ -46,7 +46,7 @@ export interface SystemsTabProps {
   /** Total systems before filtering (distinguishes empty-catalog vs no-matches). */
   totalCount: number;
   /** Scope of the systems read (a team-filtered read is "you can see"). */
-  scope: ReadScope;
+  scope: ReadCoverage;
   /** Whether the shared health filler is still bulk-fetching (shows a Health
    * column placeholder instead of badges popping in onto an empty cell). */
   healthLoading: boolean;

@@ -71,18 +71,6 @@ export type FoundSettingsPage = z.infer<typeof FoundSettingsPageSchema>;
 // =============================================================================
 
 /**
- * A result as the v1 procedures declare it. The two extra fields are part of the
- * frozen v1 output and are never filled: the server decides who sees a result
- * and does not tell the client why. They go with the next contract version.
- */
-const SearchResultWireSchema = SearchResultSchema.extend({
-  requiredAccessRules: z.array(z.string()).optional(),
-  manageCapability: z
-    .object({ objectType: z.string(), parentType: z.string().optional() })
-    .optional(),
-});
-
-/**
  * Command palette RPC contract.
  * Provides search functionality across all registered providers.
  */
@@ -112,7 +100,7 @@ export const commandContract = {
           .describe("Text typed into the command palette."),
       }),
     )
-    .output(z.array(SearchResultWireSchema)),
+    .output(z.array(SearchResultSchema)),
 
   /**
    * Get all registered commands (for browsing without a query).
@@ -130,7 +118,7 @@ export const commandContract = {
     operationType: "query",
     userType: "public",
     access: [],
-  }).output(z.array(SearchResultWireSchema)),
+  }).output(z.array(SearchResultSchema)),
 
   /**
    * Find where a setting lives. Lists the settings pages (and their sections)

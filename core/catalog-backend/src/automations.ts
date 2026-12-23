@@ -19,15 +19,14 @@
  * separate refactor (covered elsewhere). For now, both paths emit the
  * hook so downstream automations + cache subscribers see the change.
  */
-import { defineArtifactType, entityRef } from "@checkstack/automation-backend-api";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
+import { entityRef } from "@checkstack/automation-common";
 import { z } from "zod";
 import {
-  configString,
   emitResourceLifecycle,
   type EmitHookFn,
-  Versioned,
-  withConfigMeta,
 } from "@checkstack/backend-api";
+import { configString, Versioned, withConfigMeta } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import type { DefinedAction } from "@checkstack/automation-backend-api";
 import { defineAction, defineEntityTrigger, dryRunPlan, dryRunProblems, type EntityHandle } from "@checkstack/automation-backend-api";

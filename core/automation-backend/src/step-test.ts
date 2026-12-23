@@ -3,8 +3,9 @@ import {
   extractErrorMessage,
   isRuleGranted,
   resolveText,
+  type Logger,
 } from "@checkstack/common";
-import { coreServices, type Logger } from "@checkstack/backend-api";
+import { coreServices } from "@checkstack/backend-api";
 import { maskSecrets, maskSecretsDeep } from "@checkstack/secrets-common";
 import type {
   StepTestContext,

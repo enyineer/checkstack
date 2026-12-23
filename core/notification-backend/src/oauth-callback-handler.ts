@@ -6,9 +6,13 @@
  */
 
 import { type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
-import { verifyOAuthState, type ConfigService, type Logger } from "@checkstack/backend-api";
+import { verifyOAuthState, type ConfigService } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveRoute,
+  type Logger,
+} from "@checkstack/common";
 import { notificationRoutes } from "@checkstack/notification-common";
 import { createStrategyService } from "./strategy-service";
 import type * as schema from "./schema";

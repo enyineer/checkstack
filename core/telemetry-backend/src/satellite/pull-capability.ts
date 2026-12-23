@@ -27,7 +27,8 @@
 import { z } from "zod";
 import { Versioned } from "@checkstack/common";
 import { eq, inArray } from "drizzle-orm";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   TELEMETRY_PULL_ADVERTISED_CAPABILITY,
   TELEMETRY_PULL_CAPABILITY_KIND,

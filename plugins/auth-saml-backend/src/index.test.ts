@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { configString, configBoolean, secret } from "@checkstack/backend-api";
+import { configString, configBoolean, secret } from "@checkstack/common";
 import { extractAttribute, extractGroups } from "./helpers";
 
 // Re-create the config schema for testing

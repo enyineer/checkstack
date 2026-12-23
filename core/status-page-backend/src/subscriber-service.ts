@@ -1,10 +1,10 @@
 import { and, count, eq, gte, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
-  Logger,
   RpcClient,
   ScopedQueryRunner,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import {

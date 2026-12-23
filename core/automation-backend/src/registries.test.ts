@@ -1,12 +1,8 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, defineHook, Versioned } from "@checkstack/common";
 import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
-import {
-  defineHook,
-  Versioned,
-  unregisterAllRegistriesByOwner,
-} from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   createTriggerRegistry,

@@ -17,15 +17,15 @@
 import { notificationHooks } from "@checkstack/notification-backend-api";
 import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import {
-  configString,
-  Versioned,
-  withConfigMeta,
-} from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
 import { defineAction, defineTrigger, dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  configString,
+  Versioned,
+  withConfigMeta,
+} from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
 

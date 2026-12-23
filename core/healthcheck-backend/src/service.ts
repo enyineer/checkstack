@@ -60,7 +60,7 @@ import {
   storedSecretFieldsOf,
   type SettingsService,
 } from "@checkstack/backend-api";
-import type { InferClient, ReadScope } from "@checkstack/common";
+import type { InferClient, ReadScope, Logger } from "@checkstack/common";
 import type { CatalogApi, Environment } from "@checkstack/catalog-common";
 import {
   healthCheckConfigurations,
@@ -91,7 +91,6 @@ import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
 import { stateThresholds } from "./state-thresholds-migrations";
 import { deleteHealthCheckProblems } from "./problem-reporter";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
-import type { Logger } from "@checkstack/backend-api";
 import {
   resolveEffectiveEnvironments,
   resolveSatelliteEnvironments,

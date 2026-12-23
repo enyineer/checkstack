@@ -1,7 +1,9 @@
 import { extractErrorMessage } from "@checkstack/common";
-import type { ProcedureEmission } from "@checkstack/common";
+import type {
+  ProcedureEmission,
+  Logger,
+} from "@checkstack/common";
 import type { Signal } from "@checkstack/signal-common";
-import type { Logger } from "./types";
 
 type BroadcastFn = <T>(args: {
   signal: Signal<T>;

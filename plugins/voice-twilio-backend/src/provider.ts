@@ -1,5 +1,6 @@
 import { extractErrorMessage, Versioned } from "@checkstack/common";
-import type { CallEvent, VoiceProvider } from "@checkstack/voice-backend-api";
+import type { VoiceProvider } from "@checkstack/voice-backend-api";
+import type { CallEvent } from "@checkstack/voice-common";
 import {
   describeConfig,
   resolveTwilioConfig,

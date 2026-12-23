@@ -6,12 +6,10 @@ import {
   defineConfigRegistry,
   proc as typedProc,
   registryConfig,
-} from "@checkstack/common";
-import {
   Versioned,
   migrationChain,
-  type ConfigRegistryValidator,
-} from "@checkstack/backend-api";
+} from "@checkstack/common";
+import { type ConfigRegistryValidator } from "@checkstack/backend-api";
 import type { AnyContractProcedure } from "@orpc/contract";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 import {

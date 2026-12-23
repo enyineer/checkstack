@@ -777,7 +777,7 @@ const cpuAggregatedSchema = z.object({
 ## Complete Example
 
 ```typescript
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import {
   VersionedAggregated,
   aggregatedAverage,

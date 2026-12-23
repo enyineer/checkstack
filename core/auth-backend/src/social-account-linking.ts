@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { APIError, getOAuthState } from "better-auth/api";
-import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   ACCOUNT_NOT_LINKED_CODE,
   authRoutes,

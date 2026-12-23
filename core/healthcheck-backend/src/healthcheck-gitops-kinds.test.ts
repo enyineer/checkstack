@@ -14,8 +14,12 @@ import type {
   InheritableAssignmentField,
 } from "@checkstack/healthcheck-common";
 import { z } from "zod";
-import { defineCollectorResult, type CollectorResultContract } from "@checkstack/common";
-import { Versioned, migrationChain } from "@checkstack/backend-api";
+import {
+  defineCollectorResult,
+  type CollectorResultContract,
+  Versioned,
+  migrationChain,
+} from "@checkstack/common";
 
 /**
  * Tests for the healthcheck-backend's GitOps entity kind registrations.

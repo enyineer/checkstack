@@ -1,4 +1,4 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 /**
  * Integration tests for status-page subscriber flows against a REAL Postgres:
  * reconcile-on-deletion, the per-page hourly quota, and the email-verification
@@ -17,7 +17,8 @@ import {
 } from "@checkstack/test-utils-backend";
 import { z } from "zod";
 import type { Pool } from "pg";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA } from "@checkstack/status-page-common";
 import * as schema from "./schema";
 import { SubscriberService } from "./subscriber-service";

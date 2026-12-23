@@ -27,7 +27,6 @@ Use the custom `toJsonSchema()` function from `@checkstack/backend-api`:
 
 ```typescript
 // ✅ CORRECT: Adds x-secret metadata
-import { toJsonSchema } from "@checkstack/backend-api";
 const jsonSchema = toJsonSchema(mySchema);
 // Result: Secret fields render as password inputs with show/hide toggle
 ```
@@ -39,8 +38,16 @@ const jsonSchema = toJsonSchema(mySchema);
 When exposing plugin/strategy metadata to the frontend:
 
 ```typescript
-import { implementContract, toJsonSchema } from "@checkstack/backend-api";
-import { toRegistryMetaDto } from "@checkstack/common";
+import { implementContract } from "@checkstack/backend-api";
+import {
+  toRegistryMetaDto,
+  toJsonSchema,
+  configString,
+  configNumber,
+  secret,
+  configBoolean,
+  withConfigMeta,
+} from "@checkstack/common";
 import { myPluginContract } from "@checkstack/myplugin-common";
 
 // Contract-based implementation; correlation and auth are already applied
@@ -66,7 +73,6 @@ export const createMyPluginRouter = ({ registry }: { registry: ProviderRegistry 
 Use factory functions for fields that need specialized handling:
 
 ```typescript
-import { configString, configNumber, secret } from "@checkstack/backend-api";
 import { z } from "zod";
 
 const configSchema = z.object({
@@ -145,7 +151,6 @@ The platform provides factory functions for creating Zod schemas with specialize
 Use for passwords, API keys, tokens, and other sensitive data:
 
 ```typescript
-import { secret } from "@checkstack/backend-api";
 
 const schema = z.object({
   apiKey: secret().max(4096).describe("API authentication key"),
@@ -165,7 +170,6 @@ A plain `z.string()` gives you none of this: the credential is stored and return
 Use for string fields whose value is rendered through the template engine at execute time, so authors can reference per-run values like an environment's custom fields:
 
 ```typescript
-import { configString } from "@checkstack/backend-api";
 
 const schema = z.object({
   // Rendered against { environment, check, system } per run, e.g.
@@ -193,7 +197,6 @@ const schema = z.object({
 Use when one `.describe()` sentence is not enough to explain a field. The config form renders an **i** button (`FieldHelp` from `@checkstack/ui`) next to the label that opens a short popover with a summary, details, an example and an optional docs link. The object is part of the served JSON Schema, so AI agents read the same text.
 
 ```typescript
-import { configString } from "@checkstack/backend-api";
 
 const schema = z.object({
   channel: configString({
@@ -212,7 +215,7 @@ Keep `summary` to one sentence and `example` to a value an author could paste. `
 Every field kind renders the button: text, textarea, secret, multi-type editor, picker (`x-options-resolver`, with or without the template toggle), enum, number, boolean, array and JSON record. Attach help to a non-string field with `configNumber` / `configBoolean`, or with `withConfigMeta` for an enum, array or record. Metadata set on an `.optional()` / `.default()` wrapper is merged over the inner schema's, so wrapping a helper that already returns a default (such as `requestTimeoutMs()`) keeps the help:
 
 ```typescript
-import { configBoolean, requestTimeoutMs, withConfigMeta } from "@checkstack/backend-api";
+import { requestTimeoutMs } from "@checkstack/backend-api";
 
 const schema = z.object({
   method: withConfigMeta({
@@ -238,7 +241,6 @@ Automation actions use the same mechanism for their config fields, so the action
 Mark every field that defines where a probe connects or sends credentials (host, URL, base URL, port, proxy URL) in a strategy or collector config schema that also has `x-secret` fields. The marker is pure metadata and combines with any other key, including `x-templatable`:
 
 ```typescript
-import { configNumber, configString } from "@checkstack/backend-api";
 
 const schema = z.object({
   host: configString({ "x-templatable": true, "x-destination": true }),
@@ -253,7 +255,6 @@ A health-check update that changes a destination field while keeping a stored se
 Use for hex color values (e.g., brand colors, theme colors):
 
 ```typescript
-import { configString } from "@checkstack/backend-api";
 
 const schema = z.object({
   // With default value
@@ -273,7 +274,6 @@ const schema = z.object({
 Use for fields that need to fetch options dynamically from the backend:
 
 ```typescript
-import { configString } from "@checkstack/backend-api";
 
 const schema = z.object({
   // Basic options resolver
@@ -316,7 +316,6 @@ number against its string option), so the saved config passes the backend's
 `z.number()` schema:
 
 ```typescript
-import { configNumber } from "@checkstack/backend-api";
 
 const schema = z.object({
   variableIndex: configNumber({
@@ -366,7 +365,6 @@ A form labels a field with its `title` (zod `.meta({ title })`) when set. Otherw
 Use for fields that are auto-populated and should not be shown in the form:
 
 ```typescript
-import { configString } from "@checkstack/backend-api";
 
 const schema = z.object({
   // Hidden field (auto-populated)
@@ -387,7 +385,6 @@ const schema = z.object({
 Use for string fields that support multiple input formats with dynamic editing modes:
 
 ```typescript
-import { configString } from "@checkstack/backend-api";
 
 const schema = z.object({
   // HTTP request body with multiple format options
@@ -464,7 +461,6 @@ context and see the return value, stdout, stderr, exit code, and duration
 without dispatching a whole automation.
 
 ```typescript
-import { configString } from "@checkstack/backend-api";
 
 const schema = z.object({
   // A testable TypeScript action script
@@ -615,7 +611,6 @@ Use `secret()` for any sensitive data:
 - Database connection strings with credentials
 
 ```typescript
-import { configNumber, secret } from "@checkstack/backend-api";
 
 const schema = z.object({
   // Regular field
@@ -667,7 +662,6 @@ Verify schema conversion includes secret metadata:
 
 ```typescript
 import { describe, test, expect } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
 import { myPluginConfigSchema } from "./schema";
 
 describe("Plugin Config Schema", () => {
@@ -695,7 +689,6 @@ import { z } from "@checkstack/backend-api";
 
 // RIGHT: import zod itself, and the converter from backend-api
 import { z } from "zod";
-import { toJsonSchema } from "@checkstack/backend-api";
 configSchema: toJsonSchema(p.config.schema)
 ```
 
@@ -707,7 +700,6 @@ password: z.string().describe("Password")
 
 ### ✅ Correct Pattern
 ```typescript
-import { toJsonSchema, secret } from "@checkstack/backend-api";
 
 // In schema
 password: secret().max(4096).describe("Password")

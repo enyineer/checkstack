@@ -8,7 +8,6 @@ import {
   corePlugin,
 } from "@checkstack/common";
 
-export { defineHook, type DefineHookInput, type Hook } from "@checkstack/common";
 
 /**
  * Envelope metadata that travels alongside every emitted hook payload,

@@ -1,4 +1,4 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 /**
  * Tracestream's PUSH telemetry source type (`tracestream.push`).
  *

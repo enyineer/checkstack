@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { STATUS_WORD } from "@checkstack/common";
+import { STATUS_WORD, type LucideIconName } from "@checkstack/common";
 import {
   accessApiRef,
   emptyStateTitle,
@@ -21,7 +21,6 @@ import {
   Skeleton,
   formatRelativeTime,
   type DataTableColumn,
-  type LucideIconName,
   QueryBoundary,
 } from "@checkstack/ui";
 import {

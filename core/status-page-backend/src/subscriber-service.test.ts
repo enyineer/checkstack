@@ -1,7 +1,8 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
-import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
+import type { RpcClient, SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { WidgetResolveContext } from "@checkstack/status-page-backend-api";
 
 /** The local category ids the test widgets declare. */

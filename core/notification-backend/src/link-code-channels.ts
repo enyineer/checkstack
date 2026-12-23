@@ -1,5 +1,5 @@
 import { type ErasedNotificationSendContext, type NotificationContactResolution, type NotificationPayload, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   LinkCodeChannelListing,
   LinkCodeChannelProvider,

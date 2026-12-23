@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { describe, expect, it } from "bun:test";
-import { defineHook, type Hook } from "@checkstack/backend-api";
+import { defineHook, type Hook } from "@checkstack/common";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { subscribeSystemHubChangeHooks } from "./change-hooks";
-import { systemHubChangeHook } from "@checkstack/catalog-backend-api";
+import { defineSystemHubChangeHook } from "@checkstack/catalog-backend-api";
 
 describe("subscribeSystemHubChangeHooks", () => {
   it("re-emits one situation signal per named system, in work-queue mode", async () => {
@@ -20,7 +20,7 @@ describe("subscribeSystemHubChangeHooks", () => {
             id: "incident",
             access: { kind: "delegated" },
             changeHooks: [
-              systemHubChangeHook({
+              defineSystemHubChangeHook({
                 hook,
                 systemIds: (payload) => payload.systemIds,
               }),
@@ -69,7 +69,7 @@ describe("subscribeSystemHubChangeHooks", () => {
             id: "x",
             access: { kind: "delegated" },
             changeHooks: [
-              systemHubChangeHook({ hook, systemIds: (p) => [p.systemId] }),
+              defineSystemHubChangeHook({ hook, systemIds: (p) => [p.systemId] }),
             ],
           },
         },

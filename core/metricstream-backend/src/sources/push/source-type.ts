@@ -1,4 +1,4 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 /**
  * The "push" telemetry SOURCE TYPE - metricstream's contribution to the telemetry
  * platform's PUSH source mode. A push instance has no poller: the OWNING PLUGIN

@@ -18,7 +18,8 @@
  * would via a direct OTLP push.
  */
 
-import type { AuthService, Logger } from "@checkstack/backend-api";
+import type { AuthService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   OTLP_RESOURCE_LABEL_ALLOWLIST,
   metricstreamAccess,

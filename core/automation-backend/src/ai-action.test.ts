@@ -1,11 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import {
-  coreServices,
-  toJsonSchema,
-  type Logger,
-  type RpcClient,
-} from "@checkstack/backend-api";
+import { coreServices, type RpcClient } from "@checkstack/backend-api";
+import { toJsonSchema, type Logger } from "@checkstack/common";
 import { aiAgentRunnerRef, type AgentTaskInput } from "@checkstack/ai-backend-api";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 import {

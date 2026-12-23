@@ -10,7 +10,8 @@ import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import { Versioned } from "@checkstack/common";
 import { mergeConfigSecrets, storedSecretFieldsOf } from "@checkstack/backend-api";
-import type { ConfigService, Logger } from "@checkstack/backend-api";
+import type { ConfigService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 import {
   parseConnectionConfig,

@@ -1,4 +1,4 @@
-import { defineHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import { EntityChangedSchema, pluginMetadata } from "@checkstack/automation-common";
 
 /**

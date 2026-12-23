@@ -1,7 +1,7 @@
 import { type NotificationAcknowledgeAction } from "@checkstack/notification-backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import type { PluginMetadata } from "@checkstack/common";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";

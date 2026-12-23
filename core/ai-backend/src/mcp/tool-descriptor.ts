@@ -1,5 +1,4 @@
-import { toInputJsonSchema } from "@checkstack/backend-api";
-import { resolveText } from "@checkstack/common";
+import { resolveText, toInputJsonSchema } from "@checkstack/common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /** MCP tool annotations (spec 2025-06-18 `ToolAnnotations`). */

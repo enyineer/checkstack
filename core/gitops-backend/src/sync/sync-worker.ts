@@ -1,9 +1,6 @@
 import { decrypt } from "@checkstack/backend-api/host";
-import type {
-  Logger,
-  SafeDatabase,
-  WorkerDefinition,
-} from "@checkstack/backend-api";
+import type { SafeDatabase, WorkerDefinition } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { SYNC_QUEUE, syncWorker } from "../jobs";
 
 import type { QueueManager } from "@checkstack/queue-api";

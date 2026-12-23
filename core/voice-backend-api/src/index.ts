@@ -1,5 +1,6 @@
 import { pluginMetadata } from "@checkstack/voice-common";
-import { createExtensionPoint, defineHook } from "@checkstack/backend-api";
+import { createExtensionPoint } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import type {
   ConnectionTestOutcome,
   Text,
@@ -20,12 +21,6 @@ import type { FlowNodeRegistry } from "./flow-node";
 // `@checkstack/voice-common`; the call machinery that RUNS a flow (the node
 // type registry contract, flow compiler, interpreter, validator, preview) is
 // defined in this package, because it executes node types plugins contribute.
-export type {
-  CallEvent,
-  CallOutcome,
-  PlaceCallRequest,
-  SpeechReply,
-} from "@checkstack/voice-common";
 export * from "./flow-node";
 export {
   builtInMessages,

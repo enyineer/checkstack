@@ -3,10 +3,8 @@ import {
   type PluginSource,
   type NpmPluginSource,
 } from "@checkstack/common";
-import {
-  type PluginInstallerRegistry,
-  type FetchedTarball,
-} from "@checkstack/backend-api/host";
+import { type FetchedTarball } from "@checkstack/backend-api";
+import { type PluginInstallerRegistry } from "@checkstack/backend-api/host";
 import { PluginInstallError } from "./plugin-installers/plugin-install-error";
 
 /**

@@ -1,7 +1,12 @@
 import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { createOutcomeRegistry } from "@checkstack/automation-backend/src/outcomes/outcome-registry";
-import type { DefinedOutcome, EntityChanged, EventOutcomeSpec, StateOutcomeSpec } from "@checkstack/automation-backend-api";
+import type {
+  DefinedOutcome,
+  EventOutcomeSpec,
+  StateOutcomeSpec,
+} from "@checkstack/automation-backend-api";
+import type { EntityChanged } from "@checkstack/automation-common";
 import {
   createIncidentOpenOutcome,
   createIncidentOpenedOutcome,

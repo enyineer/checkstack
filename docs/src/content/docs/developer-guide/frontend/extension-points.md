@@ -185,12 +185,7 @@ Condensed from [`plugins/notification-gotify-backend/src/index.ts`](https://gith
 
 ```typescript
 import { z } from "zod";
-import {
-  createBackendPlugin,
-  configString,
-  secret,
-  Versioned,
-} from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
   plainTextMessageFormat,
@@ -303,8 +298,8 @@ From [`plugins/auth-github-backend/src/index.ts`](https://github.com/enyineer/ch
 
 ```typescript
 import { z } from "zod";
-import { createBackendPlugin, secret } from "@checkstack/backend-api";
-import { Versioned } from "@checkstack/common";
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { Versioned, configString, secret } from "@checkstack/common";
 import {
   authStrategyExtensionPoint,
   type AuthStrategy,
@@ -593,7 +588,7 @@ ext.slot(TriageGroupDetailSlot, {
 });
 ```
 
-The row slots mount only for expanded rows and get one memoized context per group, so a filler re-renders only when its group changes. Keep them lean: gate actions on your own contract (`useGatedMutation`) and never fetch per row. To add problems to the table, contribute a backend issue source (`triageIssuesExtensionPoint`, see [Triage](/checkstack/developer-guide/backend/triage/)) instead of a slot.
+The row slots mount only for expanded rows and get one memoized context per group, so a filler re-renders only when its group changes. Keep them lean: gate actions on your own contract (`useGatedMutation`) and never fetch per row. To add problems to the table, contribute a backend issue source (`triageIssueSourceExtensionPoint`, see [Triage](/checkstack/developer-guide/backend/triage/)) instead of a slot.
 
 ##### `CatalogBrowseHealthSlot` (bulk health rollup)
 

@@ -1,4 +1,13 @@
-import { SUBJECT_STATUS_EMOJI, escapeHtml, type NotificationMessageFormat, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationPayload } from "@checkstack/notification-backend-api";
+import {
+  escapeHtml,
+  type NotificationMessageFormat,
+  omittedSubjectCount,
+  stripUnsafeMarkdownLinks,
+  toRichNotification,
+  truncateText,
+  type NotificationPayload,
+} from "@checkstack/notification-backend-api";
+import { SUBJECT_STATUS_EMOJI } from "@checkstack/notification-common";
 import { replaceMarkdownLinks } from "@checkstack/common";
 
 /** Telegram's cap on the text of one message. */

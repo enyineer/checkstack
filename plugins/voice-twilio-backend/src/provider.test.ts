@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import type {
-  CallEvent,
-  PlaceCallRequest,
-} from "@checkstack/voice-backend-api";
+import type { CallEvent, PlaceCallRequest } from "@checkstack/voice-common";
 import { compileCallFlow as compileFlow } from "@checkstack/voice-backend-api";
 import { createTwilioVoiceProvider } from "./provider";
 import { createTwilioRestClient } from "./rest";

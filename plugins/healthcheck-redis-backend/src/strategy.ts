@@ -1,14 +1,8 @@
 import { z } from "zod";
 import Redis from "ioredis";
 import {
-  Versioned,
-  configString,
-  secret,
-  configNumber,
-  configBoolean,
   MAX_HOSTNAME_CHARS,
   MAX_CREDENTIAL_CHARS,
-  migrationChain,
   resolveOutboundCaIf,
   withTrustCheckstackCertificates,
 } from "@checkstack/backend-api";
@@ -43,7 +37,15 @@ import {
   type RedisCommand,
   type RedisCommandResult,
 } from "./transport-client";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  Versioned,
+  configString,
+  secret,
+  configNumber,
+  configBoolean,
+  migrationChain,
+} from "@checkstack/common";
 
 // ============================================================================
 // SCHEMAS

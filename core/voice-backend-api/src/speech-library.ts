@@ -286,8 +286,3 @@ export const speechLibraryExtensionPoint =
     since: "1.0.0",
   });
 
-export {
-  SpeechConnectionSchema,
-  type SpeechConnectionShape,
-  type SpeechLibraryEntryMeta,
-} from "@checkstack/voice-common";

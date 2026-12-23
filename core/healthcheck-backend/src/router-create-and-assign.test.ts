@@ -4,7 +4,7 @@ import { createHealthCheckRouter } from "./router";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 
 /**

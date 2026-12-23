@@ -1,5 +1,5 @@
 import { describe, expect, it, afterEach } from "bun:test";
-import { toJsonSchema, type Logger } from "@checkstack/backend-api";
+import { toJsonSchema, type Logger } from "@checkstack/common";
 import { createJiraProvider, JIRA_RESOLVERS, JiraConnectionConfigSchema } from "./provider";
 
 /** A logger that records what was emitted per level, for assertions. */

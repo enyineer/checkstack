@@ -1,10 +1,7 @@
 import { pluginMetadata } from "@checkstack/status-page-common";
 import { z } from "zod";
-import {
-  createExtensionPoint,
-  type RpcClient,
-  type Versioned,
-} from "@checkstack/backend-api";
+import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
+import { type Versioned } from "@checkstack/common";
 import type { RegistryDefinition, Text } from "@checkstack/common";
 
 /**

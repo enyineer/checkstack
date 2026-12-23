@@ -1,10 +1,11 @@
 import {
+  defineForm,
+  field,
   configString,
   migrationChain,
   secret,
   Versioned,
-} from "@checkstack/backend-api";
-import { defineForm, field } from "@checkstack/common";
+} from "@checkstack/common";
 import { z } from "zod";
 
 /** v1 (up to this release): URL, static token, the prefix the old guess used. */

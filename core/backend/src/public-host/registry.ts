@@ -128,13 +128,6 @@ export function createPublicHostRegistry(
         // A new resolver can claim hosts that were cached as misses.
         cache.clear();
       },
-      unregister: ({ id }) => {
-        const qualified = `${plugin.pluginId}.${id}`;
-        if (resolvers.getEntry(qualified)?.ownerPluginId === plugin.pluginId) {
-          resolvers.unregister({ id: qualified });
-          cache.clear();
-        }
-      },
     }),
     async resolve(host) {
       const cached = cache.get(host);

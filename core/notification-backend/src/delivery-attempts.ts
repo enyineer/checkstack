@@ -4,7 +4,8 @@ import {
   type NotificationFailureKind,
 } from "@checkstack/notification-backend-api";
 import { extractErrorMessage } from "@checkstack/common";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import * as schema from "./schema";
 import { planRetry } from "./delivery-retry";
 

@@ -1,7 +1,7 @@
 import { notificationStrategyExtensionPoint, postJson, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
-import { defineForm, field } from "@checkstack/common";
+import { defineForm, field, Versioned, secret } from "@checkstack/common";
 import { z } from "zod";
-import { createBackendPlugin, Versioned, secret } from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import { buildPushoverParams, PUSHOVER_LIMITS, pushoverMessageFormat } from "./request";
 import { pluginMetadata } from "./plugin-metadata";
 

@@ -1,7 +1,7 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, defineHook } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { defineHook, type HookSubscribeOptions } from "@checkstack/backend-api";
+import { type HookSubscribeOptions } from "@checkstack/backend-api";
 import { defineTrigger, type DefinedTriggerOf } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "../trigger-registry";
 import type { AutomationStore } from "../automation-store";

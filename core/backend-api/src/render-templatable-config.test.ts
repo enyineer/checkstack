@@ -1,12 +1,9 @@
+import { renderTemplatePreview } from "@checkstack/template-engine";
+import { configString, secret, withConfigMeta } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 
-import { configString, secret, withConfigMeta } from "./zod-config";
-import {
-  assertNoSecretTemplatableConflict,
-  renderTemplatableConfig,
-  renderTemplatePreview,
-} from "./render-templatable-config";
+import { assertNoSecretTemplatableConflict, renderTemplatableConfig } from "./render-templatable-config";
 
 const httpLikeSchema = z.object({
   url: configString({ "x-templatable": true }),

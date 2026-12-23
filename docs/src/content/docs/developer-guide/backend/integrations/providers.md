@@ -61,7 +61,6 @@ Use zod with the config helpers from `@checkstack/backend-api`. Credential field
 ```ts
 // src/provider.ts
 import { z } from "zod";
-import { configString, secret } from "@checkstack/backend-api";
 
 export const MyServiceConnectionConfigSchema = z.object({
   baseUrl: configString({}).url().max(2048).describe("Service API URL"),
@@ -78,8 +77,13 @@ export type MyServiceConnectionConfig = z.infer<
 
 ```ts
 // src/provider.ts (continued)
-import { Versioned } from "@checkstack/backend-api";
-import { extractErrorMessage, type ConnectionTestOutcome } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  type ConnectionTestOutcome,
+  configString,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 import type { IntegrationProvider } from "@checkstack/integration-backend-api";
 
 export const MYSERVICE_PROVIDER_LOCAL_ID = "myservice";
@@ -255,7 +259,6 @@ An action opts into the connection picker by setting `connectionProviderId` to t
 
 ```ts
 import { defineAction } from "@checkstack/automation-backend-api";
-import { Versioned } from "@checkstack/backend-api";
 import { pluginMetadata } from "@checkstack/integration-myservice-common";
 
 // Derived from the plugin's own metadata, so it matches the `qualifiedId`

@@ -1,4 +1,14 @@
-import { SUBJECT_STATUS_EMOJI, escapeHtml, markdownToPlainText, type NotificationMessageFormat, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationPayload } from "@checkstack/notification-backend-api";
+import {
+  escapeHtml,
+  markdownToPlainText,
+  type NotificationMessageFormat,
+  omittedSubjectCount,
+  stripUnsafeMarkdownLinks,
+  toRichNotification,
+  truncateText,
+  type NotificationPayload,
+} from "@checkstack/notification-backend-api";
+import { SUBJECT_STATUS_EMOJI } from "@checkstack/notification-common";
 
 /** Pushover's documented request limits. */
 export const PUSHOVER_LIMITS = {

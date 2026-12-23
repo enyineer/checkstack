@@ -1,4 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, type ToolName } from "@checkstack/common";
 import type { AiToolRegistry } from "./tool-registry";
 import {

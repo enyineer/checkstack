@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseStoredConfig, type Versioned } from "@checkstack/backend-api";
+import { parseStoredConfig, type Versioned } from "@checkstack/common";
 
 /** A stored or submitted connection config does not match its provider's schema. */
 export class ConnectionConfigInvalidError extends Error {

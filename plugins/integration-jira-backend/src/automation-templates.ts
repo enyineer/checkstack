@@ -9,7 +9,11 @@
  * them. Each needs a Jira connection; the AI triage one also needs
  * an AI connection (both derived and shown as "Needs" in the gallery).
  */
-import { defineAutomationTemplate, qualifiedCapabilityId, type AutomationTemplateInput } from "@checkstack/automation-backend-api";
+import {
+  defineAutomationTemplate,
+  qualifiedCapabilityId,
+  type AutomationTemplateInput,
+} from "@checkstack/automation-common";
 import { automationPrimitiveIds } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
 import { mirrorJiraIssuesAsIncidents } from "./lifecycle/template";

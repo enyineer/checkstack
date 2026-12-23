@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   notifyTargetMembershipChanged,

@@ -2,10 +2,10 @@ import type {
   ErasedWorker,
   JobDefinition,
   JobPayload,
-  Logger,
   WorkerDefinition,
   WorkerHandle,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   JobPayloadSchema,
   createJobClaims,

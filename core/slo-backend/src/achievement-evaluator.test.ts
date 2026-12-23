@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { sloHooks } from "@checkstack/slo-common";
-import type { Logger, EmitHookFn, Hook } from "@checkstack/backend-api";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Logger, Hook } from "@checkstack/common";
 import {
   ACHIEVEMENT_DEFINITIONS,
   evaluateAchievements,

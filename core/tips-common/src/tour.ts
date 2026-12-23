@@ -25,11 +25,6 @@ import { z } from "zod";
  * system inheritance) exactly like the real UI.
  */
 
-export {
-  CAPABILITY_LEVELS,
-  capabilityLevelRank,
-  type CapabilityLevel,
-} from "@checkstack/common";
 
 /** Qualified chapter id: `<pluginId>.<key>`, e.g. `incident.respond`. */
 export const TourChapterIdSchema = z

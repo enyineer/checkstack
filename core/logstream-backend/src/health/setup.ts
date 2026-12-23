@@ -1,11 +1,11 @@
 import type {
   SafeDatabase,
-  Logger,
   InstanceRuntime,
   RpcService,
   RpcClient,
   JobDefinition,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   HealthCheckStrategyExtensionPoint,
   HealthCheckCollectorExtensionPoint,

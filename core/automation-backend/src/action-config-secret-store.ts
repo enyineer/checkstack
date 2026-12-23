@@ -11,9 +11,9 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type {
   AdvisoryLockService,
-  Logger,
   SafeDatabase,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import {
   AutomationDefinitionSchema,

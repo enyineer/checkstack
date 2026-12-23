@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";

@@ -25,7 +25,7 @@
  * trigger-gate check and every `wait_until` re-evaluation.
  */
 import { createHash } from "node:crypto";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { countLabel, extractErrorMessage, resolveText } from "@checkstack/common";
 import {
   isSubjectTarget,

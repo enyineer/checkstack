@@ -1,7 +1,6 @@
 import {
   emitResourceLifecycle,
   type EmitHookFn,
-  type Logger,
   type OutboxExecutor,
 } from "@checkstack/backend-api";
 import type { EntityHandle } from "@checkstack/automation-backend-api";
@@ -11,7 +10,11 @@ import {
   catalogSystemTarget,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { extractErrorMessage, type InferClient } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  type InferClient,
+  type Logger,
+} from "@checkstack/common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { CatalogCache } from "../cache";

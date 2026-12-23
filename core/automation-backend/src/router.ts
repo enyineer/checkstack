@@ -8,8 +8,8 @@
  */
 import { ORPCError } from "@orpc/server";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import type { SafeDatabase, Logger } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { InferClient, Logger } from "@checkstack/common";
 import {
   readScopeOf,
   readScopeSql,

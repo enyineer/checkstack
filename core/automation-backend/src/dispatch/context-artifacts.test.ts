@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import type { ActionDefinition } from "@checkstack/automation-backend-api";
 import { createActionRegistry } from "../action-registry";

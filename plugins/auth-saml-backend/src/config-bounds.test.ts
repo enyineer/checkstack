@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import { enforceConfigBounds, isSecretSchema } from "@checkstack/backend-api";
+import { enforceConfigBounds } from "@checkstack/backend-api";
+import { isSecretSchema } from "@checkstack/common";
 import { z } from "zod";
 import { samlConfigV4, samlStrategy } from "./index";
 import {

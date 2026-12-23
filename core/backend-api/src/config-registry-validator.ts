@@ -1,7 +1,9 @@
-import type { ConfigRegistryRef } from "@checkstack/common";
+import type {
+  ConfigRegistryRef,
+  Versioned,
+} from "@checkstack/common";
 import type { z } from "zod";
 import { createExtensionPoint } from "./extension-point";
-import type { Versioned } from "./config-versioning";
 
 /**
  * How the AI dry run validates the opaque config of one plugin registry

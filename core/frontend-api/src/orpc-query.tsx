@@ -44,11 +44,11 @@ import type {
   ProcedureWithMeta,
 } from "@checkstack/common";
 import {
-  readScopeOf,
+  coverageOf,
   resolveReadState,
   type GatedRead,
   type ReadQuerySnapshot,
-  type ReadScope,
+  type ReadCoverage,
 } from "./gated-read";
 import type { ContractProcedure, AnyContractRouter } from "@orpc/contract";
 
@@ -786,12 +786,12 @@ function readScopeOfProcedure({
 }: {
   procedure: ProcedureWithMeta;
   viaGlobalRule: boolean | undefined;
-}): ReadScope {
+}): ReadCoverage {
   const meta = procedure["~orpc"].meta;
   if (meta.accessNote !== undefined && (meta.access ?? []).length === 0) {
     return "visible";
   }
-  return readScopeOf({
+  return coverageOf({
     filtered: isFilteredRead(procedure),
     viaGlobalRule: viaGlobalRule ?? true,
   });

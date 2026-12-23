@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { EmitHookFn, Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { coreHooks } from "@checkstack/backend-api";
 import {
   DEFAULT_TRACE_STREAM_CONFIG,

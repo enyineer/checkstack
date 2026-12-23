@@ -5,8 +5,7 @@
  * encrypted, redacted on reads, and may be `${{ secrets.NAME }}` references
  * resolved at run time. They are never logged.
  */
-import { configString, secret } from "@checkstack/backend-api";
-import { defineForm, field } from "@checkstack/common";
+import { defineForm, field, configString, secret } from "@checkstack/common";
 import { z } from "zod";
 
 export const twilioConfigSchema = defineForm(

@@ -2,12 +2,12 @@ import { VERIFICATION_CODE_LENGTH, VERIFICATION_DEFAULT_MAX_ATTEMPTS, VERIFICATI
 import crypto from "node:crypto";
 import {
   normalizeVerificationCode,
-  type Logger,
   type VerificationChallengeInfo,
   type VerificationConfirmResult,
   type VerificationIssueResult,
   type VerificationService,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 
 /** How long audit events are kept. */
 export const VERIFICATION_EVENT_RETENTION_MS = 90 * 24 * 3_600_000;

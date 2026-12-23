@@ -1,5 +1,5 @@
 import React from "react";
-import type { ReadScope } from "@checkstack/frontend-api";
+import type { ReadCoverage } from "@checkstack/frontend-api";
 import { SectionCardMessage, StatusBadge } from "@checkstack/ui";
 import { allClearWording } from "../logic/coverage";
 
@@ -19,7 +19,7 @@ export const DashboardAllClear: React.FC<{
   /** Every issue source answered (none inaccessible or failed). */
   complete: boolean;
   /** The scope of the issues read ("visible": filtered to the caller's grants). */
-  scope: ReadScope;
+  scope: ReadCoverage;
   /** The "Not checked (...)" note, when sources could not be checked. */
   coverageNote?: string | null;
 }> = ({ systemsCount, complete, scope, coverageNote }) => {

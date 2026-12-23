@@ -1,5 +1,5 @@
 import type { Server, ServerWebSocket } from "bun";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { HostEventBus } from "@checkstack/backend-api/host";
 import type { ServerToClientMessage } from "@checkstack/signal-common";
 import { SIGNAL_BROADCAST_HOOK, SIGNAL_USER_HOOK } from "./hooks";

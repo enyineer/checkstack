@@ -18,7 +18,7 @@
  * `actions.0.config.level` or `triggers.1.event`.
  */
 import { z } from "zod";
-import type { Versioned } from "@checkstack/backend-api";
+import type { Versioned } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,

@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import { anomalyRoutes, type AnomalyRule } from "@checkstack/anomaly-common";
-import type { ReadScope } from "@checkstack/frontend-api";
+import type { ReadCoverage } from "@checkstack/frontend-api";
 import {
   healthCheckEditorSectionAnchor,
   healthcheckRoutes,
@@ -24,7 +24,7 @@ interface AnomalyRulesTableProps {
    * What the rules read covers: `visible` when it is filtered to the health
    * checks the caller can read, so an empty table is not a global claim.
    */
-  scope: ReadScope;
+  scope: ReadCoverage;
 }
 
 /** Up to three system names, then "+N more". */

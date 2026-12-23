@@ -1,5 +1,5 @@
+import type { SandboxPolicy } from "@checkstack/common";
 import { isBrandedInstance } from "@checkstack/common";
-import type { SandboxPolicy } from "./policy";
 
 /**
  * The set of sandbox layers. Used as keys in the enforced/downgrade maps so

@@ -31,7 +31,7 @@ import {
 } from "@checkstack/tracestream-common";
 import { countLabel } from "@checkstack/common";
 import type { NormalizedSpan } from "@checkstack/telemetry-common";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import {
   IngestBuffer,

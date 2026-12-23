@@ -5,8 +5,13 @@
  * reads, and may be a `${{ secrets.NAME }}` reference resolved at run time. It
  * is never logged (see `describeConfig`).
  */
-import { configNumber, configString, secret } from "@checkstack/backend-api";
-import { defineForm, field } from "@checkstack/common";
+import {
+  defineForm,
+  field,
+  configNumber,
+  configString,
+  secret,
+} from "@checkstack/common";
 import { z } from "zod";
 
 export const sipConfigSchema = defineForm(

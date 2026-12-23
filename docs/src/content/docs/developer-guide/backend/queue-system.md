@@ -261,7 +261,7 @@ Start from the scaffold: `bun run create` (or `bunx create-checkstack-plugin`) h
 A backend is a `QueuePlugin`: metadata, a versioned config, declared capabilities and a factory for `Queue` objects.
 
 ```ts
-import { secret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/common";
 import type { CreateQueueArgs, Queue, QueuePlugin } from "@checkstack/queue-api";
 import { z } from "zod";
 

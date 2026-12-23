@@ -1,6 +1,6 @@
 import { type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect, spyOn, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   gotifyConfigSchemaV1,
   gotifyUserConfigSchema,

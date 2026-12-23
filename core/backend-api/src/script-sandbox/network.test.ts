@@ -1,3 +1,4 @@
+import { networkPolicySchema } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import type { SandboxCapabilities } from "./capabilities";
 import {
@@ -5,7 +6,6 @@ import {
   buildEgressNftRules,
   buildNetworkLayer,
 } from "./network";
-import { networkPolicySchema } from "./policy";
 
 // nsjail host that CAN plumb real egress (root + a usable uplink iface): the
 // ONLY configuration where allowlist / the metadata block are deliverable.

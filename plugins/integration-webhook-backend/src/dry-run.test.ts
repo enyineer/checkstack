@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import { createWebhookSendAction } from "./automations";

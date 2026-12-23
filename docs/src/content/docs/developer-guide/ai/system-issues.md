@@ -35,12 +35,12 @@ The procedure requires `triage.issues.read` (a default rule). Each source is the
 
 ## Contributing issues
 
-Register a `TriageIssueSource` through `triageIssuesExtensionPoint` from `@checkstack/triage-backend-api`:
+Register a `TriageIssueSource` through `triageIssueSourceExtensionPoint` from `@checkstack/triage-backend-api`:
 
 ```ts
-import { triageIssuesExtensionPoint } from "@checkstack/triage-backend-api";
+import { triageIssueSourceExtensionPoint } from "@checkstack/triage-backend-api";
 
-env.getExtensionPoint(triageIssuesExtensionPoint).register({
+env.getExtensionPoint(triageIssueSourceExtensionPoint).register({
   sourceId: "incident.issues", // qualified by your plugin
   kinds: [INCIDENT_TRIAGE_KIND], // from defineTriageIssueKind, ids like "incident.incident"
   accessRule: incidentAccess.incident.read,

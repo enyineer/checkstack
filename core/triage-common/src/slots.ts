@@ -22,7 +22,7 @@ export interface TriageSummaryContext {
  * when the scope or the environment does.
  *
  * To add PROBLEMS to the table, do not use this slot: contribute an issue
- * source through the backend `triageIssuesExtensionPoint` instead.
+ * source through the backend `triageIssueSourceExtensionPoint` instead.
  */
 export const TriageSummarySlot = createSlot<TriageSummaryContext>({ plugin: pluginMetadata, id: "home.summary" });
 

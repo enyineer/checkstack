@@ -3,7 +3,6 @@ import { ORPCError } from "@orpc/server";
 import { and, or, eq, ilike, inArray, lt, gte, lte, desc, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
-  Logger,
   RpcClient,
   EventBus,
   EmitHookFn,
@@ -15,7 +14,7 @@ import {
   notFound,
   containsPattern,
 } from "@checkstack/backend-api";
-import type { ReadScope } from "@checkstack/common";
+import type { ReadScope, Logger } from "@checkstack/common";
 import {
   acceptAnyEnvironment,
   type EnvironmentValidator,

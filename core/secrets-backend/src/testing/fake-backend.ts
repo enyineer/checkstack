@@ -1,10 +1,8 @@
-import { Versioned } from "@checkstack/common";
 import type {
   SecretBackend,
   SecretBackendConnection,
 } from "@checkstack/secrets-backend-api";
 import type { SecretMetadata } from "@checkstack/secrets-common";
-import { z } from "zod";
 
 /** The plugin id every fake backend is registered under in the unit tests. */
 export const TEST_PLUGIN_ID = "test";
@@ -48,8 +46,7 @@ export function createFakeSecretBackend({
   return {
     id,
     label,
-    config: new Versioned({ version: 1, schema: z.object({}) }),
-    capabilities: { write, default: isDefault, versions: false, rotate: false },
+    capabilities: { write, isDefault, versions: false, rotate: false },
     store,
     get: async ({ name }) => {
       const value = store.get(name);

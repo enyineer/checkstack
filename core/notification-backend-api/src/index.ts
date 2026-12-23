@@ -9,7 +9,7 @@ export * from "./resource-access";
 export * from "./audience";
 export * from "./follow";
 export * from "./hooks";
-export { SUBJECT_STATUS_EMOJI, IMPORTANCE_EMOJI } from "./render";
+export { IMPORTANCE_EMOJI } from "./render";
 export {
   sanitizeEmailHtml,
   markdownToHtml,

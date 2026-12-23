@@ -1,3 +1,4 @@
+import type { Hook } from "@checkstack/common";
 import type { LegacyApi } from "./legacy-api";
 import { withCorrelationId } from "./correlation-context";
 import {
@@ -9,7 +10,10 @@ import {
   isProcedure,
   type ImplementerInternal,
 } from "@orpc/server";
-import { pluginError } from "@checkstack/common";
+import {
+  pluginError,
+  Logger,
+} from "@checkstack/common";
 import type { AnyContractProcedure, AnyContractRouter } from "@orpc/contract";
 import { QueueManager } from "@checkstack/queue-api";
 import { CacheManager } from "@checkstack/cache-api";
@@ -30,20 +34,12 @@ import {
   CORRELATION_ID_HEADER,
 } from "@checkstack/common";
 import { SafeDatabase } from "./plugin-system";
-import {
-  Logger,
-  Fetch,
-  AuthService,
-  AuthUser,
-  RealUser,
-  ServiceUser,
-} from "./types";
+import { Fetch, AuthService, AuthUser, RealUser, ServiceUser } from "./types";
 import {
   isRuleGranted,
   teamActionForLevel,
   type PluginMetadata,
 } from "@checkstack/common";
-import type { Hook } from "./hooks";
 import { runDeclaredEffects } from "./declared-effects";
 import { assertNotGitOpsLocked, type GitOpsLockService } from "./gitops-lock";
 import type { Signal } from "@checkstack/signal-common";
@@ -161,7 +157,6 @@ export interface ServiceRpcContext extends RpcContext {
 export const os = baseOs.$context<RpcContext>();
 
 // Re-export ProcedureMetadata from common for convenience
-export type { ProcedureMetadata } from "@checkstack/common";
 
 // =============================================================================
 // RUNTIME GATING-DRIFT DETECTOR (dev/e2e only)

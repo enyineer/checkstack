@@ -6,7 +6,7 @@ import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS,
   type SafeDatabase,
   namesToResources,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Hook } from "@checkstack/common";
 import { AuthApi, authGrantHooks } from "@checkstack/auth-common";
 import {
   automationActionExtensionPoint,
@@ -18,7 +18,7 @@ import { incidentHooks } from "@checkstack/incident-common";
 import { triageHooks } from "@checkstack/triage-common";
 import { voiceHooks } from "@checkstack/voice-backend-api";
 import { emitAttachmentsChanged, emitUserRemoved } from "./lifecycle";
-import { type EmitHookFn, type Hook } from "@checkstack/backend-api";
+import { type EmitHookFn } from "@checkstack/backend-api";
 import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { createCachedScope } from "@checkstack/cache-utils";
 import { connectionStoreRef } from "@checkstack/integration-backend-api";
@@ -41,7 +41,7 @@ import {
 import {
   createSystemAccessResolver,
   triageAcknowledgeExtensionPoint,
-  triageTasksExtensionPoint,
+  triageTaskSourceExtensionPoint,
 } from "@checkstack/triage-backend-api";
 import { entityExtensionPoint } from "@checkstack/automation-backend-api";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
@@ -600,7 +600,7 @@ export default createBackendPlugin({
 
         // "My tasks": the systems the signed-in user is on call for NOW,
         // resolved from schedules (replaces the catalog's contact-label guess).
-        env.getExtensionPoint(triageTasksExtensionPoint).register(
+        env.getExtensionPoint(triageTaskSourceExtensionPoint).register(
           createOnCallTaskSource({
             service,
             resolver,

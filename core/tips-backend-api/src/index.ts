@@ -21,7 +21,7 @@ export interface TourChapterExtensionPoint {
 export const tourChapterExtensionPoint =
 createExtensionPoint<TourChapterExtensionPoint>({
     plugin: pluginMetadata,
-    id: "tourChapters",
+    id: "tourChapter",
     contributions: { register: "call" },
     description: "Contribute welcome-tour chapters so the assistant can list and explain them.",
     since: "1.0.0",

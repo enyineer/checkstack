@@ -1,9 +1,4 @@
-import type {
-  JobDefinition,
-  Logger,
-  SafeDatabase,
-  VersionedRecord,
-} from "@checkstack/backend-api";
+import type { JobDefinition, SafeDatabase } from "@checkstack/backend-api";
 import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import { baselineAnalyzerJob } from "../jobs";
@@ -11,7 +6,7 @@ import { sql } from "drizzle-orm";
 import type { CacheProvider } from "@checkstack/cache-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type { AnomalyProblems } from "../problems";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger, VersionedRecord } from "@checkstack/common";
 import type { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { getHealthResultMeta } from "@checkstack/healthcheck-common";
 import {

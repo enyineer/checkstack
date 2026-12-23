@@ -1,13 +1,15 @@
-import {
-  createBackendPlugin,
-  migrationChain,
-  secret,
-} from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import {
   authStrategyExtensionPoint,
   type AuthStrategy,
 } from "@checkstack/auth-backend-api";
-import { defineForm, field, Versioned } from "@checkstack/common";
+import {
+  defineForm,
+  field,
+  Versioned,
+  migrationChain,
+  secret,
+} from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 import { githubSetupUrls, testGithubConfig } from "./test-config";

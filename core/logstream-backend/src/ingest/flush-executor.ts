@@ -28,7 +28,7 @@
  */
 
 import type { IngestedLine, LogStreamConfig } from "@checkstack/logstream-common";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { DrainEngine, EngineMute } from "../drain/engine";
 import { RawSampler } from "./sampler";
 import { prepareFlush, type FlushPlan } from "./flush";

@@ -29,7 +29,6 @@
  * the per-issue `contextKey` scopes the incident artifact to the issue.
  */
 import { z } from "zod";
-import { defineHook, Versioned } from "@checkstack/backend-api";
 import { defineTrigger, type DefinedTrigger } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
 import { JIRA_PROVIDER_QUALIFIED_ID } from "../provider";
@@ -39,7 +38,7 @@ import {
   JIRA_STATUS_CATEGORIES,
   JIRA_STATUS_CATEGORY_LABELS,
 } from "./issue-snapshot";
-import { field } from "@checkstack/common";
+import { field, defineHook, Versioned } from "@checkstack/common";
 import {
   issueFilterConfigSchema,
   issueFilterFields,

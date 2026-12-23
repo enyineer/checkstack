@@ -1,4 +1,4 @@
-import type { Versioned } from "@checkstack/backend-api";
+import type { Versioned } from "@checkstack/common";
 
 /**
  * Migrate-then-validate a stored per-strategy `userConfig` blob against the

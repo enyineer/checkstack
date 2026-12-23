@@ -3,7 +3,7 @@ import type {
   CacheManager,
   CacheProvider,
 } from "@checkstack/cache-api";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   IncidentDetail,
   IncidentWithSystems,

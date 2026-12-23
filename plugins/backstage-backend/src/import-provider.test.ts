@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { foldBackstageEntityName } from "@checkstack/backstage-common";
 
 import { topLevelSecretFields } from "@checkstack/common";

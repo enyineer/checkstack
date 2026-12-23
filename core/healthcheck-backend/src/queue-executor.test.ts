@@ -27,11 +27,7 @@ import {
   createMockQueueManager,
   createMockDb,
   createMockSignalService, createWorkerRegistrar } from "@checkstack/test-utils-backend";
-import {
-  Versioned,
-  migrationChain,
-  configString,
-} from "@checkstack/backend-api";
+import { Versioned, migrationChain, configString } from "@checkstack/common";
 import {
   type HealthCheckRegistry,
   VersionedAggregated,

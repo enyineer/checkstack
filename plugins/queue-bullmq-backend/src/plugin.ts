@@ -9,7 +9,7 @@ import {
   configNumber,
   secret,
   Versioned,
-} from "@checkstack/backend-api";
+} from "@checkstack/common";
 import { z } from "zod";
 import { BullMQQueue } from "./bullmq-queue";
 import { QueueHousekeeping } from "./housekeeping";

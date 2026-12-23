@@ -19,7 +19,6 @@ import {
   type RealUser,
   type ConfigService,
   type SettingsService,
-  toJsonSchema,
   storedSecretFieldsOf,
   implementContract,
   coreHooks,
@@ -46,6 +45,7 @@ import {
   type CapabilityDefinition,
   type TeamRole,
   type Text,
+  toJsonSchema,
 } from "@checkstack/common";
 import { decideTeamReadable, teamsVouchedByManagers } from "./team-principal";
 import {

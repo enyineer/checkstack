@@ -29,7 +29,7 @@ interface SecretBackend<TConfig = unknown>
   config: Versioned<TConfig>;
   capabilities: {
     write: boolean; // set + delete are implemented, Checkstack may write
-    default: boolean; // the platform default (at most one, must be writable)
+    isDefault: boolean; // the platform default (at most one, must be writable)
     versions: boolean;
     rotate: boolean;
   };
@@ -60,7 +60,7 @@ interface SecretBackendConnection {
 A minimal read-through backend:
 
 ```ts
-import { qualifyId, Versioned } from "@checkstack/common";
+import { qualifyId, Versioned, withConfigMeta } from "@checkstack/common";
 import { secretBackendExtensionPoint } from "@checkstack/secrets-backend-api";
 import { z } from "zod";
 
@@ -68,7 +68,7 @@ env.getExtensionPoint(secretBackendExtensionPoint).register({
   id: qualifyId({ pluginId: pluginMetadata.pluginId, localId: "acme" }),
   label: "Acme vault",
   config: new Versioned({ version: 1, schema: z.object({}) }),
-  capabilities: { write: false, default: false, versions: false, rotate: false },
+  capabilities: { write: false, isDefault: false, versions: false, rotate: false },
   get: async ({ name }) => ({ value: await acme.read({ name }) }),
   list: async ({ cursor, limit }) => acme.listMetadata({ cursor, limit }),
 });
@@ -78,10 +78,10 @@ Rules the registry enforces at registration, with the error naming the contribut
 
 - The id is qualified with the contributing plugin's id (`<pluginId>.<localId>`); an id in another plugin's namespace is rejected, and so is a duplicate.
 - Writability is DECLARED: `capabilities.write` requires both `set` and `delete`, and `set` / `delete` without the flag are rejected. The platform never infers it from which methods exist.
-- The default backend is DECLARED with `capabilities.default` (the local store does). At most one backend may be the default, and it must be writable: platform-internal secrets (`coreServices.secrets.internal`) always use it. The platform names no backend id.
+- The default backend is DECLARED with `capabilities.isDefault` (the local store does). At most one backend may be the default, and it must be writable: platform-internal secrets (`coreServices.secrets.internal`) always use it. The platform names no backend id.
 - An uninstalled plugin's backend is removed and `dispose()` runs.
 
-The active backend id is persisted (Settings > Organization > Secrets) in the `backend-config` settings row, version 2. Version 1 rows named a backend by its bare id (`local`, `vault`); the settings migration rewrites them to the qualified ids (`secrets-backend-local.local`, `secrets-backend-vault.vault`), so an existing choice survives. When nothing is stored, or the stored backend's plugin is gone, the backend that declares `capabilities.default` is used. Read-through backends implement `get` / `list` plus the optional `test` and `connection`. The secrets platform (`secrets-common`, `secrets-frontend`) names no concrete backend: `getBackendConfig` serves every registered backend with its label and its `connection.form` as JSON Schema, and the storage backend setup page (`/settings/secrets/backend/setup`, built on the connector setup kit) renders that form as sections. The same form validates `setBackendConfig` (a `CONFIG_VALIDATION` error with every issue keyed by field) and the AI dry run (the `secrets.backends` config registry). A guard test (`scripts/secrets-platform-backend-neutral.test.ts`) fails when a backend's name appears in the platform packages. Switching the active backend re-routes resolution dynamically (see `createActiveBackendStore`). Secrets are NOT copied between backends: the old backend keeps its secrets untouched, but every `${{ secrets.NAME }}` reference now resolves in the new one.
+The active backend id is persisted (Settings > Organization > Secrets) in the `backend-config` settings row, version 2. Version 1 rows named a backend by its bare id (`local`, `vault`); the settings migration rewrites them to the qualified ids (`secrets-backend-local.local`, `secrets-backend-vault.vault`), so an existing choice survives. When nothing is stored, or the stored backend's plugin is gone, the backend that declares `capabilities.isDefault` is used. Read-through backends implement `get` / `list` plus the optional `test` and `connection`. The secrets platform (`secrets-common`, `secrets-frontend`) names no concrete backend: `getBackendConfig` serves every registered backend with its label and its `connection.form` as JSON Schema, and the storage backend setup page (`/settings/secrets/backend/setup`, built on the connector setup kit) renders that form as sections. The same form validates `setBackendConfig` (a `CONFIG_VALIDATION` error with every issue keyed by field) and the AI dry run (the `secrets.backends` config registry). A guard test (`scripts/secrets-platform-backend-neutral.test.ts`) fails when a backend's name appears in the platform packages. Switching the active backend re-routes resolution dynamically (see `createActiveBackendStore`). Secrets are NOT copied between backends: the old backend keeps its secrets untouched, but every `${{ secrets.NAME }}` reference now resolves in the new one.
 
 ## The secrets.secret.changed hook
 
@@ -203,7 +203,6 @@ A script-running consumer declares a least-privilege `secretEnv` allowlist on it
 
 ```ts
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
-import { withConfigMeta } from "@checkstack/backend-api";
 
 const config = z.object({
   script: z.string(),

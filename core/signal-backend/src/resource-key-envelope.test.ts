@@ -2,7 +2,8 @@ import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createSignal } from "@checkstack/signal-common";
-import type { EventBus, Logger } from "@checkstack/backend-api";
+import type { EventBus } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { SignalServiceImpl } from "./signal-service-impl";
 
 const pluginMetadata = testPluginMetadata({ pluginId: "streams" });

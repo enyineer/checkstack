@@ -20,8 +20,8 @@ import {
   withScopedTransaction,
   containsPattern,
   type EmitHookFn,
-  type Logger,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import type { ReadScope } from "@checkstack/common";
 import type {
   SafeDatabase,

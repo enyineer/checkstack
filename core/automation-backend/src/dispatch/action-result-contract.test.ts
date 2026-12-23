@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, migrationChain } from "@checkstack/backend-api";
+import { Versioned, migrationChain } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import {
   defineAction,

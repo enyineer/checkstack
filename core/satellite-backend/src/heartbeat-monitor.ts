@@ -1,4 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { SatelliteService } from "./service";
 import type { SatelliteConnectionEvent } from "./entity";

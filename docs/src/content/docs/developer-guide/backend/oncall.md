@@ -140,7 +140,7 @@ Access follows the target: `whoIsOnCallForSystem` needs read on that system, the
 
 ## My tasks
 
-The "You are on call for X" task on Home comes from `createOnCallTaskSource`, registered by `oncall-backend` through `triageTasksExtensionPoint`, not from the catalog. It resolves the schedules the user takes part in, finds the systems whose effective attachment (system, group, owning team) is one of them, and keeps the systems the user may read. Native schedules are found with an indexed lookup on participants and overrides; external schedules go through the shared cache.
+The "You are on call for X" task on Home comes from `createOnCallTaskSource`, registered by `oncall-backend` through `triageTaskSourceExtensionPoint`, not from the catalog. It resolves the schedules the user takes part in, finds the systems whose effective attachment (system, group, owning team) is one of them, and keeps the systems the user may read. Native schedules are found with an indexed lookup on participants and overrides; external schedules go through the shared cache.
 
 ## Migration
 

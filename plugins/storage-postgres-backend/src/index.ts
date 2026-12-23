@@ -1,10 +1,10 @@
 import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
 import {
-  STORAGE_POSTGRES_MAX_OBJECT_BYTES,
   defineStorageAdapter,
   storageAdapterExtensionPoint,
   type RegisteredStorageAdapter,
 } from "@checkstack/storage-backend-api";
+import { STORAGE_POSTGRES_MAX_OBJECT_BYTES } from "@checkstack/storage-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { Versioned } from "@checkstack/common";
 import { z } from "zod";

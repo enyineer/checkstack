@@ -1,6 +1,10 @@
 import { z } from "zod";
-import { isDestinationSchema, isSecretSchema } from "@checkstack/backend-api";
-import { isSecretClearSentinel, schemaAlternatives } from "@checkstack/common";
+import {
+  isSecretClearSentinel,
+  schemaAlternatives,
+  isDestinationSchema,
+  isSecretSchema,
+} from "@checkstack/common";
 
 /**
  * Shared, domain-agnostic half of the "kept secret + changed destination"

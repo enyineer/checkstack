@@ -1,10 +1,11 @@
 import { ORPCError } from "@orpc/server";
 import {
-  type Logger,
   type OutboxExecutor,
   type RpcContext,
   configValidationError,
-  implementContract, notFound } from "@checkstack/backend-api";
+  implementContract,
+  notFound,
+} from "@checkstack/backend-api";
 import {
   computeSecretRotation,
   countSecretReferences,
@@ -21,6 +22,7 @@ import {
   resolveText,
   runConnectionTest,
   isRuleGranted,
+  type Logger,
 } from "@checkstack/common";
 import { createFilterAccessibleIds } from "@checkstack/command-backend-api";
 import { emitSecretPolicyUpdated } from "./secret-lifecycle";

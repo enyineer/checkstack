@@ -1,4 +1,4 @@
-import { configNumber } from "./zod-config";
+import { configNumber } from "@checkstack/common";
 
 /**
  * Shared timeout field for outbound HTTP requests (webhooks, integration

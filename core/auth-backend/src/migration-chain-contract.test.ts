@@ -13,8 +13,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/common";
-import { migrationChain } from "@checkstack/backend-api";
+import { Versioned, migrationChain } from "@checkstack/common";
 
 type HostConfig = { host: string };
 const passThrough = (fromVersion: number, toVersion: number) => ({

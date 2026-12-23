@@ -5,8 +5,7 @@ import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createSecretsRouter } from "./router";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import type { SecretBackend, SecretReferenceContributor } from "@checkstack/secrets-backend-api";
-import { Versioned, testPluginMetadata } from "@checkstack/common";
-import { z } from "zod";
+import { testPluginMetadata } from "@checkstack/common";
 import { TEST_PLUGIN_ID, testBackendId } from "./testing/fake-backend";
 import type { SecretPolicyStore } from "./policy-store";
 
@@ -95,8 +94,7 @@ function memoryBackend({
   const backend: SecretBackend = {
     id: testBackendId("local"),
     label: "Local",
-    config: new Versioned({ version: 1, schema: z.object({}) }),
-    capabilities: { write: writable, default: writable, versions: false, rotate: false },
+    capabilities: { write: writable, isDefault: writable, versions: false, rotate: false },
     get: async ({ name }) => (names.has(name) ? { value: "stored" } : undefined),
     list: async () => ({
       items: [...names].map((name) => ({

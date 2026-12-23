@@ -1,10 +1,6 @@
 import { pluginMetadata } from "@checkstack/notification-common";
-import {
-  createExtensionPoint,
-  type Logger,
-  type RpcClient,
-  type Versioned,
-} from "@checkstack/backend-api";
+import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
+import { type Logger, type Versioned } from "@checkstack/common";
 import type { Text } from "@checkstack/common";
 
 /**

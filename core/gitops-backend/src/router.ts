@@ -8,7 +8,6 @@ import {
 } from "@checkstack/backend-api";
 import { gitopsContract, parseProviderConfig } from "@checkstack/gitops-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import type { InternalEntityKindRegistry } from "./kind-registry";
@@ -30,7 +29,7 @@ import { recordDeletion } from "./sync/reconciler";
 import { listProvenanceEvents } from "./sync/provenance-events";
 import { validateManifest } from "./manifest/validate-manifest";
 import { eq, and, asc, count, inArray, sql } from "drizzle-orm";
-import type { AccessRule } from "@checkstack/common";
+import type { AccessRule, Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
   filterVisibleEntityIds,

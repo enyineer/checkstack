@@ -1,7 +1,7 @@
 import { type NotificationSendContext, type NotificationStrategyRegistry, type PersonalDirectoryEntry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   createIdentityService,
   isProvenByPerson,

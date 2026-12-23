@@ -6,7 +6,7 @@ import {
   type StrategyService,
 } from "./strategy-service";
 import type { ConfigService } from "@checkstack/backend-api";
-import { secret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/common";
 import { z } from "zod";
 
 const NO_CAPABILITIES = {

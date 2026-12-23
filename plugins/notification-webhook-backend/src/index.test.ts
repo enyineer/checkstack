@@ -1,5 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createWebhookStrategy } from "./index";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "./signing";
 

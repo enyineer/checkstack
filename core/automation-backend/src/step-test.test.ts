@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
 import type { DispatchDeps } from "./dispatch/types";
 import { defineArtifactType, type RegisteredAction } from "@checkstack/automation-backend-api";

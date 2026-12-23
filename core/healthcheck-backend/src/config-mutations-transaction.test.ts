@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import { Versioned, type EmitHookFn, type Hook } from "@checkstack/backend-api";
+import { type EmitHookFn } from "@checkstack/backend-api";
+import { Versioned, type Hook } from "@checkstack/common";
 import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import { createHealthCheckMutations } from "./config-mutations";
 import { HealthCheckService } from "./service";

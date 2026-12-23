@@ -1,15 +1,17 @@
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
 import {
+  defineCollectorResult,
   Versioned,
   configString,
   withConfigMeta,
+  migrationChain,
+} from "@checkstack/common";
+import {
   MAX_SCRIPT_CHARS,
   MAX_PATH_CHARS,
   MAX_KEY_CHARS,
   MAX_VALUE_CHARS,
   maxEntries,
-  migrationChain,
 } from "@checkstack/backend-api";
 import {
   type HealthCheckRunForAggregation,

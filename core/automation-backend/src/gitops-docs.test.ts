@@ -1,7 +1,6 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, defineHook, Versioned } from "@checkstack/common";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
-import { defineHook, Versioned } from "@checkstack/backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { type SpecSchemaDocumentationProvider } from "@checkstack/gitops-backend-api";
 import { createTriggerRegistry } from "./trigger-registry";

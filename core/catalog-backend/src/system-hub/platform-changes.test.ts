@@ -3,7 +3,7 @@ import { automationHooks } from "@checkstack/automation-backend-api";
 import { gitopsHooks } from "@checkstack/gitops-backend-api";
 import { statusPageHooks } from "@checkstack/status-page-backend-api";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
-import type { Hook } from "@checkstack/backend-api";
+import type { Hook } from "@checkstack/common";
 import { subscribeSystemHubChangeHooks } from "./change-hooks";
 import { createPlatformChangeContributors } from "./platform-changes";
 

@@ -6,8 +6,8 @@
  * resolution + the success/error mapping.
  */
 import { describe, it, expect, beforeEach, mock } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {

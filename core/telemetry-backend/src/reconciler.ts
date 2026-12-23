@@ -17,11 +17,8 @@
  * right after a source CRUD for low latency.
  */
 
-import type {
-  JobDefinition,
-  Logger,
-  WorkerRegistrar,
-} from "@checkstack/backend-api";
+import type { JobDefinition, WorkerRegistrar } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { reconcileRecurringJobs, type QueueManager } from "@checkstack/queue-api";
 import { z } from "zod";
 import type { TelemetrySourceRegistry } from "./extension-points";

@@ -12,7 +12,7 @@ export * from "./client-ip";
 export * from "./auth-error-redirect";
 
 export interface AuthStrategyExtensionPoint {
-  register(strategy: AuthStrategy<unknown>): void;
+  register<TConfig>(strategy: AuthStrategy<TConfig>): void;
 }
 
 /**

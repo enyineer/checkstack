@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, stubRpcClient } from "@checkstack/test-utils-backend";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
 import { resolveStoredText, toStoredText } from "@checkstack/common";

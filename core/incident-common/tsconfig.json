@@ -27,6 +27,9 @@
     },
     {
       "path": "../tips-common"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

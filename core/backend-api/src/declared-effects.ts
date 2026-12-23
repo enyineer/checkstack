@@ -1,11 +1,12 @@
 import type {
   ProcedureMetadataBase,
   ProcedureWithMeta,
+  Logger,
 } from "@checkstack/common";
 import type { Signal } from "@checkstack/signal-common";
 import { emitProcedureSignals } from "./procedure-emits";
 import { releaseDeletedGrants } from "./release-grants";
-import type { AuthService, Logger } from "./types";
+import type { AuthService } from "./types";
 
 type BroadcastFn = <T>(args: {
   signal: Signal<T>;

@@ -1,5 +1,5 @@
 import type { StatusOrNeutral } from "@checkstack/common";
-import type { SystemSignalTone } from "@checkstack/catalog-common";
+import type { SystemSignalTone } from "@checkstack/triage-common";
 import { TRIAGE_TONE_BUCKETS } from "@checkstack/triage-common";
 
 /**

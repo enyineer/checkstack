@@ -1,3 +1,4 @@
+import type { Logger } from "@checkstack/common";
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -5,7 +6,6 @@ import {
   type Queue,
   type QueueJob,
 } from "@checkstack/queue-api";
-import type { Logger } from "./types";
 import { isStale, type StaleAfter, type WorkOutcome } from "./staleness";
 
 /**

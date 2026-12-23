@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
+import {
+  defineCollectorResult,
+  Versioned,
+  configString,
+  configNumber,
+  withConfigMeta,
+} from "@checkstack/common";
 /**
  * `metric-window` collector: the way to assert on a metric stream. It resolves
  * the series matching a `(metricName, labelFilters)` selection, reads their
@@ -23,12 +29,6 @@ import { defineCollectorResult } from "@checkstack/common";
  */
 
 import { field } from "@checkstack/common";
-import {
-  Versioned,
-  configString,
-  configNumber,
-  withConfigMeta,
-} from "@checkstack/backend-api";
 import {
   VersionedAggregated,
   aggregatedAverage,

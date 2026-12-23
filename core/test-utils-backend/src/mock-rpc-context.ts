@@ -3,9 +3,9 @@ import { mock } from "bun:test";
 import type {
   RpcContext,
   EmitHookFn,
-  Logger,
   SafeDatabase,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { QueueManager } from "@checkstack/queue-api";
 import { CacheManager } from "@checkstack/cache-api";
 

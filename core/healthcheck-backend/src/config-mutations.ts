@@ -1,7 +1,6 @@
 import {
   emitResourceLifecycle,
   type EmitHookFn,
-  type Logger,
   type OutboxExecutor,
   type SafeDatabase,
 } from "@checkstack/backend-api";
@@ -23,6 +22,7 @@ import {
   extractErrorMessage,
   resolveText,
   type InferClient,
+  type Logger,
 } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type { HealthCheckService } from "./service";

@@ -21,11 +21,8 @@
  * database; the interactive test serves the real webhook handler from memory.
  */
 import { describe, expect, it } from "bun:test";
-import {
-  compileCallFlow as compileFlow,
-  type CallEvent,
-} from "@checkstack/voice-backend-api";
-import { defaultCallFlowGraph } from "@checkstack/voice-common";
+import { compileCallFlow as compileFlow } from "@checkstack/voice-backend-api";
+import { defaultCallFlowGraph, type CallEvent } from "@checkstack/voice-common";
 import { createTwilioVoiceProvider } from "./provider";
 import { createFakeHost } from "./test-support/fake-host";
 import { createMemoryCallStore } from "./test-support/memory-store";

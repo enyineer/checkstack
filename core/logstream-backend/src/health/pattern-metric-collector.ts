@@ -3,6 +3,9 @@ import {
   MAX_RESOURCE_ID_CHARS,
   field,
   defineCollectorResult,
+  Versioned,
+  configString,
+  configNumber,
 } from "@checkstack/common";
 /**
  * `pattern-metric` collector: assert on the numeric `<*>` wildcard values of a
@@ -18,7 +21,6 @@ import {
  * apart from a genuine zero reading.
  */
 
-import { Versioned, configString, configNumber } from "@checkstack/backend-api";
 import {
   VersionedAggregated,
   aggregatedAverage,

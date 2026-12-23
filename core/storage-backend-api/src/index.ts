@@ -4,12 +4,6 @@ import type { RegisteredStorageAdapter } from "./adapter";
 
 // The few shared constants and types an adapter or a feature needs, re-exported
 // so they depend on this contract package only (never on storage-common).
-export {
-  STORAGE_POSTGRES_MAX_OBJECT_BYTES,
-  DEFAULT_STORAGE_GC_GRACE_MS,
-  type AdapterCapabilities,
-  type StorageSizeClass,
-} from "@checkstack/storage-common";
 export * from "./adapter";
 export * from "./errors";
 export * from "./service";

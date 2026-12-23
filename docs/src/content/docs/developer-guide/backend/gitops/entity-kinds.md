@@ -443,7 +443,7 @@ spec:
 Secret resolution is **schema-driven** - only fields marked with `secret()` are resolved. This is the same annotation pattern used by DynamicForm for the admin UI:
 
 ```typescript
-import { configString, secret } from "@checkstack/backend-api";
+import { configString, secret } from "@checkstack/common";
 
 const postgresConfigSchema = z.object({
   host: configString({}).describe("Hostname"),

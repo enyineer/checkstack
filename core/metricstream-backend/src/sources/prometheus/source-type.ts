@@ -23,9 +23,14 @@
  * cannot exhaust memory.
  */
 
-import { countLabel, field } from "@checkstack/common";
+import {
+  countLabel,
+  field,
+  type Logger,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 import { z } from "zod";
-import { type Logger, secret, Versioned } from "@checkstack/backend-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import { isSecretReference } from "@checkstack/secrets-common";
 import {

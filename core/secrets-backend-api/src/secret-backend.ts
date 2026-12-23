@@ -27,7 +27,7 @@ export type SecretBackendCapabilities = {
    * and for platform-internal secrets. At most one backend may declare it and
    * it MUST be writable.
    */
-  default: boolean;
+  isDefault: boolean;
   /** Whether `get` reports a `version` for the value it returns. */
   versions: boolean;
   /** Whether values can be rotated by the backend itself (dynamic secrets). */
@@ -81,14 +81,15 @@ export interface SecretBackendConnection {
 }
 
 /**
- * A pluggable secret store, a {@link RegistryDefinition}: `label`,
- * `description` and `icon` are what people see, `config` is the stored shape of
- * the backend's own connection config (version 1 until it changes).
+ * A pluggable secret store, a {@link RegistryDefinition} without a `config`:
+ * `label`, `description` and `icon` are what people see. A backend that has a
+ * connection stores it itself, through {@link SecretBackendConnection}, so the
+ * host never reads its shape.
  *
  * Built-ins: `secrets-backend-local` (the default, AES-256-GCM in the
  * `secrets` table) and `secrets-backend-vault` (read-through HashiCorp Vault).
  * The active backend is config-selected by id; the one declaring
- * `capabilities.default` is used when nothing is chosen.
+ * `capabilities.isDefault` is used when nothing is chosen.
  *
  * `id` is PERSISTED (the active backend is stored by it) and qualified with the
  * contributing plugin: `<pluginId>.<localId>`, for example
@@ -98,9 +99,9 @@ export interface SecretBackendConnection {
  * `list` returns metadata only and NEVER values. `get` resolves a single value
  * and is service-internal: its result must not cross to a browser.
  */
-export interface SecretBackend<TConfig = unknown> extends RegistryDefinition<
-  TConfig,
-  SecretBackendCapabilities
+export interface SecretBackend extends Omit<
+  RegistryDefinition<unknown, SecretBackendCapabilities>,
+  "config"
 > {
   /** Declared capabilities; required so the platform never infers them. */
   capabilities: SecretBackendCapabilities;

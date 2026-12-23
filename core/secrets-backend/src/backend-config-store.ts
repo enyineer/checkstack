@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { type SettingsService, secret } from "@checkstack/backend-api";
-import { defineSettings, migrationChain } from "@checkstack/common";
+import { type SettingsService } from "@checkstack/backend-api";
+import { defineSettings, migrationChain, secret } from "@checkstack/common";
 
 /**
  * Persisted backend configuration, stored via the platform settings service
@@ -60,7 +60,7 @@ const qualifyLegacyBackendId = ({ id }: { id: string }): string =>
 export const storedBackendConfigSchema = z.object({
   /**
    * Qualified id of the chosen backend (`secrets-backend-local.local`). Absent
-   * until a choice is saved: the backend that declares `capabilities.default`
+   * until a choice is saved: the backend that declares `capabilities.isDefault`
    * is used.
    */
   activeBackend: z.string().optional(),

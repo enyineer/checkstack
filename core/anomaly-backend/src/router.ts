@@ -1,8 +1,7 @@
-import { mergePartialUpdate } from "@checkstack/common";
+import { mergePartialUpdate, type Logger } from "@checkstack/common";
 import { AnomalySettingsSchema, anomalyContract } from "@checkstack/anomaly-common";
 import type { AnomalyService } from "./service";
 import {
-  type Logger,
   type RealUser,
   type RpcContext,
   filterReadableObjectIds,

@@ -1,9 +1,5 @@
-import type {
-  Hook,
-  HookEventMeta,
-  HookSubscribeOptions,
-  HookUnsubscribe,
-} from "./hooks";
+import type { Hook } from "@checkstack/common";
+import type { HookEventMeta, HookSubscribeOptions, HookUnsubscribe } from "./hooks";
 import type { WorkOutcome } from "./staleness";
 
 /**

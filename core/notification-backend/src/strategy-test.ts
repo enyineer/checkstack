@@ -1,6 +1,6 @@
 import { type ErasedNotificationSendContext, type NotificationPayload } from "@checkstack/notification-backend-api";
 import { listConfigSecrets, mergeConfigSecrets } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   extractErrorMessage,
   runConnectionTest,

@@ -96,7 +96,7 @@ export default createBackendPlugin({
 
     // The active backend id is config-selected (persisted via the config
     // store, set in `init`). Falls back to the backend that declares
-    // `capabilities.default` when no choice is persisted or the persisted
+    // `capabilities.isDefault` when no choice is persisted or the persisted
     // choice is not currently registered (its plugin was uninstalled).
     const fallbackBackendId = (): string => {
       const defaultId = backends.defaultId();
@@ -165,7 +165,7 @@ export default createBackendPlugin({
     });
 
     // Internal secrets always use the default backend (always-writable, the
-    // one declaring `capabilities.default`), never the active external backend.
+    // one declaring `capabilities.isDefault`), never the active external backend.
     const internalSecrets = createInternalSecretsService({
       getDefaultBackend: () => backends.getDefault(),
     });

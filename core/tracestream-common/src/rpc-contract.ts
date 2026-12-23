@@ -18,11 +18,11 @@ import {
   MULTI_STREAM_ACCESS_NOTE,
   MULTI_STREAM_COUNT_ACCESS_NOTE,
   OwningTeamIdSchema,
+  StreamScopeInputSchema,
 } from "@checkstack/telemetry-common";
 import {
   SearchTracesAcrossStreamsSchema,
   SearchTracesAcrossStreamsResultSchema,
-  ListServicesAcrossStreamsSchema,
   ListServicesAcrossStreamsResultSchema,
 } from "./multi-stream-schemas";
 import { tracestreamAccess, tracestreamResourceTypes } from "./access";
@@ -405,7 +405,7 @@ export const tracestreamContract = {
     instanceAccess: { by: "listFilter" },
     accessNote: MULTI_STREAM_ACCESS_NOTE,
   })
-    .input(ListServicesAcrossStreamsSchema)
+    .input(StreamScopeInputSchema)
     .output(ListServicesAcrossStreamsResultSchema),
 
   /** Operations (span names) seen for a service (autocomplete). */

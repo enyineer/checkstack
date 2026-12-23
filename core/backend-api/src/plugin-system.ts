@@ -15,14 +15,11 @@ import type {
   ResourceType,
   ResourceLevels,
   Text,
+  Hook,
 } from "@checkstack/common";
 import type { ResourceResolver } from "./resource-resolver";
 import type { ResourceInheritanceEdge } from "./resource-inheritance";
-import type {
-  Hook,
-  HookSubscribeOptions,
-  HookUnsubscribe,
-} from "./hooks";
+import type { HookSubscribeOptions, HookUnsubscribe } from "./hooks";
 import type { ClientsSpec, ResolvedClients } from "./clients";
 import type { JobDefinition, WorkerDefinition, WorkerHandle } from "./jobs";
 import type { ScopedTransaction } from "./scoped-transaction";

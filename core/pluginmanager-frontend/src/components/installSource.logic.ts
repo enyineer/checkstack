@@ -1,4 +1,4 @@
-import type { PluginSource } from "@checkstack/pluginmanager-common";
+import type { PluginSource } from "@checkstack/common";
 
 /**
  * Build the `PluginSource` a form submits: the installer id as `type` plus the

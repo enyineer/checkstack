@@ -1,7 +1,6 @@
 import { z } from "zod";
 import {
   createExtensionPoint,
-  toJsonSchema,
   type OwnedRegistry,
   type OwnedRegistryEntry,
 } from "@checkstack/backend-api";
@@ -11,6 +10,7 @@ import {
   type RegistryDefinition,
   type Text,
   type Versioned,
+  toJsonSchema,
 } from "@checkstack/common";
 import {
   FlowNodeTypeInfoSchema,

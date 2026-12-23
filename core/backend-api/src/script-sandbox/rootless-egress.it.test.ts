@@ -1,3 +1,4 @@
+import { sandboxPolicySchema } from "@checkstack/common";
 /**
  * Integration test for the ROOTLESS egress path (slirp4netns + fail-closed
  * nftables), exercising the REAL launcher against a real `unshare` + `bwrap` +
@@ -31,7 +32,7 @@ import { detectSandboxCapabilities } from "./capabilities";
 import { buildNetworkLayer } from "./network";
 import { buildSpawnHardening } from "./wrapper";
 import { pickSafeEnv } from "./env-guard";
-import { DEFAULT_SANDBOX_PROFILE, sandboxPolicySchema } from "./policy";
+import { DEFAULT_SANDBOX_PROFILE } from "./policy";
 import { registerSandboxPolicyProvider, resetSandboxPolicyProvider } from "./provider";
 import { defaultShellScriptRunner } from "../shell-script-runner";
 

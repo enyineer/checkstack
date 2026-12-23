@@ -8,7 +8,8 @@ import {
 } from "ai";
 import { toRecord } from "@checkstack/common";
 import { formatAlwaysInjectPreamble } from "./memory-preamble";
-import type { AuthUser, SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { AuthUser, SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   OpenAiCompatibleConnection,
   AiPermissionMode,

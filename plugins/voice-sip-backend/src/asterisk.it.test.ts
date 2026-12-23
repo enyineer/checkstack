@@ -10,7 +10,6 @@ import {
   interpretCall,
   noCallResponder,
   noSpeechTranscriber,
-  type CallEvent,
   type CallResponder,
   type SpeechTranscriber,
   type TtsSynthesizer,
@@ -20,6 +19,7 @@ import {
   initialInterpreterState,
   type CompiledCallFlow,
   type FlowGraph,
+  type CallEvent,
 } from "@checkstack/voice-common";
 import { sipConfigSchema, type SipConfig } from "./config";
 import { createSipVoiceProvider } from "./provider";

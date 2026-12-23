@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { EventBus } from "../services/event-bus";
-import { defineHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import {
   createMockLogger,
   createMockQueueManager,
 } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { QueueManager } from "@checkstack/queue-api";
 
 describe("EventBus Integration Tests", () => {

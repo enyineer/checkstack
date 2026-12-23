@@ -5,7 +5,7 @@ import {
   createMockQueueManager,
   createMockDb,
   createMockSignalService, createWorkerRegistrar } from "@checkstack/test-utils-backend";
-import { Versioned, secret } from "@checkstack/backend-api";
+import { Versioned, secret } from "@checkstack/common";
 import {
   type HealthCheckRegistry,
   VersionedAggregated,

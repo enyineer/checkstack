@@ -8,8 +8,12 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { defineHook, Versioned } from "@checkstack/backend-api";
-import { entityKind, testPluginMetadata } from "@checkstack/common";
+import {
+  entityKind,
+  testPluginMetadata,
+  defineHook,
+  Versioned,
+} from "@checkstack/common";
 
 import { defineAction, defineArtifactType, defineTrigger, type DefinedAction, type DefinedTrigger } from "@checkstack/automation-backend-api";
 import { defineEntityTrigger } from "@checkstack/automation-backend-api";

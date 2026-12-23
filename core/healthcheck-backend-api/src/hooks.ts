@@ -1,4 +1,4 @@
-import { defineHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import { HealthCheckStatusSchema, pluginMetadata } from "@checkstack/healthcheck-common";
 import { z } from "zod";
 

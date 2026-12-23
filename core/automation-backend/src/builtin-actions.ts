@@ -18,13 +18,13 @@
  */
 import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
+import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import {
+  extractErrorMessage,
   configString,
   Versioned,
   withConfigMeta,
-} from "@checkstack/backend-api";
-import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
-import { extractErrorMessage } from "@checkstack/common";
+} from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
 import { dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";

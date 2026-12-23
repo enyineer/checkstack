@@ -1,6 +1,6 @@
 import type React from "react";
 import { EmptyState } from "@checkstack/ui";
-import { emptyStateTitle, type ReadScope } from "@checkstack/frontend-api";
+import { emptyStateTitle, type ReadCoverage } from "@checkstack/frontend-api";
 import { Layers } from "lucide-react";
 
 /**
@@ -18,7 +18,7 @@ export function NoSystemsEmptyState({
    * Scope of the systems read: `visible` (filtered to the caller's team
    * grants) words it "No systems you can see", never a global all-clear.
    */
-  scope?: ReadScope;
+  scope?: ReadCoverage;
 }): React.ReactElement {
   return (
     <EmptyState

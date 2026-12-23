@@ -36,7 +36,7 @@ import {
   defineAutomationTemplate,
   qualifiedCapabilityId,
   type AutomationTemplateInput,
-} from "@checkstack/automation-backend-api";
+} from "@checkstack/automation-common";
 import { pluginMetadata } from "@checkstack/healthcheck-common";
 
 // Another plugin's outcome, named by id: no package dependency needed.

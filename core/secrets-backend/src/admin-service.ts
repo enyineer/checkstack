@@ -4,7 +4,8 @@ import {
   type SecretChangeKind,
   type SecretMetadata,
 } from "@checkstack/secrets-common";
-import type { Logger, OutboxExecutor } from "@checkstack/backend-api";
+import type { OutboxExecutor } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SecretBackend } from "@checkstack/secrets-backend-api";
 import { listAllSecretMetadata } from "./list-all";
 import type { SecretsTransaction } from "./policy-store";

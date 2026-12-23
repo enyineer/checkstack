@@ -275,7 +275,7 @@ describe("tool placeholders in the prompt sections", () => {
       // stand-in with the same name is enough for placeholder resolution.
       {
         ...createFindToolsTool({ getCandidates: () => [] }),
-        name: "system.issues",
+        id: "system.issues",
       },
       createFindToolsTool({ getCandidates: () => [] }),
     ];

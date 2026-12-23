@@ -14,22 +14,23 @@
  * factory dep) so downstream automations / caches react the same way
  * they do when the mutation comes in via RPC.
  */
-import { defineArtifactType, entityRef } from "@checkstack/automation-backend-api";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
+import { entityRef } from "@checkstack/automation-common";
 import { z } from "zod";
-import {
-  configBoolean,
-  configString,
-  Versioned,
-  withConfigMeta,
-  type EmitHookFn,
-} from "@checkstack/backend-api";
+import { type EmitHookFn } from "@checkstack/backend-api";
 import {
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
 import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
 import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger } from "@checkstack/automation-backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  configBoolean,
+  configString,
+  Versioned,
+  withConfigMeta,
+} from "@checkstack/common";
 import {
   dependencyResourceTypes,
   DerivedStateSchema,

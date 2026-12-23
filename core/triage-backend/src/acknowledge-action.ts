@@ -1,5 +1,5 @@
 import { type NotificationAcknowledgeAction } from "@checkstack/notification-backend-api";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 import {
   TRIAGE_ACKNOWLEDGE_ACTION_ID,

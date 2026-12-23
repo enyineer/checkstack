@@ -1,12 +1,15 @@
 import { z } from "zod";
 import {
+  defineForm,
+  extractErrorMessage,
+  field,
+  type ConnectionTestOutcome,
   Versioned,
   configString,
   secret,
   configNumber,
   configBoolean,
-} from "@checkstack/backend-api";
-import { defineForm, extractErrorMessage, field, type ConnectionTestOutcome } from "@checkstack/common";
+} from "@checkstack/common";
 import type { IntegrationProvider } from "@checkstack/integration-backend-api";
 import {
   AI_MODEL_FAMILIES,

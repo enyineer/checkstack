@@ -8,7 +8,8 @@
 import { describe, expect, it } from "bun:test";
 import { deriveEntityTriggerEvents, parseEntityChange } from "@checkstack/automation-backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
-import type { EntityChanged, EntityHandle } from "@checkstack/automation-backend-api";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
+import type { EntityChanged } from "@checkstack/automation-common";
 
 import {
   MAINTENANCE_ENTITY_KIND,

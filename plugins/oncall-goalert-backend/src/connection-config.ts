@@ -1,6 +1,11 @@
 import { z } from "zod";
-import { configString, secret, Versioned } from "@checkstack/backend-api";
-import { defineForm, field } from "@checkstack/common";
+import {
+  defineForm,
+  field,
+  configString,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 
 /** How Checkstack signs in to GoAlert. */
 export const GOALERT_AUTH_MODES = ["apiKey", "password"] as const;

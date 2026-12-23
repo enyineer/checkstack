@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { toInputJsonSchema } from "@checkstack/backend-api";
+import { toInputJsonSchema } from "@checkstack/common";
 import {
   MCP_TOOLSET_PARAM,
   mcpToolsetSchema,

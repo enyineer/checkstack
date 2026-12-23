@@ -1,5 +1,4 @@
-import { testPluginMetadata } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
+import { testPluginMetadata, Versioned, secret } from "@checkstack/common";
 /**
  * The "telemetry-pull" capability handler (integration): drives the REAL handler
  * against real `telemetry_sources` rows.
@@ -34,7 +33,6 @@ import {
   createMockLogger,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import { secret } from "@checkstack/backend-api";
 import {
   createSecretResolverService,
   type InternalSecretsService,

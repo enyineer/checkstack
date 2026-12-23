@@ -9,7 +9,7 @@ import {
 } from "bun:test";
 import { InMemoryQueue } from "./memory-queue";
 import { UnrecoverableJobError, type QueueJob } from "@checkstack/queue-api";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 // Retry/backoff tests poll real timers, which fire arbitrarily late when the
 // full repo suite saturates the machine. Generous ceiling; assertions unchanged.

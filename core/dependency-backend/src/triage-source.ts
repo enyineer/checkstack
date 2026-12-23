@@ -1,5 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import {
   defineTriageIssueKind,
   type TriageIssueDraft,

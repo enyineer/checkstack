@@ -1,9 +1,11 @@
 import { ORPCError } from "@orpc/server";
 import {
   resolveActor,
-  type Logger,
   type SafeDatabase,
-  implementContract, notFound } from "@checkstack/backend-api";
+  implementContract,
+  notFound,
+} from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import type { RegistryTokenStore } from "./registry-token";
 import {
   scriptPackagesContract,

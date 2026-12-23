@@ -1,14 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import {
-  configString,
-  secret,
-  validateSecretIds,
-  type AuthUser,
-} from "@checkstack/backend-api";
+import { type AuthUser } from "@checkstack/backend-api";
 import {
   AUTOMATION_SECRET_MARKER_PREFIX,
   SECRET_CLEAR_SENTINEL,
+  configString,
+  secret,
+  validateSecretIds,
 } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,

@@ -1,11 +1,11 @@
 import type {
   SafeDatabase,
-  Logger,
   InstanceRuntime,
   RpcService,
   EventBus,
   HookUnsubscribe,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { CacheManager } from "@checkstack/cache-api";
 import type { CachedScope } from "@checkstack/cache-utils";
 import type { SignalService } from "@checkstack/signal-common";
@@ -24,7 +24,7 @@ import {
   METRICSTREAM_TOKEN_PREFIX,
 } from "@checkstack/metricstream-common";
 import {
-  telemetryPushTokenInvalidatedHook,
+  telemetryHooks,
   type PushTokenVerifier,
   type TelemetryPushTokenInvalidatedPayload,
 } from "@checkstack/telemetry-backend-api";
@@ -159,7 +159,7 @@ export function registerIngest({
   if (eventBus) {
     void eventBus
       .subscribe({
-        hook: telemetryPushTokenInvalidatedHook,
+        hook: telemetryHooks.pushTokenInvalidated,
         listener: async (payload: TelemetryPushTokenInvalidatedPayload) => {
           await applyPushTokenInvalidation({ payload, auth, cache });
         },

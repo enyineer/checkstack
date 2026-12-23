@@ -3,7 +3,7 @@ import {
   createCachedScope,
   type CachedScope,
 } from "@checkstack/cache-utils";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 /** 45s — admin-driven, infrequently changing data. */
 const ANNOUNCEMENT_TTL_MS = 45_000;

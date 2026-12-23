@@ -14,7 +14,8 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger, ServiceRef } from "@checkstack/backend-api";
+import type { ServiceRef } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 
 import { createJiraActions } from "./automations";

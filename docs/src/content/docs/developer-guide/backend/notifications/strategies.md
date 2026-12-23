@@ -176,7 +176,6 @@ Strategies can have up to three configuration layers:
 
 ```typescript
 import { z } from "zod";
-import { configString, configNumber, configBoolean, secret, Versioned } from "@checkstack/backend-api";
 
 // Infrastructure config (SMTP server, API keys)
 const smtpConfigSchemaV1 = z.object({
@@ -203,7 +202,6 @@ const smtpLayoutConfigSchemaV1 = z.object({
 ### 3. Implement the Strategy Interface
 
 ```typescript
-import { Versioned } from "@checkstack/backend-api";
 import {
   htmlMessageFormat,
   formatMessageBody,
@@ -444,7 +442,14 @@ import {
   incidentTarget,
 } from "@checkstack/incident-common";
 import { followRef } from "@checkstack/notification-common";
-import { resolveRoute } from "@checkstack/common";
+import {
+  resolveRoute,
+  configString,
+  configNumber,
+  configBoolean,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 
 const subjects = affectedSystemIds.map((systemId) =>
   createSystemSubject({
@@ -884,7 +889,6 @@ interface StrategyOAuthConfig<TConfig = unknown> {
 
 ```typescript
 import { z } from "zod";
-import { configString, secret, Versioned } from "@checkstack/backend-api";
 import {
   markdownMessageFormat,
   type NotificationStrategy,
@@ -1222,7 +1226,6 @@ async send(context) {
 Use platform factory functions for specialized UI and validation:
 
 ```typescript
-import { configString, secret } from "@checkstack/backend-api";
 
 const config = z.object({
   // Secrets: rendered as password inputs, encrypted at rest

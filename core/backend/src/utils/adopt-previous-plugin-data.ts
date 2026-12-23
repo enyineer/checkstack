@@ -1,7 +1,6 @@
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
-import type { PluginIdentity } from "@checkstack/common";
+import type { PluginIdentity, Logger } from "@checkstack/common";
 import type { Pool, PoolClient } from "pg";
-import type { Logger } from "@checkstack/backend-api";
 import {
   advisoryMigrationLock,
   runPluginMigrations,

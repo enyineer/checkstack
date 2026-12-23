@@ -11,8 +11,9 @@
  * lock down the artifact mapping.
  */
 import { describe, expect, it, mock } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {

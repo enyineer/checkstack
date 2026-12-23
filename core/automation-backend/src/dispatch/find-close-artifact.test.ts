@@ -6,8 +6,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import { EMPTY_READ_SCOPE, entityKind } from "@checkstack/common";
+import { EMPTY_READ_SCOPE, entityKind, Versioned } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   FindArtifactStepResultSchema,

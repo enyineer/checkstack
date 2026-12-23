@@ -1,8 +1,8 @@
-import type { Logger } from "@checkstack/backend-api";
 import type {
   ConnectionTestOutcome,
   RegistryDefinition,
   Text,
+  Logger,
 } from "@checkstack/common";
 import type { ProviderConnection } from "@checkstack/integration-common";
 

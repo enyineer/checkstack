@@ -1,7 +1,7 @@
+import type { FilesystemPolicy } from "@checkstack/common";
 import { existsSync, realpathSync } from "node:fs";
 import type { SandboxCapabilities } from "./capabilities";
 import type { NetworkDecision } from "./network";
-import type { FilesystemPolicy } from "./policy";
 
 /**
  * Filesystem isolation (plan §5.2) composed with network egress control

@@ -39,16 +39,4 @@ describe("createPublicPathRegistry", () => {
     unregisterAllRegistriesByOwner({ pluginId: "status-page" });
     expect(registry.prefixes()).toEqual(["/other/view"]);
   });
-
-  it("lets only the owner unregister a prefix", () => {
-    const registry = createPublicPathRegistry();
-    const owner = registry.extensionPoint({ plugin: plugin("status-page") });
-    owner.register({ pathPrefix: "/statuspage/view" });
-    registry
-      .extensionPoint({ plugin: plugin("other") })
-      .unregister({ pathPrefix: "/statuspage/view" });
-    expect(registry.prefixes()).toEqual(["/statuspage/view"]);
-    owner.unregister({ pathPrefix: "/statuspage/view" });
-    expect(registry.prefixes()).toEqual([]);
-  });
 });

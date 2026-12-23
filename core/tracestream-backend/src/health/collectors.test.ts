@@ -1,5 +1,4 @@
 import { describe, it, expect } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
 import { type CollectorRunContext } from "@checkstack/healthcheck-backend-api";
 import type { TraceWindowLatency } from "../storage";
 import type { TraceStreamHealthClient } from "./strategy";
@@ -10,7 +9,11 @@ import type {
 } from "./reader";
 import { TraceWindowCollector } from "./window-collector";
 import { OperationLatencyCollector } from "./operation-latency-collector";
-import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+import {
+  evaluateAssertionSet,
+  normalizeAssertionSet,
+  toJsonSchema,
+} from "@checkstack/common";
 /** Evaluate one rule with the v2 engine; `passed` mirrors the old helper. */
 function ruleOutcome({
   rule,

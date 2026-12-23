@@ -1,6 +1,5 @@
 import {
   notFound,
-  toJsonSchema,
   SettingsService,
   implementContract,
 } from "@checkstack/backend-api";
@@ -13,6 +12,7 @@ import {
   extractErrorMessage,
   toRegistryMetaDto,
   mergePartialUpdate,
+  toJsonSchema,
 } from "@checkstack/common";
 
 import { calculateLagSeverity } from "./problems";

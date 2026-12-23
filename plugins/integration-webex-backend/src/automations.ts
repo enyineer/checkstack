@@ -7,12 +7,14 @@
  */
 import { defineAction, defineArtifactType, type DefinedAction } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
 import { connectionStoreRef } from "@checkstack/integration-backend-api";
 import {
   defineAccessRule,
   extractErrorMessage,
+  configString,
+  Versioned,
+  type Logger,
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 

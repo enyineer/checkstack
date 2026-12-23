@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { Versioned, type ConfigService } from "@checkstack/backend-api";
-import { qualifyId } from "@checkstack/common";
+import { type ConfigService } from "@checkstack/backend-api";
+import { qualifyId, Versioned } from "@checkstack/common";
 import {
   Sha256Accumulator,
   bytesToStream,

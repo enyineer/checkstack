@@ -1,8 +1,5 @@
 import { resolveRoute } from "@checkstack/common";
-import type {
-  SystemSignal,
-  SystemSignalsMap,
-} from "@checkstack/catalog-common";
+import type { SystemSignal, SystemSignalsMap } from "@checkstack/triage-common";
 import { maintenanceAccess } from "./access";
 import { maintenanceRoutes } from "./routes";
 import type { MaintenanceWithSystems } from "./schemas";

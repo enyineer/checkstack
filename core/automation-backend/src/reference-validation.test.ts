@@ -1,13 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
 import {
   defineAction,
   defineNumericStateTrigger,
   defineTrigger,
   numericStatePayloadFields,
 } from "@checkstack/automation-backend-api";
-import { defineHook } from "@checkstack/common";
+import { defineHook, Versioned } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   type Automation,

@@ -1,3 +1,4 @@
+import { type SandboxPolicy } from "@checkstack/common";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
   FAIL_CLOSED_SANDBOX_PROFILE,
@@ -5,7 +6,7 @@ import {
   resetSandboxPolicyProvider,
   resolveActiveSandboxPolicy,
 } from "./provider";
-import { resolveDefaultSandboxProfile, type SandboxPolicy } from "./policy";
+import { resolveDefaultSandboxProfile } from "./policy";
 
 describe("script-sandbox policy provider", () => {
   afterEach(() => {

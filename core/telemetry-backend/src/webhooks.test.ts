@@ -1,9 +1,8 @@
-import { testPluginMetadata } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import {
   createSourceTokenKit,

@@ -49,7 +49,7 @@ describe("LogStreamHealthStrategy DTO conformance", () => {
       categoryLabel: describeStrategyCategory({ category: strategy.category })
         .label,
       categoryOrder: describeStrategyCategory({ category: strategy.category })
-        .sortOrder,
+        .order,
       setupInstructions:
         strategy.setupInstructions === undefined
           ? undefined

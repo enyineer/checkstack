@@ -59,11 +59,8 @@ import {
   targetToRegistration,
 } from "@checkstack/notification-common";
 import { AuthApi, authGrantHooks } from "@checkstack/auth-common";
-import {
-  triageScopeExtensionPoint,
-  triageCoverageGapExtensionPoint,
-  triageSystemDirectoryExtensionPoint,
-} from "@checkstack/triage-backend-api";
+import { triageSystemDirectoryExtensionPoint } from "@checkstack/triage-backend-api/host";
+import { triageScopeExtensionPoint, triageCoverageGapExtensionPoint } from "@checkstack/triage-backend-api";
 import {
   createTeamsTriageScope,
   createTriageSystemDirectory,

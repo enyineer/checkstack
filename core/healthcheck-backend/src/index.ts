@@ -57,7 +57,7 @@ import { HEALTHCHECK_SCRIPT_CONTEXTS } from "./ai/healthcheck-script-tools";
 import {
   createTriageChangeNotifier,
   triageCoverageGapExtensionPoint,
-  triageIssuesExtensionPoint,
+  triageIssueSourceExtensionPoint,
   triageTimelineExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
@@ -84,7 +84,8 @@ import {
   containsPattern,
   namesToResources,
 } from "@checkstack/backend-api";
-import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationHealthStateExtensionPoint, automationOutcomeExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
+import { automationHealthStateExtensionPoint } from "@checkstack/automation-backend-api/host";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationOutcomeExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
 import { healthCheckAutomationTemplates } from "./automation-templates";
 import { registerHealthOutcomes } from "./automation-outcomes";
 import {
@@ -121,7 +122,7 @@ import {
   systemHubExtensionPoint,
 } from "@checkstack/catalog-backend-api";
 import { createHealthcheckHubContributor } from "./system-hub/contributor";
-import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api";
+import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api/host";
 import { satelliteHooks } from "@checkstack/satellite-common";
 import { createSatelliteCheckBridge } from "./satellite-bridge";
 import type { SatelliteReadinessReader } from "./satellite-readiness-guard";
@@ -574,7 +575,7 @@ export default createBackendPlugin({
           .getExtensionPoint(triageCoverageGapExtensionPoint)
           .register(createNoChecksCoverageGap({ db: typedDb }));
 
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createHealthcheckTriageSource({
             candidateSource: service,
             cache,

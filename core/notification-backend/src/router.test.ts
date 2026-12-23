@@ -3,7 +3,8 @@ import { type NotificationStrategy, type NotificationStrategyRegistry, principal
 import { describe, it, expect, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import type { AuthUser, Logger } from "@checkstack/backend-api";
+import type { AuthUser } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createNotificationRouter } from "./router";
 import type { NotificationCache } from "./cache";
 import type { AudienceDispatchClaims } from "./audience-dispatch";

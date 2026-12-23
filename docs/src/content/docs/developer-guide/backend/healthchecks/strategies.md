@@ -72,7 +72,12 @@ Each strategy plugin defines ONE transport ref with `defineTransportPlugin<TClie
 ```typescript
 // transport-client.ts
 import { z } from "zod";
-import { defineTransportPlugin, type TransportClient } from "@checkstack/backend-api";
+import {
+  defineTransportPlugin,
+  type TransportClient,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 export type MyTransportClient = TransportClient<MyCommand, MyResult>;
@@ -353,7 +358,6 @@ view from the legacy `connectionTimeMs`.
 Define connection parameters by extending `baseStrategyConfigSchema`. This provides the required `timeout` field with a sensible default (30 seconds). Use `configNumber` for numeric fields and `secret({ id })` for credential fields (`configNumber` and `secret` from `@checkstack/backend-api`; `baseStrategyConfigSchema` from `@checkstack/healthcheck-backend-api`):
 
 ```typescript
-import { secret } from "@checkstack/backend-api";
 import { baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
 
 export const sshConfigSchema = baseStrategyConfigSchema.extend({
@@ -503,12 +507,6 @@ const sshAggregatedSchema = healthResultSchema({
 
 ```typescript
 import { Client } from "ssh2";
-import {
-  Versioned,
-  secret,
-  defineTransportPlugin,
-  type TransportClient,
-} from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   VersionedAggregated,

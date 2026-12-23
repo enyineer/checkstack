@@ -6,7 +6,7 @@
  * `partialSuccess.rejectedSpans` when some spans were rejected.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   decodeExportTraceServiceRequest,
   parseOtlpTracesJson,

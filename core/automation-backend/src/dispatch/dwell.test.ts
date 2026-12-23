@@ -1,5 +1,5 @@
 import { describe, it, expect, setSystemTime, setDefaultTimeout } from "bun:test";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import { SYSTEM_ACTOR, defineHook } from "@checkstack/common";
 
 // These tests are deterministic (no real timer waits), but some run 20+
 // sequential handleTriggerFiring awaits, which crawl past bun's 5s default
@@ -19,7 +19,6 @@ import { makeDispatchDeps, makeRecordingAction, testPlugin } from "./test-fixtur
 import { createActionRegistry } from "../action-registry";
 import { createTriggerRegistry } from "../trigger-registry";
 import { z } from "zod";
-import { defineHook } from "@checkstack/backend-api";
 import {
   defineNumericStateTrigger,
   numericStatePayloadFields,

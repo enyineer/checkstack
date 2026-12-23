@@ -1,9 +1,9 @@
 import {
   emitResourceLifecycle,
   type EmitHookFn,
-  type Logger,
   type OutboxExecutor,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import { dashboardsResourceTypes } from "@checkstack/dashboards-common";
 
 interface DashboardWrites {

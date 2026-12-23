@@ -1,7 +1,8 @@
 import { type DirectAcknowledgeService } from "@checkstack/notification-backend-api";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
   type CallConversationEngine,

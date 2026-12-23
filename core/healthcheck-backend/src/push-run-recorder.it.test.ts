@@ -14,9 +14,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { defineCollectorResult, defineTransportPlugin, testPluginMetadata } from "@checkstack/common";
+import {
+  defineCollectorResult,
+  defineTransportPlugin,
+  testPluginMetadata,
+  Versioned,
+} from "@checkstack/common";
 import type { TransportClient } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   VersionedAggregated,

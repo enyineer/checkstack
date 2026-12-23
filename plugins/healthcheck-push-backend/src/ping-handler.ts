@@ -1,4 +1,5 @@
-import type { Logger, RateLimiterService } from "@checkstack/backend-api";
+import type { RateLimiterService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   resolveClientIp,

@@ -3,9 +3,11 @@
  */
 import { triggerPayloadSchema } from "@checkstack/automation-backend-api";
 import { describe, expect, it, mock } from "bun:test";
-import { coreHooks, toJsonSchema } from "@checkstack/backend-api";
+import { coreHooks } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { QueueManager } from "@checkstack/queue-api";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 

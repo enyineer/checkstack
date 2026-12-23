@@ -19,7 +19,7 @@ import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
  * Stage 1 never executes a run — it only enqueues Stage-2 jobs onto the
  * `automation-dispatch` queue, keeping the claim fast.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   EntityChangedSchema,
   type DispatchJob,

@@ -1,10 +1,6 @@
 import { satelliteContract } from "@checkstack/satellite-common";
-import {
-  type Logger,
-  implementContract,
-  notFound,
-} from "@checkstack/backend-api";
-import { resolveText } from "@checkstack/common";
+import { implementContract, notFound } from "@checkstack/backend-api";
+import { resolveText, type Logger } from "@checkstack/common";
 import type { SatelliteCapabilityRouter } from "./capability-registry";
 import type { SatelliteService } from "./service";
 import type { SatelliteLivenessCache } from "./liveness-cache";

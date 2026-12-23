@@ -11,7 +11,7 @@
  * sign-in, a code the person received there, or an admin-vouched field mapping.
  */
 import type { z } from "zod";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 /** One person in the outside system's directory. */
 export interface PersonalDirectoryEntry<TAddress> {

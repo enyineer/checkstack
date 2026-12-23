@@ -8,8 +8,9 @@
  * so we don't need to set up a template runtime here.
  */
 import { describe, it, expect, beforeEach } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {

@@ -9,9 +9,11 @@
  * failure path.
  */
 import { describe, expect, it, mock } from "bun:test";
-import { coreHooks, toJsonSchema } from "@checkstack/backend-api";
+import { coreHooks } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {

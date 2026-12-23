@@ -1,6 +1,6 @@
-import { describeTransportFailure, type Logger } from "@checkstack/backend-api";
+import { describeTransportFailure } from "@checkstack/backend-api";
 import { type CollectorRegistry } from "@checkstack/healthcheck-backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import {
   COLLECTOR_ERROR_KEY,
   gradeCheckItem,

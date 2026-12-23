@@ -1,7 +1,6 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, Versioned, secret } from "@checkstack/common";
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { StrategyRegistry, StrategyTemplateStore } from "./strategy-registry";
-import { Versioned, secret } from "@checkstack/backend-api";
 import {
   HealthCheckStrategy,
   VersionedAggregated,
@@ -190,25 +189,6 @@ describe("StrategyRegistry", () => {
       );
     });
   });
-
-  describe("dispose", () => {
-    it("withdraws only the strategy it registered", () => {
-      const handle = registry.register({
-        strategy: mockStrategy1,
-        owner: mockOwner,
-      });
-      registry.register({ strategy: mockStrategy2, owner: mockOwner });
-
-      handle.dispose();
-
-      expect(
-        registry.getStrategy(`${mockOwner.pluginId}.${mockStrategy1.id}`),
-      ).toBeUndefined();
-      expect(
-        registry.getStrategy(`${mockOwner.pluginId}.${mockStrategy2.id}`),
-      ).toBe(mockStrategy2);
-    });
-  });
 });
 
 describe("StrategyTemplateStore", () => {
@@ -227,12 +207,5 @@ describe("StrategyTemplateStore", () => {
     store.register({ strategyId: "a.a", templates: [preset("x"), preset("y")], owner: { pluginId: "one" } as never });
     store.register({ strategyId: "a.a", templates: [preset("y"), preset("z")], owner: { pluginId: "two" } as never });
     expect(store.templatesFor({ strategyId: "a.a", takenIds: ["x"] }).map((t) => t.id)).toEqual(["y", "z"]);
-  });
-
-  it("dispose withdraws a contribution", () => {
-    const store = new StrategyTemplateStore();
-    const handle = store.register({ strategyId: "a.a", templates: [preset("x")], owner: { pluginId: "one" } as never });
-    handle.dispose();
-    expect(store.templatesFor({ strategyId: "a.a" })).toEqual([]);
   });
 });

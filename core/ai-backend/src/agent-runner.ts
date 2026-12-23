@@ -43,7 +43,6 @@ import {
   type LanguageModelUsage,
 } from "ai";
 import { z } from "zod";
-import { toJsonSchema } from "@checkstack/backend-api";
 import { toModelSchema } from "./chat/model-schema";
 import {
   buildDateTimeContext,
@@ -58,7 +57,7 @@ import type {
   OpenAiCompatibleConnection,
   AiToolEffect,
 } from "@checkstack/ai-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, toJsonSchema } from "@checkstack/common";
 import type { AiToolResolver } from "./resolver";
 import type { AuditPrincipal } from "./propose-apply/store";
 import { buildLanguageModel } from "./chat/llm-provider";

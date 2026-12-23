@@ -20,7 +20,7 @@ import {
   sandboxPolicyChangedHook,
 } from "@checkstack/script-packages-common";
 import { resolveSatelliteRunSecrets } from "./run-secret-resolver";
-import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api";
+import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api/host";
 import { SatelliteCheckBridgeHost } from "./check-bridge";
 import { SatelliteService } from "./service";
 import { createSatelliteRouter } from "./router";

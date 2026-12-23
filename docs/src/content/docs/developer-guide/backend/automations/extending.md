@@ -55,7 +55,6 @@ import {
   automationTriggerExtensionPoint,
   defineTrigger,
 } from "@checkstack/automation-backend-api";
-import { Versioned } from "@checkstack/backend-api";
 import { z } from "zod";
 
 const triggers = env.getExtensionPoint(automationTriggerExtensionPoint);
@@ -170,7 +169,7 @@ triggers.register(
 When an action or trigger config field holds the id of something a plugin owns (a system, an incident, a health check), declare it as a resource field. The automation editor renders the caller-scoped resource picker (`auth.pickResources`), which offers only what the signed-in user may read or manage, and never imports a domain plugin:
 
 ```ts
-import { configString } from "@checkstack/common";
+import { configString, Versioned, migrationChain } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 
 const configSchema = z.object({
@@ -274,7 +273,6 @@ import {
   automationActionExtensionPoint,
   defineAction,
 } from "@checkstack/automation-backend-api";
-import { Versioned } from "@checkstack/backend-api";
 
 const actions = env.getExtensionPoint(automationActionExtensionPoint);
 actions.register(
@@ -369,7 +367,6 @@ retired their per-action `sandbox` key (the OS sandbox is global-only)
 this way:
 
 ```ts
-import { Versioned, migrationChain } from "@checkstack/backend-api";
 
 // v1 is the current shape plus the removed key; the chain must end in the
 // current schema's input shape, which the compiler checks.
@@ -436,7 +433,7 @@ The local id is namespaced to `{pluginId}.{id}` (e.g. `integration-jira.issue`).
 Mark every field of a trigger payload or artifact schema that holds a system, group or environment id with `entityRef(kind)` (or `entityRefArray(kind)` for a list). The marker is zod metadata (`x-entity`) that survives `.describe()`, `.optional()` and `.min()` and appears in the JSON Schema, so the platform reads it without knowing your plugin:
 
 ```ts
-import { entityRef, entityRefArray } from "@checkstack/automation-backend-api";
+import { entityRef, entityRefArray } from "@checkstack/automation-common";
 
 const payloadSchema = z.object({
   systemId: entityRef("catalog.system").describe("The system that changed."),
@@ -597,7 +594,6 @@ Declare an outcome with `defineOutcome` and register it on `automationOutcomeExt
 
 ```ts
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
 import {
   automationOutcomeExtensionPoint,
   defineOutcome,

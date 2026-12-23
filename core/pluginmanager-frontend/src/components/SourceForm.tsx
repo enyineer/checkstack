@@ -10,11 +10,10 @@ import {
   Spinner,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type PluginSource } from "@checkstack/common";
 import {
   PluginManagerApi,
   type InstallSource,
-  type PluginSource,
 } from "@checkstack/pluginmanager-common";
 import { buildInstallSource } from "./installSource.logic";
 

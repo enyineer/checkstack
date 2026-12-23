@@ -19,12 +19,16 @@ import {
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { PLUGIN_ERRORS_DOC_PATH, extractErrorMessage, resolveRoute } from "@checkstack/common";
+import {
+  PLUGIN_ERRORS_DOC_PATH,
+  extractErrorMessage,
+  resolveRoute,
+  type PluginSource,
+} from "@checkstack/common";
 import {
   PluginManagerApi,
   pluginManagerAccess,
   pluginManagerRoutes,
-  type PluginSource,
   type InstallPreview,
 } from "@checkstack/pluginmanager-common";
 import { ShieldExclamationPoint} from "lucide-react";

@@ -1,11 +1,5 @@
 import { z } from "zod";
-import {
-  Versioned,
-  configString,
-  createGuardedFetch,
-  MAX_URL_CHARS,
-  type Logger,
-} from "@checkstack/backend-api";
+import { createGuardedFetch, MAX_URL_CHARS } from "@checkstack/backend-api";
 import type { CacheProvider } from "@checkstack/cache-api";
 import {
   HealthCheckStrategyBase,
@@ -26,7 +20,12 @@ import {
   healthResultString,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  Versioned,
+  configString,
+  type Logger,
+} from "@checkstack/common";
 import {
   domainTransportPlugin,
   type DomainLookupRequest,

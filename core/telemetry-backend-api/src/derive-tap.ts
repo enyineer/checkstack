@@ -35,23 +35,22 @@ export type TelemetryDeriveDispatch = (input: {
 /**
  * Extension point a SINK-OWNING plugin uses to connect its post-flush record
  * tap to the platform's derive dispatcher. Registration is buffered, so the
- * owner calls `connectTap` in `register()`/`init()` regardless of load order;
+ * owner calls `register` in `register()`/`init()` regardless of load order;
  * the platform invokes `onReady` with the dispatch function once the derive
  * dispatcher exists. A plugin that never connects a tap simply has no derive
  * sources over its signal - the seam is opt-in per signal.
  */
 export interface TelemetryDeriveTapExtensionPoint {
   /**
-   * Connect a tap. Returns the DISCONNECT function: after it runs, the
-   * dispatch handed to `onReady` becomes a no-op (and a tap still buffered
-   * before the dispatcher existed never fires). The platform also disconnects
-   * every tap of a plugin when that plugin is uninstalled.
+   * Connect a tap. The platform disconnects every tap of a plugin when that
+   * plugin is uninstalled: the dispatch handed to `onReady` then does nothing,
+   * and a tap still buffered never fires.
    */
   register(input: {
     /** The signal whose flushed batches the caller will dispatch. */
     signal: TelemetrySignal;
     onReady(dispatch: TelemetryDeriveDispatch): void;
-  }): () => void;
+  }): void;
 }
 
 /**

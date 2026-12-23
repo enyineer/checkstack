@@ -7,10 +7,10 @@
  * (the write runs inside `apply`); these tests assert the mutate is keyed by
  * maintenance id and `apply` returns the §10.2 entity shape.
  */
-import { entityKind } from "@checkstack/common";
+import { entityKind, toJsonSchema } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { EntityHandle, EntityMutationOpts } from "@checkstack/automation-backend-api";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 

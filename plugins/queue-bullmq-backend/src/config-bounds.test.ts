@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { isSecretSchema } from "@checkstack/backend-api";
+import { isSecretSchema } from "@checkstack/common";
 import { BullMQPlugin } from "./plugin";
 
 describe("bullmq config bounds", () => {

@@ -6,8 +6,12 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, defineHook } from "@checkstack/backend-api";
-import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
+import {
+  definePluginMetadata,
+  testPluginMetadata,
+  Versioned,
+  defineHook,
+} from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   entityRef,

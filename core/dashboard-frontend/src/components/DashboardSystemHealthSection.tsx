@@ -2,11 +2,10 @@ import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { useAccessRules } from "@checkstack/auth-frontend";
-import { TriageApi } from "@checkstack/triage-common";
+import { TriageApi, type SystemSignalTone } from "@checkstack/triage-common";
 import {
   useCatalogEntryActions,
   catalogManageHref,
-  type SystemSignalTone,
 } from "@checkstack/catalog-common";
 import {
   SectionCard,

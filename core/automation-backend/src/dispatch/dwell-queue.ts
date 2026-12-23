@@ -13,7 +13,8 @@
  * The stalled sweeper also catches expired dwell rows in case the queue
  * job is lost; both paths are idempotent via delete-on-fire.
  */
-import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import type { WorkerDefinition } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { z } from "zod";
 import { dwellFireWorker } from "../jobs";
 

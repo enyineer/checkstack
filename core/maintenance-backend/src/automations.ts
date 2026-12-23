@@ -22,23 +22,24 @@
  *     covers a given system. The convenient "let it back into rotation
  *     even if maintenance was over-scheduled" operation.
  */
-import { defineArtifactType, entityRefArray } from "@checkstack/automation-backend-api";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
+import { entityRefArray } from "@checkstack/automation-common";
 import { z } from "zod";
-import {
-  configBoolean,
-  configNumber,
-  configString,
-  Versioned,
-  withConfigMeta,
-  type PlainConfigMeta,
-} from "@checkstack/backend-api";
 import {
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
 import type { DefinedAction, EntityHandle } from "@checkstack/automation-backend-api";
 import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger } from "@checkstack/automation-backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import {
+  SYSTEM_ACTOR,
+  configBoolean,
+  configNumber,
+  configString,
+  Versioned,
+  withConfigMeta,
+  type PlainConfigMeta,
+} from "@checkstack/common";
 import {
   MAINTENANCE_STATUS_LABELS,
   MaintenanceStatusEnum,

@@ -1,4 +1,4 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 /**
  * In-memory test fixtures for the dispatch engine.
  *
@@ -7,7 +7,6 @@ import { testPluginMetadata } from "@checkstack/common";
  */
 import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
 

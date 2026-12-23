@@ -1,7 +1,13 @@
 import { buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, postJson, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
-import { defineForm, field } from "@checkstack/common";
+import {
+  defineForm,
+  field,
+  configString,
+  Versioned,
+  secret,
+} from "@checkstack/common";
 import { z } from "zod";
-import { createBackendPlugin, configString, Versioned, secret } from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

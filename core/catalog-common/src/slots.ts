@@ -235,12 +235,6 @@ export const CatalogBrowseHealthSlot =
 // The system-signal shapes are owned by the triage platform (a leaf package the
 // platform plugins may depend on); catalog re-exports them for its existing
 // consumers so the dependency points from catalog to triage, never the reverse.
-export {
-  signalStatusKind,
-  type SystemSignal,
-  type SystemSignalTone,
-  type SystemSignalsMap,
-} from "@checkstack/triage-common";
 
 /**
  * Context passed to a {@link CatalogBrowseDataBoundarySlot} filler.

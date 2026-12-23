@@ -1,4 +1,4 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import {
   AnnouncementApi,
   ANNOUNCEMENTS_WIDGET_ID,

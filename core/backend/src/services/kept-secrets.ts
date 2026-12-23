@@ -1,8 +1,8 @@
 import {
   mergeConfigSecrets,
   type ConfigService,
-  type Versioned,
 } from "@checkstack/backend-api";
+import { type Versioned } from "@checkstack/common";
 import { z } from "zod";
 
 /**

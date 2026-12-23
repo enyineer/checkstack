@@ -1,7 +1,7 @@
 import { failureOfStatus, type NotificationFailureKind, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { Bot } from "grammy";
-import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
+import { createBackendPlugin, parseRetryAfter } from "@checkstack/backend-api";
 import {
   buildTelegramMessage,
   TELEGRAM_MAX_MESSAGE_LENGTH,
@@ -14,7 +14,14 @@ import {
   TELEGRAM_WEBHOOK_SECRET_PATTERN,
 } from "./interactions";
 import { pluginMetadata } from "./plugin-metadata";
-import { egressErrorText, extractErrorMessage, defineForm, field } from "@checkstack/common";
+import {
+  egressErrorText,
+  extractErrorMessage,
+  defineForm,
+  field,
+  Versioned,
+  secret,
+} from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schema

@@ -31,8 +31,8 @@ import {
   useEditorSections,
   useSaveShortcut,
   useUnsavedChangesGuard,
-  type LucideIconName,
 } from "@checkstack/ui";
+import { type LucideIconName } from "@checkstack/common";
 import {
   TeamOwnershipPicker,
   teamCreateErrorMessage,

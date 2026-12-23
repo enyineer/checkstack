@@ -1,6 +1,6 @@
 import { describe, expect, test, mock } from "bun:test";
 import { z } from "zod";
-import { configString } from "@checkstack/backend-api";
+import { configString } from "@checkstack/common";
 import type {
   HealthCheckRegistry,
   CollectorRegistry,

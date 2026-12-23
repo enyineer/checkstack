@@ -2,8 +2,9 @@ import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { z } from "zod";
 import type { ConnectionStore } from "@checkstack/integration-backend-api";
 import { createConnectionStore } from "./connection-store";
-import type { ConfigService, Logger } from "@checkstack/backend-api";
-import { Versioned, configString, secret } from "@checkstack/backend-api";
+import type { ConfigService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { Versioned, configString, secret } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 

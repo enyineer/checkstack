@@ -3,13 +3,13 @@ import {
   decryptConfigSecrets,
 } from "@checkstack/backend-api/host";
 import type { Pool } from "pg";
+import { type ConfigService } from "@checkstack/backend-api";
 import {
+  extractErrorMessage,
   parseStoredConfig,
-  type ConfigService,
   type Versioned,
   type VersionedPluginRecord,
-} from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+} from "@checkstack/common";
 import { z } from "zod";
 
 /**

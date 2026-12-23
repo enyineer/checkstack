@@ -1,8 +1,9 @@
 import { describe, it, expect, mock } from "bun:test";
-import type { EmitHookFn, Hook } from "@checkstack/backend-api";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Hook } from "@checkstack/common";
 import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import { z } from "zod";
-import { secret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { internalSecretName } from "@checkstack/secrets-common";
 import { backfillConfigSecrets } from "./config-secrets-backfill";

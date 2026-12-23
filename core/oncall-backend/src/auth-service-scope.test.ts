@@ -1,9 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { authContract } from "@checkstack/auth-common";
-import {
-  isServiceAllowedByScope,
-  type ProcedureMetadata,
-} from "@checkstack/backend-api";
+import { isServiceAllowedByScope } from "@checkstack/backend-api";
+import { type ProcedureMetadata } from "@checkstack/common";
 
 /**
  * oncall-backend reads the auth plugin as a SERVICE: `listUserIdentityFacts`

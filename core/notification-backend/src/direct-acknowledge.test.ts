@@ -1,8 +1,9 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { ORPCError } from "@orpc/server";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import { createDirectAcknowledge } from "./direct-acknowledge";
 import type { InteractionStore, StoredAction } from "./interaction-stores";

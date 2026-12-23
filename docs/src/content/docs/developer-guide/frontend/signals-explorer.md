@@ -98,7 +98,7 @@ export const StreamScopeInputSchema = z.object({
 ```
 
 - `streamIds` keeps only those streams and `systemIds` only the streams linked to those systems; with both set, a stream must match both. With neither, every stream is a candidate.
-- The handler resolves the candidates, then `decideStreamReadScope` keeps only the readable ones (against the caller's `ReadScope`, resolved by the `listFilter` mode), caps them at `MAX_SCOPED_STREAMS` (20) and reports explicitly requested ids that were denied. A service caller reads every candidate; a caller whose scope cannot be resolved gets nothing (fail closed).
+- The handler resolves the candidates, then `decideStreamReadScope` keeps only the readable ones (against the caller's `ReadCoverage`, resolved by the `listFilter` mode), caps them at `MAX_SCOPED_STREAMS` (20) and reports explicitly requested ids that were denied. A service caller reads every candidate; a caller whose scope cannot be resolved gets nothing (fail closed).
 - This is handler-enforced authorization. It is pinned by behavioral tests (global rule holder, team grant holder, neither, service) in `multi-stream.test.ts` and each plugin's `router.rlac.test.ts`, and documented on each procedure with `accessNote: MULTI_STREAM_ACCESS_NOTE`.
 
 | Plugin | Procedure | AI tool |

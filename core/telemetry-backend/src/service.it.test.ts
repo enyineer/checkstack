@@ -1,4 +1,3 @@
-import { Versioned } from "@checkstack/backend-api";
 import {
   describe,
   it,
@@ -16,15 +15,19 @@ import {
   createMockLogger,
   createMockSignalService,
   type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
-import { SECRET_CLEAR_SENTINEL, testPluginMetadata } from "@checkstack/common";
-import { secret } from "@checkstack/backend-api";
+import {
+  SECRET_CLEAR_SENTINEL,
+  testPluginMetadata,
+  Versioned,
+  secret,
+} from "@checkstack/common";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
 import { createSourceTokenKit } from "@checkstack/ingest-utils";
 import { telemetryResourceTypes } from "@checkstack/telemetry-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import * as schema from "./schema";
 import { telemetrySources } from "./schema";
-import { telemetryPushTokenInvalidatedHook, type TelemetryPushTokenInvalidatedPayload } from "@checkstack/telemetry-backend-api";
+import { telemetryHooks, type TelemetryPushTokenInvalidatedPayload } from "@checkstack/telemetry-backend-api";
 import {
   createSourceSecretStore,
   isSecretMarkerFor,
@@ -171,7 +174,7 @@ function capturingBus(
       payload: unknown;
       tx?: unknown;
     }) => {
-      if (hook === telemetryPushTokenInvalidatedHook) {
+      if (hook === telemetryHooks.pushTokenInvalidated) {
         pushEmissions.push(payload as TelemetryPushTokenInvalidatedPayload);
       }
       if (hook.id.startsWith("core.resource.")) {

@@ -1,4 +1,4 @@
-import { defineHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import type { SignalMessage } from "@checkstack/signal-common";
 import { z } from "zod";
 

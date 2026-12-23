@@ -1,3 +1,4 @@
+import type { SandboxPolicy } from "@checkstack/common";
 import type { SandboxCapabilities } from "./capabilities";
 import { buildSubprocessEnv } from "./env-guard";
 import {
@@ -5,7 +6,6 @@ import {
   type FilesystemRunInputs,
 } from "./filesystem";
 import { buildNetworkLayer, type NetworkDecision } from "./network";
-import type { SandboxPolicy } from "./policy";
 import { buildRootlessLauncherScript } from "./rootless-egress";
 import {
   type EffectiveSandbox,

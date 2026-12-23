@@ -1,8 +1,7 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
 import {
   eventFeedWidgetConfigSchema,
   statusWidgetConfigRegistry,

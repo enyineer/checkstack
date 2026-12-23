@@ -20,12 +20,13 @@
  */
 
 import { z } from "zod";
-import { isSecretSchema, secret } from "@checkstack/backend-api";
 import {
   isSecretClearSentinel,
   schemaAlternatives,
   secretSchemaPaths,
   topLevelSecretFields,
+  isSecretSchema,
+  secret,
 } from "@checkstack/common";
 import {
   configSecretMarker,

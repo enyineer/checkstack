@@ -3,7 +3,7 @@ import {
   createCachedScope,
   type CachedScope,
 } from "@checkstack/cache-utils";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 /**
  * 15s. The NotificationBell on every page polls `getUnreadCount` every 30s,

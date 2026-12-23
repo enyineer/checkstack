@@ -58,11 +58,11 @@ env.getExtensionPoint(triageCoverageGapExtensionPoint).register(/* gap: TriageCo
 
 Contribute a source of current issues to triage, read for all systems and gated per source.
 
-- Export: `triageIssuesExtensionPoint` from `@checkstack/triage-backend-api`
+- Export: `triageIssueSourceExtensionPoint` from `@checkstack/triage-backend-api`
 - Defined in: `core/triage-backend-api/src/extension-points.ts`
-- Interface: `TriageIssuesExtensionPoint`
+- Interface: `TriageIssueSourceExtensionPoint`
 
-Interface (`TriageIssuesExtensionPoint`):
+Interface (`TriageIssueSourceExtensionPoint`):
 
 ```ts
 register(source: TriageIssueSource): void;
@@ -71,11 +71,11 @@ register(source: TriageIssueSource): void;
 Usage:
 
 ```ts
-import { triageIssuesExtensionPoint } from "@checkstack/triage-backend-api";
+import { triageIssueSourceExtensionPoint } from "@checkstack/triage-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageIssuesExtensionPoint).register(/* source: TriageIssueSource */);
+env.getExtensionPoint(triageIssueSourceExtensionPoint).register(/* source: TriageIssueSource */);
 ```
 
 ### `triage.responders`
@@ -130,11 +130,11 @@ env.getExtensionPoint(triageScopeExtensionPoint).register(/* provider: TriageSco
 
 Contribute a source of per-principal "My tasks" to triage.
 
-- Export: `triageTasksExtensionPoint` from `@checkstack/triage-backend-api`
+- Export: `triageTaskSourceExtensionPoint` from `@checkstack/triage-backend-api`
 - Defined in: `core/triage-backend-api/src/extension-points.ts`
-- Interface: `TriageTasksExtensionPoint`
+- Interface: `TriageTaskSourceExtensionPoint`
 
-Interface (`TriageTasksExtensionPoint`):
+Interface (`TriageTaskSourceExtensionPoint`):
 
 ```ts
 register(source: TriageTaskSource): void;
@@ -143,11 +143,11 @@ register(source: TriageTaskSource): void;
 Usage:
 
 ```ts
-import { triageTasksExtensionPoint } from "@checkstack/triage-backend-api";
+import { triageTaskSourceExtensionPoint } from "@checkstack/triage-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageTasksExtensionPoint).register(/* source: TriageTaskSource */);
+env.getExtensionPoint(triageTaskSourceExtensionPoint).register(/* source: TriageTaskSource */);
 ```
 
 ### `triage.timeline`

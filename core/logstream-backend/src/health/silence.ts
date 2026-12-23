@@ -6,7 +6,8 @@
  * `silenceEventAt` marker so a stream never emits duplicate silence events.
  */
 
-import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import * as schema from "../schema";
 import { logStreamActivity } from "../schema";
 import type { Storage } from "../storage";

@@ -7,7 +7,8 @@
  * time (once the db / registries / secret store are built) is load-order safe.
  */
 
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend-api";
 import * as schema from "../schema";
 import type { SourceSecretStore } from "../secrets";

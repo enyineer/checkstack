@@ -17,6 +17,7 @@
   "dependencies": {
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/automation-backend-api": "workspace:*",
+    "@checkstack/automation-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",
     "@checkstack/catalog-backend-api": "workspace:*",

@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   VersionedAggregated,

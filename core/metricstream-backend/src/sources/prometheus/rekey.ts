@@ -35,7 +35,8 @@
  * harmless orphan, never an unresolvable bearer.
  */
 
-import type { AdvisoryLockService, Logger, RpcClient } from "@checkstack/backend-api";
+import type { AdvisoryLockService, RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { isConfigSecretMarker } from "@checkstack/secrets-common";
 import { TelemetryApi } from "@checkstack/telemetry-common";

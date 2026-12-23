@@ -1,4 +1,3 @@
-import { Versioned } from "@checkstack/backend-api";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import type { z } from "zod";
@@ -24,7 +23,7 @@ import {
 } from "@checkstack/healthcheck-common";
 import type { RpcClient } from "@checkstack/backend-api";
 import { TriageApi, type ScopedIssueStatus } from "@checkstack/triage-common";
-import { worstStatus, type StatusKind } from "@checkstack/common";
+import { worstStatus, type StatusKind, Versioned } from "@checkstack/common";
 import {
   healthToStatusKind,
   overallBannerStatus,

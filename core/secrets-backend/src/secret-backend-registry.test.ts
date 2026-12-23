@@ -104,7 +104,7 @@ describe("createSecretBackendRegistry", () => {
   });
 
   describe("default backend", () => {
-    it("is the backend that declares capabilities.default, never chosen by id", () => {
+    it("is the backend that declares capabilities.isDefault, never chosen by id", () => {
       const registry = createSecretBackendRegistry();
       registry.register({
         backend: backendOf({
@@ -200,7 +200,7 @@ describe("createSecretBackendRegistry", () => {
             capabilities: {
               ...backend.capabilities,
               write: false,
-              default: false,
+              isDefault: false,
             },
           },
           owner: { pluginId: "p" },

@@ -1,8 +1,5 @@
-import type {
-  Logger,
-  SafeDatabase,
-  SettingsService,
-} from "@checkstack/backend-api";
+import type { SafeDatabase, SettingsService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { retentionSettings } from "@checkstack/notification-common";
 import { purgeOldNotifications } from "./service";
 import type * as schema from "./schema";

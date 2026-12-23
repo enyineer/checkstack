@@ -23,15 +23,18 @@
  * dep) so downstream automations + caches react the same way as
  * RPC-driven mutations.
  */
-import { defineArtifactType, entityRef } from "@checkstack/automation-backend-api";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
+import { entityRef } from "@checkstack/automation-common";
 import { z } from "zod";
 import {
-  configString,
   emitResourceLifecycle,
-  Versioned,
   type EmitHookFn,
-  type PlainConfigMeta,
 } from "@checkstack/backend-api";
+import {
+  configString,
+  Versioned,
+  type PlainConfigMeta,
+} from "@checkstack/common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InferClient } from "@checkstack/common";
 import {

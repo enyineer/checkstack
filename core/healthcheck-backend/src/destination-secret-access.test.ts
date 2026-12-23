@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { ORPCError } from "@orpc/server";
+import { type AuthUser } from "@checkstack/backend-api";
 import {
+  SECRET_CLEAR_SENTINEL,
   configNumber,
   secret,
   configString,
-  type AuthUser,
-} from "@checkstack/backend-api";
-import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
+} from "@checkstack/common";
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import {
   assertDestinationSecretsAllowed,

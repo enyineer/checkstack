@@ -1,8 +1,5 @@
-import { testPluginMetadata } from "@checkstack/common";
-import {
-  Versioned,
-  unregisterAllRegistriesByOwner,
-} from "@checkstack/backend-api";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
@@ -360,27 +357,6 @@ describe("createDeriveTapPoint", () => {
     unregisterAllRegistriesByOwner({ pluginId: "tap-uninstalled" });
     tap.activate(() => async () => {});
     expect(received).toEqual(["kept"]);
-  });
-
-  it("disconnect turns the handed-out dispatch into a no-op", async () => {
-    const tap = createDeriveTapPoint();
-    let dispatch: TelemetryDeriveDispatch | undefined;
-    const calls: string[] = [];
-    const disconnect = tap
-      .forPlugin({ owner: { pluginId: "tap-disc" } })
-      .register({
-        signal: "logs",
-        onReady: (d) => {
-          dispatch = d;
-        },
-      });
-    tap.activate(() => async ({ streamId }) => {
-      calls.push(streamId);
-    });
-    await dispatch?.({ streamId: "a", records: [] });
-    disconnect();
-    await dispatch?.({ streamId: "b", records: [] });
-    expect(calls).toEqual(["a"]);
   });
 
   it("an uninstalled owner's connected tap goes quiet", async () => {

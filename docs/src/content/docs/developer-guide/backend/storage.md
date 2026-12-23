@@ -152,8 +152,8 @@ An adapter is a plugin that depends on `@checkstack/storage-backend-api` **only*
 
 ```ts
 import { z } from "zod";
-import { configString, secret, coreServices, createBackendPlugin } from "@checkstack/backend-api";
-import { Versioned, qualifyId } from "@checkstack/common";
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { Versioned, qualifyId, configString, secret } from "@checkstack/common";
 import {
   Sha256Accumulator,
   defineStorageAdapter,

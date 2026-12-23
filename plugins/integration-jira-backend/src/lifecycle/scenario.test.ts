@@ -1,4 +1,4 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 /**
  * END-TO-END SIMULATION: "Mirror Jira issues as incidents".
  *
@@ -17,7 +17,7 @@ import { testPluginMetadata } from "@checkstack/common";
  */
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { Versioned, type HookEventMeta } from "@checkstack/backend-api";
+import { type HookEventMeta } from "@checkstack/backend-api";
 import {
   AutomationDefinitionSchema,
   AutomationTemplateSchema,

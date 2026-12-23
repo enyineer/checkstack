@@ -1,4 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { ProblemMuteHandle, ProblemMuteSourceExtensionPoint } from "@checkstack/problems-backend-api";
 import { MAINTENANCE_UPDATED } from "@checkstack/maintenance-common";

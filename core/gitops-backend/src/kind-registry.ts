@@ -3,7 +3,6 @@ import {
   createOwnedList,
   createOwnedRegistry,
   releaseDeletedGrants,
-  toJsonSchema,
   type AuthService,
 } from "@checkstack/backend-api";
 import {
@@ -11,6 +10,7 @@ import {
   resolveText,
   type PluginMetadata,
   type ProcedureWithMeta,
+  toJsonSchema,
 } from "@checkstack/common";
 import type {
   KindDescription,

@@ -2,7 +2,6 @@ import {
   coreServices,
   type BackendPluginRegistry,
   type ExtensionPoint,
-  type Logger,
   type ServiceRef,
 } from "@checkstack/backend-api";
 import {
@@ -15,7 +14,11 @@ import {
   type StrategyRegistry,
 } from "@checkstack/healthcheck-execution";
 import type { PluginMetadata } from "@checkstack/common";
-import { countLabel, extractErrorMessage } from "@checkstack/common";
+import {
+  countLabel,
+  extractErrorMessage,
+  type Logger,
+} from "@checkstack/common";
 import path from "node:path";
 import { discoverSatellitePlugins } from "./plugin-discovery";
 

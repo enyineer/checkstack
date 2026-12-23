@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, type Logger } from "@checkstack/backend-api";
+import { Versioned, type Logger } from "@checkstack/common";
 import {
   defineNotificationStrategy,
   NotificationConfigInvalidError,

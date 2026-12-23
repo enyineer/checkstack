@@ -22,7 +22,7 @@ import { carryLegacyRules, collectAssertionSetIssues } from "./assertion-sets";
  * code paths agree on what counts as valid.
  */
 import { z } from "zod";
-import type { Versioned } from "@checkstack/backend-api";
+import type { Versioned } from "@checkstack/common";
 import type {
   HealthCheckRegistry,
   CollectorRegistry,

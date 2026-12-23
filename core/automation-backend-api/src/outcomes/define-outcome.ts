@@ -13,22 +13,18 @@
  * with the entity's state schema, and the params with the outcome's params
  * schema, so the typed callbacks never see an unchecked value.
  */
-import type { Versioned } from "@checkstack/backend-api";
-import type { PluginIcon, Text } from "@checkstack/common";
-import type { EntityChanged } from "@checkstack/automation-common";
+import type { PluginIcon, Text, Versioned } from "@checkstack/common";
+import type {
+  EntityChanged,
+  TargetDimension,
+} from "@checkstack/automation-common";
 
 import {
   parseEntityChange,
   type EntityChangeOf,
   type EntityType,
 } from "../entity/entity-type";
-import type {
-  EventOutcomeSpec,
-  OutcomeAnchor,
-  OutcomeEntityState,
-  StateOutcomeSpec,
-  TargetDimension,
-} from "./outcome-types";
+import type { EventOutcomeSpec, OutcomeAnchor, OutcomeEntityState, StateOutcomeSpec } from "./outcome-types";
 
 interface OutcomeDefinitionBase<TState extends OutcomeEntityState, TParams> {
   /**

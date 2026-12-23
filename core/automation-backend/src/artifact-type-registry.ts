@@ -1,5 +1,6 @@
 import type { PluginMetadata } from "@checkstack/common";
-import { createOwnedRegistry, toJsonSchema } from "@checkstack/backend-api";
+import { createOwnedRegistry } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import type {
   ArtifactTypeDefinition,
   RegisteredArtifactType,

@@ -12,7 +12,8 @@
  * `silence_recovered`.
  */
 
-import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { desc, inArray } from "drizzle-orm";
 import type { ImportantEventType } from "@checkstack/metricstream-common";
 import * as schema from "../schema";

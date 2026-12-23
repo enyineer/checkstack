@@ -22,7 +22,7 @@
  *     run each time the one before it had finished).
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { CachedScope } from "@checkstack/cache-utils";
 import {

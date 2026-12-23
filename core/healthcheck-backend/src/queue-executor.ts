@@ -1,5 +1,4 @@
 import {
-  Logger,
   type WorkerRegistrar,
   type EmitHookFn,
   type SafeDatabase,
@@ -59,7 +58,11 @@ import {
   resolveEffectiveEnvironments,
   type EffectiveEnvironment,
 } from "./effective-environments";
-import { type InferClient, extractErrorMessage } from "@checkstack/common";
+import {
+  type InferClient,
+  extractErrorMessage,
+  Logger,
+} from "@checkstack/common";
 import {
   maskSecrets,
   maskSecretsDeep,

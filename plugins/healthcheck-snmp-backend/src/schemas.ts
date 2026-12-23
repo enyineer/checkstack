@@ -1,9 +1,6 @@
 import { z } from "zod";
-import { field } from "@checkstack/common";
+import { field, configString, configNumber, secret } from "@checkstack/common";
 import {
-  configString,
-  configNumber,
-  secret,
   MAX_HOSTNAME_CHARS,
   MAX_CREDENTIAL_CHARS,
   MAX_IDENTIFIER_CHARS,

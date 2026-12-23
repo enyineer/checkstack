@@ -5,8 +5,7 @@ import type {
   QueuePlugin,
 } from "@checkstack/queue-api";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import { field } from "@checkstack/common";
+import { field, Versioned } from "@checkstack/common";
 import { InMemoryQueue } from "./memory-queue";
 
 const configSchema = z.object({

@@ -1,7 +1,11 @@
-import { testPluginMetadata } from "@checkstack/common";
+import {
+  testPluginMetadata,
+  Versioned,
+  defineHook,
+  migrationChain,
+} from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, defineHook, migrationChain } from "@checkstack/backend-api";
 import { defineTrigger } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "./trigger-registry";
 import { migrateTriggerPayload } from "./dispatch/trigger-payload-version";

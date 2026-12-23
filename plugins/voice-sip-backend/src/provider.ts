@@ -15,14 +15,13 @@
  */
 import { extractErrorMessage, Versioned } from "@checkstack/common";
 import type {
-  CallEvent,
   CallResponder,
   FlowNodeRegistry,
-  PlaceCallRequest,
   SpeechTranscriber,
   TtsSynthesizer,
   VoiceProvider,
 } from "@checkstack/voice-backend-api";
+import type { CallEvent, PlaceCallRequest } from "@checkstack/voice-common";
 import {
   describeConfig,
   resolveSipConfig,

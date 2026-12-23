@@ -1,10 +1,9 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createHealthCheckRouter } from "./router";
-import { Versioned } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
+import { defineCollectorResult, Versioned } from "@checkstack/common";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 
 const passthroughCache = createStubHealthCheckCache();

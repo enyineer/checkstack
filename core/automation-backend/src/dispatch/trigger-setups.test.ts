@@ -1,12 +1,8 @@
 /** Setup-backed triggers: per automation, following changes, shared at shutdown. */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import {
-  Versioned,
-  coreHooks,
-  type HookListener,
-} from "@checkstack/backend-api";
-import { testPluginMetadata } from "@checkstack/common";
+import { coreHooks, type HookListener } from "@checkstack/backend-api";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 import {
   automationResourceTypes,
   type Automation,

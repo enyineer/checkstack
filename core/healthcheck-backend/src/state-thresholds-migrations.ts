@@ -1,5 +1,4 @@
-import { Versioned } from "@checkstack/backend-api";
-import { migrationChain } from "@checkstack/common";
+import { migrationChain, Versioned } from "@checkstack/common";
 import {
   StateThresholdsSchema,
   type StateThresholds,

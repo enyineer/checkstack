@@ -4,8 +4,8 @@ import {
   GuardedFetchError,
   type AuthUser,
   type GuardedLookupFn,
-  type Logger,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import { aiAccess } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {

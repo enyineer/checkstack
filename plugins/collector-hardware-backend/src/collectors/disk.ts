@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
-import { Versioned, MAX_PATH_CHARS } from "@checkstack/backend-api";
+import { defineCollectorResult, Versioned } from "@checkstack/common";
+import { MAX_PATH_CHARS } from "@checkstack/backend-api";
 import {
   type HealthCheckRunForAggregation,
   type CollectorResult,

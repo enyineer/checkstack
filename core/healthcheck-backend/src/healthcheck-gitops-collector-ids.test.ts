@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { secret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/common";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";

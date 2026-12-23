@@ -1,6 +1,6 @@
 import React from "react";
 import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
-import type { SystemSignalTone } from "@checkstack/catalog-common";
+import type { SystemSignalTone } from "@checkstack/triage-common";
 import { SegmentedControl, StatusGlyph, cn, statusKindStyles } from "@checkstack/ui";
 import type { SeverityCounts } from "../logic/triageProblems";
 import { fleetHealthCaption } from "../logic/fleetHealth.logic";

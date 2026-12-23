@@ -204,7 +204,7 @@ export interface CreateSlotInput<TContext> {
  * defaults to 0. This lets plugins position their dashboard contributions
  * relative to the platform-owned sections without a fixed slot per position.
  */
-export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>({ plugin: corePlugin, id: "dashboard" });
+export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>({ plugin: corePlugin, id: "dashboard.widget" });
 
 /**
  * Metadata of a {@link DashboardSlot} section. Besides its position, a section
@@ -286,7 +286,7 @@ export interface AppStatusSlotContext {
  * domains register (dependency direction: the platform defines the slot,
  * the owning plugin supplies the data).
  */
-export const AppStatusSlot = createSlot<AppStatusSlotContext>({ plugin: corePlugin, id: "layout.app-status" });
+export const AppStatusSlot = createSlot<AppStatusSlotContext>({ plugin: corePlugin, id: "shell.app-status" });
 
 /**
  * Headless components mounted ONCE by the app shell (synchronizers, guards,
@@ -666,4 +666,4 @@ export type UserMenuItemsMetadata = SlotOrdering;
 export const UserMenuItemsSlot = createSlot<
   UserMenuItemsContext,
   UserMenuItemsMetadata
->({ plugin: corePlugin, id: "layout.navbar.user-menu.items" });
+>({ plugin: corePlugin, id: "shell.user-menu.items" });

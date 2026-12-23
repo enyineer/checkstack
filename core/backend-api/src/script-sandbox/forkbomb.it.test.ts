@@ -1,3 +1,4 @@
+import { sandboxPolicySchema, type SandboxPolicy } from "@checkstack/common";
 /**
  * Integration test for PER-RUN FORK-BOMB CONTAINMENT (Item 1), exercising the
  * REAL shell + ESM runners against a real `bwrap` + `prlimit` on a host that can
@@ -21,11 +22,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { detectSandboxCapabilities } from "./capabilities";
-import {
-  DEFAULT_SANDBOX_PROFILE,
-  sandboxPolicySchema,
-  type SandboxPolicy,
-} from "./policy";
+import { DEFAULT_SANDBOX_PROFILE } from "./policy";
 import { registerSandboxPolicyProvider } from "./provider";
 import { defaultShellScriptRunner } from "../shell-script-runner";
 import { defaultEsmScriptRunner } from "../esm-script-runner";

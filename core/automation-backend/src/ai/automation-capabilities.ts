@@ -1,5 +1,5 @@
-import { toJsonSchema, type RpcClient } from "@checkstack/backend-api";
-import { resolveText } from "@checkstack/common";
+import { type RpcClient } from "@checkstack/backend-api";
+import { resolveText, toJsonSchema } from "@checkstack/common";
 import {
   AutomationApi,
   CloseArtifactConfigSchema,

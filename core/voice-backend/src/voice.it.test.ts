@@ -39,7 +39,7 @@ import {
   storageServiceRef,
   type StorageBackend,
 } from "@checkstack/storage-backend-api";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import {
   callRouter,

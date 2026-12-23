@@ -1,8 +1,5 @@
 import { resolveRoute, statusKindOrUndefined } from "@checkstack/common";
-import type {
-  SystemSignal,
-  SystemSignalsMap,
-} from "@checkstack/catalog-common";
+import type { SystemSignal, SystemSignalsMap } from "@checkstack/triage-common";
 import { dependencyAccess } from "./access";
 import { dependencyRoutes } from "./routes";
 import type { DependencyWarning, DerivedState } from "./schemas";

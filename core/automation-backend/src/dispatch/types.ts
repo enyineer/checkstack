@@ -4,8 +4,8 @@
  * These are kept private to `automation-backend` — public API lives in
  * `@checkstack/automation-common` and the package's index re-exports.
  */
-import type { Logger, ServiceRef, RpcClient } from "@checkstack/backend-api";
-import type { ReadScope } from "@checkstack/common";
+import type { ServiceRef, RpcClient } from "@checkstack/backend-api";
+import type { ReadScope, Logger } from "@checkstack/common";
 import type {
   AutomationDefinition,
   Condition,
@@ -13,7 +13,7 @@ import type {
 } from "@checkstack/automation-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { FilterRegistry } from "@checkstack/template-engine";
-import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api";
+import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 
 import type { ActionRegistry } from "../action-registry";
 import type { ArtifactTypeRegistry } from "../artifact-type-registry";

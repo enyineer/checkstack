@@ -2,7 +2,10 @@ import { markdownMessageFormat } from "@checkstack/notification-backend-api";
 import { defineNotificationStrategy, type ErasedNotificationSendContext, type NotificationDeliveryResult, type NotificationStrategyRegistry, type RegisteredNotificationStrategy, principalKey, type NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
+import {
+  type SafeDatabase,
+  type VerificationService,
+} from "@checkstack/backend-api";
 import { createMemoryConfig, createMockLogger } from "@checkstack/test-utils-backend";
 import {
   DEFAULT_TEAM_CHANNEL_SCHEDULE,
@@ -24,7 +27,7 @@ import {
 import type { NewHeldItem, HeldItem } from "./delivery-stores";
 import type { EnqueueDeliveryRetry } from "./delivery-retry";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
-import { secret } from "@checkstack/common";
+import { secret, Versioned } from "@checkstack/common";
 
 // ─── Fakes ──────────────────────────────────────────────────────────────────
 

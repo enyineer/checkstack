@@ -28,7 +28,7 @@ export function createPinnedArtifactRegistry(): {
   extensionPoint: ExtensionPointFactory<PinnedArtifactExtensionPoint>;
 } {
   const providers = createOwnedRegistry<PinnedArtifactProvider>({
-    name: "outbound-proxy.pinned-artifacts",
+    name: "outbound-proxy.pinnedArtifact",
     idMode: "prefix",
   });
   return {
@@ -41,12 +41,6 @@ export function createPinnedArtifactRegistry(): {
     extensionPoint: ({ plugin }) => ({
       register(provider) {
         providers.register({ owner: plugin, definition: provider });
-      },
-      unregister({ id }) {
-        const qualified = `${plugin.pluginId}.${id}`;
-        if (providers.getEntry(qualified)?.ownerPluginId === plugin.pluginId) {
-          providers.unregister({ id: qualified });
-        }
       },
     }),
   };

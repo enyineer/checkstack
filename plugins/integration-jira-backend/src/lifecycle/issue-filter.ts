@@ -8,8 +8,7 @@
  * writing any expression.
  */
 import { z } from "zod";
-import { configString } from "@checkstack/backend-api";
-import { field } from "@checkstack/common";
+import { field, configString } from "@checkstack/common";
 import { JIRA_RESOLVERS } from "../provider";
 import type { IssueSnapshot } from "./issue-snapshot";
 

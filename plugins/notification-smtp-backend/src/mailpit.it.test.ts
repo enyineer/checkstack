@@ -19,7 +19,7 @@ import {
   itServices,
   waitFor,
 } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { createSmtpStrategy, smtpStrategy } from "./index";
 

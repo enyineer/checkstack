@@ -5,10 +5,10 @@
  * `core/automation-backend` cover registration validity.
  */
 import { describe, it, expect, mock } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
-import { deriveEntityTriggerEvents, type EntityChanged } from "@checkstack/automation-backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import { deriveEntityTriggerEvents } from "@checkstack/automation-backend-api";
+import { type EntityChanged } from "@checkstack/automation-common";
+import { SYSTEM_ACTOR, toJsonSchema } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {

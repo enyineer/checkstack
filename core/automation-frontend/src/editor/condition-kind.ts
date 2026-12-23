@@ -5,7 +5,7 @@
  * test runner).
  */
 import type { ConditionInput } from "@checkstack/automation-common";
-import type { LucideIconName } from "@checkstack/ui";
+import type { LucideIconName } from "@checkstack/common";
 
 export type ConditionKind =
   | "expr"

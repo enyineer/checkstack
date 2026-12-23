@@ -11,12 +11,10 @@
  */
 import { type EsmScriptRunner, type EsmScriptRunOptions, type EsmScriptRunResult, type ShellScriptRunner, type ShellScriptRunOptions, type ShellScriptRunResult } from "@checkstack/backend-api/sandbox";
 import { describe, it, expect, mock } from "bun:test";
-import type {
-  Logger,
-  RpcClient,
-} from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import { SYSTEM_ACTOR, toJsonSchema } from "@checkstack/common";
 
 import {
   createSecretResolverService,
@@ -24,7 +22,6 @@ import {
 } from "@checkstack/secrets-backend";
 import {
   coreServices,
-  toJsonSchema,
   type ConfigService,
   type ServiceRef,
 } from "@checkstack/backend-api";

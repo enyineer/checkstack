@@ -21,7 +21,7 @@ import {
   type ScheduleRecurringOptions,
 } from "@checkstack/queue-api";
 import { queueEnqueuedCounter, queueProcessedCounter } from "./metrics";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   extractErrorMessage,
   type ConnectionTestOutcome,

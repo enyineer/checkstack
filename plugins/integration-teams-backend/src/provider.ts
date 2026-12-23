@@ -1,7 +1,14 @@
 import { z } from "zod";
-import { configString, secret, Versioned } from "@checkstack/backend-api";
 import type { ConnectionOption, GetConnectionOptionsParams, IntegrationProvider } from "@checkstack/integration-backend-api";
-import { defineForm, extractErrorMessage, field, type ConnectionTestOutcome } from "@checkstack/common";
+import {
+  defineForm,
+  extractErrorMessage,
+  field,
+  type ConnectionTestOutcome,
+  configString,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ─── Provider id ─────────────────────────────────────────────────────────

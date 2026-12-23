@@ -1,4 +1,4 @@
-import type { ReadScope } from "@checkstack/frontend-api";
+import type { ReadCoverage } from "@checkstack/frontend-api";
 
 /** The slice of a `triage.getIssues` result the coverage wording reads. */
 export interface IssuesCoverage {
@@ -58,7 +58,7 @@ export function allClearWording({
   /** `null` when the server cannot tell how many systems are healthy. */
   systemsCount: number | null;
   complete: boolean;
-  scope: ReadScope;
+  scope: ReadCoverage;
 }): { badge: string; sentence: string } {
   const systems = systemsCount === 1 ? "system" : "systems";
   const seen = scope === "visible" ? " you can see" : "";

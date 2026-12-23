@@ -26,7 +26,7 @@ import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
   createDefaultFilterRegistry,
 } from "@checkstack/template-engine";
-import { automationHealthStateExtensionPoint } from "@checkstack/automation-backend-api";
+import { automationHealthStateExtensionPoint } from "@checkstack/automation-backend-api/host";
 import { AutomationHealthStateRegistry } from "./health-state-provider";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi, alertTypeToRecord, targetToRegistration } from "@checkstack/notification-common";
@@ -61,8 +61,8 @@ import {
 import {
   createSystemAccessResolver,
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
-  triageTasksExtensionPoint,
+  triageIssueSourceExtensionPoint,
+  triageTaskSourceExtensionPoint,
 } from "@checkstack/triage-backend-api";
 import {
   createAutomationRunReader,
@@ -862,13 +862,13 @@ export default createBackendPlugin({
         // run's system (gated on `automation.read` per automation) and a
         // "My tasks" item for the automation's managers.
         const triageRunReader = createAutomationRunReader({ db: typedDb });
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createAutomationTriageSource({
             reader: triageRunReader,
             notifier: triageRunNotifier,
           }),
         );
-        env.getExtensionPoint(triageTasksExtensionPoint).register(
+        env.getExtensionPoint(triageTaskSourceExtensionPoint).register(
           createAutomationTaskSource({
             reader: triageRunReader,
             resolver: createSystemAccessResolver(rpcClient),

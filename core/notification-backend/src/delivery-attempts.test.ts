@@ -3,7 +3,7 @@ import { type NotificationSendContext } from "@checkstack/notification-backend-a
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 import {
   dispatchWithAttempt,

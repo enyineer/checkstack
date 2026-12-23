@@ -54,7 +54,7 @@ catalog merges contributor slices with pure, tested functions (`merge.logic.ts`)
 A domain backend imports `systemHubExtensionPoint` from the catalog's contract package, `@checkstack/catalog-backend-api` (never from `@checkstack/catalog-backend`: a domain backend does not depend on another domain backend), and contributes once in `init`:
 
 ```ts
-import { systemHubExtensionPoint, systemHubChangeHook } from "@checkstack/catalog-backend-api";
+import { systemHubExtensionPoint, defineSystemHubChangeHook } from "@checkstack/catalog-backend-api";
 
 env.getExtensionPoint(systemHubExtensionPoint).register(
   {
@@ -73,7 +73,7 @@ env.getExtensionPoint(systemHubExtensionPoint).register(
       value: await incidentActivityFor({ systemId, before, limit }),
     }),
     changeHooks: Object.values(incidentHooks).map((hook) =>
-      systemHubChangeHook({
+      defineSystemHubChangeHook({
         hook,
         systemIds: (payload) => payload.systemIds,
       }),
@@ -103,7 +103,7 @@ The frontend refetches the hub on the `catalog.system.situation_changed` signal 
 
 Writers announce their changes so the hub and triage refresh without waiting for the next fetch:
 
-- SLO and anomaly relay their existing domain signals through `withSystemSituationRelay` (`situationRelay` names the source id), so every SLO or anomaly change also emits the situation signal.
+- SLO and anomaly relay their existing domain signals through `withSystemSituationRelay` (`defineSituationRelay` names the source id), so every SLO or anomaly change also emits the situation signal.
 - Platform sources define a hook and know nothing about systems: `statusPageHooks.systemReferencesChanged` (`statuspage.system-references.announced`; a status page's system references changed, with the before and after sets), `automationHooks.runChanged` (a run started, finished or changed status) and `gitopsHooks.syncEventRecorded` (a sync event was written). catalog adapts them in `createPlatformChangeContributors()` and maps each payload to the systems it names, then emits the signal.
 - Automation actions that write maintenance through the entity handle call `MaintenanceActionDeps.onChanged`, which invalidates the cache and broadcasts `MAINTENANCE_UPDATED` like the UI path does.
 

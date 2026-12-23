@@ -1,12 +1,8 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import {
-  Versioned,
-  coreServices,
-  createServiceRef,
-} from "@checkstack/backend-api";
+import { coreServices, createServiceRef } from "@checkstack/backend-api";
 // Deep import: the ServiceRegistry is a tiny, side-effect-free class. We use
 // the REAL one (not a stub) so this test proves the production resolution
 // path — `registry.get(ref, { pluginId })` — actually hands a registered

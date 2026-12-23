@@ -8,7 +8,7 @@
  * code casts a strategy (or its configs) to an erased generic.
  */
 import { z } from "zod";
-import { parseStoredConfig, type Versioned } from "@checkstack/backend-api";
+import { parseStoredConfig, type Versioned } from "@checkstack/common";
 import type {
   ErasedNotificationStrategy,
   NotificationStrategy,

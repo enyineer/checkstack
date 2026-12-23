@@ -23,7 +23,7 @@ export interface SecretBackendRegistry {
   /** Resolve a specific backend by id. Throws if not registered. */
   get(id: string): SecretBackend;
   /**
-   * The backend that declares `capabilities.default`: used when no backend is
+   * The backend that declares `capabilities.isDefault`: used when no backend is
    * chosen and for platform-internal secrets. Throws when none is registered.
    */
   getDefault(): SecretBackend;
@@ -47,9 +47,9 @@ function capabilityProblems({ backend }: { backend: SecretBackend }): string[] {
       "implements set or delete but does not declare capabilities.write",
     );
   }
-  if (capabilities.default && !capabilities.write) {
+  if (capabilities.isDefault && !capabilities.write) {
     problems.push(
-      "declares capabilities.default but is read-only (the default backend holds the platform-internal secrets)",
+      "declares capabilities.isDefault but is read-only (the default backend holds the platform-internal secrets)",
     );
   }
   return problems;
@@ -72,13 +72,13 @@ export function createSecretBackendRegistry(): SecretBackendRegistry {
           `Plugin '${owner.pluginId}': secret backend "${id}" ${problems.join("; ")}.`,
         );
       }
-      if (definition.capabilities.default) {
+      if (definition.capabilities.isDefault) {
         const existing = backends
           .entries()
-          .find((entry) => entry.definition.capabilities.default);
+          .find((entry) => entry.definition.capabilities.isDefault);
         if (existing) {
           throw new Error(
-            `Plugin '${owner.pluginId}': secret backend "${id}" declares capabilities.default, ` +
+            `Plugin '${owner.pluginId}': secret backend "${id}" declares capabilities.isDefault, ` +
               `but plugin '${existing.ownerPluginId}' already registered the default backend "${existing.id}". ` +
               `Only one backend may be the default.`,
           );
@@ -126,10 +126,10 @@ export function createSecretBackendRegistry(): SecretBackendRegistry {
     getDefault() {
       const entry = backends
         .entries()
-        .find((candidate) => candidate.definition.capabilities.default);
+        .find((candidate) => candidate.definition.capabilities.isDefault);
       if (!entry) {
         throw new Error(
-          "No default secret backend is registered. Install a secret backend plugin that declares capabilities.default (secrets-backend-local).",
+          "No default secret backend is registered. Install a secret backend plugin that declares capabilities.isDefault (secrets-backend-local).",
         );
       }
       return entry.definition;
@@ -138,7 +138,7 @@ export function createSecretBackendRegistry(): SecretBackendRegistry {
     defaultId() {
       return backends
         .entries()
-        .find((entry) => entry.definition.capabilities.default)?.id;
+        .find((entry) => entry.definition.capabilities.isDefault)?.id;
     },
   };
 }

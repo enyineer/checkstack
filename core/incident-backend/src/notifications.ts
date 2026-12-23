@@ -3,8 +3,7 @@ import {
   catalogRoutes,
   createSystemSubject,
 } from "@checkstack/catalog-common";
-import type { Logger } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import type {
   FollowSubject,

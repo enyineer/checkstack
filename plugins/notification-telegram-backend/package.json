@@ -20,6 +20,7 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/notification-backend-api": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
     "grammy": "^1.35.0",
     "zod": "^4.2.1"
   },

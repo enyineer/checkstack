@@ -9,16 +9,17 @@
  */
 import { defineAction, defineArtifactType, readConsumedArtifact, type DefinedAction } from "@checkstack/automation-backend-api";
 import { z } from "zod";
+import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 import {
+  extractErrorMessage,
+  field,
   configString,
   Versioned,
   withConfigMeta,
   type Logger,
   type PlainConfigMeta,
-} from "@checkstack/backend-api";
-import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
-import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
-import { extractErrorMessage, field } from "@checkstack/common";
+} from "@checkstack/common";
 import {
   JIRA_STATUS_CATEGORIES,
   JIRA_STATUS_CATEGORY_LABELS,

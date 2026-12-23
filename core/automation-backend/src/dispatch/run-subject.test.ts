@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { defineHook } from "@checkstack/backend-api";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
 import {
   entityRef,
@@ -25,7 +24,7 @@ import { compileOutcomes } from "../outcomes/outcome-compiler";
 import type { EventOutcomeSpec } from "@checkstack/automation-backend-api";
 import { HEALTH_OUTCOME_ID, healthOutcome } from "./outcome-test-fixtures";
 import { resolveRunSubject, resolveSetSubject, subjectOfArtifact } from "./run-subject";
-import { entityKind, testPluginMetadata } from "@checkstack/common";
+import { entityKind, testPluginMetadata, defineHook } from "@checkstack/common";
 
 const plugin = testPluginMetadata({ pluginId: "test" });
 const noop = () => {};

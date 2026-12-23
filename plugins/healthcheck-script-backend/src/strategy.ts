@@ -1,6 +1,5 @@
 import { defaultShellScriptRunner } from "@checkstack/backend-api/sandbox";
 import { z } from "zod";
-import { Versioned, migrationChain } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
@@ -30,7 +29,11 @@ import {
   type ScriptRequest,
   type ScriptResult as ScriptResultType,
 } from "./transport-client";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  Versioned,
+  migrationChain,
+} from "@checkstack/common";
 
 // ============================================================================
 // SCHEMAS

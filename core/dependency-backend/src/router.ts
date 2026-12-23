@@ -1,10 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { dependencyContract } from "@checkstack/dependency-common";
-import {
-  type Logger,
-  implementContract,
-  notFound,
-} from "@checkstack/backend-api";
+import { implementContract, notFound } from "@checkstack/backend-api";
 import type { DependencyService } from "./services/dependency-service";
 import type { DependencyLifecycle } from "./services/dependency-lifecycle";
 import { buildSystemStatuses } from "./services/fetch-system-statuses";
@@ -13,7 +9,7 @@ import type {
   SystemStatus,
 } from "./services/warning-evaluation-service";
 import type { InferClient } from "@checkstack/common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {

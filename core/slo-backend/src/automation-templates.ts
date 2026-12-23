@@ -7,7 +7,11 @@
  * weekly digest is a cross-objective summary, and triage only lists at-risk
  * objectives in the UI), so a per-objective low-budget warning is new.
  */
-import { defineAutomationTemplate, qualifiedCapabilityId, type AutomationTemplateInput } from "@checkstack/automation-backend-api";
+import {
+  defineAutomationTemplate,
+  qualifiedCapabilityId,
+  type AutomationTemplateInput,
+} from "@checkstack/automation-common";
 import { automationPrimitiveIds } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/slo-common";
 import { SLO_OUTCOME_IDS } from "./automation-outcomes";

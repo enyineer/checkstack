@@ -1,6 +1,5 @@
 import type { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import { collectAllPages } from "@checkstack/common";
+import { collectAllPages, Versioned } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {

@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import dgram from "node:dgram";
 import { Resolver } from "node:dns/promises";
-import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
+import type { RpcClient, SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { customDomainTxtRecordName } from "@checkstack/status-page-common";
 import { verifyDomainTxt } from "./custom-domain";
 import { StatusPageService } from "./service";

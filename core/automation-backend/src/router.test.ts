@@ -17,12 +17,7 @@ import { z } from "zod";
 import { call } from "@orpc/server";
 import { AuthApi } from "@checkstack/auth-common";
 import { resolveProcedureEmissions } from "@checkstack/backend-api";
-import {
-  defineHook,
-  Versioned,
-  type RpcClient,
-  type RpcContext,
-} from "@checkstack/backend-api";
+import { type RpcClient, type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext, createMockSignalService, type MockSignalService, mockClient } from "@checkstack/test-utils-backend";
 import {
   AUTOMATION_DEFINITION_CHANGED,
@@ -33,7 +28,12 @@ import {
   type CreateAutomationInput,
   type UpdateAutomationInput,
 } from "@checkstack/automation-common";
-import { entityKind, testPluginMetadata } from "@checkstack/common";
+import {
+  entityKind,
+  testPluginMetadata,
+  defineHook,
+  Versioned,
+} from "@checkstack/common";
 
 import {
   createActionRegistry,

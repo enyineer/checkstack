@@ -52,8 +52,8 @@ export interface EntityTriggerSpec<
   /** Local trigger id; qualified on registration to `{pluginId}.{id}`. Persisted. */
   id: string;
   /** Name for the editor's trigger catalog. */
-  label: string;
-  description: string;
+  label: Text;
+  description: Text;
   /** UI grouping heading in the pickers: the domain it belongs to ("Health", "Incidents"). Required. */
   category: string;
   /** Lucide icon name for the editor. */

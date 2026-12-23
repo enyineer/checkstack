@@ -39,8 +39,21 @@ function source({
   FeedsPluginOptions): string {
   return `
 ${breaks === "import" ? 'throw new Error("cannot be imported");' : ""}
-import { createBackendPlugin, createExtensionPoint, coreServices, Versioned, secret, implementContract } from "@checkstack/backend-api";
-import { defineHook, definePluginMetadata, defineAccessRule, defineTransportPlugin, proc } from "@checkstack/common";
+import {
+  createBackendPlugin,
+  createExtensionPoint,
+  coreServices,
+  implementContract,
+} from "@checkstack/backend-api";
+import {
+  defineHook,
+  definePluginMetadata,
+  defineAccessRule,
+  defineTransportPlugin,
+  proc,
+  Versioned,
+  secret,
+} from "@checkstack/common";
 import {
   HealthCheckStrategyBase, VersionedAggregated, aggregatedCounter, mergeCounter,
   baseStrategyConfigSchema, healthCheckStrategyExtensionPoint,

@@ -1,11 +1,6 @@
 import { z } from "zod";
 import * as dns from "node:dns/promises";
-import {
-  Versioned,
-  configString,
-  MAX_HOSTNAME_CHARS,
-  migrationChain,
-} from "@checkstack/backend-api";
+import { MAX_HOSTNAME_CHARS } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
@@ -42,7 +37,12 @@ import {
   type DnsServerAddress,
   type RawDnsQuery,
 } from "./dns-wire";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  Versioned,
+  configString,
+  migrationChain,
+} from "@checkstack/common";
 
 // ============================================================================
 // SCHEMAS

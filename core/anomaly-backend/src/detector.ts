@@ -14,9 +14,8 @@ import {
   type AnomalyMetadata,
   type FieldBaseline,
 } from "@checkstack/anomaly-common";
-import type { Logger } from "@checkstack/backend-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import { AnomalyService } from "./service";
 import type { AnomalySettings, AnomalyDirection } from "@checkstack/anomaly-common";
 import type { SignalService } from "@checkstack/signal-common";

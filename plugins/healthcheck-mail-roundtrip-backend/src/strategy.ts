@@ -1,15 +1,17 @@
 import { z } from "zod";
-import { field } from "@checkstack/common";
 import {
+  field,
   Versioned,
   configString,
   configNumber,
   configBoolean,
   secret,
+  migrationChain,
+} from "@checkstack/common";
+import {
   MAX_HOSTNAME_CHARS,
   MAX_CREDENTIAL_CHARS,
   MAX_IDENTIFIER_CHARS,
-  migrationChain,
   resolveOutboundCaIf,
 } from "@checkstack/backend-api";
 import {

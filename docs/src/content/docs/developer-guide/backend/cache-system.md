@@ -164,8 +164,8 @@ import {
   createBackendPlugin,
   coreServices,
   cacheBackendExtensionPoint,
-  Versioned,
 } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import type {
   CacheCapabilities,

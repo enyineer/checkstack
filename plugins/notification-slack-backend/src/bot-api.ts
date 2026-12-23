@@ -1,6 +1,6 @@
-import { egressErrorText } from "@checkstack/common";
+import { egressErrorText, type Logger } from "@checkstack/common";
 import { z } from "zod";
-import { parseRetryAfter, type Logger } from "@checkstack/backend-api";
+import { parseRetryAfter } from "@checkstack/backend-api";
 import {
   failureOfStatus,
   type NotificationFailureKind,

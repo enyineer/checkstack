@@ -4,11 +4,11 @@ import type {
   SecretsBackendInfo,
 } from "@checkstack/secrets-common";
 import type {
-  ConnectionTestResult,
   ConnectorTypeOption,
   EditorIssue,
   JsonSchema,
 } from "@checkstack/ui";
+import type { ConnectionTestResult } from "@checkstack/common";
 
 /** Prefix of the setup page's sections and anchors. */
 export const BACKEND_SETUP_PREFIX = "sb";

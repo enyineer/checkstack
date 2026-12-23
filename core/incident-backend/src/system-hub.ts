@@ -5,7 +5,7 @@ import {
 } from "@checkstack/backend-api";
 import { resolveRoute, type StatusKind } from "@checkstack/common";
 import {
-  systemHubChangeHook,
+  defineSystemHubChangeHook,
   type SystemHubContributor,
   type SystemSituationPart,
 } from "@checkstack/catalog-backend-api";
@@ -269,7 +269,7 @@ export function createIncidentHubContributor({
       };
     },
     changeHooks: Object.values(incidentHooks).map((hook) =>
-      systemHubChangeHook({
+      defineSystemHubChangeHook({
         hook,
         systemIds: (payload) => payload.systemIds,
       }),

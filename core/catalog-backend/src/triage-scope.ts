@@ -9,13 +9,8 @@ import {
   catalogRoutes,
   pluginMetadata,
 } from "@checkstack/catalog-common";
-import {
-  isGuestPrincipal,
-  principalGrantedRuleIds,
-  type TriageScopeProvider,
-  type TriageSystemDescription,
-  type TriageSystemDirectory,
-} from "@checkstack/triage-backend-api";
+import { type TriageSystemDescription, type TriageSystemDirectory } from "@checkstack/triage-backend-api/host";
+import { isGuestPrincipal, principalGrantedRuleIds, type TriageScopeProvider } from "@checkstack/triage-backend-api";
 
 /** The catalog's grant key for systems (`catalog.system`). */
 export const SYSTEM_OBJECT_TYPE = qualifyResourceType(

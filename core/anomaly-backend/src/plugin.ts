@@ -10,13 +10,13 @@ import { OUTWARD_STALE_AFTER_SECONDS,
 } from "@checkstack/backend-api";
 import {
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
+  triageIssueSourceExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
 import { createAnomalyTriageSource } from "./triage-source";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
-  situationRelay,
+  defineSituationRelay,
   systemHubExtensionPoint,
   withSystemSituationRelay,
 } from "@checkstack/catalog-backend-api";
@@ -94,7 +94,7 @@ export const plugin = createBackendPlugin({
           notifier: triageNotifier,
         }),
         relays: [
-          situationRelay({
+          defineSituationRelay({
             signal: ANOMALY_STATE_CHANGED,
             sourceId: ANOMALY_HUB_SOURCE_ID,
             systemIds: (payload) => [payload.systemId],
@@ -225,7 +225,7 @@ export const plugin = createBackendPlugin({
         // Contribute active anomalies to triage (Home + the AI
         // `system.issues` tool), read globally from shared Postgres. Triage
         // gates them on `anomaly_feed.read`.
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createAnomalyTriageSource({
             service,
             problems: anomalyProblems,

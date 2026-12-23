@@ -8,8 +8,8 @@ import { inArray, ilike } from "drizzle-orm";
 import {
   createSystemAccessResolver,
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
-  triageTasksExtensionPoint,
+  triageIssueSourceExtensionPoint,
+  triageTaskSourceExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
 import {
@@ -331,11 +331,11 @@ export default createBackendPlugin({
         // tool): one issue per OPEN incident and affected system, read
         // globally from the incident tables and derived with the SAME shared
         // deriver as the dashboard filler. Triage gates it on `incident.read`.
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createIncidentTriageSource({ service, notifier: triageNotifier }),
         );
         // "My tasks": open incidents waiting for an update, for managers.
-        env.getExtensionPoint(triageTasksExtensionPoint).register(
+        env.getExtensionPoint(triageTaskSourceExtensionPoint).register(
           createIncidentTaskSource({
             service,
             resolver: createSystemAccessResolver(rpcClient),
