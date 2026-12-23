@@ -1,12 +1,15 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, stat } from "node:fs/promises";
 import { Glob } from "bun";
 import path from "node:path";
 import pg from "pg";
 import type { Page } from "@playwright/test";
 import { signInSession } from "../seed/client.ts";
+import { FIXTURE_NOW, LIVE_CHECKS, LIVE_SYSTEM } from "../seed/qa-live.ts";
+import { startFixture } from "../seed/qa-fixture.ts";
 import { ensureQaExtras } from "./qa-extras.ts";
 import { dialogEntries } from "./qa-dialogs.ts";
 import { AREAS, areaOf } from "./qa-areas.ts";
+import { flowEntries } from "./qa-flows.ts";
 import { crawl } from "./qa-crawl.ts";
 import { KNOWN_UNREACHABLE_DIALOGS, dialogCoverage, loadInventory, routeCoverage, writeCoverage, writeIssues, writeManifest, type Inventory } from "./qa-report.ts";
 import { captureTour, stateEntries } from "./qa-states.ts";
@@ -45,6 +48,16 @@ const clickText = (name: string | RegExp) => async (page: Page) => {
   await page.waitForTimeout(600);
 };
 
+/** Removes the wall links that an earlier capture run made in the throwaway database. */
+async function dropRunWallLinks({ databaseUrl }: { databaseUrl: string }): Promise<void> {
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  try {
+    await pool.query("DELETE FROM plugin_triage.triage_wall_links WHERE name IN ('QA home wall', 'QA dashboard wall')");
+  } finally {
+    await pool.end();
+  }
+}
+
 export async function lookups({ databaseUrl }: { databaseUrl: string }) {
   const pool = new pg.Pool({ connectionString: databaseUrl });
   const rows = async (sql: string): Promise<Record<string, string>[]> =>
@@ -75,6 +88,7 @@ export async function lookups({ databaseUrl }: { databaseUrl: string }) {
     statusPage: await one(`select id from plugin_statuspage.status_pages limit 1`),
     statusSlug: await one(`select slug from plugin_statuspage.status_pages limit 1`),
     schedule: await one(`select id from plugin_oncall.schedules order by name limit 1`),
+    scheduleWithOverride: await one(`select schedule_id from plugin_oncall.schedule_overrides limit 1`),
     policy: await one(`select id from plugin_oncall.escalation_policies order by name limit 1`),
     page: await one(`select id from plugin_oncall.pages order by opened_at desc limit 1`),
     flow: await one(`select id from plugin_voice.call_flows limit 1`),
@@ -93,6 +107,11 @@ export async function lookups({ databaseUrl }: { databaseUrl: string }) {
     teamChannelTeam: await one(`select team_id from plugin_notification.notification_team_channels limit 1`),
     jiraConnection: undefined as string | undefined,
     browserCheck: await one(`select id from plugin_healthcheck.health_check_configurations where strategy_id like '%browser%' limit 1`),
+    liveSystem: await one(`select id from plugin_catalog.systems where name='${LIVE_SYSTEM}'`),
+    liveHttp: await one(`select id from plugin_healthcheck.health_check_configurations where name='${LIVE_CHECKS.http}'`),
+    liveSteps: await one(`select id from plugin_healthcheck.health_check_configurations where name='${LIVE_CHECKS.steps}'`),
+    liveDown: await one(`select id from plugin_healthcheck.health_check_configurations where name='${LIVE_CHECKS.down}'`),
+    liveBrowser: await one(`select id from plugin_healthcheck.health_check_configurations where name='${LIVE_CHECKS.browser}'`),
     pushCheck: await one(`select id from plugin_healthcheck.health_check_configurations where strategy_id like '%push%' limit 1`),
     secret: await one(String.raw`select name from "plugin_secrets-backend-local".secrets where name not like '\_\_internal\_\_:%' order by name limit 1`),
   };
@@ -398,7 +417,7 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   return { entries, skipped };
 }
 
-type Phase = "dialogs" | "tour" | "extra" | "pages" | "states" | "crawl" | "report";
+type Phase = "dialogs" | "flows" | "tour" | "extra" | "pages" | "states" | "crawl" | "report";
 
 /** Param-free routes and every settings section / system tab the inventory knows. */
 function inventoryEntries({ inventory, taken, systemId }: { inventory: Inventory; taken: ReadonlySet<string>; systemId?: string }): QaEntry[] {
@@ -422,15 +441,24 @@ function inventoryEntries({ inventory, taken, systemId }: { inventory: Inventory
 
 const pathOnly = (route: string): string => route.split(/[?#]/)[0] ?? route;
 
+/**
+ * One record per picture. A picture taken again under another label leaves its first record,
+ * with the flags of the old picture, in the older file: files are read oldest first and the last one wins.
+ */
 async function readRecords(): Promise<{ records: ShotRecord[]; failed: { area: string; name: string; reason: string }[] }> {
-  const records: ShotRecord[] = [];
+  const byFile = new Map<string, ShotRecord>();
   const failed: { area: string; name: string; reason: string }[] = [];
-  for await (const f of new Glob("records-*.json").scan({ cwd: QA_OUT_DIR })) {
-    const data = JSON.parse(await readFile(path.join(QA_OUT_DIR, f), "utf8")) as { records: ShotRecord[]; failed: typeof failed };
-    records.push(...data.records);
+  const files: { name: string; changedAt: number }[] = [];
+  for await (const name of new Glob("records-*.json").scan({ cwd: QA_OUT_DIR })) {
+    const info = await stat(path.join(QA_OUT_DIR, name));
+    files.push({ name, changedAt: info.mtimeMs });
+  }
+  for (const { name } of files.toSorted((a, b) => a.changedAt - b.changedAt)) {
+    const data = JSON.parse(await readFile(path.join(QA_OUT_DIR, name), "utf8")) as { records: ShotRecord[]; failed: typeof failed };
+    for (const record of data.records) byFile.set(record.file, record);
     failed.push(...data.failed);
   }
-  return { records, failed };
+  return { records: [...byFile.values()], failed };
 }
 
 /** Coverage, issues and manifest from every phase's records; throws when a route has no shot. */
@@ -469,16 +497,21 @@ export async function captureQa({
   const phases = (process.env.SHOTS_QA_PHASES ?? "pages,states,crawl,report").split(",") as Phase[];
   const run = (p: Phase): boolean => phases.includes(p);
   await mkdir(QA_OUT_DIR, { recursive: true });
-  if (run("pages") || run("states") || run("crawl") || run("dialogs") || run("tour") || run("extra")) {
+  if (phases.some((p) => p !== "report")) {
     const { client } = await signInSession();
     // The team-channel editor needs a record; instances seeded before it existed get one now.
     await ensureQaExtras({ client, databaseUrl });
+    // The service the checks of "orders-api" probe: "Test now" gets real answers.
+    using fixture = startFixture({ answers: FIXTURE_NOW });
     const refs = await lookups({ databaseUrl });
     const inventory = await loadInventory();
     // Interactive shots consume one-time state (the welcome card / tour): reset it.
     const loose = client as unknown as { tips: { reset(input: object): Promise<unknown>; resetTour?(input: object): Promise<unknown> } };
     await loose.tips.reset({}).catch(() => {});
     await loose.tips.resetTour?.({}).catch(() => {});
+    // A token is only shown when its link is made: drop the links of earlier runs, so the
+    // list of wall links does not fill up with copies.
+    await dropRunWallLinks({ databaseUrl });
     const links = client as unknown as { triage: { createWallLink(input: object): Promise<{ token: string }> } };
     const wall: { dashboard?: string; home?: string } = {};
     if (refs.ids.dashboard) wall.dashboard = await links.triage.createWallLink({ name: "QA dashboard wall", view: "dashboards.dashboard", scope: { kind: "dashboard", dashboardId: refs.ids.dashboard } }).catch(() => {}).then((l) => l?.token);
@@ -505,6 +538,14 @@ export async function captureQa({
       const runner = await createRunner({ limited, label: "dialogs" });
       try {
         await runner.shoot(dialogs);
+      } finally {
+        await runner.close();
+      }
+    }
+    if (run("flows")) {
+      const runner = await createRunner({ limited, label: "flows" });
+      try {
+        await runner.shoot(await flowEntries({ ids: refs.ids, databaseUrl, fixture, walls: wall }));
       } finally {
         await runner.close();
       }

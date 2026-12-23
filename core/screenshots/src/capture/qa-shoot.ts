@@ -56,6 +56,15 @@ export interface QaEntry {
   who?: Who;
   /** Default: desktop + phone. */
   variants?: readonly Variant[];
+  /**
+   * Runs before the page loads: request stubs (`page.route`), fixture answers.
+   * The returned function undoes it; page routes are always removed.
+   */
+  setup?: (page: Page) => Promise<(() => Promise<void> | void) | void>;
+  /** Keep waiting this long before the frame (a failure that shows only after every retry). */
+  waitMs?: number;
+  /** Shoot the window as it is, do not grow it to the page (spotlights, sticky bars, focus). */
+  fixedWindow?: boolean;
   /** Runs once the page is settled, before the frame (open a menu, switch a tab). */
   pre?: (page: Page) => Promise<void>;
   /** Click each `[role=tab]` in turn and shoot every one. */
@@ -102,8 +111,9 @@ export interface FailedEntry {
 
 const FLAG_PATTERNS: readonly [string, RegExp][] = [
   ["error-text", /something went wrong|unexpected error|failed to load|could not load|couldn't load/i],
-  ["not-found-text", /page not found|404/i],
-  ["no-access-text", /no access|not allowed|don.t have access|permission/i],
+  ["not-found-text", /page not found/i],
+  // The words of the refusal itself: ordinary text ("with your permissions") is no flag.
+  ["no-access-text", /access denied|(do not|don.t) have (access|permission)|not allowed to/i],
   ["loading-text", /\bloading\b/i],
 ];
 
@@ -424,7 +434,9 @@ export async function createRunner({
       : undefined;
     const patterns = held ? held.plugins.map((id) => (id === "*" ? "**/api/**" : `**/api/${id}/**`)) : [];
     const settleNow = entry.fast ? fastSettle : held?.mode === "hang" || held?.mode === "abort" ? holdSettle : held?.mode === "error" ? errorSettle : settle;
+    let undo: (() => Promise<void> | void) | void = undefined;
     try {
+      if (entry.setup) undo = await entry.setup(page);
       if (handler) for (const pattern of patterns) await page.route(pattern, handler);
       if (action) {
         await action(page);
@@ -437,10 +449,11 @@ export async function createRunner({
           flags.push(...(await settleNow(page)));
         }
       }
+      if (entry.waitMs) await page.waitForTimeout(entry.waitMs);
       await hideChrome(page);
-      if (!entry.fast) flags.push(...(await fitFullPage({ page, base })));
+      if (!entry.fast && !entry.fixedWindow) flags.push(...(await fitFullPage({ page, base })));
       await hideChrome(page);
-      const text = await page.evaluate(() => document.body.textContent ?? "").catch(() => "");
+      const text = await page.locator("body").ariaSnapshot({ timeout: 5000 }).catch(() => "");
       if (!held) for (const [flag, re] of FLAG_PATTERNS) if (re.test(text)) flags.push(`text-matches:${flag}`);
       const analysis = await analyze(page);
       const area = path.join(QA_OUT_DIR, entry.area);
@@ -472,6 +485,10 @@ export async function createRunner({
       console.log(`  shot ${entry.area}/${stem}${flags.length > 0 ? "  [" + flags.join("; ") + "]" : ""}`);
     } finally {
       if (handler) for (const pattern of patterns) await page.unroute(pattern, handler).catch(() => {});
+      if (entry.setup) {
+        await undo?.();
+        await page.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+      }
     }
   }
 

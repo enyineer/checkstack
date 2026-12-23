@@ -230,8 +230,10 @@ export function stateEntries({ ids, inventory }: { ids: StateIds; inventory: Inv
 
 /**
  * The guided tour, chapter by chapter: opens the tour panel from the welcome card, then
- * for every chapter shoots the chapter view, its first step expanded, and the step's
- * "show me" spotlight when it has one. Names start with `tour-chapter-`.
+ * for every chapter shoots the chapter view, the same page with a part folded away
+ * (`-step-open`: the panel on a phone, a navigation group on a desktop; the name is
+ * kept from an earlier set), and what "Show me where" of the first step points at
+ * (`-spotlight`). Names start with `tour-chapter-`.
  */
 export async function captureTour({ runner, area, variant, reset }: { runner: Pick<QaRunner, "page" | "capture">; area: string; variant: "desktop" | "phone"; reset: () => Promise<void> }): Promise<number> {
   const page = await runner.page({ who: "admin", variant });
@@ -267,13 +269,19 @@ export async function captureTour({ runner, area, variant, reset }: { runner: Pi
       if (await step.isVisible().catch(() => false)) {
         await step.click({ timeout: 3000 }).catch(() => {});
         await page.waitForTimeout(600);
-        await shoot({ name: `${stem}-step-open`, state: `Tour chapter "${label}", first step expanded` });
+        await shoot({ name: `${stem}-step-open`, state: variant === "phone" ? `Tour chapter "${label}", panel folded to its current step` : `Tour chapter "${label}", next to a folded navigation group` });
         taken++;
       }
-      const show = page.getByRole("button", { name: /^(Show me|Show)$/ }).first();
+      const show = page.getByRole("button", { name: /^(Show me where|Show me|Show)$/ }).first();
+      // The shot before folded the panel away on a phone: open it again first.
+      if (!(await show.isVisible().catch(() => false))) {
+        await step.click({ timeout: 3000 }).catch(() => {});
+        await page.waitForTimeout(600);
+      }
       if (await show.isVisible().catch(() => false)) {
         await show.click({ timeout: 3000 }).catch(() => {});
-        await page.waitForTimeout(1500);
+        // The tour looks for the target for 2 s before it says that it is on another page.
+        await page.waitForTimeout(2700);
         await shoot({ name: `${stem}-spotlight`, state: `Tour chapter "${label}", spotlight on the first step's target` });
         taken++;
       }

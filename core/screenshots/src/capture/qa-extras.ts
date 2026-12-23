@@ -1,5 +1,8 @@
 import pg from "pg";
 import type { CheckstackClient } from "@checkstack/sdk";
+import { ensureDialogData } from "../seed/qa-dialog-data.ts";
+import { ensureLiveWorld } from "../seed/qa-live.ts";
+import { ensureBrandPage, ensurePublicMaintenances, ensureSeriesDashboard } from "../seed/qa-surfaces.ts";
 import { seedTeamChannel } from "../seed/qa.ts";
 
 /** Slug of the second public status page, the one that accepts email subscriptions. */
@@ -81,4 +84,9 @@ export async function ensureQaExtras({ client, databaseUrl }: { client: Checksta
   await ensureSubscribePage({ client }).catch((error: unknown) => console.warn(`  subscribe page seed failed: ${String(error).slice(0, 200)}`));
   await ensureMemories({ databaseUrl }).catch((error: unknown) => console.warn(`  memory seed failed: ${String(error).slice(0, 200)}`));
   await ensureSystemAutomationRuns({ databaseUrl }).catch((error: unknown) => console.warn(`  automation runs seed failed: ${String(error).slice(0, 200)}`));
+  await ensureLiveWorld({ client, databaseUrl }).catch((error: unknown) => console.warn(`  live world seed failed: ${String(error).slice(0, 300)}`));
+  await ensureDialogData({ client, databaseUrl }).catch((error: unknown) => console.warn(`  dialog data seed failed: ${String(error).slice(0, 200)}`));
+  await ensureSeriesDashboard({ client }).catch((error: unknown) => console.warn(`  chart dashboard seed failed: ${String(error).slice(0, 300)}`));
+  await ensurePublicMaintenances({ client }).catch((error: unknown) => console.warn(`  public maintenance seed failed: ${String(error).slice(0, 300)}`));
+  await ensureBrandPage({ client }).catch((error: unknown) => console.warn(`  branded status page seed failed: ${String(error).slice(0, 300)}`));
 }

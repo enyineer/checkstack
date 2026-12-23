@@ -196,7 +196,7 @@ async function openOverlay({ page, title }: { page: Page; title: string }): Prom
   return page.locator(OVERLAY_SELECTOR).first().isVisible().catch(() => false);
 }
 
-async function waitRendered({ page }: { page: Page }): Promise<void> {
+export async function waitRendered({ page }: { page: Page }): Promise<void> {
   await page
     .waitForSelector("body.sb-show-main, body.sb-show-errordisplay", { timeout: 20_000 })
     .catch(() => {});
