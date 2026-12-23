@@ -70,7 +70,7 @@ function useFilterOptionReads({
   const client = usePluginClient(TracestreamApi);
   const catalogClient = usePluginClient(CatalogApi);
   const services = client.listServicesAcrossStreams.useGatedQuery(scope, {
-    placeholderData: (previous) => previous,
+    keepPrevious: true,
   });
   const streams = client.listStreams.useGatedQuery(undefined, {
     enabled: pickerKey === "stream",
@@ -122,7 +122,7 @@ export function TracesSignalsTab({
     [filters, environmentId, from, to],
   );
   const search = client.searchTracesAcrossStreams.useGatedQuery(searchInput, {
-    placeholderData: (previous) => previous,
+    keepPrevious: true,
   });
   const { streamList, systemList, servicesData } = useFilterOptionReads({
     scope,

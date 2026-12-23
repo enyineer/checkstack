@@ -5,7 +5,7 @@ import {
   surfacePackageJsonSchema,
   type SurfacePackageJson,
 } from "../export-snapshot/entry-points";
-import { extractApiReports } from "./extract";
+import { extractApiReports, type ApiReportPackage } from "./extract";
 import { serializeApiReport } from "./format";
 
 /**
@@ -30,14 +30,13 @@ export interface ApiReportFile {
   content: string;
 }
 
-export function generateApiReports({
+/** The plugin-facing packages among `packageDirs`, with their entry files. */
+export function publicApiPackages({
   packageDirs,
-  root,
 }: {
   packageDirs: string[];
-  root: string;
-}): ApiReportFile[] {
-  const candidates = [];
+}): ApiReportPackage[] {
+  const candidates: ApiReportPackage[] = [];
   for (const packageDir of packageDirs) {
     const parsed = surfacePackageJsonSchema.safeParse(
       JSON.parse(readFileSync(path.join(packageDir, "package.json"), "utf8")),
@@ -52,6 +51,17 @@ export function generateApiReports({
     if (resolved.entries.length === 0) continue;
     candidates.push({ name: parsed.data.name, entries: resolved.entries });
   }
+  return candidates;
+}
+
+export function generateApiReports({
+  packageDirs,
+  root,
+}: {
+  packageDirs: string[];
+  root: string;
+}): ApiReportFile[] {
+  const candidates = publicApiPackages({ packageDirs });
   const reports = extractApiReports({ packages: candidates, root });
   return candidates
     .map(({ name }) => ({

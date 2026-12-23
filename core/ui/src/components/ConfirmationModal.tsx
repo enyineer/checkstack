@@ -14,7 +14,8 @@ import { FormError } from "./FormError";
 import { Input } from "./Input";
 import { Label } from "./Label";
 import { Spinner } from "./Spinner";
-import { AlertTriangle, Info, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
+import type { IconComponent } from "./primitive-props";
 
 export interface ConfirmationModalProps {
   isOpen: boolean;
@@ -73,7 +74,7 @@ type ConfirmationVariant = NonNullable<ConfirmationModalProps["variant"]>;
 
 export const confirmationVariantStyles: Record<
   ConfirmationVariant,
-  { icon: string; Icon: LucideIcon }
+  { icon: string; Icon: IconComponent }
 > = {
   // Porcelain: the icon carries the status colour on its own (no tinted
   // circle). Only danger and warning wear a warning triangle; a harmless

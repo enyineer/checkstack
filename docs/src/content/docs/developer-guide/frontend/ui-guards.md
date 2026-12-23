@@ -278,6 +278,15 @@ gate: it imports TanStack's own `useQuery`, `useQueries`, `useInfiniteQuery`,
 `useAllPagesQuery` for a read that is not one procedure call. A type-only
 import is allowed. There is no opt-out.
 
+### Third-party types
+
+`scripts/third-party-types.test.ts` follows every export of every plugin-facing
+package, through inferred and non-exported types, and fails when one names a
+type of a library that is not on its reasoned list. The message names the file,
+the declaration, the library and the export that makes it public. Declare a
+Checkstack type with what a plugin needs instead; see
+[Libraries in the plugin API](/checkstack/developer-guide/architecture/api-versioning/#libraries-in-the-plugin-api).
+
 ### Slot reads
 
 `scripts/slot-reads.test.ts` follows every slot registration

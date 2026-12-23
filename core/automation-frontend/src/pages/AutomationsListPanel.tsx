@@ -9,7 +9,6 @@ import {
   readyData,
   accessApiRef,
   useApi,
-  useQueryClient,
 } from "@checkstack/frontend-api";
 import {
   AutomationApi,
@@ -99,15 +98,10 @@ const AUTOMATION_STATUS_FACET: DataTableFacet<Automation> = {
   value: (automation) => automation.status,
 };
 
-type AutomationsQueryData = {
-  items: Automation[];
-};
-
 const AutomationListContent: React.FC = () => {
   const client = usePluginClient(AutomationApi);
   const names = useRunNames();
   const accessApi = useApi(accessApiRef);
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   // Create/page gate: whether the user may create a new automation at all
@@ -150,21 +144,13 @@ const AutomationListContent: React.FC = () => {
     [statusFilter, systemFilter],
   );
 
-  const automationsQueryKey = React.useMemo(
-    () =>
-      [
-        ["automation", "listAutomations"],
-        { input: listInput, type: "query" },
-      ] as const,
-    [listInput],
-  );
-
   const query = client.listAutomations.useGatedQuery(listInput);
+  const cachedList = client.listAutomations.useCachedRead(listInput);
 
   // Toggle is a cheap, low-risk per-row flip — apply the optimistic pattern so
   // the switch flips on click instead of after the round-trip:
-  // 1. onMutate cancels in-flight refetches, snapshots, flips the row status.
-  // 2. onError rolls back from the snapshot, then surfaces a toast.
+  // 1. onMutate flips the row status in the cached list.
+  // 2. onError undoes that, and the toast says why.
   // 3. onSettled invalidates so server truth settles in either branch.
   // 4. No success toast — the visible switch flip IS the feedback.
   // Per-ROW mutation: one instance dispatched with each row's id, and every
@@ -172,34 +158,20 @@ const AutomationListContent: React.FC = () => {
   // to fuse a gate onto, so this stays raw (the array-gated exception the rule
   // documents).
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- per-row, gated via useResourceAccess().canAccess(id)
-  const toggleMutation = client.toggleAutomation.useMutation<{
-    previous: AutomationsQueryData | undefined;
-  }>({
+  const toggleMutation = client.toggleAutomation.useMutation({
     toast: { fail: "Failed to toggle automation" },
-    onMutate: async ({ id, enabled }) => {
-      await queryClient.cancelQueries({ queryKey: automationsQueryKey });
-      const previous =
-        queryClient.getQueryData<AutomationsQueryData>(automationsQueryKey);
-      if (previous) {
-        queryClient.setQueryData<AutomationsQueryData>(automationsQueryKey, {
-          ...previous,
-          items: previous.items.map((automation) =>
-            automation.id === id
-              ? { ...automation, status: enabled ? "enabled" : "disabled" }
-              : automation,
-          ),
-        });
-      }
-      return { previous };
-    },
-    onError: (_error, _vars, ctx) => {
-      if (ctx?.previous) {
-        queryClient.setQueryData(automationsQueryKey, ctx.previous);
-      }
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: automationsQueryKey });
-    },
+    onMutate: async ({ id, enabled }) => ({
+      undo: await cachedList.patch((list) => ({
+        ...list,
+        items: list.items.map((automation) =>
+          automation.id === id
+            ? { ...automation, status: enabled ? "enabled" : "disabled" }
+            : automation,
+        ),
+      })),
+    }),
+    onError: (_error, _vars, ctx) => ctx?.undo(),
+    onSettled: () => void cachedList.invalidate(),
   });
 
   // Per-ROW mutation: dispatched with the row's id from the delete dialog, and

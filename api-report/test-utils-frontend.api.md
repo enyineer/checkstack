@@ -92,7 +92,7 @@ interface RenderPluginOptions { plugin?: FrontendPlugin; route?: RouteDefinition
 
 ### RenderPluginResult
 ```ts
-interface RenderPluginResult extends RenderResult { queryClient: AppQueryClient; calls: RecordedRpcCall[]; persona: Persona; accessDenied: boolean; }
+interface RenderPluginResult extends RenderResult { refetchAll: () => Promise<void>; calls: RecordedRpcCall[]; persona: Persona; accessDenied: boolean; }
 ```
 
 ### TestDisplayNames

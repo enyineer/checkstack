@@ -38,7 +38,7 @@ export const PlatformProblems: React.FC<{
       states: ["open", "recovering", "flapping"],
       ...(environmentId ? { environmentId } : {}),
     },
-    { staleTime: 30_000, placeholderData: (previous) => previous },
+    { staleTime: 30_000, keepPrevious: true },
   );
   if (read.state === "error") {
     return (

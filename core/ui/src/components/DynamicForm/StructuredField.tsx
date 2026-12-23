@@ -67,7 +67,7 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
 
   const [ajv, setAjv] = React.useState(getAjv);
   React.useEffect(() => {
-    if (!ajv) void loadAjv().then(setAjv);
+    if (!ajv) void loadAjv().then(() => setAjv(getAjv()));
   }, [ajv]);
   const validate = React.useMemo(() => {
     if (!ajv) return;

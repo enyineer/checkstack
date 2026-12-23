@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { keepPreviousData } from "@tanstack/react-query";
 import {
   mergeReads,
   useGatedQueries,
@@ -47,7 +46,7 @@ export function useHealthMetricsData({
   // chart.
   const overviewRead = client.getSystemHealthOverview.useGatedQuery(
     { systemId },
-    { enabled: active, placeholderData: keepPreviousData },
+    { enabled: active, keepPrevious: true },
   );
   const overviewChecks =
     overviewRead.state === "ready" ? overviewRead.data.checks : undefined;

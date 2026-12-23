@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { cn, focusRing, linkClass, touchTarget } from "../utils";
 
 /**
@@ -11,7 +11,7 @@ import { cn, focusRing, linkClass, touchTarget } from "../utils";
  * confirmation dialog. 4px radius, 32px default height, cobalt focus ring.
  * Every size but `inline` is at least 44 by 44 px where the pointer is a finger.
  */
-const buttonVariants = cva(
+const buttonClasses = cva(
   [
     "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
     // The button's `gap` is the one icon-to-label space: callers' legacy
@@ -52,9 +52,25 @@ const buttonVariants = cva(
   }
 );
 
+/** The look of a {@link Button}. */
+export interface ButtonLook {
+  variant?: "primary" | "secondary" | "ghost" | "destructive" | "destructiveSolid" | "link";
+  size?: "default" | "sm" | "lg" | "icon" | "inline";
+}
+
+/**
+ * The class names of a {@link Button}, for an element that must look like one
+ * but cannot be one.
+ */
+const buttonVariants = ({
+  variant,
+  size,
+  className,
+}: ButtonLook & { className?: string } = {}): string =>
+  buttonClasses({ variant, size, className });
+
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook {
   asChild?: boolean;
 }
 

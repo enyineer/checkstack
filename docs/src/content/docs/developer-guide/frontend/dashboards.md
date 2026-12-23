@@ -169,7 +169,6 @@ export const fooDataSource = defineDashboardDataSource<FooQuery>({
 The hook receives the parsed query, a context and an `enabled` flag, and returns a `DataSourceQueryResult`, which is a `GatedRead<DataFrame[]>`. The panel renders `denied` as "No access", `error` as the error badge, and only a `ready` result as data (or "No data"), so a failed or refused read never shows as an empty chart. Map the read with `mapRead` (or combine several with `mergeReads`):
 
 ```ts
-import { keepPreviousData } from "@tanstack/react-query";
 import { mapRead, usePluginClient } from "@checkstack/frontend-api";
 import type { DataSourceUseQueryDataArgs, DataSourceQueryResult } from "@checkstack/dashboards-common";
 
@@ -183,7 +182,7 @@ export function useFooQueryData({ query, context, enabled }: DataSourceUseQueryD
       to: context.timeRange.to,
       maxPoints: context.maxDataPoints,
     },
-    { enabled: enabled && query.queueId !== "", placeholderData: keepPreviousData },
+    { enabled: enabled && query.queueId !== "", keepPrevious: true },
   );
   return mapRead(history, (data) => [toFrame({ data, metric: query.metric })]);
 }

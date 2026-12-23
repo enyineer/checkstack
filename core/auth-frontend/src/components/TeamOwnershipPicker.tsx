@@ -97,7 +97,7 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
       // Keep the previous eligible teams visible while re-resolving after the
       // selected systems change, so the picker doesn't collapse to a loading
       // row (which made the modal briefly jump height on first selection).
-      placeholderData: (prev) => prev,
+      keepPrevious: true,
     },
   );
   const managing = readyData(managingRead);
@@ -125,7 +125,7 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
   }, [allowGlobal, value, teams, onChange]);
 
   // Only block on the INITIAL teams load. Re-resolving eligible teams after the
-  // selected systems change keeps the previous list (see `placeholderData`), so
+  // selected systems change keeps the previous list (see `keepPrevious`), so
   // the picker stays mounted instead of flashing this loading row.
   if (teamsRead.state === "loading") {
     return (

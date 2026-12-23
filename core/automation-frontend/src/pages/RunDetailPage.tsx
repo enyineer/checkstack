@@ -127,8 +127,8 @@ const RunDetailContent: React.FC = () => {
       // Live runs only: poll every 2s while the run is `running`/`waiting` so a
       // user watching an execution sees steps progress without a manual reload.
       // Returning `false` on a terminal status stops the polling entirely.
-      refetchInterval: (query) => {
-        const status = query.state.data?.run.status;
+      refetchInterval: (data) => {
+        const status = data?.run.status;
         return status === "running" || status === "waiting"
           ? RUN_POLL_INTERVAL_MS
           : false;

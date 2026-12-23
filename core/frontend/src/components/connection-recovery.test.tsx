@@ -2,7 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { QueryObserver } from "@tanstack/react-query";
-import { AppQueryClient } from "@checkstack/frontend-api";
+import { AppQueryClient } from "@checkstack/frontend-api/host";
 import { porcelainTokens } from "@checkstack/ui";
 import { bootShellCss } from "../boot/boot-shell";
 import { ConnectionNotice } from "./ConnectionNotice";

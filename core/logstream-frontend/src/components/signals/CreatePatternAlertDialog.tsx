@@ -4,7 +4,7 @@ import { resolveRoute } from "@checkstack/common";
 import {
   readyData,
   usePluginClient,
-  useQueryClient,
+  usePluginQueryInvalidation,
 } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
@@ -100,7 +100,7 @@ function PatternAlertForm({
 }) {
   const logClient = usePluginClient(LogstreamApi);
   const healthClient = usePluginClient(HealthCheckApi);
-  const queryClient = useQueryClient();
+  const refreshPlugin = usePluginQueryInvalidation();
 
   const defaults = useMemo(
     () => suggestAlertDefaults({ band: pattern.band }),
@@ -162,8 +162,7 @@ function PatternAlertForm({
     },
   });
   // The alert shows up in the pattern's alert lists (a logstream query).
-  const refreshAlerts = () =>
-    queryClient.invalidateQueries({ queryKey: [["logstream"]] });
+  const refreshAlerts = () => refreshPlugin(LogstreamApi);
   const createMutation = healthClient.createAndAssign.useGatedMutation({
     toast: { fail: "Could not create the alert" },
     gateInput: { systemId: effectiveSystemId },

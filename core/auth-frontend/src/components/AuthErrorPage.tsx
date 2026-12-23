@@ -38,8 +38,7 @@ export const AuthErrorPage = () => {
   const pendingRead = authClient.getPendingLinkByCode.useGatedQuery(undefined, {
     enabled: errorView.linkPending,
     gcTime: 0,
-    refetchInterval: (query) =>
-      pendingLinkPollInterval({ pending: query.state.data }),
+    refetchInterval: (pending) => pendingLinkPollInterval({ pending }),
   });
   // No pending sign-in to offer (failed or not yet read) shows no link panel:
   // the page still explains the error and offers "Try again".

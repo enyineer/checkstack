@@ -1,6 +1,5 @@
 import { pickGrain } from "@checkstack/common";
 import { useMemo } from "react";
-import { keepPreviousData } from "@tanstack/react-query";
 import {
   mergeReads,
   readyData,
@@ -43,7 +42,7 @@ export function useMetricQueryData({
   // substring match, so pick the exact name out of the result.
   const metricInfo = client.listMetricNames.useGatedQuery(
     { streamId: query.streamId, query: query.metricName, limit: 50 },
-    { enabled: ready, placeholderData: keepPreviousData },
+    { enabled: ready, keepPrevious: true },
   );
   const info = readyData(metricInfo)?.names.find(
     (n) => n.name === query.metricName,
@@ -61,11 +60,11 @@ export function useMetricQueryData({
   // A time-range change keeps the previous buckets on screen while it loads.
   const singleRead = client.getMetricBuckets.useGatedQuery(
     single?.input ?? idleInput({ query, from, to }),
-    { enabled: ready && single !== undefined, placeholderData: keepPreviousData },
+    { enabled: ready && single !== undefined, keepPrevious: true },
   );
   const byLabelRead = client.getMetricBucketsByLabel.useGatedQuery(
     byLabel?.input ?? { ...idleInput({ query, from, to }), groupBy: query.groupBy },
-    { enabled: ready && byLabel !== undefined, placeholderData: keepPreviousData },
+    { enabled: ready && byLabel !== undefined, keepPrevious: true },
   );
   const singleData = readyData(singleRead);
   const byLabelData = readyData(byLabelRead);

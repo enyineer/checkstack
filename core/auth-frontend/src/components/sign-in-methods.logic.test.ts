@@ -107,17 +107,15 @@ describe("describeAuthError", () => {
 
 describe("refreshAfterFormConnect", () => {
   it("invalidates every auth query, so the profile's email badge refreshes too", async () => {
-    const keys: (readonly unknown[])[] = [];
+    const plugins: string[] = [];
     await refreshAfterFormConnect({
-      queryClient: {
-        invalidateQueries: async ({ queryKey }) => {
-          keys.push(queryKey);
-        },
+      refreshPlugin: async ({ pluginId }) => {
+        plugins.push(pluginId);
       },
     });
-    // The plugin-wide key, not one procedure's: a connect changes the method
+    // The whole plugin, not one procedure: a connect changes the method
     // list AND (by verifying the email) getCurrentUserProfile.
-    expect(keys).toEqual([[["auth"]]]);
+    expect(plugins).toEqual(["auth"]);
   });
 });
 

@@ -3,11 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { MemoryRouter } from "react-router";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import {
-  QueryClient,
-  QueryClientProvider,
   registerDisplayNameNamespace,
   unregisterDisplayNameNamespace,
 } from "@checkstack/frontend-api";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { healthCheckProblemEvidence } from "./HealthCheckProblemEvidence";
 import { healthcheckDisplayNames } from "../definition-names";
 

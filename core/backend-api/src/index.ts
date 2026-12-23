@@ -26,8 +26,11 @@ export * from "./clients";
 export * from "./scoped-transaction";
 export {
   getPlatformMeter,
+  type MetricAttributes,
   type MetricCounter,
   type MetricHistogram,
+  type MetricOptions,
+  type PlatformMeter,
 } from "./instrumentation";
 export * from "./request-timeout";
 export * from "./config-limits";

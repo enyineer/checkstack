@@ -6,7 +6,7 @@ import {
   useBreadcrumbLabel,
   useMentions,
   usePluginClient,
-  useQueryClient,
+  usePluginQueryInvalidation,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
@@ -173,7 +173,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   const incidentId = props.mode === "edit" ? props.incidentId : undefined;
   const incidentClient = usePluginClient(IncidentApi);
   const accessApi = useApi(accessApiRef);
-  const queryClient = useQueryClient();
+  const refreshPlugin = usePluginQueryInvalidation();
   const navigate = useNavigate();
   const location = useLocation();
   const confirm = useConfirm();
@@ -214,9 +214,9 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   // An override feeds healthcheck's derived system health (another plugin's
   // data), so it is invalidated explicitly; linked problems show the incident.
   const invalidateOtherPlugins = () => {
-    void queryClient.invalidateQueries({ queryKey: [["healthcheck"]] });
+    void refreshPlugin({ pluginId: "healthcheck" });
     if (fromProblemIds.length > 0) {
-      void queryClient.invalidateQueries({ queryKey: [["problems"]] });
+      void refreshPlugin({ pluginId: "problems" });
     }
   };
 

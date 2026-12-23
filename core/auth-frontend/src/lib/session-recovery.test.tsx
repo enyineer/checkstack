@@ -5,12 +5,12 @@ import { createAuthClient } from "better-auth/react";
 import {
   ApiProvider,
   ApiRegistryBuilder,
-  AppQueryClient,
   OrpcQueryProvider,
-  QueryClientProvider,
   rpcApiRef,
   type RpcApi,
 } from "@checkstack/frontend-api";
+import { AppQueryClient } from "@checkstack/frontend-api/host";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { authApiRef, type AuthApi } from "../api";
 import * as realAuthClient from "./auth-client";
 

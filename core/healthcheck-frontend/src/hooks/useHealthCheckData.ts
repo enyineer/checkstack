@@ -20,14 +20,6 @@ import type {
   TypedAggregatedBucket,
 } from "@checkstack/healthcheck-common";
 
-type AggregatedHistory = Awaited<
-  ReturnType<
-    ReturnType<
-      typeof usePluginClient<typeof HealthCheckApi>
-    >["getDetailedAggregatedHistory"]["call"]
-  >
->;
-
 interface UseHealthCheckDataProps {
   systemId: string;
   configurationId: string;
@@ -142,7 +134,7 @@ export function useHealthCheckData({
       {
         enabled: !!systemId && !!configurationId && hasAccess && !accessLoading,
         // Keep previous data visible during refetch to prevent layout shift
-        placeholderData: (prev: AggregatedHistory | undefined) => prev,
+        keepPrevious: true,
       },
     );
   const aggregatedData =

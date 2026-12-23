@@ -45,7 +45,7 @@ const PagesPageContent: React.FC = () => {
   const now = useNow({ intervalMs: 15_000 });
   const read = client.listPages.useGatedQuery(
     { filter: view, limit: 100 },
-    { refetchInterval: REFRESH_MS, placeholderData: (previous) => previous },
+    { refetchInterval: REFRESH_MS, keepPrevious: true },
   );
   const pages = useMemo(() => readyData(read) ?? [], [read]);
   // The next step on a fresh instance: a page only opens for a system that

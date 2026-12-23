@@ -19,6 +19,7 @@ import {
   proc,
   type PluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { z } from "zod";
+import { createMockRpcApi } from "./mock-rpc-api";
 import {
   adminPersona,
   guestPersona,
@@ -238,8 +239,11 @@ describe("renderPlugin", () => {
     // The query rejects with the message; the page simply shows no rows.
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(view.queryByText("Alpha")).toBeNull();
-    const state = view.queryClient.getQueryCache().getAll()[0]?.state;
-    expect(String(state?.error)).toContain("did not mock widgets.listWidgets");
+    expect(view.calls.map((call) => call.procedure)).toEqual(["listWidgets"]);
+    const rpc = createMockRpcApi({ apis: [mockApi(WidgetApi, {})], calls: [] });
+    await expect(rpc.forPlugin(WidgetApi).listWidgets({})).rejects.toThrow(
+      "did not mock widgets.listWidgets",
+    );
   });
 
   it("mounts an extension of the plugin by its full id", async () => {

@@ -1,9 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
   ForeignSignalsSlot,
   getExtensionOwner,
   pluginRegistry,
-  useQueryClient,
   type ForeignSignalsMetadata,
 } from "@checkstack/frontend-api";
 import { useSubscribeAllSignals } from "@checkstack/signal-frontend";

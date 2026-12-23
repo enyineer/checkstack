@@ -6,12 +6,11 @@ import {
   useGlobalScope,
   usePluginClient,
   useReportEnvironmentDirectory,
-  useQueryClient,
+  usePluginQueryInvalidation,
 } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   NavigationApi,
-  pluginMetadata as navigationMetadata,
 } from "@checkstack/navigation-common";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
@@ -37,7 +36,7 @@ export function EnvironmentScopePicker() {
   const scope = useGlobalScope();
   const catalogClient = usePluginClient(CatalogApi);
   const navigationClient = usePluginClient(NavigationApi);
-  const queryClient = useQueryClient();
+  const refreshPlugin = usePluginQueryInvalidation();
   const authApi = useApi(authApiRef);
   const { data: session } = authApi.useSession();
   const [open, setOpen] = useState(false);
@@ -55,9 +54,7 @@ export function EnvironmentScopePicker() {
     onSuccess: () => {
       // The navigation plugin owns the preference query; this mutation lives
       // in catalog-frontend, so invalidate the other plugin's queries.
-      void queryClient.invalidateQueries({
-        queryKey: [[navigationMetadata.pluginId]],
-      });
+      void refreshPlugin(NavigationApi);
     },
     toast: {
       ok: "Default environment saved",

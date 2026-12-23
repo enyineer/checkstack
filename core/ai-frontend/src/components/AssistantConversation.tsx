@@ -42,7 +42,7 @@ import { inAppQueryLink } from "../in-app-link";
 import {
   readyData,
   usePluginClient,
-  useQueryClient,
+  usePluginQueryInvalidation,
 } from "@checkstack/frontend-api";
 import {
   AiApi,
@@ -332,7 +332,7 @@ export function AssistantConversation({
 }: AssistantConversationProps) {
   const compact = variant === "panel";
   const ai = usePluginClient(AiApi);
-  const queryClient = useQueryClient();
+  const refreshPlugin = usePluginQueryInvalidation();
   const integrationsQuery = ai.listChatIntegrations.useGatedQuery();
   const conversationsQuery = ai.listConversations.useGatedQuery();
 
@@ -585,10 +585,7 @@ export function AssistantConversation({
   // not auto-invalidate this plugin's queries. After a turn the backend may
   // have auto-titled the conversation, so refresh this plugin's queries. The
   // getConversation refetch is harmless: hydration seeds once per id.
-  const refreshAfterTurn = () =>
-    queryClient.invalidateQueries({
-      queryKey: [[pluginMetadata.pluginId]],
-    });
+  const refreshAfterTurn = () => refreshPlugin(pluginMetadata);
 
   const onSend = async () => {
     if (!input.trim() || !connectionId) return;

@@ -40,9 +40,8 @@ accents INSIDE an already-opaque surface, never for the surface itself.
 Every oRPC `useMutation()` already invalidates its owning plugin's
 queries on success — do NOT add manual `refetch()` / `invalidateQueries`
 calls for queries in the same plugin. For mutations that affect a
-*different* plugin's data, explicitly call
-`queryClient.invalidateQueries({ queryKey: [[otherPluginId]] })` in
-`onSuccess`. Editor pages that seed local state from a query once (e.g.
+*different* plugin's data, explicitly call `refreshPlugin(OtherApi)`
+(from `usePluginQueryInvalidation()`) in `onSuccess`. Editor pages that seed local state from a query once (e.g.
 via `useInitOnceForKey`) MUST set `gcTime: 0` on the loader query —
 otherwise stale-while-revalidate races the one-shot init and reopened
 editors show pre-mutation data. Full rationale: see

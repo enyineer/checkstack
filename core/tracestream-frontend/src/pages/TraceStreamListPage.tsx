@@ -47,15 +47,15 @@ export function TraceStreamListPage() {
 
   // Both queries are resource-agnostic (they span all streams), so they opt
   // into whole-plugin refresh on ANY stream's activity signal via
-  // `meta: { signalScope: "plugin" }`. Detail-page queries need no opt-in -
+  // `signalScope: "plugin"`. Detail-page queries need no opt-in -
   // their input carries the streamId, so they auto-match only their own stream.
   const streamsRead = client.listStreams.useGatedQuery(
     {},
-    { meta: { signalScope: "plugin" } },
+    { signalScope: "plugin" },
   );
   const summaries = client.listStreamSummaries.useGatedQuery(
     {},
-    { meta: { signalScope: "plugin" } },
+    { signalScope: "plugin" },
   );
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     TracestreamApi.contract.createStream,

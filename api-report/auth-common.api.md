@@ -415,11 +415,6 @@ const MCP_WRITE_TOOLS_LABELS: { readonly none: { readonly label: "None (read-onl
 const MCP_WRITE_TOOLS_LEVEL_SCOPES: readonly string[]
 ```
 
-### MCP_WRITE_TOOLS_MARKER
-```ts
-const MCP_WRITE_TOOLS_MARKER: "mcpWriteTools"
-```
-
 ### MCP_WRITE_TOOLS_POLICIES
 ```ts
 const MCP_WRITE_TOOLS_POLICIES: readonly ["none", "non-destructive", "all"]

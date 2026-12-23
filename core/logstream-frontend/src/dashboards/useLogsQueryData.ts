@@ -1,6 +1,5 @@
 import { pickGrain } from "@checkstack/common";
 import { useMemo } from "react";
-import { keepPreviousData } from "@tanstack/react-query";
 import {
   mapRead,
   mergeReads,
@@ -52,19 +51,19 @@ export function useLogsQueryData({
       ...(text.trim() ? { text: text.trim() } : {}),
       ...(severityBands.length > 0 ? { severityBands } : {}),
     },
-    { enabled: active && mode === "events", placeholderData: keepPreviousData },
+    { enabled: active && mode === "events", keepPrevious: true },
   );
 
   const severity = client.getSeverityBuckets.useGatedQuery(
     { streamId, from, to, grain },
-    { enabled: active && mode === "volume", placeholderData: keepPreviousData },
+    { enabled: active && mode === "volume", keepPrevious: true },
   );
 
   const patternBuckets = client.getPatternBuckets.useGatedQuery(
     { streamId, from, to, grain },
     {
       enabled: active && mode === "patterns",
-      placeholderData: keepPreviousData,
+      keepPrevious: true,
     },
   );
 
@@ -77,7 +76,7 @@ export function useLogsQueryData({
     },
     {
       enabled: active && mode === "patterns",
-      placeholderData: keepPreviousData,
+      keepPrevious: true,
     },
   );
 

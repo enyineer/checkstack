@@ -30,7 +30,7 @@ export function useTracesTabCount({
     [filters, environmentId, from, to],
   );
   const read = client.countTracesAcrossStreams.useGatedQuery(input, {
-    placeholderData: (previous) => previous,
+    keepPrevious: true,
   });
   // A badge count, not an empty state: an unread count shows no badge.
   return toSignalsTabCount({ result: readyData(read) });

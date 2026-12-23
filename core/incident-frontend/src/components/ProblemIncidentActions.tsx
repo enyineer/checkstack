@@ -4,7 +4,7 @@ import {
   accessApiRef,
   useApi,
   usePluginClient,
-  useQueryClient,
+  usePluginQueryInvalidation,
 } from "@checkstack/frontend-api";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { useResourceNames } from "@checkstack/auth-frontend";
@@ -12,7 +12,7 @@ import {
   incidentDraftFromProblem,
   incidentProblemLink,
 } from "@checkstack/incident-common";
-import type { ProblemActionsContext } from "@checkstack/problems-common";
+import { ProblemsApi, type ProblemActionsContext } from "@checkstack/problems-common";
 import {
   Button,
   Dialog,
@@ -116,7 +116,7 @@ function LinkIncidentDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const client = usePluginClient(IncidentApi);
-  const queryClient = useQueryClient();
+  const refreshPlugin = usePluginQueryInvalidation();
   const [incidentId, setIncidentId] = useState("");
   // Open incidents the caller can read; already linked ones are not offered.
   const read = client.listIncidents.useGatedQuery({ limit: 100 });
@@ -130,7 +130,7 @@ function LinkIncidentDialog({
     toast: { ok: "Problem linked to the incident", fail: "Failed to link the problem" },
     onSuccess: () => {
       // The problem page shows its links: refresh the problems plugin too.
-      void queryClient.invalidateQueries({ queryKey: [["problems"]] });
+      void refreshPlugin(ProblemsApi);
       onOpenChange(false);
     },
   });

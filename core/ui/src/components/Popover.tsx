@@ -3,14 +3,26 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { usePortalContainer } from "./portalContainer";
+import type {
+  LayerContentProps,
+  LayerPositionProps,
+  PopoverAnchorProps,
+  PopoverProps,
+  PrimitiveButtonProps,
+} from "./primitive-props";
 
-const Popover = PopoverPrimitive.Root;
-const PopoverTrigger = PopoverPrimitive.Trigger;
-const PopoverAnchor = PopoverPrimitive.Anchor;
-const PopoverClose = PopoverPrimitive.Close;
+const Popover: React.FC<PopoverProps> = PopoverPrimitive.Root;
+const PopoverTrigger: React.ForwardRefExoticComponent<
+  PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
+> = PopoverPrimitive.Trigger;
+const PopoverAnchor: React.ForwardRefExoticComponent<
+  PopoverAnchorProps & React.RefAttributes<HTMLDivElement>
+> = PopoverPrimitive.Anchor;
+const PopoverClose: React.ForwardRefExoticComponent<
+  PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
+> = PopoverPrimitive.Close;
 
-interface PopoverContentProps
-  extends React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> {
+interface PopoverContentProps extends LayerContentProps, LayerPositionProps {
   /**
    * No padding, for a menu, a listbox or a panel that lays out its own rows
    * and borders. Text and form content keep the default padding.
@@ -22,7 +34,7 @@ interface PopoverContentProps
 const COLLISION_PADDING = 12;
 
 const PopoverContent = React.forwardRef<
-  React.ElementRef<typeof PopoverPrimitive.Content>,
+  HTMLDivElement,
   PopoverContentProps
 >(({ className, align = "end", sideOffset = 8, collisionPadding = COLLISION_PADDING, flush = false, ...props }, ref) => {
   const { isLowPower } = usePerformance();

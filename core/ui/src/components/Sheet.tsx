@@ -1,7 +1,7 @@
 import * as React from "react";
 import { isEscapeOwnedByOpenCombobox } from "./escape-guard";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { X } from "lucide-react";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
@@ -9,11 +9,23 @@ import { PortalContainerContext } from "./portalContainer";
 import { ModalScrim } from "./ModalScrim";
 import { IconButton } from "./IconButton";
 import { sheetInitialFocus } from "./sheetInitialFocus";
+import type {
+  DialogDescriptionProps,
+  DialogPortalProps,
+  DialogProps,
+  DialogTitleProps,
+  LayerContentProps,
+  PrimitiveButtonProps,
+} from "./primitive-props";
 
-const Sheet = DialogPrimitive.Root;
-const SheetTrigger = DialogPrimitive.Trigger;
-const SheetClose = DialogPrimitive.Close;
-const SheetPortal = DialogPrimitive.Portal;
+const Sheet: React.FC<DialogProps> = DialogPrimitive.Root;
+const SheetTrigger: React.ForwardRefExoticComponent<
+  PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
+> = DialogPrimitive.Trigger;
+const SheetClose: React.ForwardRefExoticComponent<
+  PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
+> = DialogPrimitive.Close;
+const SheetPortal: React.FC<DialogPortalProps> = DialogPrimitive.Portal;
 
 const SheetOverlay = ModalScrim;
 
@@ -38,9 +50,9 @@ const sheetContentVariants = cva(
   },
 );
 
-interface SheetContentProps
-  extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>,
-    VariantProps<typeof sheetContentVariants> {
+interface SheetContentProps extends LayerContentProps {
+  size?: "default" | "lg" | "xl" | "full";
+
   /**
    * Which edge the sheet rises from. `right` (default) is a drawer; `bottom`
    * is a sheet for a phone, bounded to 88% of the visible height.
@@ -49,7 +61,7 @@ interface SheetContentProps
 }
 
 const SheetContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
+  HTMLDivElement,
   SheetContentProps
 >(({ className, children, size, side = "right", onEscapeKeyDown, onOpenAutoFocus, ...props }, ref) => {
   const { isLowPower } = usePerformance();
@@ -144,8 +156,8 @@ const SheetHeader = ({
 SheetHeader.displayName = "SheetHeader";
 
 const SheetTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
+  HTMLHeadingElement,
+  DialogTitleProps
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
@@ -156,8 +168,8 @@ const SheetTitle = React.forwardRef<
 SheetTitle.displayName = "SheetTitle";
 
 const SheetDescription = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
+  HTMLParagraphElement,
+  DialogDescriptionProps
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}

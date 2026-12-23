@@ -3,7 +3,6 @@ import { useSearchParams, useNavigate } from "react-router";
 import {
   readyData,
   usePluginClient,
-  useQueryClient,
   useGlobalScope,
   wrapInSuspense,
   accessApiRef,
@@ -83,15 +82,6 @@ const HealthCheckLearnMore = () => (
 );
 
 /**
- * Shape of the `healthcheck.getConfigurations` query output. Threaded
- * through the optimistic pause/resume patches so cache reads/writes
- * match the loader's surface.
- */
-type ConfigurationsQueryData = {
-  configurations: HealthCheckConfiguration[];
-};
-
-/**
  * The Health checks index (Monitors > Health checks) with two tabs:
  *
  * - Checks: every check with its current status (worst over the systems it
@@ -111,7 +101,6 @@ const HealthChecksPageContent = ({
 }) => {
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const catalogClient = usePluginClient(CatalogApi);
-  const queryClient = useQueryClient();
   const accessApi = useApi(accessApiRef);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -182,20 +171,6 @@ const HealthChecksPageContent = ({
   // Delete modal state
   const confirm = useConfirm();
 
-  // Mirrors oRPC's `generateOperationKey([path], { type, input })` for
-  // the parameterless `getConfigurations` loader. Captured in a memo so
-  // the pause/resume optimistic patches address the exact same cache
-  // entry the loader writes. See `docs/frontend/optimistic-updates.md`
-  // for the query-key contract.
-  const configurationsQueryKey = useMemo(
-    () =>
-      [
-        ["healthcheck", "getConfigurations"],
-        { input: {}, type: "query" },
-      ] as const,
-    [],
-  );
-
   // Fetch configurations with useQuery. Gated on config-plane capability:
   // for a pure system manager the listFilter-filtered proc is a guaranteed 403
   // (they hold no healthcheck grants), and their view is the system-filtered
@@ -205,6 +180,12 @@ const HealthChecksPageContent = ({
     { enabled: configPlaneReader },
   );
   const configurationsData = readyData(configurationsQuery);
+  const cachedConfigurations = healthCheckClient.getConfigurations.useCachedRead({});
+  const patchPaused = ({ id, paused }: { id: string; paused: boolean }) =>
+    cachedConfigurations.patch((list) => ({
+      ...list,
+      configurations: list.configurations.map((c) => (c.id === id ? { ...c, paused } : c)),
+    }));
 
   // Fetch strategies with useQuery (type-scoped on the healthcheck type -
   // same config-plane gate as the list; the strategy filter/labels degrade
@@ -344,77 +325,23 @@ const HealthChecksPageContent = ({
   // Toggle, low risk; same four-step pattern as `markAsRead` on the
   // notifications page (see `docs/frontend/optimistic-updates.md`):
   // 1. onMutate flips `paused: true` on the matching row in the cache.
-  // 2. onError rolls back from the snapshot, then surfaces a toast.
+  // 2. onError undoes that, and the toast says why.
   // 3. onSettled invalidates so server truth settles in either branch.
   // 4. No success toast — the row's pause badge IS the feedback.
-  const pauseMutation = healthCheckClient.pauseConfiguration.useMutation<{
-    previous: ConfigurationsQueryData | undefined;
-  }>({
+  const pauseMutation = healthCheckClient.pauseConfiguration.useMutation({
     toast: { fail: "Failed to pause health check" },
-    onMutate: async ({ id: configId }) => {
-      await queryClient.cancelQueries({ queryKey: configurationsQueryKey });
-      const previous = queryClient.getQueryData<ConfigurationsQueryData>(
-        configurationsQueryKey,
-      );
-      if (previous) {
-        queryClient.setQueryData<ConfigurationsQueryData>(
-          configurationsQueryKey,
-          {
-            ...previous,
-            configurations: previous.configurations.map((c) =>
-              c.id === configId ? { ...c, paused: true } : c,
-            ),
-          },
-        );
-      }
-      return { previous };
-    },
-    onError: (_error, _vars, ctx) => {
-      if (ctx?.previous) {
-        queryClient.setQueryData(configurationsQueryKey, ctx.previous);
-      }
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: configurationsQueryKey,
-      });
-    },
+    onMutate: async ({ id }) => ({ undo: await patchPaused({ id, paused: true }) }),
+    onError: (_error, _vars, ctx) => ctx?.undo(),
+    onSettled: () => void cachedConfigurations.invalidate(),
   });
 
   // Mutation: Resume configuration — optimistic. Mirror of `pause`
   // with `paused: false`. See `pauseMutation` above for the contract.
-  const resumeMutation = healthCheckClient.resumeConfiguration.useMutation<{
-    previous: ConfigurationsQueryData | undefined;
-  }>({
+  const resumeMutation = healthCheckClient.resumeConfiguration.useMutation({
     toast: { fail: "Failed to resume health check" },
-    onMutate: async ({ id: configId }) => {
-      await queryClient.cancelQueries({ queryKey: configurationsQueryKey });
-      const previous = queryClient.getQueryData<ConfigurationsQueryData>(
-        configurationsQueryKey,
-      );
-      if (previous) {
-        queryClient.setQueryData<ConfigurationsQueryData>(
-          configurationsQueryKey,
-          {
-            ...previous,
-            configurations: previous.configurations.map((c) =>
-              c.id === configId ? { ...c, paused: false } : c,
-            ),
-          },
-        );
-      }
-      return { previous };
-    },
-    onError: (_error, _vars, ctx) => {
-      if (ctx?.previous) {
-        queryClient.setQueryData(configurationsQueryKey, ctx.previous);
-      }
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: configurationsQueryKey,
-      });
-    },
+    onMutate: async ({ id }) => ({ undo: await patchPaused({ id, paused: false }) }),
+    onError: (_error, _vars, ctx) => ctx?.undo(),
+    onSettled: () => void cachedConfigurations.invalidate(),
   });
 
   const handleCreate = () => {

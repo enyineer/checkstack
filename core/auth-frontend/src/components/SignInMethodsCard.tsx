@@ -17,7 +17,7 @@ import {
 import {
   readyData,
   usePluginClient,
-  useQueryClient,
+  usePluginQueryInvalidation,
 } from "@checkstack/frontend-api";
 import {
   AuthApi,
@@ -44,7 +44,7 @@ type FormPlan = Extract<ConnectPlan, { kind: "form" }>;
  */
 export const SignInMethodsCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
-  const queryClient = useQueryClient();
+  const refreshPlugin = usePluginQueryInvalidation();
   const [error, setError] = useState<string>();
   const [connecting, setConnecting] = useState<string>();
   const [formFor, setFormFor] = useState<{ id: string; plan: FormPlan }>();
@@ -137,7 +137,7 @@ export const SignInMethodsCard: React.FC = () => {
         return;
       }
       setFormFor(undefined);
-      await refreshAfterFormConnect({ queryClient });
+      await refreshAfterFormConnect({ refreshPlugin });
     } catch {
       // The mutation toast already reported a failure to start.
     } finally {

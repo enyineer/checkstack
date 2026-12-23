@@ -25,7 +25,7 @@ export const JsonField: React.FC<JsonFieldProps> = ({
   // Ajv is loaded on demand (it is ~185 KB no first route needs).
   const [ajv, setAjv] = React.useState(getAjv);
   React.useEffect(() => {
-    if (!ajv) void loadAjv().then(setAjv);
+    if (!ajv) void loadAjv().then(() => setAjv(getAjv()));
   }, [ajv]);
 
   const validateFn = React.useMemo(() => {

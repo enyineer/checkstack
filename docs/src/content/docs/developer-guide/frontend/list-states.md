@@ -375,9 +375,10 @@ All from `@checkstack/frontend-api`:
 
 ### Cache options
 
-`useGatedQuery(input, options)` takes TanStack's query options (`enabled`,
-`staleTime`, `gcTime`, `refetchInterval`, `meta`, `placeholderData`, ...)
-except `queryKey` / `queryFn`. `enabled` is a boolean, never a function: the read
+`useGatedQuery(input, options)` takes `GatedReadOptions`: `enabled`,
+`staleTime`, `gcTime`, `refetchInterval` (a number, `false`, or a function of
+the last answer), `refetchIntervalInBackground`, `keepPrevious`, `retry: false`
+and `signalScope`. `enabled` is a boolean, never a function: the read
 fires only when it is not `false` AND the caller may call the procedure, and
 `refetch()` sends nothing while either says no. The custom reads (`useGatedCustomQuery`,
 `useGatedQueries`) take `enabled`, `refetchInterval`, `staleTime` and

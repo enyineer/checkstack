@@ -1,9 +1,4 @@
-import {
-  metrics,
-  type Counter,
-  type Histogram,
-  type Meter,
-} from "@opentelemetry/api";
+import { metrics, type Meter } from "@opentelemetry/api";
 
 /**
  * Platform metric instruments (OpenTelemetry).
@@ -23,6 +18,32 @@ import {
  * delay).
  */
 
+/** Values a measurement is grouped by. Keep them few and bounded: never an id. */
+export type MetricAttributes = Record<string, string | number | boolean | undefined>;
+
+/** How an instrument is described to the metrics backend. */
+export interface MetricOptions {
+  description?: string;
+  /** UCUM unit, e.g. `ms` or `{job}`. */
+  unit?: string;
+}
+
+/** A value that only goes up, as {@link PlatformMeter.createCounter} returns it. */
+export interface MetricCounter {
+  add(value: number, attributes?: MetricAttributes): void;
+}
+
+/** A distribution (durations, sizes), as {@link PlatformMeter.createHistogram} returns it. */
+export interface MetricHistogram {
+  record(value: number, attributes?: MetricAttributes): void;
+}
+
+/** Creates the instruments of a plugin. */
+export interface PlatformMeter {
+  createCounter(name: string, options?: MetricOptions): MetricCounter;
+  createHistogram(name: string, options?: MetricOptions): MetricHistogram;
+}
+
 const METER_NAME = "@checkstack/platform";
 
 /** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
@@ -39,12 +60,12 @@ function getMeter(): Meter {
  * always safe. The scoped-database instruments stay with the host
  * (`@checkstack/backend-api/host`).
  */
-export function getPlatformMeter(): Meter {
+export function getPlatformMeter(): PlatformMeter {
   return getMeter();
 }
 
 /** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
-let dbTransactions: Counter | undefined;
+let dbTransactions: MetricCounter | undefined;
 /**
  * Scoped-db transactions opened. The scoped-db proxy wraps every standalone
  * query in its own transaction (BEGIN + SET LOCAL + COMMIT); a
@@ -52,7 +73,7 @@ let dbTransactions: Counter | undefined;
  * `db.queries` reveals how much per-query transaction overhead a workload pays,
  * and how effective batching is. Attribute: `schema` (the plugin schema).
  */
-export function dbTransactionsCounter(): Counter {
+export function dbTransactionsCounter(): MetricCounter {
   dbTransactions ??= getMeter().createCounter("checkstack.db.transactions", {
     description:
       "Scoped-db transactions opened (one per standalone query, or one per withScopedTransaction batch).",
@@ -62,9 +83,9 @@ export function dbTransactionsCounter(): Counter {
 }
 
 /** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
-let dbQueries: Counter | undefined;
+let dbQueries: MetricCounter | undefined;
 /** Scoped-db query-builder executions. Attribute: `schema`. */
-export function dbQueriesCounter(): Counter {
+export function dbQueriesCounter(): MetricCounter {
   dbQueries ??= getMeter().createCounter("checkstack.db.queries", {
     description: "Scoped-db query-builder executions (select/insert/update/delete/execute/$count).",
     unit: "{query}",
@@ -73,7 +94,7 @@ export function dbQueriesCounter(): Counter {
 }
 
 /** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
-let dbQueryDuration: Histogram | undefined;
+let dbQueryDuration: MetricHistogram | undefined;
 /**
  * Wall-clock of a STANDALONE scoped query (its own BEGIN + SET LOCAL + query +
  * COMMIT), measured at the scoped-db proxy seam. Attributes: `schema` (plugin
@@ -83,7 +104,7 @@ let dbQueryDuration: Histogram | undefined;
  * per-statement drill-down. NEVER attribute raw SQL / parameter values / ids
  * here — that would be unbounded cardinality.
  */
-export function dbQueryDurationHistogram(): Histogram {
+export function dbQueryDurationHistogram(): MetricHistogram {
   dbQueryDuration ??= getMeter().createHistogram("checkstack.db.query.duration", {
     description:
       "Standalone scoped-db query wall-clock (BEGIN+SET LOCAL+query+COMMIT). Attributes: schema, operation.",
@@ -93,7 +114,7 @@ export function dbQueryDurationHistogram(): Histogram {
 }
 
 /** @perCopy an instrument handle; OpenTelemetry keeps the instrument itself on globalThis. */
-let dbTransactionDuration: Histogram | undefined;
+let dbTransactionDuration: MetricHistogram | undefined;
 /**
  * Wall-clock a `withScopedTransaction` batch holds its connection (BEGIN → SET
  * LOCAL → N queries → COMMIT). Attribute: `schema`. Rising values mean a batch
@@ -101,7 +122,7 @@ let dbTransactionDuration: Histogram | undefined;
  * scoped-tx batching optimizations, and a guard against accidentally wrapping
  * slow (non-db) work inside a transaction.
  */
-export function dbTransactionDurationHistogram(): Histogram {
+export function dbTransactionDurationHistogram(): MetricHistogram {
   dbTransactionDuration ??= getMeter().createHistogram(
     "checkstack.db.transaction.duration",
     {
@@ -112,8 +133,3 @@ export function dbTransactionDurationHistogram(): Histogram {
   );
   return dbTransactionDuration;
 }
-
-/** A counter instrument, as returned by {@link getPlatformMeter}. */
-export type MetricCounter = Counter;
-/** A histogram instrument, as returned by {@link getPlatformMeter}. */
-export type MetricHistogram = Histogram;

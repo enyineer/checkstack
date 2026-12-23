@@ -1,9 +1,9 @@
 import {
   backoffMs,
   createRegisteredContext,
-  useQueryClient,
   type AccessFailure,
 } from "@checkstack/frontend-api";
+import { useQueryClient } from "@tanstack/react-query";
 import { userFacingError } from "@checkstack/common";
 import React, { useContext, useEffect, useMemo, useRef } from "react";
 import { getAuthClientLazy } from "./auth-client";

@@ -15,6 +15,7 @@ Import from:
 - `@checkstack/frontend-api`
 - `@checkstack/frontend-api/federation`
 - `@checkstack/frontend-api/federation-shared`
+- `@checkstack/frontend-api/host`
 
 ## Read on
 

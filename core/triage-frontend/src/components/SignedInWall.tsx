@@ -29,7 +29,7 @@ export const SignedInWall: React.FC = () => {
       refetchInterval: refreshMs,
       // A TV keeps polling even when nobody focuses the window.
       refetchIntervalInBackground: true,
-      placeholderData: (previous) => previous,
+      keepPrevious: true,
     },
   );
 

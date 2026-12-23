@@ -439,6 +439,21 @@ export default createFrontendPlugin({
 - **Times and durations** come from one formatter each: `formatRelativeTime(date)` for "5 min ago" (`{ style: "long" }` in a sentence) and `formatDuration` for a length of time. `formatCompactAgo` and `formatCompactSpan` are gone. `InstanceScopeBanner` takes `{ scope, subject }`. See [Theming and UI](/checkstack/developer-guide/frontend/theming/).
 - **Other fields** are optional and plain: `redirects` for query-aware old URLs, `mentions`, and `apis` (omit it when you provide none). An entry of `apis` is `defineApi({ ref, factory })` instead of a raw object, so a factory that returns another type than its ref promises no longer compiles.
 
+- **Reads and writes have Checkstack's own options and results.** The plugin client takes no option of TanStack Query any more, and `useQueryClient`, `QueryClient`, `QueryClientProvider` and `AppQueryClient` are gone from `@checkstack/frontend-api`:
+
+| Before | Now |
+|--------|-----|
+| `{ placeholderData: keepPreviousData }` | `{ keepPrevious: true }` |
+| `{ refetchInterval: (query) => query.state.data ... }` | `{ refetchInterval: (data) => data ... }` |
+| `{ meta: signalScopeMeta }` | `{ signalScope: "plugin" }` |
+| `{ retry: 3 }` | nothing: the app owns the retry policy. `retry: false` reports the first failure |
+| `queryClient.invalidateQueries({ queryKey: [["catalog"]] })` | `const refreshPlugin = usePluginQueryInvalidation()`, then `refreshPlugin(CatalogApi)` |
+| `queryClient.setQueryData(...)` for an optimistic update | `client.getX.useCachedRead(input)` with `patch` and `invalidate` |
+
+- **UI kit props are Checkstack's own types** too: `Dialog`, `Sheet`, `Popover`, `Select` and `Accordion` take the same common props as before, and no longer those of the library behind them. Import a prop type such as `DialogProps` or `SelectProps` from `@checkstack/ui`.
+
+See [Query invalidation](/checkstack/developer-guide/frontend/query-invalidation/) and [Optimistic updates](/checkstack/developer-guide/frontend/optimistic-updates/).
+
 In components, `usePluginClient(WidgetApi)` gives a typed client. Queries and mutations invalidate your own plugin's queries on success, and a mutation can report its outcome with `useMutation({ toast: { ok, fail } })`. A delete confirmation is `const { confirmDelete } = useConfirm()` and `if (await confirmDelete({ type, name, loses })) ...`. See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/).
 
 ### Federation helper

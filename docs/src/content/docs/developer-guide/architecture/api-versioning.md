@@ -180,6 +180,26 @@ bun run generate:api-snapshots
 bun run check:api-stability -- --base origin/main
 ```
 
+## Libraries in the plugin API
+
+A plugin sees Checkstack's own types, not those of the libraries behind them, so a new major version of a library does not break it. `scripts/third-party-types.test.ts` follows every public export of every plugin-facing package and fails when one names a type of a library that is not on its short list. These libraries are part of the contract on purpose, and a new major of one of them is a breaking change of the packages that name it:
+
+| Library | Why a plugin sees it |
+|---------|----------------------|
+| `react` | A frontend plugin is made of React components. |
+| `zod` | Every config, input and output is a zod schema you write. |
+| `@orpc/*` | A contract is an oRPC contract; you write `proc(...)` and implement it. |
+| `drizzle-orm` | Your plugin's own tables are drizzle tables, and `coreServices.database` is a drizzle database. |
+| Node.js types | Sockets and buffers of the runtime itself. |
+
+Test helpers (`@checkstack/test-utils-*`) also return what Testing Library, Playwright, `bun:test` and `pg` return, and the Vite helpers of `@checkstack/frontend-api/federation` return a Vite config. An entry point named `/host` is shared between the platform's own packages only and carries no promise.
+
+For example, a read takes `keepPrevious: true`, not an option of the query library:
+
+```ts
+const history = client.getHistory.useGatedQuery({ id }, { keepPrevious: true });
+```
+
 ## Changesets after 1.0
 
 A breaking change to a package that is not a versioned contract is a **major** bump of that package, with a `BREAKING CHANGES:` list in the changeset. See `.claude/rules/changesets.md` in the repository for the exact format.

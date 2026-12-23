@@ -59,7 +59,7 @@ export type ReadState<TData> =
 /** A read: its {@link ReadState} plus the {@link ReadControls}. */
 export type GatedRead<TData> = ReadControls & ReadState<TData>;
 
-/** The slice of a TanStack query result {@link resolveReadState} reads. */
+/** The slice of a query result {@link resolveReadState} reads. */
 export interface ReadQuerySnapshot<TData> {
   data: TData | undefined;
   error: Error | null;

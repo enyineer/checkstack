@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { cn, focusRing } from "../utils";
 
 /**
@@ -34,9 +34,8 @@ const badgeVariants = cva(
   }
 );
 
-export interface BadgeProps
-  extends Omit<React.HTMLAttributes<HTMLElement>, "children">,
-    Omit<VariantProps<typeof badgeVariants>, "mono" | "truncate"> {
+export interface BadgeProps extends React.HTMLAttributes<HTMLElement> {
+  variant?: "default" | "secondary" | "destructive" | "outline";
   children?: React.ReactNode;
   /** `md` (default); `sm` has the same 12px text in a tighter box, for tables and tight rows. */
   size?: "md" | "sm";

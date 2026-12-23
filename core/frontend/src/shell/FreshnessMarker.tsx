@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { useGlobalScope, useQueryClient } from "@checkstack/frontend-api";
+import { useGlobalScope } from "@checkstack/frontend-api";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useSignalActivity,
   useSignalConnection,

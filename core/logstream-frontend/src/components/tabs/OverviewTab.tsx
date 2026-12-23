@@ -83,7 +83,7 @@ export function OverviewTab({
       orderBy: "totalCount",
       ...(patternBands.length > 0 ? { bands: patternBands } : {}),
     },
-    { placeholderData: (prev) => prev },
+    { keepPrevious: true },
   );
 
   const bucketsData = readyData(buckets);

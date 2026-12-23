@@ -31,7 +31,7 @@ export function useMetricsTabCount({
   );
   // A tab-badge count: an unavailable count shows no badge (never a zero).
   const read = client.countSeriesAcrossStreams.useGatedQuery(input, {
-    placeholderData: (previous) => previous,
+    keepPrevious: true,
   });
   return toSignalsTabCount({ result: readyData(read) });
 }

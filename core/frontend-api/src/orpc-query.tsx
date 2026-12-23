@@ -1,5 +1,5 @@
 import { isDefinitiveError, pluginError } from "@checkstack/common";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import {
   createRouterUtils,
   type RouterUtils,
@@ -12,20 +12,15 @@ import {
   useInfiniteQuery,
   keepPreviousData,
   type InfiniteData,
+  type QueryClient,
   useMutation,
-  type UseMutationResult,
-  type UseQueryOptions,
-  type UseMutationOptions,
-} from "@tanstack/react-query";
-
-export {
-  QueryClient,
-  QueryClientProvider,
   useQueryClient,
+  type UseMutationOptions,
+  type UseQueryOptions,
 } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query";
+import { signalScopeMeta } from "@checkstack/signal-common";
 import { useApi } from "./api-context";
-import { backoffMs } from "./app-query-client";
+import { backoffMs } from "./backoff";
 import {
   rpcApiRef,
   accessApiRef,
@@ -36,7 +31,6 @@ import {
   MutationFeedbackContext,
   notifyMutationFailure,
   notifyMutationSuccess,
-  type MutationToast,
 } from "./mutation-feedback";
 import type {
   ClientDefinition,
@@ -50,6 +44,13 @@ import {
   type ReadQuerySnapshot,
   type ReadScope,
 } from "./gated-read";
+import type {
+  CachedRead,
+  GatedReadOptions,
+  MutationProcedureOptions,
+  MutationResult,
+  PagedData,
+} from "./query-types";
 import type { ContractProcedure, AnyContractRouter } from "@orpc/contract";
 
 // =============================================================================
@@ -73,8 +74,8 @@ interface OrpcQueryProviderProps {
 }
 
 /**
- * Provides oRPC React Query utilities to the application.
- * Must be inside ApiProvider and QueryClientProvider.
+ * Provides the typed plugin clients to the application. Mounted by the app
+ * shell, inside its API and query providers.
  */
 export const OrpcQueryProvider: React.FC<OrpcQueryProviderProps> = ({
   children,
@@ -147,18 +148,6 @@ export function gatedQueryEnabled({
 /** The `refetch` of a read that must not run (stable, like TanStack's own). */
 const NO_REFETCH = (): Promise<unknown> => Promise.resolve();
 
-/** The options a gate-fused read takes besides its input. */
-export type GatedReadOptions<TOutput> = Omit<
-  UseQueryOptions<TOutput, Error>,
-  "queryKey" | "queryFn" | "enabled"
-> & {
-  /**
-   * `false` keeps the read off the wire. A boolean, never a function: the read
-   * fires only when this AND the access verdict allow it.
-   */
-  enabled?: boolean;
-};
-
 /**
  * One of the caller's own access facts. `isLoading` stays true until the server
  * has ANSWERED: a failed request is never read as "no access".
@@ -203,6 +192,11 @@ export interface QueryProcedure<TInput, TOutput> {
       enabled: boolean;
     },
   ) => AccessFact<TOutput>;
+  /**
+   * The cached answer of this read for the SAME input, to update it before the
+   * server confirms a write (see {@link CachedRead}).
+   */
+  useCachedRead: (input?: TInput) => CachedRead<TOutput>;
   /** The contract procedure, e.g. for a `reads` declaration or a gate. */
   procedure: ProcedureWithMeta;
   /**
@@ -222,30 +216,10 @@ export interface QueryProcedure<TInput, TOutput> {
  * without resorting to `unknown` casts. See
  * `docs/frontend/optimistic-updates.md` for the canonical pattern.
  */
-/**
- * Options of a wrapped mutation: TanStack's mutation options plus the
- * declarative `toast` feedback (`{ ok?, fail }`), shown by the wrapper so no
- * call site hand-writes `onSuccess` / `onError` toasts.
- */
-export type MutationProcedureOptions<TInput, TOutput, TContext> = Omit<
-  UseMutationOptions<TOutput, Error, TInput, TContext>,
-  "mutationFn" | "mutationKey"
-> & {
-  /** Success / failure toasts of the mutation. See {@link MutationToast}. */
-  toast?: MutationToast<TOutput, TInput>;
-  /**
-   * Set `false` ONLY for a mutation that changes nothing any read of its
-   * plugin shows (e.g. stamping a visit whose answer comes back in the
-   * response). By default a success invalidates every query of the owning
-   * plugin, which refetches reads that were just loaded.
-   */
-  invalidatesPluginQueries?: boolean;
-};
-
 interface MutationProcedure<TInput, TOutput> {
   useMutation: <TContext = unknown>(
     options?: MutationProcedureOptions<TInput, TOutput, TContext>,
-  ) => UseMutationResult<TOutput, Error, TInput, TContext>;
+  ) => MutationResult<TInput, TOutput, TContext>;
   /**
    * Gate-fused mutation: derives the authorization gate from this procedure's
    * contract and returns the mutation with the `{ allowed, accessLoading }`
@@ -261,7 +235,7 @@ interface MutationProcedure<TInput, TOutput> {
       /** Id-bearing input for per-instance gates; omit for create/global. */
       gateInput?: Partial<TInput>;
     },
-  ) => UseMutationResult<TOutput, Error, TInput, TContext> & GateVerdict;
+  ) => MutationResult<TInput, TOutput, TContext> & GateVerdict;
   /**
    * Imperative one-shot call, outside React Query. Use inside async
    * callbacks that can't host a hook (e.g. a DynamicForm options
@@ -602,16 +576,26 @@ function useWrappedMutationOptions<TInput, TOutput, TContext>({
   const feedback = useContext(MutationFeedbackContext);
   const {
     toast,
+    onMutate,
     onSuccess,
     onError,
+    onSettled,
     invalidatesPluginQueries = true,
-    ...rest
   } = options ?? {};
-  const base = proc.mutationOptions(rest);
+  const base = proc.mutationOptions();
   return {
-    ...base,
-    ...rest,
-    onSuccess: (data, variables, ...tail) => {
+    mutationKey: base.mutationKey,
+    mutationFn: base.mutationFn,
+    ...(onMutate && { onMutate: (variables: TInput) => onMutate(variables) }),
+    ...(onSettled && {
+      onSettled: (
+        data: TOutput | undefined,
+        error: Error | null,
+        variables: TInput,
+        context: TContext | undefined,
+      ) => onSettled(data, error, variables, context),
+    }),
+    onSuccess: (data, variables, context) => {
       // Automatically invalidate all queries for this plugin so every view
       // showing its data stays fresh. oRPC query keys are [pathArray, options]
       // where pathArray starts with the pluginId, e.g.
@@ -620,18 +604,15 @@ function useWrappedMutationOptions<TInput, TOutput, TContext>({
         void queryClient.invalidateQueries({ queryKey: [[pluginId]] });
       }
       notifyMutationSuccess({ feedback, toast, data, variables });
-      return onSuccess?.(data, variables, ...tail);
+      return onSuccess?.(data, variables, context);
     },
-    onError: (error, variables, ...tail) => {
+    onError: (error, variables, context) => {
       notifyMutationFailure({ feedback, toast, error, variables });
-      return onError?.(error, variables, ...tail);
+      return onError?.(error, variables, context);
     },
   };
 }
 
-/**
- * Creates the appropriate hook wrapper based on operationType.
- */
 /**
  * The query options of a read: oRPC's key, with a query function that does
  * NOT take TanStack's abort signal (UX re-check M13). A query whose function
@@ -657,6 +638,29 @@ export function readQueryOptions<TInput, TOutput>({
   return { queryKey, queryFn: () => proc.call(input) };
 }
 
+/** The {@link CachedRead} of one query key. */
+function cachedReadOf<TOutput>({
+  queryClient,
+  queryKey,
+}: {
+  queryClient: QueryClient;
+  queryKey: readonly unknown[];
+}): CachedRead<TOutput> {
+  return {
+    patch: async (update) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<TOutput>(queryKey);
+      if (previous === undefined) return () => {};
+      queryClient.setQueryData<TOutput>(queryKey, update(previous));
+      return () => {
+        queryClient.setQueryData<TOutput>(queryKey, previous);
+      };
+    },
+    invalidate: () => queryClient.invalidateQueries({ queryKey }),
+  };
+}
+
+/** Creates the hooks of a procedure from its operationType. */
 function createProcedureHook<TInput, TOutput>(
   proc: ProcedureUtils<ClientContext, TInput, TOutput, Error>,
   operationType: "query" | "mutation",
@@ -706,6 +710,11 @@ function createProcedureHook<TInput, TOutput>(
         queryFn: ({ signal }) => proc.call(input, { signal }),
         options,
       }),
+    useCachedRead: (input) => {
+      const queryClient = useQueryClient();
+      const { queryKey } = readQueryOptions({ proc, input: input as TInput });
+      return cachedReadOf<TOutput>({ queryClient, queryKey });
+    },
     procedure: contractProcedure,
     call: (input) => proc.call(input),
   };
@@ -732,7 +741,8 @@ function useAccessFact<TOutput>({
 }): AccessFact<TOutput> {
   const queryClient = useQueryClient();
   const query = useQuery({
-    ...options,
+    ...cacheOptions(options),
+    enabled: options.enabled,
     queryKey,
     queryFn: () => queryFn({ signal: AbortSignal.timeout(ACCESS_FACT_TIMEOUT_MS) }),
     networkMode: "always",
@@ -871,7 +881,11 @@ function useGatedRead<TOutput>({
     callerEnabled: options?.enabled,
     gateAllowed: gate.allowed,
   });
-  const query = useQuery({ ...queryOptions, ...options, enabled: fire });
+  const query = useQuery({
+    ...queryOptions,
+    ...cacheOptions(options ?? {}),
+    enabled: fire,
+  });
   return gatedReadOf({
     procedure,
     gate,
@@ -881,20 +895,41 @@ function useGatedRead<TOutput>({
   });
 }
 
-/** The optional cache / refresh options of the custom gated reads. */
-function cacheOptions({
-  refetchInterval,
+/**
+ * The query library's options for ours. Only what the caller set is passed on:
+ * an explicit `undefined` would replace the app's default.
+ */
+function cacheOptions<TOutput>({
   staleTime,
+  gcTime,
+  refetchInterval,
+  refetchIntervalInBackground,
   keepPrevious,
-}: {
-  refetchInterval?: number | false;
-  staleTime?: number;
-  keepPrevious?: boolean;
-}) {
+  retry,
+  signalScope,
+}: GatedReadOptions<TOutput>): Pick<
+  UseQueryOptions<TOutput, Error>,
+  | "staleTime"
+  | "gcTime"
+  | "refetchInterval"
+  | "refetchIntervalInBackground"
+  | "placeholderData"
+  | "retry"
+  | "meta"
+> {
   return {
-    ...(refetchInterval === undefined ? {} : { refetchInterval }),
-    ...(staleTime === undefined ? {} : { staleTime }),
-    ...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
+    ...(staleTime !== undefined && { staleTime }),
+    ...(gcTime !== undefined && { gcTime }),
+    ...(refetchInterval !== undefined && {
+      refetchInterval:
+        typeof refetchInterval === "function"
+          ? (query) => refetchInterval(query.state.data)
+          : refetchInterval,
+    }),
+    ...(refetchIntervalInBackground !== undefined && { refetchIntervalInBackground }),
+    ...(keepPrevious && { placeholderData: keepPreviousData }),
+    ...(retry !== undefined && { retry }),
+    ...(signalScope !== undefined && { meta: signalScopeMeta }),
   };
 }
 
@@ -924,8 +959,7 @@ export function useGatedQueries<TOutput>({
   refetchInterval?: number | false;
   staleTime?: number;
   /**
-   * Keep showing the previous key's data while a new key loads (TanStack
-   * `keepPreviousData`); the read stays `ready` with `isPlaceholderData`.
+   * Keep showing the previous key's data while a new key loads; the read stays `ready` with `isPlaceholderData`.
    * An error or a denial is never hidden behind it.
    */
   keepPrevious?: boolean;
@@ -956,7 +990,7 @@ export interface InfiniteReadControls {
 /**
  * A gate-fused, cursor-paged read ("load more"): the gate is the procedure the
  * page function calls, checked with `gateInput`. The result is a
- * {@link GatedRead} of TanStack's `InfiniteData`, plus the paging controls.
+ * {@link GatedRead} of the {@link PagedData}, plus the paging controls.
  */
 export function useGatedInfiniteQuery<TPage, TPageParam>({
   reads,
@@ -974,7 +1008,7 @@ export function useGatedInfiniteQuery<TPage, TPageParam>({
   initialPageParam: TPageParam;
   getNextPageParam: (lastPage: TPage) => TPageParam | undefined;
   enabled?: boolean;
-}): GatedRead<InfiniteData<TPage, TPageParam>> & InfiniteReadControls {
+}): GatedRead<PagedData<TPage, TPageParam>> & InfiniteReadControls {
   const accessApi = useApi(accessApiRef);
   const gate = accessApi.useProcedureAccess(reads, gateInput);
   const fire = gatedQueryEnabled({ callerEnabled: enabled, gateAllowed: gate.allowed });
@@ -1032,12 +1066,28 @@ export function useGatedCustomQuery<TOutput>({
   return useGatedRead({
     procedure: reads,
     input: gateInput,
-    options: {
-      ...(enabled === undefined ? {} : { enabled }),
-      ...cacheOptions({ refetchInterval, staleTime, keepPrevious }),
-    },
+    options: { enabled, refetchInterval, staleTime, keepPrevious },
     queryOptions: { queryKey, queryFn },
   });
+}
+
+/**
+ * Refresh every read of ANOTHER plugin after a write that changes its data
+ * (linking a problem to an incident changes the problem list). A write already
+ * refreshes the reads of its own plugin.
+ *
+ * @example
+ * const refreshPlugin = usePluginQueryInvalidation();
+ * const link = incident.linkProblems.useMutation({ onSuccess: () => refreshPlugin(ProblemsApi) });
+ */
+export function usePluginQueryInvalidation(): (
+  definition: Pick<ClientDefinition, "pluginId">,
+) => Promise<void> {
+  const queryClient = useQueryClient();
+  return useCallback(
+    ({ pluginId }) => queryClient.invalidateQueries({ queryKey: [[pluginId]] }),
+    [queryClient],
+  );
 }
 
 // =============================================================================

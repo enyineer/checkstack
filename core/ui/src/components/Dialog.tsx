@@ -1,7 +1,7 @@
 import * as React from "react";
 import { isEscapeOwnedByOpenCombobox } from "./escape-guard";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { X } from "lucide-react";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
@@ -11,14 +11,26 @@ import { Button, type ButtonProps } from "./Button";
 import { CancelButton } from "./CancelButton";
 import { IconButton } from "./IconButton";
 import { dialogWrapperClass, type DialogAnchor } from "./dialogAnchor";
+import type {
+  DialogDescriptionProps,
+  DialogPortalProps,
+  DialogProps,
+  DialogTitleProps,
+  LayerContentProps,
+  PrimitiveButtonProps,
+} from "./primitive-props";
 
-const Dialog = DialogPrimitive.Root;
+const Dialog: React.FC<DialogProps> = DialogPrimitive.Root;
 
-const DialogTrigger = DialogPrimitive.Trigger;
+const DialogTrigger: React.ForwardRefExoticComponent<
+  PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
+> = DialogPrimitive.Trigger;
 
-const DialogPortal = DialogPrimitive.Portal;
+const DialogPortal: React.FC<DialogPortalProps> = DialogPrimitive.Portal;
 
-const DialogClose = DialogPrimitive.Close;
+const DialogClose: React.ForwardRefExoticComponent<
+  PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
+> = DialogPrimitive.Close;
 
 const DialogOverlay = ModalScrim;
 
@@ -40,10 +52,9 @@ const dialogContentVariants = cva(
   },
 );
 
-interface DialogContentProps
-  extends
-    React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>,
-    VariantProps<typeof dialogContentVariants> {}
+interface DialogContentProps extends LayerContentProps {
+  size?: "sm" | "default" | "lg" | "xl" | "full";
+}
 
 interface DialogContentExtraProps {
   hideCloseButton?: boolean;
@@ -67,7 +78,7 @@ interface DialogContentExtraProps {
 }
 
 const DialogContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
+  HTMLDivElement,
   DialogContentProps & DialogContentExtraProps
 >(({ className, children, size, hideCloseButton, closeDisabled = false, anchor = "center", flush = false, onEscapeKeyDown, ...props }, ref) => {
   const { isLowPower } = usePerformance();
@@ -179,8 +190,8 @@ const DialogFooter = ({
 DialogFooter.displayName = "DialogFooter";
 
 const DialogTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
+  HTMLHeadingElement,
+  DialogTitleProps
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
@@ -195,8 +206,8 @@ const DialogTitle = React.forwardRef<
 DialogTitle.displayName = DialogPrimitive.Title.displayName;
 
 const DialogDescription = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
+  HTMLParagraphElement,
+  DialogDescriptionProps
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}

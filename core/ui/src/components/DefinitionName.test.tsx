@@ -2,11 +2,10 @@ import "@checkstack/test-dom-setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import {
-  QueryClient,
-  QueryClientProvider,
   registerDisplayNameNamespace,
   unregisterDisplayNameNamespace,
 } from "@checkstack/frontend-api";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DefinitionName } from "./DefinitionName";
 
 afterEach(cleanup);

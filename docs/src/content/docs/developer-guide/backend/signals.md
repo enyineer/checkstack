@@ -41,7 +41,7 @@ export const NOTIFICATION_RECEIVED = createSignal({
 `scope` is required. It tells the frontend how narrowly to refetch, and the backend sends the resulting `resourceKey` in the signal envelope, so there is no per-plugin registry on the frontend.
 
 - `scope: "plugin"` refetches every query of the plugin.
-- `scope: { resourceKey: (payload) => payload.systemId }` is about one resource: detail queries of that resource refetch, and so do list queries. A query counts as a list query when its input contains no resource id, or when the query opts in with `meta: { signalScope: "plugin" }` in its `useGatedQuery` options.
+- `scope: { resourceKey: (payload) => payload.systemId }` is about one resource: detail queries of that resource refetch, and so do list queries. A query counts as a list query when its input contains no resource id, or when the query opts in with `signalScope: "plugin"` in its `useGatedQuery` options.
 
 Forgetting to choose is a type error, not a silent blanket invalidation.
 
@@ -320,7 +320,7 @@ useSignal(
 > environment (per-environment fan-out). Runs that are not environment-scoped
 > omit both, so consumers that ignore them are unaffected.
 
-> **If your handler body is just `refetch()` or `queryClient.invalidateQueries(...)`, delete the handler.** The auto-invalidator already does it.
+> **If your handler body is just `refetch()` or `usePluginQueryInvalidation()`, delete the handler.** The auto-invalidator already does it.
 
 ### `useSubscribeAllSignals` - for advanced wildcard subscriptions
 
@@ -468,7 +468,7 @@ core/notification-frontend/src/...        # Consume only if you need UI side-eff
 
 ### 2. Trust the auto-invalidator
 
-For "data should refresh when X changes" cases, just keep the relevant signals firing on the backend and write normal queries on the frontend. Do not add `useSignal` handlers that only call `refetch()` or `queryClient.invalidateQueries(...)` - they are noise that the auto-invalidator covers automatically.
+For "data should refresh when X changes" cases, just keep the relevant signals firing on the backend and write normal queries on the frontend. Do not add `useSignal` handlers that only call `refetch()` or `usePluginQueryInvalidation()` - they are noise that the auto-invalidator covers automatically.
 
 ### 3. Use Specific Signal Types
 
@@ -558,7 +558,7 @@ useSignal(THING_CHANGED, ({ systemIds }) => {
 const thing = client.getThing.useGatedQuery({ systemId });
 ```
 
-If you find a `useSignal` handler whose body is only a `refetch()` or `queryClient.invalidateQueries(...)`, delete it. If the signal is owned by a different plugin than the query you want to refresh, add it to `foreignSignals` on your plugin instead.
+If you find a `useSignal` handler whose body is only a `refetch()` or `usePluginQueryInvalidation()`, delete it. If the signal is owned by a different plugin than the query you want to refresh, add it to `foreignSignals` on your plugin instead.
 
 ---
 
