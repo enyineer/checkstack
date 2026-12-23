@@ -125,6 +125,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
 
   protected async connect({ config, signal }: HealthCheckConnectParams<HttpCheckConfig>) {
     // `config` is already validated and typed
+    return openHttpClient({ config, signal });
   }
   // ... the other members: category, transport, result, aggregatedResult, mergeResult
 }
@@ -156,19 +157,21 @@ You need a new version when an old value no longer parses or changes its meaning
 
 **Version 1:**
 ```typescript
-const configV1 = z.object({
+export const configV1 = z.object({
   url: z.url().max(2048).describe("URL to check"),
   timeout: z.number().int().min(100).max(600_000).describe("Timeout in ms"),
 });
+export type ConfigV1 = z.infer<typeof configV1>;
 ```
 
 **Version 2:** Add `method` field
 ```typescript
-const configV2 = z.object({
+export const configV2 = z.object({
   url: z.url().max(2048).describe("URL to check"),
   timeout: z.number().int().min(100).max(600_000).describe("Timeout in ms"),
   method: z.enum(["GET", "POST", "HEAD"]).describe("HTTP method"),
 });
+export type ConfigV2 = z.infer<typeof configV2>;
 ```
 
 ### Add the migration and bump the version
@@ -197,6 +200,13 @@ omitted). A step that reads a field the previous version does not have, or a
 chain whose last step produces the wrong shape, is a compile error:
 
 ```typescript
+export const configV4 = z.object({
+  url: z.url().max(2048),
+  method: z.enum(["GET", "POST", "HEAD"]),
+  headers: z.record(z.string(), z.string()),
+  timeoutMs: z.number().int().min(100).max(600_000),
+});
+
 export const httpCheckConfig = new Versioned({
   version: 4,
   schema: configV4,
@@ -305,13 +315,13 @@ validate. Two helpers do exactly that:
 ```typescript
 // Runtime / read path: migrate, then validate LENIENTLY (unknown keys are
 // stripped). A stored config that picked up a now-removed key survives.
-const config = await versioned.parseAssumingV1(rawData);
+const running = await versioned.parseAssumingV1(rawData);
 
 // Editor / validation path: migrate, then validate STRICTLY (unknown keys
 // on a plain-object schema are REJECTED). Removed/renamed fields are
 // migrated away first, so they don't error - but a genuine typo the
 // migration does not account for still surfaces to the operator.
-const config = await versioned.parseStrictAssumingV1(rawData);
+const edited = await versioned.parseStrictAssumingV1(rawData);
 ```
 
 For a `version: 1` config with no migrations both are just a validate; for
@@ -447,11 +457,11 @@ const config = await strategy.config.parseStrictAssumingV1(authoredConfig);
 
 Always increment version by 1:
 
-```typescript
-// ✅ Good
+```text
+✅ Good
 version: 1 -> 2 -> 3 -> 4
 
-// ❌ Bad
+❌ Bad
 version: 1 -> 3 -> 5
 ```
 

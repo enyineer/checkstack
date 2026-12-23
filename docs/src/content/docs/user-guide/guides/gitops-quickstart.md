@@ -31,7 +31,7 @@ Copy the token. You will paste it into Checkstack in step 4.
 
 ## 3. Open the GitOps page in Checkstack
 
-Sign in as a user with the `gitops.providers.manage` access rule (included in the administrator role). Open **Settings > Organization > GitOps** (`/settings/gitops`).
+Sign in as a user with the `gitops.provider.manage` access rule (included in the administrator role). Open **Settings > Organization > GitOps** (`/settings/gitops`).
 
 The page has two tabs:
 

@@ -57,7 +57,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(DashboardDataSourceSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: DataSourceQueryEditorProps
-  metadata: { /* DashboardDataSourceMetadata: fill in id: ..., label: ..., description: ..., produces: ..., defaultQuery: ..., normalizeQuery: ..., describeQuery: ..., useQueryData: ... */ },
+  metadata: { id, label, description, produces, defaultQuery, normalizeQuery, describeQuery, useQueryData }, // required fields of DashboardDataSourceMetadata
 });
 ```
 
@@ -91,7 +91,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(DashboardTemplatePanelsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* DashboardTemplatePanelsMetadata: fill in templateId: ..., panels: ... */ },
+  metadata: { templateId, panels }, // required fields of DashboardTemplatePanelsMetadata
 });
 ```
 
@@ -159,6 +159,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(DashboardVisualizationSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: VisualizationProps
-  metadata: { /* DashboardVisualizationMetadata: fill in id: ..., label: ..., description: ..., acceptsQueries: ..., accepts: ..., options: ..., defaultOptions: ..., defaultSize: ... */ },
+  metadata: { id, label, description, acceptsQueries, accepts, options, defaultOptions, defaultSize }, // required fields of DashboardVisualizationMetadata
 });
 ```

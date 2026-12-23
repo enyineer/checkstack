@@ -35,7 +35,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(StatusPageScopeSourceSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* StatusPageScopeSourceMetadata: fill in loadScopeOptions: ... */ },
+  metadata: { loadScopeOptions }, // required fields of StatusPageScopeSourceMetadata
 });
 ```
 
@@ -80,7 +80,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(PublicEventDetailSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: PublicEventDetailContext
-  metadata: { /* PublicEventDetailMetadata: fill in kind: ... */ },
+  metadata: { kind }, // required fields of PublicEventDetailMetadata
 });
 ```
 
@@ -127,7 +127,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(StatusWidgetEditorPartSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: StatusWidgetEditorPartProps
-  metadata: { /* StatusWidgetEditorPartMetadata: fill in partId: ..., keys: ... */ },
+  metadata: { partId, keys }, // required fields of StatusWidgetEditorPartMetadata
 });
 ```
 
@@ -172,6 +172,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(StatusWidgetRendererSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: StatusWidgetRendererProps
-  metadata: { /* StatusWidgetRendererMetadata: fill in widgetTypeId: ... */ },
+  metadata: { widgetTypeId }, // required fields of StatusWidgetRendererMetadata
 });
 ```

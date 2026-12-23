@@ -130,9 +130,9 @@ An automation is an editable TREE of steps that are re-ordered, nested and dupli
 
 ```ts
 // Marker stored in the definition (`automation-backend/src/action-config-secrets.ts`):
-"__autosecret__:<scopeToken>:<secretId>"
+const marker = `__autosecret__:${scopeToken}:${secretId}`;
 // Internal-secret key:
-["automation", automationId, scopeToken, secretId]
+const key = ["automation", automationId, scopeToken, secretId];
 ```
 
 - **Write paths:** `createAutomation`, `updateAutomation` (including the AI `automation.propose` / update tools, which call them), the GitOps `Automation` reconciler and deletes all run the channel. A blank or absent secret keeps the stored value (a step pairs with the stored step of the same `id`, or the same position and action when it has none), the clear sentinel drops it, and `pruneScopeSecrets` / `deleteScopeSecrets` remove what a write orphans. A duplicated step gets its own copy of the secret. A marker copied from another automation or another field is rejected with a `BAD_REQUEST` that asks you to enter the value again. Writes to one automation are serialized under a per-automation advisory lock.

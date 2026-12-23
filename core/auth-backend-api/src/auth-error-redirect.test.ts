@@ -1,8 +1,11 @@
 import { describe, it, expect } from "bun:test";
+import { notFound } from "@checkstack/backend-api";
 import {
   buildAuthErrorUrl,
   encodeAuthError,
   redirectToAuthError,
+  signInErrorMessage,
+  SignInRefusedError,
 } from "./auth-error-redirect";
 
 const FRONTEND = "https://app.test";
@@ -62,5 +65,29 @@ describe("redirectToAuthError", () => {
     expect(response.headers.get("location")).toBe(
       "https://app.test/auth/error?error=Session_expired",
     );
+  });
+});
+
+describe("signInErrorMessage", () => {
+  const fallback = "Sign-in failed. Try again.";
+  const shown = (error: unknown) => signInErrorMessage({ error, fallback });
+
+  it("shows a refusal meant for the person", () => {
+    expect(shown(new SignInRefusedError("You have no account here yet."))).toBe(
+      "You have no account here yet.",
+    );
+    expect(shown(notFound({ what: "Role" }))).toBe("Role not found");
+  });
+
+  it("never shows what a connection or a library says", () => {
+    for (const error of [
+      new Error("connect ECONNREFUSED ldap://10.0.4.12:389"),
+      Object.assign(new Error("bind DN cn=svc,dc=corp rejected"), { code: 49 }),
+      Object.assign(new Error("relation user missing"), { code: "INTERNAL_SERVER_ERROR", status: 500 }),
+      "text",
+      undefined,
+    ]) {
+      expect(shown(error)).toBe(fallback);
+    }
   });
 });

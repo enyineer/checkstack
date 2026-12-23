@@ -7,18 +7,49 @@ description: "Prove that the signed-in user controls an outside address with a 6
 
 ## Issue and confirm
 
-You need two procedures: one that sends a code to the address, one that checks what the user types. Depend on `coreServices.verification` in `registerInit` and hand the service to your router:
+You need two procedures: one that sends a code to the address, one that checks what the user types. Declare them in the contract of your `-common` package:
 
 ```ts
+import { proc } from "@checkstack/common";
+import { z } from "zod";
+
+export const connectContract = {
+  requestCode: proc({
+    userType: "user",
+    access: [],
+    docs: { summary: "Send a code to the account." },
+    operationType: "mutation",
+    ai: { exclude: "Only the person can prove that the account is theirs." },
+  })
+    .input(z.object({ account: z.string().min(1).max(200) }))
+    .output(z.object({ challengeId: z.string() })),
+
+  confirmCode: proc({
+    userType: "user",
+    access: [],
+    docs: { summary: "Check the code and connect the account." },
+    operationType: "mutation",
+    ai: { exclude: "Only the person can prove that the account is theirs." },
+  })
+    .input(z.object({ challengeId: z.string().min(1).max(64), code: z.string().min(1).max(20) }))
+    .output(z.object({ ok: z.boolean() })),
+};
+```
+
+Depend on `coreServices.verification` in `registerInit` and hand the service to your router:
+
+```ts
+import { connectContract } from "@acme/connect-common";
 import { ORPCError } from "@orpc/server";
-import { implementContract, type VerificationService } from "@checkstack/backend-api";
+import { implementContract, type RealUser, type VerificationService } from "@checkstack/backend-api";
 import { resolveText } from "@checkstack/common";
 
 export const createConnectRouter = ({ verification }: { verification: VerificationService }) => {
   const os = implementContract(connectContract);
   return os.router({
     // 1. The signed-in user asks to connect something.
-    requestCode: os.requestCode.handler(async ({ input, context: { user } }) => {
+    requestCode: os.requestCode.handler(async ({ input, context }) => {
+      const user = context.user as RealUser; // `userType: "user"` lets nobody else in
       const issued = await verification.issue({
         userId: user.id,
         purpose: "acme-chat.identity", // <pluginId>.<what>
@@ -40,7 +71,8 @@ export const createConnectRouter = ({ verification }: { verification: Verificati
     }),
 
     // 3. Later, the same signed-in user types the code.
-    confirmCode: os.confirmCode.handler(async ({ input, context: { user } }) => {
+    confirmCode: os.confirmCode.handler(async ({ input, context }) => {
+      const user = context.user as RealUser;
       const result = await verification.confirm({
         userId: user.id,
         purpose: "acme-chat.identity",

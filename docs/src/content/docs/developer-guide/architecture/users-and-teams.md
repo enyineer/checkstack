@@ -92,18 +92,20 @@ Privacy is a marker tuple, not a column. The special `public:*` subject with a
 readable. So a user has access to a resource when either of the following is
 true:
 
-1. The object has no team grants and is not private, and they hold a role that
-   includes the relevant *global* access rule (e.g. `catalog.system.read` or
-   `*`). This is the default-open path most objects take.
-2. They are a member of a team holding a relation that satisfies the action
-   (read needs `viewer`/`editor`/`owner`; manage needs `editor`/`owner`).
+1. The object is not private, and they hold a role that includes the relevant
+   *global* access rule (e.g. `catalog.system.read` or `*`). A team grant on the
+   object does not change this: only **private** closes the global path.
+2. They are a member of a team whose relation on the object satisfies the
+   action: `viewer` reads, `responder` reads and operates, `editor` also manages,
+   `owner` also shares. A role on a system also applies to the objects that
+   inherit from it (incidents, health checks, ...).
 
 Anonymous visitors hold no team grants, so they only ever take path 1: a
 private object is never visible to them, even when the `anonymous` role holds
 the global read rule.
 
 The pure decision is `evaluateAccess` in
-[`relation-tuple-store.ts`](https://github.com/enyineer/checkstack/blob/main/core/auth-backend/src/relation-tuple-store.ts).
+[`team-access.ts`](https://github.com/enyineer/checkstack/blob/main/core/common/src/team-access.ts).
 Team management lives in
 [`TeamsTab.tsx`](https://github.com/enyineer/checkstack/blob/main/core/auth-frontend/src/components/TeamsTab.tsx).
 
@@ -143,7 +145,8 @@ section is the architectural map.
   team gets the `owner` relation, plus (unless `isPrivate`) the object stays
   globally readable.
 - **`deleteObjectRelations`** - drop every tuple for a deleted object, so its
-  grants do not outlive it. Call it from your delete handler.
+  grants do not outlive it. Declare `deletes` on the delete procedure and the
+  platform does this for you; call it only for a delete outside a procedure.
 
 ### When NOT to use them
 
@@ -152,20 +155,10 @@ section is the architectural map.
   the declared `access:` array (enforced by `implementContract`) on each procedure; you do
   not need to call into auth-backend at all.
 
-## Deferred to v1.1
+## What is not recorded or exported
 
-The following are intentionally out of scope for v1.0 and tracked separately:
-
-- **Audit logging** - there is no built-in audit log of role / team / grant
-  changes. Plugins that need one today must roll their own.
-- **User and team CSV export** - there is no built-in bulk export. The data is
-  queryable via the existing list endpoints; bulk export is a UI ergonomic, not
-  a missing capability.
-- **Team-scoped resource-management UI** - today admins manage team grants from
-  the Teams tab. A future enhancement will let resource owners (catalog,
-  healthcheck, etc.) share their resources with a team directly from the
-  resource's page, without round-tripping through Settings > Teams and access.
-- **Deletion side-effect handling** - cascade rules when a user leaves the
-  system and similar cleanup polish are tracked for v1.1. Current behavior:
-  callers must invoke `deleteObjectRelations` on the auth contract themselves
-  when they delete a resource.
+- **Role, team and grant changes** have no audit log. Account links, channel
+  identities and team syncs are recorded and readable with
+  `auth.getIdentityAuditLog`.
+- **Users and teams** have no bulk export. List them with
+  `auth.getUsers` and `auth.getTeams`.

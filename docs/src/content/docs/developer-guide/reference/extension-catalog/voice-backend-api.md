@@ -29,7 +29,7 @@ import { callConversationEngineExtensionPoint } from "@checkstack/voice-backend-
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(callConversationEngineExtensionPoint).register(/* engine: CallConversationEngine */);
+env.getExtensionPoint(callConversationEngineExtensionPoint).register(engine); // engine: CallConversationEngine
 ```
 
 ### `voice.flowNodeType`
@@ -54,7 +54,7 @@ import { flowNodeTypeExtensionPoint } from "@checkstack/voice-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(flowNodeTypeExtensionPoint).register(/* definition: FlowNodeTypeDefinition */);
+env.getExtensionPoint(flowNodeTypeExtensionPoint).register(definition); // definition: FlowNodeTypeDefinition
 ```
 
 ### `voice.provider`
@@ -79,7 +79,7 @@ import { voiceProviderExtensionPoint } from "@checkstack/voice-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(voiceProviderExtensionPoint).register(/* provider: VoiceProvider<TConfig> */);
+env.getExtensionPoint(voiceProviderExtensionPoint).register(provider); // provider: VoiceProvider<TConfig>
 ```
 
 ### `voice.speechLibrary`
@@ -104,7 +104,7 @@ import { speechLibraryExtensionPoint } from "@checkstack/voice-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(speechLibraryExtensionPoint).register(/* args: SpeechLibraryRegisterArgs */);
+env.getExtensionPoint(speechLibraryExtensionPoint).register(args); // args: SpeechLibraryRegisterArgs
 ```
 
 ### `voice.speechToText`
@@ -129,7 +129,7 @@ import { speechToTextEngineExtensionPoint } from "@checkstack/voice-backend-api"
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(speechToTextEngineExtensionPoint).register(/* engine: SpeechToTextEngine */);
+env.getExtensionPoint(speechToTextEngineExtensionPoint).register(engine); // engine: SpeechToTextEngine
 ```
 
 ### `voice.ttsEngine`
@@ -154,5 +154,5 @@ import { ttsEngineExtensionPoint } from "@checkstack/voice-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(ttsEngineExtensionPoint).register(/* engine: TtsEngine */);
+env.getExtensionPoint(ttsEngineExtensionPoint).register(engine); // engine: TtsEngine
 ```

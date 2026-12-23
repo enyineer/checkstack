@@ -113,6 +113,8 @@ export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
   // Raise the version with a migration step when FooQuerySchema changes shape.
   query: new Versioned({ version: 1, schema: FooQuerySchema }),
   requiredFields: ["queueId"],
+  // The capabilities a viewer needs, for the editor's public access warning.
+  requiredCapabilities: ["foo.view"],
   ai: {
     useFor: "Backlog of a message queue over time.",
     howToFill: "queueId: from {{tool:foo.listQueues}}. metric: depth (messages) or age (seconds).",
@@ -130,13 +132,20 @@ A panel stores the query document your data source defined, so changing the sche
 
 ```ts
 import { migrationChain, Versioned } from "@checkstack/common";
+import { z } from "zod";
 
-export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
+// The new shape: `metric` is now called `measure`.
+const FooQuerySchemaV2 = z.object({
+  queueId: z.string().default(""),
+  measure: z.enum(["depth", "age"]).default("depth"),
+});
+
+const fooDataSourceSpec = defineDashboardDataSourceSpec<z.infer<typeof FooQuerySchemaV2>>({
   // ...
   query: new Versioned({
     version: 2,
-    schema: FooQuerySchema,
-    migrations: migrationChain<Record<string, unknown>>().step({
+    schema: FooQuerySchemaV2,
+    migrations: migrationChain<FooQuery>().step({
       fromVersion: 1,
       toVersion: 2,
       description: "Rename metric to measure",
@@ -153,7 +162,7 @@ Put the result of `defineDashboardDataSource` in your frontend plugin's `extensi
 ```ts
 import { extensionScope } from "@checkstack/frontend-api";
 import { defineDashboardDataSource } from "@checkstack/dashboards-common";
-import { fooDataSourceSpec, type FooQuery } from "@checkstack/foo-common";
+import { fooDataSourceSpec, type FooQuery } from "@acme/foo-common";
 
 // Pass `FooQuery` explicitly: a schema with .default()s does not infer it.
 export const fooDataSource = defineDashboardDataSource<FooQuery>({
@@ -267,7 +276,7 @@ The example query is what the editor and the AI start from, so prove that it par
 import "@checkstack/test-utils-frontend/setup";
 import { expect, it } from "bun:test";
 import { renderPlugin } from "@checkstack/test-utils-frontend";
-import { fooDataSourceSpec } from "@checkstack/foo-common";
+import { fooDataSourceSpec } from "@acme/foo-common";
 import { TopologyPanel } from "./TopologyPanel";
 import fooPlugin from "./index";
 
@@ -301,7 +310,7 @@ Register your data source spec and any widget from your backend's `init`:
 ```ts
 import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend-api";
 import { defineDashboardWidgetSpec } from "@checkstack/dashboards-common";
-import { fooDataSourceSpec } from "@checkstack/foo-common";
+import { fooDataSourceSpec } from "@acme/foo-common";
 import { fooSnapshotReader } from "./dashboard-snapshot-readers";
 
 init: async () => {
@@ -365,6 +374,7 @@ The backend contract (`DashboardsApi`) exposes `listDashboards`, `listDashboards
 
 ```ts
 createDashboard: proc({
+  // ...
   access: [dashboardsAccess.dashboard.manage],
   instanceAccess: {
     by: "create",
@@ -372,7 +382,7 @@ createDashboard: proc({
     idField: "id",
     parent: { type: catalogResourceTypes.system, idParam: "systemId" },
   },
-})
+}),
 ```
 
 ## Export format

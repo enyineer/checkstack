@@ -3,7 +3,7 @@ title: Tool registry
 description: The AiTool contract, the register and expose extension points, effect classification, and the principal-to-allowed-tools resolver.
 ---
 
-The tool registry is the spine of the AI platform. Plugins contribute tools through two extension points, the resolver decides which tools a principal may see, and one serializer turns a tool into the JSON Schema both transports consume. This page is the Phase 1 reference for those contracts.
+The tool registry is the spine of the AI platform. Plugins contribute tools through `aiToolExtensionPoint` or by projecting a procedure, the resolver decides which tools a principal may see, and one serializer turns a tool into the JSON Schema both transports consume. This page is the reference for those contracts.
 
 ## The AiTool contract
 
@@ -27,7 +27,7 @@ export interface AiTool<TInput = unknown, TOutput = unknown, TPrincipal = unknow
   effect: "read" | "mutate" | "destructive";
   /** Fully-qualified access-rule IDs: same vocabulary autoAuthMiddleware enforces. */
   requiredAccessRules: string[];
-  /** Optional dry-run for mutate / destructive tools (Phase 3). */
+  /** Optional dry-run for mutate / destructive tools. */
   dryRun?(args: { input: TInput; principal: TPrincipal }): Promise<unknown>;
   /** The actual call. For mutate / destructive this is only reached via apply. */
   execute(args: { input: TInput; principal: TPrincipal }): Promise<TOutput>;
@@ -81,6 +81,7 @@ Declare an `ai` block on the contract procedure. `ai-backend` auto-projects it f
 listIncidents: proc({
   userType: "authenticated",
   access: [incidentAccess.incident.read],
+  instanceAccess: { by: "listFilter" },
   ai: {
     label: "List incidents",
     effect: "read",

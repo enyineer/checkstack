@@ -296,10 +296,14 @@ import { FollowButton, FollowStatesProvider } from "@checkstack/notification-fro
   label={incident.title}
   parents={incident.systemIds.map((id) => followRef(catalogSystemTarget, id))}
 />
+```
 
+```tsx
 // A list page: follow one alert type everywhere
 <FollowButton everything alertType={incidentAlertType} />
+```
 
+```tsx
 // Table rows: icon only, one request for the whole table
 const items = useMemo(() => systems.map((s) => followRef(catalogSystemTarget, s.id)), [systems]);
 <FollowStatesProvider items={items}>
@@ -342,7 +346,7 @@ ext.metadata(FollowDetailsSlot, {
 import { expect, mock, test } from "bun:test";
 import { createTestPlugin, mockApi } from "@checkstack/test-utils-backend";
 import { NotificationApi } from "@checkstack/notification-common";
-import { backupHooks } from "@checkstack/backup-common";
+import { backupHooks } from "@acme/backup-common";
 import plugin from "./index";
 
 test("a failed backup reaches the followers of the system", async () => {
@@ -353,7 +357,7 @@ test("a failed backup reaches the followers of the system", async () => {
   });
   await app.boot();
 
-  await app.fireHook(backupHooks.runFailed, { systemId: "sys-1" });
+  await app.fireHook({ hook: backupHooks.runFailed, payload: { systemId: "sys-1" } });
 
   expect(notifyFollowers.mock.calls[0]).toMatchObject([
     { alertTypeId: "backup.backups", about: [{ targetTypeId: "catalog.system", resourceKey: "sys-1" }] },

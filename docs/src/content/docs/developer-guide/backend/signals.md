@@ -56,6 +56,8 @@ import { emitsSignal } from "@checkstack/signal-common";
 updateSatellite: proc({
   userType: "authenticated",
   access: [satelliteAccess.satellite.manage],
+  instanceAccess: { by: "id", idParam: "id" },
+  ai: { label: "Update satellite", effect: "mutate", description: "Change a satellite." },
   emits: emitsSignal({
     signal: SATELLITE_CONFIG_CHANGED,
     payload: ({ output }: { input: unknown; output: { id: string } }) => ({
@@ -72,7 +74,6 @@ updateSatellite: proc({
 The full id is always `${pluginId}.${id}`. Write the local id in lower case, with dots and underscores:
 
 - `notification.received`
-- `notification.read`
 - `healthcheck.run.completed`
 - `healthcheck.system.status_changed`
 - `dependency.warnings.changed`
@@ -90,10 +91,10 @@ import { healthCheckAccess } from "./access";
 export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
   plugin: pluginMetadata,
   id: "run.completed",
-  scope: { resourceKey: (payload: { systemId: string }) => payload.systemId },
   // Guests get live runs only after an admin grants this rule to the Anonymous role.
   accessRule: healthCheckAccess.status,
   payloadSchema: z.object({ systemId: z.string(), status: z.string() }),
+  scope: { resourceKey: ({ systemId }) => systemId },
 });
 ```
 
@@ -147,7 +148,7 @@ The broadcast / sendToUser / sendToUsers / sendToAuthorizedUsers methods all rea
 #### Broadcast to everyone
 
 ```typescript
-import { WIDGET_CHANGED } from "@checkstack/widget-common";
+import { WIDGET_CHANGED } from "@acme/widget-common";
 
 // Every signed-in browser receives this, so the payload carries ids only
 await signalService.broadcast({
@@ -207,7 +208,7 @@ sequenceDiagram
 ```
 
 ```typescript
-import { WIDGET_CHANGED, widgetAccess } from "@checkstack/widget-common";
+import { WIDGET_CHANGED, widgetAccess } from "@acme/widget-common";
 
 // Only users who may read THIS widget receive the signal
 await signalService.sendToAuthorizedUsers({
@@ -370,6 +371,7 @@ When a backend pod shuts down (a rolling deploy) it sends a WebSocket close fram
 ```ts
 import { computeReconnect } from "./reconnect-delay.logic";
 
+let attempts = 0;
 ws.addEventListener("close", (event) => {
   const { delayMs, nextAttempts } = computeReconnect({
     attempts,
@@ -475,15 +477,25 @@ Prefer multiple specific signals over one generic signal:
 
 ```typescript
 // ✅ Good
-const NOTIFICATION_RECEIVED = createSignal({ plugin: pluginMetadata, id: "received", scope: "plugin", payloadSchema: ... });
-const NOTIFICATION_READ     = createSignal({ plugin: pluginMetadata, id: "read",     scope: "plugin", payloadSchema: ... });
+const NOTIFICATION_RECEIVED = createSignal({
+  plugin: pluginMetadata,
+  id: "received",
+  payloadSchema: z.object({ notificationId: z.string() }),
+  scope: "plugin",
+});
+const NOTIFICATION_READ = createSignal({
+  plugin: pluginMetadata,
+  id: "read",
+  payloadSchema: z.object({ notificationId: z.string() }),
+  scope: "plugin",
+});
 
 // ❌ Avoid
 const NOTIFICATION_EVENT = createSignal({
   plugin: pluginMetadata,
   id: "event",
+  payloadSchema: z.object({ type: z.enum(["received", "read"]), notificationId: z.string() }),
   scope: "plugin",
-  payloadSchema: z.object({ type: z.enum(["received", "read"]), ... }),
 });
 ```
 
@@ -553,9 +565,11 @@ function createSignal<T>(props: {
   plugin: Pick<PluginMetadata, "pluginId">;
   id: string;
   payloadSchema: z.ZodType<T>;
+  /** How the frontend narrows its cache invalidation. */
   scope: "plugin" | { resourceKey: (payload: T) => string | undefined };
-  accessRule?: SignalAccessRule; // the rule an anonymous visitor needs
-}): Signal<T>
+  /** Lets anonymous sockets that hold this rule receive the signal. */
+  accessRule?: SignalAccessRule;
+}): Signal<T>;
 
 interface Signal<T> {
   id: string;
@@ -595,10 +609,11 @@ interface SignalService {
 
 ```typescript
 // Provider component (mounts the WebSocket)
-function SignalProvider(props: {
+interface SignalProviderProps {
   children: React.ReactNode;
   backendUrl?: string;
-}): JSX.Element;
+}
+declare const SignalProvider: React.FC<SignalProviderProps>;
 
 // Subscribe to a single typed signal: use ONLY for non-cache UI side-effects.
 function useSignal<T>(

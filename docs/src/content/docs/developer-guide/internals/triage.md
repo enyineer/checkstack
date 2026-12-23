@@ -80,8 +80,8 @@ interface HomePreferences {
   scope: string | null;                         // a scope id such as `catalog.teams`, or `all`; null = the server default applies
   hiddenSections: string[];                     // lower-band Home sections the user hid
   lastVisitAt: string | null;                   // ISO; stamped by recordHomeVisit
-  saved: boolean;                               // false = no scope chosen yet
 }
+// getHomePreferences also returns `saved: boolean`; false = no scope chosen yet
 // setHomePreferences input: every field optional, at least one required
 interface SetHomePreferencesInput {
   scope?: string;

@@ -12,9 +12,9 @@ This page is for people who change the system page. To add something to it from 
 | `healthcheck` | system | status, since, environments, failing checks (locations, newest failing result) | status transitions, configuration change log |
 | `incident` | system | open incidents (`INC-<n>`), status forced by a health override | opened, status changes |
 | `maintenance` | system | scheduled and running windows, `maintenance` status while running | scheduled, started, completed |
-| `dependency` | `dependency.read` | downstream reach (3 hops), unreadable systems counted as hidden | - |
+| `dependency` | `dependency.dependency.read` | downstream reach (3 hops), unreadable systems counted as hidden | - |
 | `slo` | system | breaching (down) and at-risk (degraded) objectives | - |
-| `anomaly` | `anomaly.feed.read` | confirmed, unsuppressed anomalies | - |
+| `anomaly` | `anomaly.anomaly_feed.read` | confirmed, unsuppressed anomalies | - |
 | `status-page`, `automation`, `gitops` | caller's own rights (platform reads) | status page components | automation runs, GitOps syncs of the System entity |
 
 ## The health-check change log

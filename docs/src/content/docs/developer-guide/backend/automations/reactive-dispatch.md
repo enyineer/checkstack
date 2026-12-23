@@ -31,9 +31,9 @@ The Stage-1 payload is the validated `ENTITY_CHANGED`; the Stage-2 job is a disc
 export const EntityChangedSchema = z.object({
   kind: z.string(),
   id: z.string(),
-  prev: z.record(z.unknown()).nullable(), // null on create
-  next: z.record(z.unknown()).nullable(), // null on remove (tombstone)
-  delta: z.record(z.unknown()),
+  prev: z.record(z.string(), z.unknown()).nullable(), // null on create
+  next: z.record(z.string(), z.unknown()).nullable(), // null on remove (tombstone)
+  delta: z.record(z.string(), z.unknown()),
   changedFields: z.array(z.string()),
   actor: ActorSchema,
   occurredAt: z.string(), // ISO

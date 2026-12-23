@@ -67,7 +67,7 @@ The model is not part of the image. `plugins/speech-whisper-backend/src/speech-m
 Whisper models use the same state as every library entry (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)):
 
 - **The decision is shared.** The install row of `whisper-cpp` in `speech_installs` pins the chosen model (URL, SHA-256, size). Uninstalling deletes the row.
-- **The file is per pod.** Each pod's reconciler keeps it at `<CHECKSTACK_DATA_DIR>/voice/engines/whisper-cpp/<file>` and reports `ready` in `speech_pod_installs` only when the stamp of the pins is on its volume. `localFile({ entryId })` hands that path to the whisper engine, and only once the file is ready on THIS pod.
+- **The file is per pod.** Each pod's reconciler keeps it at `<CHECKSTACK_DATA_DIR>/voice/engines/whisper-cpp/<file>` and reports `ready` in `speech_pod_installs` only when the stamp of the pins is on its volume. `localFiles()` hands that path to the whisper engine, and only once the file is ready on THIS pod.
 - **Shared storage.** With a large-file storage adapter the model is downloaded once, under a database lease, into the `voice-speech` namespace; the other pods pull it from there. An administrator can also upload the file (`PUT /api/voice/speech-upload/<entryId>/<sha256>`), so no pod needs internet access.
 - **A shared volume needs no change.** If every pod mounts the same `voice/engines/` directory the stamp is already there and nothing is downloaded twice.
 

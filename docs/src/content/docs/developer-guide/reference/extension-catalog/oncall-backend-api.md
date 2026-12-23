@@ -29,7 +29,7 @@ import { pagingSyncProviderExtensionPoint } from "@checkstack/oncall-backend-api
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(pagingSyncProviderExtensionPoint).register(/* provider: PagingSyncProvider<TConfig> */);
+env.getExtensionPoint(pagingSyncProviderExtensionPoint).register(provider); // provider: PagingSyncProvider<TConfig>
 ```
 
 ### `oncall.scheduleProvider`
@@ -54,5 +54,5 @@ import { scheduleProviderExtensionPoint } from "@checkstack/oncall-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(scheduleProviderExtensionPoint).register(/* provider: ScheduleProvider<TConfig> */);
+env.getExtensionPoint(scheduleProviderExtensionPoint).register(provider); // provider: ScheduleProvider<TConfig>
 ```

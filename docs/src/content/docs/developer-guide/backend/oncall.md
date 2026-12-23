@@ -64,7 +64,7 @@ export interface ScheduleProvider<TConfig = unknown>
   testConnection(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
   /** capabilities.shifts */
   listSchedules?(args: { config: TConfig; cursor: string | null }): Promise<{
-    schedules: ProviderSchedule[]; // id, name, description?, timeZone?, url?
+    schedules: readonly ProviderSchedule[]; // id, name, description?, timeZone?, url?
     nextCursor: string | null;
   }>;
   listShifts?(args: {
@@ -73,7 +73,7 @@ export interface ScheduleProvider<TConfig = unknown>
     from: Date;
     to: Date;
     cursor: string | null;
-  }): Promise<{ shifts: ProviderShift[]; nextCursor: string | null }>;
+  }): Promise<{ shifts: readonly ProviderShift[]; nextCursor: string | null }>;
   /** capabilities.alerts */
   createAlert?(args: CreateAlertArgs<TConfig>): Promise<{ externalAlertId: string }>;
   resolveAlert?(args: { config: TConfig; externalServiceId: string; externalAlertId: string }): Promise<void>;

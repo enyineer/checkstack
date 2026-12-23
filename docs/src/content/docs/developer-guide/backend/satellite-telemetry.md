@@ -121,7 +121,7 @@ export interface SatelliteCapabilityHandler<TPayload = unknown> {
 A satellite agent advertises opaque capability ids when it authenticates (`log-receivers`, `telemetry-pull`, ...). The satellite plugin knows none of them: the plugin that serves an id describes it on its handler with `advertises`, and the satellite pages show that label and explainer on the badges.
 
 ```ts
-satelliteCapabilities.register({
+env.getExtensionPoint(satelliteCapabilityExtensionPoint).register({
   id: "forward",
   advertises: [
     {

@@ -19,9 +19,10 @@ Each procedure declares an optional structured `docs` block in its `meta`. The s
 ## Document a procedure
 
 ```ts
-incidentCreate: proc({
+createIncident: proc({
   userType: "authenticated",
   access: [incidentAccess.incident.manage],
+  instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
   ai: { label: "Open incident", effect: "mutate", description: "Open a new incident for one or more systems." },
   docs: {
     summary: "Open a new incident for one or more systems",
@@ -32,7 +33,7 @@ incidentCreate: proc({
     errors: [{ code: "NOT_FOUND", when: "A listed system does not exist." }],
     idempotent: false,
   },
-});
+}),
 ```
 
 Rules of thumb:

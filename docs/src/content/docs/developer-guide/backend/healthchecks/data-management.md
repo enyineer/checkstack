@@ -30,7 +30,7 @@ The platform automatically calculates these metrics for each bucket:
 Each run is merged into the current bucket with `mergeResult({ existing, run })`. The fields it fills come from `aggregatedResult`. Both are part of the interface, so a strategy or collector without them does not compile. [Health check strategies](/checkstack/developer-guide/backend/healthchecks/strategies/) shows how to declare the fields and write the merge.
 
 > [!NOTE]
-> The `merge*` helpers (`mergeAverage`, `mergeRate`, `mergeCounter`, `mergeMinMax`) and the state schemas come from `@checkstack/healthcheck-backend-api`. Each takes one object: `mergeAverage({ existing, value })`, `mergeRate({ existing, success })`, `mergeCounter({ existing, increment })`, `mergeMinMax({ existing, value })`. The state mergers used when buckets are combined take `{ a, b }` (for example `mergeAverageStates({ a, b })`), as do `field.mergeStates({ a, b })` and `aggregatedResult.mergeAggregatedStates({ a, b })`.
+> The `merge*` helpers take one object: `mergeAverage({ existing, value })`, `mergeRate({ existing, success })`, `mergeCounter({ existing, increment })`, `mergeMinMax({ existing, value })`. When buckets are combined, the platform calls `aggregatedResult.mergeAggregatedStates({ a, b })`, which uses the state mergers (`mergeAverageStates({ a, b })` and so on) of your fields.
 
 ## Retention job
 
@@ -99,24 +99,35 @@ Unlike `health_check_unhealthy_transitions` (which is unhealthy-only, written by
 The health-state provider exposes the live, computed health snapshot any plugin needs to answer "is this system unhealthy, and for how long?" without re-deriving the math. These are service-typed RPCs (backend-to-backend) on `HealthCheckApi`.
 
 ```typescript
-getHealthState({ systemId, configurationId? }): Promise<{
-  status: HealthCheckStatus;
-  inStatusSince: Date | null;   // null when no transition recorded
-  inStatusForMs: number;        // 0 when inStatusSince is null
-  latencyMs?: number;           // newest run
-  avgLatencyMs?: number;        // windowed (hourly aggregates)
-  p95LatencyMs?: number;        // windowed
-  successRate?: number;         // windowed, [0, 1]
-  lastRunAt?: Date;
-  inMaintenance: boolean;       // suppression-agnostic
-  evaluatedAt: Date;
-}>
+import { HealthCheckApi, type HealthStateResponse } from "@checkstack/healthcheck-common";
 
-// POST variant: resolves many systems against one shared timestamp,
-// avoiding N+1 from dashboards and multi-system automation rules.
-getBulkHealthState({ systemIds }): Promise<{
-  states: Record<string, /* same shape as above */>;
-}>
+const healthChecks = rpcClient.forPlugin(HealthCheckApi);
+
+const state: HealthStateResponse = await healthChecks.getHealthState({
+  systemId,
+  configurationId, // optional: one check instead of the whole system
+});
+
+// Resolves many systems against one shared timestamp,
+// which avoids N+1 calls from dashboards and multi-system automation rules.
+const { states } = await healthChecks.getBulkHealthState({ systemIds });
+```
+
+```ts
+interface HealthStateResponse {
+  status: "healthy" | "degraded" | "unhealthy" | "unknown";
+  inStatusSince: Date | null; // null when no transition was recorded
+  inStatusForMs: number; // 0 when inStatusSince is null
+  latencyMs?: number; // newest run
+  avgLatencyMs?: number; // windowed (hourly aggregates)
+  p95LatencyMs?: number; // windowed
+  successRate?: number; // windowed, 0 to 1
+  lastRunAt?: Date;
+  inMaintenance: boolean; // suppression-agnostic
+  transitionsInWindow: number; // status changes in the trailing window
+  transitionWindowMinutes: number; // the window that was used, default 60
+  evaluatedAt: Date;
+}
 ```
 
 `status` reflects the single check when `configurationId` is supplied, otherwise the aggregate. `inStatusSince` / `inStatusForMs` come from the aggregate state-transition table; `inMaintenance` comes from the maintenance plugin's suppression-agnostic `hasActiveMaintenance` RPC.
@@ -169,8 +180,10 @@ async getAggregatedHistory(
     endDate: Date;
     targetPoints?: number; // Default: 500
   },
-  options: { includeAggregatedResult: boolean }
-)
+  options: { includeAggregatedResult: boolean },
+) {
+  // ...
+}
 ```
 
 ## Bulk heartbeat strips
@@ -179,14 +192,14 @@ async getAggregatedHistory(
 
 ```ts
 // POST /rest/healthcheck/getBulkSystemHeartbeat
-type Input = {
+type HeartbeatInput = {
   systemIds: string[];           // at most 200 (MAX_HEARTBEAT_SYSTEMS)
   startDate: Date;               // window start; window at most 31 days
   endDate: Date;
   buckets: number;               // 12..96
   environmentId?: string | null; // only runs in this environment
 };
-type Output = {
+type HeartbeatOutput = {
   heartbeats: Record<string, Array<{
     start: string; // ISO bucket start
     status: "healthy" | "degraded" | "unhealthy" | "no_data";

@@ -27,8 +27,8 @@ interface UsageMetricsExtensionPoint {
 
 /** What every metric declares so the consent preview can describe it. */
 interface MetricDescription {
-  /** The local name; reported as `<pluginId>.<name>`. */
-  name: string;
+  /** The local id; reported as `<pluginId>.<id>`. */
+  id: string;
   label: Text;
   /** What is counted and why it is not personal data. */
   description: Text;
@@ -81,7 +81,7 @@ import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-
 const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 const incidentsOpened = usageMetrics.register({
   kind: "counter",
-  name: "incidents_opened",
+  id: "incidents_opened",
   label: "Incidents opened",
   description: "How many incidents were opened (a count, no content).",
   unit: "incidents",
@@ -97,8 +97,8 @@ toolCalls.increment({ label: tool.name });
 
 ### Naming rules
 
-- `name` must match `^[a-zA-Z0-9_-]{1,60}$`. A violation throws at registration.
-- The reported key is `<pluginId>.<name>`, with `.<label>` appended for a labeled counter or gauge. It must match `FEATURE_KEY_PATTERN` (`^[a-z0-9-]+\.[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_:.-]+)?$`, at most 160 characters). The plugin id is that of the calling plugin, so you cannot write into another plugin's namespace.
+- `id` must match `^[a-zA-Z0-9_-]{1,60}$`. A violation throws at registration.
+- The reported key is `<pluginId>.<id>`, with `.<label>` appended for a labeled counter or gauge. It must match `FEATURE_KEY_PATTERN` (`^[a-z0-9-]+\.[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_:.-]+)?$`, at most 160 characters). The plugin id is that of the calling plugin, so you cannot write into another plugin's namespace.
 - A `label` must match `^[a-zA-Z0-9][a-zA-Z0-9_:.-]{0,63}$` and, when the metric declares `labels` (a list or a pattern), also be in it. A label that does not match drops that increment silently, and a gauge label that does not match is skipped. Declare `labels` for any metric whose vocabulary you know, so a bug can never send an arbitrary string.
 - The level is part of the contract: a size defaults to `basic`, gauges and counters are `usage` (they describe per-feature behavior, which the basic level promises never to include).
 - A duplicate registration of the same key throws.

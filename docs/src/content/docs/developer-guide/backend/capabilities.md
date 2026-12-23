@@ -49,10 +49,10 @@ export interface CapabilityInput<LocalKey extends string = string> {
   scopedBy?: { type: string; via: string };
 }
 
-export function defineCapabilities<LocalKey extends string>(
-  pluginMetadata: Pick<PluginMetadata, "pluginId" | "title">,
-  definitions: Record<LocalKey, CapabilityInput<LocalKey>>,
-): Record<LocalKey, CapabilityDefinition>;
+export function defineCapabilities<LocalKey extends string>(options: {
+  plugin: Pick<PluginMetadata, "pluginId" | "title">;
+  capabilities: Record<LocalKey, CapabilityInput<LocalKey>>;
+}): Record<LocalKey, CapabilityDefinition>;
 ```
 
 ### Display names come from plugin metadata
@@ -161,7 +161,7 @@ Procedures that read or write only the signed-in person's own state declare `acc
 
 ```ts
 getTheme: proc({
-  ai: { effect: "read", description: "Get the current user's theme preference." },
+  ai: { label: "Get theme", effect: "read", description: "Get the current user's theme preference." },
   userType: "user", // personal state: scoped to the caller in the handler
   access: [],       // deliberate: no capability, no rule
 }).output(ThemeOutputSchema),

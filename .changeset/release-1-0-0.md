@@ -194,5 +194,15 @@ The breaking changes of this release are listed in the individual changesets
 and consolidated in the "Upgrading to 1.0" guide
 (`/checkstack/user-guide/installation/upgrading-to-1-0/`).
 
+This release fixes three bugs that every 0.x version has. The upgrade repairs
+what they left behind by itself:
+
+- With the BullMQ queue, failed background work was tried once and then dropped,
+  and an event several parts of Checkstack waited for reached only one of them.
+- A secret inside a group of settings could be stored unencrypted and returned
+  when the settings were read (the custom CA certificate of an LDAP sign-in, an
+  early Vault credential, the backup of integration connections).
+- A plugin that changed its id started with empty tables next to its old data.
+
 BREAKING CHANGES:
 - Removed packages (no 1.0 release; stop depending on them): `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.

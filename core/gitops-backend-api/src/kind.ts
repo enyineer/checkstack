@@ -343,8 +343,8 @@ export interface GitOpsKindExtensionPoint {
 }
 
 /**
- * Extension point for entity kinds. Plugins use it during their `register()`
- * phase to register kinds and spec extensions for the GitOps reconciler.
+ * Extension point for entity kinds. Plugins use it from their `init`
+ * to register kinds and spec extensions for the GitOps reconciler.
  *
  * @example
  * ```typescript

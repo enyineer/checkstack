@@ -3,11 +3,11 @@ title: Registering AI tools from a plugin
 description: "Add AI assistant tools from any plugin, through the tool and guidance extension points or with `ai` metadata on a contract procedure."
 ---
 
-AI tools are owned by the plugins whose domain they act on, not by `ai-backend`. A plugin contributes tools by registering them through `ai-backend`'s extension points from its own `init` (or `register`). The dependency direction is always plugin -> `@checkstack/ai-backend`; `ai-backend` never depends on a capability plugin's `*-common`. This is the contract an external plugin author follows, and it is exactly how the first-party health-check and automation tools are wired.
+AI tools are owned by the plugins whose domain they act on, not by `ai-backend`. A plugin contributes tools by registering them through `ai-backend`'s extension points from its own `init`. The dependency direction is always plugin -> `@checkstack/ai-backend-api`; `ai-backend` never depends on a capability plugin's `*-common`. This is the contract an external plugin author follows, and it is exactly how the first-party health-check and automation tools are wired.
 
 ## How tools reach the registry
 
-- **Contract `ai` metadata (default).** Every `public` / `authenticated` / `user` procedure declares an `ai` block in its contract: `{ effect, description }` to expose it, `{ exclude: "reason" }` to keep it out, or `{ handTool: <AiToolRef> }` when a hand-authored workflow tool already covers it. `ai-backend` reads `coreServices.contractRegistry` and builds the tool for you, including a real `execute` that calls the procedure as the user and, for mutate/destructive effects, a generated `dryRun` that validates the input against the procedure schema (every issue at once) and returns a readable confirm card (shape it with `ai.preview`). A plain single-procedure write therefore needs no hand-written tool. It re-syncs on `onChange` and on unregister, so there is nothing to register by hand. A read tool may add `callAssistant: true` to be offered to the phone call assistant (it never receives a tool without that opt-in, and never a write tool).
+- **Contract `ai` metadata (default).** Every `public` / `authenticated` / `user` procedure declares an `ai` block in its contract: `{ label, effect, description }` to expose it, `{ exclude: "reason" }` to keep it out, or `{ handTool: <AiToolRef> }` when a hand-authored workflow tool already covers it. `ai-backend` reads `hostServices.contractRegistry` and builds the tool for you, including a real `execute` that calls the procedure as the user and, for mutate/destructive effects, a generated `dryRun` that validates the input against the procedure schema (every issue at once) and returns a readable confirm card (shape it with `ai.preview`). A plain single-procedure write therefore needs no hand-written tool. It re-syncs on `onChange` and on unregister, so there is nothing to register by hand. A read tool may add `callAssistant: true` to be offered to the phone call assistant (it never receives a tool without that opt-in, and never a write tool).
 - `aiToolExtensionPoint` - register a hand-authored tool (a `RegisteredAiTool` with its own `execute` / `dryRun`) for what no single procedure expresses: cross-procedure propose/apply workflows, capability catalogs, script-context tools, URL probes, anything self-contained.
 - `aiGuidanceExtensionPoint` - contribute a guidance section (`{ id, title, body, tools }`) that is rendered into the prompt only for principals who can use one of the listed tools.
 
@@ -20,7 +20,7 @@ The extension points live in the contract package `@checkstack/ai-backend-api` (
 
 ```ts
 import { aiToolExtensionPoint, type AiToolContribution } from "@checkstack/ai-backend-api";
-import { MyApi, myAccess } from "@checkstack/my-common";
+import { MyApi, myAccess } from "@acme/my-common";
 
 function buildMyAiTools(): AiToolContribution[] {
   return [
@@ -52,7 +52,7 @@ for (const tool of buildMyAiTools()) {
 }
 ```
 
-A local `id` is qualified to `<pluginId>.<id>` on registration, and that is the name a model calls; an already-qualified id must be in your own namespace (e.g. `my.doThing` for plugin `my`), otherwise registration throws. Set `aliases` to keep an old name resolving after a rename. `mutate`/`destructive` tools route through [propose and apply](/checkstack/developer-guide/ai/propose-apply/) - they never run inline.
+A local `id` is qualified to `<pluginId>.<id>` on registration, and that is the name a model calls; an already-qualified id must be in your own namespace (e.g. `my.doThing` for plugin `my`), otherwise registration throws. Set `aliases` to keep an old name resolving after a rename. `mutate`/`destructive` tools route through [propose and apply](/checkstack/developer-guide/ai/propose-apply/) in chat: the user confirms a card first. Over MCP they apply directly.
 
 > [!IMPORTANT]
 > Always call plugin procedures through the `rpcClient` handed to `dryRun` /
@@ -146,12 +146,12 @@ Anything a user can build or change in the UI, an agent must be able to do as we
 Keep one definition for UI and AI: put the schema and its AI guide in your `*-common` package so the frontend renders from it and the backend registers it. The dashboards plugin is the reference: `dashboards.getBuildingBlocks`, `dashboards.propose` and the data source specs described in [System dashboards](/checkstack/developer-guide/frontend/dashboards/#ai-agents).
 
 ```ts
-// dashboards-backend register(): discovery + validated proposals + guidance
-aiToolExt.register(createGetBuildingBlocksTool({ registry }));
+// dashboards-backend init: discovery, validated proposals, guidance
+aiToolExt.register(createGetBuildingBlocksTool({ registry, getCapabilities }));
 aiToolExt.register(createDashboardsProposeTool({ registry }));
 for (const section of buildDashboardsGuidance()) aiGuidanceExt.register(section);
 ```
 
 ## Why ai-backend stays plugin-agnostic
 
-`ai-backend` is the AI platform: the tool registry + resolver, the projection mechanism, the chat agent loop, the MCP server, propose/apply, and a few genuinely cross-plugin tools (docs grounding, URL probe). It imports no capability plugin's `*-common`. Pure, shareable helpers a tool author needs - `computeFieldDiff`, the capability-summary helpers, `ScriptContextKind` - live in `@checkstack/ai-common`; `resolveScriptContext` and `buildProjectedTool` are exported from `@checkstack/ai-backend`. So a third-party plugin can author rich AI tools (including assertion diffs and script-context grounding) using only the platform packages, and adding or removing a plugin never touches `ai-backend`.
+`ai-backend` is the AI platform: the tool registry + resolver, the projection mechanism, the chat agent loop, the MCP server, propose/apply, and a few genuinely cross-plugin tools (docs grounding, URL probe). It imports no capability plugin's `*-common`. Pure, shareable helpers a tool author needs - `computeFieldDiff`, the capability-summary helpers, `ScriptContextKind` - live in `@checkstack/ai-common`; `resolveScriptContext` is exported from `@checkstack/ai-backend-api`. So a third-party plugin can author rich AI tools (including assertion diffs and script-context grounding) using only the platform packages, and adding or removing a plugin never touches `ai-backend`.

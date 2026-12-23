@@ -146,13 +146,13 @@ Home offers the scopes plugins contribute, plus the built-in `all`. A scope id i
 
 ```ts
 interface TriageScopeProvider {
-  scope: string;            // qualified, verified against your plugin
+  id: string;               // qualified (`<pluginId>.<scope>`), verified against your plugin
   label: Text;              // the switch label
   summary: Text;            // "Showing systems owned by your teams"
   emptyText?: Text;         // why it can be empty
   order?: number;           // lower first (default 100); `all` is last
   defaultCandidate?: boolean; // first candidate that resolves to a system is the default
-  aliases?: string[];       // retired ids (a bookmarked ?scope=teams still works)
+  aliases?: readonly string[]; // retired ids (a bookmarked ?scope=teams still works)
   describe?(args: { principal: AuthUser }): Promise<{ summary: string }>;
   resolveSystemIds(args: { principal: AuthUser }): Promise<TriageScopeResolution>;
 }
@@ -221,7 +221,7 @@ A task source declares the kinds it reports (`kinds: [{ id, label, actionLabel?,
 
 When a source reports a change (`notifyChanged`), triage re-reads the global sources and deletes the acknowledgements of the reported systems that recovered or escalated, so a follow-up disappears with the recovery. The same pass runs for every system in the periodic sweep as a backstop. Both read and write the shared database, so any pod gives the same result.
 
-- **Acknowledge** (`acknowledgeSystem` / `unacknowledgeSystem`) is shared and per system. Acknowledging is acting on a problem, so it is an OPERATE action: the caller needs the `triage.issues.operate` rule (capability "Acknowledge problems", Responder level) and READ access to the system (`parent` mode on `catalog.system`). A team editor or owner of the system passes through the team grant. The rule replaces the former `triage.acknowledgement.manage`. It stores the system's GLOBAL issue fingerprint and clears itself when the system recovers or escalates (a new source or a worse severity).
+- **Acknowledge** (`acknowledgeSystem` / `unacknowledgeSystem`) is shared and per system. Acknowledging is acting on a problem, so it is an OPERATE action: the caller needs the `triage.issues.operate` rule (capability "Acknowledge problems", Responder level) and READ access to the system (`parent` mode on `catalog.system`). A team editor or owner of the system passes through the team grant. It stores the system's GLOBAL issue fingerprint and clears itself when the system recovers or escalates (a new source or a worse severity).
 - **Snooze** (`snoozeSystem` / `unsnoozeSystem`) is personal, at most 7 days ahead, and also ends early on escalation. It only changes the caller's own Home, so it stays on the read rule (`triage.issues.read`), not on operate, and is decided per system like acknowledge (`parent` mode on `catalog.system`): the rule held globally or through a team grant on the system, plus read access to the system.
 
 Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are also swept by a recurring queue job (`triage-state-sweep`, every 15 minutes, one pod per tick through `scheduleRecurring`; see `sweep.ts`). The sweep deletes expired snoozes and the acknowledgements of systems that recovered or escalated, but only when every source read succeeded, so a failing source never wipes an acknowledgement. A deleted user's snoozes are removed through `env.onUserDeleted`. A deleted system's acknowledgement and snoozes are removed by a `coreHooks.resourceDeleted` subscription (work-queue delivery, durable, once per cluster; `onHook` unsubscribes it when triage is uninstalled).

@@ -19,7 +19,7 @@ The model never drafts an action config from memory. It first introspects the re
 > [!IMPORTANT]
 > `runAs` is a service-account (application) id, not a free-form string. Values like `system` or `admin` do not exist and are rejected. The model must pick one returned by `automation.listServiceAccounts`.
 
-`automation.listConnections` discovers connection-capable providers from the action catalog (`automation.listActions`, gated by the same `automation.read` rule the tool itself holds) via each action's `connectionProviderId`, not from the integration plugin's admin-only `listProviders`. It then lists each provider's connections via `integration.listConnectionSummaries`, a name-only endpoint (`{ id, providerId, name }`, no config or secrets) callable by any authenticated principal. So a caller who can read automations but lacks `integration.manage` still gets the real connection ids - not an empty list. Both reads degrade gracefully: a failed catalog fetch yields an empty result and a failed per-provider listing yields an empty connection list for that provider, so the model always gets a usable partial result instead of a hard tool error.
+`automation.listConnections` discovers connection-capable providers from the action catalog (`automation.listActions`, gated by the same `automation.automation.read` rule the tool itself holds) via each action's `connectionProviderId`, not from the integration plugin's admin-only `listProviders`. It then lists each provider's connections via `integration.listConnectionSummaries`, a name-only endpoint (`{ id, providerId, name }`, no config or secrets) callable by any authenticated principal. So a caller who can read automations but lacks `integration.integration.manage` still gets the real connection ids - not an empty list. Both reads degrade gracefully: a failed catalog fetch yields an empty result and a failed per-provider listing yields an empty connection list for that provider, so the model always gets a usable partial result instead of a hard tool error.
 
 ## Prefer an outcome over an event and a filter
 
@@ -55,12 +55,12 @@ When the target system has a configured integration (Jira, Teams, and so on), th
 
 ```json
 {
-  "id": "file-ticket",
+  "id": "file_ticket",
   "action": "integration-jira.create_issue",
   "config": {
     "connectionId": "conn-jira-prod",
     "projectKey": "OPS",
-    "summary": "{{ trigger.title }}"
+    "summary": "{{ trigger.payload.title }}"
   }
 }
 ```
@@ -115,7 +115,7 @@ A decision or gate is modeled as a `choose` action or a `condition_guard` over a
 For example, to avoid filing a duplicate ticket, run `integration-jira.search_issues` (a read-only action that produces an `issue_search` artifact), then gate creation on the result with a bare expression:
 
 ```text
-artifacts.check-existing.issue_search.found != true
+artifacts.check_existing.issue_search.found != true
 ```
 
 ## Wire outputs with artifact references
@@ -123,8 +123,8 @@ artifacts.check-existing.issue_search.found != true
 Every action that produces output must have an `id`. Its output is then available downstream as `{{ artifacts.<actionId>.<artifactType>.<field> }}`. For a script action, the return value surfaces under `script_result.result`. An automation whose later steps reference `{{ artifacts.<id>... }}` for an `id` that does not exist, or that is not produced by an action that actually produces an artifact, is broken.
 
 ```text
-{{ artifacts.file-ticket.issue.key }}
-{{ artifacts.fetch-status.script_result.result.status }}
+{{ artifacts.file_ticket.issue.key }}
+{{ artifacts.fetch_status.script_result.result.status }}
 ```
 
 When the trigger has a context key (a system, an incident, a Jira issue), `artifacts.<id>` also resolves to what action `<id>` produced for the same context in an EARLIER run of the automation. For a lifecycle automation (open on one trigger or phase, update or close on another), reference the opening run's artifact directly, for example `{{ artifacts.open_incident.incident.incidentId }}`, and guard the branch with `&& artifacts.open_incident.incident.incidentId` (truthiness, never `!= null`). For Jira, prefer the single `integration-jira.issue_lifecycle` trigger and branch on `trigger.payload.lifecycle` (`opened` / `updated` / `closed`). See the "Mirror Jira issues as incidents" template.
@@ -134,9 +134,9 @@ When the trigger has a context key (a system, an incident, a Jira issue), `artif
 To pick up work an earlier run started, the guidance section `automation.continue-work` teaches a `find_artifact` step by subject instead of guessed ids: `{ id: "open_issue", find_artifact: { type: "integration-jira.issue", key: "subject" } }` binds the newest open artifact of the type for this run's system as `{{ artifacts.open_issue.issue }}`. `listCapabilities` lists `find_artifact` and `close_artifact` with role `step`, each with a complete `example`; `automation.listArtifacts({ automationId?, key?, type?, state?, limit, cursor })` lists existing artifacts (only automations the caller can read) so the model can check what a find will match. A find can come back empty, so the model branches on it, and `close_artifact` marks this automation's artifact done. Found data is untrusted context. The "Mirror Jira issues as incidents" template uses a find keyed by the issue.
 
 > [!IMPORTANT]
-> The `<artifactType>` segment is required and easy to drop. An `integration-jira.search_issues` action with id `check-existing` produces an `issue_search` artifact, so its result is `{{ artifacts.check-existing.issue_search.found }}` - NOT `{{ artifacts.check-existing.found }}`. Dropping the type segment resolves to `undefined` at run time, so a gate built on it silently misfires. The exact `<artifactType>` for an action is listed by `automation.getCapabilitySchema`.
+> The `<artifactType>` segment is required and easy to drop. An `integration-jira.search_issues` action with id `check_existing` produces an `issue_search` artifact, so its result is `{{ artifacts.check_existing.issue_search.found }}` - NOT `{{ artifacts.check_existing.found }}`. Dropping the type segment resolves to `undefined` at run time, so a gate built on it silently misfires. The exact `<artifactType>` for an action is listed by `automation.getCapabilitySchema`.
 
-The built-in roots `trigger`, `vars`, and `now` are always available and are not artifact references.
+The built-in roots `trigger`, `variables` and `now` are always available and are not artifact references. Inside a script the same variables are `context.var.<name>`.
 
 ## Propose-time validation
 
@@ -146,7 +146,7 @@ When the assistant calls `automation.propose`, the dry run catches these failure
 - A `runAs` that is bindable but lacks the access rules an action requires (each action declares `requiredAccessRules`, e.g. `integration-jira.create_issue.manage`) is flagged per action, so the author learns on the review card that the chosen service account cannot run that action - rather than the automation failing on first run. The dispatch engine enforces the same rules at execute time.
 - A `connectionId` that does not reference a real connection for the action's provider is rejected with guidance to call `automation.listConnections`. Templated connection ids are skipped, and a lookup failure degrades to a soft note.
 - A literal dynamic-option value the connection does not offer (e.g. a `projectKey` or `issueTypeId` that is not a real Jira project / issue type) is rejected with guidance to call `automation.resolveActionOptions`. This reuses the same per-field resolvers, sourcing each field's dependency values from the same literal config so a cascade (issueTypeId needs projectKey) resolves. Templated values, and fields whose dependencies are templated/absent, are skipped; a resolver lookup failure is skipped rather than blocking (the connection itself is already validated), so transient provider flakiness never gates a proposal - only a definitively-invalid value is flagged.
-- An unwired `artifacts.<id>...` reference (the producer id does not exist or does not produce an artifact), or a reference whose `<artifactType>` segment does not match what the producing action actually produces (e.g. `artifacts.check-existing.found` when the action produces `issue_search`), is flagged by the definition validator. It walks `{{ }}` spans in configs and variables blocks AND the bare expressions in `choose` `when` clauses and conditions. A bare whole-object `artifacts.<id>` reference, built-in roots, and literal prose are left untouched. A condition wrongly wrapped in `{{ }}` is rejected separately as an expression-syntax error.
+- An unwired `artifacts.<id>...` reference (the producer id does not exist or does not produce an artifact), or a reference whose `<artifactType>` segment does not match what the producing action actually produces (e.g. `artifacts.check_existing.found` when the action produces `issue_search`), is flagged by the definition validator. It walks `{{ }}` spans in configs and variables blocks AND the bare expressions in `choose` `when` clauses and conditions. A bare whole-object `artifacts.<id>` reference, built-in roots, and literal prose are left untouched. A condition wrongly wrapped in `{{ }}` is rejected separately as an expression-syntax error.
 
 All of these merge into the dry-run errors and are raised before apply, so an operator reviewing the confirm card sees them up front. Existing valid automations still pass unchanged.
 

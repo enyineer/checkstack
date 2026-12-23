@@ -11,8 +11,8 @@ Both procedures take a `systemId`, require `catalog.system` read on that system 
 
 ```ts
 // catalog.getSystemSituation
-input:  { systemId: string; environmentId?: string | null }
-output: {
+interface SituationInput { systemId: string; environmentId?: string | null }
+interface SituationOutput {
   systemId: string;
   evaluatedAt: Date;
   status: StatusKind;            // up | degraded | down | maintenance | nodata | paused
@@ -30,8 +30,8 @@ output: {
 }
 
 // catalog.getSystemActivity
-input:  { systemId: string; limit?: number /* 1..100, default 20 */; before?: Date }
-output: { items: SystemActivityItem[]; coverage: SystemHubCoverage }
+interface ActivityInput { systemId: string; limit?: number /* 1..100, default 20 */; before?: Date }
+interface ActivityOutput { items: SystemActivityItem[]; coverage: SystemHubCoverage }
 ```
 
 The schemas live in `@checkstack/catalog-common` (`system-situation.ts`). Activity is paged with `before`: pass the `at` of the last item to get the next page.

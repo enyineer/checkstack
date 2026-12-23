@@ -348,6 +348,41 @@ A persona is the set of facts the shell derives from the session. Every gate (`u
 
 The result adds `calls` (every procedure called, in order), `refetchAll()` (every read on screen asks again, as after a signal), `persona` and `accessDenied` to the Testing Library result.
 
+### Test one control without a page
+
+`createGateHarness` replaces the plugin clients and the access API of one component. Its verdicts come from the real contract, so the test fails when a button is gated on the wrong rule.
+
+```tsx
+import { mock } from "bun:test";
+import * as frontendApi from "@checkstack/frontend-api";
+import { createGateHarness } from "@checkstack/test-utils-frontend";
+
+const harness = createGateHarness();
+mock.module("@checkstack/frontend-api", () => ({
+  ...frontendApi,
+  useApi: harness.useApi,
+  usePluginClient: harness.usePluginClient,
+}));
+
+harness.hold(["widget.item.manage"]); // the rules the caller holds
+harness.setQueryData({ "widget.listItems": [] }); // what a query answers
+// render, click, then read harness.calls
+```
+
+A component that shows the name of a definition renders "Unknown ..." in a test, because no plugin registered the name. `registerTestDisplayNames` registers names for the test and returns a function that removes them:
+
+```ts
+import { registerTestDisplayNames } from "@checkstack/test-utils-frontend";
+
+const restore = registerTestDisplayNames({
+  namespaces: {
+    collector: { noun: "collector", names: { "healthcheck-http.request": "HTTP request" } },
+  },
+});
+// render and assert
+restore();
+```
+
 ### Test the read states
 
 Every surface that shows an empty state proves it never turns a failed or refused read into an all-clear (see [Query error vs empty](/checkstack/developer-guide/frontend/list-states/#query-error-vs-empty)). Cover three cases: a failed read shows the error state and NOT the empty text, a ready empty read shows the empty text, and a caller who may not call the procedure gets no section and no call.

@@ -95,11 +95,12 @@ Fields with `advanced: true` go under **More options**. The form lists the advan
 - **Low-power friendly.** The form uses no blur and no infinite animation, so it needs no `isLowPower` fallback; controls inside it follow `usePerformance()`.
 
 ```tsx
+import { useState } from "react";
 import { SchemaForm } from "@checkstack/ui";
-import { httpProbeForm } from "@checkstack/my-plugin-common";
+import { httpProbeForm } from "@acme/my-plugin-common";
 
 export function ProbeSettings({ initial, onSave }: ProbeSettingsProps) {
-  const [value, setValue] = React.useState<Record<string, unknown>>(initial);
+  const [value, setValue] = useState<Record<string, unknown>>(initial);
   return (
     <SchemaForm
       form={httpProbeForm}

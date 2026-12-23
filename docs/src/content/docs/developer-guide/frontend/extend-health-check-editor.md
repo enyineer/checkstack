@@ -78,7 +78,7 @@ export function QueueSelectorField({
 ```tsx
 // plugins/acme-frontend/src/index.tsx
 import { FieldRendererSlot, defineFieldRenderer } from "@checkstack/frontend-api";
-import { queueSelectorKind } from "@checkstack/acme-common";
+import { queueSelectorKind } from "@acme/acme-common";
 import { QueueSelectorField } from "./QueueSelectorField";
 
 ext.slot(FieldRendererSlot, {
@@ -106,13 +106,19 @@ export const queueDepthViewer = defineResultViewerKind<{
 ```ts
 // plugins/acme-backend/src/queue-depth-collector.ts
 import { defineCollectorResult } from "@checkstack/common";
-import { queueDepthViewer } from "@checkstack/acme-common";
+import { healthResultNumber, healthResultSchema } from "@checkstack/healthcheck-common";
+import { queueDepthViewer } from "@acme/acme-common";
+
+const queueDepthResultSchema = healthResultSchema({
+  depth: healthResultNumber({ "x-chart-type": "line", "x-chart-label": "Queue depth", "x-anomaly-enabled": false }),
+  consumers: healthResultNumber({ "x-chart-type": "line", "x-chart-label": "Consumers", "x-anomaly-enabled": false }),
+});
 
 export const queueDepthResultContract = defineCollectorResult({
   schema: queueDepthResultSchema,
   assertable: {
-    depth: { label: "Queue depth", kind: "number" },
-    consumers: { label: "Consumers", kind: "number" },
+    depth: { label: "Queue depth", symptom: "had too many waiting messages", kind: "number" },
+    consumers: { label: "Consumers", symptom: "had too few consumers", kind: "number" },
   },
   viewer: queueDepthViewer,
   defaults: [{ field: "consumers", operator: "greaterThan", value: 0, expectedType: "number" }],
@@ -177,7 +183,7 @@ export default function QueueDepthViewer(context: ResultViewerSlotContext) {
 ```tsx
 // plugins/acme-frontend/src/index.tsx
 import { ResultViewerSlot } from "@checkstack/healthcheck-common";
-import { queueDepthViewer } from "@checkstack/acme-common";
+import { queueDepthViewer } from "@acme/acme-common";
 
 ext.slot(ResultViewerSlot, {
   id: "result-viewer.acme-queue-depth",
@@ -207,7 +213,7 @@ import {
   type HealthCheckEditorSectionContext,
 } from "@checkstack/healthcheck-common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { AcmeApi } from "@checkstack/acme-common";
+import { AcmeApi } from "@acme/acme-common";
 
 export default function QueueAlertsSection({
   configurationId,
@@ -224,7 +230,7 @@ export default function QueueAlertsSection({
   const editor = useEditorForm({
     data: readyData(stored),
     key: () => configurationId,
-    toForm: (record) => ({ enabled: record.enabled }),
+    toForm: (record: { enabled: boolean }) => ({ enabled: record.enabled }),
     initial: { enabled: false },
   });
   const save = client.setQueueAlerts.useGatedMutation({ gateInput: { configurationId } });
@@ -300,7 +306,7 @@ Render one contribution with the context the editor would give it. Prove that th
 import "@checkstack/test-utils-frontend/setup";
 import { expect, it } from "bun:test";
 import { mockApi, renderPlugin } from "@checkstack/test-utils-frontend";
-import { AcmeApi } from "@checkstack/acme-common";
+import { AcmeApi } from "@acme/acme-common";
 import QueueAlertsSection from "./QueueAlertsSection";
 import acmePlugin from "./index";
 

@@ -256,7 +256,7 @@ Applications use the same RBAC system as users. To call an endpoint, the applica
 {pluginId}.{accessRuleId}
 ```
 
-Example: To call `catalog.listSystems`, the application needs a role with `catalog.catalog.read` access rule.
+Example: To call `catalog.listSystems`, the application needs a role with `catalog.system.read` access rule.
 
 ## See also
 

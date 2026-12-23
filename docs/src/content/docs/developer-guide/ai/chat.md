@@ -56,9 +56,11 @@ A confirm card ends the model's turn: the model has said what it will do and is 
 That follow-up is a second mode of the same `/api/ai/chat` handler. Instead of a `message`, the POST body carries a `decision` (the proposal token plus `apply` or `decline`); the handler routes it to `streamDecision`, which streams the model's acknowledgment over the same SSE path as a normal turn.
 
 ```ts
-// POST /api/ai/chat — a normal turn OR a confirm-card decision turn:
-{ conversationId, connectionId, model?, message: "..." }                 // user turn
-{ conversationId, connectionId, model?, decision: { token, kind } }       // apply | decline
+// POST /api/ai/chat: a user turn OR a confirm-card decision turn
+type ChatRequest = { conversationId: string; connectionId: string; model?: string } & (
+  | { message: string }
+  | { decision: { token: string; kind: "apply" | "decline" } }
+);
 ```
 
 The decision note handed to the model is derived SERVER-SIDE from the stored proposal (its tool name and the one-line summary captured at propose time), so no client-supplied text ever reaches the model. The note is EPHEMERAL: it is appended to that turn's history only and never persisted; the assistant's streamed reply is what gets saved, and it carries the outcome forward so later turns know the change is live. `streamDecision` re-checks ownership, that the proposal belongs to THIS conversation, and - for an `apply` - that the proposal is actually in the `applied` state (the apply ran first), refusing with a 409 otherwise so the model can never falsely claim a change took effect.
@@ -182,15 +184,12 @@ buildChatSystemPrompt({
 The generic sections (access scope, untrusted data, discovery, investigation, ids, dates) live in `prompt-sections.ts` and are shared by the chat prompt, the headless agent prompt and the MCP server's `initialize.instructions`, so the surfaces cannot drift. Domain prose is **not** in `ai-backend`: the plugin that owns a domain contributes it as a guidance section through `aiGuidanceExtensionPoint` (the health-check plugin contributes the monitoring onboarding playbook, the automation plugin the automation-building rules). The chat loop appends the sections relevant to the principal's tools after the base prompt. The per-turn volatile preambles (always-inject memory, active skill, running summary) follow, so a caching-capable gateway can reuse the byte-stable prefix across turns.
 
 ```ts
-aiGuidanceExtensionPoint.register(
-  {
-    id: "building",
-    title: "Building automations",
-    body: "Call {{tool:automation.listCapabilities}} before drafting ...",
-    tools: ["automation.propose", "automation.update"],
-  },
-  pluginMetadata,
-);
+env.getExtensionPoint(aiGuidanceExtensionPoint).register({
+  id: "building",
+  label: "Building automations",
+  body: "Call {{tool:automation.listCapabilities}} before drafting ...",
+  tools: ["automation.propose", "automation.update"],
+});
 ```
 
 ### Tool results are untrusted data
@@ -304,4 +303,4 @@ The free-form `ai_messages.content` and `model_messages` bags are an exception t
 
 ## Related
 
-Chat shares the [tool registry](/checkstack/developer-guide/ai/tool-registry/) and resolver with the [MCP server](/checkstack/developer-guide/ai/mcp-server/), and gates mutating tools through [propose and apply](/checkstack/developer-guide/ai/propose-apply/). A model that picks a tool the principal cannot use is refused server-side (guarded in `core/ai-backend/src/hardening/handler-authz.test.ts`), and cross-pod conversation readback is verified in `core/ai-backend/src/chat/conversation-store.it.test.ts`. See the [AI platform overview](/checkstack/developer-guide/ai/) for the full security model.
+Chat shares the [tool registry](/checkstack/developer-guide/ai/tool-registry/) and resolver with the [MCP server](/checkstack/developer-guide/ai/mcp-server/), and gates mutating tools through [propose and apply](/checkstack/developer-guide/ai/propose-apply/). A model that picks a tool the principal cannot use is refused server-side (guarded in `core/ai-backend/src/chat/sdk-tools.test.ts` and `core/ai-backend/src/hardening/handler-authz.test.ts`), and cross-pod conversation readback is verified in `core/ai-backend/src/chat/conversation-store.it.test.ts`. See the [AI platform overview](/checkstack/developer-guide/ai/) for the full security model.

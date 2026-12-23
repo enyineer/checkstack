@@ -129,11 +129,13 @@ A cache backend is a plugin that registers a `CachePlugin`: metadata, a versione
 Cache backends implement `CachePlugin<Config>` ([core/cache-api/src/cache-plugin.ts](https://github.com/enyineer/checkstack/blob/main/core/cache-api/src/cache-plugin.ts)):
 
 ```typescript
+import type { PluginIcon, Text } from "@checkstack/common";
+
 interface CachePlugin<Config = unknown> extends RegistryDefinition<Config, CacheCapabilities> {
   id: string;
   label: Text;
   description?: Text;
-  icon?: IconName;
+  icon?: PluginIcon;
   config: Versioned<Config>; // schema, version and migrations
   capabilities: CacheCapabilities; // declared, required
   isDefault?: boolean;             // the backend a fresh install starts on
@@ -298,11 +300,11 @@ The cache backend exposes these RPC endpoints behind **Settings > Platform > Que
 
 | Endpoint | Access | Description |
 |---|---|---|
-| `getPlugins` | `cache.settings.read` | List available cache plugins: the shared registry metadata (id, label, description, icon), the declared `capabilities`, `isDefault` and the config schema. |
-| `getConfiguration` | `cache.settings.read` | Get the active plugin id, its current configuration and `status` (`active` or `unavailable` with `unavailableReason`). |
-| `updateConfiguration` | `cache.settings.manage` | Switch the active backend (validates, tests the connection, persists). |
-| `testConnection` | `cache.settings.manage` | Test a candidate backend and config without saving it; returns a `ConnectionTestResult`. |
-| `getRuntimeStats`, `listEntries` | `cache.settings.read` | Runtime figures; answered from the backend's declared `capabilities.stats` / `capabilities.listEntries`. |
+| `getPlugins` | `cache.cache.read` | List available cache plugins: the shared registry metadata (id, label, description, icon), the declared `capabilities`, `isDefault` and the config schema. |
+| `getConfiguration` | `cache.cache.read` | Get the active plugin id, its current configuration and `status` (`active` or `unavailable` with `unavailableReason`). |
+| `updateConfiguration` | `cache.cache.manage` | Switch the active backend (validates, tests the connection, persists). |
+| `testConnection` | `cache.cache.manage` | Test a candidate backend and config without saving it; returns a `ConnectionTestResult`. |
+| `getRuntimeStats`, `listEntries` | `cache.cache.read` | Runtime figures; answered from the backend's declared `capabilities.stats` / `capabilities.listEntries`. |
 
 ### Boot sequence
 

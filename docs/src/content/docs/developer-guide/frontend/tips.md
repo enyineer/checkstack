@@ -163,7 +163,7 @@ import { expect, it } from "bun:test";
 import { mockApi, renderPlugin, userPersona } from "@checkstack/test-utils-frontend";
 import { TipsApi } from "@checkstack/tips-common";
 import { TipBanner } from "@checkstack/tips-frontend";
-import { pluginMetadata, widgetsContract } from "@checkstack/widgets-common";
+import { pluginMetadata, widgetsContract } from "@acme/widgets-common";
 
 it("offers no action to someone who may not create a widget", async () => {
   const view = await renderPlugin({

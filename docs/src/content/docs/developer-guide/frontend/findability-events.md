@@ -14,7 +14,7 @@ export type FindabilityEvent =
   | { type: "search.abandoned"; query: string; resultCount: number }
   | { type: "page.notFound" }
   | { type: "page.emptyState" }
-  | { type: "page.legacyRedirect" };
+  | { type: "page.legacyRedirect" }; // an old URL was redirected
 
 export function emitFindabilityEvent(event: FindabilityEvent): void;
 export function subscribeFindabilityEvents(

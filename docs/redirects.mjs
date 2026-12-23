@@ -15,4 +15,7 @@ export const movedPages = {
   "developer-guide/backend/notifications/webhook-channel":
     "user-guide/guides/receive-webhook-notifications",
   "developer-guide/frontend/infrastructure-config": "developer-guide/backend/cache-system",
+  "developer-guide/frontend/ia-migration": "developer-guide/frontend/routing",
+  "developer-guide/getting-started/upgrading-to-1-0":
+    "developer-guide/getting-started/plugin-api-overview",
 };

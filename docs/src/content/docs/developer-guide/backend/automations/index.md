@@ -49,7 +49,10 @@ export const logAction = defineAction({
       summary: `Would write a ${config.level} line to the run log.`,
       payload: { level: config.level, message: config.message },
     }),
-  execute: async ({ config, logger }) => { /* writes the log line */ },
+  execute: async ({ config, logger }) => {
+    // ... writes the log line
+    return { ok: true };
+  },
 });
 ```
 

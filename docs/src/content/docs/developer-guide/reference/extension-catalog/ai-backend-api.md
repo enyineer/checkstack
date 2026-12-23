@@ -28,7 +28,7 @@ import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(aiGuidanceExtensionPoint).register(/* section: AiGuidanceSection */);
+env.getExtensionPoint(aiGuidanceExtensionPoint).register(section); // section: AiGuidanceSection
 ```
 
 ### `ai.scriptContext`
@@ -52,7 +52,7 @@ import { aiScriptContextExtensionPoint } from "@checkstack/ai-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(aiScriptContextExtensionPoint).register(/* context: ScriptContextDefinition */);
+env.getExtensionPoint(aiScriptContextExtensionPoint).register(context); // context: ScriptContextDefinition
 ```
 
 ### `ai.skill`
@@ -76,7 +76,7 @@ import { aiSkillExtensionPoint } from "@checkstack/ai-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(aiSkillExtensionPoint).register(/* skill: AiSkillDefinitionInput */);
+env.getExtensionPoint(aiSkillExtensionPoint).register(skill); // skill: AiSkillDefinitionInput
 ```
 
 ### `ai.systemScope`
@@ -101,7 +101,7 @@ import { aiSystemScopeExtensionPoint } from "@checkstack/ai-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(aiSystemScopeExtensionPoint).register(/* args: { scopes: Readonly<Record<string, AiScopeRules>> } */);
+env.getExtensionPoint(aiSystemScopeExtensionPoint).register(args); // args: { scopes: Readonly<Record<string, AiScopeRules>> }
 ```
 
 ### `ai.tool`
@@ -125,5 +125,5 @@ import { aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(aiToolExtensionPoint).register(/* tool: AiToolContribution<TInput, TOutput> */);
+env.getExtensionPoint(aiToolExtensionPoint).register(tool); // tool: AiToolContribution<TInput, TOutput>
 ```

@@ -106,6 +106,7 @@ export const widgetResource = defineResource({
   plugin: pluginMetadata,
   id: "widget",
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "View items" },
     manage: { description: "Create, update, delete items" },
@@ -213,7 +214,9 @@ path instead of a package name.
 ```ts
 // src/backend/router.ts (single package)
 import { widgetContract } from "../common";
+```
 
+```ts
 // src/backend/router.ts (three packages)
 import { widgetContract } from "@acme/widget-common";
 ```

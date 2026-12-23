@@ -63,7 +63,7 @@ import {
   configBoolean,
   withConfigMeta,
 } from "@checkstack/common";
-import { myPluginContract } from "@checkstack/myplugin-common";
+import { myPluginContract } from "@acme/myplugin-common";
 
 // Contract-based implementation; correlation and auth are already applied
 const os = implementContract(myPluginContract);
@@ -109,14 +109,12 @@ import { PluginConfigForm } from "@checkstack/ui";
   label="Queue provider"
   plugins={plugins} // { id, label, description?, configSchema }[]
   selectedPluginId={selectedPluginId}
-  onPluginChange={setSelectedPluginId}
+  onPluginChange={selectPlugin}
   config={config}
   onConfigChange={setConfig}
-  onDefaultsFilled={(fill) => {
-    // Defaults are no edit: apply them to the draft and to the saved copy.
-    setConfig(fill);
-    setSavedConfig(fill);
-  }}
+  // The schema's defaults are no edit: fill the saved copy too.
+  onDefaultsFilled={fillDefaults}
+  storedSecretFields={storedSecretFields}
 />
 ```
 

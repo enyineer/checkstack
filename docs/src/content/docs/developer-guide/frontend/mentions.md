@@ -226,8 +226,12 @@ with no lifecycle is not demoted below every other type's live records.
 const { onMentionSearch } = useMentions();
 const { resolveMention } = useMentionResolution({ documents: [description] });
 
-<MarkdownEditor value={message} onValueChange={setMessage} onMentionSearch={onMentionSearch} />
-<MarkdownBlock resolveMention={resolveMention}>{description}</MarkdownBlock>
+return (
+  <>
+    <MarkdownEditor value={message} onValueChange={setMessage} onMentionSearch={onMentionSearch} />
+    <MarkdownBlock resolveMention={resolveMention}>{description}</MarkdownBlock>
+  </>
+);
 ```
 
 Use `useMentions` for writing and `useMentionResolution` for rendering. The
@@ -278,7 +282,7 @@ import { waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import { registerMentionRoutes, searchMentions } from "@checkstack/frontend-api";
 import { mockApi, renderPlugin } from "@checkstack/test-utils-frontend";
-import { WidgetsApi } from "@checkstack/widgets-common";
+import { WidgetsApi } from "@acme/widgets-common";
 import widgetsPlugin from "./index";
 
 it("suggests a widget by its name", async () => {

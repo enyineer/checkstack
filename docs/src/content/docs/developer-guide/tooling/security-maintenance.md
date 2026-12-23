@@ -253,7 +253,7 @@ compromised release the hour it lands. The cooldown lives in
 ```toml
 [install]
 minimumReleaseAge = 259200 # 3 days
-minimumReleaseAgeExcludes = []
+minimumReleaseAgeExcludes = ["bun-types", "@types/bun"]
 ```
 
 This is the only place it can live. Renovate's own `minimumReleaseAge` does

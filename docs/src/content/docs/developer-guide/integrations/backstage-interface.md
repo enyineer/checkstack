@@ -3,7 +3,7 @@ title: "Backstage interface"
 description: "The frozen contract a Backstage plugin builds against: widget procedures, the layout schema, annotations, OAuth registration and import config."
 ---
 
-This page is the frozen interface between Checkstack and a Backstage plugin. It was committed first (phase P1-freeze) so the Checkstack work and the Backstage plugin can proceed in parallel against one stable contract. The host pins the widget JSON Schema by its sha256, so the two sides agree on exactly one vocabulary.
+This page is the frozen interface between Checkstack and a Backstage plugin. Checkstack and the Backstage plugin build against this one contract. The host pins the widget JSON Schema by its sha256, so the two sides agree on exactly one vocabulary.
 
 Two packages carry the interface on the Checkstack side:
 
@@ -55,7 +55,7 @@ A widget is declared with `defineEmbedWidget` from `@checkstack/embed-backend-ap
 
 A widget author sets `scope: "instance"` in `defineEmbedWidget` and may pass `isTruncated(data)` to flag a capped list. Read every domain procedure with `context.systemIds` in chunks of the procedure's input maximum (`chunkIds` from `@checkstack/embed-backend-api`), never once per system.
 
-Authorization follows `.claude/rules/rlac.md`. `listWidgets` is gated by the `embed.widget.read` rule with the `type` mode; `resolveEntityLinks` uses the `listFilter` mode, so suggestions are scoped to what the caller can read before the result is capped. `resolveWidgetData` is handler-enforced: a Backstage entity ref is not a Checkstack system id, so no declarative mode can name the resolved system. The handler resolves the ref to systems and filters them through the pure `decideWidgetDataAccess` function, which is pinned per principal kind by a behavioral test.
+Authorization follows [Teams and resource-level access control](/checkstack/developer-guide/backend/teams/). `listWidgets` is gated by the `embed.widget.read` rule with the `type` mode; `resolveEntityLinks` uses the `listFilter` mode, so suggestions are scoped to what the caller can read before the result is capped. `resolveWidgetData` is handler-enforced: a Backstage entity ref is not a Checkstack system id, so no declarative mode can name the resolved system. The handler resolves the ref to systems and filters them through the pure `decideWidgetDataAccess` function, which is pinned per principal kind by a behavioral test.
 
 ```ts
 import {

@@ -20,7 +20,7 @@ Give the editor a create route and an edit route in your plugin's `*-common` rou
 export const fooRoutes = createRoutes({
   plugin: pluginMetadata,
   routes: {
-    list: { path: "/", ia: { parent: IaNodes.incidents, label: "Foos" } },
+    list: { path: "/", ia: { parent: IaNodes.incidents, label: "Foos", icon: "Boxes" } },
     create: { path: "/new", ia: { parentRoute: "list", label: "New foo" } },
     edit: { path: "/:fooId/edit", ia: { parentRoute: "list", label: "Edit foo" } },
   },
@@ -73,11 +73,11 @@ export function FooEditorPage() {
       <EditorBody index={editor.indexProps}>
         <EditorSection {...editor.sectionProps("what")} summary={draft.title}>
           <FormRow label="Title" htmlFor="foo-title" required error={titleError}>
-            <Input id="foo-title" value={draft.title} onChange={...} />
+            <Input id="foo-title" value={draft.title} onChange={(event) => patchDraft({ title: event.target.value })} />
           </FormRow>
         </EditorSection>
         <EditorSection {...editor.sectionProps("when")} summary="Today, 1 hour">
-          ...
+          {/* ... the fields of the second section */}
         </EditorSection>
         <EditorSaveBar
           mode="create"
@@ -116,7 +116,7 @@ import {
 } from "@checkstack/ui";
 
 export function ChannelSetupPage() {
-  const [typeId, setTypeId] = useState<string>();
+  const [typeId, setTypeId] = useState<string | null>(null);
   const [value, setValue] = useState<Record<string, unknown>>({});
   const [enabled, setEnabled] = useState(true);
   const schema = types.find((type) => type.id === typeId)?.configSchema;
@@ -127,7 +127,7 @@ export function ChannelSetupPage() {
     schema,
     value,
     idPrefix: "ch-field",
-    typeId,
+    typeId: typeId ?? undefined,
     hasTest: true,
     hasStatus: true,
   });

@@ -401,8 +401,8 @@ loaded core packages.
 ```jsonc
 {
   "dependencies": {
-    "@checkstack/backend-api": "^0.20.0",  // must match what is loaded
-    "@checkstack/widget-common": "^0.1.0", // resolved from the bundle if present
+    "@checkstack/backend-api": "^1.0.0",  // must match what is loaded
+    "@acme/widget-common": "^0.1.0", // resolved from the bundle if present
     "lodash": "^4.0.0"                     // ignored (not @checkstack/*)
   }
 }
@@ -822,6 +822,15 @@ the stored tarball bytes and compares to the pinned digest:
 > does not by itself prove the publisher is who they claim to be. Cryptographic
 > signature verification against a trust store is a separate, future layer.
 
+## Frontend remote names
+
+The host loads a plugin's frontend as a Module Federation remote whose name is derived from the package name: `@acme/widget-frontend` becomes `acme_widget_frontend` (every non-alphanumeric character becomes `_`). The derivation is not injective: `@acme/widget-frontend` and `@acme-widget/frontend` give the same name, and the host registers remotes with `force: true`, so a second package would silently replace the first one's frontend. Published remotes embed the name at build time, so the derivation can never change. Instead the collision is refused:
+
+- At install, the compatibility check lists a `remote-name-collision` issue naming both packages and the install stops.
+- `checkstack-scripts doctor` reports the same collision between the frontends it audits and the workspace's packages.
+
+Rename one of the two packages to fix it.
+
 ## See also
 
 - [Write your first plugin](/checkstack/developer-guide/getting-started/first-plugin/): scaffold to published package
@@ -833,13 +842,3 @@ the stored tarball bytes and compares to the pinned digest:
 - [Backend test utilities](/checkstack/developer-guide/testing/backend-utilities/) and [frontend testing](/checkstack/developer-guide/testing/frontend-testing/): test before you pack
 - [`plugin-release.yml`](/checkstack/examples/plugin-release.yml): GitHub Actions release workflow template
 - [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/): the operator side
-
-## Frontend remote names
-
-The host loads a plugin's frontend as a Module Federation remote whose name is derived from the package name: `@acme/widget-frontend` becomes `acme_widget_frontend` (every non-alphanumeric character becomes `_`). The derivation is not injective: `@acme/widget-frontend` and `@acme-widget/frontend` give the same name, and the host registers remotes with `force: true`, so a second package would silently replace the first one's frontend. Published remotes embed the name at build time, so the derivation can never change. Instead the collision is refused:
-
-- At install, the compatibility check lists a `remote-name-collision` issue naming both packages and the install stops.
-- `checkstack-scripts doctor` reports the same collision between the frontends it audits and the workspace's packages.
-
-Rename one of the two packages to fix it.
-

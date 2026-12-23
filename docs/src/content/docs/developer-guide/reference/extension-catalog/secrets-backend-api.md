@@ -28,7 +28,7 @@ import { secretBackendExtensionPoint } from "@checkstack/secrets-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(secretBackendExtensionPoint).register(/* backend: SecretBackend */);
+env.getExtensionPoint(secretBackendExtensionPoint).register(backend); // backend: SecretBackend
 ```
 
 ### `secrets.reference`
@@ -52,5 +52,5 @@ import { secretReferenceExtensionPoint } from "@checkstack/secrets-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(secretReferenceExtensionPoint).register(/* contributor: SecretReferenceContributor */);
+env.getExtensionPoint(secretReferenceExtensionPoint).register(contributor); // contributor: SecretReferenceContributor
 ```

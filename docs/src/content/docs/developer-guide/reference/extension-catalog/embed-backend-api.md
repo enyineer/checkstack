@@ -29,7 +29,7 @@ import { entityLinkProviderExtensionPoint } from "@checkstack/embed-backend-api"
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(entityLinkProviderExtensionPoint).register(/* provider: EntityLinkProvider */);
+env.getExtensionPoint(entityLinkProviderExtensionPoint).register(provider); // provider: EntityLinkProvider
 ```
 
 ### `embed.widget`
@@ -54,5 +54,5 @@ import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(widgetExtensionPoint).register(/* registration: EmbedWidgetRegistration */);
+env.getExtensionPoint(widgetExtensionPoint).register(registration); // registration: EmbedWidgetRegistration
 ```

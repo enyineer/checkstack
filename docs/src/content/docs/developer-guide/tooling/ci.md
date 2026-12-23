@@ -20,6 +20,8 @@ must follow.
 | `deploy-usage-ingest.yml` | Called by `release.yml` when a stable release was published (never for a release candidate), or manual | Tests the usage-reporting ingest Worker, applies its D1 migrations and deploys it to Cloudflare (environment `usage-ingest`, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), then applies the rate-limiting rules from `core/usage-ingest/edge/rate-limits.ts` |
 | `security-maintenance.yml` | Daily, 06:00 UTC | Scans the published image and the dependency graph, runs zizmor's online workflow audits, prunes redundant overrides, opens remediation PRs (see [Security maintenance](/checkstack/developer-guide/tooling/security-maintenance/)) |
 | `renovate-changeset.yml` | Renovate lock-file-maintenance PR | Writes the changeset that makes a lockfile refresh release |
+| `sync-backstage-docs.yml` | Daily, 05:17 UTC, manual, or when the Backstage plugin is released | Moves the pin of the [Backstage plugin docs](/checkstack/developer-guide/tooling/backstage-docs-sync/) to its latest release, regenerates the docs index and opens a PR |
+| `twilio-smoke.yml` | Manual | Places a real call through Twilio to test the voice provider. Every test is skipped without the repository secrets |
 | `issue-labeler.yml` | Issue opened | Adds the `criticality-*` label chosen in the bug form |
 
 > [!NOTE]

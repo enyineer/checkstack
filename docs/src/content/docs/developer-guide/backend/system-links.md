@@ -98,7 +98,7 @@ const error = await callRouterError({
   input: { streamId: "stream-1", systemIds: ["hidden-system"] },
   as: userPrincipal({ rules: ["mystream.stream.manage"] }),
 });
-expect(error.code).toBe("FORBIDDEN");
+expect(error).toMatchObject({ code: "FORBIDDEN" });
 ```
 
 See [Backend utilities](/checkstack/developer-guide/testing/backend-utilities/).

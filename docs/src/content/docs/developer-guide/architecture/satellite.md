@@ -13,7 +13,7 @@ the security invariants that bound a satellite's authority.
 
 ## Package split
 
-Four packages make up the satellite system, following the platform's
+Five packages make up the satellite system, following the platform's
 general-to-specific dependency direction:
 
 | Package | Role |
@@ -34,7 +34,7 @@ derives this URL from its configured core URL, upgrading `http`/`https` to
 
 A satellite is enrolled through the management contract in
 [`satellite-common/src/rpc-contract.ts`](https://github.com/enyineer/checkstack/blob/main/core/satellite-common/src/rpc-contract.ts),
-gated on `satellite.manage`:
+gated on `satellite.satellite.manage`:
 
 1. An admin calls `createSatellite`. The service generates a
    cryptographically-random token with a recognizable `csat_` prefix, stores
@@ -216,8 +216,9 @@ the migration backfill against a real Postgres.
 The agent runs the same strategy and collector plugins as the core, through the
 same registry classes (`StrategyRegistry`, `CollectorRegistryStore` from
 `core/healthcheck-execution`), so ids are qualified and duplicates rejected the
-same way. It discovers a plugin from its `package.json`, never from its
-directory or package name:
+same way. It discovers a plugin from the `checkstack` block of its
+`package.json`, never from its directory or package name. Only the fields that
+matter here are shown:
 
 ```json
 {

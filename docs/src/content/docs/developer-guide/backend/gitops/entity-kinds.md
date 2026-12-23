@@ -227,7 +227,7 @@ updateSystem: proc({
   access: [catalogAccess.system.manage],
   instanceAccess: { by: "id", idParam: "id" },
   gitops: { kind: "System", idParam: "id" }, // input field that carries the entity id
-  ai: { label: "Update system", effect: "mutate", description: "Update a system" },
+  ai: { label: "Update system", effect: "mutate", description: "Update a system." },
 })
 ```
 
@@ -491,13 +491,14 @@ interface ReconcileContext {
    * Schema-driven secret resolution. Walks the provided Zod schema,
    * finds fields annotated with secret(),
    * and resolves ${{ secrets.NAME }} templates only in those fields.
+   * `warnings` names each template found in another field; it stays as it is.
    */
   resolveSecretsBySchema: <T>(params: {
     value: T;
     schema: z.ZodTypeAny;
   }) => Promise<{ resolved: T; warnings: string[] }>;
 
-  /** Show a warning next to the entity in the sync status. Absent in previews. */
+  /** Record a warning on the entity's sync status. Absent in previews and tests. */
   addWarning?: (message: string) => void;
 }
 ```

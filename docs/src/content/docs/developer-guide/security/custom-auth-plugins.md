@@ -95,7 +95,7 @@ The callback is `/api/auth/callback/<strategy id>`, and Connect on the profile p
 
 ## The `auth-*` naming convention
 
-If your plugin provides an authentication strategy (and thus needs to securely call internal identity endpoints like `upsertExternalUser`), its plugin ID **MUST** begin with the `auth-` prefix (e.g., `auth-custom-backend`).
+If your plugin provides an authentication strategy (and thus needs to securely call internal identity endpoints like `upsertExternalUser`), its plugin ID **MUST** begin with the `auth-` prefix (for example `auth-custom`).
 
 Checkstack uses a **Wildcard Scope Pattern** (`serviceScope: ["auth-*"]`) on sensitive endpoints. This allows new authentication plugins to seamlessly integrate and assert identity claims without requiring modifications to the core platform's hardcoded allowlists, while still thoroughly blocking arbitrary plugins from escalating privileges.
 
@@ -122,7 +122,7 @@ These `AuthApi` service procedures are scoped to `auth-*` plugins:
 | `consumeOneTimeId` | Atomically mark a one-time id (e.g. an assertion fingerprint) as used until `expiresAt`; returns `firstUse: false` for a replay. |
 
 `getUserById` is additionally callable by `catalog`, `incident`,
-`maintenance` and `notification`. A typical password-verifying strategy looks like this:
+`maintenance`, `notification`, `oncall` and `problems`. A typical password-verifying strategy looks like this:
 
 ```ts
 const { config, enabled } = await authClient.getOwnStrategyConfig();
@@ -160,6 +160,15 @@ const { userId } = result;
 
 // A Connect links the identity to the signed-in user; keep their session.
 if (linkIntent) return Response.json({ success: true, linked: true });
+
+const { setCookies } = await authClient.createSession({
+  userId,
+  ipAddress: resolveClientIp({ headers: req.headers, trustedProxyHops: trustedProxyHopsFromEnv() }),
+  userAgent: req.headers.get("user-agent") ?? undefined,
+});
+const headers = new Headers();
+for (const cookie of setCookies) headers.append("Set-Cookie", cookie);
+return Response.json({ success: true }, { headers });
 ```
 
 `linkPendingResponse` (and `redirectToAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`) are exported by `@checkstack/auth-backend-api`. It answers

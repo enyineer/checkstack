@@ -46,7 +46,7 @@ interface SecretBackend
 
 interface SecretBackendConnection {
   /** zod + field.* hints; credentials are `field.secret`. */
-  form: DefinedForm;
+  form: FormDefinition;
   /** Store validated values. A secret left out is kept; `clearSecrets` lists the cleared ones. */
   configure(input: { values: Record<string, unknown>; clearSecrets: string[] }): Promise<void>;
   /** The stored values WITHOUT secrets, plus which secret fields are stored. */
@@ -168,7 +168,7 @@ if (!verdict.allowed) {
 }
 ```
 
-References are collected schema-free: every `${{ secrets.NAME }}` template anywhere in the value, plus bare secret names inside any `secretEnv` mapping. Health checks (`createConfiguration`, `updateConfiguration`, `createAndAssign`) and automations (`createAutomation`, `updateAutomation`, which covers script actions' `secretEnv`) enforce it today. Integration connections are managed with the global `integration.manage` rule only, so their writers always hold global manage.
+References are collected schema-free: every `${{ secrets.NAME }}` template anywhere in the value, plus bare secret names inside any `secretEnv` mapping. Health checks (`createConfiguration`, `updateConfiguration`, `createAndAssign`) and automations (`createAutomation`, `updateAutomation`, which covers script actions' `secretEnv`) enforce it today. Integration connections are managed with the global `integration.integration.manage` rule only, so their writers always hold global manage.
 
 ### Kept secrets and destination changes
 
@@ -301,7 +301,7 @@ env.getExtensionPoint(secretReferenceExtensionPoint).register(
         .from(t);
       return collectSecretReferenceCandidates({
         objects: rows.map((r) => ({ id: r.id, name: r.name, value: r.definition })),
-        objectType: "automation.automation",
+        objectType: automationResourceTypes.automation,
         secretNames,
       });
     },

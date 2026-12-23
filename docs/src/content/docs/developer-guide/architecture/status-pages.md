@@ -7,11 +7,11 @@ Status pages let operators compose a public-facing page from widgets (system hea
 
 ## The isolation invariant
 
-There is exactly one public endpoint, `statuspage.getPublishedStatusPage(slug)`. It returns the page layout plus, per block, the widget's already-resolved, field-allow-listed `data` DTO. The public renderer makes no other data call, so it structurally cannot enumerate anything that is not on the page.
+The public surface is a short fixed list, `PUBLIC_HOST_PROCEDURES`: every procedure of the status page contract with `userType: "public"`. It reads the page, one incident, one maintenance window and mention names, and it manages a visitor's email subscription. `statuspage.getPublishedStatusPage` returns the page layout plus, per block, the widget's already-resolved, field-allow-listed `data` DTO. The public renderer calls no other plugin, so it cannot enumerate anything that is not on the page.
 
 Three gates enforce this end to end:
 
-- **Edit-time (RLAC).** You can only bind a resource to a widget if you can access it. You cannot expose what you cannot see.
+- **Edit-time (RLAC).** You can only bind a resource to a widget if you can access it. You cannot expose what you cannot see. A widget that names systems or groups checks them with `assertCatalogResourcesReadable({ client, systemIds, groupIds })` from `@checkstack/catalog-common`, called with a client that acts as the user.
 - **Publish-time (audit).** `publishStatusPage` re-checks, via a USER-scoped loopback client, that the editor can read every bound resource, then snapshots the draft into the published layout and emits a `statuspage.page.published` hook recording exactly which resources were exposed, by whom.
 - **Render-time (allow-list).** Each widget type's `resolvePublic` runs as the trusted service principal (so it can read the bound resources regardless of the anonymous caller's grants) but emits only its DTO shape. The service re-validates the returned value against the widget's `dtoSchema`, so a resolver that accidentally returns extra fields fails closed. Internal fields - config, ids, `createdBy` on incident/maintenance updates - are never copied into a DTO. Because the resolver reads as the service, it must drop objects a team marked PRIVATE itself: the incident and maintenance widgets subtract `auth.listPrivateObjectIds({ objectType })` (cached per page resolve with `ctx.cache`) from both `resolvePublic` and `resolveDetail`, so a private incident on a published system is never shown.
 
@@ -81,10 +81,10 @@ Host lookups are cached per pod for about 60 seconds (both hits and misses). So 
 
 When a request arrives on a verified custom domain, the platform serves ONLY the public surface and refuses everything else with a 404. This is enforced server-side in a host-routing middleware, so it holds regardless of what any client tries:
 
-- Allowed: the single public read (`getPublishedStatusPage`), `/api/config` (which returns only `{ baseUrl, publicHost: { slug } }`), the public bundle's static assets, and the on-demand-TLS hook.
+- Allowed: the public procedures (`PUBLIC_HOST_PROCEDURES`), `/api/config` (which returns only `{ baseUrl, publicHost: { slug } }`), the public bundle's static assets, and the on-demand-TLS hook.
 - Refused: every other `/api/*`, all of `/rest/*`, the admin docs (`/checkstack/*`), and the platform endpoints (`/.checkstack/*` readiness, `/.well-known/jwks.json`).
 
-On a custom domain, `/api/config` returns THAT domain as `baseUrl` (never the admin origin), so the bundle's RPC client can only ever call back into this same locked-down host. The net effect: a published page can reach exactly one data endpoint, and that endpoint already enforces published + visibility + the field allow-list. There is no path from the public host to any other plugin's data.
+On a custom domain, `/api/config` returns THAT domain as `baseUrl` (never the admin origin), so the bundle's RPC client can only ever call back into this same locked-down host. The net effect: a published page can reach only these procedures, and each of them enforces published + visibility + the field allow-list. There is no path from the public host to any other plugin's data.
 
 > [!IMPORTANT]
 > Host resolution honors the edge proxy. Many deployments sit behind a reverse proxy or ingress that rewrites the `Host` header to an internal service name and forwards the ORIGINAL public host as `X-Forwarded-Host`. Both the host-routing match AND the `/api/config` origin resolve the request host through a single `resolveRequestHost` helper that reads `X-Forwarded-Host` (first hop) and falls back to `Host` - the SAME precedence the request-origin derivation uses. If routing read the raw `Host` header instead, a custom domain behind such a proxy would see the internal service name, never match a configured page, and silently serve the ADMIN bundle - so this must stay consistent between the two.
@@ -188,7 +188,7 @@ Declare the config schema in your `*-common` package with `field.*` hints (label
 ```ts
 // latency-common/src/status-page-widget.ts
 export const LatencyConfigSchema = z.object({
-  systemId: field.resource({ label: "System", type: "catalog.system", action: "manage" }),
+  systemId: field.resource({ label: "System", type: catalogResourceTypes.system, action: "manage" }),
   windowDays: field
     .duration({ label: "Window", storedAs: "d", min: "1d", max: "30d", integer: true })
     .default(7),
@@ -261,9 +261,10 @@ The summary block a widget renders is deliberately lean: an event-feed widget ca
 resolveDetail: async ({ id, config, ctx }) => {
   const bound = await effectiveScope(config, ctx); // same scope helper as resolvePublic
   if (bound.size === 0) return null;               // fail closed: nothing bound
-  const found = /* fetch the one item + its FULL update timeline, scope-checked */;
+  // The one item with its FULL update timeline, scope-checked.
+  const found = await loadItem({ id, scope: bound });
   if (!found) return null;                         // id not one this config surfaces
-  const item: DetailItem = { /* ...all updates, description... */ };
+  const item: DetailItem = { /* ... all updates, description */ };
   return item;
 },
 ```
@@ -338,7 +339,7 @@ import {
   pluginMetadata,
   LatencyDtoSchema,
   type LatencyDto,
-} from "@checkstack/myplugin-common";
+} from "@acme/myplugin-common";
 
 const LatencyRenderer: React.FC<StatusWidgetRendererProps<LatencyDto>> = ({
   data,
@@ -456,6 +457,7 @@ argument, because a caller holding a single update cannot derive it:
 ```tsx
 <StatusUpdateTimeline
   updates={updates}
+  renderStatusBadge={(status) => <StatusBadge status={statusFor(status)} />}
   renderDot={(_update, _index, statusInEffect) => (
     <TimelineDot
       className={statusKindStyles[statusFor(statusInEffect ?? currentStatus)].fill}
@@ -481,18 +483,18 @@ Two further gates make delivery reflect exactly what the author placed on the pa
 
 A subscription is scoped along two axes, both stored on the subscriber row (`categories text[]`, `system_ids text[]`):
 
-- **Categories** - `incident`, `maintenance`, `health`. A notification maps to exactly one category via the pure `sourcePluginIdToCategory` (in `@checkstack/status-page-common`): `incident -> incident`, `maintenance -> maintenance`, `healthcheck -> health`. A subscriber only receives its opted-in categories.
+- **Categories** - the qualified ids the widgets of the page declare: `incident.incident`, `maintenance.maintenance`, `healthcheck.health`. A notification belongs to the category its source plugin declared. A subscriber only receives its opted-in categories.
 - **Systems** - a subset of the systems the page surfaces, or all of them. The public read returns the page's `subscribableSystems` (id + public name), resolved from the same live scope source the fan-out uses, so the picker can never offer a hidden system.
 
 A deleted system leaves every subscriber filter: status-page subscribes to the durable `core.resource.deleted` hook (work-queue, once per cluster) and `SubscriberService.removeSystemReferences` strips the id. An empty `system_ids` means ALL systems, so a subscriber whose filter named ONLY the deleted system is deleted (an unsubscribe) instead of being widened to every system; one that also named other systems keeps just those. A forward-only migration cleans the ids that dangled before.
 
-Defaults for a NEW subscription are all systems and categories `[incident, maintenance]` (health OFF). A NULL `categories` and NULL `system_ids` mean the legacy "everything" scope, so subscribers created before this feature keep receiving every update - the change is fully backward compatible.
+Defaults for a NEW subscription are all systems and every category whose `defaultEnabled` is not `false` (health is off). A NULL `categories` or NULL `system_ids` means everything.
 
 `subscribe()` CLAMPS its input: invalid categories are dropped (falling back to the defaults), and `systemIds` are filtered to the page's currently-surfaced systems (an all-invalid list falls back to "all systems"). Nothing is ever rejected or reflected back, so the constant, non-enumerable response holds. Re-subscribing an existing address updates its scope in place.
 
 ## Which status pages show a system
 
-`statusPage.listSystemReferences({ systemId })` answers the reverse question: which status pages show this system, under which public label, and is the page published. The system hub uses it to say how far an outage reaches the public ("1 status page component").
+`statuspage.listSystemReferences({ systemId })` answers the reverse question: which status pages show this system, under which public label, and is the page published. The system hub uses it to say how far an outage reaches the public ("1 status page component").
 
 ```ts
 const { pages } = await statusPageClient.listSystemReferences({ systemId });
@@ -501,7 +503,7 @@ const { pages } = await statusPageClient.listSystemReferences({ systemId });
 
 - **Resolved by the owning widget.** Each block goes through its widget type's `resolveScopedSystemsDetailed` (or `resolveScopedSystems`), the same live scope the page renders and emails from, so catalog groups are expanded by the domain widget and status-page-backend still imports no catalog package. A widget without a scope resolver shows no system; a resolver error drops only that block.
 - **Which layout counts.** A published page reports its published snapshot (what visitors see). An unpublished page reports its draft, with `published: false`. Draft-only edits of a published page are not reported until they are published.
-- **Access.** `authenticated` with `statusPage.page.read`; the `listFilter` read scope keeps only pages the caller can read, so a team-scoped caller never learns about another team's page.
+- **Access.** `authenticated` with `statuspage.page.read`; the `listFilter` read scope keeps only pages the caller can read, so a team-scoped caller never learns about another team's page.
 - **Caching.** The scan builds one page -> component -> systems index, cached on the shared platform cache under `statuspage:system-refs:index` (60 s TTL). Every page create, update, publish, unpublish and delete invalidates that key, and with a distributed cache backend every pod sees the delete at once. The TTL only bounds staleness from changes this plugin does not see (a group gaining a member, a system renamed).
 
 ## AI agents: build pages with statuspage.propose
@@ -526,7 +528,7 @@ For an edit the preview carries a before -> after `diff` of the page fields and 
   "title": "Acme status",
   "slug": "acme",
   "draftLayout": [
-    { "id": "banner", "type": "statuspage.status-banner", "config": { "systemIds": ["8c1e..."] } }
+    { "id": "banner", "type": "statuspage.banner", "config": { "systemIds": ["8c1e..."] } }
   ]
 }
 ```
@@ -538,7 +540,3 @@ The guidance section `statuspage.pages` ("Building status pages") describes the 
 - `statuspage.page.published` (version 1): a page was published. Carries the exposed resources, who published and when.
 - `statuspage.system-references.announced` (version 1): a page write changed which systems the status pages show. Carries the page id and every system the page showed before or shows now. It was `statuspage.systemReferences.announced` before 1.0; the old id stays in `legacyIds`, so queued deliveries still reach the same consumers.
 - `core.resource.created|updated|deleted` for `statusPageResourceTypes.page`, emitted by `StatusPageService` after every committed write (RPC and AI apply both go through it). Publish and unpublish report `changedFields` `publishedLayout` and `publishedAt`; a custom-domain change (set, verify, remove) reports `customDomain`; an edit reports the fields sent. A failed write, an empty edit and the delete of a missing page emit nothing.
-
-## Phases
-
-Phase 1 shipped the secure core, the admin builder, and the public page as a no-access-rule route at `/statuspage/view/<slug>`. Custom domains (with a separate public bundle, edge-delegated TLS, and on-demand loading of third-party widget renderers) now ship too (see [Custom domains](#custom-domains)), as does pluggable widget rendering (see [Contributing a widget type](#contributing-a-widget-type)). Anonymous email subscriptions now ship too, with per-subscription category + system scope (see [Anonymous email subscriptions](#anonymous-email-subscriptions)). Drag-to-reorder, live-data preview, and the rest of distribution (embeds, SVG badges, RSS) are the next phases. The data-isolation guarantee is server-enforced and holds regardless of how the public page is bundled or hosted.

@@ -20,7 +20,7 @@ procedure.** The `accessApi` (from `@checkstack/frontend-api`, resolved with
 | What you gate | Use |
 | --- | --- |
 | A route and its sidebar entry | `gate: { procedure }` on the route |
-| A page | `useSurfaceAccess(listProcedure)` for `PageLayout`'s `allowed` |
+| A page | `useSurfaceAccess` with the procedure that lists the page's data, for `PageLayout`'s `allowed` |
 | A read | `client.proc.useGatedQuery(input)` |
 | A create, save or delete button | `client.proc.useGatedMutation({ gateInput })` |
 | Buttons in the rows of a list | `useResourceAccess({ accessRule, objectType, resourceIds })` |
@@ -284,6 +284,7 @@ export const catalogSystemResource = defineResource({
   plugin: pluginMetadata,
   id: "system",
   label: "System",
+  labelPlural: "Systems",
   levels: { read: { description: "View systems" }, manage: { description: "Manage systems" } },
 });
 

@@ -136,11 +136,12 @@ describe.skipIf(!isIntegrationEnabled())("MyService (real Postgres)", () => {
 });
 ```
 
-Build the tables from the package's real migrations, never with a hand-written `CREATE TABLE`. Drizzle selects and inserts every column the schema declares, so a hand-written copy of a schema table breaks the moment a migration adds a column, and only the integration job on CI notices. `scripts/it-test-tables-match-schema.test.ts` fails when an `*.it.test.ts` hand-writes a table its package's `schema.ts` declares. Seed parent rows the real foreign keys require (for example the `automations` row a run references), and use `TRUNCATE ... CASCADE` to clear a table other tables reference. Ad-hoc fixture tables that no schema declares are fine; a test that deliberately builds an older shape to exercise a data migration is listed in that guard's `LEGACY_SHAPE_TESTS` with a reason.
+Build the tables from the package's real migrations, never with a hand-written `CREATE TABLE`. Drizzle selects and inserts every column the schema declares, so a hand-written copy of a schema table breaks the moment a migration adds a column, and only the integration job on CI notices. `scripts/it-test-tables-match-schema.test.ts` fails when an `*.it.test.ts` hand-writes a table its package's `schema.ts` declares. Seed parent rows the real foreign keys require (for example the `automations` row a run references), and use `TRUNCATE ... CASCADE` to clear a table other tables reference. Ad-hoc fixture tables that no schema declares are fine; a test that deliberately builds an older shape to exercise a data migration is named `*-migration.it.test.ts`.
 
 To simulate several pods on one database, open more pools on the same schema with `testDb.openPool()`. Each returns an independent `{ pool, db }` that `dispose()` closes; `testDb.pool` is the raw pool behind `testDb.db`, for raw SQL such as seeding a backdated row:
 
 ```ts
+let testDb: TestDb<typeof schema>;
 let podA: TestDbPool<typeof schema>;
 let podB: TestDbPool<typeof schema>;
 
@@ -169,7 +170,7 @@ The seam tests pin exactly these external-runtime contracts:
 
 | Seam | File | Asserts |
 |------|------|---------|
-| Advisory-lock affinity + release | `core/backend-api/src/advisory-lock.it.test.ts` | Two `tryAcquire(sameKey)` on real Postgres: the first returns a handle, the second returns `null`; after `release()` a third succeeds; killing the holding connection auto-releases the lock. |
+| Advisory-lock affinity + release | `core/backend-api/src/advisory-lock.it.test.ts` | Two `tryAcquire` calls with the same key on real Postgres: the first returns a handle, the second returns `null`; after `release()` a third succeeds; killing the holding connection auto-releases the lock. |
 | Atomic dwell claim | `core/automation-backend/src/dispatch/dwell.it.test.ts` | Two concurrent `delete(id)` claims on real Postgres - exactly one returns a row (`RETURNING`), the other empty. |
 | Wake-index ON CONFLICT race | `core/automation-backend/src/entity/wake-index.it.test.ts` | Concurrent inserts of the same `(waitLockId, ref)` under `ON CONFLICT DO NOTHING` yield exactly one row; the intersection lookup returns the wait. |
 | BullMQ consumer-group exactly-once | `core/automation-backend/src/dispatch/stage1.it.test.ts` | Two workers, one `ENTITY_CHANGED` emit on real Redis/BullMQ - the handler runs exactly once. |

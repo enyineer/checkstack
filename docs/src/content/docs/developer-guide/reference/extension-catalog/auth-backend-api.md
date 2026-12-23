@@ -28,7 +28,7 @@ import { linkCodeChannelExtensionPoint } from "@checkstack/auth-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(linkCodeChannelExtensionPoint).register(/* provider: LinkCodeChannelProvider */);
+env.getExtensionPoint(linkCodeChannelExtensionPoint).register(provider); // provider: LinkCodeChannelProvider
 ```
 
 ### `auth.strategy`
@@ -52,5 +52,5 @@ import { authStrategyExtensionPoint } from "@checkstack/auth-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(authStrategyExtensionPoint).register(/* strategy: AuthStrategy<TConfig> */);
+env.getExtensionPoint(authStrategyExtensionPoint).register(strategy); // strategy: AuthStrategy<TConfig>
 ```

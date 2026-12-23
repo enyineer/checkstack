@@ -160,10 +160,10 @@ type TypedAggregatedBucket<TAggregatedResult> = AggregatedBucketBase & {
 Declare the diagram with `defineDiagramExtension` in your strategy's FRONTEND package and register it. The slot, its context types and the helper live in `@checkstack/healthcheck-common`, so a third-party strategy plugin never depends on `@checkstack/healthcheck-frontend` (and never bundles it into its remote). The names below are placeholders for your own plugin:
 
 ```tsx
-// @checkstack/healthcheck-myproto-frontend/src/index.tsx
+// @acme/healthcheck-myproto-frontend/src/index.tsx
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import { defineDiagramExtension } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "@checkstack/healthcheck-myproto-common";
+import { pluginMetadata } from "@acme/healthcheck-myproto-common";
 import { MyProtoStatusDistribution } from "./charts/MyProtoStatusDistribution";
 
 const statusDiagram = defineDiagramExtension({

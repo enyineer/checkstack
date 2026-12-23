@@ -140,7 +140,7 @@ tool (`meta.ai`) and returns `{ allowed, summary, sources, blockers, missing }`:
 ```ts
 const answer = await client.explainAccess({
   principal: { type: "team", id: teamId },
-  target: { objectType: "incident.incident", objectId, action: "operate" },
+  target: { objectType: incidentResourceTypes.incident, objectId, action: "operate" },
 });
 // answer.sources: [{ kind: "inherited", label: "Team Payments via Checkout", ... }]
 ```
@@ -380,8 +380,8 @@ makes that structural. The middleware asks auth for the caller's `ReadScope`
 
 ```ts
 type ReadScope =
-  | { kind: "all"; except: string[] } // global rule: everything but private objects without a grant
-  | { kind: "ids"; ids: string[] }; // team grants: exactly these ids
+  | { kind: "all"; except: readonly string[] } // global rule: everything but private objects without a grant
+  | { kind: "ids"; ids: readonly string[] }; // team grants: exactly these ids
 ```
 
 Services receive the scope and apply it in the query. A service caller gets an
@@ -428,14 +428,15 @@ simply receive only their granted ids.
 
 ```ts
 // contract
-bulkDeleteIncidents: proc({
+const bulkDeleteIncidents = proc({
   userType: "authenticated",
   access: [incidentAccess.incident.manage],
   instanceAccess: { by: "bulk", idsParam: "ids" },
+  // ... docs, ai
 })
   .route({ method: "POST" })
   .input(z.object({ ids: z.array(z.string()).min(1) }))
-  .output(z.object({ results: z.array(BulkIncidentActionResultSchema) })),
+  .output(z.object({ results: z.array(BulkIncidentActionResultSchema) }));
 
 // handler: act ONLY on authorizedIds, report deniedIds as forbidden
 bulkDeleteIncidents: os.bulkDeleteIncidents.handler(async ({ input, context }) => {
@@ -443,7 +444,7 @@ bulkDeleteIncidents: os.bulkDeleteIncidents.handler(async ({ input, context }) =
     authorizedIds: [],
     deniedIds: input.ids, // no partition => fail closed
   };
-  const results = [];
+  const results: BulkIncidentActionResult[] = [];
   for (const id of authorizedIds) results.push({ id, status: await deleteOne(id) });
   for (const id of deniedIds) results.push({ id, status: "forbidden" });
   return { results };
@@ -482,6 +483,7 @@ getBulkSystemHealthStatus: proc({
     action: "read",
     key: "statuses",
   },
+  // ... docs, ai
 })
   .input(z.object({ systemIds: z.array(z.string()) }))
   .output(z.object({
@@ -504,6 +506,7 @@ createConfiguration: proc({
   // teamIdParam: optional input field naming the requested owning team (default "teamId")
   // idField: response field carrying the created resource id (default "id")
   instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
+  // ... docs, ai
 })
   .input(CreateHealthCheckConfigurationSchema.extend({ teamId: z.string().optional() }))
   .output(HealthCheckConfigurationSchema),
@@ -558,6 +561,7 @@ createIncident: proc({
     // Whoever may respond to incidents on the system(s) may create one for them.
     parent: { type: catalogResourceTypes.system, idParam: "systemIds" },
   },
+  // ... docs, ai
 })
   .input(CreateIncidentInputSchema) // includes systemIds + optional teamId
   .output(IncidentWithSystemsSchema),
@@ -710,7 +714,7 @@ Add `@checkstack/auth-frontend` to your frontend package and render the editor f
 
 ```tsx
 import { TeamAccessEditor } from "@checkstack/auth-frontend";
-import { myPluginResourceTypes } from "@checkstack/myplugin-common";
+import { myPluginResourceTypes } from "@acme/myplugin-common";
 
 export const ItemEditor = ({ item }) => {
   return (
@@ -788,43 +792,49 @@ page.
 
 ## Test access
 
-`createFakeAuth` keeps team roles in memory and decides with the same function as the platform. Put its `auth` on the context and call your real router:
+Call the procedure through `callRouter` as each kind of caller. It runs the real access middleware, so the test fails when the contract declares the wrong mode:
 
-
-```typescript
+```ts
 import { expect, it } from "bun:test";
-import { createFakeAuth, createMockRpcContext, teamRole } from "@checkstack/test-utils-backend";
-import { createProcedureClient } from "@orpc/server";
-import { myPluginResourceTypes, pluginMetadata } from "@checkstack/myplugin-common";
+import { callRouter, callRouterError, teamPrincipal, userPrincipal } from "@checkstack/test-utils-backend";
+import { itemResource } from "@acme/myplugin-common";
 
-it("lets a team read only its own item", async () => {
-  const fake = createFakeAuth();
-  fake.setTeams({ userId: "u1", teamIds: ["team-1"] });
-  fake.setTuples({
-    objectType: myPluginResourceTypes.item,
-    objectId: "item-1",
-    tuples: [teamRole({ teamId: "team-1", role: "viewer" })],
+it("lets a team read only the items it has a grant on", async () => {
+  const team = teamPrincipal({
+    grants: [{ objectType: itemResource.type, objectId: "item-1", role: "viewer" }],
   });
-  const context = {
-    ...createMockRpcContext({ pluginMetadata, user: { type: "user", id: "u1", accessRules: [] } }),
-    auth: fake.auth,
-  };
-  const getItem = createProcedureClient(router.getItem, { context });
 
-  expect((await getItem({ id: "item-1" })).id).toBe("item-1");
-  await expect(getItem({ id: "item-2" })).rejects.toThrow();
+  await callRouter({ procedure: router.getItem, input: { id: "item-1" }, as: team });
+
+  const denied = await callRouterError({
+    procedure: router.getItem,
+    input: { id: "item-2" },
+    as: team,
+  });
+  expect(denied).toMatchObject({ code: "FORBIDDEN" });
+});
+
+it("refuses a signed-in user without the rule", async () => {
+  const denied = await callRouterError({
+    procedure: router.getItem,
+    input: { id: "item-1" },
+    as: userPrincipal(),
+  });
+  expect(denied).toMatchObject({ code: "FORBIDDEN" });
 });
 ```
 
 For a type that inherits from a system, `createInheritanceWorld` from the same package adds systems and links.
+
+See [Backend test utilities](/checkstack/developer-guide/testing/backend-utilities/) for the other principals.
 
 ## Troubleshooting
 
 ### Access denied although no team is listed
 
 Check that:
-1. The user has the required access rule for the endpoint
-2. The resource is not private
+1. The user holds the access rule of the procedure, or a team role on the object that covers its level.
+2. The object is not private. A private object ignores the global rule: only a team role on it (or on its system) opens it.
 
 ### List endpoints not filtering
 

@@ -10,7 +10,7 @@ Read [Environments](/checkstack/user-guide/concepts/environments/) first for the
 ## What you need
 
 - A Checkstack instance with the HTTP plugin installed.
-- The `catalog.environments.manage` and `healthcheck.configuration.manage` access rules (both are in the built-in administrator role).
+- The `catalog.environment.manage` and `healthcheck.healthcheck.manage` access rules (both are in the built-in administrator role).
 
 ---
 

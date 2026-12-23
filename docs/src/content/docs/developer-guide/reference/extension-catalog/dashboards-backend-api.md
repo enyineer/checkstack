@@ -28,5 +28,5 @@ import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend-api
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(dashboardBlockExtensionPoint).register(/* block: DashboardDataSourceBlock<Q> | DashboardWidgetBlock */);
+env.getExtensionPoint(dashboardBlockExtensionPoint).register(block); // block: DashboardDataSourceBlock<Q> | DashboardWidgetBlock
 ```

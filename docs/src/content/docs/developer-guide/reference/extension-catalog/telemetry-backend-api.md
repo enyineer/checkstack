@@ -29,7 +29,7 @@ import { telemetryDeriveTapExtensionPoint } from "@checkstack/telemetry-backend-
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(telemetryDeriveTapExtensionPoint).register(/* see the signature above */);
+env.getExtensionPoint(telemetryDeriveTapExtensionPoint).register(input); // see the signature above
 ```
 
 ### `telemetry.sink`
@@ -53,7 +53,7 @@ import { telemetrySinkExtensionPoint } from "@checkstack/telemetry-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(telemetrySinkExtensionPoint).register(/* contribution: TelemetrySinkContribution */);
+env.getExtensionPoint(telemetrySinkExtensionPoint).register(contribution); // contribution: TelemetrySinkContribution
 ```
 
 ### `telemetry.source`
@@ -77,5 +77,5 @@ import { telemetrySourceExtensionPoint } from "@checkstack/telemetry-backend-api
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(telemetrySourceExtensionPoint).register(/* definition: TelemetrySourceTypeDefinition<TConfig> */);
+env.getExtensionPoint(telemetrySourceExtensionPoint).register(definition); // definition: TelemetrySourceTypeDefinition<TConfig>
 ```

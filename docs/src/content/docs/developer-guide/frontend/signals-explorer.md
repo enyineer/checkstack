@@ -41,8 +41,8 @@ export interface SignalsExplorerTabContext {
 
 export interface SignalsExplorerTabMetadata {
   kind: string; // URL segment, a lower-case slug
-  label: string;
-  order: number;
+  label: Text;
+  order?: number;
   supportedFilters: readonly SignalsFilterKey[];
   /** Read gate: `{ procedure }` of the tab's main multi-stream read. */
   gate: Gate;
@@ -129,6 +129,7 @@ ext.slot(SignalsExplorerTabSlot, {
     label: "Profiles",
     order: 30,
     supportedFilters: ["system", "stream", "service"],
+    // The multi-stream read the tab makes: whoever may call it sees the tab.
     gate: { procedure: MyApi.contract.searchProfilesAcrossStreams },
   },
   load: () =>
@@ -182,7 +183,7 @@ import {
   emptySignalsFilters,
   type SignalsExplorerTabContext,
 } from "@checkstack/telemetry-common";
-import { MyApi } from "@checkstack/my-common";
+import { MyApi } from "@acme/my-common";
 import plugin from "./index";
 
 const context: SignalsExplorerTabContext = {

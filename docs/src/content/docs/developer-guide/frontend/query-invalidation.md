@@ -142,11 +142,12 @@ refetches every logstream query - including the list page's heavy grouped
 summaries - each time ANY stream ingests. The cache refetches active queries on
 invalidation regardless of `staleTime`, so a larger `staleTime` does not help.
 
-### Declare a `resourceKey` on the signal
+### Scope the signal to one resource
 
-A signal can carry an optional `resourceKey` extractor. When present and it
-yields an id from the payload, the auto-invalidator narrows invalidation from
-the whole plugin to only the queries that concern that resource.
+Every signal declares its `scope`: `"plugin"`, or a `resourceKey` extractor. When
+the extractor yields an id from the payload, the auto-invalidator narrows
+invalidation from the whole plugin to only the queries that concern that
+resource.
 
 ```ts
 export const LOGSTREAM_ACTIVITY = createSignal({
@@ -154,22 +155,12 @@ export const LOGSTREAM_ACTIVITY = createSignal({
   id: "activity",
   payloadSchema: z.object({ streamId: z.string(), linesDelta: z.number() }),
   // Scope invalidation to the ingesting stream.
-  resourceKey: (payload) => payload.streamId,
+  scope: { resourceKey: (payload) => payload.streamId },
 });
 ```
 
-A signal WITHOUT a `resourceKey` refreshes the whole plugin,
-so adding one to a single signal never affects any other signal. Register the
-plugin's resource-scoped signals on its frontend plugin config so the
-invalidator can recover the extractor from a received signal's id:
-
-```ts
-export default createFrontendPlugin({
-  metadata: pluginMetadata,
-  signals: [LOGSTREAM_ACTIVITY, LOGSTREAM_IMPORTANT_EVENT],
-  // ...
-});
-```
+Use `scope: "plugin"` for the whole-plugin refresh. The backend runs the
+extractor and sends the key with the signal, so the frontend needs no wiring.
 
 ### How a query is matched
 

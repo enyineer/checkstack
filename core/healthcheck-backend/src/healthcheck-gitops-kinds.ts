@@ -742,7 +742,7 @@ export function buildSystemHealthcheckExtension(
 
 /**
  * Register all healthcheck-related GitOps entity kinds and extensions.
- * Called from healthcheck-backend's `register()` phase.
+ * Called from healthcheck-backend's `init`.
  */
 export function registerHealthcheckGitOpsKinds({
   kindRegistry,

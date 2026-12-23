@@ -262,7 +262,12 @@ return (
 
 ```tsx
 <SettingsPageLayout title="API tokens" width="table" loading={loading} allowed={allowed}>
-  <DataTable data={tokens} columns={columns} />
+  <DataTable
+    data={tokens}
+    columns={columns}
+    noun={{ singular: "token", plural: "tokens" }}
+    getRowId={(token) => token.id}
+  />
 </SettingsPageLayout>
 ```
 
@@ -300,7 +305,14 @@ const satellites = client.listSatellites.useGatedQuery();
     empty={<EmptyState title="No satellites yet" actions={createButton} ownsCreateAction />}
     isEmpty={(data) => data.satellites.length === 0}
   >
-    {(data) => <DataTable data={data.satellites} />}
+    {(data) => (
+      <DataTable
+        data={data.satellites}
+        columns={columns}
+        noun={{ singular: "satellite", plural: "satellites" }}
+        getRowId={(satellite) => satellite.id}
+      />
+    )}
   </QueryBoundary>
 </SettingsPageLayout>
 ```
@@ -364,7 +376,7 @@ The settings search doubles as the page picker: focused with an empty query it l
 
 ## Pages reachable by one of several permissions
 
-A page whose sections have different gates (Script packages: Packages on `script-packages.manage`, Sandbox on `script-sandbox.manage`) needs no special route work: the page route's gate is the union of its section gates, so either permission reaches it, and the sidebar entry shows for either. The settings shell then gates each section from the descriptor. Render the body of the section the shell activated (`useSettingsPage().activeSectionId`), or give a section its own `route` and `sectionLoads` entry as Script packages does for Sandbox.
+A page whose sections have different gates (Script packages: Packages on `script-packages.script-packages.manage`, Sandbox on `script-packages.script-sandbox.manage`) needs no special route work: the page route's gate is the union of its section gates, so either permission reaches it, and the sidebar entry shows for either. The settings shell then gates each section from the descriptor. Render the body of the section the shell activated (`useSettingsPage().activeSectionId`), or give a section its own `route` and `sectionLoads` entry as Script packages does for Sandbox.
 
 ## Breadcrumbs of a sub-route
 

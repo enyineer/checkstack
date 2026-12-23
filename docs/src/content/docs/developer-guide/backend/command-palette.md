@@ -26,7 +26,7 @@ Register all commands of your plugin in one call. A second `register({ commands 
 
 ```typescript
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
-import { pluginMetadata, access } from "@checkstack/my-plugin-common";
+import { pluginMetadata, access } from "@acme/my-plugin-common";
 import { resolveRoute } from "@checkstack/common";
 import { myRoutes } from "./routes";
 
@@ -93,7 +93,7 @@ For searchable entities (like systems, incidents, etc.), use the `providers` opt
 
 ```typescript
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
-import { pluginMetadata, myAccess } from "@checkstack/my-plugin-common";
+import { pluginMetadata, myAccess } from "@acme/my-plugin-common";
 import { resolveRoute } from "@checkstack/common";
 import { containsPattern } from "@checkstack/backend-api";
 import { ilike } from "drizzle-orm";

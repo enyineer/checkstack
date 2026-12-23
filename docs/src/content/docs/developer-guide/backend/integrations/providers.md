@@ -129,7 +129,7 @@ Register it from `init` through `integrationProviderExtensionPoint`, next to the
 import { createBackendPlugin } from "@checkstack/backend-api";
 import { integrationProviderExtensionPoint } from "@checkstack/integration-backend-api";
 import { automationActionExtensionPoint } from "@checkstack/automation-backend-api";
-import { pluginMetadata } from "@checkstack/integration-myservice-common";
+import { pluginMetadata } from "@acme/integration-myservice-common";
 import { myServiceProvider } from "./provider";
 import { createMyServiceActions } from "./automations";
 
@@ -257,7 +257,7 @@ An action opts into the connection picker by setting `connectionProviderId` to t
 
 ```ts
 import { defineAction } from "@checkstack/automation-backend-api";
-import { pluginMetadata } from "@checkstack/integration-myservice-common";
+import { pluginMetadata } from "@acme/integration-myservice-common";
 
 // Derived from the plugin's own metadata, so it matches the `qualifiedId`
 // the provider registry assigns.
@@ -319,24 +319,24 @@ Resolve `connectionStoreRef` inside `execute` (and `dryRun`) rather than at regi
 Test `testConnection` and `getConnectionOptions` directly with a mocked `fetch`:
 
 ```ts
-import { describe, it, expect, spyOn } from "bun:test";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { myServiceProvider } from "./provider";
 
 describe("myServiceProvider.testConnection", () => {
+  afterEach(() => mock.restore());
+
   it("reports success for a healthy endpoint", async () => {
-    const mockFetch = spyOn(globalThis, "fetch").mockImplementation(
-      async () => new Response("ok", { status: 200 }),
-    );
-    try {
-      const result = await myServiceProvider.testConnection?.({
+    spyOn(globalThis, "fetch").mockResolvedValue(new Response("ok", { status: 200 }));
+
+    const result = await myServiceProvider.testConnection?.({
+      config: {
         baseUrl: "https://api.example.com",
         email: "ops@example.com",
         apiToken: "token",
-      });
-      expect(result?.success).toBe(true);
-    } finally {
-      mockFetch.mockRestore();
-    }
+      },
+    });
+
+    expect(result?.ok).toBe(true);
   });
 });
 ```

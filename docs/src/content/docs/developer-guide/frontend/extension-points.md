@@ -412,7 +412,12 @@ import {
 } from "@checkstack/healthcheck-common";
 
 function MyDefaultsSection({ configurationId, readOnly, registerPart }: HealthCheckEditorSectionContext) {
-  const editor = useEditorForm({ /* load the plugin's settings for configurationId */ });
+  const editor = useEditorForm({
+    key: () => configurationId,
+    useLoader: (options) => client.getMySettings.useGatedQuery({ configurationId }, options),
+    toForm: (settings) => settings.config,
+    initial: { enabled: false },
+  });
   const save = client.updateMySettings.useGatedMutation({ gateInput: { configurationId } });
   // A new check has no id yet: the editor itself decides who may create one.
   const locked = readOnly || (configurationId !== undefined && !save.allowed);
@@ -494,7 +499,7 @@ import {
   SystemStateBadgesSlot,
   CatalogSystemActionsSlot,
 } from "@checkstack/catalog-common";
-import { pluginMetadata } from "@checkstack/myplugin-common";
+import { pluginMetadata } from "@acme/myplugin-common";
 
 const ext = extensionScope({ plugin: pluginMetadata });
 
@@ -742,10 +747,8 @@ ext.slot(SystemSettingsSectionsSlot, {
   id: "system-settings.ai-memories",
   metadata: { order: 50, title: "Assistant memory" },
   load: () =>
-    loadSystemMemoryButton().then(({ default: SystemMemoryButton }) => ({
-      default: ({ system }) => (
-        <SystemMemoryButton systemId={system.id} systemName={system.name} />
-      ),
+    import("./AssistantMemorySection").then((m) => ({
+      default: m.AssistantMemorySection,
     })),
 });
 ```
@@ -962,7 +965,7 @@ To expose a slot from your plugin that other plugins can extend:
 
 ```typescript
 // 1. Define the slot in your plugin's -common package
-// e.g., in @checkstack/myplugin-common/src/slots.ts
+// e.g., in @acme/myplugin-common/src/slots.ts
 import { createSlot } from "@checkstack/frontend-api";
 
 // Define with typed context that extensions will receive
@@ -970,11 +973,13 @@ export const MyPluginCustomSlot = createSlot<{ itemId: string }>({ plugin: plugi
 
 // 2. Export from your common package index
 export * from "./slots";
+```
 
+```tsx
 // 3. Use the slot in your plugin's frontend component
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { Subheading } from "@checkstack/ui";
-import { MyPluginCustomSlot } from "@checkstack/myplugin-common";
+import { MyPluginCustomSlot } from "@acme/myplugin-common";
 
 export const MyComponent = ({ itemId }: { itemId: string }) => {
   return (
@@ -991,9 +996,12 @@ export const MyComponent = ({ itemId }: { itemId: string }) => {
   );
 };
 
+```
+
+```tsx
 // 4. Other plugins can now register extensions
-// e.g., in @checkstack/other-plugin-frontend
-import { MyPluginCustomSlot } from "@checkstack/myplugin-common";
+// e.g., in @acme/other-plugin-frontend
+import { MyPluginCustomSlot } from "@acme/myplugin-common";
 
 const ext = extensionScope({ plugin: pluginMetadata });
 
@@ -1033,6 +1041,22 @@ The registry returns a slot's fillers in ONE deterministic order: `metadata.orde
 - an eager `component` filler renders inside the same per-plugin error boundary as a lazy `load` one, so a filler that throws never takes down its slot, its siblings or the host.
 
 A filler receives the slot context as its React props, so a context type may not declare `key` or `ref` (React consumes both); `createSlot` rejects it at compile time.
+
+### Where slots live, and the authoring helper rule
+
+A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and `defineDiagramExtension` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
+
+Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope({ plugin: pluginMetadata })` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
+
+```ts
+defineProblemEvidenceRenderer({
+  scope: extensionScope({ plugin: pluginMetadata }),
+  kind: queueStuckProblem,
+  component: QueueStuckEvidence, // id: "<pluginId>.problem-evidence.<kind id>"
+});
+```
+
+Ordering uses one vocabulary everywhere: `order` (lower first, `SlotOrdering`). `precedence` is reserved for overrides where the HIGHER value wins (`FieldRendererSlot`, `ResultViewerSlot`, the primary `SystemActionsSlot` candidate). `defineFieldRenderer` and `defineOptionsResolverExtension` only build the metadata and component you hand to `ext.slot` / `ext.metadata`, which mint the id, so they are already consistent.
 
 ### Labels in slot metadata are Text
 
