@@ -112,7 +112,11 @@ describe("definition upgrade registry", () => {
       it("is applied by the GitOps reconcile, with a warning to update the repository", async () => {
         const { stored, warnings } = await reconcile(upgrade.example.before);
         expect(stored).toEqual(
-          AutomationDefinitionSchema.parse(upgrade.example.after) as unknown as Definition,
+          AutomationDefinitionSchema.parse({
+            ...upgrade.example.after,
+            // A file's automation is named by its metadata.
+            name: "From repo",
+          }) as unknown as Definition,
         );
         expect(warnings).toHaveLength(1);
         expect(warnings[0]).toContain('"From repo (from-repo)"');
@@ -138,7 +142,7 @@ describe("definition upgrade registry", () => {
     );
     const { stored, warnings } = await reconcile(combined);
     expect(stored).toEqual(
-      AutomationDefinitionSchema.parse(expected.definition) as unknown as Definition,
+      AutomationDefinitionSchema.parse({ ...expected.definition, name: "From repo" }) as unknown as Definition,
     );
     for (const upgrade of DEFINITION_UPGRADES) {
       expect(warnings[0]).toContain(upgrade.repositoryHint);

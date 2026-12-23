@@ -2,6 +2,7 @@
  * Utilities for handling authentication error redirects
  * to the frontend error page with proper encoding.
  */
+import { isBrandedInstance } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -41,12 +42,25 @@ export function redirectToAuthError({
   return Response.redirect(buildAuthErrorUrl({ message, frontendUrl }), 302);
 }
 
+const SIGN_IN_REFUSED_BRAND = Symbol.for("checkstack.auth-backend-api.SignInRefusedError");
+
 /**
  * A sign-in that is refused for a reason the person may know. Its message is
  * shown on the error page (see {@link signInErrorMessage}).
  */
 export class SignInRefusedError extends Error {
   override readonly name = "SignInRefusedError";
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [SIGN_IN_REFUSED_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: SignInRefusedError,
+      brand: SIGN_IN_REFUSED_BRAND,
+      value,
+    });
+  }
 }
 
 /** An answer of Checkstack's own API that says no (4xx), with its reason. */
@@ -70,6 +84,6 @@ export function signInErrorMessage({
   fallback: string;
 }): string {
   if (error instanceof SignInRefusedError) return error.message;
-  const refused = error instanceof Error ? RefusedAnswerSchema.safeParse(error) : undefined;
-  return refused?.success ? refused.data.message : fallback;
+  const refused = RefusedAnswerSchema.safeParse(error);
+  return refused.success ? refused.data.message : fallback;
 }

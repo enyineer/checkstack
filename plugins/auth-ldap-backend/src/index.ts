@@ -32,7 +32,6 @@ import {
 } from "./helpers";
 import {
   countLabel,
-  extractErrorMessage,
   defineForm,
   field,
   Versioned,

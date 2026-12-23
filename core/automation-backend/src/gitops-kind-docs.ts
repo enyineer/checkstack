@@ -10,7 +10,7 @@ export const automationKindDocs: KindDocs = {
     "An automation: when something happens (a trigger) and conditions hold, run a sequence of actions.",
   description: [
     "An **Automation** reacts to events, schedules and state changes. `spec` is the automation definition: `triggers` start a run, `conditions` gate it, `actions` are what it does, and `mode` decides what happens when a trigger fires during a run.",
-    "The display name is `metadata.title` (falling back to `metadata.name`). `spec.name` is required by the definition schema; set it to the same text.",
+    "The display name is `metadata.title` (falling back to `metadata.name`). `spec.name` is not needed, and ignored when a file still has it.",
     "Two `metadata.labels` carry meaning: `group` files the automation under a group in the UI, and `run-as` names the service account the automation runs as.",
     "Triggers, conditions and actions are plugins. The triggers and actions available on this instance, and the config each accepts, are listed in the *Variants* of `triggers[].config` and `actions[].config`. Action ids are namespaced (`plugin.action`).",
   ].join("\n\n"),
@@ -30,7 +30,6 @@ metadata:
   labels:
     group: incidents
 spec:
-  name: Log new incidents
   triggers:
     - id: created
       event: incident.created
@@ -56,7 +55,6 @@ kind: Automation
 metadata:
   name: incident-log
 spec:
-  name: incident-log
   triggers:
     - event: incident.created
   actions:
@@ -75,7 +73,6 @@ spec:
       "Deleting the manifest orphans the automation (or deletes it with deletion policy `auto`). Only automations managed by GitOps are ever deleted this way.",
   },
   notes: [
-    "`spec.name` is required by the definition schema; keep it equal to the title.",
     "At least one trigger is required. `conditions` and `actions` default to empty lists.",
   ],
 };

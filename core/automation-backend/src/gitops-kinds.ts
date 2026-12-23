@@ -23,7 +23,7 @@ import {
   automationAccess,
   automationContract,
 } from "@checkstack/automation-common";
-import { AutomationDefinitionSchema } from "@checkstack/automation-common";
+import { AutomationDefinitionSchema, AutomationManifestSchema } from "@checkstack/automation-common";
 import { CHECKSTACK_API_VERSION, toGitOpsSpec } from "@checkstack/gitops-common";
 import { type EntityKindDefinition, type GitOpsKindExtensionPoint, type KindSpecIssue } from "@checkstack/gitops-backend-api";
 
@@ -38,11 +38,11 @@ import {
 /**
  * GitOps spec for `kind: Automation`: the automation definition itself (the
  * schema the editor, the API and the AI propose tool validate), derived
- * unchanged with `toGitOpsSpec` so its whole-definition checks stay intact and
+ * with `toGitOpsSpec` so its whole-definition checks stay intact and
  * a new resource picker in the definition must be mapped to a reference.
  */
 export const automationSpec = toGitOpsSpec({
-  form: AutomationDefinitionSchema,
+  form: AutomationManifestSchema,
   keepDefaults: true,
 });
 
@@ -82,10 +82,10 @@ interface ReconcileArgs {
     metadata: EntityMetadata;
     /**
      * The spec as the GitOps engine validated it against `specSchema`
-     * (`AutomationDefinitionSchema`): its INPUT shape, before defaults. It is
+     * (`AutomationManifestSchema`): its INPUT shape, before defaults. It is
      * re-parsed below, which fills the defaults.
      */
-    spec: z.input<typeof AutomationDefinitionSchema>;
+    spec: z.input<typeof AutomationManifestSchema>;
   };
   existingEntityId?: string;
   logger: { info: (msg: string) => void };
@@ -158,7 +158,7 @@ export async function reconcileAutomation(
   // The spec IS the automation definition; re-validate defensively (the
   // GitOps engine already validated against specSchema, but parsing here
   // fills defaults like `mode` / `concurrency_scope`).
-  const definition = AutomationDefinitionSchema.parse(upgraded.definition);
+  const definition = AutomationDefinitionSchema.parse({ ...upgraded.definition, name });
   const description = entity.metadata.description ?? definition.description;
   const group = readLabel({ labels: entity.metadata.labels, key: GITOPS_GROUP_LABEL });
   const runAs = readLabel({ labels: entity.metadata.labels, key: GITOPS_RUNAS_LABEL });
@@ -245,9 +245,10 @@ export async function validateAutomationEntity({
   entity: { metadata: EntityMetadata; spec?: Record<string, unknown> };
   existingEntityId?: string;
 }): Promise<KindSpecIssue[]> {
-  const parsed = AutomationDefinitionSchema.safeParse(
-    applyDefinitionUpgrades(entity.spec ?? {}).definition,
-  );
+  const parsed = AutomationDefinitionSchema.safeParse({
+    ...applyDefinitionUpgrades(entity.spec ?? {}).definition,
+    name: displayName(entity.metadata),
+  });
   if (!parsed.success) return [];
   const issues = await writes.collectIssues({
     definition: parsed.data,
@@ -272,7 +273,7 @@ export function buildAutomationKind({
   /** Lazy accessor: the write path is built in init, used at reconcile time. */
   getWrites: () => AutomationWrites;
   secrets?: Pick<ActionConfigSecrets, "findLiterals">;
-}): EntityKindDefinition<z.input<typeof AutomationDefinitionSchema>> {
+}): EntityKindDefinition<z.input<typeof AutomationManifestSchema>> {
   return {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "Automation",

@@ -35,7 +35,6 @@ import {
   samlLinkBindingCookieHeader,
 } from "./helpers";
 import {
-  extractErrorMessage,
   resolveRoute,
   defineForm,
   field,
