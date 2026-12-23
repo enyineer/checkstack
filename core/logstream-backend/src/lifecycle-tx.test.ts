@@ -7,6 +7,7 @@ import type {
 import { coreHooks } from "@checkstack/backend-api";
 import {
   DEFAULT_LOG_STREAM_CONFIG,
+  logstreamContract,
   logstreamResourceTypes,
 } from "@checkstack/logstream-common";
 import { createLogstreamService } from "./api/service";
@@ -31,6 +32,8 @@ interface World {
   db: SafeDatabase<typeof schema>;
   tx: object;
   steps: Step[];
+  /** What each update wrote, in order. */
+  sets: Array<Record<string, unknown>>;
   transactions: number;
   emitHook: EmitHookFn;
   emitted: Array<{ hook: { id: string }; payload: unknown; tx: unknown }>;
@@ -55,6 +58,7 @@ function createWorld({
 } = {}): World {
   const steps: Step[] = [];
   const emitted: World["emitted"] = [];
+  const sets: World["sets"] = [];
 
   function terminal({ step, value }: { step: Step; value: unknown[] }) {
     const run = async (): Promise<unknown[]> => {
@@ -77,7 +81,10 @@ function createWorld({
   const tx = {
     insert: () => ({ values: () => terminal({ step: "insert", value: rows }) }),
     update: () => ({
-      set: () => ({ where: () => terminal({ step: "update", value: rows }) }),
+      set: (values: Record<string, unknown>) => {
+        sets.push(values);
+        return { where: () => terminal({ step: "update", value: rows }) };
+      },
     }),
     delete: () => ({ where: () => terminal({ step: "delete", value: rows }) }),
     select: () => ({
@@ -88,6 +95,7 @@ function createWorld({
   };
   const world = {
     steps,
+    sets,
     transactions: 0,
     emitted,
     tx,
@@ -233,6 +241,26 @@ describe("stream writes record the lifecycle event through their own transaction
         tx: world.tx,
       },
     ]);
+  });
+
+  it("updateStream with one setting keeps every setting the caller left out", async () => {
+    const defaults = DEFAULT_LOG_STREAM_CONFIG as Record<string, unknown>;
+    const [key, original] = Object.entries(defaults).find(([, value]) => typeof value === "number")!;
+    const stored = { ...DEFAULT_LOG_STREAM_CONFIG, [key]: (original as number) + 7 };
+    const world = createWorld({
+      rows: [{ ...STREAM_ROW, config: stored }],
+      outerSelectRows: [{ ...STREAM_ROW, config: stored }],
+    });
+    // Name only a field other than `key`: `key` must keep its stored value.
+    const touched = Object.entries(defaults).find(([name, value]) => name !== key && typeof value === "number")!;
+    const input = logstreamContract.updateStream["~orpc"].inputSchema!.parse({
+      id: "stream-1",
+      body: { config: { [touched[0]]: (touched[1] as number) + 1 } },
+    }) as Parameters<ReturnType<typeof service>["updateStream"]>[0];
+
+    await service(world).updateStream(input, { emitHook: world.emitHook });
+
+    expect(world.sets[0]!.config).toEqual({ ...stored, [touched[0]]: (touched[1] as number) + 1 });
   });
 
   it("updateStream emits nothing when the update fails or matches no row", async () => {

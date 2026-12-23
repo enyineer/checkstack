@@ -324,6 +324,24 @@ describe("Queue Router", () => {
       expect(mockSettings.set).toHaveBeenCalled();
     });
 
+    it("naming one threshold keeps the one the caller left out", async () => {
+      const set = mock(() => Promise.resolve());
+      const stored = { warningThreshold: 120, criticalThreshold: 900 };
+      const partialRouter = createQueueRouter({
+        settings: { ...mockSettings, get: mock(() => Promise.resolve(stored)), set } as never,
+      });
+      const result = await call(
+        partialRouter.updateLagThresholds,
+        { warningThreshold: 150 },
+        { context: createMockRpcContext({ user: mockUser }) },
+      );
+      expect(result).toEqual({ warningThreshold: 150, criticalThreshold: 900 });
+      expect(set).toHaveBeenCalledWith({
+        def: expect.anything(),
+        value: { warningThreshold: 150, criticalThreshold: 900 },
+      });
+    });
+
     it("updateLagThresholds rejects if warning >= critical", async () => {
       const context = createMockRpcContext({
         user: mockUser,

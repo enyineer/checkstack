@@ -114,6 +114,32 @@ describe("settings service", () => {
     ).rejects.toThrow();
   });
 
+  it("an update through the generated procedure's input keeps the fields it leaves out", async () => {
+    const exposed = defineSettings({
+      id: "exposed-partial",
+      version: 1,
+      schema,
+      default: { enabled: false, retentionDays: 30 },
+      access: demoAccess,
+      ai: {
+        get: { title: "Get", description: "Get the demo settings." },
+        update: { title: "Update", description: "Change the demo settings." },
+      },
+    });
+    const procs = exposed.procedures as unknown as Record<
+      string,
+      { "~orpc": { inputSchema: z.ZodType } }
+    >;
+    const patch = procs[exposed.names!.update]["~orpc"].inputSchema.parse({
+      retentionDays: 90,
+    }) as Record<string, unknown>;
+    const { service } = memoryConfig();
+    const svc = createSettingsService({ config: service });
+    await svc.set({ def: exposed, value: { enabled: true, retentionDays: 10 } });
+    const next = await svc.update({ def: exposed, patch: patch as never });
+    expect(next).toEqual({ enabled: true, retentionDays: 90 });
+  });
+
   it("getRedacted never returns a secret", async () => {
     const { service } = memoryConfig();
     const svc = createSettingsService({ config: service });

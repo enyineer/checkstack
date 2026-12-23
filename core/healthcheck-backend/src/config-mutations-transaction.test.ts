@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
 import { Versioned, type EmitHookFn, type Hook } from "@checkstack/backend-api";
-import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
+import { healthCheckContract, healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import { createHealthCheckMutations } from "./config-mutations";
 import { HealthCheckService } from "./service";
 
@@ -43,6 +43,7 @@ function createFakeDb({
   selectRows?: unknown[][];
 } = {}) {
   const transactions: FakeTx[] = [];
+  const sets: Array<Record<string, unknown>> = [];
   const queue = [...selectRows];
   /**
    * One statement. It runs (is recorded on `tx`) the first time it is awaited
@@ -69,7 +70,12 @@ function createFakeDb({
   };
   const executorFor = (tx: FakeTx) => ({
     insert: () => ({ values: () => statement({ tx, kind: "insert" }) }),
-    update: () => ({ set: () => ({ where: () => statement({ tx, kind: "update" }) }) }),
+    update: () => ({
+      set: (values: Record<string, unknown>) => {
+        sets.push(values);
+        return { where: () => statement({ tx, kind: "update" }) };
+      },
+    }),
     delete: () => ({ where: () => statement({ tx, kind: "delete" }) }),
     select: () => ({
       from: () => {
@@ -92,7 +98,7 @@ function createFakeDb({
       return fn(Object.assign(executorFor(tx), { __tx: tx }));
     },
   };
-  return { db: outer, transactions };
+  return { db: outer, transactions, sets };
 }
 
 function build({
@@ -102,7 +108,7 @@ function build({
   failOn?: "insert" | "update" | "delete";
   selectRows?: unknown[][];
 } = {}) {
-  const { db, transactions } = createFakeDb({ failOn, selectRows });
+  const { db, transactions, sets } = createFakeDb({ failOn, selectRows });
   const strategy = {
     config: new Versioned({
       version: 1,
@@ -157,7 +163,7 @@ function build({
   /** The tx object the event was recorded on is one the write ran on. */
   const txOf = (name: string) =>
     emitted.find((event) => (event.tx as { __tx: FakeTx }).__tx.name === name);
-  return { mutations, emitted, transactions, actor, txOf };
+  return { mutations, emitted, transactions, actor, txOf, sets };
 }
 
 const lifecycle = (event: "created" | "updated" | "deleted") =>
@@ -241,6 +247,24 @@ describe("configuration writes record their lifecycle event in the write's trans
       changedFields: ["name"],
     });
     expect(emitted[0]?.opsBefore).toEqual(["update"]);
+  });
+
+  it("update through the contract input writes only the fields it names", async () => {
+    const { mutations, actor, sets } = build();
+    const input = healthCheckContract.updateConfiguration["~orpc"].inputSchema!.parse({
+      id: "cfg-1",
+      body: { intervalSeconds: 30 },
+    }) as { id: string; body: Record<string, unknown> };
+    await mutations.updateConfiguration({
+      id: input.id,
+      body: input.body as never,
+      actor,
+      queueManager: {} as never,
+      stored: { ...ROW, collectors: undefined } as never,
+    });
+    const written = { ...sets[0]! };
+    delete written.updatedAt;
+    expect(written).toEqual({ intervalSeconds: 30 });
   });
 
   it("update: a failing update emits nothing and rejects", async () => {
