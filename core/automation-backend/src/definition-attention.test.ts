@@ -8,8 +8,11 @@ import { defineHook } from "@checkstack/common";
 import { createActionRegistry } from "./action-registry";
 import { createTriggerRegistry } from "./trigger-registry";
 import { collectDefinitionIssues } from "./validate-definition";
+import { ProblemStorySchema } from "@checkstack/problems-common";
 import {
   attentionReasons,
+  buildStory,
+  capFactValue,
   describeIssue,
   loadAttention,
   reportDefinitionAttention,
@@ -102,6 +105,14 @@ describe("saying what is wrong in plain words", () => {
       "Step 3: Unknown action.",
     );
     expect(describeIssue({ issue: { path: [], message: "Bad." } })).toBe("Automation: Bad.");
+  });
+
+  it("a long reason still makes a story the problem store accepts", () => {
+    const long = `When 1: No field "p95LatencyMs". Available fields: ${"latencyMs, ".repeat(60)}`;
+    const story = buildStory({ automationId: "a1", automationName: "Slow", reasons: [long] });
+    const parsed = ProblemStorySchema.safeParse(story);
+    expect(parsed.success).toBe(true);
+    expect(capFactValue({ text: long })).toHaveLength(200);
   });
 
   it("lists each thing once and caps a long list", () => {

@@ -73,7 +73,13 @@ export function summaryToReasons({ summary }: { summary: string | null }): strin
   return (summary ?? "").split("\n").filter((line) => line.length > 0);
 }
 
-function buildStory({
+/** A story fact holds at most 200 characters; a long reason is cut with an ellipsis. */
+export function capFactValue({ text }: { text: string }): string {
+  const MAX = 200;
+  return text.length <= MAX ? text : `${text.slice(0, MAX - 1)}…`;
+}
+
+export function buildStory({
   automationId,
   automationName,
   reasons,
@@ -96,7 +102,7 @@ function buildStory({
           id: `reason-${index}`,
           label: toStoredText({ ref: m.brokenFactWhat }),
           state: "failing" as const,
-          facts: [{ field: toStoredText({ ref: m.brokenFactWhere }), value: reason.slice(0, 300) }],
+          facts: [{ field: toStoredText({ ref: m.brokenFactWhere }), value: capFactValue({ text: reason }) }],
         })),
       },
     ],
