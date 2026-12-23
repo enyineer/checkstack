@@ -105,11 +105,7 @@ describe("definition upgrade registry", () => {
         });
         expect(result.migrated).toBe(1);
         expect(written[0]).toEqual(
-          AutomationDefinitionSchema.parse({
-            ...upgrade.example.after,
-            // A file's automation is named by its metadata.
-            name: "From repo",
-          }) as unknown as Definition,
+          AutomationDefinitionSchema.parse(upgrade.example.after) as unknown as Definition,
         );
       });
 
