@@ -5,9 +5,7 @@ import { ApiRef } from "./api-ref";
 
 export type ApiRegistry = Map<string, unknown>;
 
-const ApiContext = createRegisteredContext<ApiRegistry | undefined>(
-  "frontend-api.ApiContext",
-  undefined);
+const ApiContext = createRegisteredContext<ApiRegistry | undefined>("frontend-api.ApiContext");
 
 export class ApiRegistryBuilder {
   private registry: ApiRegistry = new Map();

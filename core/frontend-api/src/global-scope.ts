@@ -247,9 +247,7 @@ export function useReportDefaultEnvironment({
 
 export const GlobalScopeContext = createRegisteredContext<
   GlobalScopeController | undefined
->(
-  "frontend-api.GlobalScopeContext",
-  undefined);
+>("frontend-api.GlobalScopeContext");
 
 /** The global scope. Throws outside the app shell. */
 export function useGlobalScope(): GlobalScope {

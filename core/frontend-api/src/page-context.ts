@@ -79,9 +79,7 @@ export interface PageContextController {
 
 export const PageContextContext = createRegisteredContext<
   PageContextController | undefined
->(
-  "frontend-api.PageContextContext",
-  undefined);
+>("frontend-api.PageContextContext");
 
 const EMPTY_PAGE_CONTEXT: PageContextValue = {
   routeId: undefined,

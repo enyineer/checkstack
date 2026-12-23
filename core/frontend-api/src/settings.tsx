@@ -118,10 +118,7 @@ export interface SettingsPageView {
  * Provided by the settings shell around a settings page. Undefined outside
  * the shell (e.g. a page rendered in a test without it).
  */
-export const SettingsPageContext = createRegisteredContext<SettingsPageView | undefined>(
-  "frontend-api.SettingsPageContext",
-  undefined,
-);
+export const SettingsPageContext = createRegisteredContext<SettingsPageView | undefined>("frontend-api.SettingsPageContext");
 
 /** The current settings page, or undefined outside the settings shell. */
 export function useSettingsPage(): SettingsPageView | undefined {

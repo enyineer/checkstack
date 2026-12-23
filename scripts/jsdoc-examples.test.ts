@@ -15,7 +15,7 @@ import {
  *
  * To fix a finding, correct the example. If the code around it is missing (a
  * value the plugin would have at hand), use a name of
- * `scripts/fixtures/jsdoc-example-context.tsx`.
+ * `scripts/fixtures/jsdoc-example-context.tsx.txt`.
  */
 const ROOT = path.join(import.meta.dir, "..");
 
@@ -118,7 +118,7 @@ describe("JSDoc examples of the plugin-facing packages", () => {
       root: ROOT,
       packages,
       files: packages.flatMap((pkg) => documentedFiles({ packageDir: pkg.dir })),
-      contextFile: path.join(ROOT, "scripts/fixtures/jsdoc-example-context.tsx"),
+      contextFile: path.join(ROOT, "scripts/fixtures/jsdoc-example-context.tsx.txt"),
       libraries: {
         react: path.join(ROOT, "core/ui"),
         "react/jsx-runtime": path.join(ROOT, "core/ui"),

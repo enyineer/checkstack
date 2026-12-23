@@ -13,7 +13,7 @@ import ts from "typescript";
  * An example is a fragment, so names it does not declare are imported for it,
  * from the first of:
  *
- * 1. the example context (`scripts/fixtures/jsdoc-example-context.tsx`): the
+ * 1. the example context (`scripts/fixtures/jsdoc-example-context.tsx.txt`): the
  *    typed stand-ins for what surrounds the code in a plugin (`env`,
  *    `pluginMetadata`, `stationId`, ...)
  * 2. the package that is documented, by its PUBLIC entry points
@@ -95,7 +95,7 @@ export function extractCommentExamples({
       if (example) example.fenced = true;
       continue;
     }
-    const tag = /^\s*@(\w+)(.*)$/.exec(line);
+    const tag = /^\s*@(\w+)(|\W.*)$/.exec(line);
     if (tag) {
       closeExample();
       // The words after `@example` are a caption.
@@ -197,7 +197,7 @@ export function importsFor({
   const bySpecifier = new Map<string, string[]>();
   for (const name of used) {
     if (declared.has(name)) continue;
-    const specifier = sources.map((source) => source.get(name)).find((found) => found);
+    const specifier = sources.map((source) => source.get(name)).find(Boolean);
     if (!specifier) continue;
     bySpecifier.set(specifier, [...(bySpecifier.get(specifier) ?? []), name]);
   }
@@ -246,12 +246,13 @@ export function checkExamples({
   root,
   packages,
   files,
-  contextFile,
+  contextFile: contextTextFile,
   libraries,
 }: {
   root: string;
   packages: readonly ExamplePackage[];
   files: readonly string[];
+  /** A `.tsx.txt` file: only this program resolves its imports, so no other typecheck or linter may take it. */
   contextFile: string;
   /** Library specifier -> a package directory it is installed for. */
   libraries: Readonly<Record<string, string>>;
@@ -300,7 +301,9 @@ export function checkExamples({
 
   // The libraries' own exports, for the auto-imports.
   const probe = path.join(root, "scripts/__jsdoc-example-libraries.ts");
+  const contextFile = contextTextFile.replace(/\.txt$/, "");
   const virtual = new Map<string, string>([
+    [contextFile, readFileSync(contextTextFile, "utf8")],
     [
       probe,
       Object.keys(libraries).map((name, index) => `import * as m${index} from "${name}";`).join("\n"),
@@ -401,7 +404,7 @@ export function checkExamples({
   const contextSource = program.getSourceFile(contextFile);
   for (const diagnostic of contextSource ? program.getSemanticDiagnostics(contextSource) : []) {
     problems.push({
-      file: path.relative(root, contextFile),
+      file: path.relative(root, contextTextFile),
       line: (contextSource?.getLineAndCharacterOfPosition(diagnostic.start ?? 0).line ?? 0) + 1,
       message: ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
     });

@@ -65,9 +65,7 @@ type OrpcUtils = RouterUtils<NestedClient<ClientContext>>;
 // CONTEXT
 // =============================================================================
 
-const OrpcQueryContext = createRegisteredContext<OrpcUtils | undefined>(
-  "frontend-api.OrpcQueryContext",
-  undefined);
+const OrpcQueryContext = createRegisteredContext<OrpcUtils | undefined>("frontend-api.OrpcQueryContext");
 
 // =============================================================================
 // PROVIDER

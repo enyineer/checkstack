@@ -130,7 +130,7 @@ export function namesUsedBy({ file, source }: { file: string; source: string }):
 /** The `@checkstack/*` names imported by the code blocks of a guide or a template. */
 export function namesImportedByText({ text }: { text: string }): NameUse[] {
   // Comments first: a brace or a comma in one would end or split the list.
-  const code = text.replaceAll(/\/\/.*$/gm, "");
+  const code = text.replaceAll(/(?<!\/)\/\/.*$/gm, "");
   return [
     ...code.matchAll(
       /(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["'](@checkstack\/[^"']+)["']/g,
@@ -138,7 +138,7 @@ export function namesImportedByText({ text }: { text: string }): NameUse[] {
   ].flatMap((match) =>
     (match[1] ?? "")
       .split(",")
-      .map((part) => part.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]?.trim() ?? "")
+      .map((part) => part.trim().split(/\s/).find((word) => word !== "type") ?? "")
       .filter((name) => name !== "")
       .map((name) => ({ specifier: match[2] ?? "", name })),
   );
@@ -471,7 +471,9 @@ export function analyzePublicSurface({ root }: { root: string }): PublicSurface 
     "core/scripts/src/templates/**/*.hbs",
   ]) {
     for (const file of new Bun.Glob(pattern).scanSync({ cwd: root, dot: true })) {
-      namesImportedByText({ text: readFileSync(path.join(root, file), "utf8") }).forEach(document);
+      for (const use of namesImportedByText({ text: readFileSync(path.join(root, file), "utf8") })) {
+        document(use);
+      }
     }
   }
   // The kit's stories are its documentation: a component shown there is offered.

@@ -3,7 +3,6 @@ import {
   healthcheckScriptContext,
   _internals,
 } from "./scriptContext";
-import type { JsonSchemaProperty } from "../DynamicForm/types";
 
 describe("healthcheckScriptContext", () => {
   it("emits the global helper + context types, but NOT a bare-name module block", () => {
