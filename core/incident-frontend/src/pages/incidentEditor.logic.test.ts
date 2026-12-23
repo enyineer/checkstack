@@ -91,11 +91,11 @@ describe("isIncidentDraftDirty", () => {
 describe("incidentEditorIssues", () => {
   it("names the title and the systems, in page order, with their field anchors", () => {
     expect(incidentEditorIssues({ draft: { title: " ", systemIds: [] } })).toEqual([
-      { section: "what", anchor: "incident-title", message: "Title is required" },
+      { section: "what", anchor: "incident-title", message: "Enter a title." },
       {
         section: "systems",
         anchor: "incident-systems",
-        message: "At least one system must be selected",
+        message: "Choose at least one system.",
       },
     ]);
   });

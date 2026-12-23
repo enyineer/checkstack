@@ -171,7 +171,7 @@ describe("schedule editor: new mirrored schedule", () => {
     const buttons = view.getAllByRole("button", { name: "Create schedule" });
     fireEvent.click(buttons[buttons.length - 1]!);
     expect(
-      (await view.findAllByText("Pick the GoAlert connection to read from."))
+      (await view.findAllByText("Choose the GoAlert connection to read from."))
         .length,
     ).toBeGreaterThan(0);
     expect(view.calls.filter((c) => c.procedure === "createSchedule")).toEqual(

@@ -85,6 +85,7 @@ const USER_DATA: ReadonlyArray<{
   { file: "core/e2e/tests/voice-speech-library.spec.ts", text: "zorb ih fy", kind: "data", why: "respelling the spec types into the pronunciation form" },
   { file: "core/e2e/tests/count-plurals.spec.ts", text: "1 run", kind: "runtime", why: "the spec checks the pluralized count the product builds" },
   { file: "core/e2e/tests/count-plurals.spec.ts", text: "1 selected", kind: "runtime", why: "the spec checks the pluralized count the product builds" },
+  { file: "core/create-checkstack-plugin/src/external-plugin-install.e2e.it.test.ts", text: "Installed 0.0.1.", kind: "runtime", why: "installOutcome puts the verb and the version together" },
   { file: "core/e2e/browser-editor-image.e2e.it.test.ts", text: "test_app_password", kind: "data", why: "name of the secret the test creates" },
 ];
 

@@ -69,7 +69,7 @@ describe("AccessCheckerPanel", () => {
   it("does not run until the question is complete, and says what is missing", () => {
     renderPanel();
     expectDisabled(screen().getByRole("button", { name: "Check access" }));
-    expectPresent(screen().getByText(/Pick a role\./));
+    expectPresent(screen().getByText(/Choose a role\./));
   });
 
   it("answers a prefilled question with sources and blockers", async () => {

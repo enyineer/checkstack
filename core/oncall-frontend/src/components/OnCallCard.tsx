@@ -122,7 +122,7 @@ const OnCallBoundary: React.FC<{
 }> = ({ query, targetKind }) => (
   <QueryBoundary
     query={query}
-    resource="on-call"
+    resource="who is on call"
     loading={<Skeleton className="h-12 w-full" />}
   >
     {(result) => <OnCallBody result={result} targetKind={targetKind} />}

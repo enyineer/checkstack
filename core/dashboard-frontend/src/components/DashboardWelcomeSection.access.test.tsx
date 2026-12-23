@@ -58,7 +58,7 @@ describe("Home welcome banner only pushes 'add a system' to people who can", () 
     harness.hold([MANAGE]);
     const { queryByText } = renderSection();
     expect(queryByText("Open systems")).not.toBeNull();
-    expect(queryByText(/add a system in the/i)).not.toBeNull();
+    expect(queryByText(/create a system in the/i)).not.toBeNull();
   });
 
   it("a team creator with no global rule sees it too", () => {
@@ -70,7 +70,7 @@ describe("Home welcome banner only pushes 'add a system' to people who can", () 
   it("someone with neither gets the read-only wording and no action", () => {
     const { queryByText } = renderSection();
     expect(queryByText("Open systems")).toBeNull();
-    expect(queryByText(/add a system in the/i)).toBeNull();
+    expect(queryByText(/create a system in the/i)).toBeNull();
     expect(queryByText(/lists only the systems that need/i)).not.toBeNull();
   });
 });

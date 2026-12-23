@@ -151,7 +151,7 @@ describe("New team channel", () => {
     const view = await addPage({ apis: [api()] });
     fireEvent.click(await view.findByRole("radio", { name: /Webhook/ }));
     fireEvent.click(view.getByRole("button", { name: "Send code" }));
-    expect((await view.findAllByText("Give the channel a name")).length).toBeGreaterThan(0);
+    expect((await view.findAllByText(/^Enter a name\.?$/)).length).toBeGreaterThan(0);
     expect(view.calls.some((call) => call.procedure === "createTeamChannel")).toBe(false);
   });
 

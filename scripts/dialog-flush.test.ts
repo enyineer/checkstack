@@ -71,8 +71,7 @@ describe("only the dialog asks to type a name", () => {
     const own = offenders({ pattern: OWN_TYPE_TO_CONFIRM }).filter(
       (file) => !file.startsWith("core/ui/") && !file.endsWith(".test.tsx"),
     );
-    // The label of its one field, handed to the dialog (`confirmPhraseLabel`).
-    expect(own).toEqual(["core/telemetry-frontend/src/components/StreamDangerZone.tsx"]);
+    expect(own).toEqual([]);
   });
 
   it("recognizes the pattern", () => {

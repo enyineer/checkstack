@@ -99,7 +99,7 @@ describe("Depends on rail section", () => {
       apis: [failing(), catalog()],
     });
     expect(
-      await view.findByText("Dependencies could not be loaded."),
+      await view.findByText("Could not load the dependencies."),
     ).toBeTruthy();
   });
 
@@ -110,7 +110,7 @@ describe("Depends on rail section", () => {
       apis: [empty(), catalog()],
     });
     await settle();
-    expect(view.queryByText("Dependencies could not be loaded.")).toBeNull();
+    expect(view.queryByText("Could not load the dependencies.")).toBeNull();
     expect(view.queryByTestId("system-rail-depends-on")).toBeNull();
     expect(dependencyCalls(view.calls)).toBe(0);
   });

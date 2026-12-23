@@ -320,7 +320,7 @@ severe (unhealthy to degraded) but is still open.
 > detected in the automation engine by the trigger `window:` rate gate over
 > the `healthcheck.system_health_changed` event (`count` / `minutes`), so the
 > threshold lives next to the automation that reacts to it. See
-> [Build auto-incident automations](/checkstack/user-guide/guides/customize-auto-incident/).
+> [Build auto-incident automations](/checkstack/user-guide/guides/customise-auto-incident/).
 > A persisted `flappingTrigger` key on an old policy is ignored on read.
 
 #### Check-level defaults

@@ -108,7 +108,7 @@ describe("problem display", () => {
       { key: "failing", value: "http, dns" },
       { key: "latency.p95", value: "830" },
       { key: "note", value: "-" },
-      { key: "empty", value: "none" },
+      { key: "empty", value: "-" },
     ]);
     expect(flattenEvidence({ evidence: null })).toEqual([]);
     expect(

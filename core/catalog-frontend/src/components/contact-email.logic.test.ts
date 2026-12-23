@@ -9,8 +9,8 @@ import {
 describe("contactFormErrors", () => {
   it("asks for a user and an address instead of a toast", () => {
     expect(contactFormErrors({ userId: "", email: " " })).toEqual({
-      user: "Pick a user.",
-      email: "Enter an e-mail address.",
+      user: "Choose a user.",
+      email: "Enter an email address.",
     });
   });
 

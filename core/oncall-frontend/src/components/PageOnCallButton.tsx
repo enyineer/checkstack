@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router";
 import { BellRing } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { oncallRoutes, type OnCallResult } from "@checkstack/oncall-common";
 import {
   Button,
@@ -26,7 +26,7 @@ function disabledReason({
   result: OnCallResult | undefined;
 }): string | null {
   if (loading) return "Checking who is on call";
-  if (!result) return "Who is on call could not be read";
+  if (!result) return loadErrorText({ thing: "who is on call" });
   if (!result.attached) {
     return "Nobody is on call for this system: attach an on-call schedule first";
   }

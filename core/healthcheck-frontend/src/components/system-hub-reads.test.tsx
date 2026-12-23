@@ -175,8 +175,8 @@ describe("system hub health reads", () => {
         ...otherApis,
       ],
     });
-    await view.findByText("Could not load the status.");
+    // Once for the panel, once for the current status in it.
+    expect(await view.findAllByText("Could not load the status.")).toHaveLength(2);
     expect(view.queryByText("No runs yet")).toBeNull();
-    expect(view.getByText("Status could not be loaded.")).toBeTruthy();
   });
 });

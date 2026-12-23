@@ -26,7 +26,7 @@ describe("StreamDangerZone", () => {
     fireEvent.click(getByRole("button", { name: "Delete stream" }));
     const dialog = await waitFor(() => getByRole("dialog"));
     expect(dialog.textContent).toContain("Delete prod-logs");
-    expect(dialog.textContent).toContain("every log line and source token it owns");
+    expect(dialog.textContent).toContain("Every log line and source token it owns");
     expect(dialog.textContent).toContain("Type prod-logs to confirm");
     const confirm = Array.from(dialog.querySelectorAll("button")).find(
       (b) => b.textContent === "Delete stream",

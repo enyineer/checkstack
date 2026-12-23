@@ -54,7 +54,7 @@ describe("resolveRoleEditorTarget", () => {
 describe("roleEditorIssues", () => {
   it("blocks a save without a name, anchored on the name field", () => {
     expect(roleEditorIssues({ state: { name: "  " } })).toEqual([
-      { section: "basics", anchor: "role-name", message: "Give the role a name." },
+      { section: "basics", anchor: "role-name", message: "Enter a name." },
     ]);
   });
 

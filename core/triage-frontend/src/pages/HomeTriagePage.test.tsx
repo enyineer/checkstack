@@ -207,7 +207,7 @@ describe("Home triage queue", () => {
     expect(view.queryByText(/systems you can see are up/)).toBeNull();
     expect(view.getByText("Anomalies are hidden by your role")).toBeTruthy();
     expect(view.getByText("ask an admin")).toBeTruthy();
-    expect(view.getByText("Traces couldn't be checked")).toBeTruthy();
+    expect(view.getByText("Traces could not be checked")).toBeTruthy();
     expect(view.getByRole("button", { name: "Retry" })).toBeTruthy();
   });
 

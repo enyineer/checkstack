@@ -13,4 +13,5 @@ BREAKING CHANGES:
 - `useUnsavedChangesGuard` has no `prompt`. Pass `unfinished: { name, effect }` when everything is saved but a last step is open; otherwise pass nothing.
 - `useUnsavedChanges` has no `message`, and `DEFAULT_DISCARD_MESSAGE` is gone.
 - `shownOnceCloseQuestion` is gone; `ShownOnceDialog` asks by itself.
+- `ConfirmationModal` has no `confirmPhraseLabel` and no `confirmPhrasePlaceholder`: the instruction reads the same everywhere.
 - `groupNeighbours` is now `groupNeighbors`.

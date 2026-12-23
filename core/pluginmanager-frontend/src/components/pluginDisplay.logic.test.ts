@@ -118,7 +118,7 @@ describe("install texts", () => {
   it("calls an install complete only when every instance runs it", () => {
     const outcome = (instances: PluginInstanceState[], pendingInstances = 0) =>
       installOutcome({ change: "upgrade", version: "1.1.0", instances, pendingInstances });
-    expect(outcome([state(), state()])).toEqual({ complete: true, text: "Upgraded to 1.1.0" });
+    expect(outcome([state(), state()])).toEqual({ complete: true, text: "Upgraded to 1.1.0." });
     expect(outcome([state(), state({ status: "failed" })], 1)).toEqual({
       complete: false,
       text: "Upgraded to 1.1.0, but 1 of 3 instances could not start it and 1 of 3 instances did not report yet. See the plugin list.",

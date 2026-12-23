@@ -76,7 +76,7 @@ describe("sourceEditorSections", () => {
 describe("sourceEditorIssues", () => {
   it("blocks on a missing type and name before anything else", () => {
     const issues = sourceEditorIssues({ descriptor: null, values: values({ name: "" }), configValid: true });
-    expect(issues.map((i) => i.message)).toEqual(["Choose a source type", "Enter a name"]);
+    expect(issues.map((i) => i.message)).toEqual(["Choose a source type.", "Enter a name."]);
     expect(issues[0]?.anchor).toBe(sourceSectionAnchor("type"));
     expect(issues[1]?.anchor).toBe("source-name");
   });

@@ -36,8 +36,8 @@ describe("Settings > Secrets", () => {
     expect(await view.findByText("Could not load the secrets.")).toBeTruthy();
     expect(view.queryByText(/No secrets yet/)).toBeNull();
     expect(view.queryByText(/No indexed secrets/)).toBeNull();
-    expect(await view.findByText(/storage status could not be loaded/)).toBeTruthy();
-    expect(view.getByText(/Usage could not be loaded/)).toBeTruthy();
+    expect(await view.findByText(/Could not load the storage status/)).toBeTruthy();
+    expect(view.getByText(/Could not load the usage/)).toBeTruthy();
   });
 
   it("calls nothing and claims nothing for a caller who may not read secrets", async () => {

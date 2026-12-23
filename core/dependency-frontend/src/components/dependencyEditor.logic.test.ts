@@ -49,7 +49,7 @@ describe("scopeCellErrors", () => {
 describe("newDependencyErrors", () => {
   it("asks for a target instead of silently doing nothing", () => {
     expect(newDependencyErrors({ targetSystemId: undefined, cells: [] })).toEqual({
-      target: "Pick the system this one depends on.",
+      target: "Choose the system this one depends on.",
     });
   });
 

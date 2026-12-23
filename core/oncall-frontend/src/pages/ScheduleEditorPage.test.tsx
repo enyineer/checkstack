@@ -127,7 +127,7 @@ describe("schedule editor: create", () => {
     const buttons = view.getAllByRole("button", { name: "Create schedule" });
     fireEvent.click(buttons[buttons.length - 1]!);
     expect(
-      (await view.findAllByText("Give the schedule a name.")).length,
+      (await view.findAllByText("Enter a name.")).length,
     ).toBeGreaterThan(0);
     expect(view.container.textContent).toContain(
       "Primary needs at least one person.",

@@ -195,6 +195,8 @@ describe("the create button has one place (X-3)", () => {
     "core/auth-frontend/src/components/RolesTab.tsx": "W2-O",
     "core/auth-frontend/src/components/TeamsTab.tsx": "W2-O",
     "core/auth-frontend/src/components/UsersTab.tsx": "W2-O",
+    "core/catalog-frontend/src/components/manage/EnvironmentsTab.tsx": "W2-B",
+    "core/catalog-frontend/src/components/manage/GroupsTab.tsx": "W2-B",
     "core/gitops-frontend/src/components/ProviderList.tsx": "W2-L",
     "core/oncall-frontend/src/pages/PoliciesPage.tsx": "W2-M",
     "core/oncall-frontend/src/pages/SchedulesPage.tsx": "W2-M",
@@ -216,7 +218,7 @@ describe("the create button has one place (X-3)", () => {
   };
 
   const isEmptyState = (node: ts.Node): boolean =>
-    ["EmptyState", "ListEmptyState"].includes(tagName(node) ?? "");
+    ["EmptyState", "ListEmptyState", "NoSystemsEmptyState"].includes(tagName(node) ?? "");
 
   /** Names of the components and constants a file hands to an allowed place. */
   function handedOver({ tree }: Source): Set<string> {

@@ -35,7 +35,7 @@ describe("createIssues", () => {
 
   it("requires an owning team only without the global manage rule", () => {
     expect(createIssues({ draft: valid, requireTeam: true })).toEqual([
-      expect.objectContaining({ section: "ownership", message: "Choose an owning team" }),
+      expect.objectContaining({ section: "ownership", message: "Choose an owning team." }),
     ]);
     expect(
       createIssues({ draft: { ...valid, teamId: "team-1" }, requireTeam: true }),

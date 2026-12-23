@@ -12,13 +12,13 @@ describe("describeIssue", () => {
   it("names the field for missing values", () => {
     expect(
       describeIssue({ tail: ["config", "title"], path: ["actions", 0, "config", "title"], message: "Too small: expected string to have >=1 characters" }),
-    ).toBe("Title is required.");
+    ).toBe("Title: enter a value.");
     expect(
       describeIssue({ tail: ["config", "systemIds"], path: [], message: "Too small: expected array to have >=1 items" }),
     ).toBe("System IDs: add at least one.");
     expect(
       describeIssue({ tail: ["config", "severity"], path: [], message: "Invalid input: expected string, received undefined" }),
-    ).toBe("Severity is required.");
+    ).toBe("Severity: enter a value.");
   });
 
   it("lists enum choices", () => {

@@ -25,7 +25,7 @@ describe("coverage", () => {
         },
       }),
     ).toBe(
-      "Not checked (not visible to you: Log stream; failed to load: SLOs). Problems there are not shown.",
+      "Not checked (not visible to you: Log stream; could not be read: SLOs). Problems there are not shown.",
     );
   });
 

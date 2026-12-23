@@ -123,7 +123,7 @@ test.describe("catalog cloning", () => {
     await page.goto("/systems/environments", { timeout: NAV });
 
     await page
-      .getByRole("button", { name: /Add (your first )?[Ee]nvironment/ })
+      .getByRole("button", { name: "New environment" })
       .first()
       .click();
 

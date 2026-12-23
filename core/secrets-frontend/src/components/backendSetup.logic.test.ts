@@ -126,7 +126,7 @@ describe("switchPlan", () => {
   it("tells the admin to add secrets again when the target is writable", () => {
     const plan = switchPlan({ config, targetId: "fresh", secretCount: 1 });
     expect(plan.paragraphs[0]).toContain("Your 1 secret stays in");
-    expect(plan.paragraphs[1]).toContain("Add the secrets you still need");
+    expect(plan.paragraphs[1]).toContain("Create the secrets you still need");
   });
 
   it("stays generic when the secret count is unknown", () => {
@@ -139,7 +139,7 @@ describe("switchIssues", () => {
   const switching = switchPlan({ config, targetId: "external" });
   it("blocks the save until a switch is confirmed", () => {
     expect(switchIssues({ plan: switching, confirmed: false })).toEqual([
-      { section: "switch", anchor: "sb-switch-confirm", message: "Confirm the switch" },
+      { section: "switch", anchor: "sb-switch-confirm", message: "Confirm the switch." },
     ]);
     expect(switchIssues({ plan: switching, confirmed: true })).toEqual([]);
   });

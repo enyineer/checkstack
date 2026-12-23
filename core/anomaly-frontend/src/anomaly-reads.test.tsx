@@ -52,7 +52,7 @@ describe("Anomalies landing stat", () => {
       ui: <AnomalyLandingStat />,
       apis: [mockApi(AnomalyApi, { getAnomalyCounts: backendDown })],
     });
-    expect(await view.findByText("Anomalies could not be loaded.")).toBeTruthy();
+    expect(await view.findByText("Could not load the anomalies.")).toBeTruthy();
     expect(view.queryByText("No open anomalies")).toBeNull();
   });
 

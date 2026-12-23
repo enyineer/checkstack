@@ -97,7 +97,7 @@ describe("ProviderList: deleting asks for confirmation first", () => {
     const view = await renderList({ rules: [MANAGE] });
     fireEvent.click((await view.findAllByLabelText("Delete provider"))[0]!);
     expect(deleteCalls(view)).toHaveLength(0);
-    fireEvent.click(await view.findByRole("button", { name: "Delete" }));
+    fireEvent.click(await view.findByRole("button", { name: "Delete provider" }));
     await waitFor(() =>
       expect(deleteCalls(view)).toEqual([
         { pluginId: "gitops", procedure: "deleteProvider", input: { id: "p1" } },
@@ -109,7 +109,7 @@ describe("ProviderList: deleting asks for confirmation first", () => {
     const view = await renderList({ rules: [MANAGE] });
     fireEvent.click((await view.findAllByLabelText("Delete provider"))[0]!);
     fireEvent.click(await view.findByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(view.queryByRole("button", { name: "Delete" })).toBeNull());
+    await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
     expect(deleteCalls(view)).toHaveLength(0);
   });
 });

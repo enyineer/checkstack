@@ -224,7 +224,7 @@ describe("FreshnessIndicator", () => {
     const { getByRole, queryByText } = render(
       <FreshnessIndicator mode="failed" updatedAt={new Date()} onRetry={onRetry} />,
     );
-    expect(getByRole("status").textContent).toContain("Some data could not be loaded");
+    expect(getByRole("status").textContent).toContain("Could not load some data");
     expect(queryByText(/Live/)).toBeNull();
     fireEvent.click(getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);

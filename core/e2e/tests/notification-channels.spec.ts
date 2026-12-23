@@ -241,7 +241,7 @@ test("team page: the Channels card shows the channel and the Following card the 
   // No error / access states anywhere on the page.
   await expect(page.getByText("The app hit an unexpected error")).toHaveCount(0);
   await expect(page.getByText("Access denied")).toHaveCount(0);
-  await expect(page.getByText(/could not be loaded/i)).toHaveCount(0);
+  await expect(page.getByText(/could not load/i)).toHaveCount(0);
 
   await channelsCard.scrollIntoViewIfNeeded();
   await shot({ page, name: "channels-01-team-channels-and-following" });

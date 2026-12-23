@@ -329,6 +329,6 @@ describe("ProblemPage without a story", () => {
       links: [{ ...link({ role: "related", id: "x-1", label: "Somewhere" }), namespace: "unknown-owner" }],
     };
     const view = await renderPage(noStory({ story }));
-    await waitFor(() => expect(view.container.textContent).toContain("Some links could not be loaded."));
+    await waitFor(() => expect(view.container.textContent).toContain("Could not load some links."));
   });
 });

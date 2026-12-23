@@ -23,6 +23,7 @@ const ALLOWED: ReadonlyArray<{ file: string; rule: SentenceRule; text: string; w
   { file: "core/ui/src/components/EditorPage/EditorPage.tsx", rule: "confirm-question", text: "Discard changes", why: "the button of the save bar, which confirmDiscard answers" },
   { file: "core/ui/src/components/DynamicForm/SchemaForm.tsx", rule: "confirm-question", text: "Discard changes", why: "the button of the save bar, which confirmDiscard answers" },
   { file: "core/ui/src/components/NoValue.tsx", rule: "missing-value", text: "-", why: "NoValue itself" },
+  { file: "core/secrets-frontend/src/components/SecretDialogs.tsx", rule: "confirm-question", text: "Delete …?", why: "a dialog that changes while it is open: when the server finds a use, it lists it and offers Delete anyway" },
   { file: "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx", rule: "required-field", text: "flags are required", why: "flags of a docker command, not a field" },
   { file: "core/status-page-frontend/src/pages/StatusPageBuilderPage.tsx", rule: "full-stop", text: "Draft ·", why: "the state of the page, no sentence" },
   { file: "core/healthcheck-frontend/src/components/RunHistoryList.tsx", rule: "missing-value", text: "-", why: "between the two ends of a time range" },

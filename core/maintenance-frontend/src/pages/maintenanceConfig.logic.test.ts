@@ -133,7 +133,7 @@ describe("summarizeBulkOutcome", () => {
         successStatus: "deleted",
         successLabel: "deleted",
       }),
-    ).toBe("2 deleted");
+    ).toBe("2 deleted.");
   });
 
   test("partial success -> success + skipped counts", () => {
@@ -147,6 +147,6 @@ describe("summarizeBulkOutcome", () => {
         successStatus: "completed",
         successLabel: "completed",
       }),
-    ).toBe("1 completed, 2 skipped");
+    ).toBe("1 completed, 2 skipped.");
   });
 });

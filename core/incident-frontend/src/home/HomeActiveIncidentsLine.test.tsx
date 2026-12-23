@@ -139,7 +139,7 @@ describe("Home active incidents line", () => {
         }),
       ],
     });
-    await view.findByText("Couldn't load incidents");
+    await view.findByText("Could not load the incidents.");
     expect(view.getByText("Retry")).toBeTruthy();
     // An unknown is not "all clear" and not "red": it reports nothing.
     expect(view.getByTestId("attention").textContent).toBe("false:false");

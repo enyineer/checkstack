@@ -3,8 +3,8 @@ import { formatTimeSpan, formatValue } from "./format";
 
 describe("formatValue", () => {
   it("renders missing values as a dash", () => {
-    expect(formatValue({ value: null })).toBe("–");
-    expect(formatValue({ value: Number.NaN, unit: "ms" })).toBe("–");
+    expect(formatValue({ value: null })).toBe("-");
+    expect(formatValue({ value: Number.NaN, unit: "ms" })).toBe("-");
   });
 
   it("formats durations across magnitudes", () => {

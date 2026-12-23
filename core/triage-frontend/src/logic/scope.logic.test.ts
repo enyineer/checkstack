@@ -47,7 +47,7 @@ describe("emptyScopeText", () => {
   it("says there are no systems yet for a scope with no words, never 'healthy'", () => {
     // Regression (UX critic M2): a fresh install said "All systems healthy".
     expect(emptyScopeText({ scope: {}, healthyCount: 0 })).toBe(
-      "No systems yet. Add a system to start monitoring it.",
+      "No systems yet. Create a system to start monitoring it.",
     );
   });
 

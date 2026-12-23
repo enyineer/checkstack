@@ -30,34 +30,34 @@ describe("deriveMaintenanceFieldErrors", () => {
 
   test("flags a blank title on the title field", () => {
     expect(deriveMaintenanceFieldErrors({ ...VALID, title: "" })).toEqual({
-      title: "Title is required",
+      title: "Enter a title.",
     });
     expect(deriveMaintenanceFieldErrors({ ...VALID, title: "   " })).toEqual({
-      title: "Title is required",
+      title: "Enter a title.",
     });
   });
 
   test("flags an empty system selection on the systems field", () => {
     expect(
       deriveMaintenanceFieldErrors({ ...VALID, selectedSystemCount: 0 }),
-    ).toEqual({ systems: "At least one system must be selected" });
+    ).toEqual({ systems: "Choose at least one system." });
   });
 
   test("flags a missing start date on the startAt field", () => {
     expect(
       deriveMaintenanceFieldErrors({ ...VALID, startAt: undefined }),
-    ).toEqual({ startAt: "Start date is required" });
+    ).toEqual({ startAt: "Enter a start date." });
   });
 
   test("flags a missing end date on the endAt field", () => {
     expect(
       deriveMaintenanceFieldErrors({ ...VALID, endAt: undefined }),
-    ).toEqual({ endAt: "End date is required" });
+    ).toEqual({ endAt: "Enter an end date." });
   });
 
   test("flags an end that is not strictly after start on the endAt field", () => {
     expect(deriveMaintenanceFieldErrors({ ...VALID, endAt: START })).toEqual({
-      endAt: "End date must be after start date",
+      endAt: "Enter an end date after the start date.",
     });
     expect(
       deriveMaintenanceFieldErrors({
@@ -65,7 +65,7 @@ describe("deriveMaintenanceFieldErrors", () => {
         startAt: END,
         endAt: START,
       }),
-    ).toEqual({ endAt: "End date must be after start date" });
+    ).toEqual({ endAt: "Enter an end date after the start date." });
   });
 
   test("does not run the date-order check when the start date is missing", () => {
@@ -75,7 +75,7 @@ describe("deriveMaintenanceFieldErrors", () => {
         startAt: undefined,
         endAt: START,
       }),
-    ).toEqual({ startAt: "Start date is required" });
+    ).toEqual({ startAt: "Enter a start date." });
   });
 
   test("reports every failing field at once", () => {
@@ -87,10 +87,10 @@ describe("deriveMaintenanceFieldErrors", () => {
         endAt: undefined,
       }),
     ).toEqual({
-      title: "Title is required",
-      systems: "At least one system must be selected",
-      startAt: "Start date is required",
-      endAt: "End date is required",
+      title: "Enter a title.",
+      systems: "Choose at least one system.",
+      startAt: "Enter a start date.",
+      endAt: "Enter an end date.",
     });
   });
 });
@@ -101,7 +101,7 @@ describe("isMaintenanceFormValid", () => {
   });
 
   test("is false when any field carries an error", () => {
-    expect(isMaintenanceFormValid({ title: "Title is required" })).toBe(false);
+    expect(isMaintenanceFormValid({ title: "Enter a title." })).toBe(false);
   });
 
   test("agrees with the derived map for a valid form", () => {
@@ -129,16 +129,16 @@ describe("maintenanceEditorIssues", () => {
       }),
     });
     expect(issues).toEqual([
-      { section: "what", anchor: "mt-title", message: "Title is required" },
+      { section: "what", anchor: "mt-title", message: "Enter a title." },
       {
         section: "when",
         anchor: "mt-end",
-        message: "End date must be after start date",
+        message: "Enter an end date after the start date.",
       },
       {
         section: "systems",
         anchor: "mt-systems",
-        message: "At least one system must be selected",
+        message: "Choose at least one system.",
       },
     ]);
   });

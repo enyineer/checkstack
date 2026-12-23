@@ -81,8 +81,8 @@ describe("wallLinks.logic", () => {
 
   it("validates the draft with every problem at once", () => {
     expect(validateWallLinkDraft({ name: " ", selectedIds: [], kind: "teams" })).toEqual({
-      name: "Give the link a name, e.g. the screen it runs on.",
-      scope: "Pick at least one team.",
+      name: "Enter a name, e.g. the screen it runs on.",
+      scope: "Choose at least one team.",
     });
     expect(
       validateWallLinkDraft({ name: "Lobby TV", selectedIds: ["s1"], kind: "systems" }),
@@ -112,7 +112,7 @@ describe("wallLinks.logic", () => {
   it("asks for a dashboard when none is picked", () => {
     expect(
       validateWallLinkDraft({ name: "TV", selectedIds: [], kind: "dashboard" }).scope,
-    ).toBe("Pick a dashboard.");
+    ).toBe("Choose a dashboard.");
     expect(
       validateWallLinkDraft({ name: "TV", selectedIds: ["d1"], kind: "dashboard" }),
     ).toEqual({});
@@ -120,7 +120,7 @@ describe("wallLinks.logic", () => {
 });
 
 describe("visibleWallLinkErrors", () => {
-  const errors = { name: "Give the link a name.", scope: "Pick a dashboard." };
+  const errors = { name: "Give the link a name.", scope: "Choose a dashboard." };
 
   it("shows nothing on a pristine form", () => {
     expect(

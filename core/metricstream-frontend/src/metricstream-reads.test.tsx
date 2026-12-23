@@ -91,7 +91,7 @@ describe("Signals landing stat", () => {
       apis: [mockApi(MetricstreamApi, { listStreams: backendDown })],
     });
     expect(
-      await view.findByText("Metric streams could not be loaded."),
+      await view.findByText("Could not load the metric streams."),
     ).toBeTruthy();
   });
 
@@ -114,7 +114,7 @@ describe("streamPlaceholder", () => {
         read: staticRead({ state: "error", error: new Error("down") }),
         count: 0,
       }),
-    ).toBe("Streams could not be loaded");
+    ).toBe("Could not load the streams.");
     expect(streamPlaceholder({ read: staticRead({ state: "denied" }), count: 0 })).toBe(
       "You cannot read this system's streams",
     );

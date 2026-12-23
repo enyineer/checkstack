@@ -370,7 +370,7 @@ Automations can also be declared in Git as an `Automation` entity kind. A Git-ma
 
 - [Build your first automation](/checkstack/user-guide/guides/build-your-first-automation/): the first example on this page, click by click.
 - [React to Jira issues](/checkstack/user-guide/guides/react-to-jira-issues/): mirror each Jira ticket as an incident that opens, updates, and resolves with the ticket.
-- [Build auto-incident automations](/checkstack/user-guide/guides/customize-auto-incident/): sustained-unhealthy and flapping recipes.
+- [Build auto-incident automations](/checkstack/user-guide/guides/customise-auto-incident/): sustained-unhealthy and flapping recipes.
 
 ## Where to go next
 

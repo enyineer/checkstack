@@ -604,7 +604,7 @@ test("the installed engines can be chosen as the default, then uninstalled", asy
   for (const id of [FIXTURE_PERMISSIVE_ID, FIXTURE_GPL_ID]) {
     const card = page.getByTestId(`entry-${id}`);
     await card.getByRole("button", { name: "Uninstall" }).click();
-    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await page.getByRole("button", { name: "Uninstall speech provider", exact: true }).click();
     await expect(
       card.getByRole("button", { name: "Install", exact: true }),
     ).toBeVisible({ timeout: NAV });
@@ -733,7 +733,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
     // Uninstall again. Large-file storage stays configured for the next test; afterAll turns it off (the
     // uploaded file is unreferenced by then, so the platform cleans it up as part of turning the class off).
     await card.getByRole("button", { name: "Uninstall" }).click();
-    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await page.getByRole("button", { name: "Uninstall speech provider", exact: true }).click();
     await expect(
       card.getByRole("button", { name: "Install", exact: true }),
     ).toBeVisible({ timeout: NAV });

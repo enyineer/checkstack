@@ -50,13 +50,6 @@ export interface ConfirmationModalProps {
    * install/uninstall). Omit for the standard confirm-on-click behavior.
    */
   confirmPhrase?: string;
-  /**
-   * Optional label rendered above the typed-phrase input. Defaults to a
-   * "Type `<phrase>` to confirm:" prompt. Only used when `confirmPhrase` is set.
-   */
-  confirmPhraseLabel?: React.ReactNode;
-  /** Placeholder for the typed-phrase input. Only used with `confirmPhrase`. */
-  confirmPhrasePlaceholder?: string;
 }
 
 /**
@@ -131,8 +124,6 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   error,
   mainAction = "confirm",
   confirmPhrase,
-  confirmPhraseLabel,
-  confirmPhrasePlaceholder,
 }) => {
   const styles = confirmationVariantStyles[tone];
   const inputId = useId();
@@ -209,15 +200,11 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         {confirmPhrase === undefined ? undefined : (
           <div className="space-y-2">
             <Label htmlFor={inputId}>
-              {confirmPhraseLabel ?? (
-                <>
-                  Type{" "}
-                  <code className="px-1 py-0.5 rounded bg-muted text-xs [overflow-wrap:anywhere]">
-                    {confirmPhrase}
-                  </code>{" "}
-                  to confirm:
-                </>
-              )}
+              Type{" "}
+              <code className="px-1 py-0.5 rounded bg-muted text-xs [overflow-wrap:anywhere]">
+                {confirmPhrase}
+              </code>{" "}
+              to confirm:
             </Label>
             <Input
               id={inputId}
@@ -226,7 +213,6 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
               disabled={pending}
               autoFocus
               autoComplete="off"
-              placeholder={confirmPhrasePlaceholder}
             />
           </div>
         )}

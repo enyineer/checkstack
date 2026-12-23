@@ -187,7 +187,7 @@ describe("policy editor: create", () => {
     const buttons = view.getAllByRole("button", { name: "Create policy" });
     fireEvent.click(buttons[buttons.length - 1]!);
     expect(
-      (await view.findAllByText("Give the policy a name.")).length,
+      (await view.findAllByText("Enter a name.")).length,
     ).toBeGreaterThan(0);
     expect(view.container.textContent).toContain(
       "Level 1 needs someone to reach",
@@ -315,7 +315,7 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
     await view.findByRole("heading", { name: "Escalation policy", level: 1 });
     await waitFor(() =>
       expect(view.container.textContent).toContain(
-        "The call flows could not be loaded",
+        "Could not load the call flows",
       ),
     );
   });

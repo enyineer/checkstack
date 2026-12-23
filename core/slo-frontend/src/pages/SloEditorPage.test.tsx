@@ -128,8 +128,8 @@ describe("SLO editor page", () => {
       save.click();
     });
     // Listed as a blocker in the save bar (a jump link) and inline under the field.
-    expect(view.getByRole("button", { name: "Choose a system." })).toBeTruthy();
-    expect(view.getAllByText("Choose a system.").length).toBeGreaterThan(1);
+    expect(view.getByRole("button", { name: "Choose a system" })).toBeTruthy();
+    expect(view.getAllByText(/^Choose a system\.?$/).length).toBeGreaterThan(1);
     expect(created).toEqual([]);
   });
 
@@ -163,7 +163,7 @@ describe("SLO editor page", () => {
       overrides: [session],
       apis: apis({ updated }),
     });
-    expect(await view.findByRole("heading", { name: "Edit SLO", level: 1 })).toBeTruthy();
+    expect(await view.findByRole("heading", { name: /Checkout/, level: 1 })).toBeTruthy();
     expect(view.getByText("Overall availability")).toBeTruthy();
     expect(view.queryByRole("heading", { name: "Ownership" })).toBeNull();
     // Nothing changed yet.

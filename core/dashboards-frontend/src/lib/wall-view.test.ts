@@ -78,7 +78,7 @@ describe("wallTileContent", () => {
     const reasons = [
       ["unsupported", "Not available on wall screens"],
       ["restricted", "No longer available to this link"],
-      ["error", "Could not load this panel"],
+      ["error", "Could not load this panel."],
       ["omitted", "Left out to keep the wall light"],
     ] as const;
     for (const [status, title] of reasons) {
