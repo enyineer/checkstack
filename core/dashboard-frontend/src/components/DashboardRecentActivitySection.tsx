@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { formatNumber, SectionCard, TerminalFeed, type TerminalEntry } from "@checkstack/ui";
-import { Terminal } from "lucide-react";
 import {
   HEALTH_CHECK_RUN_COMPLETED,
   HealthCheckApi,
@@ -97,7 +96,6 @@ export const DashboardRecentActivitySection: React.FC = () => {
   return (
     <SectionCard
       title="Recent activity"
-      icon={<Terminal />}
       meta="Health-check runs as they complete"
       className="@container"
     >

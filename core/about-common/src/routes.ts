@@ -1,17 +1,8 @@
-import { createRoutes, IaNodes } from "@checkstack/common";
+import { settingsRouteMap } from "@checkstack/common";
+import { aboutSettingsPage } from "./settings";
 
 /**
- * Route definitions for the about plugin. The About page sits at the root of
- * Settings (unlisted; reached from the account menu).
+ * Route definitions for the about plugin, derived from its settings page
+ * descriptor: `page` is `/settings/about`, `section` one tab of it.
  */
-export const aboutRoutes = createRoutes(
-  "about",
-  {
-    page: {
-      path: "/about",
-      ia: { parent: IaNodes.settings, label: "About Checkstack", listed: false },
-      legacy: ["/about"],
-    },
-  },
-  { mount: "/settings" },
-);
+export const aboutRoutes = settingsRouteMap(aboutSettingsPage);

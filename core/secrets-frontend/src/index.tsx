@@ -8,7 +8,7 @@ import {
  * Frontend plugin for the Secrets platform.
  *
  * Route: `/settings/secrets` -> Settings > Organization > Secrets (list with
- * usage, owner team and rotation; storage status). Reachable with
+ * usage, owning team and rotation; storage status). Reachable with
  * `secrets.manage` or a team grant that lets the person change a secret
  * (owner/editor/creator). `secrets.read` is a default rule every signed-in user
  * holds, so it never reveals this page; secret pickers keep reading names
@@ -41,7 +41,7 @@ export default createFrontendPlugin({
             import("./pages/BackendSetupPage").then((m) => ({
               default: m.BackendSetupPage,
             })),
-          "/:name": () =>
+          "/secret/:name": () =>
             import("./pages/SecretDetailPage").then((m) => ({
               default: m.SecretDetailPage,
             })),

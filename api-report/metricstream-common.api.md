@@ -907,7 +907,7 @@ const metricstreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<
 
 ### metricstreamSettingsSection
 ```ts
-const metricstreamSettingsSection: ContributedSettingsSection
+const metricstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "metric-streams"; readonly label: "Metric streams"; readonly description: "Metric streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["metrics", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly proce ...[len=2994 sha1=15867a4a0e8b]
 ```
 
 ### metricstreamStreamStoryLink

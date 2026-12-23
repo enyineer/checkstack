@@ -14,13 +14,13 @@ import {
 } from "@checkstack/automation-common";
 
 /**
- * Settings > Organization > Automations: instance-wide automation settings.
+ * Settings > Organization > Automation settings: instance-wide automation settings.
  * The settings shell gates each section from `automationSettingsPage`.
  */
 export const AutomationSettingsPage = () => {
   const showRetention = useSettingsSectionShown("retention");
   return (
-    <SettingsPageLayout title="Automations">
+    <SettingsPageLayout title="Automation settings">
       {showRetention && <RunRetentionSection />}
     </SettingsPageLayout>
   );

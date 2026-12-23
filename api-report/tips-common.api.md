@@ -332,7 +332,7 @@ function stepsAtLevel({ chapter, level, }: { chapter: TourChapterDef; level: Cap
 
 ### tipsAppearanceSection
 ```ts
-const tipsAppearanceSection: ContributedSettingsSection
+const tipsAppearanceSection: { readonly pageId: "appearance"; readonly pluginId: string; readonly section: { readonly id: "tips"; readonly label: "Tips"; readonly description: "Show the in-app tips you dismissed again."; readonly keywords: readonly ["onboarding", "help", "show tips again", "coaching"]; readonly gate: { readonly signedIn: true; }; readonly aiTools: readonly ["tips.listDismissed", "tips.reset"]; readonly order: 3; }; }
 ```
 
 ### tipsContract

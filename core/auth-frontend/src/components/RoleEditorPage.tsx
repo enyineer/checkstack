@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { X } from "lucide-react";
 import {
+  NotFound,
   Alert,
   AlertContent,
   AlertDescription,
@@ -31,6 +32,7 @@ import {
   accessApiRef,
   readyData,
   useApi,
+  useBreadcrumbLabel,
   usePluginClient,
   type GatedRead,
 } from "@checkstack/frontend-api";
@@ -78,7 +80,6 @@ import {
   ROLE_NAME_FIELD_ID,
   type RoleSectionId,
 } from "./access/role-editor.logic";
-
 
 const PRESET_OPTIONS = [
   { value: "none", label: "No starting point" },
@@ -133,6 +134,11 @@ export const RoleEditorPage: React.FC = () => {
   const myRoleIds =
     users.find((user) => user.id === session.data?.user?.id)?.roles ?? [];
 
+  useBreadcrumbLabel({
+    routeId: authRoutes.routes.roleEdit.id,
+    label: roles?.find((role) => role.id === roleId)?.name,
+  });
+
   const title = isEdit ? "Edit role" : fromRoleId ? "Duplicate role" : "New role";
 
   if (failed?.state === "error") {
@@ -157,6 +163,14 @@ export const RoleEditorPage: React.FC = () => {
   }
 
   const target = resolveRoleEditorTarget({ roleId, fromRoleId, roles });
+  if (target.kind === "not-found") {
+    return (
+      <NotFound
+        subject="role"
+        backTo={{ label: "roles", to: rolesListPath() }}
+      />
+    );
+  }
   if (target.kind !== "ready") {
     return (
       <SettingsPageLayout title={title}>
@@ -185,18 +199,8 @@ export const RoleEditorPage: React.FC = () => {
 function RoleNotEditable({
   target,
 }: {
-  target: Exclude<ReturnType<typeof resolveRoleEditorTarget>, { kind: "ready" }>;
+  target: Exclude<ReturnType<typeof resolveRoleEditorTarget>, { kind: "ready" | "not-found" }>;
 }): React.ReactElement {
-  if (target.kind === "not-found") {
-    return (
-      <Panel padding="lg" className="flex flex-col items-start gap-3">
-        <p className="text-sm text-foreground">This role does not exist. It may have been deleted.</p>
-        <Button asChild variant="secondary" size="sm">
-          <Link to={rolesListPath()}>Back to roles</Link>
-        </Button>
-      </Panel>
-    );
-  }
   const guest = target.role.kind === "anonymous";
   return (
     <Panel padding="lg" className="flex flex-col items-start gap-3">

@@ -1,8 +1,7 @@
 import React from "react";
-import { Link } from "react-router";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { integrationRoutes } from "@checkstack/integration-common";
+import { integrationSettingsPage } from "@checkstack/integration-common";
 import {
   Alert,
   AlertDescription,
@@ -15,6 +14,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingsLink,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { useScheduleProviders } from "../hooks";
@@ -26,8 +26,6 @@ import {
   providerLabel,
   type ExternalSourceDraft,
 } from "../external-source.logic";
-
-const connectionsHref = resolveRoute(integrationRoutes.routes.list);
 
 /**
  * Where a NEW schedule's rotation lives: built here, or mirrored from an
@@ -116,14 +114,8 @@ export const ExternalSourceSection: React.FC<{
             {connectionsRead.state === "ready" && connections.length === 0 && (
               <Alert variant="info">
                 <AlertDescription>
-                  There is no {label} connection yet. Add one under{" "}
-                  <Link
-                    to={connectionsHref}
-                    className="underline underline-offset-2"
-                  >
-                    Settings, Integrations
-                  </Link>{" "}
-                  (URL and credentials), then come back.
+                  There is no {label} connection yet. Add one in{" "}
+                  <SettingsLink page={integrationSettingsPage} /> (URL and credentials), then come back.
                 </AlertDescription>
               </Alert>
             )}

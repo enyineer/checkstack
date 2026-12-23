@@ -8,6 +8,16 @@
         "/about"
       ],
       "chrome": "app",
+      "listed": true,
+      "placement": {
+        "parent": "settings"
+      }
+    },
+    {
+      "id": "about.section",
+      "path": "/settings/about/:section",
+      "legacy": [],
+      "chrome": "app",
       "listed": false,
       "placement": {
         "parent": "settings"
@@ -466,27 +476,32 @@
     },
     {
       "id": "backstage.backstageLinks",
-      "path": "/settings/backstage-links",
-      "legacy": [],
-      "chrome": "app",
-      "listed": true,
-      "placement": {
-        "parent": "settings.organization"
-      }
-    },
-    {
-      "id": "backstage.backstageLinksSection",
-      "path": "/settings/backstage-links/:section",
-      "legacy": [],
+      "path": "/settings/backstage/links",
+      "legacy": [
+        "/settings/backstage-links",
+        "/settings/backstage-links/:section"
+      ],
       "chrome": "app",
       "listed": false,
       "placement": {
-        "parent": "settings.organization"
+        "parentRoute": "backstage.settings"
       }
     },
     {
       "id": "backstage.backstageSetup",
-      "path": "/settings/backstage-setup",
+      "path": "/settings/backstage/setup",
+      "legacy": [
+        "/settings/backstage-setup"
+      ],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "backstage.settings"
+      }
+    },
+    {
+      "id": "backstage.settings",
+      "path": "/settings/backstage",
       "legacy": [],
       "chrome": "app",
       "listed": true,
@@ -495,8 +510,8 @@
       }
     },
     {
-      "id": "backstage.backstageSetupSection",
-      "path": "/settings/backstage-setup/:section",
+      "id": "backstage.settingsSection",
+      "path": "/settings/backstage/:section",
       "legacy": [],
       "chrome": "app",
       "listed": false,
@@ -861,8 +876,10 @@
     },
     {
       "id": "integration.connectionCreate",
-      "path": "/settings/integrations/:providerId/new",
-      "legacy": [],
+      "path": "/settings/integrations/provider/:providerId/new",
+      "legacy": [
+        "/settings/integrations/:providerId/new"
+      ],
       "chrome": "app",
       "listed": false,
       "placement": {
@@ -871,8 +888,10 @@
     },
     {
       "id": "integration.connectionEdit",
-      "path": "/settings/integrations/:providerId/:connectionId",
-      "legacy": [],
+      "path": "/settings/integrations/provider/:providerId/:connectionId",
+      "legacy": [
+        "/settings/integrations/:providerId/:connectionId"
+      ],
       "chrome": "app",
       "listed": false,
       "placement": {
@@ -881,9 +900,10 @@
     },
     {
       "id": "integration.connections",
-      "path": "/settings/integrations/:providerId",
+      "path": "/settings/integrations/provider/:providerId",
       "legacy": [
-        "/integration/connections/:providerId"
+        "/integration/connections/:providerId",
+        "/settings/integrations/:providerId"
       ],
       "chrome": "app",
       "listed": false,
@@ -899,6 +919,16 @@
       ],
       "chrome": "app",
       "listed": true,
+      "placement": {
+        "parent": "settings.organization"
+      }
+    },
+    {
+      "id": "integration.listSection",
+      "path": "/settings/integrations/:section",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
       "placement": {
         "parent": "settings.organization"
       }
@@ -1380,8 +1410,10 @@
     },
     {
       "id": "secrets.detail",
-      "path": "/settings/secrets/:name",
-      "legacy": [],
+      "path": "/settings/secrets/secret/:name",
+      "legacy": [
+        "/settings/secrets/:name"
+      ],
       "chrome": "app",
       "listed": false,
       "placement": {
@@ -1396,6 +1428,16 @@
       ],
       "chrome": "app",
       "listed": true,
+      "placement": {
+        "parent": "settings.organization"
+      }
+    },
+    {
+      "id": "secrets.homeSection",
+      "path": "/settings/secrets/:section",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
       "placement": {
         "parent": "settings.organization"
       }
@@ -1702,42 +1744,27 @@
     },
     {
       "id": "updates.settings",
-      "path": "/settings/updates",
-      "legacy": [],
-      "chrome": "app",
-      "listed": true,
-      "placement": {
-        "parent": "settings.platform"
-      }
-    },
-    {
-      "id": "updates.settingsSection",
-      "path": "/settings/updates/:section",
-      "legacy": [],
+      "path": "/settings/about/updates",
+      "legacy": [
+        "/settings/updates",
+        "/settings/updates/:section"
+      ],
       "chrome": "app",
       "listed": false,
       "placement": {
-        "parent": "settings.platform"
+        "parentRoute": "about.page"
       }
     },
     {
       "id": "usage-reporting.settings",
-      "path": "/settings/usage-reporting",
-      "legacy": [],
-      "chrome": "app",
-      "listed": true,
-      "placement": {
-        "parent": "settings.platform"
-      }
-    },
-    {
-      "id": "usage-reporting.settingsSection",
-      "path": "/settings/usage-reporting/:section",
-      "legacy": [],
+      "path": "/settings/about/usage-reports",
+      "legacy": [
+        "/settings/usage-reporting"
+      ],
       "chrome": "app",
       "listed": false,
       "placement": {
-        "parent": "settings.platform"
+        "parentRoute": "about.page"
       }
     },
     {
@@ -1773,6 +1800,24 @@
       "legacy": [],
       "chrome": "app",
       "listed": false
+    }
+  ],
+  "retired": [
+    {
+      "id": "backstage.backstageLinksSection",
+      "path": "/settings/backstage-links/:section"
+    },
+    {
+      "id": "backstage.backstageSetupSection",
+      "path": "/settings/backstage-setup/:section"
+    },
+    {
+      "id": "updates.settingsSection",
+      "path": "/settings/updates/:section"
+    },
+    {
+      "id": "usage-reporting.settingsSection",
+      "path": "/settings/usage-reporting/:section"
     }
   ]
 }

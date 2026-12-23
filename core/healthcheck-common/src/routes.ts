@@ -73,7 +73,7 @@ export const healthcheckRoutes = mergeRoutes(
 
 /**
  * Where a health checks index URL with the old `?tab=configure` goes: the
- * platform notification defaults moved to Settings > Platform > Health checks.
+ * platform notification defaults moved to Settings > Platform > Health check settings.
  * `undefined` for any other query (the index handles it). Used by the legacy
  * redirect below and by the index page itself (a canonical page always wins
  * over a redirect rule, so `/health-checks?tab=configure` is redirected by

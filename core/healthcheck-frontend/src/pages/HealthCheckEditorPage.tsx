@@ -1,6 +1,7 @@
 import React from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import {
+  isRefusal,
   ExtensionSlot,
   accessApiRef,
   readyData,
@@ -40,6 +41,7 @@ import {
 import { GitOpsLockBanner, useProvenanceLock, useProvenanceLocks } from "@checkstack/gitops-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
 import {
+  NotFound,
   Alert,
   AlertContent,
   AlertDescription,
@@ -194,7 +196,6 @@ interface TestRun {
   /** Set when the run was cut after one step of a multi-step item ("Run up to this step"). */
   upToStep?: { collectorEntryId: string; stepId: string };
 }
-
 
 /**
  * Scroll an editor anchor into view and move focus there (the kit's
@@ -982,6 +983,12 @@ const HealthCheckEditorPageContent = () => {
   );
 
   // --- Loading / not found -------------------------------------------------------------
+  const notFound = (
+    <NotFound
+      subject="health check"
+      backTo={{ label: "health checks", to: resolveRoute(healthcheckRoutes.routes.config) }}
+    />
+  );
   if (mode === "edit" && editor.isLoading) {
     return (
       <PageLayout title="Edit health check" loading>
@@ -989,6 +996,7 @@ const HealthCheckEditorPageContent = () => {
       </PageLayout>
     );
   }
+  if (mode === "edit" && editor.isError && isRefusal(editor.error)) return notFound;
   if (mode === "edit" && editor.isError) {
     return (
       <PageLayout title="Edit health check">
@@ -997,15 +1005,10 @@ const HealthCheckEditorPageContent = () => {
     );
   }
   if (mode === "edit" && !savedConfig) {
-    return (
-      <PageLayout title="Health check not found" subtitle="The requested health check could not be found.">
-        <p className="py-12 text-center text-muted-foreground">It may have been deleted.</p>
-      </PageLayout>
-    );
+    return notFound;
   }
 
   const typePicked = !!draft.strategyId;
-
 
   const isExpanded = (section: EditorSectionId) => expanded.includes(section) || (section === "what" && !typePicked);
   const setSectionExpanded = (section: EditorSectionId) => (open: boolean) =>

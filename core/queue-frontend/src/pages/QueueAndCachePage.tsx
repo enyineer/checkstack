@@ -21,7 +21,7 @@ export function QueueAndCachePage(): React.ReactElement {
   const showQueue = useSettingsSectionShown("queue");
 
   return (
-    <SettingsPageLayout title="Queue and cache">
+    <SettingsPageLayout width="table" title="Queue and cache">
       {showQueue && (
         <div id="section-queue" className="space-y-6">
           <QueueRuntimePanel />

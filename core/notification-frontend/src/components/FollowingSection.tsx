@@ -28,7 +28,7 @@ const IMPORTANCE_TEXT: Record<MyFollow["minImportance"], string> = {
 };
 
 /**
- * Settings > Notifications > Following: everything you follow or muted,
+ * Settings > Personal > Notification settings > Following: everything you follow or muted,
  * grouped by kind, plus following everything at once.
  */
 export const FollowingSection = () => {

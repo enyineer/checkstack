@@ -24,6 +24,7 @@
     "@checkstack/backstage-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/gitops-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "lucide-react": "^1.91.0"
   },

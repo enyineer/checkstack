@@ -69,7 +69,7 @@ export function TestCallPanel({
   }
   if (info && !info.hasPhoneNumber) {
     problems.push(
-      "Save your phone number first: Settings > Personal > Notifications.",
+      "Save your phone number first: Settings > Personal > Notification settings.",
     );
   }
 

@@ -90,8 +90,9 @@
       "usageReportingAccess": "const",
       "usageReportingCapabilities": "const",
       "usageReportingContract": "const",
+      "usageReportingLegacyRedirects": "const",
       "usageReportingRoutes": "const",
-      "usageReportingSettingsPage": "const"
+      "usageReportingSettingsSection": "const"
     },
     "./report": {
       "AnyUsageReport": "type",

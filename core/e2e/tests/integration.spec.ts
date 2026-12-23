@@ -5,8 +5,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *
  * Covers the integration plugin surface:
  *  - `/settings/integrations` landing page listing every registered provider.
- *  - `/settings/integrations/:providerId` per-provider connection management.
- *  - `/settings/integrations/:providerId/new` the full-page connection editor.
+ *  - `/settings/integrations/provider/:providerId` per-provider connection management.
+ *  - `/settings/integrations/provider/:providerId/new` the full-page connection editor.
  *
  * Boot-once variant: the backend boots and the DB is reset ONCE, then all
  * `*.spec.ts` files run in PARALLEL against that single shared DB. The DB is
@@ -23,7 +23,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * The integration routes mount under `/settings` (`resolveRoute` returns the
  * mounted path), so the landing
  * lives at `/settings/integrations` and a provider's page at
- * `/settings/integrations/<qualifiedId>` (e.g. `integration-webex.webex`).
+ * `/settings/integrations/provider/<qualifiedId>` (e.g. `integration-webex.webex`).
  *
  * We deliberately exercise FORM VALIDATION (required fields block the save)
  * rather than a live connection - no real external credentials are
@@ -59,7 +59,7 @@ test.describe("integrations & connections", () => {
 
     // A provider with a connection schema links to its connections page.
     const webexCard = page.locator(
-      `a[href="/settings/integrations/${WEBEX_PROVIDER_ID}"]`,
+      `a[href="/settings/integrations/provider/${WEBEX_PROVIDER_ID}"]`,
     );
     await expect(webexCard).toBeVisible();
   });
@@ -67,7 +67,7 @@ test.describe("integrations & connections", () => {
   test("New connection opens the full-page editor with name and config fields", async ({
     page,
   }) => {
-    await page.goto(`/settings/integrations/${WEBEX_PROVIDER_ID}`, {
+    await page.goto(`/settings/integrations/provider/${WEBEX_PROVIDER_ID}`, {
       waitUntil: "domcontentloaded",
     });
     await expect(
@@ -78,7 +78,7 @@ test.describe("integrations & connections", () => {
 
     // The editor is its own page below the provider's list, not a dialog.
     await expect(page).toHaveURL(
-      (url) => url.pathname === `/settings/integrations/${WEBEX_PROVIDER_ID}/new`,
+      (url) => url.pathname === `/settings/integrations/provider/${WEBEX_PROVIDER_ID}/new`,
     );
     await expect(
       page.getByRole("heading", { name: "New Webex connection" }),
@@ -106,7 +106,7 @@ test.describe("integrations & connections", () => {
   test("create is blocked until required fields are filled (validation)", async ({
     page,
   }) => {
-    await page.goto(`/settings/integrations/${WEBEX_PROVIDER_ID}/new`, {
+    await page.goto(`/settings/integrations/provider/${WEBEX_PROVIDER_ID}/new`, {
       waitUntil: "domcontentloaded",
     });
     await expect(
@@ -155,17 +155,17 @@ test.describe("integrations & connections", () => {
     // schema-bearing provider gets rendered as an inert, non-clickable card.
     await expect(
       page.locator(
-        `a[href="/settings/integrations/${WEBEX_PROVIDER_ID}"]`,
+        `a[href="/settings/integrations/provider/${WEBEX_PROVIDER_ID}"]`,
       ),
     ).toBeVisible();
     await expect(
       page.locator(
-        `a[href="/settings/integrations/integration-jira.jira"]`,
+        `a[href="/settings/integrations/provider/integration-jira.jira"]`,
       ),
     ).toBeVisible();
     await expect(
       page.locator(
-        `a[href="/settings/integrations/integration-teams.teams"]`,
+        `a[href="/settings/integrations/provider/integration-teams.teams"]`,
       ),
     ).toBeVisible();
   });

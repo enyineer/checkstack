@@ -1,11 +1,14 @@
 import {
   buildSettingsRegistry,
-  describeWhoCanChange,
+  describeWhoCanOpen,
   resolveOptionalText,
   resolveSettingsPath,
   resolveText,
   SETTINGS_GROUP_META,
+  SettingsGroups,
   SETTINGS_ROOT_PATH,
+  settingsRoutes,
+  type ClosedPageText,
   type ResolvedSettingsPage,
   type SettingsGroup,
   type SettingsGroupMeta,
@@ -61,27 +64,39 @@ export function parseSettingsPath(pathname: string): {
 export type SettingsLocation =
   /** `/settings` itself. */
   | { kind: "index" }
-  /** A path under `/settings` that is not a registered settings page (e.g. About). */
+  /** A path under `/settings` that is not a registered settings page. */
   | { kind: "unregistered" }
   /** A registered page (or section) the caller may not see. */
   | { kind: "denied"; page: ResolvedSettingsPage }
+  /**
+   * The page exists and the caller may see it, but it has no section with the
+   * name in the address: an old address to redirect, or a page that is gone.
+   */
+  | { kind: "unknownSection" }
   | { kind: "page"; view: SettingsPageView };
 
 /**
  * PURE: resolve the current URL against every registered page and the pages
- * the caller may see. A segment that names a section selects it; any other
- * segment (a sub-route such as `/plugins/install`) leaves the page's default.
+ * the caller may see. A segment that names a section selects it; a sub-route
+ * (such as `/plugins/install`) leaves the page's default. A segment that is
+ * neither is `unknownSection`, never silently the page's first section.
  */
 export function resolveSettingsLocation({
   pathname,
   allPages,
   visiblePages,
   layouts,
+  matchedRouteId,
 }: {
   pathname: string;
   allPages: readonly ResolvedSettingsPage[];
   visiblePages: readonly ResolvedSettingsPage[];
   layouts: ReadonlyMap<string, SettingsSectionLayout>;
+  /**
+   * The route the app matched for `pathname`. The page's own `:section` route
+   * catches every single segment, so it tells a sub-route from a wrong name.
+   */
+  matchedRouteId: string | undefined;
 }): SettingsLocation {
   let end = pathname.length;
   while (end > 0 && pathname[end - 1] === "/") end--;
@@ -97,6 +112,13 @@ export function resolveSettingsLocation({
   const segmentVisible =
     segment !== undefined && visible.sections.some((s) => s.id === segment);
   if (declaresSegment && !segmentVisible) return { kind: "denied", page };
+  if (
+    segment !== undefined &&
+    !declaresSegment &&
+    matchedRouteId === settingsRoutes(page).section.id
+  ) {
+    return { kind: "unknownSection" };
+  }
   const layout = layouts.get(page.id) ?? "stack";
   const sections = visible.sections.map((section) => ({
     id: section.id,
@@ -130,7 +152,7 @@ export interface SettingsNavGroup {
   pages: ResolvedSettingsPage[];
 }
 
-/** PURE: visible pages grouped Personal / Organization / Platform; empty groups dropped. */
+/** PURE: visible pages by group (Personal first, Installation last); empty groups dropped. */
 export function groupSettingsPages({
   pages,
 }: {
@@ -154,7 +176,11 @@ export function firstSettingsPath({
 }: {
   pages: readonly ResolvedSettingsPage[];
 }): string | undefined {
-  const [first] = groupSettingsPages({ pages }).flatMap((group) => group.pages);
+  // The Installation group is there for everyone, so it says nothing about
+  // whether the caller has settings; it is never what "Settings" opens.
+  const [first] = groupSettingsPages({
+    pages: pages.filter((page) => page.group !== SettingsGroups.installation),
+  }).flatMap((group) => group.pages);
   return first ? resolveSettingsPath({ page: first }) : undefined;
 }
 
@@ -173,10 +199,13 @@ export function moveSelection({
   return (current + delta + count) % count;
 }
 
-/** PURE: the field anchor id named by a `#field-<id>` hash, if any. */
-export function fieldAnchorFromHash(hash: string): string | undefined {
-  const match = /^#field-(.+)$/.exec(hash);
-  return match ? `field-${decodeURIComponent(match[1])}` : undefined;
+/**
+ * PURE: the element a hash points at: a field (`#field-<id>`) or a card
+ * (`#section-<id>`). Any other hash is not ours to scroll to.
+ */
+export function anchorFromHash(hash: string): string | undefined {
+  const match = /^#((?:field|section)-.+)$/.exec(hash);
+  return match ? decodeURIComponent(match[1]) : undefined;
 }
 
 /**
@@ -196,22 +225,22 @@ export function deniedOutcome({
 }
 
 /**
- * PURE: the "who can change this" line for a denied page or section, derived
- * from the gates of the denied sections (a denied section URL names just that
- * section; a denied page considers all its sections).
+ * PURE: why a page or section is closed and who can open it, derived from the
+ * gates of the denied sections (a denied section URL names just that section;
+ * a denied page considers all its sections).
  */
-export function deniedHint({
+export function deniedText({
   page,
   segment,
 }: {
   page: ResolvedSettingsPage;
   segment?: string;
-}): string {
+}): ClosedPageText {
   const named = segment
     ? page.sections.filter((section) => section.id === segment)
     : [];
   const sections = named.length > 0 ? named : page.sections;
-  return describeWhoCanChange({ gate: { any: sections.map((s) => s.gate) } });
+  return describeWhoCanOpen({ gate: { any: sections.map((s) => s.gate) } });
 }
 
 /**

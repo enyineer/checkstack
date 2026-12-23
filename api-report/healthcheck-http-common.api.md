@@ -132,17 +132,17 @@ function findReferences({ text }: { text: string; }): FlowReference[]
 
 ### flowStepSchema
 ```ts
-const flowStepSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"request">; id: z.ZodString; name: z.ZodString; method: z.ZodDefault<z.ZodEnum<{ PATCH: "PATCH"; HEAD: "HEAD"; GET: "GET"; POST: "POST"; PUT: "PUT"; DELETE: "DELETE"; OPTIONS: "OPTIONS"; }>>; url: z.ZodString; headers: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; value: z.ZodString; }, z.core.$strip>>>; bo ...[len=2215 sha1=0b6db95c7429]
+const flowStepSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"request">; id: z.ZodString; name: z.ZodString; method: z.ZodDefault<z.ZodEnum<{ PATCH: "PATCH"; HEAD: "HEAD"; GET: "GET"; POST: "POST"; PUT: "PUT"; DELETE: "DELETE"; OPTIONS: "OPTIONS"; }>>; url: z.ZodString; headers: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; value: z.ZodString; }, z.core.$strip>>>; bo ...[len=2215 sha1=fd3235c2d325]
 ```
 
 ### flowStepsSchema
 ```ts
-const flowStepsSchema: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"request">; id: z.ZodString; name: z.ZodString; method: z.ZodDefault<z.ZodEnum<{ PATCH: "PATCH"; HEAD: "HEAD"; GET: "GET"; POST: "POST"; PUT: "PUT"; DELETE: "DELETE"; OPTIONS: "OPTIONS"; }>>; url: z.ZodString; headers: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; value: z.ZodString; }, z.core.$ ...[len=2228 sha1=7b672646e56c]
+const flowStepsSchema: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"request">; id: z.ZodString; name: z.ZodString; method: z.ZodDefault<z.ZodEnum<{ PATCH: "PATCH"; HEAD: "HEAD"; GET: "GET"; POST: "POST"; PUT: "PUT"; DELETE: "DELETE"; OPTIONS: "OPTIONS"; }>>; url: z.ZodString; headers: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; value: z.ZodString; }, z.core.$ ...[len=2228 sha1=53d76d20985f]
 ```
 
 ### httpStepsKind
 ```ts
-const httpStepsKind: FieldKind<{ type: "request"; id: string; name: string; method: "PATCH" | "HEAD" | "GET" | "POST" | "PUT" | "DELETE" | "OPTIONS"; url: string; headers?: { name: string; value: string; }[] | undefined; body?: string | undefined; delayBeforeMs?: number | undefined; timeout?: number | undefined; extract?: { from: "regex" | "header" | "jsonPath" | "cookie"; expression: string; vari ...[len=1303 sha1=f7f255f76a3e]
+const httpStepsKind: FieldKind<{ type: "request"; id: string; name: string; method: "PATCH" | "HEAD" | "GET" | "POST" | "PUT" | "DELETE" | "OPTIONS"; url: string; headers?: { name: string; value: string; }[] | undefined; body?: string | undefined; delayBeforeMs?: number | undefined; timeout?: number | undefined; extract?: { from: "regex" | "header" | "jsonPath" | "cookie"; expression: string; vari ...[len=1303 sha1=03b88af242d6]
 ```
 
 ### isSensitiveByDefault
@@ -172,7 +172,7 @@ function replaceReferences({ text, resolve, encode, }: { text: string; resolve: 
 
 ### requestStepSchema
 ```ts
-const requestStepSchema: z.ZodObject<{ type: z.ZodLiteral<"request">; id: z.ZodString; name: z.ZodString; method: z.ZodDefault<z.ZodEnum<{ PATCH: "PATCH"; HEAD: "HEAD"; GET: "GET"; POST: "POST"; PUT: "PUT"; DELETE: "DELETE"; OPTIONS: "OPTIONS"; }>>; url: z.ZodString; headers: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; value: z.ZodString; }, z.core.$strip>>>; body: z.ZodOptional<z.Zo ...[len=2183 sha1=88824735430c]
+const requestStepSchema: z.ZodObject<{ type: z.ZodLiteral<"request">; id: z.ZodString; name: z.ZodString; method: z.ZodDefault<z.ZodEnum<{ PATCH: "PATCH"; HEAD: "HEAD"; GET: "GET"; POST: "POST"; PUT: "PUT"; DELETE: "DELETE"; OPTIONS: "OPTIONS"; }>>; url: z.ZodString; headers: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; value: z.ZodString; }, z.core.$strip>>>; body: z.ZodOptional<z.Zo ...[len=2183 sha1=159fb3dac035]
 ```
 
 ### splitReferences
@@ -182,7 +182,7 @@ function splitReferences({ text }: { text: string; }): ReferenceSegment[]
 
 ### stepAssertionSchema
 ```ts
-const stepAssertionSchema: z.ZodObject<{ id: z.ZodOptional<z.ZodString>; field: z.ZodEnum<{ body: "body"; ok: "ok"; headers: "headers"; statusCode: "statusCode"; responseTimeMs: "responseTimeMs"; bodyLength: "bodyLength"; }>; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEqu ...[len=1409 sha1=edd5e3ccd4d7]
+const stepAssertionSchema: z.ZodObject<{ id: z.ZodOptional<z.ZodString>; field: z.ZodEnum<{ body: "body"; ok: "ok"; headers: "headers"; statusCode: "statusCode"; responseTimeMs: "responseTimeMs"; bodyLength: "bodyLength"; }>; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEqu ...[len=1409 sha1=0fc7060a26bd]
 ```
 
 ### stepResultKey

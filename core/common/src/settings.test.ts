@@ -13,6 +13,7 @@ import {
   filterVisibleSettings,
   resolveSettingsPath,
   searchSettings,
+  settingsPageTrail,
   settingsFieldsFromSchema,
 } from "./settings";
 import {
@@ -104,7 +105,24 @@ describe("defineSettingsPage", () => {
         sections: [listSection],
         subRoutes: [{ path: "list/:id", label: "x", key: "listItem" }],
       }),
-    ).toThrow(/collides/);
+    ).toThrow(/sub-route "list\/:id".*section "list"/);
+    // A lone parameter matches every section's address (AI-47): the message
+    // names both.
+    expect(() =>
+      defineSettingsPage({
+        ...base,
+        sections: [listSection],
+        subRoutes: [{ path: ":name", label: "x", key: "item" }],
+      }),
+    ).toThrow(/sub-route ":name".*section "list"/);
+    // A fixed word in front settles it, whatever the item is called.
+    expect(() =>
+      defineSettingsPage({
+        ...base,
+        sections: [listSection],
+        subRoutes: [{ path: "item/:name", label: "x", key: "item" }],
+      }),
+    ).not.toThrow();
   });
 
   it("rejects malformed AI tool names", () => {
@@ -129,9 +147,9 @@ describe("resolveSettingsPath", () => {
     expect(
       resolveSettingsPath({
         page,
-        subRoute: { path: ":providerId", params: { providerId: "jira x" } },
+        subRoute: { path: "provider/:providerId", params: { providerId: "jira x" } },
       }),
-    ).toBe("/settings/integrations/jira%20x");
+    ).toBe("/settings/integrations/provider/jira%20x");
     expect(
       resolveSettingsPath({ page, section: "providers", field: "url" }),
     ).toBe("/settings/integrations/providers#field-url");
@@ -497,5 +515,19 @@ describe("applySettingsKeywords", () => {
         }),
       )[0],
     ).toBe("/settings/secrets/storage");
+  });
+});
+
+describe("settingsPageTrail", () => {
+  it("names the group as a step when the breadcrumb has one", () => {
+    expect(settingsPageTrail({ page: { group: "organization", label: "Secrets" } })).toBe(
+      "Settings > Organization > Secrets",
+    );
+  });
+
+  it("leaves out a group that is only a heading of the menu", () => {
+    expect(
+      settingsPageTrail({ page: { group: "installation", label: "About this installation" } }),
+    ).toBe("Settings > About this installation");
   });
 });

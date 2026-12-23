@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Info, Scale } from "lucide-react";
 import {
-  PageLayout,
+  SettingsPageLayout,
   Card,
   CardHeader,
   CardTitle,
@@ -129,10 +129,7 @@ export function AboutPage() {
   );
 
   return (
-    <PageLayout
-      title="About Checkstack"
-      subtitle="Platform information, license, and version details"
-    >
+    <SettingsPageLayout title="About this installation">
       {/* Hero Section */}
       <AboutHero />
 
@@ -294,6 +291,6 @@ export function AboutPage() {
       <p className="text-center text-xs text-muted-foreground py-4">
         Built for reliability engineers everywhere
       </p>
-    </PageLayout>
+    </SettingsPageLayout>
   );
 }

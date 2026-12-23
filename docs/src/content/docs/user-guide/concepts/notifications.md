@@ -40,7 +40,7 @@ You decide what you hear about by **following** things. There is one **Follow** 
   - **Unfollow** it.
   - Open **Everything you follow** (your settings page).
 
-After you click **Follow**, the menu opens so you can narrow it right away. If you have not connected an external channel yet, the menu says the alerts only reach the bell and links to **Settings > Personal > Notifications** to connect one.
+After you click **Follow**, the menu opens so you can narrow it right away. If you have not connected an external channel yet, the menu says the alerts only reach the bell and links to **Settings > Personal > Notification settings** to connect one.
 
 Guests do not see the button.
 
@@ -59,7 +59,7 @@ On a system or group page the Follow menu has an **Environments** part. **All** 
 Picking environments narrows only that one follow. It does not stop other environments that reach you through something broader you follow, such as **Everything**. The menu says so, for example "Staging still reaches you through: Everything". To stop an environment everywhere, mute it.
 
 > [!IMPORTANT]
-> Follows belong to **users**, not to roles or teams. Each user controls their own list under **Settings > Personal > Notifications > Following**.
+> Follows belong to **users**, not to roles or teams. Each user controls their own list under **Settings > Personal > Notification settings > Following**.
 
 ### Where the Follow buttons are
 
@@ -78,7 +78,7 @@ Picking environments narrows only that one follow. It does not stop other enviro
 
 ### Everything you follow
 
-**Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted, grouped by kind. Each row names the alerts you get (or the ones you muted), links to the item itself, and has the same bell as everywhere else, so you can change alert types, importance, mute or unfollow without leaving the page. A **Follow everything** control at the top follows every alert of the types you pick, wherever it happens.
+**Settings > Personal > Notification settings > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted, grouped by kind. Each row names the alerts you get (or the ones you muted), links to the item itself, and has the same bell as everywhere else, so you can change alert types, importance, mute or unfollow without leaving the page. A **Follow everything** control at the top follows every alert of the types you pick, wherever it happens.
 
 > [!NOTE]
 > Before 1.0 this section was called **Subscriptions** and you subscribed per plugin to a system or group. When you upgrade, every existing subscription becomes a follow automatically. Nobody gains or loses a notification.
@@ -132,10 +132,10 @@ Admins set channels up under **Settings > Organization > Notification routing > 
 
 - **Before you start**: the channel's own setup guide, when it has one (for example how to create the Slack app).
 - The channel's **settings**, grouped into sections. Secrets are stored encrypted and never shown again; leave a stored secret blank to keep it.
-- **Test**: press **Run test** to send yourself a test message through the channel with the settings on the page, before you save. The test goes to your own address on that channel, so add yours under **Settings > Personal > Notifications** first. If it fails, the result shows the reason, with technical details you can expand.
+- **Test**: press **Run test** to send yourself a test message through the channel with the settings on the page, before you save. The test goes to your own address on that channel, so add yours under **Settings > Personal > Notification settings** first. If it fails, the result shows the reason, with technical details you can expand.
 - **Status**: the **Enable this channel** switch. A disabled channel keeps its settings but delivers nothing, and people can only connect it while it is on.
 
-Press **Save** to apply all of it at once; leaving with unsaved changes asks first. When no channel is turned on, the personal Notifications page links admins to Notification routing and tells everyone else who to ask. Each user then links the channels they want to receive on under **Settings > Personal > Notifications**. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
+Press **Save** to apply all of it at once; leaving with unsaved changes asks first. When no channel is turned on, the personal Notifications page links admins to Notification routing and tells everyone else who to ask. Each user then links the channels they want to receive on under **Settings > Personal > Notification settings**. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
 
 Some channels reach you at your own address in another system, for example your Backstage user. Checkstack never guesses that address: you connect it once, by signing in to that system, by confirming a suggestion with a 6-digit code sent there, or by typing it and confirming the code. Until then nothing is sent to that channel. Channels that use your account email show **Email not verified** when your email is not proven yet; sign in once with your company login, or ask an admin. See [Send alerts to Backstage](/checkstack/user-guide/guides/send-alerts-to-backstage/).
 
@@ -202,8 +202,8 @@ Silencing is decided when a problem opens, before followers are resolved: a sile
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Bell icon** (top bar) | Read in-app notifications, dismiss, jump to subjects. Updates about the same thing are grouped into one thread with a `+N updates` toggle; the count shows the unread number. |
-| **Settings > Personal > Notifications** (`/settings/notifications`) | Link your delivery channels (Slack, email, ...). |
-| **Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`) | See everything you follow or muted, unfollow or unmute, and follow everything for some alert types. |
+| **Settings > Personal > Notification settings** (`/settings/notifications`) | Link your delivery channels (Slack, email, ...). |
+| **Settings > Personal > Notification settings > Following** (`/settings/notifications/subscriptions`) | See everything you follow or muted, unfollow or unmute, and follow everything for some alert types. |
 | **Follow button** (systems, groups, incidents, maintenance, health checks, satellites, list pages) | Follow or mute what you are looking at. See [Where the Follow buttons are](#where-the-follow-buttons-are). |
 | **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`) | Admin list of the external channels (open one to set it up, test it and turn it on), plus the **Retention** section. |
 | **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) | Admin view of every external delivery attempt. |

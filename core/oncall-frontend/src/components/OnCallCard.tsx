@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
-import { BellRing, PhoneCall } from "lucide-react";
+import { BellRing,} from "lucide-react";
 import {
   readyData,
   usePluginClient,
@@ -188,7 +188,7 @@ export const TeamOnCallSection: React.FC<
   const query = client.whoIsOnCallForTeam.useGatedQuery({ teamId });
   if (query.state === "denied") return null;
   return (
-    <SectionCard title="On call" icon={<PhoneCall />}>
+    <SectionCard title="On call">
       <div className="p-4">
         <OnCallBoundary query={query} targetKind="team" />
       </div>

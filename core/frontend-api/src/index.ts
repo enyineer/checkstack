@@ -18,6 +18,7 @@ export * from "./bootstrap";
 export * from "./app-query-client";
 export * from "./orpc-query";
 export * from "./gated-read";
+export * from "./query-scope";
 export * from "./mentions";
 export * from "./mention-resolution.logic";
 export * from "./mention-search.logic";

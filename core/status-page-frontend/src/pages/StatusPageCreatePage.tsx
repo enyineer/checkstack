@@ -147,6 +147,7 @@ export const StatusPageCreatePage: React.FC = () => {
       maxWidth="full"
       allowed={createAccess.allowed}
       loading={createAccess.loading}
+      loadingKind="form"
     >
       <EditorBody index={editor.indexProps}>
         <EditorSection

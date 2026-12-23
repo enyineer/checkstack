@@ -43,7 +43,7 @@
       "updatesContract": "const",
       "updatesRoutes": "const",
       "updatesSettings": "const",
-      "updatesSettingsPage": "const",
+      "updatesSettingsSection": "const",
       "updatesTarget": "const"
     }
   },

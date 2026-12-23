@@ -3,7 +3,7 @@ import {
   extensionScope,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
-import { aboutRoutes, pluginMetadata } from "@checkstack/about-common";
+import { aboutSettingsPage, pluginMetadata } from "@checkstack/about-common";
 import { AboutMenuItem } from "./AboutMenuItem";
 
 const ext = extensionScope(pluginMetadata);
@@ -11,14 +11,17 @@ const ext = extensionScope(pluginMetadata);
 
 export const aboutPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: aboutRoutes.routes.page,
-      load: () => import("./AboutPage").then((m) => ({ default: m.AboutPage })),
-      // Reachable by everyone, signed in or not (unlisted; the account menu links it).
-      gate: { public: true },
-    },
-  ],
+  settings: {
+    pages: [
+      {
+        // Settings > About this installation. The first tab is for everyone, signed in or
+        // not; other plugins contribute their tabs by page id.
+        descriptor: aboutSettingsPage,
+        sectionLayout: "tabs",
+        load: () => import("./AboutPage").then((m) => ({ default: m.AboutPage })),
+      },
+    ],
+  },
   extensions: [
     ext.slot(UserMenuItemsSlot, {
       id: "user-menu.link",

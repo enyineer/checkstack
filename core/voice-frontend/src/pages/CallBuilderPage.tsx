@@ -1,7 +1,7 @@
 import React from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
-import { PhoneCall } from "lucide-react";
 import {
+  isObjectMissing,
   accessApiRef,
   readyData,
   useApi,
@@ -26,10 +26,10 @@ import {
   teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
 import {
+  NotFound,
   EditorBody,
   EditorSaveBar,
   EditorSection,
-  EmptyState,
   FormError,
   Input,
   Label,
@@ -124,7 +124,7 @@ const CallBuilderContent: React.FC = () => {
   }
   if (typesRead.state === "denied") {
     return (
-      <PageLayout title={title} allowed={false}>
+      <PageLayout title={title} allowed={false} loading={false}>
         <div />
       </PageLayout>
     );
@@ -138,6 +138,13 @@ const CallBuilderContent: React.FC = () => {
   }
 
   if (!flowId) return <CallBuilderForm mode="create" nodeTypes={nodeTypes} />;
+  const notFound = (
+    <NotFound
+      subject="call flow"
+      backTo={{ label: "voice calls", to: home() }}
+    />
+  );
+  if (isObjectMissing(flowRead)) return notFound;
   if (flowRead.state === "loading") {
     return (
       <PageLayout title="Edit call flow" loading>
@@ -156,23 +163,8 @@ const CallBuilderContent: React.FC = () => {
       </PageLayout>
     );
   }
-  if (flowRead.state === "denied") {
-    return (
-      <PageLayout title="Edit call flow" allowed={false}>
-        <div />
-      </PageLayout>
-    );
-  }
   if (!flow) {
-    return (
-      <PageLayout title="Call flow not found">
-        <EmptyState
-          icon={<PhoneCall className="size-10" />}
-          title="Call flow not found"
-          description="It may have been deleted."
-        />
-      </PageLayout>
-    );
+    return notFound;
   }
   return (
     <CallBuilderForm

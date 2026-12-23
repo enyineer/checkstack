@@ -159,7 +159,7 @@ backend:
 
 Then create the provider under **Settings > GitOps** with the Backstage backend URL, the token, and the namespaces and kinds that may create systems. Checkstack must reach the Backstage backend over the network; loopback, link-local and cloud-metadata addresses are refused, private addresses (`10.x`, `192.168.x`) work.
 
-Once the provider exists, **Settings > Organization > Backstage setup** gives you the dry runs and the apply buttons for the three admin features. They are described on [Backstage import, teams and identity](/checkstack/developer-guide/integrations/backstage-import/):
+Once the provider exists, **Settings > Organization > Backstage** (the **Setup** tab) gives you the dry runs and the apply buttons for the three admin features. They are described on [Backstage import, teams and identity](/checkstack/developer-guide/integrations/backstage-import/):
 
 - Import preview: what a sync would create, update and orphan.
 - Team sync: one Checkstack team per Backstage owner group, with membership taken from the group's members (both `spec.members` and the members the catalog derives from each user's `spec.memberOf`). A member added by hand is never removed.

@@ -24,7 +24,6 @@ import {
   Info,
   AlertTriangle,
   AlertOctagon,
-  Megaphone,
 } from "lucide-react";
 
 /**
@@ -157,7 +156,7 @@ export const DashboardAnnouncements: React.FC<{
   // posted a critical one, so say it could not be loaded.
   if (announcementsRead.state === "error") {
     return (
-      <SectionCard title="Announcements" icon={<Megaphone />}>
+      <SectionCard title="Announcements">
         <SectionCardMessage
           tone="error"
           action={
@@ -180,7 +179,6 @@ export const DashboardAnnouncements: React.FC<{
   return (
     <SectionCard
       title="Announcements"
-      icon={<Megaphone />}
       collapsible={onCollapsedChange !== undefined}
       collapsed={collapsed}
       onCollapsedChange={onCollapsedChange}

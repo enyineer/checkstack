@@ -16,7 +16,7 @@ import {
 import { HealthCheckApi } from "../api";
 
 /**
- * Settings > Platform > Health checks: the defaults every check uses unless
+ * Settings > Platform > Health check settings: the defaults every check uses unless
  * it sets its own. The settings shell gates each section from
  * `healthCheckSettingsPage`; the built-in defaults are shown read-only next to
  * the notification defaults (same audience), because the editor refers to them.
@@ -26,7 +26,7 @@ export function HealthCheckSettingsPage() {
     "notification-defaults",
   );
   return (
-    <SettingsPageLayout title="Health checks">
+    <SettingsPageLayout title="Health check settings">
       {showNotificationDefaults && <NotificationDefaultsSection />}
       {showNotificationDefaults && <BuiltInDefaultsSection />}
     </SettingsPageLayout>

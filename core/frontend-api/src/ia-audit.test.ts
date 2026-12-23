@@ -6,7 +6,7 @@ import {
   defineMessages,
   defineSettingsPage,
   type IaNodeId,
-  type RouteDefinition, testPluginMetadata } from "@checkstack/common";
+  type RouteDefinition, testPluginMetadata, defineSettingsSection } from "@checkstack/common";
 import { auditIaPlacement, isSentenceCase, type IaGapKind } from "./ia-audit";
 import type { FrontendPlugin, PluginRoute } from "./plugin";
 
@@ -328,5 +328,70 @@ describe("auditIaPlacement with message refs", () => {
     expect(byRoute["demo.bad"]?.kind).toBe("not-sentence-case");
     expect(byRoute["demo.bad"]?.message).toContain('"Health Checks"');
     expect(byRoute["demo.empty"]?.kind).toBe("empty-label");
+  });
+});
+
+describe("auditIaPlacement: a route at the address of a settings section", () => {
+  const page = defineSettingsPage({
+    pluginId: "secrets",
+    id: "secrets",
+    group: "organization",
+    label: "Secrets",
+    description: "d",
+    icon: "KeyRound",
+    sections: [{ id: "list", label: "Secrets", gate: { signedIn: true } }],
+  });
+  const storage = defineSettingsSection({
+    pageId: "secrets",
+    pluginId: "storage",
+    section: { id: "storage", label: "Storage", gate: { signedIn: true } },
+  });
+  const load = async () => ({ default: () => null });
+  const auditWith = (path: string) => {
+    const route: RouteDefinition = {
+      id: "other.item",
+      pluginId: "other",
+      path,
+      params: [],
+      fullPath: `/settings/secrets${path}`,
+      ia: { parentRoute: "secrets.secrets", label: "Item" },
+    };
+    return auditIaPlacement({
+      plugins: [
+        { ...plugin({ pluginId: "secrets", routes: [] }), settings: { pages: [{ descriptor: page, load }] } },
+        { ...plugin({ pluginId: "storage", routes: [] }), settings: { sections: [{ contribution: storage }] } },
+        plugin({ pluginId: "other", routes: [{ route }] }),
+      ],
+    }).filter((gap) => gap.kind === "settings-section-shadowed");
+  };
+
+  it("names the route and the section, declared or contributed", () => {
+    for (const section of ["list", "storage"]) {
+      const [gap] = auditWith(`/${section}`);
+      expect(gap?.message).toContain('route "other.item"');
+      expect(gap?.message).toContain(`section "${section}"`);
+    }
+    expect(auditWith("/:name")[0]?.message).toContain('sections "list", "storage"');
+  });
+
+  it("accepts a route with a word of its own", () => {
+    expect(auditWith("/item/:name")).toEqual([]);
+    expect(auditWith("/:name/edit")).toEqual([]);
+  });
+
+  it("lets an item keep the address it had before the section route caught it", () => {
+    const sub = defineSettingsPage({
+      ...page,
+      subRoutes: [
+        { path: "/secret/:name", key: "detail", label: "Secret", legacy: ["/settings/secrets/:name"] },
+      ],
+    });
+    expect(
+      auditIaPlacement({
+        plugins: [
+          { ...plugin({ pluginId: "secrets", routes: [] }), settings: { pages: [{ descriptor: sub, load, subRouteLoads: { "/secret/:name": load } }] } },
+        ],
+      }),
+    ).toEqual([]);
   });
 });

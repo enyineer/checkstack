@@ -313,7 +313,7 @@ const { allowed: canCreate, loading } = accessApi.useProcedureAccess(
 );
 
 return (
-  <PageLayout allowed={create.allowed} loading={loading} actions={
+  <PageLayout allowed={create.allowed} loading={create.accessLoading} createAction={
     create.allowed ? <Button onClick={openEditor}>Report incident</Button> : undefined
   }>
     {/* ... */}

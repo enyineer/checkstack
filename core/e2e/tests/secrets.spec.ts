@@ -118,7 +118,7 @@ test.describe("admin secrets", () => {
       .getByRole("link", { name: SECRET_NAME, exact: true })
       .click();
     await expect(page).toHaveURL(
-      new RegExp(`/settings/secrets/${SECRET_NAME}$`),
+      new RegExp(`/settings/secrets/secret/${SECRET_NAME}$`),
     );
 
     await expect(

@@ -1,12 +1,10 @@
 import React from "react";
-import {
-  auditChangeLevelGate,
-  describeWhoCanChange,
-  type Gate,
-} from "@checkstack/common";
-import { accessApiRef, useApi } from "@checkstack/frontend-api";
+import { describeWhoCanOpen, type Gate } from "@checkstack/common";
+import { accessApiRef, useApi, useText } from "@checkstack/frontend-api";
 import { AccessDenied } from "@checkstack/ui";
+import { useCurrentRoute } from "./current-route";
 import { PageSkeleton } from "../components/AppSkeletons";
+import { ConnectionNotice } from "../components/ConnectionNotice";
 
 /**
  * Guards a route by its gate. The shell (and a deep-linked route) renders
@@ -25,22 +23,33 @@ export const RouteGuard: React.FC<{
   // the palette result. `useGateAccess` calls a CONSTANT set of hooks - the
   // guard is reconciled in place as the URL changes, so branching the hook
   // calls here would trip the rules of hooks.
-  const { allowed, loading } = accessApi.useGateAccess(gate);
+  const { allowed, loading, failure } = accessApi.useGateAccess(gate);
 
   if (loading) {
-    return <PageSkeleton />;
+    return (
+      <>
+        <ConnectionNotice error={failure?.error} onRetry={failure?.retry} />
+        <PageSkeleton />
+      </>
+    );
   }
 
   if (!allowed) {
-    // Say who CAN get in, derived from the same gate that just refused them.
-    // Only for change-level gates: a read gate has no "change" to describe.
-    const hint =
-      auditChangeLevelGate({ gate }).length === 0
-        ? describeWhoCanChange({ gate })
-        : undefined;
-    // The whole screen: its title is the page's one h1.
-    return <AccessDenied hint={hint} titleAs="h1" />;
+    return <ClosedPage gate={gate} />;
   }
 
   return <>{children}</>;
 };
+
+/**
+ * The page behind the guard, closed: its own name, the right that opens it
+ * (from the same gate that just refused), and who to ask. The name is the
+ * route's, never the object's.
+ */
+function ClosedPage({ gate }: { gate: Gate }): React.ReactElement {
+  const t = useText();
+  const { route } = useCurrentRoute();
+  const ia = route?.ia;
+  const label = ia !== undefined && "label" in ia ? t(ia.label) : undefined;
+  return <AccessDenied pageTitle={label ?? "Checkstack"} {...describeWhoCanOpen({ gate })} />;
+}

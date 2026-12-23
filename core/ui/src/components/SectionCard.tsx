@@ -17,7 +17,7 @@ import { StatusGlyph } from "./status/StatusGlyph";
  *
  * Frame rules (the single source of truth, keep stories and docs in step):
  *  - Opaque `bg-card` surface with a 1px border (never inherits the page).
- *  - Header: optional icon, the title (`text-sm font-semibold`, the same size
+ *  - Header: the title (`text-sm font-semibold`, the same size
  *    in every section), an optional status/count badge, an optional one-line
  *    muted meta, and ONE right-aligned action slot. It wraps cleanly: on a
  *    phone the action drops under the title instead of overflowing.
@@ -48,8 +48,6 @@ export interface SectionCardProps
   title: string;
   /** Heading level of the title (default 2; a section nested in another uses 3). */
   headingLevel?: 2 | 3;
-  /** A small icon before the title. */
-  icon?: React.ReactNode;
   /** One muted line after the title ("Showing all systems (4)"). Truncates. */
   meta?: React.ReactNode;
   /** A count or status badge next to the title. */
@@ -62,6 +60,7 @@ export interface SectionCardProps
    * `card` (default): the opaque bordered frame. `group`: the SAME header over
    * a body that is not boxed, for a section whose content brings its own
    * frames (a pinned dashboard of widgets), so boxes never nest in boxes.
+   * Folded, it has no body, so it draws the same frame as every other card.
    */
   variant?: SectionCardVariant;
   /** Keep the title for assistive technology only (a frame whose content says it). */
@@ -94,7 +93,6 @@ const headerClasses = ({ variant }: { variant: SectionCardVariant }): string =>
 export const SectionCard: React.FC<SectionCardProps> = ({
   title,
   headingLevel = 2,
-  icon,
   meta,
   badge,
   action,
@@ -119,15 +117,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
     onOpenChange: (open) => onCollapsedChange?.(!open),
   });
   const folded = collapsible && !disclosure.open;
-  const iconNode = icon ? (
-    <span aria-hidden className="shrink-0 text-muted-foreground [&>svg]:size-4">
-      {icon}
-    </span>
-  ) : null;
-  // One anatomy for every section: chevron FIRST (when foldable), then the
-  // optional icon, then the title. The icon lives inside the fold button, so a
-  // foldable section never reads "icon, chevron, title" while its neighbour
-  // reads "chevron, title".
+  const framed = variant === "card" || folded;
   const titleText = (
     <>
       {collapsible && (
@@ -140,7 +130,6 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           )}
         />
       )}
-      {collapsible && iconNode}
       {title}
     </>
   );
@@ -152,7 +141,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
       {...rest}
       className={cn(
         "min-w-0",
-        variant === "card" &&
+        framed &&
           "overflow-hidden rounded-lg border border-border bg-card text-card-foreground",
         className,
       )}
@@ -164,12 +153,11 @@ export const SectionCard: React.FC<SectionCardProps> = ({
       ) : (
         <header
           className={cn(
-            headerClasses({ variant }),
+            headerClasses({ variant: framed ? "card" : "group" }),
             folded && "border-b-0",
           )}
         >
           <div className="flex min-w-0 flex-[1_1_auto] items-center gap-2">
-            {!collapsible && iconNode}
             <Heading
               id={titleId}
               className="shrink-0 text-sm font-semibold leading-5 text-foreground"
@@ -527,22 +515,20 @@ export const SectionCardSkeletonRows: React.FC<{
 );
 
 /**
- * The loading form of a {@link SectionCard}: the same header (title and icon
- * are known before the data) over `rows` skeleton rows of exactly the height
+ * The loading form of a {@link SectionCard}: the same header (the title is
+ * known before the data) over `rows` skeleton rows of exactly the height
  * of a real {@link SectionCardRow}, so a section whose answer has `rows` rows
  * does not move when it arrives.
  */
 export const SectionCardSkeleton: React.FC<{
   title: string;
-  icon?: React.ReactNode;
   rows?: number;
   variant?: SectionCardVariant;
   headingLevel?: 2 | 3;
   className?: string;
-}> = ({ title, icon, rows = 2, variant = "card", headingLevel, className }) => (
+}> = ({ title, rows = 2, variant = "card", headingLevel, className }) => (
   <SectionCard
     title={title}
-    icon={icon}
     variant={variant}
     headingLevel={headingLevel}
     className={className}

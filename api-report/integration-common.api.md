@@ -97,12 +97,12 @@ const integrationProviderRegistry: ConfigRegistryRef
 
 ### integrationRoutes
 ```ts
-const integrationRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "integrations"; readonly group: "organization"; readonly label: "Integrations"; readonly description: "Connections to Jira, Slack, webhooks and other systems that automations use."; readonly icon: "Webhook"; readonly routes: { readonly page: "list"; readonly legacy: readonly ["/integration"]; }; readon ...[len=2973 sha1=ad2e20da6dba]
+const integrationRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "integrations"; readonly group: "organization"; readonly label: "Integrations"; readonly description: "Connections to Jira, Slack, webhooks and other systems that automations use."; readonly icon: "Webhook"; readonly routes: { readonly page: "list"; readonly legacy: readonly ["/integration"]; }; readon ...[len=3188 sha1=d2c0e932245a]
 ```
 
 ### integrationSettingsPage
 ```ts
-const integrationSettingsPage: { readonly pluginId: string; readonly id: "integrations"; readonly group: "organization"; readonly label: "Integrations"; readonly description: "Connections to Jira, Slack, webhooks and other systems that automations use."; readonly icon: "Webhook"; readonly routes: { readonly page: "list"; readonly legacy: readonly ["/integration"]; }; readonly keywords: readonly [" ...[len=2947 sha1=88a7bf72788f]
+const integrationSettingsPage: { readonly pluginId: string; readonly id: "integrations"; readonly group: "organization"; readonly label: "Integrations"; readonly description: "Connections to Jira, Slack, webhooks and other systems that automations use."; readonly icon: "Webhook"; readonly routes: { readonly page: "list"; readonly legacy: readonly ["/integration"]; }; readonly keywords: readonly [" ...[len=3162 sha1=edb2038fefc5]
 ```
 
 ### pluginMetadata

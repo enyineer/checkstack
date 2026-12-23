@@ -96,7 +96,7 @@ Use the switch in the page header to choose whose systems you see:
 
 | Scope | Shows |
 | --- | --- |
-| **Starred** | The systems you starred in the sidebar. Star a system from the **Star** button at the end of its breadcrumb row. |
+| **Starred** | The systems you starred in the sidebar. Star a system from the **Star** button next to its name. |
 | **My teams** | Systems owned or edited by one of your teams. |
 | **All** | Every system you can see. |
 

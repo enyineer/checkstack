@@ -11,7 +11,7 @@ import {
   type EditorSectionDef,
 } from "../EditorPage";
 import { FormError } from "../FormError";
-import { PageLayout } from "../PageLayout";
+import { PageLayout, type PageAccess } from "../PageLayout";
 import { Toggle } from "../Toggle";
 import { ConnectionTestPanel, type ConnectionTestPanelProps } from "./ConnectionTestPanel";
 import { ConnectorTypePicker, type ConnectorTypePickerProps } from "./ConnectorTypePicker";
@@ -118,11 +118,9 @@ export function useConnectorSetup({
 
 export type ConnectorSetup = ReturnType<typeof useConnectorSetup>;
 
-export interface ConnectorSetupLayoutProps {
+interface ConnectorSetupLayoutBaseProps {
   title: string;
   subtitle?: string;
-  /** The page's access verdict (see `PageLayout`). */
-  allowed?: boolean;
   /** From `useConnectorSetup`. */
   setup: ConnectorSetup;
   /** The "Type" section (create only): the type picker. */
@@ -153,6 +151,9 @@ export interface ConnectorSetupLayoutProps {
   saveBar: Omit<EditorSaveBarProps, "mode" | "issues" | "onJump">;
 }
 
+/** The page's access verdict comes with its loading state (see `PageLayout`). */
+export type ConnectorSetupLayoutProps = ConnectorSetupLayoutBaseProps & PageAccess;
+
 /**
  * A connector setup page on the editor kit, in the standard order: Type
  * (create), the schema's sections, your own, Test, Status. Ctrl/Cmd+S saves.
@@ -162,7 +163,6 @@ export interface ConnectorSetupLayoutProps {
 export function ConnectorSetupLayout({
   title,
   subtitle,
-  allowed,
   setup,
   type,
   lead,
@@ -172,6 +172,7 @@ export function ConnectorSetupLayout({
   status,
   formError,
   saveBar,
+  ...access
 }: ConnectorSetupLayoutProps): React.ReactElement {
   const { editor, mode, prefix } = setup;
   const pickerValue = type?.value;
@@ -183,7 +184,7 @@ export function ConnectorSetupLayout({
     }
     saveBar.onSave();
   };
-  useSaveShortcut({ onSave: save, ...(allowed === undefined ? {} : { enabled: allowed }) });
+  useSaveShortcut({ onSave: save, ...(access.allowed === undefined ? {} : { enabled: access.allowed }) });
   const statusId = `${prefix}-status-toggle`;
 
   return (
@@ -191,7 +192,7 @@ export function ConnectorSetupLayout({
       title={title}
       maxWidth="full"
       {...(subtitle ? { subtitle } : {})}
-      {...(allowed === undefined ? {} : { allowed })}
+      {...access}
     >
       <EditorBody index={editor.indexProps}>
         {mode === "create" && type && (

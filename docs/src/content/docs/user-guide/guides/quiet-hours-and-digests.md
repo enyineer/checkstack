@@ -19,7 +19,7 @@ The schedule belongs to you. It only changes how you are reached on your own cha
 
 ## Set it up
 
-1. Open **Settings > Personal > Notifications** (`/settings/notifications`) and choose the **Delivery schedule** tab.
+1. Open **Settings > Personal > Notification settings** (`/settings/notifications`) and choose the **Delivery schedule** tab.
 2. Turn on **Quiet hours**.
 3. Pick **From** and **Until** (24 hour time) and your **Time zone**. An end earlier than the start means the window crosses midnight, for example 22:00 to 07:00.
 4. Leave **Always deliver critical notifications** on unless you want critical ones held too.

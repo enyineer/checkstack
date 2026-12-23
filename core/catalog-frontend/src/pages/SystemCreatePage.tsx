@@ -1,7 +1,7 @@
+import { resolveRoute } from "@checkstack/common";
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import {
-  AccessDenied,
   Alert,
   AlertContent,
   AlertDescription,
@@ -20,6 +20,7 @@ import {
 } from "@checkstack/ui";
 import { Copy, Layers } from "lucide-react";
 import {
+  isObjectMissing,
   accessApiRef,
   readyData,
   useApi,
@@ -27,6 +28,7 @@ import {
 } from "@checkstack/frontend-api";
 import { TeamOwnershipPicker } from "@checkstack/auth-frontend";
 import {
+  catalogRoutes,
   CATALOG_CLONE_FROM_PARAM,
   CatalogApi,
   catalogAccess,
@@ -79,6 +81,14 @@ export const SystemCreatePage: React.FC = () => {
   const title = cloneFrom ? "Clone system" : "New system";
 
   if (cloneFrom) {
+    if (isObjectMissing(sourceRead)) {
+      return (
+        <NotFound
+          subject="system"
+          backTo={{ label: "systems", to: resolveRoute(catalogRoutes.routes.home) }}
+        />
+      );
+    }
     if (sourceRead.state === "error") {
       return (
         <PageLayout title={title}>
@@ -90,21 +100,7 @@ export const SystemCreatePage: React.FC = () => {
         </PageLayout>
       );
     }
-    if (sourceRead.state === "denied") {
-      return (
-        <PageLayout title={title}>
-          <AccessDenied message="You do not have access to the system to clone." />
-        </PageLayout>
-      );
-    }
     const source = readyData(sourceRead);
-    if (sourceRead.state === "ready" && !source) {
-      return (
-        <PageLayout title="System not found">
-          <NotFound subject="System" message="The system to clone doesn't exist or has been removed." />
-        </PageLayout>
-      );
-    }
     if (!source) {
       return (
         <PageLayout title={title} loading>
@@ -212,6 +208,7 @@ const SystemCreateForm: React.FC<{
       subtitle="A system is one thing you monitor: a service, an API or a site."
       maxWidth="full"
       loading={createSystem.accessLoading}
+      loadingKind="form"
       allowed={createSystem.allowed}
     >
       <EditorBody index={editor.indexProps}>

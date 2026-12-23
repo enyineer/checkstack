@@ -85,7 +85,7 @@ Notifications already tell the people who follow a system that its problems open
 
 ## Retention
 
-Closed problems are kept for 180 days by default. An admin changes this under **Settings > Platform > Problems**. Open, recovering and flapping problems are never deleted. Deleting a system deletes its problems.
+Closed problems are kept for 180 days by default. An admin changes this under **Settings > Platform > Problem settings**. Open, recovering and flapping problems are never deleted. Deleting a system deletes its problems.
 
 ## Following problems by environment
 

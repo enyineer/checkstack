@@ -153,5 +153,5 @@ export {
   type SuggestedEntityLink,
 } from "./review";
 export { backstageContract, BackstageApi } from "./rpc-contract";
-export { backstageLinksSettingsPage, backstageSetupSettingsPage } from "./settings";
-export { backstageRoutes, backstageSetupRoutes } from "./routes";
+export { backstageSettingsPage } from "./settings";
+export { backstageLegacyRedirects, backstageRoutes } from "./routes";

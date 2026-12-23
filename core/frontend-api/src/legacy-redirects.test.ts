@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildRedirectRules, resolveRedirect } from "./legacy-redirects";
+import { buildRedirectRules, resolveRedirect, withRedirectHash } from "./legacy-redirects";
 
 const rules = buildRedirectRules({
   routes: [
@@ -79,7 +79,25 @@ describe("resolveRedirect", () => {
     ).toBe("/status-pages/abc");
   });
 
+  it("keeps a param that needs encoding intact", () => {
+    // A decoded slash or question mark in the new path would open another page.
+    for (const id of ["a%2Fb", "a%3Fb", "a%20b", "50%25"]) {
+      expect(resolveRedirect({ pathname: `/catalog/system/${id}`, rules })).toBe(
+        `/systems/${id}`,
+      );
+    }
+  });
+
   it("returns undefined when nothing matches", () => {
     expect(resolveRedirect({ pathname: "/other", rules })).toBeUndefined();
+  });
+});
+
+describe("withRedirectHash", () => {
+  it("never leaves two hashes: the old address's own hash wins", () => {
+    expect(withRedirectHash({ target: "/a#card", hash: "" })).toBe("/a#card");
+    expect(withRedirectHash({ target: "/a#card", hash: "#" })).toBe("/a#card");
+    expect(withRedirectHash({ target: "/a#card", hash: "#field-x" })).toBe("/a#field-x");
+    expect(withRedirectHash({ target: "/a?q=1", hash: "#x" })).toBe("/a?q=1#x");
   });
 });

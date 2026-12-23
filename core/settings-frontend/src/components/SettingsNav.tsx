@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import {
   resolveSettingsPath,
@@ -12,6 +12,22 @@ import {
 } from "@checkstack/ui";
 import { groupSettingsPages } from "../settings-route.logic";
 
+/**
+ * Bring the open page's entry into view when it changes. The list is longer
+ * than the column on a short screen, so a deep link to a page near the end
+ * showed a sidebar without any marked entry. Only the column scrolls
+ * (`nearest`), and only when the entry is out of sight.
+ */
+function useActiveEntryInView(activePageId: string | undefined) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current
+      ?.querySelector<HTMLElement>('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activePageId]);
+  return ref;
+}
+
 /** The tooltip of a group heading: who the settings in it are for. */
 function audienceHint({ audience }: { audience: string }): string {
   return `Settings for ${audience}`;
@@ -19,7 +35,7 @@ function audienceHint({ audience }: { audience: string }): string {
 
 /**
  * The settings section nav: Personal ("you"), Organization ("managers"),
- * Platform ("admins"), each listing the pages the caller may see. Rendered
+ * Platform ("admins") and Installation ("everyone"), each listing the pages the caller may see. Rendered
  * inside the settings sidebar (docked column and mobile drawer).
  */
 export function SettingsNav({
@@ -34,9 +50,13 @@ export function SettingsNav({
 }): React.ReactElement {
   const t = useText();
   const groups = groupSettingsPages({ pages });
+  // Re-run once the entries exist: access facts load after the first paint.
+  const activeListed = pages.some((page) => page.id === activePageId);
+  const navRef = useActiveEntryInView(activeListed ? activePageId : undefined);
   return (
     <>
       <nav
+        ref={navRef}
         aria-label="Settings sections"
         // Inside the sidebar column, which carries `data-nav-column`.
         data-nav-ok="inside the settings sidebar column"

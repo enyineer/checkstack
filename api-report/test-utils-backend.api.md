@@ -62,7 +62,7 @@ type FakeVerificationService = VerificationService & { challenges: Map<string, F
 
 ### IT_SERVICE_NAMES
 ```ts
-const IT_SERVICE_NAMES: readonly ("dns" | "ldap" | "proxy" | "redis" | "minio" | "mysql" | "postgres" | "ssh" | "dnsDrift" | "snmp" | "mailpit" | "gotify" | "greenmail" | "dovecot" | "mosquitto" | "ldapTls" | "keycloak" | "jenkins" | "goalert" | "asterisk")[]
+const IT_SERVICE_NAMES: readonly ("dns" | "ldap" | "redis" | "proxy" | "minio" | "mysql" | "postgres" | "ssh" | "dnsDrift" | "snmp" | "mailpit" | "gotify" | "greenmail" | "dovecot" | "mosquitto" | "ldapTls" | "keycloak" | "jenkins" | "goalert" | "asterisk")[]
 ```
 
 ### InheritanceWorld

@@ -9,7 +9,7 @@ Slots and extension points owned by `@checkstack/about-common`. This page is gen
 
 ### `about.sections`
 
-Render slot for the platform "About Checkstack" page.
+Render slot for the "About this installation" page.
 
 - Export: `AboutSectionsSlot` from `@checkstack/about-common`
 - Defined in: `core/about-common/src/slots.ts`

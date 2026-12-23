@@ -1,6 +1,5 @@
 import { Link } from "react-router";
 import {
-  AccessDenied,
   SettingsPageLayout,
   SettingsSection,
   EmptyState,
@@ -66,8 +65,8 @@ export const IntegrationsLandingPage = () => {
   // A failed or denied read is never "No integration providers".
   if (providersRead.state === "denied" || providersRead.state === "idle") {
     return (
-      <SettingsPageLayout title="Integrations">
-        <AccessDenied />
+      <SettingsPageLayout title="Integrations" allowed={false} loading={false}>
+        {null}
       </SettingsPageLayout>
     );
   }

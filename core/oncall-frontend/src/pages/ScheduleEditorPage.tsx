@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Plus, PhoneCall } from "lucide-react";
+import { Plus,} from "lucide-react";
 import {
+  isObjectMissing,
   accessApiRef,
   readyData,
   useApi,
@@ -16,11 +17,11 @@ import {
   type ScheduleDetail,
 } from "@checkstack/oncall-common";
 import {
+  NotFound,
   Button,
   EditorBody,
   EditorSaveBar,
   EditorSection,
-  EmptyState,
   FormError,
   Input,
   Label,
@@ -125,6 +126,13 @@ const ScheduleEditorPageContent: React.FC = () => {
       </PageLayout>
     );
   }
+  const notFound = (
+    <NotFound
+      subject="schedule"
+      backTo={{ label: "on-call", to: listHref }}
+    />
+  );
+  if (isObjectMissing(read)) return notFound;
   if (read.state === "error") {
     return (
       <PageLayout title="Schedule">
@@ -136,23 +144,8 @@ const ScheduleEditorPageContent: React.FC = () => {
       </PageLayout>
     );
   }
-  if (read.state === "denied") {
-    return (
-      <PageLayout title="Schedule" allowed={false}>
-        <div />
-      </PageLayout>
-    );
-  }
   if (!schedule) {
-    return (
-      <PageLayout title="Schedule not found">
-        <EmptyState
-          icon={<PhoneCall className="size-10" />}
-          title="Schedule not found"
-          description="It may have been deleted."
-        />
-      </PageLayout>
-    );
+    return notFound;
   }
   return (
     <ScheduleEditorForm key={schedule.id} mode="edit" schedule={schedule} />

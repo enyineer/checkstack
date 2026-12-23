@@ -91,7 +91,7 @@ These variables control the opt-in, anonymous [usage reporting](/checkstack/user
 
 | Variable | Required | Default | What it does |
 |----------|----------|---------|--------------|
-| `CHECKSTACK_USAGE_REPORTING` | no | unset | Fixes the level: `off`, `basic`, `usage` or `errors`. Unset leaves the choice to an administrator (Settings > Platform > Usage reporting). An unrecognized value is ignored with a warning. |
+| `CHECKSTACK_USAGE_REPORTING` | no | unset | Fixes the level: `off`, `basic`, `usage` or `errors`. Unset leaves the choice to an administrator (Settings > About this installation, tab Usage reports). An unrecognized value is ignored with a warning. |
 | `DO_NOT_TRACK` | no | unset | `1`, `true`, `yes` or `on` forces usage reporting `off` and wins over `CHECKSTACK_USAGE_REPORTING`. |
 | `CHECKSTACK_USAGE_REPORTING_ENDPOINT` | no | `https://usage.checkstack.dev/v1/report` | URL reports are POSTed to (`http` or `https`). For tests and staging. |
 

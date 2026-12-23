@@ -8,7 +8,7 @@ A team channel sends a team's alerts to one shared place, such as the team's Sla
 ## Before you start
 
 - You manage the team (Settings > Teams and access > Teams lists your teams), or you hold the notification admin rule.
-- An admin has turned on at least one delivery channel that serves teams under Settings > Notifications. Webhook, Slack, Discord, Telegram, email and Backstage can serve teams.
+- An admin has turned on at least one delivery channel that serves teams under Settings > Organization > Notification routing. Webhook, Slack, Discord, Telegram, email and Backstage can serve teams.
 
 ## Add a channel
 
@@ -82,7 +82,7 @@ A click on **Acknowledge** in a shared channel acts as the Checkstack user linke
 | What you see | What to do |
 | --- | --- |
 | **Waiting for code** | Click the pencil, then **Send code** under **Verify**, and type the code you receive in the channel. |
-| **Unavailable** | An admin turned the delivery channel off. Ask them to turn it on under Settings > Notifications. |
+| **Unavailable** | An admin turned the delivery channel off. Ask them to turn it on under Settings > Organization > Notification routing. |
 | **Error** | The last delivery failed. Check the address (a deleted Slack webhook returns 404), then edit the channel and enter the right address. |
 | Checking a team under **Follow for a team** fails | The team cannot read the item, or the alert type needs a rule no manager of the team holds. Give the team a grant on the item first. |
 

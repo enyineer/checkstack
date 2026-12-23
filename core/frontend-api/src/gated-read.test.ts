@@ -7,6 +7,8 @@ import {
   staticRead,
   type GatedRead,
   type ReadQuerySnapshot,
+  isObjectMissing,
+  isRefusal,
 } from "./gated-read";
 import type { QueryProcedure } from "./orpc-query";
 
@@ -89,6 +91,34 @@ describe("read scope and empty-state wording", () => {
     expect(readyData(staticRead<number[]>({ state: "error", error: new Error("x") }))).toBe(
       undefined,
     );
+  });
+});
+
+describe("isObjectMissing: a hidden object and a missing one are the same page", () => {
+  const read = (code: string) =>
+    staticRead<{ id: string }>({
+      state: "error",
+      error: Object.assign(new Error("x"), { code }),
+    });
+
+  it("is true for every way the server says no", () => {
+    expect(isObjectMissing(staticRead({ state: "denied" }))).toBe(true);
+    expect(isObjectMissing(read("FORBIDDEN"))).toBe(true);
+    expect(isObjectMissing(read("NOT_FOUND"))).toBe(true);
+    expect(isObjectMissing(staticRead({ state: "ready", data: null }))).toBe(true);
+    expect(isObjectMissing(staticRead({ state: "ready", data: undefined }))).toBe(true);
+  });
+
+  it("is false for a failure, which offers a retry, and while it loads", () => {
+    expect(isObjectMissing(read("INTERNAL_SERVER_ERROR"))).toBe(false);
+    expect(isObjectMissing(staticRead({ state: "error", error: new Error("net") }))).toBe(false);
+    expect(isObjectMissing(staticRead({ state: "loading" }))).toBe(false);
+    expect(isObjectMissing(staticRead({ state: "idle" }))).toBe(false);
+    expect(isObjectMissing(staticRead({ state: "ready", data: { id: "a" } }))).toBe(false);
+  });
+
+  it("reads nothing into values that are no error", () => {
+    for (const value of [undefined, null, "FORBIDDEN", {}]) expect(isRefusal(value)).toBe(false);
   });
 });
 

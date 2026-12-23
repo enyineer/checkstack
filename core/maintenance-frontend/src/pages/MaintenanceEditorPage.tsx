@@ -7,6 +7,7 @@ import {
   useSearchParams,
 } from "react-router";
 import {
+  isObjectMissing,
   accessApiRef,
   readyData,
   useApi,
@@ -28,13 +29,13 @@ import {
 } from "@checkstack/maintenance-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
+  NotFound,
   Button,
   DateTimePicker,
   DurationInput,
   EditorBody,
   EditorSaveBar,
   EditorSection,
-  EmptyState,
   FormError,
   Input,
   Label,
@@ -55,7 +56,6 @@ import {
   TeamOwnershipPicker,
   teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
-import { CalendarClock } from "lucide-react";
 import { MaintenanceApi } from "../api";
 import {
   deriveMaintenanceFieldErrors,
@@ -131,6 +131,13 @@ const MaintenanceEditorPageContent: React.FC = () => {
     );
   }
 
+  const notFound = (
+    <NotFound
+      subject="maintenance"
+      backTo={{ label: "maintenance", to: resolveRoute(maintenanceRoutes.routes.overview) }}
+    />
+  );
+  if (isObjectMissing(maintenanceRead)) return notFound;
   if (maintenanceRead.state === "loading") {
     return (
       <PageLayout title="Edit maintenance" loading>
@@ -149,23 +156,8 @@ const MaintenanceEditorPageContent: React.FC = () => {
       </PageLayout>
     );
   }
-  if (maintenanceRead.state === "denied") {
-    return (
-      <PageLayout title="Edit maintenance" allowed={false}>
-        <div />
-      </PageLayout>
-    );
-  }
   if (!maintenance) {
-    return (
-      <PageLayout title="Maintenance not found">
-        <EmptyState
-          icon={<CalendarClock className="size-10" />}
-          title="Maintenance not found"
-          description="It may have been deleted."
-        />
-      </PageLayout>
-    );
+    return notFound;
   }
   return (
     <MaintenanceEditorForm

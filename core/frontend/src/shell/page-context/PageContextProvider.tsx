@@ -2,12 +2,17 @@ import React, { useCallback, useMemo, useState } from "react";
 import {
   PageContextContext,
   pluginRegistry,
+  useRegisteredSettings,
   type PageContextController,
   type PageCrumb,
   type PageSubject,
 } from "@checkstack/frontend-api";
 import type { CurrentRoute } from "../current-route";
-import { buildBreadcrumbs, type ShellCrumb } from "./breadcrumbs.logic";
+import {
+  buildBreadcrumbs,
+  settingsTabRouteIds,
+  type ShellCrumb,
+} from "./breadcrumbs.logic";
 
 const warnedMissingLabels = new Set<string>();
 /** Dev-only: a route without `ia.label` renders no crumb; say so once. */
@@ -89,6 +94,25 @@ export function PageContextProvider({
     [],
   );
 
+  const [withoutContent, setWithoutContentOwners] = useState<
+    ReadonlySet<string>
+  >(new Set());
+  const setWithoutContent = useCallback(
+    ({ ownerId, active }: { ownerId: string; active: boolean }) => {
+      setWithoutContentOwners((prev) => {
+        if (prev.has(ownerId) === active) return prev;
+        const next = new Set(prev);
+        if (active) next.add(ownerId);
+        else next.delete(ownerId);
+        return next;
+      });
+    },
+    [],
+  );
+  const hasContent = withoutContent.size === 0;
+
+  const settings = useRegisteredSettings();
+  const tabRouteIds = useMemo(() => settingsTabRouteIds(settings), [settings]);
   const tree = pluginRegistry.getIaTree();
   const crumbs = useMemo(
     () =>
@@ -99,6 +123,7 @@ export function PageContextProvider({
         params: current.params,
         labels,
         inserted: Object.values(insertedByOwner).flat(),
+        tabRouteIds,
         onMissingLabel: warnMissingBreadcrumbLabel,
       }),
     [
@@ -108,6 +133,7 @@ export function PageContextProvider({
       current.params,
       labels,
       insertedByOwner,
+      tabRouteIds,
     ],
   );
 
@@ -119,10 +145,12 @@ export function PageContextProvider({
         params: current.params,
         trail: crumbs.map((crumb) => crumb.label),
         subjects: Object.values(subjectsByOwner).flat(),
+        hasContent,
       },
       setRouteLabel,
       setInsertedCrumbs,
       setSubjects,
+      setWithoutContent,
     }),
     [
       current,
@@ -131,6 +159,8 @@ export function PageContextProvider({
       setRouteLabel,
       setInsertedCrumbs,
       setSubjects,
+      setWithoutContent,
+      hasContent,
     ],
   );
 

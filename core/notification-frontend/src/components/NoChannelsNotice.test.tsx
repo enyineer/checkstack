@@ -29,6 +29,6 @@ describe("NoChannelsNotice (no delivery channel switched on yet)", () => {
       as: userPersona({ rules: [] }),
     });
     expect(view.queryByRole("link")).toBeNull();
-    expect(view.getByText(/Ask a notification administrator/)).toBeTruthy();
+    expect(view.getByText(/Ask an administrator to turn one on/)).toBeTruthy();
   });
 });

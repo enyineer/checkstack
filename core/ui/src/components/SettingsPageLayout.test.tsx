@@ -6,7 +6,7 @@ import {
   SettingsPageContext,
   type SettingsPageView,
 } from "@checkstack/frontend-api";
-import { SettingsPageLayout } from "./SettingsPageLayout";
+import { SettingsPageLayout, SettingsSection } from "./SettingsPageLayout";
 import { EmptyState } from "./EmptyState";
 
 /**
@@ -118,5 +118,44 @@ describe("SettingsPageLayout section tabs", () => {
       pageView: tabsView({ subRoute: true, activeSectionId: undefined }),
     });
     expect(queryByRole("tablist")).toBeNull();
+  });
+});
+
+describe("SettingsSection alone on its page", () => {
+  const page = ({ second = false }: { second?: boolean }) => (
+    <MemoryRouter>
+      <SettingsPageContext.Provider value={view()}>
+        <SettingsPageLayout>
+          <SettingsSection
+            id="installed"
+            title="Installed plugins"
+            description="What runs here."
+            actions={<button type="button">Refresh</button>}
+          >
+            rows
+          </SettingsSection>
+          {second && (
+            <SettingsSection id="log" title="Log" description="What happened.">
+              log
+            </SettingsSection>
+          )}
+        </SettingsPageLayout>
+      </SettingsPageContext.Provider>
+    </MemoryRouter>
+  );
+
+  it("hides its header text, keeps its name for assistive technology and its actions", () => {
+    const { getByRole, queryByText } = render(page({}));
+    expect(getByRole("heading", { name: "Installed plugins" }).className).toBe("sr-only");
+    expect(queryByText("What runs here.")).toBeNull();
+    expect(getByRole("button", { name: "Refresh" })).toBeTruthy();
+    expect(getByRole("region", { name: "Installed plugins" })).toBeTruthy();
+  });
+
+  it("shows every header as soon as there are two", () => {
+    const { getByRole, getByText } = render(page({ second: true }));
+    expect(getByRole("heading", { name: "Installed plugins" }).className).not.toContain("sr-only");
+    expect(getByRole("heading", { name: "Log" }).className).not.toContain("sr-only");
+    expect(getByText("What runs here.")).toBeTruthy();
   });
 });

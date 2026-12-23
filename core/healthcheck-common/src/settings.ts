@@ -3,7 +3,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { healthCheckContract } from "./rpc-contract";
 
 /**
- * Settings > Platform > Health checks (`/settings/health-checks`): the
+ * Settings > Platform > Health check settings (`/settings/health-checks`): the
  * platform-wide defaults every check uses unless it sets its own. One
  * definition shared by the settings UI, the command palette and
  * `command.findSettings`.
@@ -16,7 +16,7 @@ export const healthCheckSettingsPage = defineSettingsPage({
   pluginId: pluginMetadata.pluginId,
   id: "health-checks",
   group: "platform",
-  label: "Health checks",
+  label: "Health check settings",
   description: "Defaults every health check uses unless it sets its own.",
   icon: "Activity",
   keywords: [

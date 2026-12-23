@@ -232,8 +232,8 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.automation, name: "settings-automations", route: "/settings/automations", state: "Automation settings" });
   add({ area: A.automation, name: "settings-integrations", route: "/settings/integrations", state: "Integrations providers", variants: D });
   for (const p of refs.integrationProviders) {
-    add({ area: A.automation, name: `integration-${p.replaceAll(/[^a-z0-9]+/g, "-")}`, route: `/settings/integrations/${p}`, state: `Connections of provider ${p}`, variants: ["desktop"] });
-    add({ area: A.automation, name: `integration-${p.replaceAll(/[^a-z0-9]+/g, "-")}-new`, route: `/settings/integrations/${p}/new`, state: `New ${p} connection`, variants: ["desktop"] });
+    add({ area: A.automation, name: `integration-${p.replaceAll(/[^a-z0-9]+/g, "-")}`, route: `/settings/integrations/provider/${p}`, state: `Connections of provider ${p}`, variants: ["desktop"] });
+    add({ area: A.automation, name: `integration-${p.replaceAll(/[^a-z0-9]+/g, "-")}-new`, route: `/settings/integrations/provider/${p}/new`, state: `New ${p} connection`, variants: ["desktop"] });
   }
   add({ area: A.automation, name: "settings-notifications", route: "/settings/notifications", state: "My notification settings", variants: D });
   for (const s of ["channels", "schedule", "chat-accounts", "subscriptions"]) {
@@ -284,9 +284,9 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.admin, name: "announcements", route: "/settings/announcements", state: "Announcements" });
   add({ area: A.admin, name: "announcement-new", route: "/settings/announcements/new", state: "New announcement" });
   add({ area: A.admin, name: "announcement-edit", route: `/settings/announcements/${i.announcement}/edit`, state: "Edit announcement" }, [i.announcement]);
-  add({ area: A.admin, name: "backstage-setup", route: "/settings/backstage-setup", state: "Backstage setup" });
-  for (const s of ["import-preview", "team-sync", "identity-matching"]) add({ area: A.admin, name: `backstage-setup-${s}`, route: `/settings/backstage-setup/${s}`, state: `Backstage setup: ${s}` });
-  add({ area: A.admin, name: "backstage-links", route: "/settings/backstage-links", state: "Backstage links" });
+  add({ area: A.admin, name: "backstage-setup", route: "/settings/backstage/setup", state: "Backstage setup" });
+  for (const s of ["import-preview", "team-sync", "identity-matching"]) add({ area: A.admin, name: `backstage-setup-${s}`, route: `/settings/backstage/setup#section-${s}`, state: `Backstage setup: ${s}` });
+  add({ area: A.admin, name: "backstage-links", route: "/settings/backstage/links", state: "Backstage links" });
   add({ area: A.admin, name: "embeds", route: "/settings/embeds", state: "Embeds" });
   add({ area: A.admin, name: "findability", route: "/settings/findability", state: "Findability" });
   add({ area: A.admin, name: "findability-report", route: "/settings/findability/report", state: "Findability report" });
@@ -303,12 +303,12 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.admin, name: "plugins-install", route: "/settings/plugins/install", state: "Install plugin" });
   add({ area: A.admin, name: "queue-and-cache", route: "/settings/queue-and-cache", state: "Queue and cache" });
   add({ area: A.admin, name: "secrets", route: "/settings/secrets", state: "Secrets", variants: D });
-  add({ area: A.admin, name: "secret-detail", route: `/settings/secrets/${i.secret}`, state: "Secret detail" }, [i.secret]);
+  add({ area: A.admin, name: "secret-detail", route: `/settings/secrets/secret/${i.secret}`, state: "Secret detail" }, [i.secret]);
   add({ area: A.admin, name: "secrets-backend-setup", route: "/settings/secrets/backend/setup", state: "Secrets storage backend" });
   add({ area: A.admin, name: "storage", route: "/settings/storage", state: "Storage" });
   add({ area: A.admin, name: "storage-adapter", route: "/settings/storage/adapter/local", state: "Storage adapter setup" });
-  add({ area: A.admin, name: "updates", route: "/settings/updates", state: "Updates" });
-  add({ area: A.admin, name: "usage-reporting", route: "/settings/usage-reporting", state: "Usage reporting" });
+  add({ area: A.admin, name: "updates", route: "/settings/about/updates", state: "Updates" });
+  add({ area: A.admin, name: "usage-reporting", route: "/settings/about/usage-reports", state: "Usage reporting" });
   for (const [page, section] of [["api-tokens", "tokens"], ["automations", "retention"], ["backstage-links", "links"], ["embeds", "surfaces"], ["health-checks", "notification-defaults"], ["problems", "retention"], ["queue-and-cache", "queue"], ["satellites", "satellites"], ["storage", "adapters"], ["appearance", "theme"], ["wall-links", "links"], ["updates", "update-check"], ["usage-reporting", "level"]] as const) {
     add({ area: A.admin, name: `section-${page}-${section}`, route: `/settings/${page}/${section}`, state: `Settings ${page}, explicit section ${section}`, variants: ["desktop"] });
   }
@@ -356,7 +356,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
     [A.checks, "satellites-new-dialog", "/settings/satellites", /^(New|Add|Create)/i],
     [A.checks, "script-packages-add-dialog", "/settings/script-packages", /^(New|Add|Create|Install)/i],
     [A.automation, "automation-delete-dialog", "/automations", /^Delete automation/],
-    [A.automation, "integrations-new-connection", "/settings/integrations/integration-jira.jira", /^(New|Add|Create)/i],
+    [A.automation, "integrations-new-connection", "/settings/integrations/provider/integration-jira.jira", /^(New|Add|Create)/i],
     [A.oncall, "oncall-delete-schedule-dialog", "/oncall", /^Delete Payments primary/],
     // Paging sync adds a target with an inline form (its "Add target" button is disabled until the form is valid), so there is no dialog to open; the page itself is the oncall-paging-sync shot.
     [A.admin, "storage-adapter-dialog", "/settings/storage", /^(Set up|Configure|Edit|Add|New)/i],
