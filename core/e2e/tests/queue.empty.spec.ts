@@ -129,6 +129,8 @@ test.describe("Queue admin area", () => {
 
     // Scheduled is the default. The platform registers recurring jobs on boot,
     // so the list has rows, each with what the job does and when it runs next.
+    // The soonest come first, so look for one that runs every minute: a weekly
+    // job is on a later page.
     await expect(jobState(page, "Scheduled")).toHaveAttribute("aria-checked", "true");
     await expect(
       page.getByRole("columnheader", { name: "Job", exact: true }),
@@ -137,7 +139,7 @@ test.describe("Queue admin area", () => {
       page.getByRole("columnheader", { name: "Next run" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("cell", { name: "Delete unused files" }),
+      page.getByRole("cell", { name: "Check that satellites are online" }),
     ).toBeVisible();
 
     // Nothing runs and nothing failed on a fresh boot.
