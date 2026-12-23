@@ -164,16 +164,16 @@ export default createBackendPlugin({
 
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         aiToolExt.register(
-          { tool: createGetBuildingBlocksTool({
+          createGetBuildingBlocksTool({
             registry: buildingBlocks,
             getCapabilities: () => capabilities.getAll(),
-          }) },
+          }),
         );
         aiToolExt.register(
-          { tool: createDashboardsProposeTool({ registry: buildingBlocks }) },
+          createDashboardsProposeTool({ registry: buildingBlocks }),
         );
         aiToolExt.register(
-          { tool: createInspectDashboardTool({ baseUrl: () => appBaseUrl() }) },
+          createInspectDashboardTool({ baseUrl: () => appBaseUrl() }),
         );
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildDashboardsGuidance()) {

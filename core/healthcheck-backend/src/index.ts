@@ -455,14 +455,14 @@ export default createBackendPlugin({
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildHealthcheckAiTools()) {
-          aiToolExt.register({ tool });
+          aiToolExt.register(tool);
         }
         // The onboarding playbook lives with the plugin that owns the domain.
         const aiScriptContextExt = env.getExtensionPoint(
           aiScriptContextExtensionPoint,
         );
         for (const context of HEALTHCHECK_SCRIPT_CONTEXTS) {
-          aiScriptContextExt.register({ context });
+          aiScriptContextExt.register(context);
         }
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildHealthcheckGuidance()) {

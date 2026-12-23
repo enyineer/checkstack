@@ -31,7 +31,7 @@ describe("maintenance mute source", () => {
     let source: ProblemMuteSource | undefined;
     wireMaintenanceProblems({
       muteSources: {
-        register: ({ source: registered }) => {
+        register: (registered) => {
           source = registered;
           return { ended: async () => {} };
         },

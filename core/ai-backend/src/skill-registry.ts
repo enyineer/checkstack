@@ -1,6 +1,5 @@
 import { createOwnedRegistry } from "@checkstack/backend-api";
 import {
-  qualifyId,
   resolveText,
   type PluginMetadata,
 } from "@checkstack/common";
@@ -25,9 +24,8 @@ export interface AiSkillRegistry {
 }
 
 export function createAiSkillRegistry(): AiSkillRegistry {
-  // Ids are `<pluginId>.<localId>` ("verify" mode): a local id is qualified
-  // here, and a dotted id must already be in the contributing plugin's own
-  // namespace, so a plugin cannot squat another plugin's skill ids (automation
+  // Ids are `<pluginId>.<localId>` ("verify" mode): the host qualified the
+  // contributor's local id, and the registry checks the namespace, so a plugin cannot squat another plugin's skill ids (automation
   // configs reference them). A duplicate throws naming both plugins and a
   // plugin's skills leave with it on uninstall.
   const store = createOwnedRegistry<AiSkill>({
@@ -37,9 +35,6 @@ export function createAiSkillRegistry(): AiSkillRegistry {
 
   return {
     register({ skill, plugin }) {
-      const qualifiedId = skill.id.includes(".")
-        ? skill.id
-        : qualifyId({ pluginId: plugin.pluginId, localId: skill.id });
       // Parse to normalize + stamp source/pluginId, resolve the translatable
       // name/description to the plain strings the picker shows, and reject a
       // malformed builtin at registration time.
@@ -47,7 +42,6 @@ export function createAiSkillRegistry(): AiSkillRegistry {
         ...skill,
         name: resolveText(skill.name),
         description: resolveText(skill.description),
-        id: qualifiedId,
         source: "builtin",
         pluginId: plugin.pluginId,
       });

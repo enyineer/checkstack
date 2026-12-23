@@ -208,28 +208,26 @@ export function createMemoryAdapter({
   connectCalls?: { count: number };
 }): { adapter: RegisteredStorageAdapter; store: MemoryStore } {
   const adapter = defineStorageAdapter({
-    adapter: {
-      id: memoryAdapterId({ id }),
-      label: `Memory ${id}`,
-      description: "In-memory test adapter",
-      sizeClasses,
-      capabilities: {
-        maxObjectBytes,
-        supportsMultipart: false,
-        sharedAcrossPods,
-        defaultFor: [...defaultFor],
-      },
-      requirements: [],
-      pros: [],
-      cons: [],
-      config: new Versioned({
-        version: 1,
-        schema: settings ?? z.object({ label: z.string().default("x") }),
-      }),
-      connect: async () => {
-        if (connectCalls) connectCalls.count += 1;
-        return store.backend;
-      },
+    id: memoryAdapterId({ id }),
+    label: `Memory ${id}`,
+    description: "In-memory test adapter",
+    sizeClasses,
+    capabilities: {
+      maxObjectBytes,
+      supportsMultipart: false,
+      sharedAcrossPods,
+      defaultFor: [...defaultFor],
+    },
+    requirements: [],
+    pros: [],
+    cons: [],
+    config: new Versioned({
+      version: 1,
+      schema: settings ?? z.object({ label: z.string().default("x") }),
+    }),
+    connect: async () => {
+      if (connectCalls) connectCalls.count += 1;
+      return store.backend;
     },
   });
   return { adapter, store };

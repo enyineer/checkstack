@@ -304,7 +304,7 @@ export interface ProblemLinkTypeExtensionPoint {
 
 /** Contribute a mute source (maintenance windows, incident suppression). */
 export interface ProblemMuteSourceExtensionPoint {
-  register(input: { source: ProblemMuteSource }): ProblemMuteHandle;
+  register(source: ProblemMuteSource): ProblemMuteHandle;
 }
 
 /** Register problem kinds. */
@@ -312,7 +312,7 @@ export const problemKindExtensionPoint =
   createExtensionPoint<ProblemKindExtensionPoint>({
     plugin: pluginMetadata,
     id: "kind",
-    contributions: { register: { ids: "qualified", idAt: "kind.kindId" } },
+    contributions: { register: { ids: "qualified", idAt: "kind.id" } },
     description: "Register problem kinds.",
     since: "1.0.0",
   });
@@ -322,7 +322,7 @@ export const problemLinkTypeExtensionPoint =
   createExtensionPoint<ProblemLinkTypeExtensionPoint>({
     plugin: pluginMetadata,
     id: "linkType",
-    contributions: { register: { ids: "qualified", idAt: "linkType.linkTypeId" } },
+    contributions: { register: { ids: "qualified", idAt: "linkType.id" } },
     description: "Register problem link types.",
     since: "1.0.0",
   });
@@ -332,7 +332,7 @@ export const problemMuteSourceExtensionPoint =
   createExtensionPoint<ProblemMuteSourceExtensionPoint>({
     plugin: pluginMetadata,
     id: "muteSource",
-    contributions: { register: { ids: "local", idAt: "source.id" } },
+    contributions: { register: { ids: "local" } },
     description: "Register problem mute sources.",
     since: "1.0.0",
   });

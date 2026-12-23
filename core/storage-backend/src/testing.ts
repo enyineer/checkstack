@@ -120,26 +120,24 @@ function folderBackend({ root }: { root: string }): StorageBackend {
 /** A folder adapter on the real storage contract: objects are files, hash-verified and renamed into place. */
 export function createTestFolderAdapter() {
   return defineStorageAdapter({
-    adapter: {
-      id: TEST_FOLDER_ADAPTER_ID,
-      label: "Folder (tests)",
-      description: "Objects as files in a folder, on the real storage contract.",
-      sizeClasses: ["small", "large"],
-      capabilities: {
-        maxObjectBytes: null,
-        supportsMultipart: false,
-        sharedAcrossPods: "yes",
-        defaultFor: [],
-      },
-      requirements: [],
-      pros: [],
-      cons: [],
-      config: new Versioned({
-        version: 1,
-        schema: z.object({ directory: z.string().max(500) }),
-      }),
-      connect: async ({ config }) => folderBackend({ root: config.directory }),
+    id: TEST_FOLDER_ADAPTER_ID,
+    label: "Folder (tests)",
+    description: "Objects as files in a folder, on the real storage contract.",
+    sizeClasses: ["small", "large"],
+    capabilities: {
+      maxObjectBytes: null,
+      supportsMultipart: false,
+      sharedAcrossPods: "yes",
+      defaultFor: [],
     },
+    requirements: [],
+    pros: [],
+    cons: [],
+    config: new Versioned({
+      version: 1,
+      schema: z.object({ directory: z.string().max(500) }),
+    }),
+    connect: async ({ config }) => folderBackend({ root: config.directory }),
   });
 }
 

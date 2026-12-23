@@ -196,7 +196,7 @@ export default createBackendPlugin({
     env.registerExtensionPoint({
       ref: aiScriptContextExtensionPoint,
       create: ({ plugin }) => ({
-        register: ({ context }) =>
+        register: (context) =>
           scriptContexts.register({ context, owner: plugin }),
       }),
     });
@@ -212,9 +212,6 @@ export default createBackendPlugin({
       register: (skill) => skillRegistry.register({ skill, plugin }),
     }),
     });
-    for (const skill of builtinAiSkills) {
-      skillRegistry.register({ skill, plugin: pluginMetadata });
-    }
 
     // Shared, register-scope ref so BOTH init (which builds the contract sync
     // from the contract registry) and afterPluginsReady (which runs it once every
@@ -360,9 +357,11 @@ export default createBackendPlugin({
         // go through the trusted service client; the resolver gate + the
         // propose/apply re-check (mutate tools) and the in-`execute` per-context
         // re-check (composite read tools) are the authorization authority.
+        const skillExt = env.getExtensionPoint(aiSkillExtensionPoint);
+        for (const skill of builtinAiSkills) skillExt.register(skill);
         const toolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildCompositeTools()) {
-          toolExt.register({ tool });
+          toolExt.register(tool);
         }
 
         // Tool discovery: only core tools are offered to chat / headless agents
@@ -370,12 +369,10 @@ export default createBackendPlugin({
         // and the loops activate what it returns. It lists exactly what the
         // resolver allows on the calling transport, so it can never disclose a
         // tool the principal may not call.
-        toolExt.register({
-          tool: createFindToolsTool({
+        toolExt.register(createFindToolsTool({
             getCandidates: ({ principal, transport }) =>
               resolver.resolveToolsAsync(principal, { transport }),
-          }),
-        });
+          }));
 
         // Projects every procedure with `ai` exposure into the registry. Run in
         // afterPluginsReady (all routers registered) and again whenever the
@@ -395,7 +392,7 @@ export default createBackendPlugin({
           store: memoryStore,
           resolver: systemAccessResolver,
         })) {
-          toolExt.register({ tool });
+          toolExt.register(tool);
         }
 
         // Register the OpenAI-compatible integration provider so it appears in

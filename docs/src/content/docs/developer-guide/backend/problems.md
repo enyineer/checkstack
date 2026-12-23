@@ -538,7 +538,6 @@ Maintenance windows and incident suppression silence problems without the platfo
 ```ts
 // core/maintenance-backend/src/problems.ts
 const mute = env.getExtensionPoint(problemMuteSourceExtensionPoint).register({
-  source: {
     id: "window", // the mute kind is maintenance.window
     noun: "maintenance window", // how the timeline names one mute (a `Text`)
     mutedFor: async ({ systemId }) => {
@@ -546,8 +545,7 @@ const mute = env.getExtensionPoint(problemMuteSourceExtensionPoint).register({
       const window = await service.findSuppressingMaintenance(systemId);
       return window ? { id: window.id, label: window.title } : null;
     },
-  },
-});
+  });
 
 // AFTER the write that may have ended the mute committed (completed, closed,
 // suppression switched off, a system removed, deleted):
@@ -572,7 +570,6 @@ Set `linkType` on the source to link every problem it silences to the mute's obj
 
 ```ts
 muteSources.register({
-  source: {
     id: "suppression",
     noun: "incident",
     linkType: incidentProblemLink, // must be a link type of the same plugin
@@ -580,8 +577,7 @@ muteSources.register({
       const incident = systemId ? await service.findSuppressingIncident(systemId) : null;
       return incident ? { id: incident.id, label: `INC-${incident.number} ${incident.title}` } : null;
     },
-  },
-});
+  });
 ```
 
 ## Test your contribution

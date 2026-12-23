@@ -38,5 +38,6 @@ export {
   type AiGuidanceExtensionPoint,
   type AiScriptContextExtensionPoint,
   type AiSkillExtensionPoint,
+  type AiToolContribution,
   type AiToolExtensionPoint,
 } from "./extension-points";

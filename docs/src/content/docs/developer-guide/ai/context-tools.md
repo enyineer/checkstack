@@ -131,7 +131,6 @@ import { aiScriptContextExtensionPoint } from "@checkstack/ai-backend-api";
 // automation-backend contributes "automation-action-script" and
 // "automation-action-shell", a third party contributes its own.
 env.getExtensionPoint(aiScriptContextExtensionPoint).register({
-  context: {
     id: "acme.script", // starts with your plugin id
     label: "Acme script",
     language: "typescript",
@@ -139,8 +138,7 @@ env.getExtensionPoint(aiScriptContextExtensionPoint).register({
     helper: "defineAcme",
     allowsManagedPackages: false,
     starterExample: "export default defineAcme(async (ctx) => ({ ok: true }));",
-  },
-});
+  });
 ```
 
 A shell context carries `shellEnv` (the reserved `CHECKSTACK_*` variables the runner injects) instead of an SDK module. A duplicate context id throws, naming both plugins, and a plugin's contexts leave on uninstall. Each plugin's tools narrow their own `context` input to the contexts that plugin contributed, so the healthcheck tools accept only the healthcheck contexts and the automation tools accept only the automation contexts. Any plugin can read every contributed context through `aiScriptContextCatalogRef`.

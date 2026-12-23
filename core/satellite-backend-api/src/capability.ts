@@ -157,7 +157,7 @@ export const satelliteCapabilityExtensionPoint =
   createExtensionPoint<SatelliteCapabilityRegistry>({
     plugin: pluginMetadata,
     id: "capability",
-    contributions: { register: { ids: "qualified", idAt: "id" }, notifyCapabilityConfigChanged: "call" },
+    contributions: { register: { ids: "qualified" }, notifyCapabilityConfigChanged: "call" },
     description:
       "Contribute a satellite capability handler: ingest the telemetry a satellite forwards for one qualified kind and build the config pushed back to it.",
     since: "1.0.0",

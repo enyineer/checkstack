@@ -48,7 +48,7 @@ function buildMyAiTools(): RegisteredAiTool[] {
 // in registerInit({ init }):
 const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
 for (const tool of buildMyAiTools()) {
-  aiToolExt.register({ tool });
+  aiToolExt.register(tool);
 }
 ```
 

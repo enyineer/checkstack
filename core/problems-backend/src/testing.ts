@@ -86,7 +86,7 @@ export function createProblemsTestEnv({
       },
     },
     muteSources: {
-      register: ({ source }) =>
+      register: (source) =>
         service.muteHandle({ muteKind: registry.addMuteSource({ source, pluginId }) }),
     },
   });

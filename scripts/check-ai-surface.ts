@@ -41,6 +41,11 @@ import {
   type PluginMetadata,
   type SettingsPageDescriptor,
 } from "../core/common/src/index.ts";
+import {
+  aiGuidanceExtensionPoint,
+  aiToolExtensionPoint,
+} from "../core/ai-backend-api/src/extension-points.ts";
+import { contributionHandle } from "../core/backend-api/src/contribution.ts";
 import { createAiToolRegistry } from "../core/ai-backend/src/tool-registry.ts";
 import type { RegisteredAiTool } from "../core/ai-backend-api/src/tool.ts";
 import { createContractToolSync } from "../core/ai-backend/src/contract-tools.ts";
@@ -310,7 +315,11 @@ function registerHandAuthored({
   }): void => {
     for (const tool of tools) {
       try {
-        toolExtensionPoint({ plugin: metadata }).register({ tool });
+        contributionHandle({
+          point: aiToolExtensionPoint,
+          handle: toolExtensionPoint({ plugin: metadata }),
+          plugin: metadata,
+        }).register(tool);
       } catch (error) {
         problems.push({
           kind: "registration",
@@ -405,7 +414,11 @@ function registerHandAuthored({
   ] as const) {
     for (const section of sections) {
       try {
-        guidanceFactory({ plugin: metadata }).register(section);
+        contributionHandle({
+          point: aiGuidanceExtensionPoint,
+          handle: guidanceFactory({ plugin: metadata }),
+          plugin: metadata,
+        }).register(section);
       } catch (error) {
         problems.push({
           kind: "registration",

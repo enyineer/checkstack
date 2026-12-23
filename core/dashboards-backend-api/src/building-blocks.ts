@@ -70,7 +70,7 @@ export const dashboardBlockExtensionPoint =
 createExtensionPoint<DashboardBlockExtensionPoint>({
     plugin: pluginMetadata,
     id: "block",
-    contributions: { register: { ids: "qualified", idAt: ["dataSourceId", "widgetId"], namespacesAt: "aliasNamespaces" } },
+    contributions: { register: { ids: "qualified", namespacesAt: "aliasNamespaces" } },
     description: "Register a dashboard building block (a data source or widget) so AI agents can discover it and drafted dashboards are validated.",
     since: "1.0.0",
   });

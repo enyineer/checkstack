@@ -9,6 +9,8 @@ import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
 import { clampToolResult } from "../chat/result-clamp.logic";
 import { createAiToolRegistry } from "../tool-registry";
 import { createAiToolResolver } from "../resolver";
+import { aiToolExtensionPoint } from "@checkstack/ai-backend-api";
+import { contributionHandle } from "@checkstack/backend-api";
 import { createRegistryExtensionPoints } from "../registry-wiring";
 import { pluginMetadata as aiPluginMetadata } from "@checkstack/ai-common";
 import {
@@ -236,9 +238,13 @@ describe("docs tools registration + resolution", () => {
   test("both qualify to ai.* and a chat user sees them", () => {
     const registry = createAiToolRegistry();
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
-    const toolExtensionPoint = createTool({ plugin: aiPluginMetadata });
+    const toolExtensionPoint = contributionHandle({
+      point: aiToolExtensionPoint,
+      handle: createTool({ plugin: aiPluginMetadata }),
+      plugin: aiPluginMetadata,
+    });
     for (const tool of createDocsTools({ index: FIXTURE_INDEX })) {
-      toolExtensionPoint.register({ tool: tool });
+      toolExtensionPoint.register(tool);
     }
     const resolver = createAiToolResolver({ registry });
 
@@ -252,9 +258,13 @@ describe("docs tools registration + resolution", () => {
   test("a principal without ai.chat.read sees neither docs tool", () => {
     const registry = createAiToolRegistry();
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
-    const toolExtensionPoint = createTool({ plugin: aiPluginMetadata });
+    const toolExtensionPoint = contributionHandle({
+      point: aiToolExtensionPoint,
+      handle: createTool({ plugin: aiPluginMetadata }),
+      plugin: aiPluginMetadata,
+    });
     for (const tool of createDocsTools({ index: FIXTURE_INDEX })) {
-      toolExtensionPoint.register({ tool: tool });
+      toolExtensionPoint.register(tool);
     }
     const resolver = createAiToolResolver({ registry });
 

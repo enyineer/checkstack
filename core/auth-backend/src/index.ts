@@ -511,7 +511,7 @@ export default createBackendPlugin({
 
         // Role design for agents: the propose tool (dry run + apply) and its guide.
         env.getExtensionPoint(aiToolExtensionPoint).register(
-          { tool: createProposeRoleTool() },
+          createProposeRoleTool(),
         );
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAuthGuidance()) {

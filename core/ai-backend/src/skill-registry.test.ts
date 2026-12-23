@@ -8,7 +8,7 @@ const plugin = { pluginId: "demo" } as PluginMetadata;
 
 function def(over: Partial<AiSkillDefinitionInput> = {}): AiSkillDefinitionInput {
   return {
-    id: "summarize",
+    id: "demo.summarize",
     name: "Summarize",
     description: "A demo skill",
     targets: ["chat"],
@@ -18,7 +18,7 @@ function def(over: Partial<AiSkillDefinitionInput> = {}): AiSkillDefinitionInput
 }
 
 describe("createAiSkillRegistry", () => {
-  it("qualifies the id and stamps source=builtin + pluginId", () => {
+  it("stamps source=builtin + pluginId", () => {
     const registry = createAiSkillRegistry();
     registry.register({ skill: def(), plugin });
     const [skill] = registry.list();
@@ -35,8 +35,8 @@ describe("createAiSkillRegistry", () => {
 
   it("drops an uninstalled plugin's skills and keeps the others", () => {
     const registry = createAiSkillRegistry();
-    registry.register({ skill: def(), plugin: { pluginId: "skill-gone" } });
-    registry.register({ skill: def(), plugin: { pluginId: "skill-keep" } });
+    registry.register({ skill: def({ id: "skill-gone.summarize" }), plugin: { pluginId: "skill-gone" } });
+    registry.register({ skill: def({ id: "skill-keep.summarize" }), plugin: { pluginId: "skill-keep" } });
     unregisterAllRegistriesByOwner({ pluginId: "skill-gone" });
     expect(registry.list().map((skill) => skill.id)).toEqual([
       "skill-keep.summarize",
@@ -54,12 +54,6 @@ describe("createAiSkillRegistry", () => {
     expect(() =>
       registry.register({ skill: def({ id: "ai.incident-commander" }), plugin }),
     ).toThrow(/namespace of plugin 'ai'/);
-  });
-
-  it("accepts a dotted id inside the plugin's own namespace", () => {
-    const registry = createAiSkillRegistry();
-    registry.register({ skill: def({ id: "demo.summarize" }), plugin });
-    expect(registry.list()[0].id).toBe("demo.summarize");
   });
 
   it("resolves translatable name and description to plain strings and keeps the version", () => {

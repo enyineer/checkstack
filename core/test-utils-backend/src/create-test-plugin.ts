@@ -12,6 +12,7 @@ import path from "node:path";
 import {
   clientDefinitionOf,
   checkContribution,
+  contributionHandle,
   coreServices,
   createJobClaims,
   implementContract,
@@ -759,7 +760,11 @@ export function createTestPlugin({
           `${metadata.pluginId} did not register the extension point ${ref.id}.`,
         );
       }
-      return owned.create({ plugin: contributor }) as T;
+      return contributionHandle({
+        point: ref,
+        handle: owned.create({ plugin: contributor }) as T,
+        plugin: contributor,
+      });
     },
     init: async () => {
       await registered;

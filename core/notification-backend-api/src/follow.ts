@@ -31,7 +31,7 @@ export const notificationFollowExtensionPoint =
   createExtensionPoint<NotificationFollowExtensionPoint>({
     plugin: pluginMetadata,
     id: "follow",
-    contributions: { registerTarget: { ids: "qualified", idAt: "targetTypeId" }, registerAlertType: { ids: "qualified", idAt: "alertTypeId" } },
+    contributions: { registerTarget: { ids: "qualified" }, registerAlertType: { ids: "qualified" } },
     description: "Make a plugin's resources followable and its notifications reach their followers.",
     since: "1.0.0",
   });

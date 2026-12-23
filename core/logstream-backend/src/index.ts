@@ -390,7 +390,7 @@ export default createBackendPlugin({
         // `muteForHours` instead of an absolute timestamp.
         env
           .getExtensionPoint(aiToolExtensionPoint)
-          .register({ tool: createSetPatternMutedTool() });
+          .register(createSetPatternMutedTool());
 
 
         logger.debug("✅ Logstream backend init complete.");

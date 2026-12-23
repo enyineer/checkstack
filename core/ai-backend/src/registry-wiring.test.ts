@@ -13,8 +13,8 @@ import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 function handAuthoredTool(): RegisteredAiTool {
   return {
-    // Unqualified name - the extension point must qualify it with the plugin id.
-    id: "propose",
+    // The host qualifies the plugin's local id before the point sees it.
+    id: "automation.propose",
     label: "Test tool",
     description: "Propose an automation from natural language.",
     effect: "mutate",
@@ -25,13 +25,13 @@ function handAuthoredTool(): RegisteredAiTool {
 }
 
 describe("createRegistryExtensionPoints (end-to-end registration)", () => {
-  test("registerTool qualifies an unqualified name, registered provider-safe", () => {
+  test("registers a tool under its provider-safe name", () => {
     const registry = createAiToolRegistry();
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
 
-    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register({ tool: handAuthoredTool() });
+    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register(handAuthoredTool());
 
-    // Qualified to `automation.propose`, then normalized to the provider-safe
+    // `automation.propose` is normalized to the provider-safe
     // name set (the "." the provider rejects becomes "_").
     expect(registry.hasTool(mintToolName("automation_propose"))).toBe(true);
     expect(registry.findTool("automation_propose")?.effect).toBe("mutate");
@@ -39,26 +39,12 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
     expect(registry.hasTool(mintToolName("automation.propose"))).toBe(false);
   });
 
-  test("registerTool leaves an already-qualified name in the plugin's own namespace unchanged", () => {
-    const registry = createAiToolRegistry();
-    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
-
-    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register({
-      tool: { ...handAuthoredTool(), id: "automation.propose" },
-    });
-
-    expect(registry.hasTool(mintToolName("automation_propose"))).toBe(true);
-    expect(registry.hasTool(mintToolName("automation_automation_propose"))).toBe(false);
-  });
-
   test("registerTool rejects a tool named inside another plugin's namespace", () => {
     const registry = createAiToolRegistry();
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
 
     expect(() =>
-      createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "rogue" })) }).register({
-        tool: { ...handAuthoredTool(), id: "healthcheck.propose" },
-      }),
+      createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "rogue" })) }).register({ ...handAuthoredTool(), id: "healthcheck.propose" }),
     ).toThrow(/namespace of plugin 'healthcheck'/);
     expect(registry.getTools()).toHaveLength(0);
   });
@@ -67,10 +53,7 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
     const registry = createAiToolRegistry();
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
 
-    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register({
-      tool: handAuthoredTool(),
-      aliases: ["automation.draft"],
-    });
+    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register({ ...handAuthoredTool(), aliases: ["automation.draft"] });
 
     expect(registry.resolveName("automation.draft")).toBe(mintToolName("automation_propose"));
   });
@@ -78,9 +61,9 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
   test("registerTool throws when two plugins claim one tool name, naming both", () => {
     const registry = createAiToolRegistry();
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
-    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register({ tool: handAuthoredTool() });
+    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register(handAuthoredTool());
     expect(() =>
-      createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register({ tool: handAuthoredTool() }),
+      createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register(handAuthoredTool()),
     ).toThrow(/automation/);
   });
 
@@ -89,7 +72,7 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
   test("every registered tool has a valid effect", () => {
     const registry = createAiToolRegistry();
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
-    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register({ tool: handAuthoredTool() });
+    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register(handAuthoredTool());
     for (const tool of registry.getTools()) {
       expect(AiToolEffectSchema.safeParse(tool.effect).success).toBe(true);
     }
@@ -97,17 +80,6 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
 });
 
 describe("createGuidanceExtensionPoint", () => {
-  test("qualifies an unqualified section id with the contributing plugin", () => {
-    const guidance = createGuidanceRegistry({ resolveName: (name) => name });
-    const createPoint = createGuidanceExtensionPoint({ guidance });
-
-    createPoint({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "healthcheck" })) }).register({ id: "onboarding", label: "Onboarding", body: "text", tools: [] });
-
-    expect(guidance.getSections().map((s) => s.id)).toEqual([
-      "healthcheck.onboarding",
-    ]);
-  });
-
   test("rejects a section id inside another plugin's namespace", () => {
     const guidance = createGuidanceRegistry({ resolveName: (name) => name });
     const createPoint = createGuidanceExtensionPoint({ guidance });
@@ -125,8 +97,8 @@ describe("createGuidanceExtensionPoint", () => {
     const guidance = createGuidanceRegistry({ resolveName: (name) => name });
     const createPoint = createGuidanceExtensionPoint({ guidance });
     const point = createPoint({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "demo" })) });
-    point.register({ id: "z-first", label: "Z", body: "z", tools: ["t"], order: 1 });
-    point.register({ id: "a-last", label: "A", body: "a", tools: ["t"] });
+    point.register({ id: "demo.z-first", label: "Z", body: "z", tools: ["t"], order: 1 });
+    point.register({ id: "demo.a-last", label: "A", body: "a", tools: ["t"] });
     expect(guidance.getSections().map((s) => s.id)).toEqual([
       "demo.z-first",
       "demo.a-last",

@@ -123,7 +123,7 @@ export const triageIssuesExtensionPoint =
 createExtensionPoint<TriageIssuesExtensionPoint>({
     plugin: pluginMetadata,
     id: "issues",
-    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a source of current issues to triage, read for all systems and gated per source.",
     since: "1.0.0",
   });
@@ -189,7 +189,7 @@ export const triageScopeExtensionPoint =
 createExtensionPoint<TriageScopeExtensionPoint>({
     plugin: pluginMetadata,
     id: "scope",
-    contributions: { register: { ids: "qualified", idAt: "scope" } },
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a Home scope (the switch above the issue table).",
     since: "1.0.0",
   });
@@ -393,7 +393,7 @@ export const triageTimelineExtensionPoint =
 createExtensionPoint<TriageTimelineExtensionPoint>({
     plugin: pluginMetadata,
     id: "timeline",
-    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute per-system status strips (run history, maintenance windows) to the triage wall screen.",
     since: "1.0.0",
   });
@@ -465,7 +465,7 @@ export const triageTasksExtensionPoint =
 createExtensionPoint<TriageTasksExtensionPoint>({
     plugin: pluginMetadata,
     id: "tasks",
-    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a source of per-principal \"My tasks\" to triage.",
     since: "1.0.0",
   });
@@ -554,7 +554,7 @@ export const triageWallViewExtensionPoint =
 createExtensionPoint<TriageWallViewExtensionPoint>({
     plugin: pluginMetadata,
     id: "wallView",
-    contributions: { register: { ids: "qualified", idAt: "view" } },
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a wall-screen view that triage can render and share through a wall link.",
     since: "1.0.0",
   });

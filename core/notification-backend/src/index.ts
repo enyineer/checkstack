@@ -434,7 +434,7 @@ export default createBackendPlugin({
         });
         env
           .getExtensionPoint(aiToolExtensionPoint)
-          .register({ tool: createProposeTeamChannelTool({ teamChannels }) });
+          .register(createProposeTeamChannelTool({ teamChannels }));
 
         const audienceClaims = createAudienceDispatchClaims({ db });
         const router = createNotificationRouter({

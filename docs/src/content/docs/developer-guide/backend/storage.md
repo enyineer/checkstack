@@ -188,25 +188,23 @@ export default createBackendPlugin({
       init: async () => {
         env.getExtensionPoint(storageAdapterExtensionPoint).register(
           defineStorageAdapter({
-            adapter: {
-              // `<pluginId>.<id>`: PERSISTED on every stored object and in the saved settings.
-              id: qualifyId({ pluginId: pluginMetadata.pluginId, localId: "my-store" }),
-              label: "My store",
-              icon: "Cloud",
-              description: "What it is, in a sentence.",
-              sizeClasses: ["small", "large"],
-              capabilities: {
-                maxObjectBytes: null,
-                supportsMultipart: true,
-                sharedAcrossPods: "yes",
-                defaultFor: [], // the size classes it is the platform default for
-              },
-              requirements: ["A bucket and an access key"],
-              pros: ["..."],
-              cons: ["..."],
-              config: new Versioned({ version: 1, schema: configSchema }),
-              connect: ({ config }) => connectMyStore({ config }),
+            // `<pluginId>.<id>`: PERSISTED on every stored object and in the saved settings.
+            id: qualifyId({ pluginId: pluginMetadata.pluginId, localId: "my-store" }),
+            label: "My store",
+            icon: "Cloud",
+            description: "What it is, in a sentence.",
+            sizeClasses: ["small", "large"],
+            capabilities: {
+              maxObjectBytes: null,
+              supportsMultipart: true,
+              sharedAcrossPods: "yes",
+              defaultFor: [], // the size classes it is the platform default for
             },
+            requirements: ["A bucket and an access key"],
+            pros: ["..."],
+            cons: ["..."],
+            config: new Versioned({ version: 1, schema: configSchema }),
+            connect: ({ config }) => connectMyStore({ config }),
           }),
         );
       },

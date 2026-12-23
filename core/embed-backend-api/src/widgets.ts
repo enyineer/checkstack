@@ -219,7 +219,7 @@ export interface WidgetExtensionPoint {
 export const widgetExtensionPoint = createExtensionPoint<WidgetExtensionPoint>({
   plugin: pluginMetadata,
   id: "widget",
-    contributions: { register: { ids: "either" } },
+    contributions: { register: { ids: "qualified" } },
   description: "Extension point so any plugin can contribute a widget to the embed platform.",
   since: "1.0.0",
 });

@@ -175,7 +175,7 @@ export const systemHubExtensionPoint =
 createExtensionPoint<SystemHubExtensionPoint>({
     plugin: pluginMetadata,
     id: "systemHub",
-    contributions: { register: { ids: "given", idAt: "sourceId" } },
+    contributions: { register: { ids: "given" } },
     description: "Contribute a source to the system hub: the situation and recent-activity slices shown for a system.",
     since: "1.0.0",
   });

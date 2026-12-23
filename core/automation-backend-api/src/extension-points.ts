@@ -219,7 +219,7 @@ export const automationTargetProviderExtensionPoint =
   createExtensionPoint<AutomationTargetProviderExtensionPoint>({
     plugin: pluginMetadata,
     id: "targetProvider",
-    contributions: { register: { ids: "given", idAt: "dimension" }, membershipChanged: "call" },
+    contributions: { register: { ids: "given" }, membershipChanged: "call" },
     description: "Register the provider of one automation target dimension.",
     since: "1.0.0",
   });

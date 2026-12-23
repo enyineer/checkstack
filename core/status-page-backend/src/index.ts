@@ -184,10 +184,10 @@ export default createBackendPlugin({
         // (validated against the live widget registry, confirmed on a card),
         // guided by the discover -> draft -> propose -> publish playbook.
         env.getExtensionPoint(aiToolExtensionPoint).register(
-          { tool: createStatusPageProposeTool({
+          createStatusPageProposeTool({
             registry,
             isSlugTaken: (args) => service.isSlugTaken(args),
-          }) },
+          }),
         );
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildStatusPageGuidance()) {

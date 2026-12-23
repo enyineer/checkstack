@@ -33,7 +33,7 @@ import {
  */
 
 /** The property that carries a definition's id, in order of preference. */
-const ID_KEYS = ["id", "qualifiedId", "dataSourceId", "widgetId"] as const;
+const ID_KEYS = ["id", "qualifiedId"] as const;
 
 export interface CapturedRegistrations {
   /** pluginId -> sorted unique ids contributed. */

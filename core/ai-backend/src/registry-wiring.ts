@@ -30,19 +30,15 @@ export function createRegistryExtensionPoints({
   const toolExtensionPoint: ExtensionPointFactory<AiToolExtensionPoint> = ({
     plugin,
   }) => ({
-    register: ({ tool, aliases }) => {
-      if (tool.id.includes(".")) {
-        assertQualifiedBy({
-          id: tool.id,
-          pluginId: plugin.pluginId,
-          kind: "AI tool",
-        });
-      }
-      const qualifiedName = tool.id.includes(".")
-        ? tool.id
-        : `${plugin.pluginId}.${tool.id}`;
+    // The host qualified the id (`contributions` of the extension point).
+    register: ({ aliases, ...tool }) => {
+      assertQualifiedBy({
+        id: tool.id,
+        pluginId: plugin.pluginId,
+        kind: "AI tool",
+      });
       registry.register(
-        { ...tool, id: qualifiedName },
+        tool,
         {
           aliases: aliases ? [...aliases] : undefined,
           owner: { pluginId: plugin.pluginId },
@@ -55,8 +51,8 @@ export function createRegistryExtensionPoints({
 
 /**
  * Build the {@link AiGuidanceExtensionPoint} implementation that feeds a
- * {@link GuidanceRegistry}. A contributed section id is qualified with the
- * contributing plugin id so two plugins can never collide.
+ * {@link GuidanceRegistry}. A contributed section id is in the
+ * contributing plugin's namespace, so two plugins can never collide.
  */
 export function createGuidanceExtensionPoint({
   guidance,
@@ -65,22 +61,12 @@ export function createGuidanceExtensionPoint({
 }): ExtensionPointFactory<AiGuidanceExtensionPoint> {
   return ({ plugin }) => ({
     register: (section) => {
-      if (section.id.includes(".")) {
-        assertQualifiedBy({
-          id: section.id,
-          pluginId: plugin.pluginId,
-          kind: "AI guidance section",
-        });
-      }
-      guidance.register(
-        {
-          ...section,
-          id: section.id.includes(".")
-            ? section.id
-            : `${plugin.pluginId}.${section.id}`,
-        },
-        { pluginId: plugin.pluginId },
-      );
+      assertQualifiedBy({
+        id: section.id,
+        pluginId: plugin.pluginId,
+        kind: "AI guidance section",
+      });
+      guidance.register(section, { pluginId: plugin.pluginId });
     },
   });
 }

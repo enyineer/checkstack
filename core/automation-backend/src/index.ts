@@ -682,7 +682,7 @@ export default createBackendPlugin({
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildAutomationAiTools()) {
-          aiToolExt.register({ tool });
+          aiToolExt.register(tool);
         }
         // Templates for the problem lifecycle triggers (registered through the
         // extension point like every other plugin's, so CI validates them).
@@ -695,7 +695,7 @@ export default createBackendPlugin({
           aiScriptContextExtensionPoint,
         );
         for (const context of AUTOMATION_SCRIPT_CONTEXTS) {
-          aiScriptContextExt.register({ context });
+          aiScriptContextExt.register(context);
         }
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAutomationGuidance()) {

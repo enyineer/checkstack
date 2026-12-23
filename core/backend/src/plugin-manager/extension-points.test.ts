@@ -32,6 +32,27 @@ describe("extension point manager", () => {
     expect(seen).toEqual(["alpha:a"]);
   });
 
+  it("hands the owner one id for a local and a qualified spelling, now and on replay", () => {
+    const manager = createExtensionPointManager();
+    const ref = createExtensionPoint<Handle>({
+      plugin: { pluginId: "test" },
+      id: "things",
+      contributions: { register: { ids: "qualified" } },
+    });
+    const seen: string[] = [];
+    manager.getExtensionPoint({ ref, plugin: alpha }).register({ id: "a" });
+    manager.registerExtensionPoint({
+      ref,
+      owner: "owner",
+      create: () => ({ register: (definition) => void seen.push(definition.id) }),
+    });
+    manager.getExtensionPoint({ ref, plugin: beta }).register({ id: "beta.b" });
+    expect(seen).toEqual(["alpha.a", "beta.b"]);
+    expect(() =>
+      manager.getExtensionPoint({ ref, plugin: beta }).register({ id: "alpha.b" }),
+    ).toThrow(/Plugin 'beta' failed contributing to extension point 'test.things'/);
+  });
+
   it("lists the owner and what every plugin contributed", () => {
     const manager = createExtensionPointManager();
     const ref = createExtensionPoint<Handle>({ plugin: { pluginId: "test" }, id: "things" });

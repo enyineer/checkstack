@@ -99,7 +99,7 @@ export default createBackendPlugin({
     env.registerExtensionPoint({
       ref: problemMuteSourceExtensionPoint,
       create: ({ plugin }) => ({
-        register: ({ source }) => {
+        register: (source) => {
           const muteKind = registry.addMuteSource({ source, pluginId: plugin.pluginId });
           return service.muteHandle({ muteKind });
         },

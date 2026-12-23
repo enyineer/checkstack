@@ -21,7 +21,6 @@ export function wireMaintenanceProblems({
   service: Pick<MaintenanceService, "findSuppressingMaintenance">;
 }): ProblemMuteHandle {
   return muteSources.register({
-    source: {
       id: "window",
       noun: "maintenance window",
       mutedFor: async ({ systemId }) => {
@@ -30,8 +29,7 @@ export function wireMaintenanceProblems({
         const window = await service.findSuppressingMaintenance(systemId);
         return window ? { id: window.id, label: window.title } : null;
       },
-    },
-  });
+    });
 }
 
 /**

@@ -58,8 +58,7 @@ import { aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 import { z } from "zod";
 
 // The handle is bound to your plugin: there is no plugin metadata argument.
-env.getExtensionPoint(aiToolExtensionPoint).register({
-  tool: {
+env.getExtensionPoint(aiToolExtensionPoint).register({ aliases: ["incident.digest"], 
     name: "incident.summarize",
     title: "Summarize incidents",
     description: "Summarize open incidents for a system.",
@@ -70,11 +69,7 @@ env.getExtensionPoint(aiToolExtensionPoint).register({
       // ... call into your plugin's services as the resolved principal
       return { summary: "..." };
     },
-  },
-  // Names this tool used to have keep resolving (names live in memories,
-  // skills and conversations).
-  aliases: ["incident.digest"],
-});
+  });
 ```
 
 ## Path 2: contract-driven exposure

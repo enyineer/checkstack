@@ -60,8 +60,7 @@ export function createGuidanceRegistry({
 }: {
   resolveName: (name: string) => string | undefined;
 }): GuidanceRegistry {
-  // The extension point qualifies a local id with the contributing plugin and
-  // rejects a dotted id from another plugin's namespace
+  // The extension point hands over ids in the contributing plugin's namespace
   // (`createGuidanceExtensionPoint`). The platform's own sections
   // (`PLATFORM_GUIDANCE_SECTIONS`) register directly under the `ai` owner.
   const sections = createOwnedRegistry<AiGuidanceSection>({

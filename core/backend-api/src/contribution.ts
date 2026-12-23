@@ -1,26 +1,29 @@
-import { assertQualifiedBy, pluginError, type PluginMetadata } from "@checkstack/common";
+import {
+  parseQualifiedId,
+  pluginError,
+  qualifyId,
+  type PluginMetadata,
+} from "@checkstack/common";
 import { z } from "zod";
 import { auditConfigBounds } from "./config-audit";
 import type { ExtensionPoint } from "./extension-point";
 
 /**
- * How the id of a contributed definition is written.
+ * How the id of a contributed definition reaches the owner of the point.
  *
- * - `"local"`: without the plugin id (`"ping"`); the registry stores
- *   `<pluginId>.ping`.
- * - `"qualified"`: with it (`"acme.ping"`, build it with `qualifyId`).
- * - `"either"`: a local id, or one that is already qualified.
+ * A contributor passes a LOCAL id (`"ping"`). The id with its own plugin id in
+ * front (`"acme.ping"`) means the same, so a constant built with `qualifyId`
+ * works too; an id in another plugin's namespace is refused. The host then
+ * hands the owner the form it stores:
+ *
+ * - `"local"`: without the plugin id; the owner's registry adds it.
+ * - `"qualified"`: with it.
  * - `"legacy"`: `"qualified"`, except that built-in plugins keep the ids they
- *   stored before the rule existed.
+ *   stored before the rule existed, exactly as they pass them.
  * - `"given"`: not the name of something a plugin owns (a Kubernetes-style
- *   kind, a word of the platform's vocabulary), so any id is accepted.
+ *   kind, a word of the platform's vocabulary), so any id is accepted as is.
  */
-export type ContributionIdMode =
-  | "local"
-  | "qualified"
-  | "either"
-  | "legacy"
-  | "given";
+export type ContributionIdMode = "local" | "qualified" | "legacy" | "given";
 
 /** What one method of an extension point's handle takes. */
 export type ContributionRule =
@@ -59,6 +62,132 @@ function at({ value, path }: { value: unknown; path: string }): unknown {
     current = (current as Record<string, unknown>)[key];
   }
   return current;
+}
+
+/** `definition` with the id at `path` replaced; a changed copy, never a mutation. */
+function withIdAt({
+  definition,
+  path,
+  id,
+}: {
+  definition: object;
+  path: readonly string[];
+  id: string;
+}): object {
+  const [key, ...rest] = path;
+  if (key === undefined) return definition;
+  const child = (definition as Record<string, unknown>)[key];
+  const value =
+    rest.length === 0 ? id : withIdAt({ definition: child as object, path: rest, id });
+  const prototype: unknown = Object.getPrototypeOf(definition);
+  if (prototype === Object.prototype || prototype === null) {
+    return { ...definition, [key]: value };
+  }
+  // A class instance: spreading it would lose its methods, and its private
+  // fields only work on the instance itself.
+  return new Proxy(definition, {
+    get: (target, property) => {
+      if (property === key) return value;
+      const member: unknown = Reflect.get(target, property, target);
+      return typeof member === "function" ? (member.bind(target) as unknown) : member;
+    },
+  });
+}
+
+/** The id of `definition` under `rule`, and the path it was found at. */
+function contributedIdAt({
+  rule,
+  definition,
+}: {
+  rule: Exclude<ContributionRule, "call">;
+  definition: unknown;
+}): { id: string; path: string } | undefined {
+  for (const path of rule.idAt === undefined ? ["id"] : [rule.idAt].flat()) {
+    const id = at({ value: definition, path });
+    if (typeof id === "string" && id.length > 0) return { id, path };
+  }
+  return undefined;
+}
+
+/**
+ * What the owner of a point receives for one call: the definition with its id
+ * in the form the point declares (see {@link ContributionIdMode}). This is the
+ * ONE place that decides whether an id is the contributor's, so no extension
+ * point has its own rule for it. Throws for an id in a foreign namespace;
+ * returns the definition itself when its id is already right.
+ */
+export function normalizeContribution<TDefinition>({
+  point,
+  method,
+  definition,
+  plugin,
+  firstParty,
+}: {
+  point: Pick<ExtensionPoint<unknown>, "id" | "contributions">;
+  method: string;
+  definition: TDefinition;
+  plugin: Pick<PluginMetadata, "pluginId">;
+  /** Whether the plugin ships with the platform. */
+  firstParty: boolean;
+}): TDefinition {
+  const rules = point.contributions;
+  const rule = rules && Object.hasOwn(rules, method) ? rules[method] : undefined;
+  if (rule === undefined || rule === "call" || rule.ids === "given") return definition;
+  if (rule.ids === "legacy" && firstParty) return definition;
+  const found = contributedIdAt({ rule, definition });
+  // The owner reports a missing id, with its own name for the thing.
+  if (!found || typeof definition !== "object" || definition === null) return definition;
+
+  const { pluginId } = plugin;
+  const parsed = parseQualifiedId({ id: found.id });
+  if (parsed && parsed.pluginId !== pluginId) {
+    const namespaces =
+      rule.namespacesAt && at({ value: definition, path: rule.namespacesAt });
+    if (Array.isArray(namespaces) && namespaces.includes(parsed.pluginId)) return definition;
+    throw pluginError({
+      code: "CSP302",
+      message: `Plugin '${pluginId}': ${point.id} id "${found.id}" is in the namespace of '${parsed.pluginId}'. Pass a local id without a dot; an id with a dot must start with "${pluginId}.".`,
+    });
+  }
+  const localId = parsed ? parsed.localId : found.id;
+  const id = rule.ids === "local" ? localId : qualifyId({ pluginId, localId });
+  if (id === found.id) return definition;
+  return withIdAt({ definition, path: found.path.split("."), id }) as TDefinition;
+}
+
+/**
+ * `handle` as a contributing plugin gets it from the host: every definition it
+ * registers goes through {@link normalizeContribution} first. For a test or a
+ * script that calls an extension point's factory without a running host.
+ */
+export function contributionHandle<T>({
+  point,
+  handle,
+  plugin,
+}: {
+  point: Pick<ExtensionPoint<T>, "id" | "contributions">;
+  /** What the point's factory returned for `plugin`. */
+  handle: T;
+  plugin: Pick<PluginMetadata, "pluginId" | "firstParty">;
+}): T {
+  return new Proxy(handle as object, {
+    get: (target, method) => {
+      const member: unknown = Reflect.get(target, method, target);
+      if (typeof member !== "function" || typeof method === "symbol") return member;
+      return (definition: unknown, ...rest: unknown[]) =>
+        member.call(
+          target,
+          normalizeContribution({
+            point,
+            method,
+            definition,
+            plugin,
+            firstParty: plugin.firstParty === true,
+          }),
+          ...rest,
+        ) as unknown;
+    },
+  }) as T;
 }
 
 /**
@@ -104,29 +233,16 @@ export function checkContribution({
 
   const idPaths = rule.idAt === undefined ? ["id"] : [rule.idAt].flat();
 
-  const id = idPaths
-    .map((path) => at({ value: definition, path }))
-    .find((value) => value !== undefined);
-  if (typeof id !== "string" || id.length === 0) {
+  const found = contributedIdAt({ rule, definition });
+  if (!found) {
+    const empty = idPaths.some((path) => at({ value: definition, path }) === "");
     throw pluginError({
       code: "CSP304",
-      message: `Plugin '${pluginId}' registered a definition without an id on '${point.id}' (\`${idPaths.join("` or `")}\` is ${id === "" ? "empty" : "missing"}).`,
+      message: `Plugin '${pluginId}' registered a definition without an id on '${point.id}' (\`${idPaths.join("` or `")}\` is ${empty ? "empty" : "missing"}).`,
     });
   }
-  const qualified =
-    rule.ids === "qualified" ||
-    (rule.ids === "legacy" && !firstParty) ||
-    (rule.ids === "either" && id.includes("."));
-  if (qualified) {
-    const namespaces =
-      rule.namespacesAt && at({ value: definition, path: rule.namespacesAt });
-    assertQualifiedBy({
-      id,
-      pluginId,
-      kind: point.id,
-      ...(Array.isArray(namespaces) ? { allowedNamespaces: namespaces } : {}),
-    });
-  }
+  const normalized = normalizeContribution({ point, method, definition, plugin, firstParty });
+  const id = contributedIdAt({ rule, definition: normalized })?.id ?? found.id;
 
   const key = `${point.id}:${method}:${id}`;
   if (seen.has(key)) {

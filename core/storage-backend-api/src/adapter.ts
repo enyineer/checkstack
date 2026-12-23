@@ -167,11 +167,9 @@ export interface RegisteredStorageAdapter extends AdapterRegistryFields<
  * validates the settings with the adapter's own schema on every connect, so the
  * erased `connect` can never run on a shape the adapter did not declare.
  */
-export function defineStorageAdapter<TConfig extends Record<string, unknown>>({
-  adapter,
-}: {
-  adapter: StorageAdapter<TConfig>;
-}): RegisteredStorageAdapter {
+export function defineStorageAdapter<TConfig extends Record<string, unknown>>(
+  adapter: StorageAdapter<TConfig>,
+): RegisteredStorageAdapter {
   const { connect, ...fields } = adapter;
   const registered = {
     ...fields,
