@@ -116,7 +116,9 @@ async function openTall({ page, route }: { page: Page; route: string }): Promise
   await page.goto(route, { timeout: NAV_TIMEOUT });
   await expect(page.locator("main#main-content")).toBeVisible({ timeout: NAV_TIMEOUT });
   await expect(page.getByTestId("shell-end-spacer")).toBeAttached({ timeout: NAV_TIMEOUT });
-  // Wait for the page to be tall (lazy content, skeletons swapped for rows).
+  // The skeleton of a page is itself just over one screen tall and has no title:
+  // wait for the page, then for its rows.
+  await expect(page.locator("main h1").first()).toBeVisible({ timeout: NAV_TIMEOUT });
   await expect
     .poll(async () => (await stateValue({ page, key: "docScrollHeight" })), { timeout: NAV_TIMEOUT })
     .toBeGreaterThan(900);
