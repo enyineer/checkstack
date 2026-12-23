@@ -167,6 +167,10 @@ facts, which the gate is computed from). The
 [gated-query-usage guard](/checkstack/developer-guide/frontend/ui-guards/)
 fails on any other use.
 
+### A failed access check is not a refusal
+
+While the caller's own rules or team facts cannot be loaded, a verdict stays `loading` and carries `failure: { error, retry }`. A gated read then reports `state: "error"` with that error, and its `refetch` asks for the verdict again. So a lost connection reads "could not load", never "no access".
+
 ### Denied renders nothing
 
 A `denied` read means the caller may not call the procedure at all. Render

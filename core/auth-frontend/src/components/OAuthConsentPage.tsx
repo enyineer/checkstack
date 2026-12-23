@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ShieldCheck, AlertCircle } from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
@@ -138,8 +138,10 @@ export const OAuthConsentPage = () => {
       });
       if (res.error) {
         setError(
-          res.error.message ||
-            "Consent could not be processed. The request may have expired.",
+          userFacingErrorText({
+            error: res.error,
+            fallback: "Consent could not be processed. The request may have expired.",
+          }),
         );
         return;
       }
@@ -150,7 +152,7 @@ export const OAuthConsentPage = () => {
       }
       setError("The authorization server did not return a redirect.");
     } catch (error_) {
-      setError(extractErrorMessage(error_, "Consent request failed."));
+      setError(userFacingErrorText({ error: error_, fallback: "Consent request failed." }));
     } finally {
       setLoading(undefined);
     }

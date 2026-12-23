@@ -1,4 +1,4 @@
-import { createApiRef } from "@checkstack/frontend-api";
+import { createApiRef, type AccessFailure } from "@checkstack/frontend-api";
 import type {
   AuthStrategyDto,
   EnabledAuthStrategyDto,
@@ -74,10 +74,14 @@ export interface AuthApi {
   signInWithSocial(provider: string): Promise<void>;
   signOut(): Promise<void>;
   getSession(): Promise<{ data?: AuthSession; error?: Error }>;
+  /**
+   * Who is signed in. `isPending` stays true until the server has ANSWERED: a
+   * failed request is reported as `failure` and never as "signed out".
+   */
   useSession(): {
     data?: AuthSession;
     isPending: boolean;
-    error?: Error;
+    failure?: AccessFailure;
   };
 }
 

@@ -2,8 +2,6 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import {
   EmptyState,
-  QueryErrorState,
-  LoadingSpinner,
   Input,
   Button,
   Checkbox,
@@ -37,6 +35,7 @@ import {
   BlockRenderer,
   useStatusWidgetRenderers,
 } from "../renderers";
+import { PublicLoading, PublicReadError } from "../public-kit/detail";
 import { usePublicMentions } from "../public-kit/use-public-mentions";
 import { brandColorStyle } from "../utils/brandColorStyle";
 import { buildInAppDetailHref } from "../public-kit/public-detail-href";
@@ -388,7 +387,7 @@ export const PublicStatusPageView: React.FC<{
   if (read.state === "loading") {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background">
-        <LoadingSpinner />
+        <PublicLoading />
       </div>
     );
   }
@@ -397,10 +396,9 @@ export const PublicStatusPageView: React.FC<{
   if (read.state === "error") {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background px-4">
-        <QueryErrorState
+        <PublicReadError
           error={read.error}
           onRetry={() => void read.refetch()}
-          resource="this status page"
         />
       </div>
     );

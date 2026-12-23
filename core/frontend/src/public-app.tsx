@@ -1,4 +1,6 @@
 import { NO_TEAM_GRANTS } from "@checkstack/common";
+import { ConnectionNotice } from "./components/ConnectionNotice";
+import { ConnectionRecovery } from "./components/ConnectionRecovery";
 import { useMemo } from "react";
 import { MemoryRouter, Routes, Route, useParams } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -53,7 +55,6 @@ const queryClient = new AppQueryClient({
     queries: {
       staleTime: 30_000,
       refetchOnWindowFocus: false,
-      retry: 1,
     },
   },
 });
@@ -92,7 +93,7 @@ const EventDetailRoute: React.FC<{
 
 function PublicRoot() {
   const isLoading = useRuntimeConfigLoading();
-  const { config } = useRuntimeConfigContext();
+  const { config, failure } = useRuntimeConfigContext();
   const { baseUrl } = useRuntimeConfig();
 
   // Core APIs only — no plugin API factories (the public bundle loads no
@@ -138,6 +139,7 @@ function PublicRoot() {
     return (
       <FullScreen>
         <LoadingSpinner />
+        <ConnectionNotice publicPage error={failure?.error} onRetry={failure?.retry} />
       </FullScreen>
     );
   }
@@ -183,6 +185,7 @@ function PublicRoot() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ConnectionRecovery queryClient={queryClient} baseUrl={baseUrl} />
       <ApiProvider registry={registry}>
         <OrpcQueryProvider>
           {/* ToastProvider is outermost so any public view that calls

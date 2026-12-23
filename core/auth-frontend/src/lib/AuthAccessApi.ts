@@ -1,4 +1,9 @@
-import { AccessApi, usePluginClient } from "@checkstack/frontend-api";
+import {
+  AccessApi,
+  usePluginClient,
+  type AccessVerdict,
+  type GatePrincipalResult,
+} from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { useAccessRules } from "../hooks/useAccessRules";
 import { useGatePrincipal as useGatePrincipalHook } from "../hooks/useGatePrincipal";
@@ -121,21 +126,21 @@ export class AuthAccessApi implements AccessApi {
     );
   }
 
-  useGatePrincipal(): { loading: boolean; principal: GatePrincipal } {
+  useGatePrincipal(): GatePrincipalResult {
     // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
     return useGatePrincipalHook();
   }
 
-  useGateAccess(gate: Gate): { loading: boolean; allowed: boolean } {
+  useGateAccess(gate: Gate): AccessVerdict {
     // One shared principal, so the hook count is the same whatever the gate
     // is (the route guard is reused as the URL changes). Gates only add ways
     // in, so a gate satisfied by the facts loaded so far is final.
     // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
-    const { loading, principal } = useGatePrincipalHook();
+    const { loading, principal, failure } = useGatePrincipalHook();
     if (evaluateGate({ gate, principal })) {
       return { loading: false, allowed: true };
     }
-    return { loading, allowed: false };
+    return { loading, allowed: false, failure };
   }
 
   useResourceAccess({
@@ -215,15 +220,20 @@ export class AuthAccessApi implements AccessApi {
   useProcedureAccess(
     procedure: ProcedureWithMeta,
     input?: unknown,
-  ): { loading: boolean; allowed: boolean; viaGlobalRule?: boolean } {
+  ): AccessVerdict & { viaGlobalRule?: boolean } {
     // The ONE evaluator shared with the test persona API
     // (`planProcedureAccess` / `decideProcedureAccess` in @checkstack/common):
     // the plan says which team facts the verdict needs, this adapter loads
     // them, and the pure decision gives the verdict. A procedure without a
     // rule is decided by its user type (a guest is refused a signed-in-only
     // one); it never throws.
-    // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
-    const { accessRules, loading: rulesLoading, isAuthenticated } = useAccessRules();
+    const {
+      accessRules,
+      loading: rulesLoading,
+      isAuthenticated,
+      failure: rulesFailure,
+      // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
+    } = useAccessRules();
     const plan = planProcedureAccess({
       procedure,
       input,
@@ -253,7 +263,7 @@ export class AuthAccessApi implements AccessApi {
       { enabled: fetch.parentAccessibleIds !== undefined },
     );
 
-    return decideProcedureAccess({
+    const verdict = decideProcedureAccess({
       plan,
       facts: {
         rulesLoading,
@@ -267,6 +277,16 @@ export class AuthAccessApi implements AccessApi {
         },
       },
     });
+    if (!verdict.loading) return verdict;
+    return {
+      ...verdict,
+      failure:
+        rulesFailure ??
+        createQuery.failure ??
+        teamGrants.failure ??
+        idQuery.failure ??
+        parentQuery.failure,
+    };
   }
 
   useUsableAccess(

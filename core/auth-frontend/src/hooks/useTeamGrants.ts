@@ -1,4 +1,4 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import { usePluginClient, type AccessFailure } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   NO_TEAM_GRANTS,
@@ -35,11 +35,15 @@ export const useTeamGrants = ({
   enabled,
 }: {
   enabled: boolean;
-}): { grants: TeamGrantTypes; loading: boolean } => {
+}): { grants: TeamGrantTypes; loading: boolean; failure?: AccessFailure } => {
   const authClient = usePluginClient(AuthApi);
-  const { data, isLoading } = authClient.myTeamGrantTypes.useAccessFactQuery(
+  const { data, isLoading, failure } = authClient.myTeamGrantTypes.useAccessFactQuery(
     {},
     { enabled },
   );
-  return { grants: data ? grantsOf(data) : NO_TEAM_GRANTS, loading: isLoading };
+  return {
+    grants: data ? grantsOf(data) : NO_TEAM_GRANTS,
+    loading: isLoading,
+    failure,
+  };
 };

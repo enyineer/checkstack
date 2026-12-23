@@ -21,7 +21,7 @@ import {
   BackLink,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import { PasswordField } from "./PasswordField";
 
 export const ChangePasswordPage = () => {
@@ -81,13 +81,15 @@ export const ChangePasswordPage = () => {
       });
 
       if (response.error) {
-        setError(response.error.message ?? "Failed to change password");
+        setError(
+          userFacingErrorText({ error: response.error, fallback: "Failed to change password" }),
+        );
       } else {
         setSuccess(true);
       }
     } catch (error_) {
       setError(
-        extractErrorMessage(error_, "Failed to change password")
+        userFacingErrorText({ error: error_, fallback: "Failed to change password" })
       );
     } finally {
       setLoading(false);

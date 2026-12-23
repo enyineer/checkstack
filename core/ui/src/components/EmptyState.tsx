@@ -67,7 +67,7 @@ interface EmptyStateProps extends React.HTMLAttributes<HTMLDivElement> {
   ownsCreateAction?: boolean;
   /**
    * Vertical footprint for the simple (non-coaching) layout. Defaults to
-   * `panel` so it matches {@link ErrorState} and the `panel`/`chart` Skeleton
+   * `panel` so it matches the `panel`/`chart` Skeleton
    * variants - swapping loading/empty/error causes no layout shift. Ignored in
    * the coaching layout (steps/actions size the card naturally).
    */

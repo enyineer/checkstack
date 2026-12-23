@@ -25,7 +25,6 @@ export {
   validateWebhookUrl,
   WebhookRedirectError,
   WEBHOOK_EGRESS_DENY_CIDRS,
-  describeDeliveryError,
 } from "./egress";
 export type { WebhookEgressOptions, WebhookUrlValidation } from "./egress";
 export * from "./instructions";

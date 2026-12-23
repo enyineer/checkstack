@@ -85,7 +85,7 @@ describe("StreamSourcesSection: no false all-clear", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load sources")).toBeTruthy();
+    expect(await view.findByText("Could not load the sources.")).toBeTruthy();
     expect(view.queryByText(/^No sources/)).toBeNull();
   });
 

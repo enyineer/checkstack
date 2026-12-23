@@ -84,6 +84,38 @@ export function takeSessionPrefetch({
   return data;
 }
 
+/** A session request without an answer counts as failed after this long. */
+export const SESSION_TIMEOUT_MS = 30_000;
+
+function withTimeout({
+  signal,
+  timeoutMs,
+}: {
+  signal: AbortSignal | null | undefined;
+  timeoutMs: number;
+}): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+/** `promise`, or a rejection when the signal ends first. */
+function untilAborted<T>({
+  promise,
+  signal,
+}: {
+  promise: Promise<T>;
+  signal: AbortSignal;
+}): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    promise
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
 function requestUrl(input: Parameters<typeof fetch>[0]): string {
   if (typeof input === "string") return input;
   if (input instanceof URL) return input.href;
@@ -93,14 +125,17 @@ function requestUrl(input: Parameters<typeof fetch>[0]): string {
 /**
  * A `fetch` for the auth client: the first plain GET of the session endpoint is
  * answered from the prefetch (when there is a usable one); everything else, and
- * a failed prefetch, goes to the network.
+ * a failed prefetch, goes to the network. A session request that gets no answer
+ * is given up, so the caller learns of it and can ask again.
  */
 export function prefetchAwareFetch({
   baseFetch = ((input, init) => globalThis.fetch(input, init)) as typeof fetch,
   take = takeSessionPrefetch,
+  timeoutMs = SESSION_TIMEOUT_MS,
 }: {
   baseFetch?: typeof fetch;
   take?: typeof takeSessionPrefetch;
+  timeoutMs?: number;
 } = {}): typeof fetch {
   return (async (input, init) => {
     const method = (
@@ -108,11 +143,13 @@ export function prefetchAwareFetch({
     ).toUpperCase();
     const url = requestUrl(input);
     if (method === "GET" && url.endsWith(SESSION_PATH)) {
+      const signal = withTimeout({ signal: init?.signal, timeoutMs });
       const parked = take({ url });
       if (parked) {
-        const response = await parked.promise;
+        const response = await untilAborted({ promise: parked.promise, signal });
         if (response) return response;
       }
+      return baseFetch(input, { ...init, signal });
     }
     return baseFetch(input, init);
   }) as typeof fetch;

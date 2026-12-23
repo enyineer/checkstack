@@ -17,7 +17,7 @@ import {
   UserMenuItemsContext,
 } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
-import { SETTINGS_ROOT_PATH, resolveRoute } from "@checkstack/common";
+import { SETTINGS_ROOT_PATH, resolveRoute, userFacingErrorText } from "@checkstack/common";
 import {
   hasSignedOAuthQuery,
   resolveOAuthRedirect,
@@ -32,6 +32,7 @@ import {
   DropdownMenuItem,
   Alert,
   AlertIcon,
+  QueryErrorState,
   AlertContent,
   AlertTitle,
   AlertDescription,
@@ -73,6 +74,7 @@ export const LoginPage = () => {
     strategies,
     loading: strategiesLoading,
     error: strategiesError,
+    retry: retryStrategies,
   } = useEnabledStrategies();
   const toast = useToast();
   const { isLowPower } = usePerformance();
@@ -97,7 +99,7 @@ export const LoginPage = () => {
       if (hasSignedOAuthQuery(globalThis.location.search)) {
         const res = await getAuthClientLazy().signIn.email({ email, password });
         if (res.error) {
-          setError(res.error.message || res.error.statusText);
+          setError(userFacingErrorText({ error: res.error }));
           return;
         }
         globalThis.location.href = resolveOAuthRedirect(res.data) ?? "/";
@@ -105,7 +107,7 @@ export const LoginPage = () => {
       }
       const { error } = await authApi.signIn(email, password);
       if (error) {
-        setError(error.message);
+        setError(userFacingErrorText({ error }));
       } else {
         globalThis.location.href = safeReturnPath({
           search: globalThis.location.search,
@@ -241,15 +243,11 @@ export const LoginPage = () => {
             title="Sign in to your account"
           />
           <CardContent>
-            <Alert variant="error">
-              <AlertIcon>
-                <AlertCircle className="h-4 w-4" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>Sign-in methods could not be loaded</AlertTitle>
-                <AlertDescription>{strategiesError.message}</AlertDescription>
-              </AlertContent>
-            </Alert>
+            <QueryErrorState
+              error={strategiesError}
+              onRetry={retryStrategies}
+              resource="sign-in methods"
+            />
           </CardContent>
         </AuthLandingCard>
       </div>

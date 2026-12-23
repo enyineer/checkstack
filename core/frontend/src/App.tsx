@@ -122,6 +122,8 @@ import { PageSkeleton, ShellSkeleton } from "./components/AppSkeletons";
 import { AccessApiReady } from "./shell/AccessApiReady";
 import { HomeRoute } from "./shell/HomeRoute";
 import { usePluginLifecycle } from "./hooks/usePluginLifecycle";
+import { ConnectionNotice } from "./components/ConnectionNotice";
+import { ConnectionRecovery } from "./components/ConnectionRecovery";
 import { loadLocalPlugins, loadRemotePlugins } from "./plugin-loader";
 import { useCommands, useGlobalShortcuts } from "@checkstack/command-frontend";
 
@@ -135,25 +137,6 @@ const queryClient = new AppQueryClient({
       gcTime: 5 * 60 * 1000,
       // Don't refetch on window focus by default (can be overridden per query)
       refetchOnWindowFocus: false,
-      // Custom retry logic: don't retry on 401/403 auth errors
-      // These are definitive responses that won't succeed on retry
-      retry: (failureCount, error) => {
-        // Check if it's an HTTP error with status code
-        const status = (error as { status?: number })?.status;
-        // Also check for oRPC error codes
-        const code = (error as { code?: string })?.code;
-
-        // Don't retry on authentication/authorization errors
-        if (status === 401 || status === 403) return false;
-        if (code === "UNAUTHORIZED" || code === "FORBIDDEN") return false;
-
-        // Default: retry up to 3 times for other errors
-        return failureCount < 3;
-      },
-    },
-    mutations: {
-      // Mutations should not retry by default (user can re-submit)
-      retry: false,
     },
   },
 });
@@ -802,8 +785,11 @@ function AppContent() {
  */
 function AppWithApis() {
   const isConfigLoading = useRuntimeConfigLoading();
-  const { error: configError, config: runtimeConfig } =
-    useRuntimeConfigContext();
+  const {
+    error: configError,
+    failure: configFailure,
+    config: runtimeConfig,
+  } = useRuntimeConfigContext();
   const { baseUrl } = useRuntimeConfig();
 
   // Subscribe to the plugin registry so the API registry below rebuilds when
@@ -870,7 +856,12 @@ function AppWithApis() {
   // With the inlined bootstrap this is rarely hit on the admin origin (config
   // is seeded synchronously); it covers the dev server / a cross-origin baseUrl.
   if (isConfigLoading) {
-    return <ShellSkeleton />;
+    return (
+      <>
+        <ShellSkeleton />
+        <ConnectionNotice error={configFailure?.error} onRetry={configFailure?.retry} />
+      </>
+    );
   }
 
   // Config probe failed — baseUrl is not reachable (misconfigured BASE_URL).
@@ -925,6 +916,7 @@ function AppWithApis() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ConnectionRecovery queryClient={queryClient} baseUrl={baseUrl} />
       <ApiProvider registry={apiRegistry}>
         <OrpcQueryProvider>
           <SessionProvider>

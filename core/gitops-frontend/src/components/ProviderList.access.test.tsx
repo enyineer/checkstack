@@ -122,7 +122,7 @@ describe("ProviderList: no false all-clear", () => {
         throw new Error("backend down");
       },
     });
-    expect(await view.findByText("Could not load providers")).toBeTruthy();
+    expect(await view.findByText("Could not load the providers.")).toBeTruthy();
     expect(view.queryByText("Manage Checkstack from a Git repository")).toBeNull();
   });
 
@@ -141,7 +141,7 @@ describe("ProviderList: no false all-clear", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(view.calls.filter((call) => call.procedure === "listProviders")).toEqual([]);
     expect(view.queryByText("Manage Checkstack from a Git repository")).toBeNull();
-    expect(view.queryByText("Could not load providers")).toBeNull();
+    expect(view.queryByText("Could not load the providers.")).toBeNull();
   });
 });
 

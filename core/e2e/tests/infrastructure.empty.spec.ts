@@ -98,7 +98,7 @@ test.describe("infrastructure settings", () => {
 
     // The stats load must succeed, not show the error fallback.
     await expect(
-      page.getByText("Could not load queue stats"),
+      page.getByText("Could not load the queue stats."),
     ).toHaveCount(0);
 
     // The Configuration sub-section also lives in the Queue tab.
@@ -147,7 +147,7 @@ test.describe("infrastructure settings", () => {
       const tab = jobState(page, name);
       await tab.click();
       await expect(tab).toHaveAttribute("aria-checked", "true");
-      await expect(page.getByText("Could not load jobs")).toHaveCount(0);
+      await expect(page.getByText("Could not load the jobs.")).toHaveCount(0);
     }
   });
 

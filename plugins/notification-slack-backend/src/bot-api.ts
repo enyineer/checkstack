@@ -1,7 +1,7 @@
+import { egressErrorText } from "@checkstack/common";
 import { z } from "zod";
 import { parseRetryAfter, type Logger } from "@checkstack/backend-api";
 import {
-  describeDeliveryError,
   failureOfStatus,
   type NotificationFailureKind,
 } from "@checkstack/notification-backend-api";
@@ -90,7 +90,7 @@ export async function callSlackApi({
             : {}),
         };
   } catch (error) {
-    const message = describeDeliveryError({ error });
+    const message = egressErrorText({ error });
     logger.error(`Slack API ${method} request error`, { error: message });
     return { ok: false, failure: "retryable", error: `Slack API ${method} failed: ${message}` };
   }

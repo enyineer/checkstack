@@ -133,6 +133,26 @@ describe("integration operate level", () => {
     ).rejects.toThrow(/FORBIDDEN|Missing access/i);
   });
 
+  it("a failed test reads as a sentence, with the system code under details", async () => {
+    const working = provider.testConnection;
+    provider.testConnection = () =>
+      Promise.reject(new Error("getaddrinfo ENOTFOUND jira.example.com"));
+    try {
+      const result = await call(
+        router.testConnection,
+        { id: "conn-1" },
+        { context: contextWith(operator) },
+      );
+      expect(result).toMatchObject({
+        ok: false,
+        message: 'Could not resolve host "jira.example.com".',
+        details: "getaddrinfo ENOTFOUND jira.example.com",
+      });
+    } finally {
+      provider.testConnection = working;
+    }
+  });
+
   it("lets a manager do everything a viewer and operator can (implication)", async () => {
     const context = contextWith(manager);
     await call(router.listConnections, { providerId: "demo.provider" }, { context });

@@ -79,7 +79,7 @@ describe("Metrics browser", () => {
       ui: <MetricsBrowser streamId="stream-1" />,
       apis: [mockApi(MetricstreamApi, { listMetricNames: backendDown })],
     });
-    expect(await view.findByText("Could not load metrics")).toBeTruthy();
+    expect(await view.findByText("Could not load the metrics.")).toBeTruthy();
     expect(view.queryByText("No metrics yet")).toBeNull();
   });
 });

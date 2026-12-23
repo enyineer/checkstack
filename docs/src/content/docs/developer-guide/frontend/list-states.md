@@ -92,11 +92,14 @@ A "no results match your filters" state does NOT own the create action (its acti
 
 ## `QueryErrorState`
 
-Canonical inline error UI for a failed read. Renders an
-`error`-variant `Alert` with the message extracted via
-`extractErrorMessage` from `@checkstack/common`, plus a Retry button
-wired to `onRetry` (use the failing read's `refetch()`). `ErrorState` is the
-full-panel variant for a page that cannot render anything else.
+The one way to say that something could not be loaded. Give it the error and the thing that failed; never build the sentence yourself.
+
+- The title says what failed: `resource="systems"` reads "Could not load the systems." Bring your own first word when "the" is wrong: `your teams`, `this run`, `what you follow`.
+- The text is a plain sentence from `userFacingError` (`@checkstack/common`). A server fault reads "Something went wrong on the server. Try again in a moment.", a lost connection "Checkstack cannot be reached. Trying again...". A sentence the server wrote for people stays.
+- The raw text is folded away under "Details", for signed-in people only. The app shell opens it with `ErrorDetailsProvider`. The default is closed, so a public page never offers it. A public page that also opens inside the app closes it again with `<ErrorDetailsProvider show={false}>`.
+- A refusal (403) is not a failure. It renders "Access denied" with the way back and without "Try again".
+- `onRetry` adds "Try again". Pass the failed read's `refetch()`.
+- `title` replaces the whole title, for a public page: "This status page is not available right now."
 
 ```tsx
 import { QueryErrorState } from "@checkstack/ui";
@@ -112,6 +115,16 @@ if (checks.state === "error") {
     />
   );
 }
+```
+
+## `LoadingSkeleton`
+
+The frame of a page that is loading, by `kind`: `table`, `cards`, `detail` or `form`. `QueryBoundary kind` renders it, so use it directly only where no boundary fits. Every kind says "Still loading..." after three seconds; the line keeps its place, so nothing moves. A loading frame of your own gets the same line from `StillLoading`.
+
+```tsx
+import { LoadingSkeleton } from "@checkstack/ui";
+
+<LoadingSkeleton kind="table" />
 ```
 
 ## `Skeleton`
@@ -198,7 +211,7 @@ through `QueryBoundary`. Only the skeleton, the resource noun and the list
 markup change.
 
 ```tsx
-import { QueryBoundary, Skeleton } from "@checkstack/ui";
+import { QueryBoundary } from "@checkstack/ui";
 
 const query = healthCheckClient.list.useGatedQuery({});
 
@@ -206,7 +219,7 @@ return (
   <QueryBoundary
     query={query}
     resource="health checks"
-    loading={<Skeleton className="h-32 w-full" />}
+    kind="table"
     empty={{
       description: "Create a check to start monitoring an endpoint.",
     }}
@@ -219,15 +232,17 @@ return (
 
 Notes:
 
-- Skeletons should mimic the final layout. When the data path renders
-  a table, render 2-3 placeholder rows that match the column count
-  rather than a single generic block - the page should not jump when
-  data resolves.
+- `kind` brings the loading frame of a page or a big section, by what it
+  becomes: `table`, `cards`, `detail` or `form`. After three seconds it says
+  "Still loading...". Without `kind` a small section shows one card. Pass
+  `loading` only when none of the kinds resembles your layout.
+- A page never loads with `LoadingSpinner`; it is for buttons and small panels
+  (guard: `scripts/load-errors.guard.test.ts`).
 - `empty` takes a node (a custom `ListEmptyState`), a function of the read's
   scope (`({ scope }) => ...`) or a `{ description, actions, icon }` preset.
   The preset words its headline from the scope for you.
 - `queries={[other]}` adds further reads the body needs: loading while
-  any loads, nothing while any is denied, an error if any fails, and Retry
+  any loads, nothing while any is denied, an error if any fails, and "Try again"
   refetches only the failed ones. `query` supplies the data the body receives.
 - A read the caller disabled (`enabled: false`, no data, state `idle`)
   renders the `idle` node, or the `empty` state when none is given - never a
@@ -276,13 +291,13 @@ shows an empty state distinguishes three outcomes:
 | Outcome | State | What to render |
 | --- | --- | --- |
 | Not allowed | `denied` | Nothing. The section must not show up. |
-| Failed to load | `error` | `QueryErrorState` (or `ErrorState`, or a one-line "Incidents could not be loaded." in a compact variant), with Retry. |
+| Failed to load | `error` | `QueryErrorState` (`compact` for one line), with "Try again". |
 | No items | `ready` with empty data | The empty state, worded by `scope`. |
 
 ### The `QueryBoundary` ladder
 
 `QueryBoundary` resolves the states in a fixed order: loading, denied (renders
-nothing), error (`QueryErrorState` with Retry), idle, missing, empty, data.
+nothing), error (`QueryErrorState` with "Try again"), idle, missing, empty, data.
 A failed or denied read never reaches `empty`. Prefer it over a hand-written
 ladder.
 

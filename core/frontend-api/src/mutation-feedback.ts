@@ -1,4 +1,4 @@
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import { createRegisteredContext } from "./registered-context";
 
 /**
@@ -48,7 +48,7 @@ export function formatFailureToast({
   error: unknown;
 }): string {
   return truncateToastMessage({
-    message: `${action}: ${extractErrorMessage(error)}`,
+    message: `${action}: ${userFacingErrorText({ error })}`,
   });
 }
 

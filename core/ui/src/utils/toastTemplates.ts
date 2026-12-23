@@ -1,4 +1,4 @@
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import type { useToast } from "../components/ToastProvider";
 
 /**
@@ -34,7 +34,7 @@ export function toastSuccess(toast: ToastApi, action: string): void {
  * toastError - render an error toast in the canonical
  * `"{action}: {message}"` format, truncated to 100 characters.
  *
- * Funnels the unknown `error` through {@link extractErrorMessage} so
+ * Funnels the unknown `error` through {@link userFacingErrorText} so
  * callers don't have to narrow at every call site.
  */
 export function toastError(
@@ -42,7 +42,7 @@ export function toastError(
   action: string,
   error: unknown,
 ): void {
-  const message = extractErrorMessage(error);
+  const message = userFacingErrorText({ error });
   toast.error(truncate(`${action}: ${message}`));
 }
 

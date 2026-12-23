@@ -165,8 +165,29 @@ describe("IncidentEditorPage (edit)", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load incident")).toBeTruthy();
+    expect(await view.findByText("Could not load the incident.")).toBeTruthy();
     expect(view.queryByLabelText(/^Title/)).toBeNull();
+  });
+
+  it("shows a refused record as access denied, with a way back and no Try again", async () => {
+    const view = await renderPlugin({
+      plugin: incidentPlugin,
+      route: incidentRoutes.routes.edit,
+      routeParams: { incidentId: "inc-1" },
+      apis: [
+        incidentApi({
+          recorded: fresh(),
+          getIncident: async () => {
+            throw Object.assign(new Error("Forbidden"), { status: 403 });
+          },
+        }),
+      ],
+    });
+    expect(await view.findByText("You do not have access to the incident.")).toBeTruthy();
+    expect(view.getByText("Access denied")).toBeTruthy();
+    expect(view.getByRole("link", { name: /back/i })).toBeTruthy();
+    expect(view.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(view.container.textContent).not.toMatch(/Forbidden|Could not load/);
   });
 
   it("says when the incident does not exist", async () => {

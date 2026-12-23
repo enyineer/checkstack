@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { isDefinitiveError, pluginError } from "@checkstack/common";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import {
   createRouterUtils,
@@ -13,7 +13,6 @@ import {
   keepPreviousData,
   type InfiniteData,
   useMutation,
-  type UseQueryResult,
   type UseMutationResult,
   type UseQueryOptions,
   type UseMutationOptions,
@@ -26,7 +25,13 @@ export {
 } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./api-context";
-import { rpcApiRef, accessApiRef } from "./core-apis";
+import { backoffMs } from "./app-query-client";
+import {
+  rpcApiRef,
+  accessApiRef,
+  type AccessApi,
+  type AccessFailure,
+} from "./core-apis";
 import {
   MutationFeedbackContext,
   notifyMutationFailure,
@@ -42,6 +47,7 @@ import {
   readScopeOf,
   resolveReadState,
   type GatedRead,
+  type ReadQuerySnapshot,
   type ReadScope,
 } from "./gated-read";
 import type { ContractProcedure, AnyContractRouter } from "@orpc/contract";
@@ -154,6 +160,17 @@ export type GatedReadOptions<TOutput> = Omit<
 };
 
 /**
+ * One of the caller's own access facts. `isLoading` stays true until the server
+ * has ANSWERED: a failed request is never read as "no access".
+ */
+export interface AccessFact<TOutput> {
+  data: TOutput | undefined;
+  isLoading: boolean;
+  /** Set once two tries in a row failed; the app keeps asking by itself. */
+  failure?: AccessFailure;
+}
+
+/**
  * Query procedure hook interface. There is deliberately NO plain `useQuery`:
  * every read is gate-fused, so a component cannot read a procedure without
  * the caller's verdict, and it cannot reach the data without handling the
@@ -185,7 +202,7 @@ export interface QueryProcedure<TInput, TOutput> {
       /** Signed-in-only facts pass `isAuthenticated` here (and any own gate). */
       enabled: boolean;
     },
-  ) => UseQueryResult<TOutput, Error>;
+  ) => AccessFact<TOutput>;
   /** The contract procedure, e.g. for a `reads` declaration or a gate. */
   procedure: ProcedureWithMeta;
   /**
@@ -684,9 +701,63 @@ function createProcedureHook<TInput, TOutput>(
         queryOptions: readQueryOptions({ proc, input: input as TInput }),
       }),
     useAccessFactQuery: (input, options) =>
-      useQuery({ ...readQueryOptions({ proc, input }), ...options }),
+      useAccessFact({
+        queryKey: readQueryOptions({ proc, input }).queryKey,
+        queryFn: ({ signal }) => proc.call(input, { signal }),
+        options,
+      }),
     procedure: contractProcedure,
     call: (input) => proc.call(input),
+  };
+}
+
+/** A request without an answer counts as failed after this long. */
+const ACCESS_FACT_TIMEOUT_MS = 30_000;
+/** Failed tries before a fact reports its failure: one lost request is no news. */
+const REPORTED_AFTER_FAILURES = 2;
+
+/**
+ * An access fact is asked for until the server answers, with growing waits.
+ * Only a 4xx ends it: that IS an answer. Everything else keeps the verdict
+ * `loading`, so nobody loses their rights because a request failed.
+ */
+function useAccessFact<TOutput>({
+  queryKey,
+  queryFn,
+  options,
+}: {
+  queryKey: readonly unknown[];
+  queryFn: (props: { signal: AbortSignal }) => Promise<TOutput>;
+  options: GatedReadOptions<TOutput> & { enabled: boolean };
+}): AccessFact<TOutput> {
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    ...options,
+    queryKey,
+    queryFn: () => queryFn({ signal: AbortSignal.timeout(ACCESS_FACT_TIMEOUT_MS) }),
+    networkMode: "always",
+    retry: (_count, error) => !isDefinitiveError({ error }),
+    retryDelay: (attempt) => Math.min(30_000, backoffMs({ attempt, baseMs: 1000 })),
+  });
+  const { data } = query;
+  // Not TanStack's `isLoading`: that is false while a retry is held back (a
+  // hidden tab), and the caller would look like somebody without any right.
+  const isLoading = options.enabled && query.isPending;
+  if (!isLoading || query.failureCount < REPORTED_AFTER_FAILURES || !query.failureReason) {
+    return { data, isLoading };
+  }
+  return {
+    data,
+    isLoading,
+    failure: {
+      error: query.failureReason,
+      // A fetch that waits for its next try has to end before a new one starts.
+      retry: () => {
+        void queryClient
+          .cancelQueries({ queryKey, exact: true })
+          .then(() => query.refetch());
+      },
+    },
   };
 }
 
@@ -727,6 +798,55 @@ function readScopeOfProcedure({
 }
 
 /**
+ * What a gated hook returns for one query: the state, and the controls that
+ * respect the gate. When the caller's access itself cannot be loaded, the read
+ * reports that failure instead of loading for ever.
+ */
+function gatedReadOf<TOutput>({
+  procedure,
+  gate,
+  callerEnabled,
+  fire,
+  query,
+}: {
+  procedure: ProcedureWithMeta;
+  gate: ReturnType<AccessApi["useProcedureAccess"]>;
+  callerEnabled: boolean | undefined;
+  /** The query may be sent (the gate allows it and the caller enabled it). */
+  fire: boolean;
+  query: ReadQuerySnapshot<TOutput> & {
+    refetch: () => Promise<unknown>;
+    isFetching: boolean;
+  };
+}): GatedRead<TOutput> {
+  const controls = {
+    // TanStack's `refetch` ignores `enabled`: without this a retry button on a
+    // refused or disabled read would send the request the gate held back.
+    refetch: fire ? query.refetch : NO_REFETCH,
+    isFetching: query.isFetching,
+    allowed: gate.allowed,
+    accessLoading: gate.loading,
+  };
+  const state = resolveReadState({
+    callerEnabled: callerEnabled ?? true,
+    allowed: gate.allowed,
+    accessLoading: gate.loading,
+    scope: readScopeOfProcedure({ procedure, viaGlobalRule: gate.viaGlobalRule }),
+    query,
+  });
+  const { failure } = gate;
+  if (state.state === "loading" && !gate.allowed && failure) {
+    return {
+      ...controls,
+      state: "error",
+      error: failure.error,
+      refetch: async () => failure.retry(),
+    };
+  }
+  return { ...controls, ...state };
+}
+
+/**
  * The gate-fused read behind `useGatedQuery` (and `useGatedCustomQuery`):
  * the verdict comes from the contract procedure and the SAME input, the
  * query never fires for a denied caller, and the result is a
@@ -752,22 +872,13 @@ function useGatedRead<TOutput>({
     gateAllowed: gate.allowed,
   });
   const query = useQuery({ ...queryOptions, ...options, enabled: fire });
-  const state = resolveReadState({
-    callerEnabled: options?.enabled ?? true,
-    allowed: gate.allowed,
-    accessLoading: gate.loading,
-    scope: readScopeOfProcedure({ procedure, viaGlobalRule: gate.viaGlobalRule }),
+  return gatedReadOf({
+    procedure,
+    gate,
+    callerEnabled: options?.enabled,
+    fire,
     query,
   });
-  return {
-    ...state,
-    // TanStack's `refetch` ignores `enabled`: without this a retry button on a
-    // refused or disabled read would send the request the gate held back.
-    refetch: fire ? query.refetch : NO_REFETCH,
-    isFetching: query.isFetching,
-    allowed: gate.allowed,
-    accessLoading: gate.loading,
-  };
 }
 
 /** The optional cache / refresh options of the custom gated reads. */
@@ -830,22 +941,9 @@ export function useGatedQueries<TOutput>({
       ...cacheOptions({ refetchInterval, staleTime, keepPrevious }),
     })),
   });
-  const scope = readScopeOfProcedure({ procedure: reads, viaGlobalRule: gate.viaGlobalRule });
-  return results.map((query) => ({
-    ...resolveReadState({
-      callerEnabled: enabled ?? true,
-      allowed: gate.allowed,
-      accessLoading: gate.loading,
-      scope,
-      query,
-    }),
-    // TanStack's `refetch` ignores `enabled`: without this a retry button on a
-    // refused or disabled read would send the request the gate held back.
-    refetch: fire ? query.refetch : NO_REFETCH,
-    isFetching: query.isFetching,
-    allowed: gate.allowed,
-    accessLoading: gate.loading,
-  }));
+  return results.map((query) =>
+    gatedReadOf({ procedure: reads, gate, callerEnabled: enabled, fire, query }),
+  );
 }
 
 /** Paging controls of a {@link useGatedInfiniteQuery} read. */
@@ -896,19 +994,7 @@ export function useGatedInfiniteQuery<TPage, TPageParam>({
     enabled: fire,
   });
   return {
-    ...resolveReadState({
-      callerEnabled: enabled ?? true,
-      allowed: gate.allowed,
-      accessLoading: gate.loading,
-      scope: readScopeOfProcedure({ procedure: reads, viaGlobalRule: gate.viaGlobalRule }),
-      query,
-    }),
-    // TanStack's `refetch` ignores `enabled`: without this a retry button on a
-    // refused or disabled read would send the request the gate held back.
-    refetch: fire ? query.refetch : NO_REFETCH,
-    isFetching: query.isFetching,
-    allowed: gate.allowed,
-    accessLoading: gate.loading,
+    ...gatedReadOf({ procedure: reads, gate, callerEnabled: enabled, fire, query }),
     fetchNextPage: fire ? query.fetchNextPage : NO_REFETCH,
     hasNextPage: query.hasNextPage,
     isFetchingNextPage: query.isFetchingNextPage,

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Skeleton, usePerformance } from "@checkstack/ui";
+import { Skeleton, StillLoading, usePerformance } from "@checkstack/ui";
 import {
   BOOT_SHELL_ROOT_ATTRS,
   BOOT_SPLASH_ID,
@@ -31,6 +31,7 @@ export function PageSkeleton() {
         <Skeleton variant="card" />
       </div>
       <Skeleton variant="chart" />
+      <StillLoading />
     </div>
   );
 }

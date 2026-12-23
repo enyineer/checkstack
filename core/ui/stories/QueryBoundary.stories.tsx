@@ -27,7 +27,20 @@ export const Loading: Story = {
   ),
 };
 
-export const ErrorState: Story = {
+/** `kind` brings the loading frame of a page: `table`, `cards`, `detail`, `form`. */
+export const LoadingTable: Story = {
+  render: () => (
+    <QueryBoundary<string[]>
+      query={staticRead({ state: "loading" })}
+      resource="checks"
+      kind="table"
+    >
+      {(items) => <Body items={items} />}
+    </QueryBoundary>
+  ),
+};
+
+export const Failed: Story = {
   render: () => (
     <QueryBoundary<string[]>
       query={staticRead({

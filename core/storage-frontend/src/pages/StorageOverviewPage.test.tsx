@@ -289,7 +289,7 @@ describe("Settings > Storage", () => {
         }),
       ],
     });
-    expect(await view.findByText(/Could not load storage/)).toBeTruthy();
+    expect(await view.findByText(/Could not load the storage/)).toBeTruthy();
     expect(view.queryByText("Small files")).toBeNull();
   });
 

@@ -62,7 +62,7 @@ describe("Trace streams list page", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load streams")).toBeTruthy();
+    expect(await view.findByText("Could not load the streams.")).toBeTruthy();
     expect(view.queryByText(/See how requests flow/)).toBeNull();
   });
 
@@ -94,7 +94,7 @@ describe("Stream services tab", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load services")).toBeTruthy();
+    expect(await view.findByText("Could not load the services.")).toBeTruthy();
     expect(view.queryByText("No services yet")).toBeNull();
   });
 });
@@ -117,7 +117,7 @@ describe("System hub traces card", () => {
 
   it("shows a failed read as an error, not as an absent card", async () => {
     const view = await renderCard({ as: reader(), apis: [failing()] });
-    expect(await view.findByText("Could not load linked trace streams")).toBeTruthy();
+    expect(await view.findByText("Could not load the linked trace streams.")).toBeTruthy();
   });
 
   it("renders nothing and calls nothing for a caller who may not read", async () => {

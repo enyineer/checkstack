@@ -30,7 +30,10 @@ describe("Public status page", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load this status page")).toBeTruthy();
+    expect(await view.findByText("This status page is not available right now.")).toBeTruthy();
+    // The harness signs nobody in, and a public page tells even insiders nothing.
+    expect(view.container.textContent).not.toContain("backend down");
+    expect(view.queryByRole("button", { name: "Details" })).toBeNull();
     expect(view.queryByText("Status page not found")).toBeNull();
     expect(calls).toBeGreaterThan(0);
   });

@@ -77,7 +77,7 @@ describe("Incidents list page", () => {
       as: reader(),
       apis: [failing(), catalog()],
     });
-    expect(await view.findByText("Could not load incidents")).toBeTruthy();
+    expect(await view.findByText("Could not load the incidents.")).toBeTruthy();
     expect(view.queryByText(/No open incidents/)).toBeNull();
   });
 
@@ -109,7 +109,7 @@ describe("System hub incidents tab", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load incidents")).toBeTruthy();
+    expect(await view.findByText("Could not load the incidents.")).toBeTruthy();
     expect(view.queryByText("Clean record")).toBeNull();
   });
 
@@ -142,7 +142,7 @@ describe("System hub open incidents card", () => {
 
   it("shows a failed read as an error, not as an absent card", async () => {
     const view = await renderCard({ as: reader(), apis: [failing()] });
-    expect(await view.findByText("Could not load incidents")).toBeTruthy();
+    expect(await view.findByText("Could not load the incidents.")).toBeTruthy();
   });
 
   it("renders nothing and calls nothing for a caller who may not read", async () => {

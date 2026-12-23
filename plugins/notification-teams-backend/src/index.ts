@@ -1,10 +1,10 @@
-import { describeDeliveryError, failureOfStatus, SUBJECT_STATUS_EMOJI, markdownMessageFormat, type NotificationThreadEvent, notificationStrategyExtensionPoint, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type RichNotification, type StrategyOAuthConfig } from "@checkstack/notification-backend-api";
+import { failureOfStatus, SUBJECT_STATUS_EMOJI, markdownMessageFormat, type NotificationThreadEvent, notificationStrategyExtensionPoint, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type RichNotification, type StrategyOAuthConfig } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { createBackendPlugin, configString, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import { escapeTeamsMarkdown } from "./markdown";
 import { buildDigestCard } from "./digest";
-import { defineForm, field } from "@checkstack/common";
+import { egressErrorText, defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
@@ -578,7 +578,7 @@ async function postCard({
         externalId: messageData.id,
       };
     } catch (error) {
-      const message = describeDeliveryError({ error });
+      const message = egressErrorText({ error });
       logger.error("Teams notification error", { error: message });
       return {
         success: false,

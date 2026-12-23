@@ -45,7 +45,7 @@ describe("API tokens page", () => {
       ui: <ApiTokensPage />,
       apis: [mockApi(AuthApi, { listPersonalAccessTokens: backendDown })],
     });
-    expect(await view.findByText("Could not load your API tokens")).toBeTruthy();
+    expect(await view.findByText("Could not load your API tokens.")).toBeTruthy();
     expect(view.queryByText("No API tokens yet")).toBeNull();
   });
 
@@ -75,7 +75,7 @@ describe("Your teams card", () => {
       ui: <YourTeamsCard />,
       apis: [mockApi(AuthApi, { getMyTeams: backendDown })],
     });
-    expect(await view.findByText("Could not load your teams")).toBeTruthy();
+    expect(await view.findByText("Could not load your teams.")).toBeTruthy();
     expect(view.queryByText(/You are not in any team yet/)).toBeNull();
   });
 
@@ -113,7 +113,7 @@ describe("Sessions card", () => {
       ui: <MySessionsCard />,
       apis: [mockApi(AuthApi, { listMySessions: backendDown })],
     });
-    expect(await view.findByText("Could not load sessions")).toBeTruthy();
+    expect(await view.findByText("Could not load the sessions.")).toBeTruthy();
     expect(view.queryByText(/not signed in to any browser/)).toBeNull();
   });
 
@@ -140,9 +140,9 @@ describe("Link requests tab", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load link requests")).toBeTruthy();
+    expect(await view.findByText("Could not load the link requests.")).toBeTruthy();
     expect(
-      await view.findByText("Could not load the identity audit log"),
+      await view.findByText("Could not load the identity audit log."),
     ).toBeTruthy();
     expect(view.queryByText("No identity changes recorded yet.")).toBeNull();
     expect(view.queryByText(/No pending link requests/)).toBeNull();

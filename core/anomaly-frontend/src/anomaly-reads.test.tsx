@@ -98,7 +98,7 @@ describe("System hub anomalies tab body", () => {
         mockApi(CatalogApi, { listSystemEnvironments: async () => [] }),
       ],
     });
-    expect(await view.findByText("Could not load anomalies")).toBeTruthy();
+    expect(await view.findByText("Could not load the anomalies.")).toBeTruthy();
   });
 
   it("is not mounted (and never calls) for a caller without the feed rule", async () => {
@@ -132,7 +132,7 @@ describe("Follow menu anomaly field list", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load anomaly fields")).toBeTruthy();
+    expect(await view.findByText("Could not load the anomaly fields.")).toBeTruthy();
     expect(view.queryByText(/No tracked fields yet/)).toBeNull();
   });
 

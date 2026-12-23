@@ -1,6 +1,14 @@
 import React from "react";
-import { AlertCircle } from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { AlertCircle, CloudOff } from "lucide-react";
+import {
+  GENERIC_ERROR_TEXT,
+  loadErrorText,
+  MISSING_ERROR_TEXT,
+  resourceThing,
+  userFacingError,
+  type UserFacingError,
+} from "@checkstack/common";
+import { AccessDenied } from "./AccessDenied";
 import {
   Alert,
   AlertContent,
@@ -8,61 +16,107 @@ import {
   AlertIcon,
   AlertTitle,
 } from "./Alert";
-import { cn } from "../utils";
 import { Button } from "./Button";
+import { Disclosure } from "./Disclosure";
+import { useShowErrorDetails } from "./errorDetails";
+import { cn } from "../utils";
 
-interface QueryErrorStateProps {
+export interface QueryErrorStateProps {
   /**
-   * The error captured from a failed query (e.g. TanStack Query's `error`).
-   * Funnelled through {@link extractErrorMessage} so callers don't have to
-   * narrow the type at every call site.
+   * The error of the failed read. It is put into plain words here (see
+   * `userFacingError`); never build the sentence yourself.
    */
   error: unknown;
   /**
-   * Invoked when the user clicks the "Retry" button. Wire this to the
-   * underlying `refetch()` of the failing query.
+   * Invoked when the user clicks "Try again". Wire this to the `refetch()` of
+   * the failed read. Omit it when trying again cannot help.
    */
-  onRetry: () => void;
+  onRetry?: () => void;
   /**
-   * Optional resource name to personalise the headline, e.g.
-   * `resource="checks"` -> "Could not load checks".
+   * What could not be loaded: `resource="systems"` reads "Could not load the
+   * systems.". Bring your own first word when "the" is wrong ("your teams",
+   * "this run", "what you follow").
    */
   resource?: string;
   /**
-   * `compact`: one muted-destructive line with an inline "Retry" link, for a
-   * popover, a picker or a card row where the full Alert is too heavy. The
-   * message and `onRetry` contract are the same. Default is the full Alert.
+   * The whole title, for a public page that should say something else than
+   * "Could not load ...": "This status page is not available right now."
+   */
+  title?: string;
+  /**
+   * `compact`: one line with an inline "Try again" link, for a popover, a
+   * picker or a card row where the full Alert is too heavy. It has no
+   * "Details". Default is the full Alert.
    */
   compact?: boolean;
   className?: string;
 }
 
 /**
- * QueryErrorState - canonical inline error UI for failed list / detail
- * queries. Renders an `error`-variant {@link Alert} with the extracted
- * error message and a Retry button.
+ * The sentence under the title. The server's own words can name what only the
+ * people who run Checkstack should read, so everybody else gets the general
+ * sentence.
+ */
+function readableText({
+  failure: { kind, message },
+  insider,
+}: {
+  failure: Pick<UserFacingError, "kind" | "message">;
+  insider: boolean;
+}): string {
+  // A failed read is asked again by the app itself.
+  if (kind === "offline") return `${message} Trying again...`;
+  if (insider) return message;
+  if (kind === "other") return GENERIC_ERROR_TEXT;
+  if (kind === "missing") return MISSING_ERROR_TEXT;
+  return message;
+}
+
+/**
+ * QueryErrorState - the one way to say that something could not be loaded.
+ *
+ * - A server fault, a lost connection and every other failure read as one plain
+ *   sentence with "Try again". The raw text is folded away under "Details", for
+ *   signed-in people only (`ErrorDetailsProvider`).
+ * - A refusal (403) is not a failure: it renders "Access denied" with the way
+ *   back and no "Try again", which could not help.
  */
 export const QueryErrorState: React.FC<QueryErrorStateProps> = ({
   error,
   onRetry,
   resource,
+  title: ownTitle,
   compact = false,
   className,
 }) => {
-  const message = extractErrorMessage(error);
-  const title = resource ? `Could not load ${resource}` : "Something went wrong";
+  const showDetails = useShowErrorDetails();
+  const { kind, message, details } = userFacingError({ error });
+  const thing = resource === undefined ? "this" : resourceThing({ resource });
+  const title = ownTitle ?? loadErrorText({ thing });
+  const text = readableText({ failure: { kind, message }, insider: showDetails });
+
+  if (kind === "denied") {
+    const denied = `You do not have access to ${thing}.`;
+    return compact ? (
+      <p className={cn("text-sm text-muted-foreground", className)}>{denied}</p>
+    ) : (
+      <AccessDenied message={denied} className={cn("min-h-0", className)} />
+    );
+  }
 
   if (compact) {
     return (
-      <p
-        role="alert"
-        className={cn("text-sm text-destructive", className)}
-      >
-        {resource ? `${title}. ` : ""}
-        {message}{" "}
-        <Button variant="link" size="inline" onClick={onRetry}>
-          Retry
-        </Button>
+      <p role="alert" className={cn("text-sm text-destructive", className)}>
+        {resource || ownTitle ? `${title} ` : ""}
+        {text}
+        {onRetry && (
+          <>
+            {" "}
+            <Button variant="link" size="inline" onClick={onRetry}>
+              Try again
+            </Button>
+          </>
+        )}
       </p>
     );
   }
@@ -70,20 +124,30 @@ export const QueryErrorState: React.FC<QueryErrorStateProps> = ({
   return (
     <Alert variant="error" className={className}>
       <AlertIcon>
-        <AlertCircle className="h-4 w-4" />
+        {kind === "offline" ? (
+          <CloudOff className="h-4 w-4" />
+        ) : (
+          <AlertCircle className="h-4 w-4" />
+        )}
       </AlertIcon>
       <AlertContent>
         <AlertTitle>{title}</AlertTitle>
-        <AlertDescription>{message}</AlertDescription>
+        <AlertDescription>{text}</AlertDescription>
+        {showDetails && details && (
+          <Disclosure label="Details" className="text-xs">
+            <p className="font-mono text-muted-foreground [overflow-wrap:anywhere]">
+              {details}
+            </p>
+          </Disclosure>
+        )}
+        {onRetry && (
+          <div className="pt-2">
+            <Button variant="secondary" size="sm" onClick={onRetry}>
+              Try again
+            </Button>
+          </div>
+        )}
       </AlertContent>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={onRetry}
-        className="shrink-0"
-      >
-        Retry
-      </Button>
     </Alert>
   );
 };

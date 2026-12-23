@@ -81,7 +81,7 @@ describe("SLO system hub panel", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load SLOs")).toBeTruthy();
+    expect(await view.findByText("Could not load the SLOs.")).toBeTruthy();
   });
 
   it("renders nothing and calls nothing for a caller who may not read SLOs", async () => {
@@ -124,7 +124,7 @@ describe("SLOs list page", () => {
       apis: [failing(), catalog()],
       overrides: [session],
     });
-    expect(await view.findByText("Could not load SLOs")).toBeTruthy();
+    expect(await view.findByText("Could not load the SLOs.")).toBeTruthy();
     expect(view.queryByText("No SLOs yet")).toBeNull();
   });
 
@@ -146,7 +146,7 @@ describe("Milestone feed", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load milestones")).toBeTruthy();
+    expect(await view.findByText("Could not load the milestones.")).toBeTruthy();
     expect(view.queryByText("No milestones achieved yet")).toBeNull();
   });
 

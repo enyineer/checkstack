@@ -60,6 +60,53 @@ describe("resolveQueryBoundaryState", () => {
   });
 });
 
+describe("QueryBoundary kind", () => {
+  it("brings the loading frame, and a node of your own wins", () => {
+    for (const kind of ["table", "cards", "detail", "form"] as const) {
+      const view = render(
+        <QueryBoundary query={staticRead<string[]>({ state: "loading" })} kind={kind}>
+          {() => <p>body</p>}
+        </QueryBoundary>,
+      );
+      expect(view.getByRole("status", { name: "Loading" }).getAttribute("aria-busy")).toBe("true");
+      view.unmount();
+    }
+    const own = render(
+      <QueryBoundary
+        query={staticRead<string[]>({ state: "loading" })}
+        kind="table"
+        loading={<p>mine</p>}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(own.getByText("mine")).toBeDefined();
+    expect(own.queryByRole("status")).toBeNull();
+  });
+
+  it("empty, failed and not allowed never look alike", () => {
+    const text = (query: ReturnType<typeof staticRead<string[]>>) => {
+      const view = render(
+        <QueryBoundary query={query} resource="checks" empty={{}}>
+          {() => <p>body</p>}
+        </QueryBoundary>,
+      );
+      const content = view.container.textContent;
+      view.unmount();
+      return content;
+    };
+    const refused = Object.assign(new Error("Forbidden"), { status: 403 });
+    const texts = [
+      text(staticRead<string[]>({ state: "ready", data: [] })),
+      text(staticRead<string[]>({ state: "error", error: new Error("x") })),
+      text(staticRead<string[]>({ state: "error", error: refused })),
+      text(staticRead<string[]>({ state: "denied" })),
+    ];
+    expect(new Set(texts).size).toBe(4);
+    expect(texts[2]).toContain("You do not have access to the checks.");
+  });
+});
+
 describe("isEmptyQueryData", () => {
   it("is empty for an empty array only", () => {
     expect(isEmptyQueryData([])).toBe(true);
@@ -119,10 +166,10 @@ describe("QueryBoundary", () => {
         {() => <p>body</p>}
       </QueryBoundary>,
     );
-    expect(view.getByText("Could not load checks")).toBeDefined();
-    expect(view.getByText("backend down")).toBeDefined();
+    expect(view.getByText("Could not load the checks.")).toBeDefined();
+    expect(view.queryByText("backend down")).toBeNull();
     expect(view.queryByText("No checks yet")).toBeNull();
-    fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    fireEvent.click(view.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
@@ -132,7 +179,7 @@ describe("QueryBoundary", () => {
         {() => <p>body</p>}
       </QueryBoundary>,
     );
-    expect(view.getByText("Something went wrong")).toBeDefined();
+    expect(view.getByText("Could not load this.")).toBeDefined();
   });
 
   it("renders the default empty state for an empty array", () => {
@@ -230,8 +277,8 @@ describe("QueryBoundary: combined, idle and missing", () => {
         {() => <p>body</p>}
       </QueryBoundary>,
     );
-    expect(view.getByText("second failed")).toBeDefined();
-    fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    expect(view.getByText("Could not load the things.")).toBeDefined();
+    fireEvent.click(view.getByRole("button", { name: "Try again" }));
     expect(failedRefetch).toHaveBeenCalledTimes(1);
     expect(okRefetch).toHaveBeenCalledTimes(0);
   });
@@ -282,7 +329,7 @@ describe("QueryBoundary: combined, idle and missing", () => {
         {() => <p>body</p>}
       </QueryBoundary>,
     );
-    expect(fallback.getByText("Could not load runs")).toBeDefined();
+    expect(fallback.getByText("Could not load the runs.")).toBeDefined();
   });
 
   it("a disabled read with isMissing renders the missing state", () => {

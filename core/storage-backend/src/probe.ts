@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { extractErrorMessage } from "@checkstack/common";
+import { egressErrorText, extractErrorMessage } from "@checkstack/common";
 import {
   bytesToStream,
   sha256Hex,
@@ -163,12 +163,20 @@ async function probeConnected({
   return summarize({ steps });
 }
 
-function summarize({ steps }: { steps: ProbeStep[] }): ProbeResult {
-  const failed = steps.find((step) => !step.ok);
+/**
+ * The steps carry the raw error until here: people read a sentence, the raw
+ * text stays under `details`.
+ */
+function summarize({ steps: raw }: { steps: ProbeStep[] }): ProbeResult {
+  const failed = raw.find((step) => !step.ok);
+  const steps = raw.map((step) =>
+    step.message ? { ...step, message: egressErrorText({ error: step.message }) } : step,
+  );
+  const reason = failed?.message && egressErrorText({ error: failed.message });
   return failed
     ? {
         ok: false,
-        message: `The ${failed.name} step failed${failed.message ? `: ${failed.message}` : "."}`,
+        message: `The ${failed.name} step failed${reason ? `: ${reason}` : "."}`,
         ...(failed.message
           ? { details: `${failed.name}: ${failed.message}` }
           : {}),

@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { AppQueryClient } from "./app-query-client";
+import {
+  AppQueryClient,
+  backoffMs,
+  retryRead,
+  retryReadOnMount,
+} from "./app-query-client";
 
 const KEY = [["auth", "getTeams"]];
 
@@ -35,6 +40,75 @@ function setup(client: QueryClient) {
     },
   };
 }
+
+const failed = (status: number) => Object.assign(new Error("x"), { status });
+
+describe("the retry policy", () => {
+  it("never repeats a 4xx, a server fault once, no answer twice", () => {
+    const tries = (error: unknown) => {
+      let count = 0;
+      while (retryRead(count, error)) count += 1;
+      return count;
+    };
+    expect([400, 401, 403, 404, 409].map((status) => tries(failed(status)))).toEqual([0, 0, 0, 0, 0]);
+    expect(tries(failed(500))).toBe(1);
+    expect(tries(new Error("unknown"))).toBe(1);
+    expect(tries(failed(503))).toBe(2);
+    expect(tries(new TypeError("Failed to fetch"))).toBe(2);
+  });
+
+  it("doubles the wait up to a minute", () => {
+    expect([0, 1, 2, 3, 4, 50].map((attempt) => backoffMs({ attempt, baseMs: 5000 }))).toEqual([
+      5000, 10_000, 20_000, 40_000, 60_000, 60_000,
+    ]);
+  });
+
+  it("a component that mounts on a failed read waits longer after every failure", () => {
+    const at = ({ failures, after }: { failures: number; after: number }) =>
+      retryReadOnMount({ state: { errorUpdatedAt: 1000, errorUpdateCount: failures } }, 1000 + after);
+    expect(at({ failures: 1, after: 4999 })).toBe(false);
+    expect(at({ failures: 1, after: 5000 })).toBe(true);
+    expect(at({ failures: 3, after: 19_999 })).toBe(false);
+    expect(at({ failures: 3, after: 20_000 })).toBe(true);
+  });
+
+  // Home takes a section out while its read fails and puts it back: every
+  // round sent the request again, about 35 requests in 7 seconds.
+  it("a read that is mounted again and again after a failure is not sent again", async () => {
+    const rounds = async (client: QueryClient) => {
+      let requests = 0;
+      for (let round = 0; round < 20; round += 1) {
+        const observer = new QueryObserver(client, {
+          queryKey: ["home"],
+          retry: false,
+          queryFn: () => {
+            requests += 1;
+            return Promise.reject(failed(500));
+          },
+        });
+        const stop = observer.subscribe(() => {});
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        stop();
+      }
+      return requests;
+    };
+    expect(await rounds(new QueryClient())).toBe(20);
+    expect(await rounds(new AppQueryClient())).toBe(1);
+  });
+
+  it("asks although the browser says it is offline, so the failure is known", () => {
+    const { queries, mutations } = new AppQueryClient().getDefaultOptions();
+    expect([queries?.networkMode, mutations?.networkMode]).toEqual(["always", "always"]);
+  });
+
+  it("an app keeps its own options next to the policy", () => {
+    const { queries } = new AppQueryClient({
+      defaultOptions: { queries: { staleTime: 7 } },
+    }).getDefaultOptions();
+    expect(queries?.staleTime).toBe(7);
+    expect(queries?.retry).toBe(retryRead);
+  });
+});
 
 describe("AppQueryClient", () => {
   let stop = () => {};

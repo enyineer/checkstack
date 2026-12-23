@@ -46,7 +46,7 @@ describe("FindabilitySettingsPage reads", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load the report")).toBeTruthy();
+    expect(await view.findByText("Could not load the report.")).toBeTruthy();
     expect(view.queryByText("No data yet")).toBeNull();
   });
 
@@ -61,6 +61,6 @@ describe("FindabilitySettingsPage reads", () => {
       ],
     });
     expect(await view.findByText("No data yet")).toBeTruthy();
-    expect(view.queryByText("Could not load the report")).toBeNull();
+    expect(view.queryByText("Could not load the report.")).toBeNull();
   });
 });

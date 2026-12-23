@@ -265,6 +265,20 @@ procedure, admits a guest to a signed-in-only procedure, refuses an admin, or
 plans a team-fact request for a guest (who holds no team grants). Fix the procedure's contract metadata
 (`userType`, `access`, `instanceAccess`) or the evaluator, never the persona.
 
+## Loading and failing
+
+`scripts/load-errors.guard.test.ts` keeps three things the same everywhere:
+
+- No screen uses `extractErrorMessage` or prints `error.message`. Render `QueryErrorState`, or use `userFacingErrorText({ error })` from `@checkstack/common` for a toast or a line under a form.
+- No file under `pages/` uses `LoadingSpinner`. Use `QueryBoundary kind` or `LoadingSkeleton`.
+- Every connection test answers through `runConnectionTest` or `toConnectionTestResult`.
+
+```tsx
+import { userFacingErrorText } from "@checkstack/common";
+
+setError(userFacingErrorText({ error, fallback: "Could not save the schedule." }));
+```
+
 ## No raw ids in the UI
 
 A record's id (a UUID) is never what a user should read. Two guards keep ids out of the UI where a name or title belongs.

@@ -33,7 +33,7 @@ describe("Settings > Secrets", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load secrets")).toBeTruthy();
+    expect(await view.findByText("Could not load the secrets.")).toBeTruthy();
     expect(view.queryByText(/No secrets yet/)).toBeNull();
     expect(view.queryByText(/No indexed secrets/)).toBeNull();
     expect(await view.findByText(/storage status could not be loaded/)).toBeTruthy();

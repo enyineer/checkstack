@@ -6,6 +6,8 @@ export interface UseEnabledStrategiesResult {
   strategies: EnabledAuthStrategy[];
   loading: boolean;
   error?: Error;
+  /** Asks again after a failure. */
+  retry: () => void;
 }
 
 export const useEnabledStrategies = (): UseEnabledStrategiesResult => {
@@ -19,5 +21,6 @@ export const useEnabledStrategies = (): UseEnabledStrategiesResult => {
     strategies: (read.state === "ready" ? read.data : []) as EnabledAuthStrategy[],
     loading: read.state === "loading",
     error: read.state === "error" ? read.error : undefined,
+    retry: () => void read.refetch(),
   };
 };

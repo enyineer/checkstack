@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { FileQuestion } from "lucide-react";
-import { EmptyState, LoadingSpinner, linkClass, cn } from "@checkstack/ui";
+import { EmptyState, linkClass, cn } from "@checkstack/ui";
 import {
   ExtensionComponent,
   readyData,
@@ -13,6 +13,7 @@ import {
   pickPublicEventDetail,
   type PublicEventDetailContext,
 } from "@checkstack/status-page-common";
+import { PublicLoading } from "../public-kit/detail";
 import { useLoadRendererRemotes } from "../remote-renderers";
 
 /**
@@ -64,7 +65,7 @@ export const PublicEventDetailHost: React.FC<
   if (!ready) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background">
-        <LoadingSpinner />
+        <PublicLoading />
       </div>
     );
   }

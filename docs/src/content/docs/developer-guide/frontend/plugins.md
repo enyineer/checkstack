@@ -297,7 +297,7 @@ export const MyfeatureListPage = () => {
     if (confirmed) deleteItem.mutate({ id: item.id });
   };
 
-  // Loading, denied, error (with Retry) and empty are one ladder; a failed
+  // Loading, denied, error (with "Try again") and empty are one ladder; a failed
   // read never renders as "No items yet".
   return (
     <PageLayout title="My feature">

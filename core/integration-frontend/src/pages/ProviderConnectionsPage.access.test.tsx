@@ -139,7 +139,7 @@ describe("ProviderConnectionsPage: no false empty state", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load connections")).toBeTruthy();
+    expect(await view.findByText("Could not load the connections.")).toBeTruthy();
     expect(view.queryByText("No connections configured")).toBeNull();
     expect(view.queryByText("Provider not found")).toBeNull();
   });
@@ -155,7 +155,7 @@ describe("ProviderConnectionsPage: no false empty state", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load connections")).toBeTruthy();
+    expect(await view.findByText("Could not load the connections.")).toBeTruthy();
     expect(view.queryByText("Provider not found")).toBeNull();
   });
 
@@ -180,7 +180,7 @@ describe("IntegrationsLandingPage", () => {
       apis: [integration({ listProviders: backendDown })],
     });
     expect(
-      await view.findByText("Could not load integration providers"),
+      await view.findByText("Could not load the integration providers."),
     ).toBeTruthy();
     expect(view.queryByText("No integration providers")).toBeNull();
   });

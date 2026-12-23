@@ -34,7 +34,6 @@ import {
   DataTable,
   EmptyState,
   ListEmptyState,
-  LoadingSpinner,
   PageLayout,
   Panel,
   RowAction,
@@ -366,11 +365,7 @@ const SlosPageContent: React.FC = () => {
       <QueryBoundary
         query={objectivesQuery}
         resource="SLOs"
-        loading={
-          <div className="flex justify-center p-12">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
       >
         {() => (
         <DataTable

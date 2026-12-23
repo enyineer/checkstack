@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { LayoutDashboard } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { DashboardsApi } from "@checkstack/dashboards-common";
-import { Button, EmptyState, ErrorState, Skeleton } from "@checkstack/ui";
+import { Button, EmptyState, ErrorDetailsProvider, QueryErrorState, Skeleton } from "@checkstack/ui";
 import { authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import { DashboardView } from "../components/DashboardView";
@@ -31,11 +31,13 @@ export const PublicDashboardPage: React.FC = () => {
           <Skeleton className="h-96 w-full" />
         </div>
       ) : read.state === "error" ? (
-        <ErrorState
-          title="Could not load this dashboard"
-          description="Something went wrong while loading it. Retry in a moment."
-          onRetry={() => void read.refetch()}
-        />
+        <ErrorDetailsProvider show={false}>
+          <QueryErrorState
+            error={read.error}
+            title="This dashboard is not available right now."
+            onRetry={() => void read.refetch()}
+          />
+        </ErrorDetailsProvider>
       ) : dashboard ? (
         <DashboardView dashboard={dashboard} variant="public" canEdit={false} saving={false} onSave={noSave} />
       ) : (

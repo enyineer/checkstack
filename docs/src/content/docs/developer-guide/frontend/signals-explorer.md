@@ -162,7 +162,7 @@ export function ProfilesSignalsTab({
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
   useEffect(() => setOpenAsQuery(undefined), [setOpenAsQuery]);
-  // Loading, denied (nothing) and error (with Retry) are handled by the boundary.
+  // Loading, denied (nothing) and error (with "Try again") are handled by the boundary.
   return (
     <QueryBoundary query={profiles} resource="profiles">
       {(data) => <SignalsScopeNotice scope={data} />}

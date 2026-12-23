@@ -34,6 +34,27 @@ describe("takeSessionPrefetch", () => {
   });
 });
 
+describe("prefetchAwareFetch without an answer", () => {
+  const silent = ((_input: unknown, init?: RequestInit) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    })) as unknown as typeof fetch;
+
+  it("gives a silent session request up, so the caller can ask again", async () => {
+    const f = prefetchAwareFetch({ baseFetch: silent, take: () => undefined, timeoutMs: 10 });
+    await expect(f(URL_)).rejects.toMatchObject({ name: "TimeoutError" });
+  });
+
+  it("gives a silent prefetch up as well", async () => {
+    const f = prefetchAwareFetch({
+      baseFetch: silent,
+      take: () => ({ url: URL_, at: 0, promise: new Promise(() => {}) }),
+      timeoutMs: 10,
+    });
+    await expect(f(URL_)).rejects.toMatchObject({ name: "TimeoutError" });
+  });
+});
+
 describe("prefetchAwareFetch", () => {
   const network = () => {
     const calls: string[] = [];

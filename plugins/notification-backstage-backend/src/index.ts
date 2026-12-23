@@ -1,4 +1,5 @@
-import { describeDeliveryError, failureOfStatus, buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import { egressErrorText } from "@checkstack/common";
+import { failureOfStatus, buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { Versioned, createBackendPlugin } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -278,9 +279,9 @@ function createBackstageStrategy({
         };
       } catch (error) {
         logger?.error?.("Failed to send notification to Backstage", {
-          error: describeDeliveryError({ error }),
+          error: egressErrorText({ error }),
         });
-        return { success: false, error: describeDeliveryError({ error }) };
+        return { success: false, error: egressErrorText({ error }) };
       }
     },
   };

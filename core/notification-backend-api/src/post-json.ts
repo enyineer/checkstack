@@ -1,6 +1,6 @@
 import { parseRetryAfter, type Logger } from "@checkstack/backend-api";
 import { failureOfStatus } from "./delivery-failure";
-import { describeDeliveryError } from "./egress";
+import { egressErrorText } from "@checkstack/common";
 import type { NotificationFailureKind } from "./strategy";
 
 /**
@@ -118,7 +118,7 @@ export async function postJson(
 
     return { ok: true, response };
   } catch (error) {
-    const message = describeDeliveryError({ error });
+    const message = egressErrorText({ error });
     logger.error(`${serviceName} request error`, { error: message });
     return {
       ok: false,

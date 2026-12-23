@@ -1,6 +1,6 @@
 import { NO_TEAM_GRANTS } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, jest } from "bun:test";
 import { useMemo, useState, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import {
@@ -12,6 +12,7 @@ import {
   type AccessApi,
 } from "@checkstack/frontend-api";
 import type { GatePrincipal } from "@checkstack/common";
+import { useShowErrorDetails } from "@checkstack/ui";
 import { AccessApiReady } from "./AccessApiReady";
 
 afterEach(() => cleanup());
@@ -252,5 +253,57 @@ describe("shell chrome across the AccessApi swap and plugin registration", () =>
     });
     expect(view.queryByRole("dialog")).toBeNull();
     expect(view.getByText("Open search")).not.toBe(trigger);
+  });
+
+  it("while the facts cannot be loaded it keeps the loader and says so, then opens the page", () => {
+    jest.useFakeTimers();
+    try {
+      const server = { up: false };
+      const failing: AccessApi = {
+        ...real(),
+        useGatePrincipal: () => {
+          useState(undefined);
+          return server.up
+            ? { loading: false, principal }
+            : {
+                loading: true,
+                principal: { ...principal, isAuthenticated: false },
+                failure: { error: new TypeError("Failed to fetch"), retry: () => {} },
+              };
+        },
+      };
+      const view = render(<Host api={failing} pluginsInitializing={false} gated />);
+      act(() => void jest.advanceTimersByTime(5000));
+      expect(view.getByText("Checkstack cannot be reached. Trying again...")).toBeTruthy();
+      expect(view.queryByText("Open search")).toBeNull();
+      server.up = true;
+      act(() => {
+        view.rerender(<Host api={failing} pluginsInitializing={false} gated />);
+      });
+      expect(view.getByText("Open search")).toBeTruthy();
+      expect(view.queryByText(/cannot be reached/)).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("shows raw error text to signed-in people only", () => {
+    const Show = () => <p>{useShowErrorDetails() ? "details" : "no details"}</p>;
+    const as = (isAuthenticated: boolean): AccessApi => ({
+      ...real(),
+      useGatePrincipal: () => {
+        const [value] = useState({ ...principal, isAuthenticated });
+        return useMemo(() => ({ loading: false, principal: value }), [value]);
+      },
+    });
+    for (const signedIn of [true, false]) {
+      const view = render(
+        <Host api={as(signedIn)} pluginsInitializing={false} gated>
+          <Show />
+        </Host>,
+      );
+      expect(view.getByText(signedIn ? "details" : "no details")).toBeTruthy();
+      cleanup();
+    }
   });
 });

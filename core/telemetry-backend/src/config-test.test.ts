@@ -53,4 +53,16 @@ describe("runSourceConfigTest", () => {
       durationMs: 5,
     });
   });
+
+  it("words a system code, thrown or returned", async () => {
+    const raw = "connect ECONNREFUSED 10.0.0.1:9090";
+    for (const run of [
+      () => Promise.reject(new Error(raw)),
+      async () => ({ supported: true, ok: false, message: raw }),
+    ]) {
+      const result = await runSourceConfigTest({ run });
+      expect(result.message).not.toContain("ECONNREFUSED");
+      expect(result).toMatchObject({ supported: true, ok: false, details: raw });
+    }
+  });
 });

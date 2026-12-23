@@ -34,6 +34,8 @@ export * from "./procedure-gate";
 export * from "./reads-gate";
 export * from "./procedure-access";
 export * from "./error-utils";
+export * from "./egress-error";
+export * from "./user-facing-error";
 export * from "./sandbox-policy";
 export * from "./docs-links";
 export * from "./secret-field";

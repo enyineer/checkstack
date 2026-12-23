@@ -89,7 +89,7 @@ describe("StatusPageBuilderPage: a failed read is not a missing page", () => {
       rules: [MANAGE_PAGE],
       getStatusPage: failing,
     });
-    expect(await view.findByRole("button", { name: /retry/i })).toBeTruthy();
+    expect(await view.findByRole("button", { name: /try again/i })).toBeTruthy();
     expect(view.queryByText(/no longer exists/)).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { describeDeliveryError, type NotificationFailureKind, htmlMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { type NotificationFailureKind, htmlMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { createBackendPlugin, Versioned, configString, configNumber, configBoolean, secret, migrationChain, resolveOutboundCaIf, withDecryptedField, withTrustCheckstackCertificates } from "@checkstack/backend-api";
 import { z } from "zod";
 import { createTransport, type Transporter } from "nodemailer";
@@ -12,7 +12,7 @@ import {
   buildThreadHeaders,
   generateMessageId,
 } from "./message";
-import { defineForm, field } from "@checkstack/common";
+import { egressErrorText, defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SMTP Configuration Schema
@@ -331,7 +331,7 @@ async function deliverMail({
     return {
       success: false,
       failure: smtpFailure({ error }),
-      error: describeDeliveryError({ error, host: strategyConfig.host }),
+      error: egressErrorText({ error, host: strategyConfig.host }),
     };
   }
 }

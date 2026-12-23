@@ -8,7 +8,7 @@ import {
   passwordSchema,
   evaluatePasswordCriteria,
 } from "@checkstack/auth-common";
-import { resolveRoute, extractErrorMessage} from "@checkstack/common";
+import { resolveRoute, userFacingErrorText } from "@checkstack/common";
 import {
   Button,
   Input,
@@ -115,7 +115,7 @@ export const OnboardingPage = () => {
       }
     } catch (error_) {
       const message =
-        extractErrorMessage(error_, "Failed to complete setup");
+        userFacingErrorText({ error: error_, fallback: "Failed to complete setup" });
       setError(message);
     } finally {
       setLoading(false);

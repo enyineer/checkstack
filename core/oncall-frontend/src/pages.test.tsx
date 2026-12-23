@@ -103,7 +103,7 @@ describe("pages list", () => {
       apis: [mockApi(OncallApi, { listPages: async () => down() })],
       overrides: [session],
     });
-    expect(await view.findByText("Could not load pages")).toBeTruthy();
+    expect(await view.findByText("Could not load the pages.")).toBeTruthy();
     expect(view.queryByText("No active pages")).toBeNull();
   });
 
@@ -300,7 +300,7 @@ describe("page detail", () => {
       apis: [mockApi(OncallApi, { getPage: async () => down() })],
       overrides: [session],
     });
-    expect(await failed.findByText("Could not load page")).toBeTruthy();
+    expect(await failed.findByText("Could not load the page.")).toBeTruthy();
     cleanup();
     const missing = await renderPlugin({
       plugin: oncallPlugin,

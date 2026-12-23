@@ -50,7 +50,7 @@ describe("SatelliteListPage reads", () => {
       overrides: [signedOutSession],
       apis: [mockApi(SatelliteApi, { listSatellites: backendDown })],
     });
-    expect(await view.findByText("Could not load satellites")).toBeTruthy();
+    expect(await view.findByText("Could not load the satellites.")).toBeTruthy();
     expect(view.queryByText("Run checks from another network")).toBeNull();
   });
 

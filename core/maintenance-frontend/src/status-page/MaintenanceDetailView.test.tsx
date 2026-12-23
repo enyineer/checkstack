@@ -84,7 +84,7 @@ describe("public maintenance detail page", () => {
         }),
       ],
     });
-    expect(await view.findByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(await view.findByRole("button", { name: "Try again" })).toBeTruthy();
     expect(view.queryByText("Maintenance not found")).toBeNull();
   });
 });
