@@ -76,6 +76,7 @@ A list page offers "Create X" ONCE. Put the header action in `PageLayout`'s `cre
 >
   <DataTable
     data={incidents}
+    noun={{ singular: "incident", plural: "incidents" }}
     emptyState={
       <EmptyState
         ownsCreateAction
@@ -83,12 +84,11 @@ A list page offers "Create X" ONCE. Put the header action in `PageLayout`'s `cre
         actions={canCreate ? <Button onClick={create}>Report incident</Button> : undefined}
       />
     }
-    noResultsState={<ListEmptyState resource="incidents" actions={<Button onClick={clear}>Clear filters</Button>} />}
   />
 </PageLayout>
 ```
 
-A "no results match your filters" state does NOT own the create action (its actions are not "Create X"), so leave `ownsCreateAction` off there. A section with its own header (a tab of a manage page) uses `useCreateActionScope()` and `CreateActionOwnerContext` to get the same behavior. `SettingsPageLayout` forwards `createAction` to `PageLayout` too, so settings list pages use the same mechanism. Guard: call `expectNoDuplicateActions(container)` (`@checkstack/test-utils-frontend`) in the page's unit test; the pristine-DB E2E project (`list-actions.empty.spec.ts`) runs the same check on the list routes at 375 and 1440 px. It fails when two controls in one landmark (`main`, `section`, `tr`, `li`, dialog) share an accessible name or an href.
+Filters that match nothing are not an empty list: `DataTable` says "No incidents match" by itself and offers "Clear filters", and the header keeps its create action. Outside a table, use `NoResultsState`, never `ListEmptyState`, which would say "yet" over a list that has rows. A section with its own header (a tab of a manage page) uses `useCreateActionScope()` and `CreateActionOwnerContext` to get the same behavior. `SettingsPageLayout` forwards `createAction` to `PageLayout` too, so settings list pages use the same mechanism. Guard: call `expectNoDuplicateActions(container)` (`@checkstack/test-utils-frontend`) in the page's unit test; the pristine-DB E2E project (`list-actions.empty.spec.ts`) runs the same check on the list routes at 375 and 1440 px. It fails when two controls in one landmark (`main`, `section`, `tr`, `li`, dialog) share an accessible name or an href.
 
 ## `QueryErrorState`
 
@@ -135,38 +135,29 @@ import { Skeleton } from "@checkstack/ui";
 
 ## Tables: use `DataTable`
 
-Every column table renders through the shared `DataTable` in
-`@checkstack/ui`. It owns the responsive dual layout (a real `<table>`
-on `sm` and up, stacked cards below when you pass `renderMobileCard`),
-click-to-sort headers, an optional global search box, and an opaque
-`bg-card` surface - so you no longer hand-compose `Table` primitives or
-wire a separate mobile branch. See
+Every list renders through the shared `DataTable` in `@checkstack/ui`. You
+describe the columns by meaning (name, status, facts, actions), and it picks
+the layout from its own width: all columns, fewer columns, or cards. It also
+owns sorting, search, filters and the "nothing matches" state. See
 [Data tables](/checkstack/developer-guide/frontend/data-table/) for the
 column contract and full API.
 
 ```tsx
-import { DataTable, type DataTableColumn } from "@checkstack/ui";
+import { DataTable, timeColumn, type ListColumns } from "@checkstack/ui";
 
-const columns: DataTableColumn<Row>[] = [
-  {
-    id: "name",
-    header: "Name",
-    cell: (r) => <span className="font-medium">{r.name}</span>,
-    sortValue: (r) => r.name,
-    searchValue: (r) => r.name,
-  },
-  { id: "status", header: "Status", cell: (r) => <Badge>{r.status}</Badge>, sortValue: (r) => r.status },
-];
+const columns: ListColumns<Row> = {
+  status: { value: (r) => ({ status: r.status, word: STATUS_WORD[r.status] }) },
+  name: { text: (r) => r.name, to: (r) => rowHref(r.id) },
+  facts: [timeColumn({ id: "lastRun", header: "Last run", value: (r) => r.lastRunAt })],
+};
 
-<DataTable data={rows} columns={columns} getRowId={(r) => r.id} />;
+<DataTable
+  data={rows}
+  columns={columns}
+  noun={{ singular: "check", plural: "checks" }}
+  getRowId={(r) => r.id}
+/>;
 ```
-
-> [!IMPORTANT]
-> Don't add columns to the mobile card that aren't in the table, and
-> don't reorder columns between the two. `renderMobileCard` is a
-> presentation of the same rows - same data, two layouts. Reuse the
-> per-row helpers (badges, action handlers, provenance locks) across
-> both branches so business rules can't drift.
 
 ## Mutation toasts
 
