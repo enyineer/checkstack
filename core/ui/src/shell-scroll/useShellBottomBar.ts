@@ -1,8 +1,12 @@
 import { useCallback } from "react";
+import { sharedState } from "@checkstack/common";
 import { SHELL_BOTTOM_BAR_ATTR, SHELL_BOTTOM_OFFSET_VAR } from "./shell-scroll";
 
 /** The pinned bars on the page (this browser tab) and the height each covers. */
-const covering = new Map<HTMLElement, number>();
+const covering = sharedState({
+  key: "ui.shellBottomBars",
+  create: () => new Map<HTMLElement, number>(),
+});
 
 /** A page can hold several pinned bars, one per form: the tallest one counts. */
 function publishTallest(): void {
