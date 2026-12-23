@@ -919,6 +919,20 @@ const AutomationEditContent: React.FC = () => {
                 />
                 {canManage && <UndoRedoButtons history={history} />}
               </div>
+              {loadQuery.data?.needsAttention && (
+                <Alert variant="warning" className="mb-2">
+                  <AlertTitle>
+                    This automation cannot run as it is written
+                  </AlertTitle>
+                  <AlertDescription>
+                    <ul className="space-y-1">
+                      {loadQuery.data.needsAttention.reasons.map((reason, index) => (
+                        <li key={index}>{reason}</li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
               {validationWarnings.length > 0 && (
                 <Alert variant="warning" className="mb-2">
                   <AlertTitle>

@@ -26,6 +26,10 @@ export const automationProblemMessages = defineMessages(pluginMetadata, {
   linkAutomation: "Automation {automation}",
   linkOpenRun: "Open run",
   linkOpenAutomation: "Open automation",
+  brokenHeadline: "Automation {automation} refers to something that no longer exists",
+  brokenSymptom: "It cannot run as it is written",
+  brokenFactWhat: "What is wrong",
+  brokenFactWhere: "Where",
 });
 
 /** The link namespace the automation frontend resolves. */

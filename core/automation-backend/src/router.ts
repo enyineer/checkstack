@@ -66,6 +66,7 @@ import {
 } from "./automation-writes";
 import { dispatchTrigger } from "./dispatch/engine";
 import type { DispatchDeps } from "./dispatch/types";
+import { loadAttention, type BrokenHandle } from "./definition-attention";
 import {
   collectDefinitionIssues,
   withoutKnownIssues,
@@ -155,6 +156,11 @@ interface RouterDeps {
    * derived requirements ("Needs: Jira connection").
    */
   connectionDirectory: ConnectionDirectory;
+  /**
+   * Where the open "needs attention" problems of stored automations are read
+   * (the shared problem store). Optional for unit tests: absent means none.
+   */
+  attention?: Pick<BrokenHandle, "findActiveMany" | "dedupeKeyOf">;
   /**
    * Redacts action-config `secret()` fields on every automation the router
    * returns (see `action-config-secret-store.ts`). Optional for unit tests.
@@ -322,7 +328,25 @@ export function createAutomationRouter(deps: RouterDeps) {
     actionConfigSecrets,
     targets,
     writes,
+    attention,
   } = deps;
+  /** Adds `needsAttention` to automations the problem store has an open problem for. */
+  const withAttention = async <T extends { id: string }>(
+    items: readonly T[],
+  ): Promise<Array<T & { needsAttention?: { reasons: string[] } }>> => {
+    if (!attention) return [...items];
+    const found = await loadAttention({ ids: items.map((item) => item.id), handle: attention }).catch(
+      (error: unknown) => {
+        // Never lose the list because the extra information could not be read.
+        logger.warn(`could not read the automations that need attention: ${extractErrorMessage(error)}`);
+        return new Map<string, { reasons: string[] }>();
+      },
+    );
+    return items.map((item) => {
+      const needs = found.get(item.id);
+      return needs ? { ...item, needsAttention: needs } : item;
+    });
+  };
   const redact = <T extends { definition: Automation["definition"] }>(
     automation: T,
   ): Promise<T> =>
@@ -538,11 +562,13 @@ export function createAutomationRouter(deps: RouterDeps) {
         automationIds: result.items.map((item) => item.id),
       });
       return {
-        items: await Promise.all(
-          result.items.map(async (item) => ({
-            ...(await redact(item)),
-            lastRun: lastRuns.get(item.id),
-          })),
+        items: await withAttention(
+          await Promise.all(
+            result.items.map(async (item) => ({
+              ...(await redact(item)),
+              lastRun: lastRuns.get(item.id),
+            })),
+          ),
         ),
         total: result.total,
         limit,
@@ -591,7 +617,8 @@ export function createAutomationRouter(deps: RouterDeps) {
       if (!automation) {
         throw notFound({ what: "Automation", id: input.id });
       }
-      return redact(automation);
+      const [withNeeds] = await withAttention([await redact(automation)]);
+      return withNeeds!;
     }),
 
     // Writes go through the shared write path (also used by the GitOps

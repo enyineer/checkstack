@@ -297,7 +297,10 @@ function createMockDbForRouter() {
 function makeRouter({
   appAccessRules = [],
   targets,
+  attention,
 }: {
+  /** The shared problem store's open "needs attention" problems (none by default). */
+  attention?: { findActiveMany: (keys: Array<{ automationId: string }>) => Promise<Map<string, { summary: string | null }>> };
   /** Access rules every bindable service account holds. */
   appAccessRules?: string[];
   /**
@@ -383,6 +386,12 @@ function makeRouter({
     dispatchDeps,
     signalService,
     logger: dispatchDeps.logger,
+    attention: attention
+      ? {
+          dedupeKeyOf: ({ key }) => key.automationId,
+          findActiveMany: attention.findActiveMany as never,
+        }
+      : undefined,
     targets: targets
       ? {
           outcomeRegistry: targets.outcomeRegistry,
@@ -635,6 +644,66 @@ describe("Automation Router", () => {
       await expect(
         call(h.router.getAutomationTemplate, { id: "nope" }, { context: h.context }),
       ).rejects.toThrow();
+    });
+  });
+
+  describe("automations that cannot run as written", () => {
+    let hh_bad: { id: string } = { id: "" };
+    const open = new Map([["bad", { summary: 'When 1: No field "p95LatencyMs".' }]]);
+    const seeded = async (hh: RouterHarness) => {
+      const fine = await hh.automationStore.create({
+        name: "Fine",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      const bad = await hh.automationStore.create({
+        name: "Slow checks",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      return { fine, bad };
+    };
+
+    it("the list and the page say what is wrong, from one problem-store read", async () => {
+      let reads = 0;
+      const hh = makeRouter({
+        attention: {
+          findActiveMany: async (keys) => {
+            reads += 1;
+            return new Map(
+              keys.flatMap((key) => {
+                const entry = [...open.values()][0]!;
+                return key.automationId === hh_bad.id ? [[key.automationId, entry]] : [];
+              }),
+            );
+          },
+        },
+      });
+      const { fine, bad } = await seeded(hh);
+      hh_bad = bad;
+      const list = await call(hh.router.listAutomations, { limit: 50, offset: 0 }, { context: hh.context });
+      expect(reads).toBe(1);
+      const byId = new Map(list.items.map((item) => [item.id, item]));
+      expect(byId.get(bad.id)?.needsAttention).toEqual({ reasons: ['When 1: No field "p95LatencyMs".'] });
+      expect(byId.get(fine.id)?.needsAttention).toBeUndefined();
+      const page = await call(hh.router.getAutomation, { id: bad.id }, { context: hh.context });
+      expect(page.needsAttention?.reasons).toEqual(['When 1: No field "p95LatencyMs".']);
+    });
+
+    it("a store that cannot be read never takes the list down", async () => {
+      const hh = makeRouter({
+        attention: {
+          findActiveMany: async () => {
+            throw new Error("problems unavailable");
+          },
+        },
+      });
+      await seeded(hh);
+      const list = await call(hh.router.listAutomations, { limit: 50, offset: 0 }, { context: hh.context });
+      expect(list.items).toHaveLength(2);
+      expect(list.items.every((item) => item.needsAttention === undefined)).toBe(true);
     });
   });
 

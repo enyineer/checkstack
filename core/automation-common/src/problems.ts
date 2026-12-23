@@ -45,6 +45,34 @@ export const automationRunFailingProblem = defineProblemKind({
 });
 
 /**
+ * "Automation needs attention": a stored automation refers to something that
+ * can never resolve (a field a trigger no longer has, a removed trigger or
+ * action), so it never fires or fails every run. Checked at boot and at every
+ * save with the validator the editor uses; opens while the definition is
+ * broken and closes when it is fixed or deleted.
+ */
+export const automationDefinitionBrokenProblem = defineProblemKind({
+  plugin: pluginMetadata,
+  localId: "definition-broken",
+  label: "Automation needs attention",
+  description: "A stored automation refers to something that does not exist, so it cannot run as written.",
+  icon: "TriangleAlert",
+  key: new Versioned({ version: 1, schema: z.object({ automationId: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({
+    automationName: z.string(),
+    /** One plain sentence per thing that is wrong, with where it is. */
+    reasons: z.array(z.string()),
+  }) }),
+  gate: {
+    by: "resource",
+    resourceType: automationResourceTypes.automation,
+    rule: automationAccess.read,
+  },
+  gateId: (key) => key.automationId,
+  recovery: { defaultMs: 0 },
+});
+
+/**
  * Problems an automation opens and closes itself with the "Open problem" and
  * "Close problem" actions. One thread per automation and key; the key is
  * derived from the system and environment when the step leaves it empty, so

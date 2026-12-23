@@ -24,8 +24,8 @@ import {
  * anchor (below), never a react-router `<Link>`. Slugs are centralised in
  * `APP_DOC_SLUGS` and guarded by `docs-links.test.ts` against renames.
  */
-const DOCS_TEAMS_AND_ACCESS = docsPath(APP_DOC_SLUGS.teamsAndAccess);
-const DOCS_SERVICE_ACCOUNTS = docsPath(APP_DOC_SLUGS.apiKeys);
+const DOCS_TEAMS_AND_ACCESS = docsPath({ slug: APP_DOC_SLUGS.teamsAndAccess });
+const DOCS_SERVICE_ACCOUNTS = docsPath({ slug: APP_DOC_SLUGS.apiKeys });
 
 /** Settings > Teams and access > Applications. */
 const APPLICATIONS_ADMIN_ROUTE = resolveRoute(authRoutes.routes.accessSection, {
