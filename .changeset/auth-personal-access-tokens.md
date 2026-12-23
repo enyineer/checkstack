@@ -9,4 +9,4 @@ Personal access tokens and the GitOps to Secrets grant migration.
 - New procedures `createPersonalAccessToken` (excluded from AI exposure, refused when the request itself uses a PAT or an OAuth token), `listPersonalAccessTokens` and `revokePersonalAccessToken`. Create and revoke emit the `auth.personal-access-token.changed` audit hook.
 - Settings > Personal > API tokens descriptor (`apiTokensSettingsPage`).
 - Migration copies every role grant of `gitops.secret.read` / `gitops.secret.manage` to `secrets.secret.read` / `secrets.secret.manage`.
-- Principals authenticated by an OAuth access token now carry a `viaOAuthToken: true` marker.
+- Principals authenticated by an OAuth access token are recognizable, so such a token cannot create another credential (`credential` on `RealUser`).

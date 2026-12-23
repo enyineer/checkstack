@@ -215,6 +215,9 @@ interface RealUser {
   accessRules: string[];
   roles: string[];
   teamIds: string[];  // All teams the user belongs to
+  credential?:        // Set when a token signed the request in, not the browser session
+    | { kind: "personal-access-token"; tokenId: string }
+    | { kind: "oauth-token"; scopes: readonly string[] };
 }
 
 interface ApplicationUser {

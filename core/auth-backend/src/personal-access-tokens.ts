@@ -9,20 +9,12 @@ import {
 } from "@checkstack/auth-common";
 import * as schema from "./schema";
 import { safeSecretEquals } from "./utils/secret-compare";
-import { OAUTH_PRINCIPAL_MARKER } from "./oauth-branch";
 
 const DAY_MS = 86_400_000;
 /** A token's lastUsedAt is written at most once per this interval. */
 export const PAT_LAST_USED_THROTTLE_MS = 60_000;
 /** UUID length (8-4-4-4-12 with dashes). */
 const TOKEN_ID_LENGTH = 36;
-
-/**
- * Marker set on a principal authenticated by a personal access token. Lets
- * handlers tell a PAT request from a browser session (e.g. a token must not
- * mint another token).
- */
-export const PAT_PRINCIPAL_MARKER = "personalAccessTokenId";
 
 /** Hex SHA-256 of a token secret (the secret is 256 random bits). */
 export function hashPersonalAccessTokenSecret({
@@ -131,7 +123,7 @@ export function shouldTouchLastUsed({
 
 /**
  * PURE: the principal a token authenticates. It is the OWNER's live principal
- * (roles, access rules, teams resolved for this request) plus a marker; the
+ * (roles, access rules, teams resolved for this request) plus the `credential`; the
  * token can never carry more than its owner currently holds, and loses
  * whatever the owner loses on the very next request.
  */
@@ -142,12 +134,12 @@ export function toPersonalAccessTokenPrincipal({
   owner: RealUser;
   tokenId: string;
 }): RealUser {
-  return { ...owner, [PAT_PRINCIPAL_MARKER]: tokenId };
+  return { ...owner, credential: { kind: "personal-access-token", tokenId } };
 }
 
 /** Was this principal authenticated by a personal access token? */
 export function isPersonalAccessTokenPrincipal(user: RealUser): boolean {
-  return typeof user[PAT_PRINCIPAL_MARKER] === "string";
+  return user.credential?.kind === "personal-access-token";
 }
 
 /**
@@ -165,7 +157,7 @@ export function canMintPersonalAccessToken({
       message: "A personal access token cannot create another token.",
     };
   }
-  if (user[OAUTH_PRINCIPAL_MARKER] === true) {
+  if (user.credential) {
     return {
       allowed: false,
       message: "An OAuth (MCP) token cannot create a personal access token.",

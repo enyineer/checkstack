@@ -33,6 +33,16 @@ export interface Fetch {
 }
 
 /**
+ * The token a request signed in with on behalf of a user.
+ *  - `personal-access-token`: a token the user created under their profile.
+ *  - `oauth-token`: an app the user connected (e.g. an MCP client). `scopes` are
+ *    the ones the user granted; `accessRules` is already narrowed to them.
+ */
+export type UserTokenCredential =
+  | { kind: "personal-access-token"; tokenId: string }
+  | { kind: "oauth-token"; scopes: readonly string[] };
+
+/**
  * Real user authenticated via session/token (human users).
  * Has access rules and roles from the RBAC system.
  */
@@ -44,7 +54,12 @@ export interface RealUser {
   accessRules?: string[];
   roles?: string[];
   teamIds?: string[];
-  [key: string]: unknown;
+  /**
+   * Set when a token authenticated the request; unset for the user's own
+   * browser session. Refuse what only the person may do (creating another
+   * credential) when it is set.
+   */
+  credential?: UserTokenCredential;
 }
 
 /**

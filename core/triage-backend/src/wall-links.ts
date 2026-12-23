@@ -41,9 +41,6 @@ const LINK_ID_LENGTH = 36;
 /** Fixed rate-limit window. */
 export const WALL_LINK_RATE_WINDOW_MS = 60_000;
 
-/** Markers other auth branches set on a principal (see auth-backend). */
-const NON_INTERACTIVE_MARKERS = ["personalAccessTokenId", "viaOAuthToken"];
-
 /** Hex SHA-256 of a link secret (the secret is 256 random bits). */
 export function hashWallLinkSecret({ secret }: { secret: string }): string {
   return createHash("sha256").update(secret, "utf8").digest("hex");
@@ -182,7 +179,7 @@ export function authorizeWallLinkScope({
       problems: ["Only a signed-in user can create a wall link."],
     };
   }
-  if (NON_INTERACTIVE_MARKERS.some((marker) => principal[marker] !== undefined)) {
+  if (principal.credential) {
     return {
       ok: false,
       problems: [

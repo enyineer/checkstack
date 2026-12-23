@@ -19,10 +19,8 @@ import {
 } from "@checkstack/auth-common";
 import { createAuthRouter } from "./router";
 import {
-  PAT_PRINCIPAL_MARKER,
   type PersonalAccessTokenStore,
 } from "./personal-access-tokens";
-import { OAUTH_PRINCIPAL_MARKER } from "./oauth-branch";
 import type * as schema from "./schema";
 
 const rule = (r: { qualifiedId: string }) => r.qualifiedId;
@@ -48,14 +46,14 @@ const admin: AuthUser = {
   accessRules: [rule(authAccess.users.manage)],
   roles: [],
 };
-const viaPat = {
+const viaPat: AuthUser = {
   ...alice,
-  [PAT_PRINCIPAL_MARKER]: "pat-1",
-} as unknown as AuthUser;
-const viaOAuth = {
+  credential: { kind: "personal-access-token", tokenId: "pat-1" },
+};
+const viaOAuth: AuthUser = {
   ...alice,
-  [OAUTH_PRINCIPAL_MARKER]: true,
-} as unknown as AuthUser;
+  credential: { kind: "oauth-token", scopes: ["checkstack:read"] },
+};
 const service: AuthUser = { type: "service", pluginId: "some-plugin" };
 
 interface Row {

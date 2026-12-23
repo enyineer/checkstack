@@ -7,7 +7,7 @@ import type {
 } from "@checkstack/backend-api";
 import { GetDocOutputSchema, type AiSkill } from "@checkstack/ai-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
-import { MCP_WRITE_TOOLS_MARKER } from "@checkstack/auth-common";
+import { writeToolsLevelScope } from "@checkstack/auth-common";
 import { buildMcpResourceMetadataUrl, createMcpRequestHandler } from "./server";
 import type { McpToolExecutor } from "./server";
 import { createProposeApplyMutator, type McpToolMutator } from "./mutator";
@@ -744,7 +744,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
   describe("per-connection write level (min(choice, ceiling))", () => {
     const withChoice = (level: McpWriteToolsPolicy): AuthUser => ({
       ...managerPrincipal,
-      [MCP_WRITE_TOOLS_MARKER]: level,
+      credential: { kind: "oauth-token", scopes: ["checkstack:read", writeToolsLevelScope(level)] },
     });
 
     test("the user's read-only choice caps a permissive ceiling", async () => {

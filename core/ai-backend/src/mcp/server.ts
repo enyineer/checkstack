@@ -10,8 +10,7 @@ import {
   aiAccess,
   FindToolsOutputSchema } from "@checkstack/ai-common";
 import {
-  MCP_WRITE_TOOLS_MARKER,
-  mcpWriteToolsPolicySchema,
+  writeToolsLevelFromScopes,
   resolveEffectiveWriteTools,
   type McpWriteToolsPolicy,
 } from "@checkstack/auth-common";
@@ -265,17 +264,13 @@ function withInputSchemas({
 }
 
 /**
- * The write level the user chose for the connection, from the marker the auth
- * strategy attaches to a narrowed OAuth principal. A principal without it (not
- * an OAuth token, or a token issued before the per-connection choice existed)
+ * The write level the user chose for the connection, from the scopes of its
+ * OAuth token. A principal without such a scope (no OAuth token, or a token issued before the per-connection choice existed)
  * reads as `all`, which the MCP handler then caps at the admin ceiling.
  */
 function readConnectionWriteTools(principal: AuthUser): McpWriteToolsPolicy {
-  if (principal.type !== "user") return "all";
-  const parsed = mcpWriteToolsPolicySchema.safeParse(
-    principal[MCP_WRITE_TOOLS_MARKER],
-  );
-  return parsed.success ? parsed.data : "all";
+  if (principal.type !== "user" || principal.credential?.kind !== "oauth-token") return "all";
+  return writeToolsLevelFromScopes(principal.credential.scopes);
 }
 
 export interface McpRequestHandlerOptions {

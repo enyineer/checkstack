@@ -374,6 +374,16 @@ export function createWidgetRouter({
 
 Annotate the return type with `ContractRouter<typeof contract>`, as above, so the emitted declaration stays portable. Authorization a mode cannot express stays in the handler and needs a behavioral test per kind of caller (see [Testing](#testing)).
 
+### The signed-in user
+
+`RealUser` (`context.user` of a signed-in person) lists every field it has: `id`, `email`, `name`, `accessRules`, `roles`, `teamIds` and `credential`. It has no index signature any more, so a misspelled field no longer compiles, and other columns of the user record are not on it. `credential` is set when a personal access token or an OAuth token signed the request in; check it before you let a request create another credential:
+
+```ts
+if (user.credential) {
+  throw new ORPCError("FORBIDDEN", { message: "Do this in the app, not with a token." });
+}
+```
+
 ### Contract versions and snapshots
 
 Each plugin contract has its own version (default `1`), served at `/api/<pluginId>/v1/...` with the unversioned paths as a permanent alias of v1. Set `apiVersion` on the plugin metadata to change the current version, and register a second router with `rpc.registerRouter({ router, contract, version: 2 })` next to the old one. Never edit a released version: add a field only as optional, and ship a breaking change as a new version. Details and the `deprecated` marker are on [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/).
