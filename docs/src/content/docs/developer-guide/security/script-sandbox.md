@@ -4,12 +4,13 @@ description: "The layered OS-level sandbox around the shared script runners: per
 ---
 
 Script and shell health checks, and the `run_shell` / `run_script`
-automation actions, all execute through two shared runners in
-`@checkstack/backend-api`. Those runners wrap every user-authored script in a
+automation actions, all execute through two shared runners from
+`@checkstack/backend-api/sandbox`. Those runners wrap every user-authored script in a
 layered, secure-by-default OS-level sandbox: resource caps, filesystem
 confinement, network egress control, and privilege dropping. Each layer is
-capability-detected per host and degrades to a portable subset (never
-hard-breaks) when a host lacks the primitive. This page is the reference for the
+detected per host. By default a script is refused when a layer cannot be
+enforced; an administrator can switch the policy to `degrade`, which runs it
+with the layers the host has. This page is the reference for the
 model, the policy schema, and what each layer maps to on a given host.
 
 ## Global-only policy
@@ -44,9 +45,9 @@ with the allow list and the link-local/metadata block, filesystem mode,
 privilege mode, and the resource caps.
 
 Both the read and the write are gated by a DEDICATED admin permission,
-`script-sandbox.manage` (a distinct `script-sandbox` resource, registered with
+`script-packages.script-sandbox.manage` (a distinct `script-sandbox` resource, registered with
 the `script-packages` plugin's access rules) - separate from
-`script-packages.manage` and from `automationAccess.manage`. The policy reveals
+`script-packages.script-packages.manage` and from `automation.automation.manage`. The policy reveals
 the cluster's exact egress / filesystem / privilege posture, so viewing it is
 admin-only too. The endpoints are oRPC procedures on the script-packages
 contract:
@@ -54,10 +55,10 @@ contract:
 ```ts
 import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 
-// READ (requires script-sandbox.manage)
+// READ (requires script-packages.script-sandbox.manage)
 const policy = await client.forPlugin(ScriptPackagesApi).getSandboxPolicy();
 
-// WRITE (requires script-sandbox.manage); input is a partial merged over the
+// WRITE (requires script-packages.script-sandbox.manage); input is a partial merged over the
 // safe default, returns the fully-resolved stored policy.
 await client.forPlugin(ScriptPackagesApi).setSandboxPolicy({
   network: { mode: "allowlist", allow: ["203.0.113.0/24"], denyLinkLocalAndMetadata: true },

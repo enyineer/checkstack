@@ -1473,6 +1473,22 @@ The registry returns a slot's fillers in ONE deterministic order: `metadata.orde
 
 A filler receives the slot context as its React props, so a context type may not declare `key` or `ref` (React consumes both); `createSlot` rejects it at compile time.
 
+### Where slots live, and the authoring helper rule
+
+A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and `defineDiagramExtension` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
+
+Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope({ plugin: pluginMetadata })` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
+
+```ts
+defineProblemEvidenceRenderer({
+  scope: extensionScope({ plugin: pluginMetadata }),
+  kind: queueStuckProblem,
+  component: QueueStuckEvidence, // id: "<pluginId>.problem-evidence.<kind id>"
+});
+```
+
+Ordering uses one vocabulary everywhere: `order` (lower first, `SlotOrdering`). `precedence` is reserved for overrides where the HIGHER value wins (`FieldRendererSlot`, `ResultViewerSlot`, the primary `SystemActionsSlot` candidate). `defineFieldRenderer` and `defineOptionsResolverExtension` only build the metadata and component you hand to `ext.slot` / `ext.metadata`, which mint the id, so they are already consistent.
+
 ### Labels in slot metadata are Text
 
 Every label-like field of a slot's metadata (`label`, `title`, `description`, `placeholder`, `summary`, ...) and of a registry definition is typed `Text` from `@checkstack/common`: a plain English string or a message ref made with `defineMessages`. A plain string stays valid, and a translation provider can be added after 1.0 without changing a definition type. A slot owner that renders a label resolves it first:
@@ -1575,19 +1591,3 @@ describe("TcpHealthCheckStrategy", () => {
 - [Frontend Plugin Development](/checkstack/developer-guide/frontend/plugins/)
 - [Versioned Configurations](/checkstack/developer-guide/backend/versioned-configs/)
 - [Contributing Guide](/checkstack/developer-guide/getting-started/contributing/)
-
-#### Where slots live, and the authoring helper rule
-
-A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and `defineDiagramExtension` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
-
-Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope({ plugin: pluginMetadata })` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
-
-```ts
-defineProblemEvidenceRenderer({
-  scope: extensionScope({ plugin: pluginMetadata }),
-  kind: queueStuckProblem,
-  component: QueueStuckEvidence, // id: "<pluginId>.problem-evidence.<kind id>"
-});
-```
-
-Ordering uses one vocabulary everywhere: `order` (lower first, `SlotOrdering`). `precedence` is reserved for overrides where the HIGHER value wins (`FieldRendererSlot`, `ResultViewerSlot`, the primary `SystemActionsSlot` candidate). `defineFieldRenderer` and `defineOptionsResolverExtension` only build the metadata and component you hand to `ext.slot` / `ext.metadata`, which mint the id, so they are already consistent.

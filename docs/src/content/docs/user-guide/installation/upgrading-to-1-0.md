@@ -38,6 +38,12 @@ What you built around Checkstack keeps working too: bookmarks and links in old m
 - **You follow things instead of subscribing to groups.** Everybody follows what they were subscribed to. Anomaly alerts reach people whose role includes "View anomalies".
 - **New health check rules are stricter about missing fields.** The rules you already have keep giving the same result until you change what they compare. See [Health checks](/checkstack/user-guide/concepts/health-checks/).
 
+## Bugs of earlier versions that 1.0 fixes
+
+- **Work was lost with the BullMQ queue.** A background job that failed was tried once and then dropped, although it was meant to be repeated. When several parts of Checkstack waited for the same event, only one of them got it. Failed work is now repeated, and every part gets the event.
+- **Some passwords and keys were stored unencrypted.** This happened to a secret inside a group of settings: the custom CA certificate of an LDAP sign-in, a Vault credential from an early version and the backup of integration connections. Such a value could also be returned to an administrator who opened the settings. Checkstack now encrypts them wherever they are, including the ones already stored, and never sends them back.
+- **A plugin that changed its id looked empty.** Its data was still in the database, but the plugin started with new, empty tables. The old data is now found and moved to the new id. If both ids hold data, administrators see a banner and choose; nothing is deleted.
+
 ## Plugins you installed yourself
 
 A plugin states which Checkstack versions it supports. One that does not support this version stays switched off and keeps its data; the notice after the upgrade names it, and so does **Settings > Platform > Plugins**. Install a version made for 1.0 when its author publishes one.

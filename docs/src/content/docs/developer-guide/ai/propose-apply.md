@@ -3,14 +3,14 @@ title: Propose and apply
 description: The two-step propose to apply flow that gates every mutating AI tool behind a single-use token and a human, plus the tool-call audit log.
 ---
 
-Every AI tool declares an `effect`: `read`, `mutate`, or `destructive`. Read tools run directly. Mutating and destructive tools never run directly: they go through a transport-agnostic two-step flow where `propose` runs a dry-run and returns a single-use token, and `apply` consumes the token and commits. This is how the platform keeps a model from silently changing state, and it works identically in the in-app chat and over MCP.
+Every AI tool declares an `effect`: `read`, `mutate`, or `destructive`. Read tools run directly. In chat, mutating and destructive tools go through propose and apply: the user confirms a card. Over MCP, `tools/call` applies the change directly: the client asks its user, and the `writeTools` setting and the write scope of the token limit which tools exist. Both paths are audited and rate limited. This page describes the two steps: `propose` runs a dry-run and returns a single-use token, and `apply` consumes the token and commits.
 
 ## The two steps
 
 1. `propose(toolName, input)` resolves the tool, re-checks authorization against the tool's `requiredAccessRules`, and runs the tool's `dryRun`. The dry-run validates the input without mutating anything (it reuses the mature validation paths, e.g. the automation plugin's `validateDefinition` or the health-check plugin's `validateConfiguration`). On success it persists a `proposed` audit row and returns a proposal token plus a human-readable summary and the validated payload.
 2. `apply(token)` parses the token, fetches the proposal row, verifies the nonce in constant time, checks the TTL and status, re-checks authorization (the principal's rights may have changed since `propose`), then atomically transitions the row to `applied` and runs the tool's `execute`. `apply` executes ONLY the server-stored `proposedPayload` captured at `propose` time; it never accepts caller-supplied arguments. As a belt-and-suspenders guard the stored payload is re-parsed against the tool's input schema immediately before `execute`, so a payload that no longer satisfies an evolved schema is rejected rather than run.
 
-In chat, the summary and payload render a confirm card between the two steps. Over MCP, `propose` returns the token and the client calls `apply` as a follow-up (MCP client elicitation is not universal, so the token is the consent gate).
+In chat, the summary and payload render a confirm card between the two steps. An MCP client does not see them: its `tools/call` applies the change in one request (see [MCP server](/checkstack/developer-guide/ai/mcp-server/)).
 
 ```ts
 // Step 1 — never mutates.
@@ -36,7 +36,7 @@ In chat, a `ToolValidationError` is caught and fed back to the MODEL. Because th
 
 A confirm card is the opposite case: the proposal genuinely SUCCEEDED, so it stays a success result, and it carries a structured `status: "awaiting_operator"` field. The model keys on that state (rather than parsing the prose `note`) to know the proposal landed and it must stop re-proposing and wait for the operator's decision.
 
-Any plugin's proposable tool gets this behavior for free by throwing `ToolValidationError` (exported from `@checkstack/ai-backend`) from its `dryRun` when the model's input is semantically invalid.
+Any plugin's proposable tool gets this behavior for free by throwing `ToolValidationError` (exported from `@checkstack/ai-backend-api`) from its `dryRun` when the model's input is semantically invalid.
 
 ## The proposal token
 
@@ -91,7 +91,7 @@ So an agent setting up several checks with custom thresholds needs one `healthch
 ```json
 {
   "name": "API status",
-  "strategyId": "http",
+  "strategyId": "healthcheck-http.http",
   "config": {},
   "intervalSeconds": 60,
   "collectors": [
@@ -198,7 +198,7 @@ await enforceToolBudget({ db, principal, max: 60, windowMs: 60_000 });
 // throws ToolBudgetExceededError when over budget
 ```
 
-Because the count is read from the same shared table every pod writes to, the cap holds across all pods. An in-memory per-pod limiter would let N pods each allow the cap (N times the intended limit), which a single-process test would never catch, so the limiter is Postgres-backed by design. This mirrors the Phase 2 DCR rate-limiter pattern. Over MCP an over-budget call returns a JSON-RPC rate-limited error (HTTP 429); in chat it surfaces as a friendly error in the stream.
+Because the count is read from the same shared table every pod writes to, the cap holds across all pods. An in-memory per-pod limiter would let N pods each allow the cap (N times the intended limit), which a single-process test would never catch, so the limiter is Postgres-backed by design. Over MCP an over-budget call returns a JSON-RPC rate-limited error (HTTP 429); in chat it surfaces as a friendly error in the stream.
 
 ## State and scale
 
@@ -206,6 +206,6 @@ The audit log, the proposal tokens, and the rate-limit budget counter all live i
 
 ## Related
 
-Proposable tools come from the [tool registry](/checkstack/developer-guide/ai/tool-registry/); the [internal chat](/checkstack/developer-guide/ai/chat/) renders the proposal as a confirm card and the [MCP server](/checkstack/developer-guide/ai/mcp-server/) returns it for a follow-up `apply`. The token lifecycle (single-use, expiry, constant-time nonce) is regression-guarded in `core/ai-backend/src/propose-apply/`, and the per-principal budget is verified cross-pod in `core/ai-backend/src/rate-limit/tool-budget.it.test.ts`. See the [AI platform overview](/checkstack/developer-guide/ai/) for the full security model.
+Proposable tools come from the [tool registry](/checkstack/developer-guide/ai/tool-registry/); the [internal chat](/checkstack/developer-guide/ai/chat/) renders the proposal as a confirm card and the [MCP server](/checkstack/developer-guide/ai/mcp-server/) applies the change directly. The token lifecycle (single-use, expiry, constant-time nonce) is regression-guarded in `core/ai-backend/src/propose-apply/`, and the per-principal budget is verified cross-pod in `core/ai-backend/src/rate-limit/tool-budget.it.test.ts`. See the [AI platform overview](/checkstack/developer-guide/ai/) for the full security model.
 
 In chat, the [permission mode](/checkstack/developer-guide/ai/permission-mode/) decides whether a `mutate` tool's proposal is auto-applied server-side (`auto`) or surfaced as a confirm card (`approve`). It reuses this exact apply path, so a destructive tool always requires a human apply regardless of the mode.

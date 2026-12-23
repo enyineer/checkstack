@@ -236,10 +236,10 @@ A task source declares the kinds it reports (`kinds: [{ id, label, actionLabel?,
 
 | Source | Task kind | Who sees it |
 | --- | --- | --- |
-| maintenance | `maintenance_soon` (starts within 24 h) | `maintenance.manage` holders or team managers of the window |
+| maintenance | `maintenance_soon` (starts within 24 h) | `maintenance.maintenance.manage` holders or team managers of the window |
 | maintenance | `maintenance_upcoming` (next 3 windows within 7 days) | anyone who can read an affected system (`catalog.system.read` or a team grant); windows already shown as `maintenance_soon` are skipped |
-| incident | `incident_needs_update` (no update for 1 h) | `incident.manage` holders or team managers of the incident |
-| automation | `automation_failed` (failed run in 24 h) | `automation.manage` holders or team managers of the automation |
+| incident | `incident_needs_update` (no update for 1 h) | `incident.incident.manage` holders or team managers of the incident |
+| automation | `automation_failed` (failed run in 24 h) | `automation.automation.manage` holders or team managers of the automation |
 | catalog | `on_call` (the user is a user contact of the system labeled "On-Call") | users who can read the system (global rule or team grant) |
 | triage | `follow_up` (systems the user acknowledged or snoozed) | the user themselves; built in, not an extension-point source |
 
@@ -277,10 +277,10 @@ const out = await triageClient.getIssues({});
 
 When a source reports a change (`notifyChanged`), triage re-reads the global sources and deletes the acknowledgements of the reported systems that recovered or escalated, so a follow-up disappears with the recovery. The same pass runs for every system in the periodic sweep as a backstop. Both read and write the shared database, so any pod gives the same result.
 
-- **Acknowledge** (`acknowledgeSystem` / `unacknowledgeSystem`) is shared and per system. Acknowledging is acting on a problem, so it is an OPERATE action: the caller needs the `triage.issues.operate` rule (capability "Acknowledge problems", Responder level) and READ access to the system (`parent` mode on `catalog.system`). A team editor or owner of the system passes through the team grant. The rule replaces the former `triage.acknowledgement.manage`. It stores the system's GLOBAL issue fingerprint and clears itself when the system recovers or escalates (a new source or a worse severity).
+- **Acknowledge** (`acknowledgeSystem` / `unacknowledgeSystem`) is shared and per system. Acknowledging is acting on a problem, so it is an OPERATE action: the caller needs the `triage.issues.operate` rule (capability "Acknowledge problems", Responder level) and READ access to the system (`parent` mode on `catalog.system`). A team editor or owner of the system passes through the team grant. It stores the system's GLOBAL issue fingerprint and clears itself when the system recovers or escalates (a new source or a worse severity).
 - **Snooze** (`snoozeSystem` / `unsnoozeSystem`) is personal, at most 7 days ahead, and also ends early on escalation. It only changes the caller's own Home, so it stays on the read rule (`triage.issues.read`), not on operate, and is decided per system like acknowledge (`parent` mode on `catalog.system`): the rule held globally or through a team grant on the system, plus read access to the system.
 
-Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are also swept by a recurring queue job (`triage-state-sweep`, every 15 minutes, one pod per tick through `scheduleRecurring`; see `sweep.ts`). The sweep deletes expired snoozes and the acknowledgements of systems that recovered or escalated, but only when every source read succeeded, so a failing source never wipes an acknowledgement. A deleted user's snoozes are removed on `auth.userDeleted`. A deleted system's acknowledgement and snoozes are removed by a `coreHooks.resourceDeleted` subscription (work-queue delivery, durable, once per cluster; `onHook` unsubscribes it when triage is uninstalled).
+Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are also swept by a recurring queue job (`triage-state-sweep`, every 15 minutes, one pod per tick through `scheduleRecurring`; see `sweep.ts`). The sweep deletes expired snoozes and the acknowledgements of systems that recovered or escalated, but only when every source read succeeded, so a failing source never wipes an acknowledgement. A deleted user's snoozes are removed on `core.user.deleted`. A deleted system's acknowledgement and snoozes are removed by a `coreHooks.resourceDeleted` subscription (work-queue delivery, durable, once per cluster; `onHook` unsubscribes it when triage is uninstalled).
 
 ### Acknowledge on behalf of a user
 
@@ -454,7 +454,7 @@ A wall link is an anonymous, read-only, revocable URL that shows the wall for a 
 - **Per-client limit on `unavailable`.** The link's own counter only covers links that exist, so the public endpoint also counts `unavailable` answers per client. The client key is a SHA-256 of the address resolved by `resolveClientIp` (same trusted-proxy setting as the rest of the platform). The count lives in `triage_wall_link_probes` (one row per hashed client and minute, one atomic upsert), so it holds across pods. Above `WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE` (20) the endpoint answers `rate_limited` before it looks the token up. A recurring sweep deletes the rows after an hour.
 - **Uniform failure.** A malformed token, an unknown id, a wrong secret, a revoked or an expired link all return `{ state: "unavailable" }`, so the endpoint does not reveal which links exist.
 - **Rate limit and last use.** Each successful lookup runs one atomic `UPDATE` that rolls a fixed 60 s window, increments the count and sets `last_used_at`. Above `WALL_LINK_RATE_LIMIT_PER_MINUTE` (30) the read returns `{ state: "rate_limited", retryAfterSeconds }`.
-- **Lifecycle.** Optional expiry (1 to 365 days); at most 100 active links per instance; a deleted user's links are revoked on `auth.userDeleted`.
+- **Lifecycle.** Optional expiry (1 to 365 days); at most 100 active links per instance; a deleted user's links are revoked on `core.user.deleted`.
 
 The system picker of the create dialog reads `searchWallLinkSystems` (a search and a page of the caller's readable systems, name-sorted; the catalog implements `searchSystemNames` on the directory seam, with an in-memory fallback). It is not capped at the wall's 200 systems.
 

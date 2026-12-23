@@ -333,7 +333,7 @@ not necessarily allowed to edit every existing one.
 ```tsx
 const { canAccess } = accessApi.useResourceAccess({
   accessRule: incidentAccess.incident.manage,
-  objectType: "incident.incident",
+  objectType: incidentResourceTypes.incident,
   resourceIds: incidents.map((i) => i.id),
 });
 
@@ -348,7 +348,7 @@ On a detail page, pass the single id:
 ```tsx
 const { canAccess } = accessApi.useResourceAccess({
   accessRule: incidentAccess.incident.manage,
-  objectType: "incident.incident",
+  objectType: incidentResourceTypes.incident,
   resourceIds: incident ? [incident.id] : [],
 });
 

@@ -220,3 +220,52 @@ export default createBackendPlugin({
 ```
 
 `getContracts()` returns the live `ReadonlyMap<string, AnyContractRouter>` keyed by plugin id; treat it as read-only. `onChange` fires when a plugin registers its router or is removed at runtime and returns an unsubscribe function.
+
+## Smaller helpers
+
+`@checkstack/backend-api` also exports these. None of them is a service: import them where you need them.
+
+**Who is calling.** `resolveActor(context.user)` returns the `Actor` to put into a hook payload; without a user it is the system. `resolveCallerReadScope` answers "which objects may this caller read?" in a handler that filters by several resource types and so cannot declare one `listFilter` rule. It fails closed.
+
+```ts
+import { resolveActor, resolveCallerReadScope } from "@checkstack/backend-api";
+import { catalogAccess } from "@checkstack/catalog-common";
+
+const actor = resolveActor(context.user);
+const systems = await resolveCallerReadScope({ context, rule: catalogAccess.system.read });
+```
+
+**Updates and searches.** An update field has three states: left out, `null` (clear it) and a value. `resolvePatchField` keeps them apart. `containsPattern` and `prefixPattern` build an `ILIKE` pattern in which `%` and `_` of the user's text match themselves; `escapeLikePattern` is the part they share.
+
+```ts
+import { containsPattern, resolvePatchField } from "@checkstack/backend-api";
+
+const description = resolvePatchField({ value: input.description, cleared: null });
+const pattern = containsPattern(input.search); // "50%" becomes "%50\\%%"
+```
+
+**A callback set later.** `createLateBoundHook` gives code that is built in many places one callback that you install once in `init`. `notify` never throws, so a failing callback cannot undo the write that caused it.
+
+```ts
+import { createLateBoundHook } from "@checkstack/backend-api";
+
+const itemChanged = createLateBoundHook<{ itemId: string }>();
+
+// in init
+itemChanged.set(async ({ itemId }) => invalidateItem(itemId));
+
+// anywhere in your services
+await itemChanged.notify({ itemId });
+```
+
+**Percentiles over many samples.** A t-digest estimates percentiles without keeping every sample, and two digests can be merged. Store the serialized state, a flat list of numbers.
+
+```ts
+import { createTDigest, deserializeTDigest, serializeTDigest } from "@checkstack/backend-api";
+
+const digest = createTDigest();
+for (const latency of latencies) digest.push(latency);
+
+const stored = serializeTDigest(digest); // number[]
+const p95 = deserializeTDigest(stored).percentile(0.95);
+```

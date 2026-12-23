@@ -262,7 +262,7 @@ Every instance writes a marker into the shared folder every 30 seconds and repor
 
 Persisted adapter ids changed from `postgres`, `local` and `s3` to the qualified ids above. The `storage` migration `0001_qualify_adapter_ids` rewrites the plugin's own tables (the object index, an in-flight move, pod reports). The saved settings (the class selection and the `adapter.<id>` rows) live in the platform config table, which a plugin migration cannot reach, so the plugin renames them when it starts, once every adapter plugin has registered (`migrateLegacyIds`). Both steps are idempotent and safe on every pod at once, so existing objects and settings keep resolving. The migration is checked on a populated database by `scripts/qualified-adapter-ids-migration.it.test.ts`.
 
-Storage is cluster-wide infrastructure: every procedure is **global** (no team scoping, no per-object grants). `storage.read` shows adapters, status and usage; `storage.manage` changes them. Every piece of state lives in Postgres (the object index, the move progress, the clean-up result, pod reports, the adapter settings), so any pod answers the same. Adapters and namespaces are code, registered identically on every pod.
+Storage is cluster-wide infrastructure: every procedure is **global** (no team scoping, no per-object grants). `storage.storage.read` shows adapters, status and usage; `storage.storage.manage` changes them. Every piece of state lives in Postgres (the object index, the move progress, the clean-up result, pod reports, the adapter settings), so any pod answers the same. Adapters and namespaces are code, registered identically on every pod.
 
 ## Tests and guards
 

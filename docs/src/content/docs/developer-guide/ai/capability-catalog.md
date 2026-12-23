@@ -33,10 +33,10 @@ Each `listCapabilities` tool returns a compact `configSummary` per entry only wh
 
 Each tool is gated directly by its context's read rule at the resolver, so it is only surfaced to a principal who can read that context:
 
-- `healthcheck.listCapabilities` and `healthcheck.getCapabilitySchema` require `healthcheck.healthcheck.configuration.read`.
+- `healthcheck.listCapabilities` and `healthcheck.getCapabilitySchema` require `healthcheck.healthcheck.read`.
 - `automation.listCapabilities` and `automation.getCapabilitySchema` require `automation.automation.read`.
 
-Because the tools are split per plugin, each one lives entirely inside a single context. There is no cross-context read to guard against and no in-`execute` `assertContextAllowed` step: the per-tool resolver gate decides what is offered. The catalog read in `execute` runs through the per-call user-scoped `rpcClient`, so it re-enters the router as the originating user and the same rule is re-enforced handler-side - the tool can never read a catalog as anyone but the human who asked.
+Because the tools are split per plugin, each one lives entirely inside a single context. The per-tool resolver gate decides what is offered. The catalog read in `execute` runs through the per-call user-scoped `rpcClient`, so it re-enters the router as the originating user and the same rule is re-enforced handler-side - the tool can never read a catalog as anyone but the human who asked.
 
 ## Output shapes
 

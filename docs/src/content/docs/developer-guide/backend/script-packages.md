@@ -7,7 +7,7 @@ Script packages let an admin curate a global, pinned allowlist of npm packages t
 
 ## Packages
 
-- `@checkstack/script-packages-common` - schemas, oRPC contract, the `script-packages.manage` / `script-packages.read` access rules, the `script-packages.package.changed` hook id/payload, and the `script-packages.script_packages_audit_completed` frontend signal.
+- `@checkstack/script-packages-common` - schemas, oRPC contract, the `script-packages.script-packages.manage` / `script-packages.script-packages.read` access rules, the `script-packages.package.changed` hook id/payload, and the `script-packages.script_packages_audit_completed` frontend signal.
 - `@checkstack/script-packages-backend-api` - what a plugin that runs scripts needs: `scriptPackageRootRef`, see [Run a script with the packages](#run-a-script-with-the-packages).
 - `@checkstack/script-packages-backend` - data model, install/resolve service, elected installer, the integrity-to-archive index, and the per-host reconciler. Archives live in the [storage platform](/checkstack/developer-guide/backend/storage/).
 - `@checkstack/script-packages-frontend` - the admin Settings page and the `useScriptPackageTypeAcquisition()` editor hook.
@@ -182,7 +182,7 @@ After a successful symlink flip (and on every reconcile), each host sweeps its o
 
 ## Vulnerability auditing
 
-A scheduled pass runs `bun audit --json` against the installed package tree, persists the advisories, and reports every advisory at or above the threshold as a "Script package vulnerability" problem (`script-packages.vulnerability`), so `script-packages.manage` holders hear about it once when it appears and once when it is gone. This closes the gap where a CVE published against an already-installed pinned version would otherwise go unnoticed.
+A scheduled pass runs `bun audit --json` against the installed package tree, persists the advisories, and reports every advisory at or above the threshold as a "Script package vulnerability" problem (`script-packages.vulnerability`), so `script-packages.script-packages.manage` holders hear about it once when it appears and once when it is gone. This closes the gap where a CVE published against an already-installed pinned version would otherwise go unnoticed.
 
 ### Storage (state-and-scale)
 
@@ -217,7 +217,7 @@ const { advisories } = await scanner.scan({ packages, ignoreScripts: true });
 - **Report `clear`** for an advisory the previous pass had above the threshold that this pass no longer has (fixed, removed or de-escalated below it). The kind's recovery time is 0, so it closes at once with one "recovered" message.
 - When a report fails, the previous findings are kept so the next pass retries.
 
-The kind is gated on `script-packages.manage` with `defaultFollowers: "gate-rule-holders"`, so every holder is told without following anything (a mute still wins). See [Problem kinds](/checkstack/user-guide/reference/problem-kinds/).
+The kind is gated on `script-packages.script-packages.manage` with `defaultFollowers: "gate-rule-holders"`, so every holder is told without following anything (a mute still wins). See [Problem kinds](/checkstack/user-guide/reference/problem-kinds/).
 
 ### Scheduling + election
 
@@ -286,7 +286,7 @@ GET /api/script-packages/types/:lockfileHash/:encodedSpecifier
 Cache-Control: private, max-age=<1y>, immutable
 ```
 
-The path carries the current `lockfileHash`, so a `(hash, specifier)` closure is immutable for the life of the install; a new install changes the hash and the editor requests a fresh URL. `private` because the registry (and types) may be private. The handler is auth-gated by `script-packages.read` (it authenticates the request and checks the same global access the oRPC read endpoints use), returns `409` on a stale hash so the client refetches install state, and never caches a miss. Path build/parse is a shared, unit-tested contract (`buildTypeAcquisitionPath` / `parseTypeAcquisitionPath`).
+The path carries the current `lockfileHash`, so a `(hash, specifier)` closure is immutable for the life of the install; a new install changes the hash and the editor requests a fresh URL. `private` because the registry (and types) may be private. The handler is auth-gated by `script-packages.script-packages.read` (it authenticates the request and checks the same global access the oRPC read endpoints use), returns `409` on a stale hash so the client refetches install state, and never caches a miss. Path build/parse is a shared, unit-tested contract (`buildTypeAcquisitionPath` / `parseTypeAcquisitionPath`).
 
 ### Frontend wiring
 

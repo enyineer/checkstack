@@ -343,7 +343,7 @@ The settings search doubles as the page picker: focused with an empty query it l
 
 ## Pages reachable by one of several permissions
 
-A page whose sections have different gates (Script packages: Packages on `script-packages.manage`, Sandbox on `script-sandbox.manage`) needs no special route work: the page route's gate is the union of its section gates, so either permission reaches it, and the sidebar entry shows for either. The settings shell then gates each section from the descriptor. Render the body of the section the shell activated (`useSettingsPage().activeSectionId`), or give a section its own `route` and `sectionLoads` entry as Script packages does for Sandbox.
+A page whose sections have different gates (Script packages: Packages on `script-packages.script-packages.manage`, Sandbox on `script-packages.script-sandbox.manage`) needs no special route work: the page route's gate is the union of its section gates, so either permission reaches it, and the sidebar entry shows for either. The settings shell then gates each section from the descriptor. Render the body of the section the shell activated (`useSettingsPage().activeSectionId`), or give a section its own `route` and `sectionLoads` entry as Script packages does for Sandbox.
 
 ## Sub-route titles and breadcrumbs
 

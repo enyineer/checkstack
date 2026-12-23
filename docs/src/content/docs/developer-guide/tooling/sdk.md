@@ -111,7 +111,7 @@ import { createCheckstackClient } from "@checkstack/sdk";
 
 const client = createCheckstackClient({
   baseUrl: "https://your-host/rest",
-  headers: { "X-Api-Key": "your-api-key" },
+  headers: { Authorization: "Bearer ck_<applicationId>_<secret>" },
 });
 
 // Fully typed - each key is InferClient<typeof XApi>.
@@ -264,8 +264,7 @@ import { defineIntegration } from "@checkstack/sdk/integration";
 - A pending changeset names `@checkstack/sdk` directly (which would fight the
   version stamp).
 - The generated SDK surface changed but no pending changeset exists for any
-  platform package (guards against the silent no-republish drift case described
-  in the plan).
+  platform package (guards against an SDK that is never republished).
 
 When `generate:sdk:check` fails, run `bun run generate:sdk` locally, commit the
 updated `core/sdk/` files, and ensure at least one changeset covers the

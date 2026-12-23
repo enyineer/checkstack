@@ -27,9 +27,7 @@ This system complements the existing role-based access control (RBAC) by adding 
 ### Database Schema
 
 Team membership lives in `team` / `userTeam` / `applicationTeam` / `teamManager`.
-The entire **resource-access layer is a single relation-tuple store** - 
-`relation_tuple` - that replaced the older `resource_team_access` (read/manage),
-`resource_access_settings` (teamOnly), and `resource_create_grant` tables.
+All resource access lives in one table, `relation_tuple`.
 
 ```text
 ┌──────────────┐     ┌──────────────┐     ┌──────────────────────────────┐
@@ -56,18 +54,15 @@ One row means **"`<subject>` has `<relation>` on `<object>`"**:
 - A **team** with `creator` on the type-level object `{objectType}:*` - the
   authority to create resources of that type.
 - The special **`public:*`** subject with a `private` relation is the **privacy
-  marker**: its *presence* closes the global RBAC path for that object (the old
-  `teamOnly = true`, team grants only); its *absence* (the default) keeps the
-  object globally readable. Privacy is an explicit marker rather than "absence
-  of a public marker" so that a private object with zero team grants still
-  denies everyone, preserving the old fail-closed invariant.
+  marker**: its *presence* closes the global RBAC path for that object, so only
+  team roles open it; its *absence* (the default) keeps the object globally
+  readable. Privacy is an explicit marker, so a private object with zero team
+  grants denies everyone.
 
 > [!NOTE]
-> `relation_tuple` is the single source of truth for resource access. `is_owner`
-> became the `owner` relation (one owner per object, partial-unique); read/manage
-> became `viewer`/`editor`; teamOnly became the presence/absence of the private
-> marker; create-capability became `creator` tuples. `subject_id` is polymorphic,
-> so the table has no FK - team deletion clears the team's tuples explicitly.
+> An object has at most one `owner` (a partial unique index). `subject_id` is
+> polymorphic, so the table has no foreign key: deleting a team clears its tuples
+> explicitly.
 
 ### Team roles and the actions they satisfy
 
@@ -187,7 +182,7 @@ tool (`meta.ai`) and returns `{ allowed, summary, sources, blockers, missing }`:
 ```ts
 const answer = await client.explainAccess({
   principal: { type: "team", id: teamId },
-  target: { objectType: "incident.incident", objectId, action: "operate" },
+  target: { objectType: incidentResourceTypes.incident, objectId, action: "operate" },
 });
 // answer.sources: [{ kind: "inherited", label: "Team Payments via Checkout", ... }]
 ```
@@ -1091,8 +1086,7 @@ object (the decision is the pure `evaluateAccess` in
 4. **Not private, team grants present, `hasGlobalAccess`** → allow (the global
    path is open).
 5. Otherwise **team grants only**: allow iff the caller is in a team holding a
-   relation that satisfies the action (read → viewer|editor|owner; manage →
-   editor|owner).
+   relation that satisfies the action (see [Team roles](#team-roles-and-the-actions-they-satisfy)).
 
 #### Anonymous callers and private objects
 
@@ -1122,40 +1116,33 @@ a safety net. The lookup fails closed: if privacy cannot be determined, an
 anonymous caller sees none of the objects.
 
 ```typescript
-// Pseudocode (see evaluateAccess for the real, tested implementation)
-function check(userTeamIds, tuples, action, hasGlobalAccess) {
-  const teamGrants = tuples.filter(t => t.subjectType === "team" &&
-    ["viewer", "editor", "owner"].includes(t.relation));
-  const isPrivate = tuples.some(t => t.subjectType === "public" && t.relation === "private");
-  const need = action === "manage" ? ["editor", "owner"] : ["viewer", "editor", "owner"];
-  const hasTeamGrant = () =>
-    teamGrants.some(t => userTeamIds.includes(t.subjectId) && need.includes(t.relation));
+// Shortened from evaluateAccess in @checkstack/common
+function check({ userTeamIds, tuples, action, hasGlobalAccess }) {
+  const satisfies = {
+    read: ["viewer", "responder", "editor", "owner"],
+    operate: ["responder", "editor", "owner"],
+    manage: ["editor", "owner"],
+    share: ["owner"],
+  };
+  const viaTeam = tuples.some(
+    (t) =>
+      t.subjectType === "team" &&
+      userTeamIds.includes(t.subjectId) &&
+      satisfies[action].includes(t.relation),
+  );
+  const isPrivate = tuples.some((t) => t.subjectType === "public" && t.relation === "private");
 
-  if (isPrivate) return hasTeamGrant();          // global path closed: team grants only
-  if (teamGrants.length === 0) return hasGlobalAccess; // default-open
-  if (hasGlobalAccess) return true;              // global path open
-  return hasTeamGrant();
+  // A team grant only adds access. Only "private" closes the global path.
+  return isPrivate ? viaTeam : hasGlobalAccess || viaTeam;
 }
 ```
 
 > [!WARNING]
-> **`teamOnly` is enforced per `(resourceType, resourceId)`, on its OWN
-> endpoints only.** `teamOnly` privacy applies wherever the middleware checks a
-> resource against *its own* grants - i.e. an `instanceAccess` keyed to that
-> resource type (`id`/`listFilter`/`record` resolving to the resource's own
-> id). It does **not** propagate to endpoints that gate a resource through a
-> *different* parent type.
->
-> Concretely: a system's sub-resources (health-check history, contacts, links)
-> are read-gated on `catalog.system` (`by: "id"`, `idParam: "systemId"`), so they inherit
-> the *system's* `teamOnly`, not their own. Marking the sub-resource's own type
-> `teamOnly` has no effect on those parent-scoped reads. To make a sub-resource
-> private, either (a) mark its **parent system** `teamOnly` (the parent-scoped
-> read then locks down), or (b) give the sub-resource an `instanceAccess` keyed
-> to its own type so the middleware consults its own `teamOnly`. This is a
-> deliberate consequence of "read access flows through whichever resource the
-> endpoint identifies" - there is no global join from a child back to every
-> ancestor's privacy flag.
+> **Privacy belongs to the object a procedure checks.** A system's contacts and
+> links are read through the system (`by: "id"` with
+> `idParam: "systemId"` on `catalog.system`), so they are as private as the
+> system. To hide them, make the system private (`auth.setObjectPublic`), or
+> check them by a resource type of their own.
 
 ## Integration Guide
 

@@ -83,6 +83,108 @@ describe("MyService", () => {
 
 ---
 
+## Testing a whole plugin: createTestPlugin and callRouter
+
+`createTestPlugin` runs a backend plugin's real `register()` and `init()` against fake core services, so a test asserts what the plugin registered and calls its router without a database, queue or server. `callRouter` calls a procedure through the real middleware chain (user type, access rules, `instanceAccess`) as a principal you choose.
+
+```ts
+import { describe, it, expect } from "bun:test";
+import {
+  callRouter,
+  callRouterError,
+  createTestPlugin,
+  userPrincipal,
+} from "@checkstack/test-utils-backend";
+import { widgetsContract, widgetResource } from "@acme/widgets-common";
+import widgetsBackend from "./index";
+import type { createWidgetsRouter } from "./router";
+
+describe("widgets backend", () => {
+  it("registers its router and its resource", async () => {
+    const t = createTestPlugin({ plugin: widgetsBackend });
+    await t.init();
+
+    expect(t.routers.map((router) => router.contract)).toEqual([widgetsContract]);
+    expect(t.resources.map((entry) => entry.resource.type)).toContain(widgetResource.type);
+  });
+
+  it("refuses a user without the rule", async () => {
+    const t = createTestPlugin({ plugin: widgetsBackend });
+    await t.init();
+    const router = t.routerAt<ReturnType<typeof createWidgetsRouter>>();
+
+    const error = await callRouterError({
+      procedure: router.listWidgets,
+      input: {},
+      as: userPrincipal({ id: "u2", rules: [] }),
+    });
+    expect(error).toMatchObject({ code: "FORBIDDEN" });
+  });
+});
+```
+
+### What createTestPlugin refuses
+
+A plugin that passes its tests should start on a real instance, so the harness refuses what the host refuses:
+
+- a contribution without an id, with an id in another plugin's namespace or used twice, a config schema with a field that has no description or no bound, and a call of a method the extension point does not have;
+- two jobs or workers with one id, two jobs with one schedule, a cron pattern that does not parse;
+- a hook payload its schema refuses, in `emitHook` and in `fireHook`.
+
+```ts
+it("registers a strategy the host accepts", async () => {
+  const t = createTestPlugin({ plugin: widgetsBackend });
+  await t.init(); // throws with the reason when the host would refuse something
+
+  expect(t.contributionsTo(healthCheckStrategyExtensionPoint)).toHaveLength(1);
+});
+```
+
+If your plugin OFFERS an extension point, give contributors the same help: declare what each method of the handle takes.
+
+```ts
+export const pagingExtensionPoint = createExtensionPoint<PagingExtensionPoint>({
+  plugin: pluginMetadata,
+  id: "provider",
+  // ids are written without the plugin id; the config is checked for bounds
+  contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
+});
+```
+
+### What createTestPlugin returns
+
+`register()` runs when you call `createTestPlugin`; `init()`, `afterPluginsReady()` and `boot()` (both) run when you call them on the result. A plugin with an `async` `register()` is registered once `await test.registered` settles (the lifecycle methods wait for it themselves); a synchronous `register()` is already done.
+
+| Property | What it holds |
+| --- | --- |
+| `routers`, `routerAt()` | Routers handed to `rpc.registerRouter`, with their contracts |
+| `jobs`, `workers` | Queue jobs and workers registered, with their resolved names |
+| `settings`, `accessRules`, `resources`, `capabilities` | What `register()` declared |
+| `contributions`, `contributionsTo(ref)` | What the plugin contributed to extension points |
+| `ownedExtensionPoints` | Extension points the plugin offers |
+| `cleanups`, `readinessChecks`, `shutdownHooks` | The `registerCleanup`, `registerReadinessCheck` and `registerShutdownHook` calls |
+| `emittedHooks`, `fireHook`, `runJob`, `runWorker`, `deleteUser` | Drive and observe the plugin's runtime behavior |
+| `services.get(ref)` | The fake behind a core service ref |
+
+`register()` runs in the environment an instance gives it, and `init()` is followed by the contract checks of the host, so a plugin that would not start fails its test with the same coded error (see [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/)). The id rules for installed plugins apply too; pass `firstParty: true` for a plugin that ships with the platform.
+
+Every core service has a fake by default (logger, in-memory database mock, config and settings, queue, event bus, signals, fetch, auth). Replace one with `database`, `services` or `apis` (typed `mockApi(...)` clients for cross-plugin RPC). A plugin that asks for a service the test did not provide fails with a message naming it, instead of receiving `undefined`.
+
+### Principals
+
+`callRouter({ procedure, input, as })` takes one of:
+
+| Builder | Caller |
+| --- | --- |
+| `adminPrincipal()` (default) | A user holding every rule |
+| `userPrincipal({ id, rules })` | A user with exactly these qualified rule ids |
+| `teamPrincipal({ id, teamId, grants, creates, rules })` | A team-scoped user: no global rule, per-object team grants |
+| `servicePrincipal()` | A backend-to-backend service call |
+| `applicationPrincipal()` | An API application |
+| `anonymousPrincipal({ rules })` | Nobody signed in, with the anonymous role's rules |
+
+`callRouterError` resolves to the typed error a procedure raises and fails the test if the call succeeds.
+
 ## Core Utilities Reference
 
 ### createMockDb
@@ -394,6 +496,48 @@ To build the router through the plugin's own `init`, use `createTestPlugin` (see
 
 ---
 
+## Mocking RPC clients
+
+`createMockRpcClient` builds an `RpcClient` from the typed APIs a test cares about. A procedure the test did not mock throws an error naming the API and the procedure, so a missing mock never hides as `undefined`.
+
+```ts
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { CatalogApi } from "@checkstack/catalog-common";
+
+const rpcClient = createMockRpcClient([
+  mockApi(CatalogApi, { getSystem: mock(async () => system) }),
+]);
+```
+
+Use `mockClient(Api, implementation)` for a single typed client, for example the value a plugin receives under `clients` in `registerInit`. Do not cast a hand-written object `as unknown as RpcClient`.
+
+## Other fakes
+
+`createTestPlugin` and `callRouter` use these for you. Reach for one directly when you test a single class or function.
+
+| Fake | What it gives you |
+| --- | --- |
+| `createMockSignalService()` | Records every signal: `wasSignalEmitted(id)`, `wasSignalSentToUser(id, userId)`, `getRecordedSignals()` |
+| `createMockEventBus()` | An event bus in memory: `_emittedEvents` holds what was emitted, `_triggerBroadcast({ hook, payload })` delivers an event |
+| `createFakeAuth({ inheritance?, anonymousRules? })` | An auth service that decides with the real access rules over grants you set with `setTeams`, `setTuples`, `setCreator` and `setLinks` |
+| `createCallContext({ principal, context? })` | The `RpcContext` that `callRouter` runs a call with, for a function that takes the context itself |
+| `createFakeVerificationService()` | Verification codes in memory; `issued` holds the plain codes a message would carry |
+| `createRecordingProxy({ record })` | A stand-in that accepts any call and reports each registration. For tools that load a plugin only to see what it registers; in a test prefer the typed fakes |
+
+```ts
+import { expect, it } from "bun:test";
+import { createCallContext, createMockSignalService, userPrincipal } from "@checkstack/test-utils-backend";
+
+it("tells the user about the new item", async () => {
+  const signals = createMockSignalService();
+  const context = createCallContext({ principal: userPrincipal({ id: "user-1" }) });
+
+  await notifyCreator({ signals, context });
+
+  expect(signals.wasSignalSentToUser("widget.item.created", "user-1")).toBe(true);
+});
+```
+
 ## Common Usage Patterns
 
 ### Pattern 1: Testing Services with Database Dependencies
@@ -696,120 +840,3 @@ For reference implementations, see:
 - [`createMockFetch`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-fetch.ts)
 - [`createMockQueueManager`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-queue-factory.ts)
 - [`createMockRpcContext`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-rpc-context.ts)
-
-## Mocking RPC clients
-
-`createMockRpcClient` builds an `RpcClient` from the typed APIs a test cares about. A procedure the test did not mock throws an error naming the API and the procedure, so a missing mock never hides as `undefined`.
-
-```ts
-import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
-import { CatalogApi } from "@checkstack/catalog-common";
-
-const rpcClient = createMockRpcClient([
-  mockApi(CatalogApi, { getSystem: mock(async () => system) }),
-]);
-```
-
-Use `mockClient(Api, implementation)` for a single typed client, for example the value a plugin receives under `clients` in `registerInit`. Do not cast a hand-written object `as unknown as RpcClient`.
-
-## Testing a whole plugin: createTestPlugin and callRouter
-
-`createTestPlugin` runs a backend plugin's real `register()` and `init()` against fake core services, so a test asserts what the plugin registered and calls its router without a database, queue or server. `callRouter` calls a procedure through the real middleware chain (user type, access rules, `instanceAccess`) as a principal you choose.
-
-```ts
-import { describe, it, expect } from "bun:test";
-import {
-  callRouter,
-  callRouterError,
-  createTestPlugin,
-  userPrincipal,
-} from "@checkstack/test-utils-backend";
-import { widgetsContract, widgetResource } from "@acme/widgets-common";
-import widgetsBackend from "./index";
-import type { createWidgetsRouter } from "./router";
-
-describe("widgets backend", () => {
-  it("registers its router and its resource", async () => {
-    const t = createTestPlugin({ plugin: widgetsBackend });
-    await t.init();
-
-    expect(t.routers.map((router) => router.contract)).toEqual([widgetsContract]);
-    expect(t.resources.map((entry) => entry.resource.type)).toContain(widgetResource.type);
-  });
-
-  it("refuses a user without the rule", async () => {
-    const t = createTestPlugin({ plugin: widgetsBackend });
-    await t.init();
-    const router = t.routerAt<ReturnType<typeof createWidgetsRouter>>();
-
-    const error = await callRouterError({
-      procedure: router.listWidgets,
-      input: {},
-      as: userPrincipal({ id: "u2", rules: [] }),
-    });
-    expect(error).toMatchObject({ code: "FORBIDDEN" });
-  });
-});
-```
-
-### What createTestPlugin refuses
-
-A plugin that passes its tests should start on a real instance, so the harness refuses what the host refuses:
-
-- a contribution without an id, with an id in another plugin's namespace or used twice, a config schema with a field that has no description or no bound, and a call of a method the extension point does not have;
-- two jobs or workers with one id, two jobs with one schedule, a cron pattern that does not parse;
-- a hook payload its schema refuses, in `emitHook` and in `fireHook`.
-
-```ts
-it("registers a strategy the host accepts", async () => {
-  const t = createTestPlugin({ plugin: widgetsBackend });
-  await t.init(); // throws with the reason when the host would refuse something
-
-  expect(t.contributionsTo(healthCheckStrategyExtensionPoint)).toHaveLength(1);
-});
-```
-
-If your plugin OFFERS an extension point, give contributors the same help: declare what each method of the handle takes.
-
-```ts
-export const pagingExtensionPoint = createExtensionPoint<PagingExtensionPoint>({
-  plugin: pluginMetadata,
-  id: "provider",
-  // ids are written without the plugin id; the config is checked for bounds
-  contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
-});
-```
-
-### What createTestPlugin returns
-
-`register()` runs when you call `createTestPlugin`; `init()`, `afterPluginsReady()` and `boot()` (both) run when you call them on the result. A plugin with an `async` `register()` is registered once `await test.registered` settles (the lifecycle methods wait for it themselves); a synchronous `register()` is already done.
-
-| Property | What it holds |
-| --- | --- |
-| `routers`, `routerAt()` | Routers handed to `rpc.registerRouter`, with their contracts |
-| `jobs`, `workers` | Queue jobs and workers registered, with their resolved names |
-| `settings`, `accessRules`, `resources`, `capabilities` | What `register()` declared |
-| `contributions`, `contributionsTo(ref)` | What the plugin contributed to extension points |
-| `ownedExtensionPoints` | Extension points the plugin offers |
-| `cleanups`, `readinessChecks`, `shutdownHooks` | The `registerCleanup`, `registerReadinessCheck` and `registerShutdownHook` calls |
-| `emittedHooks`, `fireHook`, `runJob`, `runWorker`, `deleteUser` | Drive and observe the plugin's runtime behavior |
-| `services.get(ref)` | The fake behind a core service ref |
-
-`register()` runs in the environment an instance gives it, and `init()` is followed by the contract checks of the host, so a plugin that would not start fails its test with the same coded error (see [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/)). The id rules for installed plugins apply too; pass `firstParty: true` for a plugin that ships with the platform.
-
-Every core service has a fake by default (logger, in-memory database mock, config and settings, queue, event bus, signals, fetch, auth). Replace one with `database`, `services` or `apis` (typed `mockApi(...)` clients for cross-plugin RPC). A plugin that asks for a service the test did not provide fails with a message naming it, instead of receiving `undefined`.
-
-### Principals
-
-`callRouter({ procedure, input, as })` takes one of:
-
-| Builder | Caller |
-| --- | --- |
-| `adminPrincipal()` (default) | A user holding every rule |
-| `userPrincipal({ id, rules })` | A user with exactly these qualified rule ids |
-| `teamPrincipal({ id, teamId, grants, creates, rules })` | A team-scoped user: no global rule, per-object team grants |
-| `servicePrincipal()` | A backend-to-backend service call |
-| `applicationPrincipal()` | An API application |
-| `anonymousPrincipal({ rules })` | Nobody signed in, with the anonymous role's rules |
-
-`callRouterError` resolves to the typed error a procedure raises and fails the test if the call succeeds.

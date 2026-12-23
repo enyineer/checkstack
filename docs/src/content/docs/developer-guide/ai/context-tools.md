@@ -116,7 +116,7 @@ const GetDocOutputSchema = z.object({
 });
 ```
 
-Each result is kept under `GET_DOC_RESULT_MAX_CHARS` serialized (the transport's result clamp minus headroom), cut on a line break where possible. This matters for MCP: a result over the clamp is replaced by a truncation envelope, and the MCP server then omits `structuredContent`, which strict MCP clients reject for a tool that advertises an `outputSchema` ("has an output schema but did not return structured content"). Paging keeps every result schema-conformant. A test reads every page of the generated index through the MCP handler and checks that the chunks reassemble to the exact page content.
+Each result is kept under `GET_DOC_RESULT_MAX_CHARS` serialized (the transport's result clamp minus headroom), cut on a line break where possible. This matters for MCP: a result over the clamp is replaced by a truncation envelope, so the model would miss the rest of the page. Paging keeps every chunk complete. A test reads every page of the generated index through the MCP handler and checks that the chunks reassemble to the exact page content.
 
 The slug must be one returned by `searchDocs` or `listDocs`, not constructed from the topic name. An unknown slug yields a clear error that names the closest real pages (matched on the slug's own words) so the model recovers in one step - by reading a suggested page or calling `listDocs` - instead of guessing another slug.
 
@@ -164,7 +164,7 @@ export const GetScriptContextOutputSchema = z.object({
 });
 ```
 
-Because each tool is single-plugin, authorization is a single gate at the resolver. `healthcheck.getScriptContext` is gated by `healthcheck.healthcheck.configuration.manage` and `automation.getScriptContext` by `automation.automation.manage`, both declared in `requiredAccessRules`. There is no longer a broad `ai.chat.read` surface gate plus an in-`execute` cross-context re-check: a single-plugin tool has only one authoring rule, so a healthcheck-only author still sees the healthcheck tool, and the automation tool is simply not offered to a principal who lacks `automation.automation.manage`. The tools are registered by their owning plugins through `aiToolExtensionPoint` - see [Registering tools](/checkstack/developer-guide/ai/registering-tools/).
+Because each tool is single-plugin, authorization is a single gate at the resolver. `healthcheck.getScriptContext` is gated by `healthcheck.healthcheck.manage` and `automation.getScriptContext` by `automation.automation.manage`, both declared in `requiredAccessRules`. A single-plugin tool has only one authoring rule, so a healthcheck-only author still sees the healthcheck tool, and the automation tool is simply not offered to a principal who lacks `automation.automation.manage`. The tools are registered by their owning plugins through `aiToolExtensionPoint` - see [Registering tools](/checkstack/developer-guide/ai/registering-tools/).
 
 ## healthcheck.testScript and automation.testScript
 
@@ -173,7 +173,7 @@ Because each tool is single-plugin, authorization is a single gate at the resolv
 - `healthcheck.testScript` (`healthcheck-script` / `healthcheck-shell`) calls `healthCheckContract.testCollectorScript`.
 - `automation.testScript` (`automation-action-script` / `automation-action-shell`) calls `automationContract.testScript`.
 
-Authorization is the same single resolver gate as the matching `getScriptContext` tool: `healthcheck.testScript` requires `healthcheck.healthcheck.configuration.manage` and `automation.testScript` requires `automation.automation.manage`. The resolver gate decides what is offered, and because `execute` calls the test RPC through the user-scoped `rpcClient` (re-entering the router as the originating user), the handler re-enforces that same rule - so the tool can never run as anyone but the human who asked.
+Authorization is the same single resolver gate as the matching `getScriptContext` tool: `healthcheck.testScript` requires `healthcheck.healthcheck.manage` and `automation.testScript` requires `automation.automation.manage`. The resolver gate decides what is offered, and because `execute` calls the test RPC through the user-scoped `rpcClient` (re-entering the router as the originating user), the handler re-enforces that same rule - so the tool can never run as anyone but the human who asked.
 
 ```ts
 export const TestScriptInputSchema = z.object({
@@ -220,7 +220,7 @@ The model's tool sequence:
 
 1. `searchDocs({ query: "script health check" })` then `getDoc({ slug: ... })` - ground the conceptual "how" in the platform's own documentation (what a script collector is, that a health check carries a strategy plus collectors).
 2. `healthcheck.getScriptContext({ context: "healthcheck-script" })` - learn the exact SDK symbols: the `@checkstack/sdk/healthcheck` module, the `defineHealthCheck` helper, and the `HealthCheckScriptContext` shape. The model now writes correct code instead of guessing.
-3. `listCapabilities({ context: "healthcheck" })` then `getCapabilitySchema({ context: "healthcheck", kind: "<strategy-or-collector-id>" })` - discover which strategies and collectors exist and the exact config schema for the chosen kinds.
+3. `healthcheck.listCapabilities({})` then `healthcheck.getCapabilitySchema({ kind: "<strategy-or-collector-id>" })` - discover which strategies and collectors exist and the exact config schema for the chosen kinds.
 4. `healthcheck.testScript({ context: "healthcheck-script", source, config })` - run the drafted script in the fail-closed sandbox and validate it produces a result, WITHOUT creating anything. The model iterates on failures here.
 5. `healthcheck.propose({ name, strategyId, config, intervalSeconds, collectors })` - deep-validate the finished draft via the health-check plugin's `validateConfiguration` RPC (the same strategy/collector resolution and migrate-then-validate-strict logic the create/GitOps-apply path uses, so propose-time errors match apply-time errors) and surface a confirm card describing the strategy, collectors, interval, and script source. A human approves it (or it auto-applies in `auto` mode), and only then is the health check created.
 

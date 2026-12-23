@@ -128,14 +128,13 @@ The backend scaffold tests through `createTestPlugin` and `callRouterError` from
 ```ts
 import { describe, it, expect } from "bun:test";
 import { createTestPlugin } from "@checkstack/test-utils-backend";
-import { myfeatureContract } from "@acme/myfeature-common";
 import myfeatureBackend from "./index";
 
 describe("myfeature backend", () => {
-  it("registers its router for the contract", async () => {
+  it("registers one router", async () => {
     const t = createTestPlugin({ plugin: myfeatureBackend });
     await t.init();
-    expect(t.routers.map((router) => router.contract)).toEqual([myfeatureContract]);
+    expect(t.routers).toHaveLength(1);
   });
 });
 ```
@@ -198,7 +197,7 @@ Create a changeset in `.changeset/` for a change that affects a package's behavi
 
 ```md
 ---
-"@acme/myplugin-backend": minor
+"@checkstack/myplugin-backend": minor
 ---
 
 Add the item archive procedure.
@@ -215,6 +214,14 @@ bun run generate:docs-index
 ```
 
 Also run `bun run check:docs-ui-paths`, which verifies that docs name real app paths and breadcrumbs.
+
+Every `ts` and `tsx` block of the developer guide is typechecked against the workspace by `scripts/docs-snippets.test.ts`:
+
+```bash
+bun run test scripts/docs-snippets.test.ts
+```
+
+A name your block uses without declaring it is treated as the reader's own code, but an import from `@checkstack/*`, a call and an option must be real. Write `// ...` for the parts you leave out. A block that cannot compile on purpose carries the reason in its fence: `` ```ts fragment="shows the old shape" ``.
 
 ### Commit and push
 

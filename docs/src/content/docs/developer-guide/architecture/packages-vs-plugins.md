@@ -112,7 +112,7 @@ export const healthCheckHooks = { checkCompleted: defineHook({ /* ... */ }) } as
 import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 ```
 
-First-party contract packages are `catalog-backend-api`, `healthcheck-backend-api` and `dashboards-backend-api`. A third-party plugin applies the same rule: it depends on a core domain plugin's `-backend-api` (never its `-backend`), and `checkstack-scripts doctor` fails when it does not. A single-package plugin has no contract package; use the three-package form when other plugins need to extend your backend.
+[Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/) lists the first-party contract packages. A third-party plugin applies the same rule: it depends on a core domain plugin's `-backend-api` (never its `-backend`), and `checkstack-scripts doctor` fails when it does not. A single-package plugin has no contract package; use the three-package form when other plugins need to extend your backend.
 
 ### Specific to general
 

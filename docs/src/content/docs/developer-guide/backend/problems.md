@@ -715,7 +715,7 @@ const result = await problemsClient.setProblemResponder({
 - Access: the `problems.responder.operate` rule (capability "Assign problem responders", level operate) is enforced by the procedure; the handler also applies the problem's kind read gate (`canAssignResponder`, the same decision as `getProblem`), so a caller who cannot read the problem gets `NOT_FOUND`. Trusted services pass the gate. The new responder must be an existing user, otherwise `BAD_REQUEST`.
 - Every change adds a `responder` timeline event ("Responder: Ada", "Responder cleared"); a no-op writes nothing.
 - Reads: `ProblemSummary` carries `responderUserId` and `responderName` (resolved from auth when read).
-- A deleted user is cleared from every problem (`auth.userDeleted`, work-queue delivery).
+- A deleted user is cleared from every problem (`core.user.deleted`, work-queue delivery).
 - Home: problems contributes a `triageResponderExtensionPoint` provider that names the responder of each system's longest-open active problem, so Home shows "Responder: <name>" without triage knowing problems.
 
 ## Storage and retention

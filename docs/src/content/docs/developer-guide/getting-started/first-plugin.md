@@ -329,6 +329,16 @@ bun run test:e2e
 
 See [Frontend testing](/checkstack/developer-guide/testing/frontend-testing/) for the persona fixtures.
 
+## Common mistakes
+
+Each of these passes the type checker and shows up later. `bun run doctor` and the boot rules catch the first two for you.
+
+- **Contributing from `register()`.** `env.getExtensionPoint(...)` throws there. Call it in `init` ([CSP201](/checkstack/developer-guide/reference/boot-rules/#csp201)).
+- **Unbounded input.** Every string and array of an input or a config schema needs `.max()` ([CSP404](/checkstack/developer-guide/reference/boot-rules/#csp404)).
+- **`instanceAccess: { by: "global" }` on something a team works with.** It checks global rules only, so a user whose access comes from a team is refused. Pick a mode from [Teams and resource-level access control](/checkstack/developer-guide/backend/teams/).
+- **Editing a migration that has run.** The database remembers it. Change `schema.ts` and generate a new one ([Drizzle schema](/checkstack/developer-guide/backend/drizzle-schema/)).
+- **Gating a team-scoped page on a rule.** Use `gate: { procedure }` with the procedure the page calls, or team users never see it ([Frontend access gating](/checkstack/developer-guide/frontend/access-gating/)).
+
 ## Check it
 
 Run the same checks CI runs. They work offline against your installed dependencies.

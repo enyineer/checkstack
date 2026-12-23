@@ -353,6 +353,26 @@ Other verdicts come from the access API of `@checkstack/frontend-api`:
 
 Offer only resources the backend will accept: use `ScopedResourcePicker` from `@checkstack/auth-frontend`, which searches and filters on the server. `PageLayout` takes an `allowed` prop for the page-level verdict. See [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/).
 
+### Smaller helpers
+
+`@checkstack/frontend-api` also exports these:
+
+| Helper | Use it for |
+| --- | --- |
+| `useOptionalApi(ref)` | An API a shared component uses when the app provides it. Returns `undefined` instead of throwing, for example in a story. |
+| `createBatchLoader({ batch })` | Many components that each ask for one id. Calls to `load(id)` in the same tick become one `batch(ids)` call. |
+| `createRegisteredContext(key, default?)` | A React context that a host package and a separately built plugin must share. The same key always returns the same context, even when the module is loaded twice. |
+| `useDefinitionNameLookup({ namespace, requests })` | The [display names](/checkstack/developer-guide/frontend/display-names/) of many ids at once, for a sort or a chart legend. To show one name, render `DefinitionName` instead. |
+
+```ts
+import { createBatchLoader } from "@checkstack/frontend-api";
+
+const names = createBatchLoader<string>({
+  batch: async (ids) => new Map(Object.entries(await fetchNames(ids))),
+});
+const name = await names.load("item-1");
+```
+
 ## UI components and translatable labels
 
 Build pages from `@checkstack/ui` (`PageLayout`, `Card`, `Button`, `Dialog`, `Table`, form controls, `useConfirm`). Every new component there needs a Storybook story. A card-like container declares its own opaque background (`bg-card`, `bg-surface`), and an expensive effect (blur, infinite animation) checks `usePerformance().isLowPower` and degrades.

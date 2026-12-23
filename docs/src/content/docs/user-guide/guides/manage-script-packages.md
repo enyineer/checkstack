@@ -5,7 +5,7 @@ description: "Curate a pinned allowlist of npm packages, configure your registry
 
 Checkstack lets you maintain a global, admin-curated allowlist of npm packages that your TypeScript scripts can `import` in every script editor (automation `run_script` actions and inline-script health-check collectors). The central server is the only host that talks to your registry; it resolves and bundles the packages and distributes them to every core instance and satellite, so a script that imports an allowlisted package runs the same everywhere.
 
-This guide covers the **Script packages** admin page. You need the `script-packages.read` permission to see the Packages tab read-only: you can see the allowlist, install state, audit findings and where the archives are stored, but no control that changes anything. `script-packages.manage` adds the controls (add, remove, enable, install now, audit now, registry and size settings). The Sandbox tab (the global script sandbox policy) has its own `script-sandbox.manage` permission: a user who holds only that permission opens the page on the Sandbox tab.
+This guide covers the **Script packages** admin page. You need the `script-packages.script-packages.read` permission to see the Packages tab read-only: you can see the allowlist, install state, audit findings and where the archives are stored, but no control that changes anything. `script-packages.script-packages.manage` adds the controls (add, remove, enable, install now, audit now, registry and size settings). The Sandbox tab (the global script sandbox policy) has its own `script-packages.script-sandbox.manage` permission: a user who holds only that permission opens the page on the Sandbox tab.
 
 ## Open the Script packages page
 
@@ -60,7 +60,7 @@ Because allowlisted packages (and their transitive dependencies) run inside your
 
 - A scheduled audit runs `bun audit` against the installed package tree once a day. It reports purely from the resolved lockfile against the advisory database - it never executes package code.
 - Every finding is recorded and listed in the section, grouped by package with its severity, affected version range, and a link to the advisory. The card badge and the last-run summary show the headline counts by severity.
-- Each vulnerability at **moderate, high, or critical** severity is a [problem](/checkstack/user-guide/concepts/problems/). Every holder of `script-packages.manage` is notified once when it appears, once if it gets worse and once when an audit no longer finds it. A daily run that finds the same set sends nothing.
+- Each vulnerability at **moderate, high, or critical** severity is a [problem](/checkstack/user-guide/concepts/problems/). Every holder of `script-packages.script-packages.manage` is notified once when it appears, once if it gets worse and once when an audit no longer finds it. A daily run that finds the same set sends nothing.
 - Click **Audit now** to run an on-demand audit. The list refreshes automatically when the audit completes. If an install is running, the audit waits and retries on its next scheduled run.
 
 When a finding appears, bump the affected package to a fixed version (or toggle it off) in the allowlist and re-run **Install now**, then **Audit now** to confirm the advisory is gone.
