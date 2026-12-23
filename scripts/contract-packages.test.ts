@@ -110,8 +110,12 @@ describe("guard: contracts live in contract packages", () => {
       for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) {
         if (isTest(file)) continue;
         const source = readFileSync(path.join(ROOT, file), "utf8");
-        // `@checkstack/backend-api/host` has its own guard (backend-api-surface).
-        if (/"@checkstack\/[a-z0-9-]+-backend-api\/host"/.test(source)) bad.push(file);
+        // `@checkstack/backend-api/host` has its own guard (backend-api-surface),
+        // and so has `auth-backend-api/host`, which the platform's own sign-in
+        // packages share (auth-strategy-contract.test.ts lists them).
+        if (/"@checkstack\/(?!auth-backend-api\/)[a-z0-9-]+-backend-api\/host"/.test(source)) {
+          bad.push(file);
+        }
       }
     }
     expect(bad).toEqual([]);
