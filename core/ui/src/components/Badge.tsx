@@ -7,6 +7,7 @@ import { cn, focusRing } from "../utils";
  * fill with ink text, `outline` a hairline box and `destructive` a hairline
  * box with the down text colour. For anything that is a status use
  * `StatusBadge` (glyph + word), which never reads by colour alone.
+ * It is a `span`, so it fits into a sentence and a `<p>`.
  */
 const badgeVariants = cva(
   ["inline-flex items-center rounded border font-medium transition-colors", focusRing],
@@ -34,7 +35,7 @@ const badgeVariants = cva(
   }
 );
 
-export interface BadgeProps extends React.HTMLAttributes<HTMLElement> {
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?: "default" | "secondary" | "destructive" | "outline";
   children?: React.ReactNode;
   /** `md` (default); `sm` has the same 12px text in a tighter box, for tables and tight rows. */
@@ -46,11 +47,6 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLElement> {
    * `children` is a string and no `title` is given).
    */
   truncate?: boolean;
-  /**
-   * The element to render. Default `div`; use `span` inside a sentence or a
-   * `<p>` (a `div` there is invalid HTML).
-   */
-  as?: "div" | "span";
 }
 
 export function Badge({
@@ -59,19 +55,17 @@ export function Badge({
   size,
   mono,
   truncate,
-  as = "div",
   title,
   children,
   ...props
 }: BadgeProps) {
-  const Component = as;
   return (
-    <Component
+    <span
       className={cn(badgeVariants({ variant, size, mono, truncate }), className)}
       title={title ?? (truncate && typeof children === "string" ? children : undefined)}
       {...props}
     >
       {truncate ? <span>{children}</span> : children}
-    </Component>
+    </span>
   );
 }

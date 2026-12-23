@@ -142,12 +142,12 @@ interface BackLinkProps { to?: string; onClick?: () => void; asChild?: boolean; 
 
 ### Badge
 ```ts
-function Badge({ className, variant, size, mono, truncate, as, title, children, ...props }: BadgeProps): React.JSX.Element
+function Badge({ className, variant, size, mono, truncate, title, children, ...props }: BadgeProps): React.JSX.Element
 ```
 
 ### BadgeProps
 ```ts
-interface BadgeProps extends React.HTMLAttributes<HTMLElement> { variant?: "default" | "secondary" | "destructive" | "outline"; children?: React.ReactNode; size?: "md" | "sm"; mono?: boolean; truncate?: boolean; as?: "div" | "span"; }
+interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> { variant?: "default" | "secondary" | "destructive" | "outline"; children?: React.ReactNode; size?: "md" | "sm"; mono?: boolean; truncate?: boolean; }
 ```
 
 ### Breadcrumb

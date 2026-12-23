@@ -1059,7 +1059,6 @@ export function EntryCard({
           )}
           {failing && !installing && (
             <Badge
-              as="span"
               variant="destructive"
               className="gap-1 font-normal"
             >

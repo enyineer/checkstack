@@ -738,7 +738,6 @@ function CycleErrorDisplay({ error }: { error: Error }) {
           return (
             <React.Fragment key={`${name}-${String(i)}`}>
               <Badge
-                as="span"
                 variant={isCycleNode ? "destructive" : "outline"}
               >
                 {isCycleNode && <RotateCcw className="h-3 w-3 mr-1 shrink-0" />}

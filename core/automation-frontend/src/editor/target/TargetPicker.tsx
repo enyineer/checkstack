@@ -446,7 +446,6 @@ const TargetPreviewChip: React.FC<{
   const invalid = (preview.result?.issues.length ?? 0) > 0;
   return (
     <Badge
-      as="span"
       variant={invalid ? "destructive" : "outline"}
       role="status"
       aria-live="polite"

@@ -22,7 +22,7 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | `<input type="radio">` | `RadioGroup` + `RadioGroupItem` |
 | A search field with a magnifier | `SearchInput` |
 | A removable, toggleable or "+ Add" pill | `Chip` |
-| A static label pill or `<code>` badge | `Badge` (`size="sm"`, `mono`, `truncate`, `as="span"`) |
+| A static label pill or `<code>` badge | `Badge` (`size="sm"`, `mono`, `truncate`) |
 | A combobox popover row (`role="option"`) | `ListboxOption` |
 | A list row that is one button with free-form content (opens a drawer or detail) | `RowButton` |
 | A popover menu row (`role="menuitem"`) | `DropdownMenuItem` (`disabled`, `tone`, `dense`, `selected`) inside a `MenuList` (`label`, `onClose`), which names the menu and brings the arrow keys |
@@ -190,7 +190,7 @@ A value that is shown once goes into [`ShownOnceDialog`](/checkstack/developer-g
 
 `ProgressBar` is a `role="progressbar"` meter; give `label` and show the value as text next to it, because tone alone is not a signal. A stacked bar is `DistributionBar`.
 
-`Badge` takes `size="sm"`, `mono`, `truncate` and `as="span"` (use `span` inside a sentence). `KpiValue` gains `size="lg"` (30px).
+`Badge` takes `size="sm"`, `mono` and `truncate`. It renders a `span`, so it can stand inside a sentence. `KpiValue` gains `size="lg"` (30px).
 
 ## States
 

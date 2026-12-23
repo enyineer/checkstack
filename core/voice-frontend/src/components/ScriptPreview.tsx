@@ -45,7 +45,7 @@ export function ScriptPreview({
                 line.text
               )}
               {line.fallback && (
-                <Badge as="span" variant="outline" className="ml-2 font-normal text-muted-foreground">
+                <Badge variant="outline" className="ml-2 font-normal text-muted-foreground">
                   fallback text; the assistant writes this one
                 </Badge>
               )}

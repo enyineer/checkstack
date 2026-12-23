@@ -83,14 +83,13 @@ export function FlowOutline({
                       {nodeTitle({ node, catalog: nodeTypes.catalog })}
                     </span>
                     {graph.entryNodeId === id && (
-                      <Badge as="span" variant="secondary" className="gap-0.5 px-1">
+                      <Badge variant="secondary" className="gap-0.5 px-1">
                         <Flag className="h-3 w-3" aria-hidden />
                         Start
                       </Badge>
                     )}
                     {nodeIssues.length > 0 && (
                       <Badge
-                        as="span"
                         variant="destructive"
                         className="gap-0.5 border-destructive px-1"
                       >
