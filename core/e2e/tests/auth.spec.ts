@@ -271,7 +271,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     const nameField = dialog.getByLabel("Name");
     await expect(nameField).toHaveValue(TEAM_NAME);
     await nameField.fill(TEAM_NAME_EDITED);
-    await dialog.getByRole("button", { name: "Update" }).click();
+    await dialog.getByRole("button", { name: "Save changes" }).click();
 
     await expect(page.getByRole("dialog")).toHaveCount(0, {
       timeout: NAV_TIMEOUT,

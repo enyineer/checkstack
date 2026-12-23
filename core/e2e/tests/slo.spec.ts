@@ -66,7 +66,7 @@ test.describe("SLOs", () => {
     // EDGE: no system picked.
     await createButton.click();
     await expect(
-      page.getByRole("button", { name: "Choose a system." }),
+      page.getByRole("button", { name: "Choose a system" }),
     ).toBeVisible();
     await expect(systemField).toHaveAttribute("aria-invalid", "true");
     await expect(page).toHaveURL(/\/slos\/new/);
@@ -85,7 +85,7 @@ test.describe("SLOs", () => {
     await targetInput.fill("150");
     await targetInput.blur();
     await expect(
-      page.getByRole("button", { name: "Enter a number from 0 to 100%." }),
+      page.getByRole("button", { name: "Enter a number from 0 to 100%" }),
     ).toBeVisible();
     await expect(targetInput).toHaveAttribute("aria-invalid", "true");
 
@@ -93,7 +93,7 @@ test.describe("SLOs", () => {
     await targetInput.fill("-5");
     await targetInput.blur();
     await expect(
-      page.getByRole("button", { name: "Enter a number from 0 to 100%." }),
+      page.getByRole("button", { name: "Enter a number from 0 to 100%" }),
     ).toBeVisible();
     await expect(targetInput).toHaveAttribute("aria-invalid", "true");
 
@@ -105,7 +105,7 @@ test.describe("SLOs", () => {
     await windowInput.fill("0");
     await windowInput.blur();
     await expect(
-      page.getByRole("button", { name: "Enter a time from 1 day to 3650 days." }),
+      page.getByRole("button", { name: "Enter a time from 1 day to 3650 days" }),
     ).toBeVisible();
     await expect(windowInput).toHaveAttribute("aria-invalid", "true");
 

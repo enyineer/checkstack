@@ -384,7 +384,7 @@ export function MirrorsSection({
                 Unsaved changes
               </span>
               <Button variant="ghost" onClick={() => setRules([...baseline])}>
-                Discard
+                Discard changes
               </Button>
             </>
           )}

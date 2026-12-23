@@ -162,7 +162,7 @@ test.describe("automations", () => {
 
     // Success: a toast confirms creation and we land on the edit page (the
     // heading becomes the automation name).
-    await expect(page.getByText(`Created ${AUTOMATION_NAME}`)).toBeVisible({
+    await expect(page.getByText(`${AUTOMATION_NAME} created.`)).toBeVisible({
       timeout: 15_000,
     });
     await expect(page).toHaveURL(/\/automations\/[^/]+$/);

@@ -198,7 +198,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     await save.click();
     // Create succeeds and redirects to the new automation's edit page.
     await expect(
-      memberPage.getByText(`Created ${AUTOMATION_NAME}`),
+      memberPage.getByText(`${AUTOMATION_NAME} created.`),
     ).toBeVisible({ timeout: NAV });
     await memberPage.waitForURL(
       (url) =>
