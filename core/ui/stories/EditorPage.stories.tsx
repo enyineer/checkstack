@@ -2,6 +2,7 @@ import React from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { userEvent, within } from "storybook/test";
 import {
+  EditorSectionIndex,
   EditorBody,
   EditorSaveBar,
   EditorSection,
@@ -131,5 +132,22 @@ export const WithPublish: Story = {
         publish={<Button variant="secondary">Publish</Button>}
       />
     </div>
+  ),
+};
+
+/** The section index on its own, for an editor that lays out its columns itself. */
+export const IndexAlone: Story = {
+  globals: { viewport: { value: "wide" } },
+  render: () => (
+    <EditorSectionIndex
+      sections={[
+        { id: "what", title: "What", anchor: "index-what" },
+        { id: "when", title: "When", anchor: "index-when" },
+        { id: "systems", title: "Affected systems", anchor: "index-systems" },
+      ]}
+      issues={{ systems: 1 }}
+      active="when"
+      onJump={() => {}}
+    />
   ),
 };

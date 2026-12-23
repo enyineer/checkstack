@@ -353,7 +353,8 @@ export function describeQueueContract<Config>({
         expect(job.priority).toBe(7);
         expect(job.attempts).toBe(0);
         expect(job.timestamp.getTime()).toBeGreaterThanOrEqual(before - 1000);
-        expect(job.dueAt).toEqual(job.timestamp);
+        // Due at once. A queue may read the clock twice, so not to the millisecond.
+        expect(Math.abs(job.dueAt.getTime() - job.timestamp.getTime())).toBeLessThan(1000);
         expect(job.data).toEqual({
           at: "1970-01-01T00:00:00.000Z",
           nested: [1, { a: null }],

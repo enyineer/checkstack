@@ -87,7 +87,7 @@ If you leave both off, you can re-install the same plugin later and pick up wher
 
 If you tick **Delete the plugin's database tables**, the data is gone (`DROP SCHEMA ... CASCADE`). Take a Postgres backup first.
 
-Plugins that other installed plugins depend on cannot be uninstalled in isolation. The uninstall dialog lists dependents and asks you whether to cascade the uninstall. See [Plugin troubleshooting](/checkstack/user-guide/troubleshooting/plugins/#uninstall-behaviour).
+Plugins that other installed plugins depend on cannot be uninstalled in isolation. The uninstall dialog lists dependents and asks you whether to cascade the uninstall. See [Plugin troubleshooting](/checkstack/user-guide/troubleshooting/plugins/#uninstall-behavior).
 
 ## Where are my secrets stored?
 

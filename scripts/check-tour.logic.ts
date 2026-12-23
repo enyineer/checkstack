@@ -42,6 +42,7 @@ export interface TourGap {
  * `defineTourContribution({ exempt })` next to its route.
  */
 const SETTINGS_NODES: ReadonlySet<string> = new Set([
+  IaNodes.settings,
   IaNodes.settingsPersonal,
   IaNodes.settingsOrganization,
   IaNodes.settingsPlatform,
