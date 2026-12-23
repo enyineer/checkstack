@@ -50,7 +50,7 @@ describe("Automations list", () => {
       ui: <AutomationsListPanel />,
       apis: [mockApi(AutomationApi, { ...registry, listAutomations: backendDown })],
     });
-    expect(await view.findByText("Could not load automations")).toBeTruthy();
+    expect(await view.findByText("Could not load the automations.")).toBeTruthy();
     expect(view.queryByText("No automations yet")).toBeNull();
     expect(view.queryByText("Automate your first response")).toBeNull();
   });
@@ -99,7 +99,7 @@ describe("Run as (service account) picker", () => {
       ui: picker,
       apis: [mockApi(AuthApi, { getBindableApplications: backendDown })],
     });
-    expect(await view.findByText("Could not load service accounts")).toBeTruthy();
+    expect(await view.findByText("Could not load the service accounts.")).toBeTruthy();
     expect(view.queryByText("No service accounts available")).toBeNull();
   });
 

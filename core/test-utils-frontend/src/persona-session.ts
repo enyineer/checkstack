@@ -15,7 +15,7 @@ interface PersonaSession {
 }
 
 export interface PersonaSessionApi {
-  useSession: () => { data?: PersonaSession; isPending: boolean; error?: Error };
+  useSession: () => { data?: PersonaSession; isPending: boolean };
   getSession: () => Promise<{ data?: PersonaSession; error?: Error }>;
   signIn: () => Promise<{ data?: PersonaSession; error?: Error }>;
   signInWithSocial: () => Promise<void>;

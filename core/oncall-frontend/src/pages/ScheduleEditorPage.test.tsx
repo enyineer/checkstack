@@ -206,7 +206,7 @@ describe("schedule editor: edit", () => {
       routeParams: { scheduleId: "sched-1" },
       apis: [api({ getFails: true }), ...enrichment],
     });
-    expect(await view.findByText("Could not load the schedule")).toBeTruthy();
+    expect(await view.findByText("Could not load the schedule.")).toBeTruthy();
     expect(nameInput(view)).toBeNull();
   });
 });

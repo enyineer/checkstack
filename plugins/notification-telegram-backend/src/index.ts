@@ -1,4 +1,4 @@
-import { describeDeliveryError, failureOfStatus, type NotificationFailureKind, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { failureOfStatus, type NotificationFailureKind, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { Bot } from "grammy";
 import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
@@ -14,7 +14,7 @@ import {
   TELEGRAM_WEBHOOK_SECRET_PATTERN,
 } from "./interactions";
 import { pluginMetadata } from "./plugin-metadata";
-import { extractErrorMessage, defineForm, field } from "@checkstack/common";
+import { egressErrorText, extractErrorMessage, defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schema
@@ -377,7 +377,7 @@ function createTelegramStrategy({
           thread: notification.thread,
         });
       } catch (error) {
-        const message = describeDeliveryError({ error });
+        const message = egressErrorText({ error });
         return {
           success: false,
           error: `Failed to send Telegram message: ${message}`,
@@ -410,7 +410,7 @@ function createTelegramStrategy({
           thread: undefined,
         });
       } catch (error) {
-        const message = describeDeliveryError({ error });
+        const message = egressErrorText({ error });
         return {
           success: false,
           error: `Failed to send Telegram digest: ${message}`,

@@ -152,6 +152,8 @@ export default createBackendPlugin({
 });
 ```
 
+A failed test may return the raw text of the error. The platform turns a system code (`getaddrinfo ENOTFOUND jira.example.com`) into a sentence ("Could not resolve host "jira.example.com".") and keeps the raw text under `details`.
+
 The extension point erases each provider at the registry boundary with `defineIntegrationProvider`, which wraps `testConnection` and `getConnectionOptions` so they receive configs parsed through the provider's schema. Call `defineIntegrationProvider` yourself only to register into a registry directly in a test.
 
 ## Dynamic options for action config forms

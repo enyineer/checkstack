@@ -178,7 +178,8 @@ describe("RoleEditorPage: routes", () => {
       path: "/settings/access/role/oncall",
       extra: { "auth.getRoles": new Error("backend down") },
     });
-    expectPresent(await screen().findByText(/backend down/));
+    expectPresent(await screen().findByText("Could not load the role."));
+    expect(screen().queryByText(/backend down/)).toBeNull();
     expect(screen().queryByLabelText(/^Name/)).toBeNull();
   });
 

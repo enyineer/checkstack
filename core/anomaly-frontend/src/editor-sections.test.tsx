@@ -151,7 +151,7 @@ describe("anomaly editor sections", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load anomaly settings")).toBeTruthy();
+    expect(await view.findByText("Could not load the anomaly settings.")).toBeTruthy();
     expect(view.queryAllByRole("switch")).toHaveLength(0);
   });
 
@@ -176,7 +176,7 @@ describe("anomaly editor sections", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load anomaly exceptions")).toBeTruthy();
+    expect(await view.findByText("Could not load the anomaly exceptions.")).toBeTruthy();
     expect(view.queryAllByRole("switch")).toHaveLength(0);
   });
 

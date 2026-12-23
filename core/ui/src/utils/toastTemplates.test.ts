@@ -49,7 +49,7 @@ describe("toastError", () => {
     toastError(toast, "Failed to delete check", null);
 
     expect(toast.error).toHaveBeenCalledWith(
-      "Failed to delete check: An error occurred",
+      "Failed to delete check: Something went wrong. Try again in a moment.",
     );
   });
 

@@ -1,4 +1,4 @@
-import { extractErrorMessage } from "@checkstack/common";
+import { egressErrorText } from "@checkstack/common";
 import type { DownloadErrorKind } from "@checkstack/outbound-proxy-common";
 
 /** What a transport failure means, classified. */
@@ -57,7 +57,7 @@ function codeOf(error: unknown): string {
 }
 
 function messageOf(error: unknown): string {
-  return extractErrorMessage(error);
+  return egressErrorText({ error });
 }
 
 /**

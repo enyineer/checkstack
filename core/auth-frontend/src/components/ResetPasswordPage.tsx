@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router";
 import { Lock, CheckCircle, AlertCircle } from "lucide-react";
 import { AuthApi, authRoutes, passwordSchema } from "@checkstack/auth-common";
-import { resolveRoute, extractErrorMessage} from "@checkstack/common";
+import { resolveRoute, userFacingErrorText } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
@@ -92,13 +92,15 @@ export const ResetPasswordPage = () => {
       });
 
       if (response.error) {
-        setError(response.error.message ?? "Failed to reset password");
+        setError(
+          userFacingErrorText({ error: response.error, fallback: "Failed to reset password" }),
+        );
       } else {
         setSuccess(true);
       }
     } catch (error_) {
       setError(
-        extractErrorMessage(error_, "Failed to reset password")
+        userFacingErrorText({ error: error_, fallback: "Failed to reset password" })
       );
     } finally {
       setLoading(false);

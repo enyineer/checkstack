@@ -24,7 +24,7 @@ describe("MemoryList", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load memories")).toBeTruthy();
+    expect(await view.findByText("Could not load the memories.")).toBeTruthy();
     expect(view.queryByText("No memories yet")).toBeNull();
   });
 

@@ -1,6 +1,7 @@
 import React from "react";
 import type { GatedRead, ReadScope } from "@checkstack/frontend-api";
 import { ListEmptyState } from "./ListEmptyState";
+import { LoadingSkeleton, type LoadingKind } from "./LoadingSkeleton";
 import { QueryErrorState } from "./QueryErrorState";
 import { Skeleton } from "./Skeleton";
 
@@ -77,13 +78,19 @@ export interface QueryBoundaryProps<TData> {
   queries?: GatedRead<unknown>[];
   /**
    * What the query loads, plural ("health checks"): names the error headline
-   * ("Could not load health checks") and the default empty state
+   * ("Could not load the health checks.") and the default empty state
    * ("No health checks yet", or "No health checks you can see" when the
-   * result is filtered to the caller's grants). Omit it for the generic
-   * "Something went wrong" error headline (and "items" in the empty state).
+   * result is filtered to the caller's grants). Without it they read "Could not
+   * load this." and "No items yet".
    */
   resource?: string;
-  /** Skeleton shown while loading; mimic the final layout. Default: one card. */
+  /**
+   * The loading frame of a page or a big section, by what it becomes: `table`,
+   * `cards`, `detail` or `form`. After three seconds it says "Still loading...".
+   * Default: one card, for a small section.
+   */
+  kind?: LoadingKind;
+  /** A loading frame of your own, when none of the kinds fits. Wins over `kind`. */
   loading?: React.ReactNode;
   /**
    * Shown when the caller may not read the data. Default: nothing, so a
@@ -164,7 +171,7 @@ function renderEmpty({
  * <QueryBoundary
  *   query={checks}
  *   resource="health checks"
- *   loading={<HealthCheckListSkeleton />}
+ *   kind="table"
  *   empty={{ description: "Create a check to start monitoring." }}
  *   isEmpty={(data) => data.items.length === 0}
  * >
@@ -176,6 +183,7 @@ export function QueryBoundary<TData>({
   query,
   queries,
   resource,
+  kind,
   loading,
   denied,
   empty,
@@ -195,7 +203,8 @@ export function QueryBoundary<TData>({
 
   switch (state.kind) {
     case "loading": {
-      return <>{loading ?? <Skeleton variant="card" />}</>;
+      if (loading !== undefined) return <>{loading}</>;
+      return kind ? <LoadingSkeleton kind={kind} /> : <Skeleton variant="card" />;
     }
     case "denied": {
       return <>{denied ?? null}</>;

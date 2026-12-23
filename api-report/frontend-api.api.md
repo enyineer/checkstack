@@ -12,7 +12,22 @@ const ALL_ENVIRONMENTS: "all"
 
 ### AccessApi
 ```ts
-interface AccessApi { useAccess(accessRule: AccessRule): { loading: boolean; allowed: boolean; }; useCanAccessType(params: { accessRule: AccessRule; objectType: ResourceType; parentType?: ResourceType; }): { loading: boolean; allowed: boolean; }; useSurfaceAccess(procedure: ProcedureWithMeta): { loading: boolean; allowed: boolean; }; useGateAccess(gate: Gate): { loading: boolean; allowed: boolean; }; useGatePrincipal(): { loading: boolean; principal: GatePrincipal; }; useResourceAccess(params: { accessRule: AccessRule; objectType: ResourceType; resourceIds: string[]; action?: "read" | "operate" | "manage"; }): { loading: boolean; hasGlobal: boolean; canAccess: (id: string) => boolean; }; useIsAuthenticated(): { loading: boolean; isAuthenticated: boolean; }; useProcedureAccess(procedure: ProcedureWithMeta, input?: unknown): { loading: boolean; allowed: boolean; viaGlobalRule?: boolean; }; useUsableAccess(procedure: ProcedureWithMeta): { loading: boolean; allowed: boolean; }; }
+interface AccessApi { useAccess(accessRule: AccessRule): { loading: boolean; allowed: boolean; }; useCanAccessType(params: { accessRule: AccessRule; objectType: ResourceType; parentType?: ResourceType; }): { loading: boolean; allowed: boolean; }; useSurfaceAccess(procedure: ProcedureWithMeta): { loading: boolean; allowed: boolean; }; useGateAccess(gate: Gate): AccessVerdict; useGatePrincipal(): GatePrincipalResult; useResourceAccess(params: { accessRule: AccessRule; objectType: ResourceType; resourceIds: string[]; action?: "read" | "operate" | "manage"; }): { loading: boolean; hasGlobal: boolean; canAccess: (id: string) => boolean; }; useIsAuthenticated(): { loading: boolean; isAuthenticated: boolean; }; useProcedureAccess(procedure: ProcedureWithMeta, input?: unknown): AccessVerdict & { viaGlobalRule?: boolean; }; useUsableAccess(procedure: ProcedureWithMeta): { loading: boolean; allowed: boolean; }; }
+```
+
+### AccessFact
+```ts
+interface AccessFact<TOutput> { data: TOutput | undefined; isLoading: boolean; failure?: AccessFailure; }
+```
+
+### AccessFailure
+```ts
+interface AccessFailure { error: Error; retry: () => void; }
+```
+
+### AccessVerdict
+```ts
+interface AccessVerdict { loading: boolean; allowed: boolean; failure?: AccessFailure; }
 ```
 
 ### AllPagesData
@@ -47,7 +62,7 @@ const AppBannerSlot: SlotDefinition<undefined, SlotOrdering>
 
 ### AppQueryClient
 ```ts
-class AppQueryClient { #invalidateAfterFirstLoad({ query, refetchType, }: { query: Query; refetchType: InvalidateQueryFilters["refetchType"]; }): Promise<void>; #private: any; cancelQueries<TTaggedQueryKey extends QueryKey = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, cancelOptions?: CancelOptions): Promise<void>; clear(): void; constructor(config: QueryClientConfig | undefined);  ...[len=6295 sha1=90164475ba57]
+class AppQueryClient { #invalidateAfterFirstLoad({ query, refetchType, }: { query: Query; refetchType: InvalidateQueryFilters["refetchType"]; }): Promise<void>; #private: any; cancelQueries<TTaggedQueryKey extends QueryKey = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, cancelOptions?: CancelOptions): Promise<void>; clear(): void; constructor(config: QueryClientConfig); defaultMutat ...[len=6283 sha1=16038d4ddfee]
 ```
 
 ### AppRoute
@@ -273,6 +288,11 @@ interface FrontendPlugin { metadata: PluginMetadata; extensions?: Extension[]; a
 ### FrontendSettingsRegistrations
 ```ts
 interface FrontendSettingsRegistrations { pages?: SettingsPageRegistration[]; sections?: SettingsSectionRegistration[]; }
+```
+
+### GatePrincipalResult
+```ts
+interface GatePrincipalResult { loading: boolean; principal: GatePrincipal; failure?: AccessFailure; }
 ```
 
 ### GateVerdict
@@ -677,7 +697,7 @@ const QueryClientProvider: ({ client, children }: QueryClientProviderProps) => R
 
 ### QueryProcedure
 ```ts
-interface QueryProcedure<TInput, TOutput> { useGatedQuery: (input?: TInput, options?: GatedReadOptions<TOutput>) => GatedRead<TOutput>; useAccessFactQuery: (input: TInput, options: GatedReadOptions<TOutput> & { enabled: boolean; }) => UseQueryResult<TOutput, Error>; procedure: ProcedureWithMeta; call: (input: TInput) => Promise<TOutput>; }
+interface QueryProcedure<TInput, TOutput> { useGatedQuery: (input?: TInput, options?: GatedReadOptions<TOutput>) => GatedRead<TOutput>; useAccessFactQuery: (input: TInput, options: GatedReadOptions<TOutput> & { enabled: boolean; }) => AccessFact<TOutput>; procedure: ProcedureWithMeta; call: (input: TInput) => Promise<TOutput>; }
 ```
 
 ### QueryProcedureInput
@@ -1023,6 +1043,11 @@ function auditManageCapabilities({ plugins, teamScopableTypes, }: { plugins: rea
 ### auditSettingsTreeRoutes
 ```ts
 function auditSettingsTreeRoutes({ plugins, }: { plugins: readonly FrontendPlugin[]; }): SettingsTreeRouteGap[]
+```
+
+### backoffMs
+```ts
+function backoffMs({ attempt, baseMs }: { attempt: number; baseMs: number; }): number
 ```
 
 ### bestMatch
@@ -1453,6 +1478,16 @@ function resolveViewableMentions({ refs, }: { refs: MentionRef[]; }): Promise<Se
 ### resolveViewableRoute
 ```ts
 function resolveViewableRoute({ ref, viewable, toRoute, }: { ref: MentionRef; viewable: Set<string> | undefined; toRoute: (ref: MentionRef) => string | undefined; }): string | undefined
+```
+
+### retryRead
+```ts
+function retryRead(failureCount: number, error: unknown): boolean
+```
+
+### retryReadOnMount
+```ts
+function retryReadOnMount({ state }: FailedRead, now?: number): boolean
 ```
 
 ### revealTarget

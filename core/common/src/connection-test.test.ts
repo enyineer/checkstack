@@ -50,6 +50,32 @@ describe("runConnectionTest", () => {
       },
     });
     expect(result.ok).toBe(false);
-    expect(result.message).toContain("ECONNREFUSED");
+    expect(result.message).toBe("Connection refused.");
+    expect(result.details).toBe("ECONNREFUSED");
+  });
+});
+
+describe("a failed test never shows a system code", () => {
+  const codes = ["getaddrinfo ENOTFOUND jira.example.com", "connect ECONNREFUSED 10.0.0.1:443", "read ECONNRESET"];
+
+  it("words a code that was thrown or returned, and keeps it under details", async () => {
+    for (const raw of codes) {
+      for (const test of [
+        () => Promise.reject(new Error(raw)),
+        () => ({ ok: false, message: raw }),
+      ]) {
+        const result = await runConnectionTest({ test });
+        expect(result.message).not.toMatch(/\bE[A-Z]{4,}\b|getaddrinfo/);
+        expect(result.details).toBe(raw);
+      }
+    }
+  });
+
+  it("leaves a sentence of the contributor alone", async () => {
+    const result = await runConnectionTest({
+      test: () => ({ ok: false, message: "Jira timed out after 10 seconds. Check the address." }),
+    });
+    expect(result.message).toBe("Jira timed out after 10 seconds. Check the address.");
+    expect(result.details).toBeUndefined();
   });
 });

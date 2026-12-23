@@ -84,7 +84,7 @@ describe("public incident detail page", () => {
         }),
       ],
     });
-    expect(await view.findByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(await view.findByRole("button", { name: "Try again" })).toBeTruthy();
     expect(view.queryByText("Incident not found")).toBeNull();
   });
 });

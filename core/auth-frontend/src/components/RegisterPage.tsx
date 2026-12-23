@@ -4,7 +4,7 @@ import { AlertCircle } from "lucide-react";
 import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "../api";
 import { AuthApi, authRoutes, passwordSchema } from "@checkstack/auth-common";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, userFacingErrorText } from "@checkstack/common";
 import {
   Button,
   Input,
@@ -14,6 +14,7 @@ import {
   CardFooter,
   Alert,
   AlertIcon,
+  QueryErrorState,
   AlertContent,
   AlertTitle,
   AlertDescription,
@@ -42,6 +43,7 @@ export const RegisterPage = () => {
     strategies,
     loading: strategiesLoading,
     error: strategiesError,
+    retry: retryStrategies,
   } = useEnabledStrategies();
   const authBetterClient = getAuthClientLazy();
   const toast = useToast();
@@ -78,7 +80,9 @@ export const RegisterPage = () => {
     );
     if (signUp.ok) {
       if (signUp.value.error) {
-        toast.error(signUp.value.error.message ?? "Registration failed");
+        toast.error(
+          userFacingErrorText({ error: signUp.value.error, fallback: "Registration failed" }),
+        );
       } else {
         // Use full page navigation to ensure session state refreshes in navbar
         globalThis.location.href = "/";
@@ -186,15 +190,14 @@ export const RegisterPage = () => {
             title="Sign up"
           />
           <CardContent>
-            <Alert variant="error">
-              <AlertIcon>
-                <AlertCircle className="h-4 w-4" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>Registration could not be loaded</AlertTitle>
-                <AlertDescription>{loadError.message}</AlertDescription>
-              </AlertContent>
-            </Alert>
+            <QueryErrorState
+              error={loadError}
+              onRetry={() => {
+                if (strategiesError) retryStrategies();
+                if (registrationRead.state === "error") void registrationRead.refetch();
+              }}
+              resource="sign-up options"
+            />
           </CardContent>
         </Card>
       </div>

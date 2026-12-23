@@ -3,9 +3,11 @@ import { FileQuestion } from "lucide-react";
 import {
   BackLink as UiBackLink,
   EmptyState,
+  ErrorDetailsProvider,
   LoadingSpinner,
   MarkdownBlock,
   QueryErrorState,
+  StillLoading,
   type MentionResolver,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -98,10 +100,37 @@ export const Description: React.FC<{
     </MarkdownBlock>
   ) : null;
 
+/** The one loading frame of a public page; it says so when it takes long. */
+export const PublicLoading: React.FC = () => (
+  <div className="space-y-3">
+    <LoadingSpinner />
+    <StillLoading />
+  </div>
+);
+
 export const LoadingShell: React.FC = () => (
   <div className="flex min-h-dvh items-center justify-center bg-background">
-    <LoadingSpinner />
+    <PublicLoading />
   </div>
+);
+
+/**
+ * A read that failed on a public page, whatever the reason: one neutral
+ * sentence and "Try again". Never the raw text, not even for a signed-in
+ * person who opens the page inside the app.
+ */
+export const PublicReadError: React.FC<{
+  error: Error;
+  onRetry: () => void;
+}> = ({ error, onRetry }) => (
+  <ErrorDetailsProvider show={false}>
+    <QueryErrorState
+      error={error}
+      onRetry={onRetry}
+      title="This status page is not available right now."
+      className="max-w-md"
+    />
+  </ErrorDetailsProvider>
 );
 
 /** A read that failed is not "not found": say so, with a retry. */
@@ -113,7 +142,7 @@ export const ErrorShell: React.FC<{
 }> = ({ backHref, slug, error, onRetry }) => (
   <DetailShell backHref={backHref} {...(slug ? { slug } : {})}>
     <PublicBackLink href={backHref} />
-    <QueryErrorState error={error} onRetry={onRetry} />
+    <PublicReadError error={error} onRetry={onRetry} />
   </DetailShell>
 );
 

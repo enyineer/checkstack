@@ -44,7 +44,7 @@ describe("InstalledPluginsPage reads", () => {
       overrides: [signedOutSession],
       apis: [mockApi(PluginManagerApi, { list: backendDown })],
     });
-    expect(await view.findByText("Could not load plugins")).toBeTruthy();
+    expect(await view.findByText("Could not load the plugins.")).toBeTruthy();
     expect(view.queryByText(EMPTY_TEXT)).toBeNull();
   });
 

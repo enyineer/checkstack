@@ -6,8 +6,8 @@ import {
   cn,
   DataTable,
   type DataTableColumn,
-  Alert,
-  LoadingSpinner,
+  LoadingSkeleton,
+  QueryErrorState,
   Select,
   SelectContent,
   SelectItem,
@@ -27,7 +27,6 @@ import {
   deliveryAttemptToKind,
 } from "@checkstack/notification-common";
 import type { DeliveryAttempt } from "@checkstack/notification-common";
-import { extractErrorMessage } from "@checkstack/common";
 import { summarizeDeliveryAttempts } from "../components/notificationDisplay.logic";
 import {
   ATTEMPT_PAGE_SIZE,
@@ -256,29 +255,13 @@ export const DeliveryAttemptsSection = () => {
 
       {attemptsRead.state === "denied" || attemptsRead.state === "idle" ? null : attemptsRead.state ===
         "loading" ? (
-        <Card className="p-8">
-          <div className="flex justify-center">
-            <LoadingSpinner size="md" />
-          </div>
-        </Card>
+        <LoadingSkeleton kind="table" />
       ) : attemptsRead.state === "error" ? (
-        <Alert variant="error">
-          <div className="flex items-center justify-between gap-4">
-            <span>
-              Failed to load delivery attempts:{" "}
-              {extractErrorMessage(attemptsRead.error, "Unknown error")}
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                void attemptsRead.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          </div>
-        </Alert>
+        <QueryErrorState
+          error={attemptsRead.error}
+          onRetry={() => void attemptsRead.refetch()}
+          resource="delivery attempts"
+        />
       ) : attempts.length === 0 ? (
         <EmptyState
           icon={<Send className="h-12 w-12" />}

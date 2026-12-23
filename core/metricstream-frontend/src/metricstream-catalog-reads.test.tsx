@@ -56,7 +56,7 @@ describe("System hub metrics section", () => {
       apis: [mockApi(MetricstreamApi, { listStreamsForSystem: backendDown })],
     });
     expect(
-      await view.findByText("Could not load linked metric streams"),
+      await view.findByText("Could not load the linked metric streams."),
     ).toBeTruthy();
   });
 
@@ -90,7 +90,7 @@ describe("Metric streams list page", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load streams")).toBeTruthy();
+    expect(await view.findByText("Could not load the streams.")).toBeTruthy();
     expect(view.queryByText("Turn your metrics into health")).toBeNull();
   });
 

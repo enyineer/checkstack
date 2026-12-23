@@ -19,7 +19,7 @@ import { ORPCError } from "@orpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
-  extractErrorMessage,
+  egressErrorText,
   isSecretClearSentinel,
   resolveText,
   type ReadScope,
@@ -1406,6 +1406,6 @@ function matchesBindingFilter({
 function safeMessage(error: unknown): string {
   // The message is the source/guard's own text (e.g. "connection refused",
   // "scheme not allowed"); it never contains config values.
-  const message = extractErrorMessage(error);
+  const message = egressErrorText({ error });
   return message.length > 0 ? message : "Connection test failed";
 }

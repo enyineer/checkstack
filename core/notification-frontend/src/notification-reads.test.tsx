@@ -107,7 +107,7 @@ describe("FollowingSection", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load what you follow")).toBeTruthy();
+    expect(await view.findByText("Could not load what you follow.")).toBeTruthy();
     expect(view.queryByText(/You do not follow anything yet/)).toBeNull();
   });
 
@@ -140,7 +140,7 @@ describe("TeamChannelsSection", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load the team's channels")).toBeTruthy();
+    expect(await view.findByText("Could not load the team's channels.")).toBeTruthy();
     expect(view.queryByText(/This team has no channels yet/)).toBeNull();
   });
 

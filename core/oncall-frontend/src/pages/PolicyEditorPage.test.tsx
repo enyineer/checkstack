@@ -279,7 +279,7 @@ describe("policy editor: edit", () => {
       routeParams: { policyId: "pol-1" },
       apis: api({ getFails: true }),
     });
-    expect(await view.findByText("Could not load the policy")).toBeTruthy();
+    expect(await view.findByText("Could not load the policy.")).toBeTruthy();
     expect(nameInput(view)).toBeNull();
   });
 });

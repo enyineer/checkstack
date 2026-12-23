@@ -134,6 +134,15 @@ export function requiredMessage({
   return `${verb === "enter" ? "Enter" : "Choose"} ${noun}.`;
 }
 
+/** A thing that starts with its own article or pronoun needs no "the". */
+const HAS_FIRST_WORD =
+  /^(?:the|this|that|these|those|a|an|all|your|its|their|what|who)\s/i;
+
+/** The `resource` of a list as a thing: "jobs" -> "the jobs"; "your teams" stays. */
+export function resourceThing({ resource }: { resource: string }): string {
+  return HAS_FIRST_WORD.test(resource) ? resource : `the ${resource}`;
+}
+
 /** What to say when something could not be loaded: "Could not load the jobs." */
 export function loadErrorText({ thing }: { thing: string }): string {
   return `Could not load ${thing}.`;

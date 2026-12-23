@@ -85,7 +85,7 @@ describe("ScriptPackagesSettingsPage: read-only for the read rule", () => {
 describe("ScriptPackagesSettingsPage: no false all-clear", () => {
   it("shows a failed audit read as an error, never as no vulnerabilities", async () => {
     const view = await renderPage({ rules: [READ] });
-    expect(await view.findByText("Could not load audit findings")).toBeTruthy();
+    expect(await view.findByText("Could not load the audit findings.")).toBeTruthy();
     expect(view.queryByText(/No known vulnerabilities/)).toBeNull();
     expect(view.queryByText("clean")).toBeNull();
     // The value-only reads that failed are named, not shown as "unknown".
@@ -97,7 +97,7 @@ describe("ScriptPackagesSettingsPage: no false all-clear", () => {
       rules: [READ],
       api: packagesApi({ listPackages: failing }),
     });
-    expect(await view.findByText("Could not load packages")).toBeTruthy();
+    expect(await view.findByText("Could not load the packages.")).toBeTruthy();
     expect(view.queryByText(/No packages yet/)).toBeNull();
   });
 });

@@ -200,7 +200,7 @@ describe("Maintenance editor page: edit", () => {
       routeParams: { maintenanceId: "mt-1" },
       apis: [maintenanceApi({ getFails: true })],
     });
-    expect(await view.findByText("Could not load the maintenance")).toBeTruthy();
+    expect(await view.findByText("Could not load the maintenance.")).toBeTruthy();
     expect(view.queryByLabelText("Title", { exact: false })).toBeNull();
   });
 });

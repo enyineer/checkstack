@@ -67,7 +67,7 @@ describe("Log streams list page", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load streams")).toBeTruthy();
+    expect(await view.findByText("Could not load the streams.")).toBeTruthy();
     expect(view.queryByText(/Turn your logs into health/)).toBeNull();
   });
 
@@ -109,7 +109,7 @@ describe("Pattern occurrences chart", () => {
 
   it("shows a failed read as an error, never as 'No occurrences'", async () => {
     const view = await renderChart({ as: reader(), apis: [failing()] });
-    expect(await view.findByText("Could not load pattern occurrences")).toBeTruthy();
+    expect(await view.findByText("Could not load the pattern occurrences.")).toBeTruthy();
     expect(view.queryByText("No occurrences in this range")).toBeNull();
   });
 
@@ -134,7 +134,7 @@ describe("Correlated logs panel", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load correlated logs")).toBeTruthy();
+    expect(await view.findByText("Could not load the correlated logs.")).toBeTruthy();
   });
 
   it("is not mounted by the trace view for a caller who may not read logs", () => {
@@ -167,7 +167,7 @@ describe("System hub logs card", () => {
 
   it("shows a failed read as an error, not as an absent card", async () => {
     const view = await renderCard({ as: reader(), apis: [failing()] });
-    expect(await view.findByText("Could not load linked log streams")).toBeTruthy();
+    expect(await view.findByText("Could not load the linked log streams.")).toBeTruthy();
   });
 
   it("renders nothing and calls nothing for a caller who may not read", async () => {

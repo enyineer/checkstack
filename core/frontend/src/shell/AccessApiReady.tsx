@@ -1,9 +1,13 @@
 import React, { useRef } from "react";
+import { ErrorDetailsProvider } from "@checkstack/ui";
 import { accessApiRef, isPlaceholderApi, useApi } from "@checkstack/frontend-api";
+import { ConnectionNotice } from "../components/ConnectionNotice";
 
 /**
  * Holds the children back until the caller's access facts have arrived. Mounted
- * only under the REAL AccessApi (the placeholder has no hooks to call).
+ * only under the REAL AccessApi (the placeholder has no hooks to call). While
+ * they cannot be loaded the frame says so and the app keeps asking: nobody is
+ * treated as signed out because a request failed.
  */
 function PrincipalReady({
   fallback,
@@ -12,10 +16,21 @@ function PrincipalReady({
   fallback: React.ReactNode;
   children: React.ReactNode;
 }): React.ReactElement {
-  const { loading } = useApi(accessApiRef).useGatePrincipal();
+  const { loading, principal, failure } = useApi(accessApiRef).useGatePrincipal();
   const arrived = useRef(false);
   if (!loading) arrived.current = true;
-  return <>{arrived.current ? children : fallback}</>;
+  if (!arrived.current) {
+    return (
+      <>
+        {fallback}
+        <ConnectionNotice error={failure?.error} onRetry={failure?.retry} />
+      </>
+    );
+  }
+  // The raw text of a failure is for the people who run Checkstack.
+  return (
+    <ErrorDetailsProvider show={principal.isAuthenticated}>{children}</ErrorDetailsProvider>
+  );
 }
 
 /**

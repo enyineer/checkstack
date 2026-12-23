@@ -64,6 +64,16 @@ blob (or `undefined` in dev). It is consumed in two places:
   renders immediately and skips the reachability probe. A seeded cross-origin
   `baseUrl` (the rare misconfigured `BASE_URL` case) still runs the
   fetch-and-probe path so the loud diagnostic is preserved.
+- A server that does not answer `/api/config`, the session or the caller's access
+  rules keeps the loading frame on screen. After three seconds it says "Still
+  loading...", after five "Checkstack cannot be reached. Trying again..." with
+  "Try again now". The app keeps asking with growing waits and opens the page the
+  person was on as soon as the server is back. Only an answer of the server (an
+  empty session or a 401) counts as signed out.
+- A page whose code could not be fetched shows `PageLoadFailure`. While the
+  server is away it asks from time to time and loads the page again when it
+  answers. When the server answers at once, the page itself is broken and it
+  waits for "Reload page", so it never reloads in a loop.
 
 ## Plugin loading
 

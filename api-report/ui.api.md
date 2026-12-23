@@ -1000,9 +1000,9 @@ interface EmptyHintProps extends React.HTMLAttributes<HTMLParagraphElement> { ic
 const EmptyState: React.FC<EmptyStateProps>
 ```
 
-### ErrorState
+### ErrorDetailsProvider
 ```ts
-const ErrorState: React.FC<ErrorStateProps>
+function ErrorDetailsProvider({ show, children, }: { show: boolean; children: React.ReactNode; }): React.ReactElement
 ```
 
 ### ExprStage
@@ -1455,6 +1455,16 @@ function ListboxOption({ id, selected, active, disabled, onSelect, onHover, mana
 interface ListboxOptionProps { id?: string; selected?: boolean; active?: boolean; disabled?: boolean; onSelect: () => void; onHover?: () => void; managedFocus?: boolean; icon?: React.ReactNode; description?: React.ReactNode; multiline?: boolean; trailing?: React.ReactNode; className?: string; children: React.ReactNode; }
 ```
 
+### LoadingKind
+```ts
+type LoadingKind = "table" | "cards" | "detail" | "form";
+```
+
+### LoadingSkeleton
+```ts
+function LoadingSkeleton({ kind, className, }: { kind: LoadingKind; className?: string; }): React.ReactElement
+```
+
 ### LoadingSpinner
 ```ts
 const LoadingSpinner: React.FC<LoadingSpinnerProps>
@@ -1872,12 +1882,12 @@ type ProgressTone = "default" | "ok" | "warn" | "down" | "info";
 
 ### QueryBoundary
 ```ts
-function QueryBoundary<TData>({ query, queries, resource, loading, denied, empty, idle, isEmpty, isMissing, missing, children, }: QueryBoundaryProps<TData>): React.ReactElement
+function QueryBoundary<TData>({ query, queries, resource, kind, loading, denied, empty, idle, isEmpty, isMissing, missing, children, }: QueryBoundaryProps<TData>): React.ReactElement
 ```
 
 ### QueryBoundaryProps
 ```ts
-interface QueryBoundaryProps<TData> { query: GatedRead<TData>; queries?: GatedRead<unknown>[]; resource?: string; loading?: React.ReactNode; denied?: React.ReactNode; empty?: React.ReactNode | ((props: { scope: ReadScope; }) => React.ReactNode) | EmptyPreset; isEmpty?: (data: TData) => boolean; idle?: React.ReactNode; isMissing?: (data: TData) => boolean; missing?: React.ReactNode; children: (data: TData) => React.ReactNode; }
+interface QueryBoundaryProps<TData> { query: GatedRead<TData>; queries?: GatedRead<unknown>[]; resource?: string; kind?: LoadingKind; loading?: React.ReactNode; denied?: React.ReactNode; empty?: React.ReactNode | ((props: { scope: ReadScope; }) => React.ReactNode) | EmptyPreset; isEmpty?: (data: TData) => boolean; idle?: React.ReactNode; isMissing?: (data: TData) => boolean; missing?: React.ReactNode; children: (data: TData) => React.ReactNode; }
 ```
 
 ### QueryBoundaryQuery
@@ -1893,6 +1903,11 @@ type QueryBoundaryState<TData> = { kind: "loading"; } | { kind: "denied"; } | { 
 ### QueryErrorState
 ```ts
 const QueryErrorState: React.FC<QueryErrorStateProps>
+```
+
+### QueryErrorStateProps
+```ts
+interface QueryErrorStateProps { error: unknown; onRetry?: () => void; resource?: string; title?: string; compact?: boolean; className?: string; }
 ```
 
 ### REDUCE_MOTION_STORAGE_KEY
@@ -2865,6 +2880,11 @@ interface StepperProps { steps: StepperStep[]; activeStep: number; onStepSelect?
 interface StepperStep { id: string; title: string; description?: string; optional?: boolean; }
 ```
 
+### StillLoading
+```ts
+function StillLoading({ className }: { className?: string; }): React.ReactElement
+```
+
 ### Subheading
 ```ts
 function Subheading({ level, tone, icon, count, actions, id, tabIndex, className, children, }: SubheadingProps): React.ReactElement
@@ -2983,6 +3003,11 @@ function TableScroller({ label, className, children, }: TableScrollerProps): Rea
 ### TableScrollerProps
 ```ts
 interface TableScrollerProps { label?: string; className?: string; children: React.ReactNode; }
+```
+
+### TableSkeletonRows
+```ts
+function TableSkeletonRows({ rows }: { rows?: number; }): React.ReactElement
 ```
 
 ### Tabs
@@ -4858,6 +4883,11 @@ function useSeedFormOnOpen(open: boolean, onOpen: () => void): void
 ### useShellScrollContainer
 ```ts
 function useShellScrollContainer(): { isPageScroll: boolean; getElement: () => HTMLElement; }
+```
+
+### useShowErrorDetails
+```ts
+function useShowErrorDetails(): boolean
 ```
 
 ### useStableKeys

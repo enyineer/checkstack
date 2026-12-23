@@ -1,6 +1,6 @@
 import React from "react";
 import { Check, X } from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 
 import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
 import { Input } from "./Input";
@@ -181,7 +181,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
         if (offset === 0) setActive(0);
       } catch (loadError) {
         if (request !== requestRef.current) return;
-        setError(extractErrorMessage(loadError, "Unknown error"));
+        setError(userFacingErrorText({ error: loadError }));
       } finally {
         if (request === requestRef.current) setLoading(false);
       }

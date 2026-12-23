@@ -57,7 +57,7 @@ describe("Systems page", () => {
       ui: <SystemsPage />,
       apis: [mockApi(CatalogApi, { getEntities: backendDown })],
     });
-    expect(await view.findByText("Could not load systems")).toBeTruthy();
+    expect(await view.findByText("Could not load the systems.")).toBeTruthy();
     expect(view.queryByText("No systems yet")).toBeNull();
   });
 
@@ -192,8 +192,8 @@ describe("System hub settings tab", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load links")).toBeTruthy();
-    expect(await view.findByText("Could not load groups")).toBeTruthy();
+    expect(await view.findByText("Could not load the links.")).toBeTruthy();
+    expect(await view.findByText("Could not load the groups.")).toBeTruthy();
     expect(view.queryByText("No links")).toBeNull();
     expect(view.queryByText("Not part of any group")).toBeNull();
     expect(view.queryByText("No contacts assigned")).toBeNull();

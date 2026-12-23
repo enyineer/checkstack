@@ -37,7 +37,7 @@ describe("StreamLinkedSystems", () => {
         {...base({ links: { state: "error", error: new Error("boom"), refetch } })}
       />,
     );
-    fireEvent.click(getByRole("button", { name: /retry/i }));
+    fireEvent.click(getByRole("button", { name: /try again/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

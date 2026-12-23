@@ -116,3 +116,43 @@ for (const hook of Object.keys(HOOKS)) {
     });
   });
 }
+
+describe("the access verdict itself cannot be loaded", () => {
+  it("reports the failure instead of loading for ever, and retries the verdict", async () => {
+    let retries = 0;
+    let calls = 0;
+    const seen: { read?: Read } = {};
+    const error = new TypeError("Failed to fetch");
+    const access = {
+      useProcedureAccess: () => ({
+        loading: true,
+        allowed: false,
+        failure: { error, retry: () => (retries += 1) },
+      }),
+    } as unknown as AccessApi;
+    for (const useRead of Object.values(HOOKS)) {
+      function Probe() {
+        seen.read = useRead({
+          enabled: true,
+          queryFn: async () => {
+            calls += 1;
+            return "data";
+          },
+        });
+        return null;
+      }
+      const view = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ApiProvider registry={new ApiRegistryBuilder().register(accessApiRef, access).build()}>
+            <Probe />
+          </ApiProvider>
+        </QueryClientProvider>,
+      );
+      expect(seen.read).toMatchObject({ state: "error", error });
+      await act(async () => void (await seen.read?.refetch()));
+      view.unmount();
+    }
+    expect(retries).toBe(3);
+    expect(calls).toBe(0);
+  });
+});

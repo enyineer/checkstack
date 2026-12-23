@@ -14,7 +14,12 @@ import {
   type FrontendPlugin,
   type TextResolver,
 } from "@checkstack/frontend-api";
-import { AccessDenied, ConfirmProvider, ToastProvider } from "@checkstack/ui";
+import {
+  AccessDenied,
+  ConfirmProvider,
+  ErrorDetailsProvider,
+  ToastProvider,
+} from "@checkstack/ui";
 import {
   evaluateGate,
   resolveRoute,
@@ -154,7 +159,8 @@ async function resolveExtensionElement({
  *   `useSurfaceAccess`, ...) is answered from the contract metadata by the real
  *   gate evaluators.
  * - A memory router, `ToastProvider` and `ConfirmProvider` (as in the shell)
- *   and the text resolver.
+ *   and the text resolver. As in the shell, only a signed-in persona reads the
+ *   raw text of an error.
  *
  * Lazy pages are loaded before rendering, so queries on the result are
  * synchronous after `await renderPlugin(...)`; the data itself arrives
@@ -256,7 +262,9 @@ export async function renderPlugin({
             <ToastProvider>
               <ConfirmProvider>
                 <MemoryRouter initialEntries={[`${initialPath}${query}`]}>
-                  {routed}
+                  <ErrorDetailsProvider show={as.principal.isAuthenticated}>
+                    {routed}
+                  </ErrorDetailsProvider>
                 </MemoryRouter>
               </ConfirmProvider>
             </ToastProvider>

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { GatePrincipal } from "@checkstack/common";
+import type { GatePrincipalResult } from "@checkstack/frontend-api";
 import { useAccessRules } from "./useAccessRules";
 import { useTeamGrants } from "./useTeamGrants";
 
@@ -12,14 +13,23 @@ import { useTeamGrants } from "./useTeamGrants";
  * `loading` is true while a fact that could still ADD access is outstanding
  * (rules, or the team grants of a signed-in caller). Gates never deny by
  * negation, so a gate already satisfied is final even while loading.
+ *
+ * `failure` is set while a fact cannot be loaded. `loading` stays true then.
  */
-export const useGatePrincipal = (): {
-  loading: boolean;
-  principal: GatePrincipal;
-} => {
-  const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, loading } =
-    useAccessRules();
-  const { grants, loading: grantsLoading } = useTeamGrants({
+export const useGatePrincipal = (): GatePrincipalResult => {
+  const {
+    accessRules,
+    isAuthenticated,
+    isInAnyTeam,
+    managesAnyTeam,
+    loading,
+    failure,
+  } = useAccessRules();
+  const {
+    grants,
+    loading: grantsLoading,
+    failure: grantsFailure,
+  } = useTeamGrants({
     enabled: isAuthenticated,
   });
   const principal = useMemo<GatePrincipal>(
@@ -35,5 +45,6 @@ export const useGatePrincipal = (): {
   return {
     loading: loading || (isAuthenticated && grantsLoading),
     principal,
+    failure: failure ?? grantsFailure,
   };
 };

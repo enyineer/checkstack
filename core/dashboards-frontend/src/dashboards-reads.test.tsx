@@ -77,7 +77,7 @@ describe("System hub Dashboards card", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load dashboards")).toBeTruthy();
+    expect(await view.findByText("Could not load the dashboards.")).toBeTruthy();
     expect(view.queryByText(/No dashboards yet/)).toBeNull();
   });
 
@@ -119,7 +119,7 @@ describe("Dashboards list page", () => {
       as: reader(),
       apis: [failing(), catalog()],
     });
-    expect(await view.findByText("Could not load dashboards")).toBeTruthy();
+    expect(await view.findByText("Could not load the dashboards.")).toBeTruthy();
     expect(view.queryByText("No dashboards yet")).toBeNull();
   });
 

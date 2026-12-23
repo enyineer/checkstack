@@ -475,11 +475,6 @@ function createWebhookFetch({ logger, lookupFn, fetchImpl, denyCidrs, }: Webhook
 function defineNotificationStrategy<TConfig, TUserConfig = undefined, TLayoutConfig = undefined, TTeamAddress = undefined, TPersonalAddress = unknown>(strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress, TPersonalAddress>): ErasedNotificationStrategy
 ```
 
-### describeDeliveryError
-```ts
-function describeDeliveryError({ error, host, }: { error: unknown; host?: string; }): string
-```
-
 ### directAcknowledgeServiceRef
 ```ts
 const directAcknowledgeServiceRef: ServiceRef<DirectAcknowledgeService>

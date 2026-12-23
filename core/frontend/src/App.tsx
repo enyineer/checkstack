@@ -68,13 +68,7 @@ import {
   ThemeProvider,
   DensityProvider,
   TimeZoneBoundary,
-  Alert,
-  AlertContent,
-  AlertDescription,
-  AlertIcon,
-  AlertTitle,
   AppMark,
-  Button,
   Card,
   InlineCode,
   Panel,
@@ -122,6 +116,9 @@ import { PageSkeleton, ShellSkeleton } from "./components/AppSkeletons";
 import { AccessApiReady } from "./shell/AccessApiReady";
 import { HomeRoute } from "./shell/HomeRoute";
 import { usePluginLifecycle } from "./hooks/usePluginLifecycle";
+import { ConnectionNotice } from "./components/ConnectionNotice";
+import { ConnectionRecovery } from "./components/ConnectionRecovery";
+import { PageLoadFailure } from "./components/PageLoadFailure";
 import { loadLocalPlugins, loadRemotePlugins } from "./plugin-loader";
 import { useCommands, useGlobalShortcuts } from "@checkstack/command-frontend";
 
@@ -135,25 +132,6 @@ const queryClient = new AppQueryClient({
       gcTime: 5 * 60 * 1000,
       // Don't refetch on window focus by default (can be overridden per query)
       refetchOnWindowFocus: false,
-      // Custom retry logic: don't retry on 401/403 auth errors
-      // These are definitive responses that won't succeed on retry
-      retry: (failureCount, error) => {
-        // Check if it's an HTTP error with status code
-        const status = (error as { status?: number })?.status;
-        // Also check for oRPC error codes
-        const code = (error as { code?: string })?.code;
-
-        // Don't retry on authentication/authorization errors
-        if (status === 401 || status === 403) return false;
-        if (code === "UNAUTHORIZED" || code === "FORBIDDEN") return false;
-
-        // Default: retry up to 3 times for other errors
-        return failureCount < 3;
-      },
-    },
-    mutations: {
-      // Mutations should not retry by default (user can re-submit)
-      retry: false,
     },
   },
 });
@@ -201,43 +179,8 @@ function ensurePluginsLoaded(): Promise<void> {
   return pluginLoadPromise;
 }
 
-/**
- * Friendly, actionable fallback for a hard failure (a route page that throws /
- * fails to load, or a render error in the shell itself). Mirrors the look of
- * `@checkstack/ui`'s `QueryErrorState` — an `error`-variant Alert with a clear
- * message — but the recovery action reloads the whole page rather than retrying
- * a single query, since at this level the failed module/render can't be retried
- * in place.
- */
-const ErrorFallback: React.FC<{ title: string; description: string }> = ({
-  title,
-  description,
-}) => (
-  <div className="h-full flex items-center justify-center p-8">
-    <div className="w-full max-w-md">
-      <Alert variant="error">
-        <AlertIcon>
-          <AlertTriangle className="h-4 w-4" />
-        </AlertIcon>
-        <AlertContent>
-          <AlertTitle>{title}</AlertTitle>
-          <AlertDescription>{description}</AlertDescription>
-        </AlertContent>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => globalThis.location.reload()}
-          className="shrink-0"
-        >
-          Reload page
-        </Button>
-      </Alert>
-    </div>
-  </div>
-);
-
 const ROUTE_ERROR_FALLBACK = (
-  <ErrorFallback
+  <PageLoadFailure
     title="This page failed to load"
     description="Something went wrong while loading this page. Reloading usually fixes it."
   />
@@ -276,7 +219,7 @@ class ShellErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div className="h-dvh bg-surface">
-          <ErrorFallback
+          <PageLoadFailure
             title="Something went wrong"
             description="The app hit an unexpected error. Reloading usually fixes it."
           />
@@ -802,8 +745,11 @@ function AppContent() {
  */
 function AppWithApis() {
   const isConfigLoading = useRuntimeConfigLoading();
-  const { error: configError, config: runtimeConfig } =
-    useRuntimeConfigContext();
+  const {
+    error: configError,
+    failure: configFailure,
+    config: runtimeConfig,
+  } = useRuntimeConfigContext();
   const { baseUrl } = useRuntimeConfig();
 
   // Subscribe to the plugin registry so the API registry below rebuilds when
@@ -870,7 +816,12 @@ function AppWithApis() {
   // With the inlined bootstrap this is rarely hit on the admin origin (config
   // is seeded synchronously); it covers the dev server / a cross-origin baseUrl.
   if (isConfigLoading) {
-    return <ShellSkeleton />;
+    return (
+      <>
+        <ShellSkeleton />
+        <ConnectionNotice error={configFailure?.error} onRetry={configFailure?.retry} />
+      </>
+    );
   }
 
   // Config probe failed — baseUrl is not reachable (misconfigured BASE_URL).
@@ -925,6 +876,7 @@ function AppWithApis() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ConnectionRecovery queryClient={queryClient} baseUrl={baseUrl} />
       <ApiProvider registry={apiRegistry}>
         <OrpcQueryProvider>
           <SessionProvider>

@@ -1,4 +1,4 @@
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, toConnectionTestResult } from "@checkstack/common";
 import type { TestSourceConfigResult } from "@checkstack/telemetry-common";
 
 /**
@@ -17,13 +17,17 @@ export async function runSourceConfigTest({
   const elapsed = () => Math.max(0, Math.round(now() - started));
   try {
     const result = await run();
-    return { ...result, durationMs: result.durationMs ?? elapsed() };
+    return { ...result, ...toConnectionTestResult({ outcome: result, durationMs: elapsed() }) };
   } catch (error) {
     return {
       supported: true,
-      ok: false,
-      message: extractErrorMessage(error, "The test could not be run."),
-      durationMs: elapsed(),
+      ...toConnectionTestResult({
+        outcome: {
+          ok: false,
+          message: extractErrorMessage(error, "The test could not be run."),
+        },
+        durationMs: elapsed(),
+      }),
     };
   }
 }

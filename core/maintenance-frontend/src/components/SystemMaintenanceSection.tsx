@@ -145,7 +145,7 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
       </div>
       <QueryBoundary
         query={read}
-        resource="maintenances"
+        resource="maintenance windows"
         loading={
           <div className="flex justify-center py-8">
             <LoadingSpinner />

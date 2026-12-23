@@ -123,10 +123,10 @@ describe("QueryErrorState compact", () => {
     const { getByRole, container } = render(
       <QueryErrorState compact resource="teams" error={new Error("boom")} onRetry={onRetry} />,
     );
-    expect(getByRole("alert").textContent).toContain("Could not load teams");
-    expect(getByRole("alert").textContent).toContain("boom");
+    expect(getByRole("alert").textContent).toContain("Could not load the teams.");
+    expect(getByRole("alert").textContent).not.toContain("boom");
     expect(container.querySelector("[data-alert]")).toBeNull();
-    fireEvent.click(getByRole("button", { name: "Retry" }));
+    fireEvent.click(getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import { createRegisteredContext } from "../utils/registered-context";
 import {
   ConfirmationModal,
@@ -202,7 +202,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
       settle(true);
     } catch (error_) {
       // Stay open with the reason, so the reader can try again or cancel.
-      setError(extractErrorMessage(error_));
+      setError(userFacingErrorText({ error: error_ }));
     } finally {
       running.current = false;
       setIsRunning(false);

@@ -115,6 +115,23 @@ describe("probeAdapter", () => {
     expect(result.steps).toHaveLength(1);
   });
 
+  it("words a system code and keeps it under details", async () => {
+    const result = await probeAdapter({
+      adapter: adapterOf({
+        connect: async () => {
+          throw new Error("getaddrinfo ENOTFOUND s3.example.com");
+        },
+      }),
+      config: {},
+      podId: "pod-a",
+    });
+    expect(result.message).toBe(
+      'The connect step failed: Could not resolve host "s3.example.com".',
+    );
+    expect(result.steps[0]?.message).toBe('Could not resolve host "s3.example.com".');
+    expect(result.details).toBe("connect: getaddrinfo ENOTFOUND s3.example.com");
+  });
+
   it("closes the probe's own connection when it is done", async () => {
     let closed = 0;
     const result = await probeAdapter({

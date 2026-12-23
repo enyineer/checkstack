@@ -60,7 +60,7 @@ describe("System dependencies panel", () => {
       as: reader(),
       apis: [failing(), catalog()],
     });
-    expect(await view.findByText("Could not load dependencies")).toBeTruthy();
+    expect(await view.findByText("Could not load the dependencies.")).toBeTruthy();
     expect(
       view.queryByText("This system has no recorded dependencies."),
     ).toBeNull();

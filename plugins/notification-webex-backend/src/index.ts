@@ -1,9 +1,9 @@
-import { describeDeliveryError, failureOfStatus, markdownMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { failureOfStatus, markdownMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
 import { buildWebexMarkdown, WEBEX_MAX_MARKDOWN_BYTES } from "./message";
 import { pluginMetadata } from "./plugin-metadata";
-import { defineForm, field } from "@checkstack/common";
+import { egressErrorText, defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
@@ -209,7 +209,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
         externalId: result.id,
       };
     } catch (error) {
-      const message = describeDeliveryError({ error });
+      const message = egressErrorText({ error });
       return {
         success: false,
         error: `Failed to send Webex message: ${message}`,

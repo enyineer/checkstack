@@ -27,6 +27,31 @@ export const loggerApiRef = createApiRef<LoggerApi>("core.logger");
 export const fetchApiRef = createApiRef<FetchApi>("core.fetch");
 
 /**
+ * The caller's access could not be asked for: the request got no answer, or the
+ * server had a fault. It is NOT "no access": the verdict stays `loading`, the
+ * app keeps asking on its own, and `retry` asks at once.
+ */
+export interface AccessFailure {
+  error: Error;
+  retry: () => void;
+}
+
+/** A gate's verdict. `failure` is set while a fact it needs cannot be loaded. */
+export interface AccessVerdict {
+  loading: boolean;
+  allowed: boolean;
+  failure?: AccessFailure;
+}
+
+/** The caller facts behind every gate (see {@link AccessApi.useGatePrincipal}). */
+export interface GatePrincipalResult {
+  loading: boolean;
+  principal: GatePrincipal;
+  /** Set while the facts cannot be loaded; `loading` stays true then. */
+  failure?: AccessFailure;
+}
+
+/**
  * Unified access API for checking user access via AccessRules.
  *
  * Uses the same AccessRule objects from plugin common packages
@@ -91,14 +116,14 @@ export interface AccessApi {
    * Gates only ever add ways in (no negation), so a gate already satisfied by
    * the facts loaded so far is reported `allowed` without waiting for the rest.
    */
-  useGateAccess(gate: Gate): { loading: boolean; allowed: boolean };
+  useGateAccess(gate: Gate): AccessVerdict;
   /**
    * The caller facts every {@link Gate} is evaluated against (signed in, granted
    * rules, team membership, team-grant types), loaded once and shared. Use it
    * to evaluate MANY gates at once (sidebar, palette, settings landing) with
    * `evaluateGate`; for one gate prefer `useGateAccess`.
    */
-  useGatePrincipal(): { loading: boolean; principal: GatePrincipal };
+  useGatePrincipal(): GatePrincipalResult;
   /**
    * Per-resource access gate. Given a list of resource ids, resolves which the
    * current user may act on at `action` level, considering BOTH the global
@@ -180,9 +205,7 @@ export interface AccessApi {
   useProcedureAccess(
     procedure: ProcedureWithMeta,
     input?: unknown,
-  ): {
-    loading: boolean;
-    allowed: boolean;
+  ): AccessVerdict & {
     /**
      * The caller holds the procedure's rule globally (or it has none), so a
      * filtered list returns everything. `false`: allowed through a team grant

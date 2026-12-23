@@ -582,7 +582,7 @@ const MaintenancesPageContent: React.FC = () => {
 
       <QueryBoundary
         query={maintenancesQuery}
-        resource="maintenances"
+        resource="maintenance windows"
         loading={
           <div className="flex justify-center p-12">
             <LoadingSpinner />

@@ -65,7 +65,11 @@ class BetterAuthApi implements AuthApi {
   async signIn(email: string, password: string) {
     const res = await getAuthClientLazy().signIn.email({ email, password });
     if (res.error) {
-      const error = new Error(res.error.message || res.error.statusText);
+      // The status tells a refused sign-in from a server that is away.
+      const error = Object.assign(
+        new Error(res.error.message || res.error.statusText),
+        { status: res.error.status },
+      );
       error.name = res.error.code || "AuthError";
       return { data: undefined, error };
     }
@@ -117,7 +121,10 @@ class BetterAuthApi implements AuthApi {
   async getSession() {
     const res = await getAuthClientLazy().getSession();
     if (res.error) {
-      const error = new Error(res.error.message || res.error.statusText);
+      const error = Object.assign(
+        new Error(res.error.message || res.error.statusText),
+        { status: res.error.status },
+      );
       error.name = res.error.code || "AuthError";
       return { data: undefined, error };
     }

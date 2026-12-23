@@ -1,5 +1,5 @@
 import {
-  extractErrorMessage,
+  userFacingError,
   formatDuration,
   type ConnectionTestResult,
 } from "@checkstack/common";
@@ -20,5 +20,9 @@ export function formatTestDuration({ durationMs }: { durationMs: number }): stri
 
 /** A rejected `onTest` as a failed result (a test that cannot run is a failure). */
 export function rejectionToResult({ error }: { error: unknown }): ConnectionTestResult {
-  return { ok: false, message: extractErrorMessage(error, "The test could not be run.") };
+  const { message, details } = userFacingError({
+    error,
+    fallback: "The test could not be run.",
+  });
+  return { ok: false, message, ...(details === undefined ? {} : { details }) };
 }

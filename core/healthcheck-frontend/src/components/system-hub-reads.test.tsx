@@ -87,7 +87,7 @@ describe("system hub health reads", () => {
         ...otherApis,
       ],
     });
-    await view.findByText("Could not load health checks");
+    await view.findByText("Could not load the health checks.");
   });
 
   it("the Overview card renders nothing and calls nothing for a caller without status read", async () => {
@@ -117,7 +117,7 @@ describe("system hub health reads", () => {
       ui: tabUi,
       apis: [mockApi(HealthCheckApi, { getSystemHealthOverview: fail }), ...otherApis],
     });
-    await view.findByText("Could not load health checks");
+    await view.findByText("Could not load the health checks.");
   });
 
   it("the Checks tab renders nothing and calls nothing for a caller without status read", async () => {
@@ -153,7 +153,7 @@ describe("system hub health reads", () => {
         ...otherApis,
       ],
     });
-    await view.findByText("Could not load runs");
+    await view.findByText("Could not load the runs.");
     expect(view.queryByText("No runs yet.")).toBeNull();
   });
 
@@ -175,7 +175,7 @@ describe("system hub health reads", () => {
         ...otherApis,
       ],
     });
-    await view.findByText("Could not load status");
+    await view.findByText("Could not load the status.");
     expect(view.queryByText("No runs yet")).toBeNull();
     expect(view.getByText("Status could not be loaded.")).toBeTruthy();
   });

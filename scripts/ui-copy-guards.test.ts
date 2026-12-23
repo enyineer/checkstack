@@ -7,7 +7,7 @@
  * 2. Every page under an automation route names the automation in the
  *    breadcrumb instead of showing the generic "Automation".
  * 3. Every notification strategy reports a failed send through
- *    `describeDeliveryError`, so a DNS failure never reaches a person as
+ *    `egressErrorText`, so a DNS failure never reaches a person as
  *    `getaddrinfo ENOTFOUND host`.
  */
 import { describe, expect, it } from "bun:test";
@@ -96,7 +96,7 @@ describe("operations UI copy", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("reports notification send failures through describeDeliveryError", () => {
+  it("reports notification send failures through egressErrorText", () => {
     const offenders: string[] = [];
     for (const file of files) {
       const rel = path.relative(ROOT, file);

@@ -3,6 +3,8 @@
  * of its source, and decide whether the product still contains it.
  */
 
+import { loadErrorText, resourceThing } from "../core/common/src/glossary";
+
 export interface ExpectedCopy {
   /** The literal text the spec looks for, with escapes resolved. */
   text: string;
@@ -201,7 +203,7 @@ export function containsCopy({
 
 /**
  * The headlines `ListEmptyState` / `QueryErrorState` derive from a
- * `resource="checks"` prop ("No checks yet", "Could not load checks"). Nothing
+ * `resource="checks"` prop ("No checks yet", "Could not load the checks."). Nothing
  * writes them out in full, so they are generated from the prop for the check.
  */
 export function derivedResourceCopy({ source }: { source: string }): string[] {
@@ -211,7 +213,7 @@ export function derivedResourceCopy({ source }: { source: string }): string[] {
     lines.push(
       `No ${resource} yet`,
       `No ${resource} you can see`,
-      `Could not load ${resource}`,
+      loadErrorText({ thing: resourceThing({ resource }) }),
     );
   }
   return lines;

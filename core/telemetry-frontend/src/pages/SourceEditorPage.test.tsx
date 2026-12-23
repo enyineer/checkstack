@@ -237,7 +237,7 @@ describe("SourceEditorPage: edit", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load source")).toBeTruthy();
+    expect(await view.findByText("Could not load the source.")).toBeTruthy();
     expect(view.container.querySelector("#source-name")).toBeNull();
   });
 });

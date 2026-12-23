@@ -14,6 +14,23 @@ stale-while-revalidate and cached past unmount.
 To keep views fresh without each call site reinventing the wheel, follow
 the three pillars below.
 
+## Failed reads and trying again
+
+`AppQueryClient` also holds the one retry policy, so set no `retry` of your own:
+
+- A 4xx is final. A server fault is asked once more, a request without an answer twice, with growing waits. Then the page says what is wrong.
+- A component that mounts on a read that already failed asks again only after a wait that doubles with every failure (5 seconds up to a minute). A page that takes a section away and puts it back while its data fails therefore does not repeat the request.
+- When the server was not reached, the app asks one small request from time to time and loads the failed reads on screen once it answers. A read that failed for another reason waits for "Try again".
+
+```ts
+import { AppQueryClient } from "@checkstack/frontend-api";
+
+// The policy is built in; an app only adds its cache times.
+const queryClient = new AppQueryClient({
+  defaultOptions: { queries: { staleTime: 30_000 } },
+});
+```
+
 ## Pillar 1 - Within-plugin mutations: do nothing
 
 Every `useMutation()` produced by an oRPC plugin client already runs

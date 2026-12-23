@@ -138,7 +138,11 @@ export const RoleEditorPage: React.FC = () => {
   if (failed?.state === "error") {
     return (
       <SettingsPageLayout title={title}>
-        <QueryErrorState error={failed.error} onRetry={() => void failed.refetch()} />
+        <QueryErrorState
+          error={failed.error}
+          onRetry={() => void failed.refetch()}
+          resource="role"
+        />
       </SettingsPageLayout>
     );
   }

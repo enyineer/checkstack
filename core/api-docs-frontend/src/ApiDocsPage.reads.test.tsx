@@ -23,7 +23,7 @@ const backendDown = async (): Promise<never> => {
 };
 
 const NO_MATCH = /No endpoint matches/;
-const ERROR_TEXT = "Could not load the API reference";
+const ERROR_TEXT = "Could not load the API reference.";
 
 describe("ApiDocsPage reads", () => {
   it("shows a failed endpoint list as an error, never 'No endpoint matches'", async () => {

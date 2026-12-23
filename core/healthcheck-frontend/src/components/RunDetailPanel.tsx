@@ -11,7 +11,7 @@ import {
 import type { ResultEnvelope } from "@checkstack/common";
 import {
   Button,
-  ErrorState,
+  EmptyState,
   FormError,
   QueryErrorState,
   ResultViewer,
@@ -195,7 +195,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
 
   if (run === undefined || envelope === undefined) {
     return (
-      <ErrorState
+      <EmptyState
         icon={<SearchX className="h-10 w-10" />}
         title="Run not found"
         description="This run is no longer available. Raw runs are kept for a limited retention window; older history lives on as aggregates."

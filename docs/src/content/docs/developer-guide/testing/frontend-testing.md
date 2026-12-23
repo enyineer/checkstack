@@ -334,7 +334,7 @@ it("shows a failed list as an error, never 'No widgets yet'", async () => {
     ui: <WidgetList />,
     apis: [mockApi(WidgetsApi, { listWidgets: backendDown })],
   });
-  expect(await view.findByText("Could not load widgets")).toBeTruthy();
+  expect(await view.findByText("Could not load the widgets.")).toBeTruthy();
   expect(view.queryByText("No widgets yet")).toBeNull();
 });
 
