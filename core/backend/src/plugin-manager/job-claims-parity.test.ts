@@ -14,10 +14,10 @@ import { createPluginJobs } from "./plugin-jobs";
  */
 const run = async () => {};
 const job = (definition: Partial<JobDefinition> & { id: string }): JobDefinition =>
-  ({ cron: "0 * * * *", run, ...definition }) as JobDefinition;
+  ({ label: "Job", cron: "0 * * * *", run, ...definition }) as JobDefinition;
 const worker = (
   definition: Partial<WorkerDefinition<unknown>> & { id: string },
-): WorkerDefinition<unknown> => ({ payload: z.unknown(), handler: run, staleAfterSeconds: "never", ...definition });
+): WorkerDefinition<unknown> => ({ label: "Worker", payload: z.unknown(), handler: run, staleAfterSeconds: "never", ...definition });
 
 type Step = { job: JobDefinition } | { worker: WorkerDefinition<unknown> };
 

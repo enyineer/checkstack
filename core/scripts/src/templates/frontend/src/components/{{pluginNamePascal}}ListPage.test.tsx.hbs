@@ -71,7 +71,7 @@ describe("{{pluginNamePascal}}ListPage", () => {
     });
 
     expect(await view.findByText("First item")).toBeTruthy();
-    expect(view.queryByRole("button", { name: "Delete First item" })).toBeNull();
+    expect(view.queryByRole("button", { name: "More actions for First item" })).toBeNull();
     expect(view.queryByRole("button", { name: "New item" })).toBeNull();
   });
 
