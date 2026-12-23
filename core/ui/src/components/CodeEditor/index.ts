@@ -9,15 +9,10 @@ export {
   type AcquiredTypeFile,
 } from "./CodeEditor";
 
-export {
-  generateTypeDefinitions,
-  type GenerateTypesOptions,
-} from "./generateTypeDefinitions";
 
 export {
   customShellEnvVars,
   healthcheckScriptContext,
-  integrationScriptContext,
   type ScriptEditorContext,
 } from "./scriptContext";
 

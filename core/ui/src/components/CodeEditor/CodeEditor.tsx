@@ -207,12 +207,6 @@ export type {
 } from "./types";
 
 export {
-  generateTypeDefinitions,
-  type GenerateTypesOptions,
-} from "./generateTypeDefinitions";
-
-export {
   healthcheckScriptContext,
-  integrationScriptContext,
   type ScriptEditorContext,
 } from "./scriptContext";

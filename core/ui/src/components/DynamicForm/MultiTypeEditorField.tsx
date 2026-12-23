@@ -59,7 +59,7 @@ export interface MultiTypeEditorFieldProps {
   /**
    * Optional TypeScript declarations injected into Monaco for TS/JS modes —
    * powers IntelliSense + return-shape error reporting against the runtime
-   * context the user will see (`context.config`, `context.event`, ...).
+   * context the user will see (`context.config`, `context.trigger`, ...).
    */
   typeDefinitions?: string;
   /**

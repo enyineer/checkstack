@@ -39,6 +39,7 @@ import {
   Versioned,
   withConfigMeta,
   migrationChain,
+  type Actor,
   type Logger,
 } from "@checkstack/common";
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
@@ -442,6 +443,10 @@ export const scriptResultArtifactType = defineArtifactType({
 export interface ScriptContext {
   /** The trigger event that started this automation run. */
   trigger: {
+    /** Which of the automation's triggers fired. */
+    id: string;
+    /** Who or what caused the event. */
+    actor: Actor;
     /** Fully qualified trigger event id (e.g. `incident.created`). */
     event: string;
     /**

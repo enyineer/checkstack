@@ -7,50 +7,28 @@ import type {
 import { jsonSchemaToTypeScript } from "./generateTypeDefinitions";
 
 /**
- * Build a complete IntelliSense + starter-template + shell-env-var bundle
- * for the script editor surfaces in checkstack. There are four:
+ * Build the IntelliSense, starter templates and shell env vars of the health
+ * check script editors (see {@link healthcheckScriptContext}):
  *
- *  - `healthcheckInlineContext` — inline TS/JS health checks.
- *    `context.config` is typed from the collector's own config schema.
+ *  - TS/JS: `context.config` is typed from the collector's own config schema.
  *    The `@checkstack/sdk/healthcheck` module (resolved from the injected
  *    @checkstack/sdk editor bundle) exposes the required return shape so
  *    users get a type _error_ when the shape is wrong.
- *
- *  - `healthcheckShellContext` — shell health checks. The satellite injects
- *    run-context vars (`CHECKSTACK_CHECK_*`, `CHECKSTACK_SYSTEM_*`) and, when
- *    the run resolved an environment, `CHECKSTACK_ENV_ID` / `CHECKSTACK_ENV_NAME`
- *    plus one `CHECKSTACK_ENV_<FIELD>` per custom field. We surface those, the
+ *  - Shell: the satellite injects run-context vars (`CHECKSTACK_CHECK_*`,
+ *    `CHECKSTACK_SYSTEM_*`) and, when the run resolved an environment,
+ *    `CHECKSTACK_ENV_ID` / `CHECKSTACK_ENV_NAME` plus one
+ *    `CHECKSTACK_ENV_<FIELD>` per custom field. We surface those, the
  *    safe-vars whitelist (`PATH`, `HOME`, ...) and any user-defined `env` vars
  *    passed in the call. The per-field `CHECKSTACK_ENV_<FIELD>` names are NOT
  *    enumerated here: a check is authored independently of the 0..n systems it
  *    targets, so the concrete environments (and their field keys) aren't known
  *    at edit time.
  *
- *  - `integrationInlineContext` — TS/JS integration scripts.
- *    `context.event.payload` is typed from the event's payload schema.
- *    The `@checkstack/sdk/integration` module (resolved from the injected
- *    @checkstack/sdk editor bundle) exposes the result shape.
+ * Automation script actions build theirs from the automation being edited, in
+ * `automation-frontend`. The SDK's generic types of both live here.
  *
- *  - `integrationShellContext` — shell integration scripts. The platform
- *    injects `EVENT_ID`, `DELIVERY_ID`, `SUBSCRIPTION_ID`,
- *    `SUBSCRIPTION_NAME` plus `PAYLOAD_*` flattened from the payload.
- *
- * The shape that comes back is what `DynamicForm`/`MultiTypeEditorField`/
- * `CodeEditor` consume directly:
- *
- *  ```ts
- *  const ctx = healthcheckInlineContext({ collectorConfigSchema });
- *  <DynamicForm
- *    schema={collector.configSchema}
- *    typeDefinitions={ctx.typeDefinitions}
- *    starterTemplates={ctx.starterTemplates}
- *    shellEnvVars={ctx.shellEnvVars}
- *  />
- *  ```
- *
- * Splitting it into four exported builders (rather than one mega-function)
- * keeps the call sites readable: each builder takes only the schemas the
- * editor will actually use.
+ * The fields of the result are props of the same name on `DynamicForm`,
+ * `MultiTypeEditorField` and `CodeEditor`.
  */
 
 export interface ScriptEditorContext {
@@ -205,17 +183,14 @@ declare const context: HealthCheckScriptContext;
 }
 
 /**
- * Build the integration virtual-module declarations with a typed
- * `IntegrationScriptContext.event.payload` (from the supplied event
- * schema, or `Record<string, unknown>` when none is given).
- *
- * Same dual-export pattern as healthcheck — global helpers + named
- * module exports — and the same shared context type powering both
- * `defineIntegration(ctx => ...)` and the ambient `declare const context`.
+ * The types of `@checkstack/sdk/integration`, for a script an automation runs.
+ * `context` is what the `run_script` action passes at run time
+ * (`ScriptContext` in `integration-script-backend`, whose test compares the
+ * two).
  */
-function buildIntegrationTypes(payloadType: string): string {
+function buildIntegrationTypes(): string {
   return `
-/** Result emitted by an inline integration script. */
+/** Result emitted by an automation script. */
 interface IntegrationScriptResult {
   /** External ID for tracking (e.g. ticket number, message ID). */
   id?: string;
@@ -224,35 +199,43 @@ interface IntegrationScriptResult {
 }
 
 /**
- * Runtime context exposed to inline integration scripts. \`event.payload\`
- * is typed from the event's payload schema so the fields it advertises
- * are autocompletable inside the script.
+ * Runtime context of an automation script. In the automation editor, the
+ * global \`context\` is typed more closely, from the automation's triggers.
  */
 interface IntegrationScriptContext {
-  /** The event being delivered. */
-  readonly event: {
-    /** Fully-qualified event ID, e.g. "incident.created". */
-    readonly eventId: string;
-    /** Strongly-typed event payload. */
-    readonly payload: ${payloadType};
-    /** ISO-8601 timestamp of when the event was emitted. */
-    readonly timestamp: string;
-    /** Unique ID for this delivery attempt. */
-    readonly deliveryId: string;
-  };
-  /** Subscription that triggered this delivery. */
-  readonly subscription: {
+  /** The trigger that started this run. */
+  readonly trigger: {
+    /** Which of the automation's triggers fired. */
     readonly id: string;
-    readonly name: string;
+    /** Fully-qualified event ID, e.g. "incident.created". */
+    readonly event: string;
+    /** Who or what caused the event. */
+    readonly actor: {
+      readonly type: "system" | "user" | "application" | "service";
+      readonly id: string;
+      readonly name?: string;
+    };
+    /** The event's payload. */
+    readonly payload: Record<string, unknown>;
+  };
+  /** What earlier steps produced, by step id. */
+  readonly artifacts: Record<string, unknown>;
+  /** Variables set by earlier steps. */
+  readonly var: Record<string, unknown>;
+  /** The current iteration, inside a "repeat" block only. */
+  readonly repeat?: { readonly index: number; readonly item?: unknown };
+  /** This run. */
+  readonly automation: {
+    readonly runId: string;
+    readonly automationId: string;
+    readonly contextKey: string | null;
   };
 }
 
 /**
- * Helper that asserts the return shape of an integration script at the
+ * Helper that asserts the return shape of an automation script at the
  * type level. See \`defineHealthCheck\` for the analogous health-check
- * helper. Available both as a global and as a named export from
- * \`@checkstack/sdk/integration\` (resolved from the injected
- * @checkstack/sdk editor bundle, not declared here).
+ * helper.
  */
 declare function defineIntegration<
   T extends
@@ -263,8 +246,6 @@ declare function defineIntegration<
         | void
         | Promise<IntegrationScriptResult | void>),
 >(value: T): T;
-
-declare const context: IntegrationScriptContext;
 `;
 }
 
@@ -450,56 +431,6 @@ const HEALTHCHECK_SHELL_STARTERS: StarterTemplateChoice[] = [
   },
 ];
 
-/**
- * Default inline TS template for integration scripts. Uses
- * `defineIntegration` (a runtime global) for the typed return contract
- * and demonstrates the `context.event` shape so the user sees what's
- * available.
- */
-const INTEGRATION_INLINE_TS_STARTER = `// Integration scripts run when an event fires. \`context.event.payload\`
-// is typed from this event's payload schema — try autocompleting it.
-// \`defineIntegration\` is available as a global (no import needed).
-
-export default defineIntegration(async (context) => {
-  console.log("Received event:", context.event.eventId);
-
-  // Example: POST the payload to a webhook.
-  // const res = await fetch("https://example.com/webhook", {
-  //   method: "POST",
-  //   headers: { "Content-Type": "application/json" },
-  //   body: JSON.stringify(context.event.payload),
-  // });
-
-  return { id: context.event.deliveryId };
-});
-`;
-
-/**
- * Default shell template for integration scripts. Shows the available
- * env vars so users have a concrete example to copy from.
- */
-const INTEGRATION_SHELL_STARTER = `#!/bin/sh
-# Integration shell scripts run when an event fires. The platform
-# injects event context as environment variables:
-#
-#   $EVENT_ID            e.g. "incident.created"
-#   $EVENT_TIMESTAMP     ISO-8601 timestamp
-#   $DELIVERY_ID         unique per delivery
-#   $SUBSCRIPTION_ID
-#   $SUBSCRIPTION_NAME
-#   $PAYLOAD_*           flattened payload fields (PAYLOAD_TITLE, ...)
-#
-# Type \`$\` to see the full list. Exit 0 = delivered, anything else
-# triggers a retry per the subscription's retry policy.
-
-echo "Got event $EVENT_ID at $EVENT_TIMESTAMP"
-echo "Payload title: $PAYLOAD_TITLE"
-
-# curl -fsS -X POST "https://example.com/webhook" \\
-#   -H "Content-Type: application/json" \\
-#   -d "{\\"event\\": \\"$EVENT_ID\\", \\"title\\": \\"$PAYLOAD_TITLE\\"}"
-`;
-
 // ─────────────────────────────────────────────────────────────────────────
 // Shell env vars
 // ─────────────────────────────────────────────────────────────────────────
@@ -611,70 +542,6 @@ function secretShellEnvVars(secretEnv: unknown): ShellEnvVar[] {
   }));
 }
 
-/**
- * Vars injected by the integration platform on every delivery. Per-
- * payload-field `PAYLOAD_*` vars are appended at call time based on the
- * concrete event schema.
- */
-const INTEGRATION_CORE_VARS: ShellEnvVar[] = [
-  {
-    name: "EVENT_ID",
-    description: "Fully-qualified event type, e.g. \"incident.created\".",
-    example: "incident.created",
-  },
-  {
-    name: "EVENT_TIMESTAMP",
-    description: "ISO-8601 timestamp of when the event was emitted.",
-    example: "2026-05-26T08:30:00.000Z",
-  },
-  { name: "DELIVERY_ID", description: "Unique ID for this delivery attempt." },
-  { name: "SUBSCRIPTION_ID", description: "ID of the subscription that fired." },
-  { name: "SUBSCRIPTION_NAME", description: "Human-readable subscription name." },
-];
-
-/**
- * Flatten a JSON-Schema payload into `PAYLOAD_*` env-var hints. Mirrors
- * the runtime flattening done by the integration shell provider:
- * uppercase + dots/dashes → underscores. Nested objects are flattened
- * recursively; arrays become a single `PAYLOAD_FOO` (JSON-encoded).
- */
-function flattenSchemaToEnvVars(
-  schema: JsonSchemaProperty,
-  prefix = "PAYLOAD",
-): ShellEnvVar[] {
-  const out: ShellEnvVar[] = [];
-
-  if (schema.type !== "object" || !schema.properties) {
-    return [];
-  }
-
-  for (const [key, propSchema] of Object.entries(schema.properties)) {
-    const envKey = `${prefix}_${key
-      .toUpperCase()
-      .replaceAll(/[.-]/g, "_")
-      .replaceAll(/[^A-Z0-9_]/g, "")}`;
-
-    if (propSchema.type === "object" && propSchema.properties) {
-      out.push(...flattenSchemaToEnvVars(propSchema, envKey));
-    } else {
-      out.push({
-        name: envKey,
-        description: propSchema.description,
-        example:
-          propSchema.type === "string"
-            ? "<string>"
-            : propSchema.type === "number" || propSchema.type === "integer"
-              ? "<number>"
-              : propSchema.type === "boolean"
-                ? "<true|false>"
-                : undefined,
-      });
-    }
-  }
-
-  return out;
-}
-
 // ─────────────────────────────────────────────────────────────────────────
 // Builders
 // ─────────────────────────────────────────────────────────────────────────
@@ -736,48 +603,13 @@ export function healthcheckScriptContext(input: {
   };
 }
 
-/**
- * Editor context for inline + shell integration script editors.
- *
- * Pass the event's payload schema so `context.event.payload` is typed
- * — both as the ambient global and as the parameter type of
- * `defineIntegration(ctx => ...)`. Without a schema, both default to
- * `Record<string, unknown>`. The schema also drives the `PAYLOAD_*`
- * env-var hints in the shell editor.
- */
-export function integrationScriptContext(input: {
-  eventPayloadSchema?: JsonSchemaProperty;
-}): ScriptEditorContext {
-  const payloadType = input.eventPayloadSchema
-    ? jsonSchemaToTypeScript(input.eventPayloadSchema)
-    : "Record<string, unknown>";
-
-  const payloadVars = input.eventPayloadSchema
-    ? flattenSchemaToEnvVars(input.eventPayloadSchema)
-    : [];
-
-  return {
-    typeDefinitions: buildIntegrationTypes(payloadType),
-    starterTemplates: {
-      typescript: INTEGRATION_INLINE_TS_STARTER,
-      javascript: INTEGRATION_INLINE_TS_STARTER,
-      shell: INTEGRATION_SHELL_STARTER,
-    },
-    shellEnvVars: [...SAFE_SHELL_VARS, ...INTEGRATION_CORE_VARS, ...payloadVars],
-  };
-}
-
-// Exported for unit tests — not part of the public API.
+// For unit tests and `scripts/generate-sdk.ts`; not part of the public API.
 export const _internals = {
-  flattenSchemaToEnvVars,
   SAFE_SHELL_VARS,
-  INTEGRATION_CORE_VARS,
   HEALTHCHECK_INLINE_TS_STARTER,
   HEALTHCHECK_SHELL_STARTER,
   HEALTHCHECK_INLINE_STARTERS,
   HEALTHCHECK_SHELL_STARTERS,
-  INTEGRATION_INLINE_TS_STARTER,
-  INTEGRATION_SHELL_STARTER,
   buildHealthCheckTypes,
   buildIntegrationTypes,
 };

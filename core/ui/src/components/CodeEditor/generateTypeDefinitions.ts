@@ -1,105 +1,11 @@
 import type { JsonSchemaProperty } from "../DynamicForm/types";
 
 /**
- * Options for generating TypeScript type definitions from JSON Schema.
- */
-export interface GenerateTypesOptions {
-  /** For integration scripts - the event payload schema */
-  eventPayloadSchema?: JsonSchemaProperty;
-
-  /** For healthcheck scripts - the collector config schema */
-  collectorConfigSchema?: JsonSchemaProperty;
-}
-
-/**
- * Generate TypeScript type definitions from JSON Schema.
- * These are injected into Monaco Editor for real IntelliSense.
- *
- * @example
- * ```typescript
- * const typeDefinitions = generateTypeDefinitions({
- *   eventPayloadSchema: eventSchema,
- * });
- * <CodeEditor typeDefinitions={typeDefinitions} language="typescript" />
- * ```
- */
-export function generateTypeDefinitions(options: GenerateTypesOptions): string {
-  const lines: string[] = [];
-
-  // Integration script context (event-based)
-  if (options.eventPayloadSchema) {
-    const payloadType = jsonSchemaToTypeScript(options.eventPayloadSchema);
-
-    lines.push(`
-/** Expected return type for integration scripts */
-interface IntegrationScriptResult {
-  /** Optional external ID for tracking (e.g., ticket number, message ID) */
-  id?: string;
-}
-
-/** Event being delivered to this integration script */
-declare const context: {
-  /** Event information */
-  readonly event: {
-    /** Fully qualified event ID (e.g., "incident.created") */
-    readonly eventId: string;
-    /** Event payload data */
-    readonly payload: ${payloadType};
-    /** ISO timestamp when the event occurred */
-    readonly timestamp: string;
-    /** Unique delivery ID for this delivery attempt */
-    readonly deliveryId: string;
-  };
-  /** Subscription that triggered this delivery */
-  readonly subscription: {
-    /** Subscription ID */
-    readonly id: string;
-    /** Subscription name */
-    readonly name: string;
-  };
-};
-    `);
-  }
-
-  // Healthcheck script context (config-based, ESM module).
-  // The runner spawns a Bun subprocess, sets \`globalThis.context\`, then
-  // dynamically imports the user module. So scripts can \`import\` from the
-  // Node standard library and \`export default\` their result.
-  if (options.collectorConfigSchema) {
-    const configType = jsonSchemaToTypeScript(options.collectorConfigSchema);
-
-    lines.push(`
-/** Expected return shape for inline-script health checks. */
-interface HealthCheckScriptResult {
-  /** Whether the health check passed. */
-  success: boolean;
-  /** Optional status message — surfaces in the run detail. */
-  message?: string;
-  /** Optional numeric value — feeds the value chart + anomaly detection. */
-  value?: number;
-}
-
-/** Runtime context exposed as a global by the inline-script runner. */
-declare const context: {
-  /** Strongly-typed collector configuration. */
-  readonly config: ${configType};
-};
-    `);
-  }
-
-  // We deliberately don't redeclare `console`, `fetch`, the Node stdlib, or
-  // the Bun globals here: the editor mounts the bundled upstream `@types/node`
-  // + `bun-types` declarations into the TypeScript service, so all of that is
-  // already in scope.
-  return lines.join("\n");
-}
-
-/**
  * Convert a JSON Schema to a TypeScript type string.
  * Handles objects, arrays, primitives, and enums.
  *
  * Exported for reuse by `scriptContext.ts`, which uses the same converter
- * to build typed `context.config` / `context.event.payload` blocks for
+ * to build typed `context` blocks for
  * inline-script editors.
  */
 export function jsonSchemaToTypeScript(

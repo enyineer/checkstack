@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { PluginMetadata } from "@checkstack/common";
 import type { AutomationTemplateInput } from "@checkstack/automation-common";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createAutomationTemplateRegistry } from "./template-registry";
 
 const plugin: PluginMetadata = { pluginId: "demo" } as PluginMetadata;

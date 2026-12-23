@@ -155,7 +155,6 @@ const ALLOWED: ReadonlyArray<{ file: string; reason: string }> = [
     "core/automation-frontend/src/editor/ScriptTestRenderer.tsx",
     "core/automation-frontend/src/pages/PlaygroundPanel.tsx",
     "core/navigation-backend/src/ai/guidance.ts",
-    "core/ui/src/components/CodeEditor/scriptContext.ts",
     "core/api-docs-common/src/overview.ts",
     "core/embed-common/src/widget-declaration.ts",
     "core/pluginmanager-common/src/schemas.ts",

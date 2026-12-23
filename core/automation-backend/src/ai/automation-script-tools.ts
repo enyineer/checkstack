@@ -28,16 +28,21 @@ import {
  */
 export const AUTOMATION_SHELL_ENV: readonly ShellEnvVar[] = [
   {
-    name: "CHECKSTACK_EVENT_ID",
-    description: 'Fully-qualified event id, e.g. "incident.created".',
-  },
-  {
-    name: "CHECKSTACK_EVENT_PAYLOAD",
-    description: "The triggering event payload as a JSON string.",
-  },
-  {
     name: "CHECKSTACK_TRIGGER_EVENT",
-    description: "The event id that triggered this run.",
+    description: 'Fully-qualified event id that triggered this run, e.g. "incident.created".',
+  },
+  {
+    name: "CHECKSTACK_TRIGGER_PAYLOAD_<FIELD>",
+    description:
+      "One var per field of the trigger payload: its path uppercased with non-alphanumeric runs collapsed to '_' (e.g. incidentId -> CHECKSTACK_TRIGGER_PAYLOAD_INCIDENTID).",
+  },
+  {
+    name: "CHECKSTACK_ARTIFACT_<STEP>_<FIELD>",
+    description: "One var per field of what an earlier step produced.",
+  },
+  {
+    name: "CHECKSTACK_VAR_<NAME>",
+    description: "One var per variable set by an earlier step.",
   },
 ];
 
@@ -58,8 +63,8 @@ export const AUTOMATION_SCRIPT_CONTEXTS: readonly ScriptContextDefinition[] = [
       'import { defineIntegration } from "@checkstack/sdk/integration";',
       "",
       "export default defineIntegration(async (ctx) => {",
-      "  console.log(`event ${ctx.event.eventId}`);",
-      "  return { id: ctx.event.deliveryId };",
+      "  console.log(`event ${ctx.trigger.event}`, ctx.trigger.payload);",
+      "  return { id: ctx.automation.runId };",
       "});",
     ].join("\n"),
   },
@@ -72,7 +77,7 @@ export const AUTOMATION_SCRIPT_CONTEXTS: readonly ScriptContextDefinition[] = [
     starterExample: [
       "#!/usr/bin/env bash",
       "set -euo pipefail",
-      'echo "handling event $CHECKSTACK_EVENT_ID"',
+      'echo "handling event $CHECKSTACK_TRIGGER_EVENT"',
     ].join("\n"),
   },
 ];

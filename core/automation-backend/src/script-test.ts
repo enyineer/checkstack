@@ -18,7 +18,8 @@
  */
 
 import { defaultEsmScriptRunner, defaultShellScriptRunner, type EsmScriptRunner, type ShellScriptRunner } from "@checkstack/backend-api/sandbox";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, SYSTEM_ACTOR } from "@checkstack/common";
+import type { IntegrationScriptContext } from "@checkstack/sdk/integration";
 import {
   maskScriptRunOutput,
   buildTestSecretEnv,
@@ -120,16 +121,18 @@ export { buildTestSecretEnv, secretTestPlaceholder } from "@checkstack/secrets-c
  */
 export function buildScriptContext(
   context: ScriptTestContext | undefined,
-): Record<string, unknown> {
+): IntegrationScriptContext {
   return {
     trigger: {
+      id: "test-trigger",
+      actor: SYSTEM_ACTOR,
       event: context?.trigger?.event ?? "",
       payload: context?.trigger?.payload ?? {},
     },
     artifacts: context?.artifacts ?? {},
     var: context?.var ?? {},
     ...(context?.repeat ? { repeat: context.repeat } : {}),
-    // A test run has no real automation identity; surface stable
+    // A test run has no real trigger or automation identity; surface stable
     // placeholder values so `context.automation.runId` is non-null.
     automation: {
       runId: "test-run",

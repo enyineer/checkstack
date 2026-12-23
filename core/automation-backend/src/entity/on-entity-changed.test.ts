@@ -1,9 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { SYSTEM_ACTOR } from "@checkstack/common";
-import {
-  unregisterAllRegistriesByOwner,
-  type HookEventMeta,
-} from "@checkstack/backend-api";
+import { type HookEventMeta } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import type { EntityChanged } from "@checkstack/automation-common";
 
 import {

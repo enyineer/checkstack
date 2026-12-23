@@ -1,5 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { type AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 import { AutomationHealthStateRegistry } from "./health-state-provider";
 
