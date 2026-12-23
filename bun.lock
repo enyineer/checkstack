@@ -483,6 +483,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/gitops-backend-api": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
+        "@checkstack/integration-backend-api": "workspace:*",
         "@checkstack/integration-common": "workspace:*",
         "@checkstack/notification-backend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
@@ -508,7 +509,6 @@
       "devDependencies": {
         "@checkstack/backend": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
-        "@checkstack/integration-backend-api": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
@@ -828,7 +828,6 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@checkstack/triage-common": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1947,6 +1946,7 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/integration-common": "workspace:*",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3070,7 +3070,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
-        "@checkstack/common": "workspace:*",
         "@checkstack/script-packages-common": "workspace:*",
       },
       "devDependencies": {

@@ -62,12 +62,12 @@ interface TriageEarlySignals { readAll(): Promise<TriageIssueDraft[]>; href(args
 
 ### TriageIssueSource
 ```ts
-interface TriageIssueSource { sourceId: string; title: Text; kinds: readonly [ TriageIssueKindDefinition, ...TriageIssueKindDefinition[] ]; accessRule: AccessRule; resourceType?: string; readAll(): Promise<TriageIssueDraft[]>; readForSystems?(args: { systemIds: readonly string[]; }): Promise<TriageIssueDraft[]>; subscribe?(listener: TriageChangeListener): TriageUnsubscribe; cacheTtlMs?: number; earlySignals?: TriageEarlySignals; }
+interface TriageIssueSource { id: string; label: Text; kinds: readonly [ TriageIssueKindDefinition, ...TriageIssueKindDefinition[] ]; accessRule: AccessRule; resourceType?: string; readAll(): Promise<TriageIssueDraft[]>; readForSystems?(args: { systemIds: readonly string[]; }): Promise<TriageIssueDraft[]>; subscribe?(listener: TriageChangeListener): TriageUnsubscribe; cacheTtlMs?: number; earlySignals?: TriageEarlySignals; }
 ```
 
-### TriageIssuesExtensionPoint
+### TriageIssueSourceExtensionPoint
 ```ts
-interface TriageIssuesExtensionPoint { register(source: TriageIssueSource): void; }
+interface TriageIssueSourceExtensionPoint { register(source: TriageIssueSource): void; }
 ```
 
 ### TriageResponder
@@ -82,7 +82,7 @@ interface TriageResponderExtensionPoint { register(provider: TriageResponderProv
 
 ### TriageResponderProvider
 ```ts
-interface TriageResponderProvider { priority?: number; respondersOf(args: { systemIds: string[]; }): Promise<Map<string, TriageResponder[]>>; }
+interface TriageResponderProvider { order?: number; respondersOf(args: { systemIds: string[]; }): Promise<Map<string, TriageResponder[]>>; }
 ```
 
 ### TriageScopeExtensionPoint
@@ -92,27 +92,12 @@ interface TriageScopeExtensionPoint { register(provider: TriageScopeProvider): v
 
 ### TriageScopeProvider
 ```ts
-interface TriageScopeProvider { scope: string; label: Text; summary: Text; emptyText?: Text; order?: number; defaultCandidate?: boolean; aliases?: readonly string[]; describe?(args: { principal: AuthUser; }): Promise<{ summary: string; }>; resolveSystemIds(args: { principal: AuthUser; }): Promise<TriageScopeResolution>; }
+interface TriageScopeProvider { id: string; label: Text; summary: Text; emptyText?: Text; order?: number; defaultCandidate?: boolean; aliases?: readonly string[]; describe?(args: { principal: AuthUser; }): Promise<{ summary: string; }>; resolveSystemIds(args: { principal: AuthUser; }): Promise<TriageScopeResolution>; }
 ```
 
 ### TriageScopeResolution
 ```ts
 type TriageScopeResolution = { kind: "systems"; systemIds: string[]; } | { kind: "all"; } | { kind: "unavailable"; };
-```
-
-### TriageSystemDescription
-```ts
-interface TriageSystemDescription { id: string; name: string; href: string | null; ownerTeam: { id: string; name: string; } | null; ownerSource?: "owner" | "editor" | null; }
-```
-
-### TriageSystemDirectory
-```ts
-interface TriageSystemDirectory { systemsListHref?: string; describeSystems(args: { systemIds: string[]; }): Promise<TriageSystemDescription[]>; countReadableSystems?(args: { principal: AuthUser; }): Promise<number | null>; listReadableSystemIds?(args: { principal: AuthUser; }): Promise<string[] | null>; listSystemIdsInEnvironment?(args: { environmentId: string; }): Promise<string[]>; listSystemIdsForTeams?(args: { teamIds: string[]; }): Promise<string[]>; searchSystemNames?(args: { systemIds: string[]; query: string; limit: number; offset: number; }): Promise<{ systems: Array<{ id: string; name: string; }>; total: number; }>; }
-```
-
-### TriageSystemDirectoryExtensionPoint
-```ts
-interface TriageSystemDirectoryExtensionPoint { register(directory: TriageSystemDirectory): void; }
 ```
 
 ### TriageTaskDraft
@@ -122,17 +107,17 @@ interface TriageTaskDraft { localId: string; kind: string; title: string; detail
 
 ### TriageTaskKindDefinition
 ```ts
-interface TriageTaskKindDefinition { id: string; label: Text; actionLabel?: Text; rank?: number; dueNoun?: Text; }
+interface TriageTaskKindDefinition { id: string; label: Text; actionLabel?: Text; order?: number; dueNoun?: Text; }
 ```
 
 ### TriageTaskSource
 ```ts
-interface TriageTaskSource { sourceId: string; title: Text; kinds: readonly [ TriageTaskKindDefinition, ...TriageTaskKindDefinition[] ]; readForPrincipal(args: { principal: AuthUser; systemIds: string[] | null; environmentId?: string | null; }): Promise<{ accessible: boolean; tasks: TriageTaskDraft[]; }>; }
+interface TriageTaskSource { id: string; label: Text; kinds: readonly [ TriageTaskKindDefinition, ...TriageTaskKindDefinition[] ]; readForPrincipal(args: { principal: AuthUser; systemIds: string[] | null; environmentId?: string | null; }): Promise<{ accessible: boolean; tasks: TriageTaskDraft[]; }>; }
 ```
 
-### TriageTasksExtensionPoint
+### TriageTaskSourceExtensionPoint
 ```ts
-interface TriageTasksExtensionPoint { register(source: TriageTaskSource): void; }
+interface TriageTaskSourceExtensionPoint { register(source: TriageTaskSource): void; }
 ```
 
 ### TriageTimeline
@@ -152,7 +137,7 @@ interface TriageTimelineExtensionPoint { register(provider: TriageTimelineProvid
 
 ### TriageTimelineProvider
 ```ts
-interface TriageTimelineProvider { sourceId: string; title: Text; accessRule: AccessRule; resourceType?: string; readTimelines(args: { systemIds: string[]; window: TriageTimelineWindow; environmentId: string | null; now: Date; }): Promise<Record<string, TriageTimeline>>; }
+interface TriageTimelineProvider { id: string; label: Text; accessRule: AccessRule; resourceType?: string; readTimelines(args: { systemIds: string[]; window: TriageTimelineWindow; environmentId: string | null; now: Date; }): Promise<Record<string, TriageTimeline>>; }
 ```
 
 ### TriageTimelineWindow
@@ -177,7 +162,7 @@ interface TriageWallViewExtensionPoint { register(provider: TriageWallViewProvid
 
 ### TriageWallViewProvider
 ```ts
-interface TriageWallViewProvider { view: WallLinkView; authorizeCreate(args: { principal: AuthUser; scope: WallLinkScope; environmentId: string | null; }): Promise<{ ok: true; } | { ok: false; problems: string[]; }>; read(args: { scope: WallLinkScope; creator: TriageWallCreator; linkName: string; now: Date; readIssues: TriageCreatorIssueReader; }): Promise<TriageWallViewRead>; }
+interface TriageWallViewProvider { id: WallLinkView; authorizeCreate(args: { principal: AuthUser; scope: WallLinkScope; environmentId: string | null; }): Promise<{ ok: true; } | { ok: false; problems: string[]; }>; read(args: { scope: WallLinkScope; creator: TriageWallCreator; linkName: string; now: Date; readIssues: TriageCreatorIssueReader; }): Promise<TriageWallViewRead>; }
 ```
 
 ### TriageWallViewRead
@@ -245,9 +230,9 @@ const triageAcknowledgeExtensionPoint: ExtensionPoint<TriageAcknowledgeExtension
 const triageCoverageGapExtensionPoint: ExtensionPoint<TriageCoverageGapExtensionPoint>
 ```
 
-### triageIssuesExtensionPoint
+### triageIssueSourceExtensionPoint
 ```ts
-const triageIssuesExtensionPoint: ExtensionPoint<TriageIssuesExtensionPoint>
+const triageIssueSourceExtensionPoint: ExtensionPoint<TriageIssueSourceExtensionPoint>
 ```
 
 ### triageResponderExtensionPoint
@@ -260,14 +245,9 @@ const triageResponderExtensionPoint: ExtensionPoint<TriageResponderExtensionPoin
 const triageScopeExtensionPoint: ExtensionPoint<TriageScopeExtensionPoint>
 ```
 
-### triageSystemDirectoryExtensionPoint
+### triageTaskSourceExtensionPoint
 ```ts
-const triageSystemDirectoryExtensionPoint: ExtensionPoint<TriageSystemDirectoryExtensionPoint>
-```
-
-### triageTasksExtensionPoint
-```ts
-const triageTasksExtensionPoint: ExtensionPoint<TriageTasksExtensionPoint>
+const triageTaskSourceExtensionPoint: ExtensionPoint<TriageTaskSourceExtensionPoint>
 ```
 
 ### triageTimelineExtensionPoint
@@ -283,5 +263,27 @@ const triageWallViewExtensionPoint: ExtensionPoint<TriageWallViewExtensionPoint>
 ### withTriageNotify
 ```ts
 function withTriageNotify({ signalService, signals, notifier, }: { signalService: SignalService; signals: ReadonlyArray<Signal<unknown>> | ReadonlyArray<{ id: string; }>; notifier: TriageChangeNotifier; }): SignalService
+```
+
+## entry ./host
+
+### TriageSystemDescription
+```ts
+interface TriageSystemDescription { id: string; name: string; href: string | null; ownerTeam: { id: string; name: string; } | null; ownerSource?: "owner" | "editor" | null; }
+```
+
+### TriageSystemDirectory
+```ts
+interface TriageSystemDirectory { systemsListHref?: string; describeSystems(args: { systemIds: string[]; }): Promise<TriageSystemDescription[]>; countReadableSystems?(args: { principal: AuthUser; }): Promise<number | null>; listReadableSystemIds?(args: { principal: AuthUser; }): Promise<string[] | null>; listSystemIdsInEnvironment?(args: { environmentId: string; }): Promise<string[]>; listSystemIdsForTeams?(args: { teamIds: string[]; }): Promise<string[]>; searchSystemNames?(args: { systemIds: string[]; query: string; limit: number; offset: number; }): Promise<{ systems: Array<{ id: string; name: string; }>; total: number; }>; }
+```
+
+### TriageSystemDirectoryExtensionPoint
+```ts
+interface TriageSystemDirectoryExtensionPoint { register(directory: TriageSystemDirectory): void; }
+```
+
+### triageSystemDirectoryExtensionPoint
+```ts
+const triageSystemDirectoryExtensionPoint: ExtensionPoint<TriageSystemDirectoryExtensionPoint>
 ```
 

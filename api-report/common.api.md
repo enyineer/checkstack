@@ -112,7 +112,7 @@ type AiToolEffectKind = "read" | "mutate" | "destructive";
 
 ### AiToolRef
 ```ts
-interface AiToolRef { readonly [AI_TOOL_REF]: true; readonly name: string; }
+interface AiToolRef { readonly [AI_TOOL_REF]: true; readonly id: string; }
 ```
 
 ### AiTransport
@@ -167,7 +167,7 @@ type AssertableFieldDto = z.infer<typeof AssertableFieldDtoSchema>;
 
 ### AssertableFieldDtoSchema
 ```ts
-const AssertableFieldDtoSchema: z.ZodObject<{ field: z.ZodString; label: z.ZodString; symptom: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; duration: "duration"; bytes: "bytes"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; enumLabels: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
+const AssertableFieldDtoSchema: z.ZodObject<{ field: z.ZodString; label: z.ZodString; symptom: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; bytes: "bytes"; duration: "duration"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; enumLabels: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
 ```
 
 ### AssertableFieldOf
@@ -192,7 +192,7 @@ type AssertableKindFor<V> = [ NonNullable<V> ] extends [ number ] ? "number" | "
 
 ### AssertableKindSchema
 ```ts
-const AssertableKindSchema: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; duration: "duration"; bytes: "bytes"; percent: "percent"; }>
+const AssertableKindSchema: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; bytes: "bytes"; duration: "duration"; percent: "percent"; }>
 ```
 
 ### AssertableMap
@@ -427,7 +427,7 @@ interface CollectorResultContractDto { assertable: AssertableFieldDto[]; viewer?
 
 ### CollectorResultContractDtoSchema
 ```ts
-const CollectorResultContractDtoSchema: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ field: z.ZodString; label: z.ZodString; symptom: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; duration: "duration"; bytes: "bytes"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodStr ...[len=3343 sha1=7eed9781b91a]
+const CollectorResultContractDtoSchema: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ field: z.ZodString; label: z.ZodString; symptom: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; bytes: "bytes"; duration: "duration"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodStr ...[len=3343 sha1=5472ffebb4d0]
 ```
 
 ### ConfigMeta
@@ -535,6 +535,11 @@ const DURATION_UNIT_LABELS: Readonly<Record<"min" | "ms" | "s" | "h" | "d", { on
 const DURATION_UNIT_MS: Readonly<Record<"min" | "ms" | "s" | "h" | "d", number>>
 ```
 
+### DeclaringPlugin
+```ts
+type DeclaringPlugin = Pick<PluginMetadata, "pluginId">;
+```
+
 ### DefaultAssertableKeys
 ```ts
 type DefaultAssertableKeys<T> = unknown extends T ? string : keyof T & string;
@@ -547,7 +552,7 @@ type DefaultRule<K extends string> = AssertableRule<K>;
 
 ### DefineHookInput
 ```ts
-interface DefineHookInput<S extends z.ZodType> { id: string; payload: ReparsablePayload<S>; bestEffort?: boolean; version?: number; description?: string; legacyIds?: readonly string[]; internal?: boolean; outbox?: boolean; }
+interface DefineHookInput<S extends z.ZodType> { plugin: DeclaringPlugin; id: string; payload: ReparsablePayload<S>; bestEffort?: boolean; version?: number; description?: string; legacyIds?: readonly string[]; internal?: boolean; outbox?: boolean; }
 ```
 
 ### DefineSettingsOptions
@@ -1268,7 +1273,7 @@ const PaginationInput: z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z
 
 ### ParseError
 ```ts
-type ParseError = { success: false; error: Error; };
+type ParseError = { ok: false; error: Error; };
 ```
 
 ### ParseResult
@@ -1283,7 +1288,7 @@ interface ParseStoredConfigOptions<T> { schema: z.ZodType<T>; data: unknown; onB
 
 ### ParseSuccess
 ```ts
-type ParseSuccess<T> = { success: true; data: T; };
+type ParseSuccess<T> = { ok: true; data: T; };
 ```
 
 ### PartialUpdateSchema
@@ -1673,7 +1678,7 @@ type ResultEnvelope = z.infer<typeof ResultEnvelopeSchema>;
 
 ### ResultEnvelopeSchema
 ```ts
-const ResultEnvelopeSchema: z.ZodObject<{ verdict: z.ZodEnum<{ failed: "failed"; error: "error"; degraded: "degraded"; passed: "passed"; transportFailure: "transportFailure"; }>; summary: z.ZodString; durationMs: z.ZodOptional<z.ZodNumber>; at: z.ZodOptional<z.ZodString>; location: z.ZodOptional<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; label: z.ZodString; }, z.core.$strip>>; environment: z.Zo ...[len=4843 sha1=6db2268619a8]
+const ResultEnvelopeSchema: z.ZodObject<{ verdict: z.ZodEnum<{ failed: "failed"; error: "error"; degraded: "degraded"; passed: "passed"; transportFailure: "transportFailure"; }>; summary: z.ZodString; durationMs: z.ZodOptional<z.ZodNumber>; at: z.ZodOptional<z.ZodString>; location: z.ZodOptional<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; label: z.ZodString; }, z.core.$strip>>; environment: z.Zo ...[len=4843 sha1=62f5c0ca58e0]
 ```
 
 ### ResultGroupOutcome
@@ -1898,12 +1903,12 @@ const SIGNED_IN_GATE: Gate
 
 ### STATUS_RANK
 ```ts
-const STATUS_RANK: Readonly<Record<"up" | "degraded" | "down" | "maintenance" | "nodata" | "paused", number>>
+const STATUS_RANK: Readonly<Record<"maintenance" | "up" | "degraded" | "down" | "nodata" | "paused", number>>
 ```
 
 ### STATUS_WORD
 ```ts
-const STATUS_WORD: Readonly<Record<"up" | "degraded" | "down" | "maintenance" | "nodata" | "paused", string>>
+const STATUS_WORD: Readonly<Record<"maintenance" | "up" | "degraded" | "down" | "nodata" | "paused", string>>
 ```
 
 ### STORED_SECRET_MARKER_PREFIXES
@@ -2516,6 +2521,11 @@ function configString(meta: PlainConfigMeta): z.ZodString
 const connectionTestResultSchema: z.ZodObject<{ ok: z.ZodBoolean; message: z.ZodString; details: z.ZodOptional<z.ZodString>; durationMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
+### corePlugin
+```ts
+const corePlugin: { readonly pluginId: "core"; }
+```
+
 ### corePluginMetadata
 ```ts
 const corePluginMetadata: PluginMetadata
@@ -2528,12 +2538,12 @@ function countLabel({ count, singular, plural, }: { count: number; singular: str
 
 ### createClientDefinition
 ```ts
-function createClientDefinition<TContract extends AnyContractRouter>(contract: TContract, metadata: PluginMetadata, options?: { version?: number; }): ClientDefinition<TContract>
+function createClientDefinition<TContract extends AnyContractRouter>({ plugin, contract, version, }: { plugin: PluginMetadata; contract: TContract; version?: number; }): ClientDefinition<TContract>
 ```
 
 ### createRoutes
 ```ts
-function createRoutes<const P extends string, const T extends { [K in keyof T]: RouteSpec<Extract<keyof T, string>>; }>(pluginId: P, routes: T, options?: { mount?: MountOf<NoInfer<P>>; }): PluginRoutes<{ [K in keyof T]: RouteDefinition<ExtractParams<PathOf<T[K]>>>; }>
+function createRoutes<const P extends string, const T extends { [K in keyof T]: RouteSpec<Extract<keyof T, string>>; }>({ plugin: { pluginId }, routes, mount: declaredMount, }: { plugin: { readonly pluginId: P; }; routes: T; mount?: MountOf<NoInfer<P>>; }): PluginRoutes<{ [K in keyof T]: RouteDefinition<ExtractParams<PathOf<T[K]>>>; }>
 ```
 
 ### decideProcedureAccess
@@ -2546,19 +2556,24 @@ function decideProcedureAccess({ plan, facts, }: { plan: ProcedureAccessPlan; fa
 function declareClientApiVersion({ pluginId, version, }: { pluginId: string; version: number; }): void
 ```
 
+### declaredId
+```ts
+function declaredId({ plugin, id, what, }: { plugin: DeclaringPlugin; id: string; what: string; }): QualifiedId
+```
+
 ### defineAccessRule
 ```ts
-function defineAccessRule(pluginMetadata: Pick<PluginMetadata, "pluginId">, { resource, level, description, isPublic, label, labelPlural, }: { resource: string; level: AccessLevel; description: Text; isPublic?: boolean; label: Text; labelPlural: Text; }): AccessRule
+function defineAccessRule({ plugin, resource, level, description, isPublic, label, labelPlural, }: { plugin: Pick<PluginMetadata, "pluginId">; resource: string; level: AccessLevel; description: Text; isPublic?: boolean; label: Text; labelPlural: Text; }): AccessRule
 ```
 
 ### defineAiToolRef
 ```ts
-function defineAiToolRef({ pluginId, name, }: { pluginId: string; name: string; }): AiToolRef
+function defineAiToolRef({ plugin, id, }: { plugin: Pick<PluginMetadata, "pluginId">; id: string; }): AiToolRef
 ```
 
 ### defineCapabilities
 ```ts
-function defineCapabilities<LocalKey extends string>(pluginMetadata: Pick<PluginMetadata, "pluginId" | "title">, definitions: Record<LocalKey, CapabilityInput<LocalKey>>): Record<LocalKey, CapabilityDefinition>
+function defineCapabilities<LocalKey extends string>({ plugin, capabilities, }: { plugin: Pick<PluginMetadata, "pluginId" | "title">; capabilities: Record<LocalKey, CapabilityInput<LocalKey>>; }): Record<LocalKey, CapabilityDefinition>
 ```
 
 ### defineCollectorResult
@@ -2568,12 +2583,12 @@ function defineCollectorResult<T, const A extends AssertableMap<T>, TNeeds = T>(
 
 ### defineConfigRegistry
 ```ts
-function defineConfigRegistry({ id, label, }: { id: string; label: string; }): ConfigRegistryRef
+function defineConfigRegistry({ plugin, id, label, }: { plugin: DeclaringPlugin; id: string; label: string; }): ConfigRegistryRef
 ```
 
 ### defineFieldKind
 ```ts
-function defineFieldKind<T>({ id, valueSchema, fallback, }: { id: string; valueSchema: z.ZodType<T>; fallback?: "text" | "json"; }): FieldKind<T>
+function defineFieldKind<T>({ plugin, id, valueSchema, fallback, }: { plugin: DeclaringPlugin; id: string; valueSchema: z.ZodType<T>; fallback?: "text" | "json"; }): FieldKind<T>
 ```
 
 ### defineForm
@@ -2583,17 +2598,17 @@ function defineForm<S extends z.ZodObject>(schema: S, { sections, summary, }?: {
 
 ### defineHook
 ```ts
-function defineHook<S extends z.ZodType>({ id, payload, bestEffort, version, description, legacyIds, internal, outbox, }: DefineHookInput<S>): Hook<z.output<S>>
+function defineHook<S extends z.ZodType>({ plugin, id: localId, payload, bestEffort, version, description, legacyIds, internal, outbox, }: DefineHookInput<S>): Hook<z.output<S>>
 ```
 
 ### defineMessages
 ```ts
-function defineMessages<const T extends Record<string, string>>(metadata: Pick<PluginMetadata, "pluginId">, messages: T): { readonly [K in keyof T]: MessageRef; }
+function defineMessages<const T extends Record<string, string>>({ plugin, messages, }: { plugin: Pick<PluginMetadata, "pluginId">; messages: T; }): { readonly [K in keyof T]: MessageRef; }
 ```
 
 ### defineOptionsResolver
 ```ts
-function defineOptionsResolver({ id }: { id: string; }): OptionsResolverRef
+function defineOptionsResolver({ plugin, id: localId, }: { plugin: DeclaringPlugin; id: string; }): OptionsResolverRef
 ```
 
 ### definePluginMetadata
@@ -2603,12 +2618,12 @@ function definePluginMetadata<T extends PluginMetadata>(metadata: T): T
 
 ### defineResource
 ```ts
-function defineResource<const Levels extends ResourceLevels>(pluginMetadata: Pick<PluginMetadata, "pluginId">, noun: string, { label, labelPlural, levels, }: { label: Text; labelPlural: Text; levels: Levels; }): ResourceDefinition<Levels>
+function defineResource<const Levels extends ResourceLevels>({ plugin, id: noun, label, labelPlural, levels, }: { plugin: Pick<PluginMetadata, "pluginId">; id: string; label: Text; labelPlural: Text; levels: Levels; }): ResourceDefinition<Levels>
 ```
 
 ### defineResultViewerKind
 ```ts
-function defineResultViewerKind<TNeeds = unknown>({ id, }: { id: string; }): ResultViewerKind<TNeeds>
+function defineResultViewerKind<TNeeds = unknown>({ plugin, id, }: { plugin: DeclaringPlugin; id: string; }): ResultViewerKind<TNeeds>
 ```
 
 ### defineSettings
@@ -3518,7 +3533,7 @@ function qualifyId({ pluginId, localId, }: { pluginId: string; localId: string; 
 
 ### qualifyResourceType
 ```ts
-function qualifyResourceType(pluginId: string, resourceType: string): string
+function qualifyResourceType({ pluginId, resource, }: { pluginId: string; resource: string; }): string
 ```
 
 ### queryJsonPath
@@ -3854,12 +3869,12 @@ function statusKindOrUndefined(status: StatusOrNeutral | undefined): StatusKind 
 
 ### statusKindSchema
 ```ts
-const statusKindSchema: z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>
+const statusKindSchema: z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>
 ```
 
 ### statusOrNeutralSchema
 ```ts
-const statusOrNeutralSchema: z.ZodUnion<readonly [z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>, z.ZodLiteral<"neutral">]>
+const statusOrNeutralSchema: z.ZodUnion<readonly [z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>, z.ZodLiteral<"neutral">]>
 ```
 
 ### storedDurationToMs

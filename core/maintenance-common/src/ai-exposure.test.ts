@@ -6,7 +6,7 @@ interface Meta {
   userType: string;
   ai?: {
     effect?: string;
-    name?: string;
+    id?: string;
     description?: string;
     core?: boolean;
     handTool?: { id: string };
@@ -79,7 +79,7 @@ describe("maintenance-common AI exposure", () => {
     for (const [key, tool] of Object.entries(GENERATED_WRITE_TOOLS)) {
       const ai = procedures.find((p) => p.key === key)?.meta.ai;
       expect(ai?.effect, key).toBeDefined();
-      expect(ai?.name ?? `maintenance.${key}`, key).toBe(tool);
+      expect(ai?.id ?? `maintenance.${key}`, key).toBe(tool);
     }
   });
 

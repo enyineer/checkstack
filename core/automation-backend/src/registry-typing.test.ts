@@ -79,7 +79,7 @@ describe("defineAction typing", () => {
       label: "No artifact",
       config,
       // @ts-expect-error -- no `produces`, so no artifact may be returned
-      execute: async () => ({ success: true, artifact: { anything: 1 } }),
+      execute: async () => ({ ok: true, artifact: { anything: 1 } }),
     });
     expect(true).toBe(true);
   });

@@ -543,8 +543,8 @@ export function createTriageService({
   };
 
   /**
-   * Responders per system, merged across providers: providers in priority
-   * order, each provider's own order inside, a user already named dropped. The
+   * Responders per system, merged across providers: providers by `order`,
+   * each provider's own order inside, a user already named dropped. The
    * first is THE responder; every further distinct user (and any `others` the
    * first provider counted itself) is one of "others". A provider that fails
    * names nobody (never an error).

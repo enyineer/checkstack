@@ -31,10 +31,10 @@ function memoryCache() {
 
 function engine({
   id,
-  priority = 0,
+  precedence = 0,
   available = true,
   ...rest
-}: { id: string; priority?: number; available?: boolean } & Partial<
+}: { id: string; precedence?: number; available?: boolean } & Partial<
   Pick<TtsEngine, "locales" | "voices" | "outputFormats">
 >) {
   let calls = 0;
@@ -42,7 +42,7 @@ function engine({
     id,
     libraryEntryId: `entry-${id}`,
     label: id,
-    precedence: priority,
+    precedence,
     ...rest,
     calls: () => calls,
     checkAvailable: async () =>
@@ -89,10 +89,10 @@ describe("tts service", () => {
     );
   });
 
-  it("prefers the highest-priority engine that is available", async () => {
-    const low = engine({ id: "low", priority: 0 });
-    const high = engine({ id: "high", priority: 5 });
-    const down = engine({ id: "down", priority: 9, available: false });
+  it("prefers the highest-precedence engine that is available", async () => {
+    const low = engine({ id: "low", precedence: 0 });
+    const high = engine({ id: "high", precedence: 5 });
+    const down = engine({ id: "down", precedence: 9, available: false });
     const tts = createTtsService({
       engines: () => [low, down, high],
       cache: memoryCache(),
@@ -104,8 +104,8 @@ describe("tts service", () => {
   });
 
   it("prefers the engine of the library entry the administrator chose, among the available ones", async () => {
-    const low = engine({ id: "low", priority: 0 });
-    const high = engine({ id: "high", priority: 5 });
+    const low = engine({ id: "low", precedence: 0 });
+    const high = engine({ id: "high", precedence: 5 });
     const tts = createTtsService({
       engines: () => [low, high],
       cache: memoryCache(),
@@ -128,10 +128,10 @@ describe("tts service", () => {
     });
   });
 
-  it("ranks an engine that speaks the call's language before one that does not, whatever the priority", async () => {
-    const german = engine({ id: "german", priority: 0, locales: ["de"] });
-    const english = engine({ id: "english", priority: 9, locales: ["en"] });
-    const any = engine({ id: "any", priority: -1 });
+  it("ranks an engine that speaks the call's language before one that does not, whatever the precedence", async () => {
+    const german = engine({ id: "german", precedence: 0, locales: ["de"] });
+    const english = engine({ id: "english", precedence: 9, locales: ["en"] });
+    const any = engine({ id: "any", precedence: -1 });
     const tts = createTtsService({
       engines: () => [english, german, any],
       cache: memoryCache(),
@@ -453,7 +453,7 @@ describe("tts service: chunked model engines", () => {
 
   it("speaks with one named engine for a preview, whatever the default is", async () => {
     const a = chunkedEngine({ id: "a" });
-    const b = engine({ id: "b", priority: 99 });
+    const b = engine({ id: "b", precedence: 99 });
     const tts = createTtsService({
       engines: () => [a, b],
       cache: memoryCache(),
@@ -611,11 +611,11 @@ describe("tts service over the engine registry: engine ids are qualified", () =>
     });
     registry.register({
       owner: { pluginId: "speech-a" },
-      engine: engine({ id: "local", priority: 1 }),
+      engine: engine({ id: "local", precedence: 1 }),
     });
     registry.register({
       owner: { pluginId: "speech-b" },
-      engine: engine({ id: "local", priority: 5 }),
+      engine: engine({ id: "local", precedence: 5 }),
     });
     const tts = createTtsService({
       engines: () => registry.list(),

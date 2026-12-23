@@ -9,7 +9,7 @@ This page is split to stay small. All parts: part 1, [part 2](/checkstack/develo
 
 ## Frontend slots
 
-### `core.dashboard`
+### `core.dashboard.widget`
 
 A section of the dashboards plugin's widget picker and the stacked fallback of Home. `title` and `description` in the metadata name it.
 
@@ -18,10 +18,9 @@ A section of the dashboards plugin's widget picker and the stacked fallback of H
 - Context: `undefined`
 - Metadata: `DashboardSectionMetadata`
 
-Metadata (`DashboardSectionMetadata`, extends SlotOrdering):
+Metadata (`DashboardSectionMetadata`, extends SlotOrdering, SlotHeading):
 
 ```ts
-title: Text;
 description?: Text;
 icon?: React.ComponentType<{ className?: string }>;
 defaultSize?: { w: number; h: number };
@@ -33,13 +32,13 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { DashboardSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(DashboardSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* DashboardSectionMetadata: fill in title: ... */ },
+  // metadata: { ... } is optional (DashboardSectionMetadata)
 });
 ```
 
@@ -106,7 +105,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { FieldRendererSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(FieldRendererSlot, {
@@ -139,7 +138,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { OptionsResolverSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(OptionsResolverSlot, {
@@ -171,7 +170,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { HomeAttentionInsertSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(HomeAttentionInsertSlot, {
@@ -199,7 +198,7 @@ collapsed: boolean;
 setCollapsed: (collapsed: boolean) => void;
 ```
 
-Metadata (`HomeSectionMetadata`, extends SlotOrdering):
+Metadata (`HomeSectionMetadata`, extends SlotOrdering, SlotHeading):
 
 ```ts
 /** Stable section id, lowercase, e.g. `triage` or `pinned-dashboards`. */
@@ -210,8 +209,6 @@ gate?: Gate;
 pageTitle?: boolean;
 /** `"top"` (default, fixed) or `"lower"` (collapsible, hideable). */
 band?: "top" | "lower";
-/** Label of the collapsed row and the Customize menu. */
-title: Text;
 /** Lower band only: may the user hide it. Default `true`. */
 hideable?: boolean;
 /** pageTitle: eager loading frame. */
@@ -224,13 +221,13 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { HomeSectionSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(HomeSectionSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: HomeSectionContext
-  metadata: { /* HomeSectionMetadata: fill in id: ..., title: ... */ },
+  metadata: { /* HomeSectionMetadata: fill in id: ... */ },
 });
 ```
 
@@ -256,7 +253,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { HomeTopSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(HomeTopSlot, {
@@ -288,74 +285,13 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { HomeVerdictWarningSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(HomeVerdictWarningSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
   // metadata: { ... } is optional (SlotOrdering)
-});
-```
-
-### `core.layout.app-status`
-
-Headless slot mounted ONCE by the app shell. Domain plugins fill it with a component that renders nothing and reports "the worst status across what this user can see"; the shell combines the reports with `worstStatus` and drives the live favicon from them. The shell stays ignorant of which domains register (dependency direction: the platform defines the slot, the owning plugin supplies the data).
-
-- Export: `AppStatusSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `AppStatusSlotContext`
-
-Context (`AppStatusSlotContext`):
-
-```ts
-reportStatus: (sourceId: string, status?: StatusKind) => void;
-```
-
-Usage:
-
-```tsx
-import { extensionScope } from "@checkstack/frontend-api";
-import { AppStatusSlot } from "@checkstack/frontend-api";
-
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
-
-// in createFrontendPlugin({ extensions: [...] })
-ext.slot(AppStatusSlot, {
-  id: "<what-it-adds>",
-  component: MyComponent, // props: AppStatusSlotContext
-});
-```
-
-### `core.layout.navbar.user-menu.items`
-
-The user menu's single item slot, rendered below the profile header and its divider. Order within the menu is expressed by `order`.
-
-- Export: `UserMenuItemsSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `UserMenuItemsContext`
-- Metadata: `UserMenuItemsMetadata`
-
-Context (`UserMenuItemsContext`):
-
-```ts
-/** Id of the signed-in user. */
-userId: string;
-```
-
-Usage:
-
-```tsx
-import { extensionScope } from "@checkstack/frontend-api";
-import { UserMenuItemsSlot } from "@checkstack/frontend-api";
-
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
-
-// in createFrontendPlugin({ extensions: [...] })
-ext.slot(UserMenuItemsSlot, {
-  id: "<what-it-adds>",
-  component: MyComponent, // props: UserMenuItemsContext
-  metadata: { /* UserMenuItemsMetadata */ },
 });
 ```
 
@@ -379,12 +315,41 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SettingsShellSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SettingsShellSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: { children: React.ReactNode }
+});
+```
+
+### `core.shell.app-status`
+
+Headless slot mounted ONCE by the app shell. Domain plugins fill it with a component that renders nothing and reports "the worst status across what this user can see"; the shell combines the reports with `worstStatus` and drives the live favicon from them. The shell stays ignorant of which domains register (dependency direction: the platform defines the slot, the owning plugin supplies the data).
+
+- Export: `AppStatusSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `AppStatusSlotContext`
+
+Context (`AppStatusSlotContext`):
+
+```ts
+reportStatus: (sourceId: string, status?: StatusKind) => void;
+```
+
+Usage:
+
+```tsx
+import { extensionScope } from "@checkstack/frontend-api";
+import { AppStatusSlot } from "@checkstack/frontend-api";
+
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
+
+// in createFrontendPlugin({ extensions: [...] })
+ext.slot(AppStatusSlot, {
+  id: "<what-it-adds>",
+  component: MyComponent, // props: AppStatusSlotContext
 });
 ```
 
@@ -410,7 +375,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { AppBannerSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(AppBannerSlot, {
@@ -442,7 +407,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { BreadcrumbActionsSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(BreadcrumbActionsSlot, {
@@ -465,7 +430,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { ShellHeadlessSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(ShellHeadlessSlot, {
@@ -503,7 +468,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { IaBadgeSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(IaBadgeSlot, {
@@ -542,7 +507,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { IaLandingStatSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(IaLandingStatSlot, {
@@ -583,12 +548,53 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { NavItemDecoratorSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(NavItemDecoratorSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: NavItemDecoratorContext
   metadata: { /* NavItemDecoratorMetadata: fill in resourceType: ... */ },
+});
+```
+
+### `core.shell.palette.results`
+
+Headless sources of command palette rows that live on the client (the navigation plugin's Recent items). Mounted only while the palette is open. Rows from a source come first while the query is empty and after the page results once the user types; sources are mounted in `order`.
+
+- Export: `PaletteResultsSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `PaletteResultsContext`
+- Metadata: `SlotOrdering`
+
+Context (`PaletteResultsContext`):
+
+```ts
+/** The text typed into the palette (empty right after opening). */
+query: string;
+/** Report the rows this source contributes for the current query (call it again whenever they change; an empty list clears them). `sourceId` keeps one source from overwriting another. */
+onResults: (props: { sourceId: string; results: PaletteSlotResult[]; }) => void;
+```
+
+Metadata (`SlotOrdering`):
+
+```ts
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
+```
+
+Usage:
+
+```tsx
+import { extensionScope } from "@checkstack/frontend-api";
+import { PaletteResultsSlot } from "@checkstack/frontend-api";
+
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
+
+// in createFrontendPlugin({ extensions: [...] })
+ext.slot(PaletteResultsSlot, {
+  id: "<what-it-adds>",
+  component: MyComponent, // props: PaletteResultsContext
+  // metadata: { ... } is optional (SlotOrdering)
 });
 ```

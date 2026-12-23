@@ -131,7 +131,7 @@ describe("no feature defines its own blob store", () => {
       {
         path: "core/foo-backend/src/index.ts",
         content:
-          'export const p = createExtensionPoint<BlobStoreExtensionPoint>("foo.blobStore");',
+          'export const p = createExtensionPoint<BlobStoreExtensionPoint>({ plugin: pluginMetadata, id: "blobStore" });',
       },
       {
         path: "core/foo-backend/src/types.ts",
@@ -155,7 +155,7 @@ describe("storage dependency direction", () => {
     expect(PLATFORM_PLUGINS).toContain("storage");
   });
 
-  test("fails when an adapter depends on the backend, on storage-common or on another adapter", () => {
+  test("fails when an adapter depends on the backend or on another adapter, not on the contract packages", () => {
     const packages: PackageNode[] = [
       {
         name: "@checkstack/storage-s3-backend",
@@ -190,7 +190,7 @@ describe("storage dependency direction", () => {
           m.includes("depends on @checkstack/storage-backend;"),
       ),
     ).toBe(true);
-    expect(messages.some((m) => m.includes("storage-common"))).toBe(true);
+    expect(messages.some((m) => m.includes("depends on @checkstack/storage-common"))).toBe(false);
     expect(messages.some((m) => m.includes("storage-s3-backend"))).toBe(true);
     expect(
       messages.some((m) =>

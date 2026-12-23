@@ -92,7 +92,7 @@ type Satellite = z.infer<typeof SatelliteSchema>;
 
 ### SatelliteApi
 ```ts
-const SatelliteApi: ClientDefinition<{ listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUni ...[len=7242 sha1=087a2dce07a6]
+const SatelliteApi: ClientDefinition<{ listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUni ...[len=7242 sha1=3f06010daa14]
 ```
 
 ### SatelliteAssignment
@@ -312,7 +312,7 @@ const satelliteCollapseKey: (entityIds_0: string, ...entityIds: string[]) => str
 
 ### satelliteContract
 ```ts
-const satelliteContract: { listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObj ...[len=7229 sha1=3b24b18711cc]
+const satelliteContract: { listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObj ...[len=7229 sha1=12f1bb2b79f3]
 ```
 
 ### satelliteHooks

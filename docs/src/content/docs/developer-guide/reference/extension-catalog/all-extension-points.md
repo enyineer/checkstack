@@ -66,9 +66,9 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 - `healthcheck.strategy` (`@checkstack/healthcheck-backend-api`): Register a health-check strategy, a kind of check (HTTP, TCP, SQL, ...) with its config schema and transport.
 - `healthcheck.template` (`@checkstack/healthcheck-backend-api`): Add templates to a health-check strategy another plugin owns.
 
-### [integration](/checkstack/developer-guide/reference/extension-catalog/integration/)
+### [integration-backend-api](/checkstack/developer-guide/reference/extension-catalog/integration-backend-api/)
 
-- `integration.provider` (`@checkstack/integration-backend`): Register an integration provider: connection metadata, dropdown resolvers and a connection test.
+- `integration.provider` (`@checkstack/integration-backend-api`): Register an integration provider: connection metadata, dropdown resolvers and a connection test.
 
 ### [notification-backend-api](/checkstack/developer-guide/reference/extension-catalog/notification-backend-api/)
 
@@ -85,7 +85,7 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 
 ### [outbound-proxy-backend-api](/checkstack/developer-guide/reference/extension-catalog/outbound-proxy-backend-api/)
 
-- `outbound-proxy.pinned-artifacts` (`@checkstack/outbound-proxy-backend-api`): Features describe the artifacts they pin, so an admin can export one offline bundle (manifest + download script) for an air-gapped install.
+- `outbound-proxy.pinnedArtifact` (`@checkstack/outbound-proxy-backend-api`): Features describe the artifacts they pin, so an admin can export one offline bundle (manifest + download script) for an air-gapped install.
 
 ### [problems-backend-api](/checkstack/developer-guide/reference/extension-catalog/problems-backend-api/)
 
@@ -118,16 +118,16 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 
 ### [tips-backend-api](/checkstack/developer-guide/reference/extension-catalog/tips-backend-api/)
 
-- `tips.tourChapters` (`@checkstack/tips-backend-api`): Contribute welcome-tour chapters so the assistant can list and explain them.
+- `tips.tourChapter` (`@checkstack/tips-backend-api`): Contribute welcome-tour chapters so the assistant can list and explain them.
 
 ### [triage-backend-api](/checkstack/developer-guide/reference/extension-catalog/triage-backend-api/)
 
 - `triage.acknowledge` (`@checkstack/triage-backend-api`): The handle a domain plugin uses to acknowledge on Home for a user, so it needs no host-level impersonation service.
 - `triage.coverageGap` (`@checkstack/triage-backend-api`): Contribute a coverage gap to Home ("without owner", "without checks").
-- `triage.issues` (`@checkstack/triage-backend-api`): Contribute a source of current issues to triage, read for all systems and gated per source.
-- `triage.responders` (`@checkstack/triage-backend-api`): Supply the person handling each system's open problems, shown next to the owner team on Home.
+- `triage.issueSource` (`@checkstack/triage-backend-api`): Contribute a source of current issues to triage, read for all systems and gated per source.
+- `triage.responder` (`@checkstack/triage-backend-api`): Supply the person handling each system's open problems, shown next to the owner team on Home.
 - `triage.scope` (`@checkstack/triage-backend-api`): Contribute a Home scope (the switch above the issue table).
-- `triage.tasks` (`@checkstack/triage-backend-api`): Contribute a source of per-principal "My tasks" to triage.
+- `triage.taskSource` (`@checkstack/triage-backend-api`): Contribute a source of per-principal "My tasks" to triage.
 - `triage.timeline` (`@checkstack/triage-backend-api`): Contribute per-system status strips (run history, maintenance windows) to the triage wall screen.
 - `triage.wallView` (`@checkstack/triage-backend-api`): Contribute a wall-screen view that triage can render and share through a wall link.
 

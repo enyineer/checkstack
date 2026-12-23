@@ -15,7 +15,6 @@ bun add @checkstack/integration-common
 
 ## Read on
 
-- [Slots and extension points of this package](https://enyineer.github.io/checkstack/developer-guide/reference/extension-catalog/integration/)
 - [Packages and plugins](https://enyineer.github.io/checkstack/developer-guide/architecture/packages-vs-plugins/)
 - [Write your first plugin](https://enyineer.github.io/checkstack/developer-guide/getting-started/first-plugin/)
 

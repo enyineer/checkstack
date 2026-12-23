@@ -101,7 +101,7 @@ export const fixtureContract = {
     .input(z.object({ query: z.string().max(100).describe("Search text.") }))
     .output(z.array(z.string())),
 };
-export const FixtureApi = createClientDefinition(fixtureContract, pluginMetadata);
+export const FixtureApi = createClientDefinition({ plugin: pluginMetadata, contract: fixtureContract });
 `;
 
 function commonFiles({
@@ -286,7 +286,7 @@ export const fixtureContract = {
     .input(z.object({ query: z.string() }))
     .output(z.array(z.string())),
 };
-export const FixtureApi = createClientDefinition(fixtureContract, pluginMetadata);
+export const FixtureApi = createClientDefinition({ plugin: pluginMetadata, contract: fixtureContract });
 `,
         }),
       },
@@ -384,10 +384,13 @@ import { createRoutes, definePluginMetadata, IaNodes } from "@checkstack/common"
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 
 const pluginMetadata = definePluginMetadata({ pluginId: "fixture", title: "Fixture" });
-const routes = createRoutes("fixture", {
-  home: {
-    path: "/",
-    ia: { parent: IaNodes.explore, label: "Bad Label Here", icon: "Boxes" },
+const routes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    home: {
+      path: "/",
+      ia: { parent: IaNodes.explore, label: "Bad Label Here", icon: "Boxes" },
+    },
   },
 });
 export default createFrontendPlugin({
@@ -613,7 +616,9 @@ import { coreServices, createBackendPlugin, implementContract } from "@checkstac
 import { definePluginMetadata, defineResource, proc } from "@checkstack/common";
 import { z } from "zod";
 export const pluginMetadata = definePluginMetadata({ pluginId: "fixture", title: "Fixture" });
-const item = defineResource(pluginMetadata, "item", {
+const item = defineResource({
+  plugin: pluginMetadata,
+  id: "item",
   label: "Item",
   labelPlural: "Items",
   levels: { read: { description: "See." }, manage: { description: "Edit." } },

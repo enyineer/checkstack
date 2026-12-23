@@ -30,10 +30,13 @@ describe("findTitleCaseLabels", () => {
 describe("findTitleCaseLabels with defineMessages", () => {
   it("flags a Title Case MessageRef default and accepts sentence case", () => {
     const source = `
-      export const messages = defineMessages(pluginMetadata, {
-        bad: "Health Checks",
-        good: "Health checks",
-        sentence: "Open the status page (public)",
+      export const messages = defineMessages({
+        plugin: pluginMetadata,
+        messages: {
+          bad: "Health Checks",
+          good: "Health checks",
+          sentence: "Open the status page (public)",
+        },
       });
       const other = { unrelated: "Not A Label" };
     `;

@@ -34,7 +34,7 @@ describe("webhook.send timeout retry", () => {
         }) as unknown as typeof fetch,
       });
       const result = await action.execute({ ...ctx, config: config as never });
-      expect(result).toMatchObject({ success: false, retryAfterMs: 30_000 });
+      expect(result).toMatchObject({ ok: false, retryAfterMs: 30_000 });
     });
   }
 

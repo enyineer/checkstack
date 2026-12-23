@@ -84,7 +84,7 @@ describeItInProcess("integration-webex: Webex REST contract (stub)", () => {
     );
     const result = await postMessage().execute({ ...ctx(), config: config as never });
     expect(result).toMatchObject({
-      success: true,
+      ok: true,
       externalId: "Y2lzY29zcGFyazovL21lc3NhZ2U",
       artifact: { messageId: "Y2lzY29zcGFyazovL21lc3NhZ2U", roomId: config.roomId },
     });

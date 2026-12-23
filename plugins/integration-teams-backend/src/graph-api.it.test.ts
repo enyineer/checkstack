@@ -118,7 +118,7 @@ describeItInProcess("integration-teams: Entra ID + Graph contract (stub)", () =>
     stub.setHandler(handler({ graph: () => json({ id: "1700000000000" }, 201) }));
     const result = await postMessage().execute({ ...ctx(), config: config as never });
     expect(result).toMatchObject({
-      success: true,
+      ok: true,
       externalId: "1700000000000",
       artifact: { messageId: "1700000000000", teamId: "team-1", channelId: "19:chan@thread.tacv2" },
     });

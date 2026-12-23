@@ -54,7 +54,7 @@ import { triageCoverageGapExtensionPoint } from "@checkstack/triage-backend-api"
 env.getExtensionPoint(triageCoverageGapExtensionPoint).register(/* gap: TriageCoverageGap */);
 ```
 
-### `triage.issues`
+### `triage.issueSource`
 
 Contribute a source of current issues to triage, read for all systems and gated per source.
 
@@ -78,7 +78,7 @@ import { triageIssueSourceExtensionPoint } from "@checkstack/triage-backend-api"
 env.getExtensionPoint(triageIssueSourceExtensionPoint).register(/* source: TriageIssueSource */);
 ```
 
-### `triage.responders`
+### `triage.responder`
 
 Supply the person handling each system's open problems, shown next to the owner team on Home.
 
@@ -126,7 +126,7 @@ import { triageScopeExtensionPoint } from "@checkstack/triage-backend-api";
 env.getExtensionPoint(triageScopeExtensionPoint).register(/* provider: TriageScopeProvider */);
 ```
 
-### `triage.tasks`
+### `triage.taskSource`
 
 Contribute a source of per-principal "My tasks" to triage.
 

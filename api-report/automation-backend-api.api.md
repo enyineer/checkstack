@@ -22,7 +22,7 @@ interface ActionExecutionContext<TConfig = unknown> { config: TConfig; consumedA
 
 ### ActionResult
 ```ts
-interface ActionResult<TArtifact = unknown> { success: boolean; dryRun?: DryRunReport; artifact?: TArtifact; artifactKey?: string; artifacts?: ReadonlyArray<ProducedArtifact>; externalId?: string; externalUrl?: string; error?: string | ActionError; retryAfterMs?: number; }
+interface ActionResult<TArtifact = unknown> { ok: boolean; dryRun?: DryRunReport; artifact?: TArtifact; artifactKey?: string; artifacts?: ReadonlyArray<ProducedArtifact>; externalId?: string; externalUrl?: string; error?: string | ActionError; retryAfterMs?: number; }
 ```
 
 ### ActionRunScope
@@ -65,21 +65,6 @@ interface AutomationArtifactTypeExtensionPoint { register<T>(definition: Artifac
 interface AutomationFilterExtensionPoint { register(definition: FilterDefinition): void; }
 ```
 
-### AutomationHealthState
-```ts
-interface AutomationHealthState { status: string; inStatusSince: Date | string | null; inStatusForMs: number; latencyMs?: number; avgLatencyMs?: number; p95LatencyMs?: number; successRate?: number; lastRunAt?: Date | string; inMaintenance: boolean; transitionsInWindow: number; transitionWindowMinutes: number; evaluatedAt: Date | string; }
-```
-
-### AutomationHealthStateExtensionPoint
-```ts
-interface AutomationHealthStateExtensionPoint { register(provider: AutomationHealthStateProvider): void; }
-```
-
-### AutomationHealthStateProvider
-```ts
-interface AutomationHealthStateProvider { getHealthState(input: { systemId: string; configurationId?: string; transitionWindowMinutes?: number; }): Promise<AutomationHealthState>; getBulkHealthState(input: { systemIds: string[]; transitionWindowMinutes?: number; }): Promise<{ states: Record<string, AutomationHealthState>; }>; }
-```
-
 ### AutomationOutcomeExtensionPoint
 ```ts
 interface AutomationOutcomeExtensionPoint { register(outcome: DefinedOutcome): void; }
@@ -87,7 +72,7 @@ interface AutomationOutcomeExtensionPoint { register(outcome: DefinedOutcome): v
 
 ### AutomationTargetProvider
 ```ts
-interface AutomationTargetProvider { dimension: TargetDimension; label: Text; icon?: PluginIcon; search(input: { query: string; limit: number; reader: TargetReader; }): Promise<TargetOption[]>; describe(input: { ids: ReadonlyArray<string>; reader: TargetReader; }): Promise<TargetOption[]>; resolveSystems(input: { ids: ReadonlyArray<string>; }): Promise<TargetSystemsResolution>; containsSystem(input: { ids: ReadonlyArray<string>; systemId: string; }): Promise<boolean>; assertReadable(input: { ids: ReadonlyArray<string>; reader: TargetReader; }): Promise<{ unreadableIds: string[]; }>; filterReadable(input: { ids: ReadonlyArray<string>; reader: TargetReader; }): Promise<string[]>; }
+interface AutomationTargetProvider { id: TargetDimension; label: Text; icon?: PluginIcon; search(input: { query: string; limit: number; reader: TargetReader; }): Promise<TargetOption[]>; describe(input: { ids: ReadonlyArray<string>; reader: TargetReader; }): Promise<TargetOption[]>; resolveSystems(input: { ids: ReadonlyArray<string>; }): Promise<TargetSystemsResolution>; containsSystem(input: { ids: ReadonlyArray<string>; systemId: string; }): Promise<boolean>; assertReadable(input: { ids: ReadonlyArray<string>; reader: TargetReader; }): Promise<{ unreadableIds: string[]; }>; filterReadable(input: { ids: ReadonlyArray<string>; reader: TargetReader; }): Promise<string[]>; }
 ```
 
 ### AutomationTargetProviderExtensionPoint
@@ -98,11 +83,6 @@ interface AutomationTargetProviderExtensionPoint { register(provider: Automation
 ### AutomationTemplateExtensionPoint
 ```ts
 interface AutomationTemplateExtensionPoint { register(template: AutomationTemplateInput): void; }
-```
-
-### AutomationTemplateInput
-```ts
-type AutomationTemplateInput = z.input<typeof AutomationTemplateInputSchema>;
 ```
 
 ### AutomationTriggerConfigReader
@@ -157,7 +137,7 @@ interface DefineEntityInput<TState extends Record<string, unknown>> extends Enti
 
 ### DefineNumericStateTriggerInput
 ```ts
-interface DefineNumericStateTriggerInput<TPayload extends NumericStatePayloadFields> { id: string; label: Text; description?: Text; category: string; icon?: PluginIcon; hook: Hook<NoInfer<TPayload>>; payloadSchema: z.ZodType<TPayload>; readField(args: { payload: TPayload; field: string; }): number | null; describeInvalidField?(args: { field: string; }): string | undefined; contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"]; contextKeyLabel?: string; aliases?: readonly string[]; }
+interface DefineNumericStateTriggerInput<TPayload extends NumericStatePayloadFields> { id: string; label: Text; description?: Text; category: string; icon?: PluginIcon; hook: Hook<NoInfer<TPayload>>; payloadSchema: z.ZodType<TPayload>; readField(args: { payload: TPayload; field: string; }): number | null; describeInvalidField?(args: { field: string; }): string | undefined; contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"]; contextKeyLabel?: Text; aliases?: readonly string[]; }
 ```
 
 ### DefinedAction
@@ -230,11 +210,6 @@ type EntityChangePayloadBuilder = (changed: EntityChanged) => MaybePromise<Entit
 type EntityChangePayloadMapper<TState extends Record<string, unknown> = Record<string, unknown>> = (changed: EntityChangeOf<TState>) => MaybePromise<Record<string, unknown>>;
 ```
 
-### EntityChanged
-```ts
-type EntityChanged = z.infer<typeof EntityChangedSchema>;
-```
-
 ### EntityChangedDelivery
 ```ts
 type EntityChangedDelivery = EntityChanged;
@@ -270,11 +245,6 @@ interface EntityMutationOpts { actor?: Actor; occurredAt?: Date; runId?: string;
 type EntityRead<TState extends Record<string, unknown>> = (ids: ReadonlyArray<string>) => Promise<Record<string, TState>>;
 ```
 
-### EntityRefKind
-```ts
-type EntityRefKind = `${string}.${string}`;
-```
-
 ### EntityTriggerPayloadResult
 ```ts
 type EntityTriggerPayloadResult = { ok: true; payload: Record<string, unknown>; } | { ok: false; reason: string; };
@@ -282,7 +252,7 @@ type EntityTriggerPayloadResult = { ok: true; payload: Record<string, unknown>; 
 
 ### EntityTriggerSpec
 ```ts
-interface EntityTriggerSpec<TState extends Record<string, unknown>, TPayload> { entity: EntityType<TState>; id: string; label: string; description: string; category: string; icon?: TriggerDefinition["icon"]; payloadSchema: z.ZodType<TPayload>; toPayload(changed: EntityChangeOf<TState>): MaybePromise<NoInfer<TPayload>>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; when(changed: EntityChangeOf<TState>): boolean; }
+interface EntityTriggerSpec<TState extends Record<string, unknown>, TPayload> { entity: EntityType<TState>; id: string; label: Text; description: Text; category: string; icon?: TriggerDefinition["icon"]; payloadSchema: z.ZodType<TPayload>; toPayload(changed: EntityChangeOf<TState>): MaybePromise<NoInfer<TPayload>>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; when(changed: EntityChangeOf<TState>): boolean; }
 ```
 
 ### EntityType
@@ -380,11 +350,6 @@ type QualifiedProviderId = `${string}.${string}`;
 const REDACTED: "[redacted]"
 ```
 
-### RUN_SUBJECT_KINDS
-```ts
-const RUN_SUBJECT_KINDS: { readonly system: "catalog.system"; readonly environment: "catalog.environment"; }
-```
-
 ### RegisteredAction
 ```ts
 interface RegisteredAction<TConfig = unknown, TArtifact = unknown> extends Omit<ActionDefinition<TConfig, TArtifact>, "requiredAccessRules" | "produces" | "alsoProduces" | "consumes"> { qualifiedId: string; produces?: string; alsoProduces?: string[]; consumes?: string[]; requiredAccessRules?: string[]; ownerPluginId: string; configJsonSchema: Record<string, unknown>; }
@@ -423,16 +388,6 @@ interface StateOutcomeSpec<TState extends OutcomeEntityState = OutcomeEntityStat
 ### StringFieldOf
 ```ts
 type StringFieldOf<T> = { [K in keyof T]-?: T[K] extends string ? K : never; }[keyof T] & string;
-```
-
-### TargetDimension
-```ts
-type TargetDimension = string;
-```
-
-### TargetOption
-```ts
-type TargetOption = z.infer<typeof TargetOptionSchema>;
 ```
 
 ### TargetReader
@@ -485,11 +440,6 @@ const automationArtifactTypeExtensionPoint: ExtensionPoint<AutomationArtifactTyp
 const automationFilterExtensionPoint: ExtensionPoint<AutomationFilterExtensionPoint>
 ```
 
-### automationHealthStateExtensionPoint
-```ts
-const automationHealthStateExtensionPoint: ExtensionPoint<AutomationHealthStateExtensionPoint>
-```
-
 ### automationHooks
 ```ts
 const automationHooks: { readonly runChanged: Hook<{ runId: string; contextKey: string; }>; }
@@ -533,11 +483,6 @@ function defineAction<TConfig, TArtifact = never>(definition: ActionDefinition<T
 ### defineArtifactType
 ```ts
 function defineArtifactType<T, TState extends Record<string, unknown> = Record<string, never>>({ id, label, description, icon, schema, closesWhen, }: { id: string; label: Text; description?: Text; icon?: PluginIcon; schema: z.ZodType<T> | Versioned<T>; closesWhen?: ArtifactClosesWhen<NoInfer<T>, TState>; }): ArtifactTypeDefinition<T>
-```
-
-### defineAutomationTemplate
-```ts
-function defineAutomationTemplate(template: AutomationTemplateInput): AutomationTemplateInput
 ```
 
 ### defineEntityTrigger
@@ -588,24 +533,9 @@ function dryRunProblems<TArtifact = never>({ problems, }: { problems: string[]; 
 const entityExtensionPoint: ExtensionPoint<EntityExtensionPoint>
 ```
 
-### entityRef
-```ts
-function entityRef(kind: EntityRefKind): z.ZodString
-```
-
-### entityRefArray
-```ts
-function entityRefArray(kind: EntityRefKind): z.ZodArray<z.ZodString>
-```
-
 ### entityTriggerPayload
 ```ts
 function entityTriggerPayload<TState extends Record<string, unknown>>({ trigger, changed, }: { trigger: AnyEntityTriggerSpec<TState>; changed: EntityChanged; }): Promise<EntityTriggerPayloadResult>
-```
-
-### extractEntityRefs
-```ts
-function extractEntityRefs({ schema, data, kind, }: { schema: z.ZodType; data: unknown; kind: EntityRefKind; }): string[]
 ```
 
 ### lifecycleEntityMarker
@@ -648,11 +578,6 @@ function parseEntityChange<TState extends Record<string, unknown>>({ entity, cha
 function producedArtifact<T>({ type, data, key, }: { type: ArtifactTypeDefinition<T>; data: NoInfer<T>; key?: string; }): ProducedArtifact
 ```
 
-### qualifiedCapabilityId
-```ts
-function qualifiedCapabilityId({ pluginMetadata, id, }: { pluginMetadata: { pluginId: string; }; id: string; }): string
-```
-
 ### readConsumedArtifact
 ```ts
 function readConsumedArtifact<T>({ consumedArtifacts, type, }: { consumedArtifacts: Record<string, unknown>; type: ArtifactTypeDefinition<T>; }): T | undefined
@@ -691,5 +616,27 @@ function withEntityRemove<TState extends Record<string, unknown>>(args: { handle
 ### withEntityWrite
 ```ts
 function withEntityWrite<TState extends Record<string, unknown>>(args: { handle: EntityHandle<TState> | undefined; id: string; opts?: EntityMutationOpts; apply: () => Promise<TState>; }): Promise<void>
+```
+
+## entry ./host
+
+### AutomationHealthState
+```ts
+interface AutomationHealthState { status: string; inStatusSince: Date | string | null; inStatusForMs: number; latencyMs?: number; avgLatencyMs?: number; p95LatencyMs?: number; successRate?: number; lastRunAt?: Date | string; inMaintenance: boolean; transitionsInWindow: number; transitionWindowMinutes: number; evaluatedAt: Date | string; }
+```
+
+### AutomationHealthStateExtensionPoint
+```ts
+interface AutomationHealthStateExtensionPoint { register(provider: AutomationHealthStateProvider): void; }
+```
+
+### AutomationHealthStateProvider
+```ts
+interface AutomationHealthStateProvider { getHealthState(input: { systemId: string; configurationId?: string; transitionWindowMinutes?: number; }): Promise<AutomationHealthState>; getBulkHealthState(input: { systemIds: string[]; transitionWindowMinutes?: number; }): Promise<{ states: Record<string, AutomationHealthState>; }>; }
+```
+
+### automationHealthStateExtensionPoint
+```ts
+const automationHealthStateExtensionPoint: ExtensionPoint<AutomationHealthStateExtensionPoint>
 ```
 

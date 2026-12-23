@@ -63,7 +63,7 @@ describe("createAiSkillRegistry", () => {
       messages: { name: "Summarize" },
     });
     registry.register({
-      skill: def({ name: ref.name, version: 3 }),
+      skill: def({ label: ref.name, version: 3 }),
       plugin,
     });
     const [skill] = registry.list();

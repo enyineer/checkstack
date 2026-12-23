@@ -76,7 +76,7 @@ export function requirementIssues({
   cpuCores,
   arch,
 }: {
-  meta: SpeechLibraryEntryMeta;
+  meta: Pick<SpeechLibraryEntryMeta, "requirements">;
   cpuCores: number;
   arch: string;
 }): string[] {

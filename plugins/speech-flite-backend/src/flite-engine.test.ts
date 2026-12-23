@@ -67,12 +67,12 @@ function runtime({
 }
 
 describe("flite engine", () => {
-  it("is part of the library entry, English only, with the old priority", () => {
+  it("is part of the library entry, English only, with the old precedence", () => {
     const engine = createFliteEngine({ program: async () => PROGRAM });
     expect(engine).toMatchObject({
       id: "flite",
-      displayName: "Flite",
-      priority: 5,
+      label: "Flite",
+      precedence: 5,
       libraryEntryId: "flite",
       locales: ["en"],
     });

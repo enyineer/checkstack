@@ -1065,11 +1065,20 @@ describe("SatelliteWsHandler", () => {
       });
     });
 
-    it("hands the handler the version an older agent stamped so it can migrate", async () => {
+    it("brings a payload an older agent sent to the current shape before the handler sees it", async () => {
       const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
       const { onMessage } = await authedWithRouter({
         id: "logstream.forward",
-        payload: payloadAt(2),
+        payload: new Versioned({
+          version: 2,
+          schema: z.array(z.object({ message: z.string() })),
+          migrations: migrationChain<{ line: string }[]>().step({
+            fromVersion: 1,
+            toVersion: 2,
+            description: "line -> message",
+            migrate: (lines) => lines.map(({ line }) => ({ message: line })),
+          }),
+        }) as Versioned<unknown>,
         handleTelemetryBatch,
       });
       await onMessage(
@@ -1081,7 +1090,7 @@ describe("SatelliteWsHandler", () => {
         }),
       );
       expect(handleTelemetryBatch).toHaveBeenCalledWith(
-        expect.objectContaining({ version: 1 }),
+        expect.objectContaining({ payload: [{ message: "a" }] }),
       );
     });
 
@@ -1256,7 +1265,6 @@ describe("SatelliteWsHandler", () => {
       );
       expect(handleCapabilityStatus).toHaveBeenCalledWith({
         satelliteId: "sat-1",
-        version: 1,
         payload: { targetId: "t1" },
       });
       expect(lastMessageOfType(ws, "telemetry_ack")).toBeUndefined();
@@ -1305,7 +1313,6 @@ describe("SatelliteWsHandler", () => {
       );
       expect(resolveSecret).toHaveBeenCalledWith({
         satelliteId: "sat-1",
-        version: 1,
         payload: { targetId: "t1" },
       });
       const reply = lastMessageOfType(ws, "capability_secret_response");

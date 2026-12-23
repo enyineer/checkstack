@@ -42,7 +42,7 @@ Contribute a sign-in method (email and password, an OAuth / OIDC provider, LDAP,
 Interface (`AuthStrategyExtensionPoint`):
 
 ```ts
-register(strategy: AuthStrategy<unknown>): void;
+register<TConfig>(strategy: AuthStrategy<TConfig>): void;
 ```
 
 Usage:
@@ -52,5 +52,5 @@ import { authStrategyExtensionPoint } from "@checkstack/auth-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(authStrategyExtensionPoint).register(/* strategy: AuthStrategy<unknown> */);
+env.getExtensionPoint(authStrategyExtensionPoint).register(/* strategy: AuthStrategy<TConfig> */);
 ```

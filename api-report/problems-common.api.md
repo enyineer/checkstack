@@ -42,7 +42,7 @@ interface DiffItem { id: string; label: StoredText; context?: StoredText; state:
 
 ### ErasedProblemKind
 ```ts
-interface ErasedProblemKind { readonly kindId: string; readonly ownerPluginId: string; readonly label: Text; readonly description: Text; readonly icon: PluginIcon; readonly gate: ProblemGate; readonly recovery: { readonly defaultMs: number; readonly clear: ProblemClear; }; readonly flap: { readonly lookbackMs?: number; }; readonly defaultFollowers?: "gate-rule-holders"; readonly notifyOnDeescalate: boolean; readonly keyVersion: number; readonly evidenceVersion: number; parseKey(key: unknown): ProblemKey; parseEvidence(evidence: unknown): ProblemEvidence; readKey(args: { version: number; data: unknown; }): Promise<ProblemKey>; readEvidence(args: { version: number; data: unknown; }): Promise<ProblemEvidence>; migrateEvidence(args: { version: number; data: unknown; }): Promise<ProblemEvidence>; describeKey(key: ProblemKey): { dedupeKey: string; gateId: string; systemId: string | null; environmentId: string | null; }; }
+interface ErasedProblemKind { readonly id: string; readonly ownerPluginId: string; readonly label: Text; readonly description: Text; readonly icon: PluginIcon; readonly gate: ProblemGate; readonly recovery: { readonly defaultMs: number; readonly clear: ProblemClear; }; readonly flap: { readonly lookbackMs?: number; }; readonly defaultFollowers?: "gate-rule-holders"; readonly notifyOnDeescalate: boolean; readonly keyVersion: number; readonly evidenceVersion: number; parseKey(key: unknown): ProblemKey; parseEvidence(evidence: unknown): ProblemEvidence; readKey(args: { version: number; data: unknown; }): Promise<ProblemKey>; readEvidence(args: { version: number; data: unknown; }): Promise<ProblemEvidence>; migrateEvidence(args: { version: number; data: unknown; }): Promise<ProblemEvidence>; describeKey(key: ProblemKey): { dedupeKey: string; gateId: string; systemId: string | null; environmentId: string | null; }; }
 ```
 
 ### FindingGroup
@@ -242,7 +242,7 @@ type ProblemKeyOf<K> = K extends ProblemKind<infer TKey, infer _TEvidence> ? TKe
 
 ### ProblemKind
 ```ts
-interface ProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { readonly kindId: string; readonly ownerPluginId: string; readonly localId: string; readonly label: Text; readonly description: Text; readonly icon: PluginIcon; readonly key: Versioned<TKey>; readonly evidence: Versioned<TEvidence>; readonly gate: ProblemGate; readonly recovery: { readonly defaultMs: number; readonly clear: ProblemClear; }; readonly flap: { readonly lookbackMs?: number; }; readonly defaultFollowers?: "gate-rule-holders"; readonly notifyOnDeescalate: boolean; gateId(key: TKey): string; systemId(key: TKey): string | null; environmentId(key: TKey): string | null; dedupeKey(key: TKey): string; }
+interface ProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { readonly id: string; readonly ownerPluginId: string; readonly localId: string; readonly label: Text; readonly description: Text; readonly icon: PluginIcon; readonly key: Versioned<TKey>; readonly evidence: Versioned<TEvidence>; readonly gate: ProblemGate; readonly recovery: { readonly defaultMs: number; readonly clear: ProblemClear; }; readonly flap: { readonly lookbackMs?: number; }; readonly defaultFollowers?: "gate-rule-holders"; readonly notifyOnDeescalate: boolean; gateId(key: TKey): string; systemId(key: TKey): string | null; environmentId(key: TKey): string | null; dedupeKey(key: TKey): string; }
 ```
 
 ### ProblemKindInfo
@@ -257,7 +257,7 @@ const ProblemKindInfoSchema: z.ZodObject<{ kindId: z.ZodString; ownerPluginId: z
 
 ### ProblemKindInput
 ```ts
-interface ProblemKindInput<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { plugin: Pick<PluginMetadata, "pluginId">; localId: string; label: Text; description: Text; icon: PluginIcon; key: Versioned<TKey>; evidence: Versioned<TEvidence>; dedupeKey?: (key: TKey) => string; gate: ProblemGate; gateId: (key: TKey) => string; systemId?: (key: TKey) => string | null; environmentId?: (key: TKey) => string | null; recovery: { defaultMs: number; clear?: ProblemClear; }; flap?: { lookbackMs?: number; }; defaultFollowers?: "gate-rule-holders"; notifyOnDeescalate?: boolean; }
+interface ProblemKindInput<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { plugin: Pick<PluginMetadata, "pluginId">; id: string; label: Text; description: Text; icon: PluginIcon; key: Versioned<TKey>; evidence: Versioned<TEvidence>; dedupeKey?: (key: TKey) => string; gate: ProblemGate; gateId: (key: TKey) => string; systemId?: (key: TKey) => string | null; environmentId?: (key: TKey) => string | null; recovery: { defaultMs: number; clear?: ProblemClear; }; flap?: { lookbackMs?: number; }; defaultFollowers?: "gate-rule-holders"; notifyOnDeescalate?: boolean; }
 ```
 
 ### ProblemLinkSchema
@@ -267,12 +267,12 @@ const ProblemLinkSchema: z.ZodObject<{ linkTypeId: z.ZodString; linkTypeLabel: z
 
 ### ProblemLinkType
 ```ts
-interface ProblemLinkType { readonly linkTypeId: string; readonly ownerPluginId: string; readonly label: Text; readonly gate: ProblemGate; href(objectId: string): string | null; }
+interface ProblemLinkType { readonly id: string; readonly ownerPluginId: string; readonly label: Text; readonly gate: ProblemGate; href(objectId: string): string | null; }
 ```
 
 ### ProblemLinkTypeInput
 ```ts
-interface ProblemLinkTypeInput { plugin: Pick<PluginMetadata, "pluginId">; localId: string; label: Text; gate: ProblemGate; href?: (objectId: string) => string | null; }
+interface ProblemLinkTypeInput { plugin: Pick<PluginMetadata, "pluginId">; id: string; label: Text; gate: ProblemGate; href?: (objectId: string) => string | null; }
 ```
 
 ### ProblemMessage
@@ -387,7 +387,7 @@ interface ProblemWindows { recoveryMs: number; flapLookbackMs: number; stableMs:
 
 ### ProblemsApi
 ```ts
-const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; set ...[len=15117 sha1=f08e1d103859]
+const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; set ...[len=15117 sha1=61a64ccc0e2c]
 ```
 
 ### RecurringProblem
@@ -517,12 +517,12 @@ function automaticRecoveryMs({ intervalMs }: { intervalMs: number; }): number
 
 ### buildProblemScopeClauses
 ```ts
-function buildProblemScopeClauses({ kinds, facts, }: { kinds: ReadonlyArray<{ kindId: string; gate: ProblemGate; }>; facts: ProblemGateFacts; }): ProblemScopeClause[]
+function buildProblemScopeClauses({ kinds, facts, }: { kinds: ReadonlyArray<{ id: string; gate: ProblemGate; }>; facts: ProblemGateFacts; }): ProblemScopeClause[]
 ```
 
 ### canAssignResponder
 ```ts
-function canAssignResponder({ kinds, facts, row, }: { kinds: ReadonlyArray<{ kindId: string; gate: ProblemGate; }>; facts: ProblemGateFacts; row: { kindId: string; gateId: string; }; }): boolean
+function canAssignResponder({ kinds, facts, row, }: { kinds: ReadonlyArray<{ id: string; gate: ProblemGate; }>; facts: ProblemGateFacts; row: { kindId: string; gateId: string; }; }): boolean
 ```
 
 ### canReadProblemOfKind
@@ -682,7 +682,7 @@ const problemsCapabilities: Record<"settings" | "assignResponders", CapabilityDe
 
 ### problemsContract
 ```ts
-const problemsContract: { getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; settings: { rea ...[len=15104 sha1=087de9fb955f]
+const problemsContract: { getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ retentionDays: number; }, { retentionDays: number; }, z.core.$ZodTypeInternals<{ retentionDays: number; }, { retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: AccessRule[]; instanceAccess: { by: "type"; } | { by: "global"; }; settings: { rea ...[len=15104 sha1=67e9ade6c78e]
 ```
 
 ### problemsResponderAccess
@@ -702,7 +702,7 @@ const problemsSettingsAccess: AccessRule
 
 ### problemsSettingsPage
 ```ts
-const problemsSettingsPage: { readonly pluginId: string; readonly id: "problems"; readonly group: "platform"; readonly label: "Problems"; readonly description: "How long closed problems, their timeline and their links are kept."; readonly icon: "CircleExclamationPoint"; readonly keywords: readonly ["problems", "retention", "cleanup", "history", "delete old"]; readonly order: 20; readonly sections: ...[len=1452 sha1=603a4ef85fe2]
+const problemsSettingsPage: { readonly pluginId: string; readonly id: "problems"; readonly group: "platform"; readonly label: "Problems"; readonly description: "How long closed problems, their timeline and their links are kept."; readonly icon: "CircleExclamationPoint"; readonly keywords: readonly ["problems", "retention", "cleanup", "history", "delete old"]; readonly order: 20; readonly sections: ...[len=1452 sha1=d8c7fbee00f5]
 ```
 
 ### problemsTourContribution

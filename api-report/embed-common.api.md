@@ -52,7 +52,7 @@ const ENTITY_LINK_PROVENANCE: readonly ["annotation", "imported", "suggestion"]
 
 ### EmbedApi
 ```ts
-const EmbedApi: ClientDefinition<{ listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAcce ...[len=7025 sha1=6a6ec1551d0b]
+const EmbedApi: ClientDefinition<{ listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAcce ...[len=7025 sha1=bd1e44e947f2]
 ```
 
 ### EmbedSurfaceToggle
@@ -417,7 +417,7 @@ type WidgetTone = z.infer<typeof widgetToneSchema>;
 
 ### dataBindingSchema
 ```ts
-const dataBindingSchema: z.ZodObject<{ path: z.ZodString; format: z.ZodOptional<z.ZodEnum<{ number: "number"; raw: "raw"; duration: "duration"; bytes: "bytes"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>>; fallback: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const dataBindingSchema: z.ZodObject<{ path: z.ZodString; format: z.ZodOptional<z.ZodEnum<{ number: "number"; raw: "raw"; bytes: "bytes"; duration: "duration"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>>; fallback: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### decideInstanceWidgetAccess
@@ -442,7 +442,7 @@ const embedCapabilities: Record<"view" | "manage", CapabilityDefinition>
 
 ### embedContract
 ```ts
-const embedContract: { listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAccessRule[]; in ...[len=7012 sha1=539522c82e7d]
+const embedContract: { listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAccessRule[]; in ...[len=7012 sha1=dd0f903d652f]
 ```
 
 ### embedResource
@@ -457,12 +457,12 @@ const embedResourceTypes: { widget: ResourceType; }
 
 ### embedRoutes
 ```ts
-const embedRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on Backstage entity tabs, entity cards and the home page."; readonly icon: "Puzzle"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"]; readonly order: 3 ...[len=2782 sha1=501f5086d997]
+const embedRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on Backstage entity tabs, entity cards and the home page."; readonly icon: "Puzzle"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"]; readonly order: 3 ...[len=2782 sha1=df403642d1d5]
 ```
 
 ### embedSettingsPage
 ```ts
-const embedSettingsPage: { readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on Backstage entity tabs, entity cards and the home page."; readonly icon: "Puzzle"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"]; readonly order: 30; readonly sections: re ...[len=2756 sha1=0287fe94f706]
+const embedSettingsPage: { readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on Backstage entity tabs, entity cards and the home page."; readonly icon: "Puzzle"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"]; readonly order: 30; readonly sections: re ...[len=2756 sha1=8f5b8495ed0b]
 ```
 
 ### embedSurfaceToggleSchema
@@ -572,7 +572,7 @@ const widgetDescriptorSchema: z.ZodObject<{ description: z.ZodOptional<z.ZodStri
 
 ### widgetElementSchemas
 ```ts
-const widgetElementSchemas: { readonly stat: z.ZodObject<{ size: z.ZodOptional<z.ZodEnum<{ sm: "sm"; md: "md"; lg: "lg"; xl: "xl"; }>>; emphasis: z.ZodOptional<z.ZodEnum<{ default: "default"; subtle: "subtle"; strong: "strong"; }>>; accent: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; brand: "brand"; }>>; alignment: z.ZodOpti ...[len=14551 sha1=a809d9c17cdb]
+const widgetElementSchemas: { readonly stat: z.ZodObject<{ size: z.ZodOptional<z.ZodEnum<{ sm: "sm"; md: "md"; lg: "lg"; xl: "xl"; }>>; emphasis: z.ZodOptional<z.ZodEnum<{ default: "default"; subtle: "subtle"; strong: "strong"; }>>; accent: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; brand: "brand"; }>>; alignment: z.ZodOpti ...[len=14551 sha1=9e42d2ecfc0a]
 ```
 
 ### widgetEmphasisSchema
@@ -592,7 +592,7 @@ const widgetFilterSchema: z.ZodObject<{ groupId: z.ZodOptional<z.ZodString>; min
 
 ### widgetFormatSchema
 ```ts
-const widgetFormatSchema: z.ZodEnum<{ number: "number"; raw: "raw"; duration: "duration"; bytes: "bytes"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>
+const widgetFormatSchema: z.ZodEnum<{ number: "number"; raw: "raw"; bytes: "bytes"; duration: "duration"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>
 ```
 
 ### widgetLayoutPrimitiveSchemas

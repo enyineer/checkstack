@@ -8,9 +8,6 @@
       "path": "../backend-api"
     },
     {
-      "path": "../common"
-    },
-    {
       "path": "../script-packages-common"
     }
   ]

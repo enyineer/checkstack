@@ -47,7 +47,7 @@ type GitOpsProviderPreviewPlan = object;
 
 ### GitOpsProviderType
 ```ts
-interface GitOpsProviderType { id: string; label: Text; description?: Text; icon?: PluginIcon; configForm: FormDefinition; storedConfig?: Versioned<Record<string, unknown>>; scraper: Scraper; preview?: (args: GitOpsProviderPreviewArgs) => Promise<GitOpsProviderPreviewPlan>; sourceUrl?: (args: GitOpsSourceUrlArgs) => string | null; }
+interface GitOpsProviderType extends Omit<RegistryDefinition<Record<string, unknown>>, "config"> { configForm: FormDefinition; config?: Versioned<Record<string, unknown>>; scraper: Scraper; preview?: (args: GitOpsProviderPreviewArgs) => Promise<GitOpsProviderPreviewPlan>; sourceUrl?: (args: GitOpsSourceUrlArgs) => string | null; }
 ```
 
 ### GitOpsProviderTypeExtensionPoint

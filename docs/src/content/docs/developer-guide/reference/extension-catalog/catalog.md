@@ -28,7 +28,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(CatalogBrowseDataBoundarySlot, {
@@ -60,7 +60,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogBrowseHealthSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(CatalogBrowseHealthSlot, {
@@ -92,7 +92,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogGroupRowSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(CatalogGroupRowSlot, {
@@ -124,7 +124,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogSystemActionsSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(CatalogSystemActionsSlot, {
@@ -165,7 +165,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SystemActionsSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SystemActionsSlot, {
@@ -196,7 +196,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogSystemBulkActionsSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(CatalogSystemBulkActionsSlot, {
@@ -230,10 +230,9 @@ Metadata (`SystemOverviewCardMetadata`, extends SlotOrdering):
 ```ts
 /** The tab the card summarises (its header links there). */
 tabId: SystemTabId;
-order: number;
 width: "full" | "half";
 /** Read gate of the card, usually `{ procedure }` of the query it renders. A team grant on the SYSTEM also opens it (see `useHubReadAccess`). */
-readGate?: Gate;
+gate?: Gate;
 ```
 
 Usage:
@@ -242,13 +241,13 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SystemOverviewCardsSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SystemOverviewCardsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: SystemOverviewCardContext
-  metadata: { /* SystemOverviewCardMetadata: fill in tabId: ..., order: ..., width: ... */ },
+  metadata: { /* SystemOverviewCardMetadata: fill in tabId: ..., width: ... */ },
 });
 ```
 
@@ -259,7 +258,7 @@ Extra right-rail sections (e.g. a future on-call integration).
 - Export: `SystemRailSectionsSlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/system-tabs.ts`
 - Context: `{ system: System; situation: SystemSituation | undefined }`
-- Metadata: `SlotOrdering & { order: number; title: Text }`
+- Metadata: `SlotOrdering & SlotHeading`
 
 Context:
 
@@ -274,13 +273,13 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SystemRailSectionsSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SystemRailSectionsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: { system: System; situation: SystemSituation | undefined }
-  metadata: { /* SlotOrdering & { order: number; title: Text } */ },
+  metadata: { /* SlotOrdering & SlotHeading */ },
 });
 ```
 
@@ -291,7 +290,7 @@ Sections of the hub's Settings tab (ownership and access, assistant memory, noti
 - Export: `SystemSettingsSectionsSlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/system-tabs.ts`
 - Context: `SystemSettingsSectionContext`
-- Metadata: `SlotOrdering & { order: number; title: Text; readGate?: Gate }`
+- Metadata: `SlotOrdering & SlotHeading & { gate?: Gate }`
 
 Context (`SystemSettingsSectionContext`):
 
@@ -307,13 +306,13 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SystemSettingsSectionsSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SystemSettingsSectionsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: SystemSettingsSectionContext
-  metadata: { /* the metadata type above */ },
+  metadata: { /* SlotOrdering & SlotHeading & { gate?: Gate } */ },
 });
 ```
 
@@ -341,7 +340,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SystemStateBadgesSlot, {
@@ -370,14 +369,12 @@ canManageSystem: boolean;
 subPath: string | null;
 ```
 
-Metadata (`SystemTabSectionMetadata`, extends SlotOrdering):
+Metadata (`SystemTabSectionMetadata`, extends SlotOrdering, Partial<SlotHeading>):
 
 ```ts
 /** The tab the section renders in (a well-known id or another plugin's). */
 tabId: SystemTabId;
-order: number;
-title?: Text;
-readGate?: Gate;
+gate?: Gate;
 /** Same contract as `useTabState`; counts are summed into the tab badge. */
 useSectionState: (input: SystemTabStateInput) => SystemTabState;
 ```
@@ -388,13 +385,13 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SystemTabSectionsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: SystemTabContext
-  metadata: { /* SystemTabSectionMetadata: fill in tabId: ..., order: ..., useSectionState: ... */ },
+  metadata: { /* SystemTabSectionMetadata: fill in tabId: ..., useSectionState: ... */ },
 });
 ```
 
@@ -424,7 +421,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SystemTabsSlot, {

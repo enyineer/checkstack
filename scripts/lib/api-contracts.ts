@@ -4,7 +4,7 @@
  * the SDK generator so both see exactly what the running backend serves.
  *
  * A contract is discovered from a `ClientDefinition` export (the `*Api` object
- * built with `createClientDefinition(contract, pluginMetadata)`), which carries
+ * built with `createClientDefinition({ plugin, contract })`), which carries
  * the `pluginId`, the `contract` and the declared `version`. A plugin that
  * serves several versions side by side simply exports one definition per
  * version; nothing here is hand-listed, so a new plugin or a new version is

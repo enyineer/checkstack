@@ -52,7 +52,7 @@ describe("createSpeechService", () => {
     expect(await service.transcribe(args)).toBeUndefined();
   });
 
-  it("uses the highest-priority available engine and passes the hints", async () => {
+  it("uses the highest-precedence available engine and passes the hints", async () => {
     let seenHints: readonly string[] | undefined;
     const service = createSpeechService({
       engines: () => [

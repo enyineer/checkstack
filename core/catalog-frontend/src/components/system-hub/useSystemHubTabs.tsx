@@ -112,7 +112,7 @@ export function useSystemHubTabs({
               {
                 id: extension.metadata.id,
                 label: resolveText(extension.metadata.label),
-                order: extension.metadata.order,
+                order: extension.metadata.order ?? 0,
                 pinned: extension.metadata.pinned,
                 configurable: extension.metadata.configurable,
                 kind: extension.metadata.kind ?? "owned",

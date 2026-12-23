@@ -419,7 +419,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
     it("places the call, serves the TwiML across two pods and acknowledges on key 1", async () => {
       expect(await deliver({ notificationId: "n-1" })).toMatchObject({
-        success: true,
+        ok: true,
       });
 
       const [call] = await records();

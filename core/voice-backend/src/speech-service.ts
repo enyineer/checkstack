@@ -61,7 +61,7 @@ export function createGate({ limit, queue }: { limit: number; queue: number }) {
 }
 
 /**
- * Speech to text over the registered engines. The highest-priority AVAILABLE
+ * Speech to text over the registered engines. The highest-precedence AVAILABLE
  * engine transcribes. Every failure (no engine, a busy pod, a timeout, an
  * engine error) answers `undefined`: the answer is simply not heard and the
  * step's keys and timeout apply. It never throws, so a missing binary or model

@@ -132,27 +132,6 @@
             "id": {
               "type": "string"
             },
-            "manageCapability": {
-              "additionalProperties": false,
-              "properties": {
-                "objectType": {
-                  "type": "string"
-                },
-                "parentType": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "objectType"
-              ],
-              "type": "object"
-            },
-            "requiredAccessRules": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
             "route": {
               "type": "string"
             },
@@ -255,27 +234,6 @@
             },
             "id": {
               "type": "string"
-            },
-            "manageCapability": {
-              "additionalProperties": false,
-              "properties": {
-                "objectType": {
-                  "type": "string"
-                },
-                "parentType": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "objectType"
-              ],
-              "type": "object"
-            },
-            "requiredAccessRules": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
             },
             "route": {
               "type": "string"

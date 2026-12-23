@@ -751,7 +751,7 @@ kindRegistry.registerSpecSchemaDocumentationProvider(() =>
     kind: "Automation",
     fieldPath: "actions[].config",
     variantId: action.qualifiedId,
-    label: action.displayName,
+    label: action.label,
     schema: action.config.schema,
     conditions: [
       { fieldPath: "actions[].action", variantIds: [action.qualifiedId] },

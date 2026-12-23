@@ -41,7 +41,7 @@ interface ProjectedEntry {
  * Keeps the tool registry in step with the live plugin contract map.
  *
  * Every procedure whose contract declares `ai.effect` becomes a registered tool
- * named `<pluginId>.<procedureKey>` (or its `ai.name` override). `sync()` is
+ * named `<pluginId>.<procedureKey>` (or its `ai.id` override). `sync()` is
  * safe to call repeatedly: a runtime-installed plugin's procedures appear, an
  * uninstalled plugin's tools are removed, and an unchanged procedure is left
  * alone. Hand-authored tools are never touched: a name clash with one is

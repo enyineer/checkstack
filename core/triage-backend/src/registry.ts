@@ -7,8 +7,8 @@ import {
 import type { TriageSystemDirectory } from "@checkstack/triage-backend-api/host";
 import type { TriageCoverageGap, TriageIssueSource, TriageResponderProvider, TriageScopeProvider, TriageTaskKindDefinition, TriageTaskSource, TriageTimelineProvider, TriageUnsubscribe, TriageWallViewProvider } from "@checkstack/triage-backend-api";
 
-/** Default position of a responder provider that sets no `priority`. */
-const DEFAULT_PRIORITY = 100;
+/** Default position of a responder provider that sets no `order`. */
+const DEFAULT_ORDER = 100;
 
 /**
  * Everything contributed to triage. Rebuilt identically on every pod from the
@@ -29,7 +29,7 @@ export interface TriageRegistry {
   readonly tasks: readonly TriageTaskSource[];
   readonly timelines: readonly TriageTimelineProvider[];
   readonly coverageGaps: readonly TriageCoverageGap[];
-  /** Responder providers, `priority` first. */
+  /** Responder providers, `order` first. */
   readonly responders: readonly TriageResponderProvider[];
   /** Every issue kind declared by an installed source. */
   readonly kinds: readonly TriageIssueKindDefinition[];
@@ -200,7 +200,7 @@ export function createTriageRegistry(): TriageRegistry {
         .list()
         .toSorted(
           (a, b) =>
-            (a.order ?? DEFAULT_PRIORITY) - (b.order ?? DEFAULT_PRIORITY),
+            (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER),
         );
     },
     get kinds() {

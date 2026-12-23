@@ -18,8 +18,8 @@ Register a health-check collector, an extra metric probe that runs inside a chec
 Interface (`HealthCheckCollectorExtensionPoint`):
 
 ```ts
-/** Contribute a collector. Returns a handle whose `dispose()` withdraws it again. */
-register<TClient extends TransportClient<unknown, unknown>, TConfig, TResult, TAggregatedFields extends AggregatedResultShape, >(collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields>): { dispose(): void; };
+/** Contribute a collector. It leaves when the plugin is uninstalled. */
+register<TClient extends TransportClient<unknown, unknown>, TConfig, TResult, TAggregatedFields extends AggregatedResultShape, >(collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields>): void;
 ```
 
 Usage:
@@ -43,8 +43,8 @@ Register a health-check strategy, a kind of check (HTTP, TCP, SQL, ...) with its
 Interface (`HealthCheckStrategyExtensionPoint`):
 
 ```ts
-/** Contribute a strategy. Returns a handle whose `dispose()` withdraws it again (stored checks of that kind then report a missing strategy until it is registered anew). */
-register<TConfig extends BaseStrategyConfig, TClient extends TransportClient<never, unknown>, TResult, TAggregatedFields extends AggregatedResultShape, >(strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>): { dispose(): void };
+/** Contribute a strategy. It leaves when the plugin is uninstalled; stored checks of that kind then report a missing strategy until it is back. */
+register<TConfig extends BaseStrategyConfig, TClient extends TransportClient<never, unknown>, TResult, TAggregatedFields extends AggregatedResultShape, >(strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>): void;
 ```
 
 Usage:
@@ -68,8 +68,8 @@ Add templates to a health-check strategy another plugin owns. A template is a pr
 Interface (`HealthCheckTemplateExtensionPoint`):
 
 ```ts
-/** Offer `templates` for the strategy `strategyId`. Template ids must be unique within that strategy (a clash with the strategy's own template wins for the strategy). Returns a handle that withdraws them again. */
-registerTemplates(args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; }): { dispose(): void };
+/** Offer `templates` for the strategy `strategyId`. Template ids must be unique within that strategy (a clash with the strategy's own template wins for the strategy). */
+register(args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; }): void;
 ```
 
 Usage:
@@ -79,5 +79,5 @@ import { healthCheckTemplateExtensionPoint } from "@checkstack/healthcheck-backe
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(healthCheckTemplateExtensionPoint).registerTemplates(/* args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; } */);
+env.getExtensionPoint(healthCheckTemplateExtensionPoint).register(/* args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; } */);
 ```

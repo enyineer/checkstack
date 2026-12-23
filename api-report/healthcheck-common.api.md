@@ -87,7 +87,7 @@ type AssociateHealthCheck = z.infer<typeof AssociateHealthCheckSchema>;
 
 ### AssociateHealthCheckSchema
 ```ts
-const AssociateHealthCheckSchema: z.ZodObject<{ configurationId: z.ZodString; enabled: z.ZodOptional<z.ZodBoolean>; stateThresholds: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ mode: z.ZodLiteral<"consecutive">; degraded: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; unhealthy: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; }, z ...[len=1376 sha1=4b83d1280656]
+const AssociateHealthCheckSchema: z.ZodObject<{ configurationId: z.ZodString; enabled: z.ZodOptional<z.ZodBoolean>; stateThresholds: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ mode: z.ZodLiteral<"consecutive">; degraded: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; unhealthy: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; }, z ...[len=1376 sha1=8697b87a50eb]
 ```
 
 ### BUILT_IN_RESULT_VIEWER_IDS
@@ -192,7 +192,7 @@ type CollectorDto = z.infer<typeof CollectorDtoSchema>;
 
 ### CollectorDtoSchema
 ```ts
-const CollectorDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; resultSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; aggregatedResultSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; allowMultiple: z.ZodBoolean; result: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ f ...[len=4205 sha1=5c8d3eb2c550]
+const CollectorDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; resultSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; aggregatedResultSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; allowMultiple: z.ZodBoolean; result: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ f ...[len=4205 sha1=1a1476211bdb]
 ```
 
 ### CollectorEditorHostProvider
@@ -257,7 +257,7 @@ const ConsecutiveThresholdsSchema: z.ZodObject<{ mode: z.ZodLiteral<"consecutive
 
 ### CreateAndAssignHealthCheckSchema
 ```ts
-const CreateAndAssignHealthCheckSchema: z.ZodObject<{ configuration: z.ZodObject<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<reado ...[len=5786 sha1=6c7dc1f12d2d]
+const CreateAndAssignHealthCheckSchema: z.ZodObject<{ configuration: z.ZodObject<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<reado ...[len=5786 sha1=059f8da75daa]
 ```
 
 ### CreateHealthCheckConfiguration
@@ -407,7 +407,7 @@ const HEALTH_STORY_LINK_NAMESPACE: "healthcheck"
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { title: string; effect: "destruct ...[len=105127 sha1=6db842390210]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=105117 sha1=794408795838]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -642,7 +642,7 @@ const INHERITABLE_ASSIGNMENT_FIELDS: readonly ["thresholds", "recovery", "locati
 
 ### INHERITABLE_FIELD_LABELS
 ```ts
-const INHERITABLE_FIELD_LABELS: Record<"environments" | "retention" | "locations" | "thresholds" | "notifications" | "recovery", string>
+const INHERITABLE_FIELD_LABELS: Record<"notifications" | "environments" | "retention" | "locations" | "thresholds" | "recovery", string>
 ```
 
 ### ImageOmission
@@ -672,7 +672,7 @@ type InheritableAssignmentField = z.infer<typeof InheritableAssignmentFieldSchem
 
 ### InheritableAssignmentFieldSchema
 ```ts
-const InheritableAssignmentFieldSchema: z.ZodEnum<{ environments: "environments"; retention: "retention"; locations: "locations"; thresholds: "thresholds"; notifications: "notifications"; recovery: "recovery"; }>
+const InheritableAssignmentFieldSchema: z.ZodEnum<{ notifications: "notifications"; environments: "environments"; retention: "retention"; locations: "locations"; thresholds: "thresholds"; recovery: "recovery"; }>
 ```
 
 ### LeanRun
@@ -913,7 +913,12 @@ const StrategyCategory: { readonly NETWORKING: "networking"; readonly DATABASE: 
 
 ### StrategyCategoryDescription
 ```ts
-interface StrategyCategoryDescription { id: string; label: string; sortOrder: number; }
+interface StrategyCategoryDescription { id: string; label: string; order: number; }
+```
+
+### StrategyCategoryId
+```ts
+type StrategyCategoryId = StrategyCategory | QualifiedId;
 ```
 
 ### StrategyTemplateDto
@@ -1111,14 +1116,14 @@ function computeSecondsSinceLast({ now, lastAt, streamCreatedAt, }: { now: Date;
 function computeWindowBounds({ now, windowSeconds, intervalSeconds, }: { now: Date; windowSeconds: number | undefined; intervalSeconds: number; }): WindowBounds
 ```
 
-### createDiagramExtensionFactory
-```ts
-function createDiagramExtensionFactory<TAggregatedResult = unknown>(strategyMetadata: PluginMetadata, strategyId?: string): (options: { id: string; component: React.ComponentType<HealthCheckDiagramSlotContext<TAggregatedResult>>; }) => Extension<SlotDefinition<HealthCheckDiagramSlotContext<unknown>, SlotOrdering>>
-```
-
 ### createHealthcheckSubject
 ```ts
 const createHealthcheckSubject: (props: { id: string; name: string; url?: string; status?: NotificationSubject["status"]; }) => NotificationSubject
+```
+
+### defineDiagramExtension
+```ts
+function defineDiagramExtension<TAggregatedResult = unknown>({ plugin, id, strategyId, component: Component, }: { plugin: DeclaringPlugin; id: string; strategyId?: string; component: React.ComponentType<HealthCheckDiagramSlotContext<TAggregatedResult>>; }): Extension<typeof HealthCheckDiagramSlot>
 ```
 
 ### describeAssertionSet
@@ -1158,7 +1163,7 @@ function describeStatusQuery({ query, }: { query: HealthStatusQuery; }): string
 
 ### describeStrategyCategory
 ```ts
-function describeStrategyCategory({ category, }: { category: StrategyCategory; }): StrategyCategoryDescription
+function describeStrategyCategory({ category, categoryLabel, }: { category: StrategyCategoryId; categoryLabel?: Text; }): StrategyCategoryDescription
 ```
 
 ### describeThresholds
@@ -1223,7 +1228,7 @@ const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ re
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { title: string; effect: "destructive"; descri ...[len=105114 sha1=9dbc89ed4e94]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destructive"; descri ...[len=105104 sha1=aff8efad5e4a]
 ```
 
 ### healthCheckEditorSectionAnchor
@@ -1263,7 +1268,7 @@ const healthCheckScheduleForm: FormDefinition<ZodObject<{ intervalSeconds: ZodNu
 
 ### healthCheckSettingsPage
 ```ts
-const healthCheckSettingsPage: { readonly pluginId: string; readonly id: "health-checks"; readonly group: "platform"; readonly label: "Health checks"; readonly description: "Defaults every health check uses unless it sets its own."; readonly icon: "Activity"; readonly keywords: readonly ["health checks", "notification defaults", "health check notifications", "de-escalation", "defaults", "retention ...[len=1755 sha1=03c2c5fc2595]
+const healthCheckSettingsPage: { readonly pluginId: string; readonly id: "health-checks"; readonly group: "platform"; readonly label: "Health checks"; readonly description: "Defaults every health check uses unless it sets its own."; readonly icon: "Activity"; readonly keywords: readonly ["health checks", "notification defaults", "health check notifications", "de-escalation", "defaults", "retention ...[len=1755 sha1=f8a5b2ce6cbd]
 ```
 
 ### healthCheckStatusRule
@@ -1559,6 +1564,11 @@ const sqlResultGridViewer: ResultViewerKind<{ rowCount: number; rows?: string; }
 ### storedCollectorEntries
 ```ts
 function storedCollectorEntries(run: unknown): Array<[string, Record<string, unknown>]>
+```
+
+### strategyCategoryProblem
+```ts
+function strategyCategoryProblem({ category, categoryLabel, pluginId, }: { category: string; categoryLabel?: Text; pluginId: string; }): string | undefined
 ```
 
 ### stripEphemeralFields

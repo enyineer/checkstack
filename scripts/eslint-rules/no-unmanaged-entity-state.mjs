@@ -12,26 +12,26 @@
  * lifecycle signal.
  *
  * It flags, inside a backend plugin (`core/*-backend` / `plugins/*-backend`),
- * a `defineHook(...)` call whose hook id matches the removed-hook naming
+ * a `defineHook(...)` call whose local hook id matches the removed-hook naming
  * shape (`*.created` / `*.updated` / `*.deleted` / `*.changed` /
  * `*.resolved`). These are entity-change-ish hooks that should become an
  * entity's auto-emitted change events via `defineEntity` (plan §9, §4.3).
  *
- * Option: `allowedHookIds: string[]`, hook ids exempt from the naming-shape
+ * Option: `allowedHookIds: string[]`, full hook ids exempt from the naming-shape
  * check (lifecycle / config-change signals that are not entity changes).
  */
 
 // The removed-hook naming shape (plan §15.6): the id ends in one of the
-// entity-change words, preceded by a `.` or `_` separator. The separator
+// entity-change words, alone or after a `.` or `_` separator. The separator
 // alternation catches the real-world `*.health_changed` variant (plan §9)
 // alongside the canonical `*.created` / `*.updated` / `*.deleted` /
 // `*.changed` / `*.resolved` shapes.
 const HOOK_NAMING_SHAPE =
-  /[._](created|updated|deleted|changed|resolved)$/;
+  /(?:^|[._])(created|updated|deleted|changed|resolved)$/;
 
 /** Only fire inside a backend plugin's source tree. */
 const BACKEND_PLUGIN_REGEX =
-  /(?:^|[\\/])(?:core|plugins)[\\/][^\\/]*-backend[\\/]src[\\/]/;
+  /(?:^|[\\/])(?:core|plugins)[\\/]([^\\/]*)-backend[\\/]src[\\/]/;
 
 /** @type {import("eslint").Rule.RuleModule} */
 export const noUnmanagedEntityState = {
@@ -65,7 +65,8 @@ export const noUnmanagedEntityState = {
 
     // Structural scope: only backend plugin source. Outside it there are no
     // entity hooks to migrate.
-    if (!BACKEND_PLUGIN_REGEX.test(filePath)) {
+    const pluginId = BACKEND_PLUGIN_REGEX.exec(filePath)?.[1];
+    if (pluginId === undefined) {
       return {};
     }
 
@@ -74,7 +75,7 @@ export const noUnmanagedEntityState = {
     const allowedHookIds = new Set(options.allowedHookIds);
 
     return {
-      // (a) defineHook({ id: "<id>", ... }) with a removed-hook naming shape.
+      // (a) defineHook({ plugin, id: "<local id>", ... }) with a removed-hook naming shape.
       CallExpression(node) {
         const callee = node.callee;
         const isDefineHook =
@@ -98,7 +99,8 @@ export const noUnmanagedEntityState = {
               : undefined;
           const idArg = idProp?.value;
           if (idArg?.type === "Literal" && typeof idArg.value === "string") {
-            const hookId = idArg.value;
+            // The platform puts the plugin id in front of the local id.
+            const hookId = `${pluginId}.${idArg.value}`;
             if (
               HOOK_NAMING_SHAPE.test(hookId) &&
               !allowedHookIds.has(hookId)

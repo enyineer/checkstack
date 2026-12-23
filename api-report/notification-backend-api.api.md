@@ -127,7 +127,7 @@ interface NotificationContactUser { userId: string; email?: string | null; displ
 
 ### NotificationDeliveryResult
 ```ts
-interface NotificationDeliveryResult { success: boolean; externalId?: string; threadRoot?: NotificationThreadRef; error?: string; failure?: NotificationFailureKind; retryAfterMs?: number; }
+interface NotificationDeliveryResult { ok: boolean; externalId?: string; threadRoot?: NotificationThreadRef; error?: string; failure?: NotificationFailureKind; retryAfterMs?: number; }
 ```
 
 ### NotificationDigest
@@ -265,11 +265,6 @@ interface NotificationStrategyExtensionPoint { register<TConfig, TUserConfig, TL
 interface NotificationStrategyRegistry { forPlugin(args: { plugin: { pluginId: string; }; }): NotificationStrategyContributor; getStrategy(args: { qualifiedId: string; }): RegisteredNotificationStrategy | undefined; getStrategies(): RegisteredNotificationStrategy[]; getStrategiesForUser(args: { accessRules: ReadonlySet<string>; }): RegisteredNotificationStrategy[]; }
 ```
 
-### NotificationSubject
-```ts
-type NotificationSubject = z.infer<typeof NotificationSubjectSchema>;
-```
-
 ### NotificationTeamDestination
 ```ts
 interface NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress> { address: Versioned<TTeamAddress>; describe(args: { address: TTeamAddress; }): string; toRecipient(args: { address: TTeamAddress; }): { contact: string; userConfig: TUserConfig | undefined; }; list?(args: { strategyConfig: TConfig; query: string; logger: Logger; }): Promise<NotificationTeamDestinationOption<TTeamAddress>[]>; canList?(args: { strategyConfig: TConfig; }): boolean; instructions?: NotificationInstructions; }
@@ -388,11 +383,6 @@ interface RichNotification { title: string; body: string; severity: Notification
 ### RuleGatedAuthClient
 ```ts
 interface RuleGatedAuthClient { filterUsersByAccessRule(input: { userIds: string[]; accessRule: string; }): Promise<string[]>; filterTeamsVouchedByManagers(input: { teamIds: string[]; accessRule: string; }): Promise<{ teamIds: string[]; }>; }
-```
-
-### SUBJECT_STATUS_EMOJI
-```ts
-const SUBJECT_STATUS_EMOJI: Record<"unknown" | "degraded" | "healthy" | "unhealthy", string>
 ```
 
 ### StrategyOAuthClient

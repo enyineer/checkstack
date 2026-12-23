@@ -161,8 +161,8 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
  * When a shortcut is triggered, it navigates to the command's route.
  * Should be used once at the app root level.
  *
- * The command list is ALREADY access-filtered by the server (global rules OR a
- * team grant on the command's `manageCapability` type), so this hook does not
+ * The command list is ALREADY access-filtered by the server (each command's
+ * `gate`: a global rule OR a team grant), so this hook does not
  * re-check access. It previously took a `userAccessRules` argument and re-tested
  * the GLOBAL rules - which both call sites defeated by passing `["*"]`, and which
  * would have dropped team-scoped users' shortcuts had they not.
@@ -191,8 +191,7 @@ export function useGlobalShortcuts(
         if (!command.shortcuts || !command.route) continue;
 
         // NO access re-check here. The server already filtered this list by the
-        // caller's global rules OR a team grant on the command's declared
-        // `manageCapability` type. Re-checking the GLOBAL rules only (as this
+        // caller's global rules OR a team grant (the command's `gate`). Re-checking the GLOBAL rules only (as this
         // did) contradicted that and silently dropped the shortcuts of
         // team-scoped users - who hold no global `*.manage` rule but are
         // authorized via their team - so "Create incident" had a visible palette

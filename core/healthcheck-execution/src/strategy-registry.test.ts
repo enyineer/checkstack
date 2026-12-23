@@ -92,6 +92,35 @@ describe("StrategyRegistry", () => {
       expect(registry.getStrategy(qualifiedId)).toBe(mockStrategy1);
     });
 
+    it("accepts a group the plugin brings itself", () => {
+      const strategy: HealthCheckStrategy = {
+        ...mockStrategy1,
+        category: "test-plugin.mainframes",
+        categoryLabel: "Mainframes",
+      };
+      registry.register({ strategy, owner: mockOwner });
+      expect(registry.getStrategy("test-plugin.test-strategy-1")).toBe(strategy);
+    });
+
+    it("refuses a group without a label or in another plugin's namespace", () => {
+      expect(() =>
+        registry.register({
+          strategy: { ...mockStrategy1, category: "test-plugin.mainframes" },
+          owner: mockOwner,
+        }),
+      ).toThrow(/categoryLabel/);
+      expect(() =>
+        registry.register({
+          strategy: {
+            ...mockStrategy1,
+            category: "other-plugin.mainframes",
+            categoryLabel: "Mainframes",
+          },
+          owner: mockOwner,
+        }),
+      ).toThrow(/test-plugin/);
+    });
+
     it("throws at register time when a field is both secret and templatable", () => {
       const conflictingStrategy: HealthCheckStrategy = {
         id: "conflicting-strategy",

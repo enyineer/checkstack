@@ -121,7 +121,7 @@ export interface TtsService extends TtsSynthesizer {
 }
 
 /**
- * Text to speech over the registered engines. The highest-priority AVAILABLE
+ * Text to speech over the registered engines. The highest-precedence AVAILABLE
  * engine speaks.
  *
  * - A fast engine (a small local program, a remote server) speaks a whole prompt and

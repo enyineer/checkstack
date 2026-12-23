@@ -61,7 +61,7 @@ function isTemplate(arg: Record<string, unknown>): boolean {
   return (
     isRecord(arg.definition) &&
     Array.isArray(arg.definition.triggers) &&
-    typeof arg.name === "string" &&
+    typeof arg.label === "string" &&
     typeof arg.category === "string"
   );
 }
@@ -100,7 +100,7 @@ function isOutcome(arg: Record<string, unknown>): boolean {
 /** A target-dimension provider (`automationTargetProviderExtensionPoint`). */
 function isTargetProvider(arg: Record<string, unknown>): boolean {
   return (
-    typeof arg.dimension === "string" &&
+    typeof arg.id === "string" &&
     typeof arg.resolveSystems === "function" &&
     typeof arg.assertReadable === "function"
   );
@@ -172,7 +172,7 @@ function sortCalls(captured: Captured) {
       continue;
     }
     if (isTargetProvider(arg)) {
-      if (once(`target:${String(arg.dimension)}`)) {
+      if (once(`target:${String(arg.id)}`)) {
         (contributionOf(pluginId).targetProviders as unknown[]).push(arg);
       }
       continue;

@@ -62,7 +62,7 @@ Catalog pages: [backend-api](/checkstack/developer-guide/reference/extension-cat
 | Who may receive notifications about your resource type | `notification.resourceAccess`, `notificationResourceAccessExtensionPoint` (backend) | `@checkstack/notification-backend` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
 | An integration provider (connections to an external system that automation actions use) | `integration.provider`, `integrationProviderExtensionPoint` (backend) | `@checkstack/integration-backend-api` | [Integration providers](/checkstack/developer-guide/backend/integrations/providers/), [Integration system](/checkstack/developer-guide/backend/integrations/system/) |
 
-Catalog pages: [notification](/checkstack/developer-guide/reference/extension-catalog/notification/), [integration](/checkstack/developer-guide/reference/extension-catalog/integration/).
+Catalog pages: [notification](/checkstack/developer-guide/reference/extension-catalog/notification/), [integration](/checkstack/developer-guide/reference/extension-catalog/integration-backend-api/).
 
 ## Automation
 

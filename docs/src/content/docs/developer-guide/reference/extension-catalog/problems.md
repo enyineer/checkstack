@@ -27,7 +27,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { ProblemActionsSlot } from "@checkstack/problems-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(ProblemActionsSlot, {
@@ -65,7 +65,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { ProblemEvidenceSlot } from "@checkstack/problems-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(ProblemEvidenceSlot, {
@@ -90,7 +90,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { ProblemStoryLinkSlot } from "@checkstack/problems-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(ProblemStoryLinkSlot, {

@@ -11,6 +11,7 @@
  */
 
 import ts from "typescript";
+import { propertyOf } from "./lib/declared-ids";
 
 export type DefinitionKind = "slot" | "extension-point";
 
@@ -51,7 +52,7 @@ export interface CatalogEntry {
   kind: DefinitionKind;
   /** The exported const's name. */
   name: string;
-  /** The string id argument. */
+  /** The full id: `<pluginId>.<local id>`. */
   id: string;
   packageName: string;
   file: string;
@@ -251,7 +252,7 @@ function stringLiteralValue({
 /**
  * Value of `const NAME = "literal"` (exported or not): looked up in the
  * defining file, then its package, then everywhere. Lets a slot id live in a
- * shared constant (`createSlot(TOUR_CHAPTERS_SLOT_ID)`).
+ * shared constant (`createSlot({ plugin, id: TOUR_CHAPTERS_SLOT_ID })`).
  */
 function resolveStringConst({
   name,
@@ -275,6 +276,52 @@ function resolveStringConst({
     if (match?.[1] !== undefined) return match[1];
   }
   return;
+}
+
+/**
+ * The plugin id behind the `plugin:` argument: `corePlugin`, an id
+ * written out, or the metadata const, read from the file that declares it (this file, the package the const
+ * is imported from, or its own package).
+ */
+function resolvePluginId({
+  argument,
+  sourceFile,
+  file,
+  files,
+}: {
+  argument: ts.Expression | undefined;
+  sourceFile: ts.SourceFile;
+  file: CatalogSourceFile;
+  files: readonly CatalogSourceFile[];
+}): string | undefined {
+  if (argument === undefined) return undefined;
+  if (!ts.isIdentifier(argument)) {
+    return stringLiteralValue({
+      node: propertyOf({ object: argument, name: "pluginId" }),
+    });
+  }
+  if (argument.text === "corePlugin") return "core";
+  const imported = sourceFile.statements.find(
+    (statement): statement is ts.ImportDeclaration =>
+      ts.isImportDeclaration(statement) &&
+      statement.importClause?.namedBindings !== undefined &&
+      ts.isNamedImports(statement.importClause.namedBindings) &&
+      statement.importClause.namedBindings.elements.some(
+        (element) => element.name.text === argument.text,
+      ),
+  );
+  const from = stringLiteralValue({ node: imported?.moduleSpecifier });
+  const packageName =
+    from === undefined || from.startsWith(".") ? file.packageName : from;
+  const pattern = new RegExp(
+    String.raw`\bconst\s+${argument.text}\b[^;]*?\bpluginId:\s*"([^"]+)"`,
+  );
+  for (const candidate of files) {
+    if (candidate.packageName !== packageName) continue;
+    const match = pattern.exec(candidate.text);
+    if (match?.[1] !== undefined) return match[1];
+  }
+  return undefined;
 }
 
 /** Index of interface / type alias declarations by name, across all files. */
@@ -509,23 +556,27 @@ export function extractCatalog({
         const call = declaration.initializer;
         const line = lineOf({ sourceFile, node: declaration });
         const firstArgument = call.arguments[0];
-        // `createExtensionPoint({ id, ... })` takes an options object; a slot
-        // takes the id itself.
-        const idArgument =
-          firstArgument !== undefined &&
-          ts.isObjectLiteralExpression(firstArgument)
-            ? firstArgument.properties.find(
-                (property): property is ts.PropertyAssignment =>
-                  ts.isPropertyAssignment(property) &&
-                  ts.isIdentifier(property.name) &&
-                  property.name.text === "id",
-              )?.initializer
-            : firstArgument;
-        const id =
+        const idArgument = propertyOf({ object: firstArgument, name: "id" });
+        const localId =
           stringLiteralValue({ node: idArgument }) ??
           (idArgument !== undefined && ts.isIdentifier(idArgument)
             ? resolveStringConst({ name: idArgument.text, file, files })
             : undefined);
+        const pluginId = resolvePluginId({
+          argument: propertyOf({ object: firstArgument, name: "plugin" }),
+          sourceFile,
+          file,
+          files,
+        });
+        if (localId !== undefined && pluginId === undefined) {
+          problems.push({
+            file: file.path,
+            line,
+            message: `${name}: the plugin passed to ${declaration.initializer.expression.text}() must be a \`pluginMetadata\` the generator can read`,
+          });
+          continue;
+        }
+        const id = localId === undefined ? undefined : `${pluginId}.${localId}`;
         if (id === undefined) {
           problems.push({
             file: file.path,

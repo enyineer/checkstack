@@ -5,16 +5,6 @@
 
 ## entry .
 
-### AdapterCapabilities
-```ts
-type AdapterCapabilities = z.infer<typeof AdapterCapabilitiesSchema>;
-```
-
-### DEFAULT_STORAGE_GC_GRACE_MS
-```ts
-const DEFAULT_STORAGE_GC_GRACE_MS: number
-```
-
 ### NamespaceState
 ```ts
 type NamespaceState = { state: "ready"; sizeClass: StorageSizeClass; adapterId: string; } | { state: "unconfigured"; sizeClass: StorageSizeClass; message: string; };
@@ -23,11 +13,6 @@ type NamespaceState = { state: "ready"; sizeClass: StorageSizeClass; adapterId: 
 ### RegisteredStorageAdapter
 ```ts
 interface RegisteredStorageAdapter extends AdapterRegistryFields<Record<string, unknown>> { readonly [registeredAdapter]: true; description: Text; sizeClasses: readonly StorageSizeClass[]; capabilities: AdapterCapabilities; requirements: readonly Text[]; pros: readonly Text[]; cons: readonly Text[]; connect(args: { config: unknown; }): Promise<StorageBackend>; }
-```
-
-### STORAGE_POSTGRES_MAX_OBJECT_BYTES
-```ts
-const STORAGE_POSTGRES_MAX_OBJECT_BYTES: number
 ```
 
 ### Sha256Accumulator
@@ -82,7 +67,7 @@ interface StorageListEntry { sha256: string; size: number; }
 
 ### StorageNamespaceDefinition
 ```ts
-interface StorageNamespaceDefinition { id: string; sizeClass: StorageSizeClass; title: Text; description: Text; listReferenced?: (args: { signal: AbortSignal; namespace: string; }) => Promise<Iterable<string>> | AsyncIterable<string>; gcGraceMs?: number; }
+interface StorageNamespaceDefinition { id: string; sizeClass: StorageSizeClass; label: Text; description: Text; listReferenced?: (args: { signal: AbortSignal; namespace: string; }) => Promise<Iterable<string>> | AsyncIterable<string>; gcGraceMs?: number; }
 ```
 
 ### StorageNotConfiguredError
@@ -110,11 +95,6 @@ interface StorageReadResult extends StorageObjectStat { stream: ReadableStream<U
 interface StorageService { registerNamespace(definition: StorageNamespaceDefinition): void; getNamespaceState(args: { namespace: string; }): Promise<NamespaceState>; put(args: { namespace: string; sha256: string; size: number; contentType?: string; body: ReadableStream<Uint8Array> | Uint8Array; }): Promise<StoredObject>; get(args: { namespace: string; sha256: string; range?: StorageByteRange; }): Promise<(StorageReadResult & { adapterId: string; }) | undefined>; getBytes(args: { namespace: string; sha256: string; maxBytes: number; }): Promise<Uint8Array | undefined>; head(args: { namespace: string; sha256: string; }): Promise<StoredObject | undefined>; has(args: { namespace: string; sha256: string; }): Promise<boolean>; delete(args: { namespace: string; sha256: string; }): Promise<void>; list(args: { namespace: string; cursor?: string; limit?: number; }): Promise<{ items: StoredObject[]; nextCursor?: string; }>; }
 ```
 
-### StorageSizeClass
-```ts
-type StorageSizeClass = z.infer<typeof StorageSizeClassSchema>;
-```
-
 ### StorageUnknownNamespaceError
 ```ts
 class StorageUnknownNamespaceError { cause?: unknown; constructor(__0: { namespace: string; }); message: string; name: string; readonly [STORAGE_ERROR_BRAND]: true; readonly code: StorageErrorCode; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
@@ -132,7 +112,7 @@ function bytesToStream({ bytes, chunkSize, }: { bytes: Uint8Array; chunkSize?: n
 
 ### defineStorageAdapter
 ```ts
-function defineStorageAdapter<TConfig extends Record<string, unknown>>({ adapter, }: { adapter: StorageAdapter<TConfig>; }): RegisteredStorageAdapter
+function defineStorageAdapter<TConfig extends Record<string, unknown>>(adapter: StorageAdapter<TConfig>): RegisteredStorageAdapter
 ```
 
 ### isReadableStream

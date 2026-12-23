@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { defineAiToolRef } from "./types";
 import {
   auditContractAiExposure,
   auditProcedureAiExposure,
@@ -56,6 +57,14 @@ describe("auditProcedureAiExposure", () => {
         meta: { userType: "user", ai: { handTool: {} as never } },
       }),
     ).toHaveLength(1);
+    expect(
+      auditProcedureAiExposure({
+        meta: {
+          userType: "user",
+          ai: { handTool: defineAiToolRef({ plugin: { pluginId: "demo" }, id: "propose" }) },
+        },
+      }),
+    ).toEqual([]);
   });
 
   it("flags invalid transports", () => {

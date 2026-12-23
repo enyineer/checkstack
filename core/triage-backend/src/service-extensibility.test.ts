@@ -172,7 +172,7 @@ describe("scopes", () => {
 });
 
 describe("responders from several providers", () => {
-  it("merges by provider priority, drops a repeated user and counts the rest as others", async () => {
+  it("merges by provider order, drops a repeated user and counts the rest as others", async () => {
     const { service, registry } = setup();
     registry.addResponderProvider({
       provider: {
@@ -200,7 +200,7 @@ describe("responders from several providers", () => {
       owner: meta,
     });
     const out = await service.getIssues({ principal: admin, input: {} });
-    // ada leads (priority 10); grace is named once; linus and the provider's own
+    // ada leads (order 10); grace is named once; linus and the provider's own
     // "1 other" count: 1 (own) + grace + linus = 3.
     expect(out.groups[0]?.responder).toEqual({
       userId: "ada",

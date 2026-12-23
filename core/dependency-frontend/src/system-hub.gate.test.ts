@@ -12,7 +12,7 @@ import { dependencySystemHubExtensions } from "./system-hub";
 
 /**
  * The Dependencies tab is gated by the hub's `useHubReadAccess` on the tab's
- * `readGate`, which `defineSystemTab` derives from the tab's query procedure
+ * `gate`, which `defineSystemTab` derives from the tab's query procedure
  * (`{ procedure }`), so the tab is visible for exactly the callers the query
  * itself admits. These tests pin that derivation and the per-caller verdicts.
  */
@@ -41,7 +41,7 @@ function tabGate(): Gate | undefined {
       (extension.metadata as { id?: string } | undefined)?.id ===
         SystemTabIds.dependencies,
   );
-  return (tab?.metadata as { readGate?: Gate } | undefined)?.readGate;
+  return (tab?.metadata as { gate?: Gate } | undefined)?.gate;
 }
 
 describe("dependencies tab read gate", () => {

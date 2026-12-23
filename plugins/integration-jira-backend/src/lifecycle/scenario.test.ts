@@ -20,7 +20,7 @@ import { z } from "zod";
 import { type HookEventMeta } from "@checkstack/backend-api";
 import {
   AutomationDefinitionSchema,
-  AutomationTemplateSchema,
+  toAutomationTemplate,
   type Automation,
 } from "@checkstack/automation-common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
@@ -287,9 +287,11 @@ describe("simulation: mirror Jira issues as incidents", () => {
     const { triggers, actions } = await setupWorld();
     const result = await validateTemplates({
       templates: [
-        AutomationTemplateSchema.parse({
-          ...mirrorJiraIssuesAsIncidents,
-          id: `${pluginMetadata.pluginId}.${mirrorJiraIssuesAsIncidents.id}`,
+        toAutomationTemplate({
+          template: {
+            ...mirrorJiraIssuesAsIncidents,
+            id: `${pluginMetadata.pluginId}.${mirrorJiraIssuesAsIncidents.id}`,
+          },
           ownerPluginId: pluginMetadata.pluginId,
         }),
       ],

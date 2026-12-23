@@ -27,4 +27,4 @@ BREAKING CHANGES:
 - `CapabilityLevel` and its helpers, and `PluginSource`, are exported by `@checkstack/common` only.
 - `StorageSizeClass` and `AdapterCapabilities` are exported by `@checkstack/storage-common` only.
 - `CallEvent`, `CallOutcome`, `PlaceCallRequest` and `SpeechReply` are exported by `@checkstack/voice-common` only.
-- `DocumentVersioning` and `assertDocumentVersioning`, `ListServicesAcrossStreamsSchema`, `MAX_OTLP_VALUE_DEPTH` and `BROWSER_STEPS_KIND_ID` are no longer exported.
+- `DocumentVersioning` and `assertDocumentVersioning`, `ListServicesAcrossStreamsSchema` and `BROWSER_STEPS_KIND_ID` are no longer exported. `MAX_OTLP_VALUE_DEPTH` is exported by `@checkstack/otlp-wire` only.

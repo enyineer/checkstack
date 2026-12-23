@@ -66,7 +66,7 @@ Register problem mute sources.
 Interface (`ProblemMuteSourceExtensionPoint`):
 
 ```ts
-register(input: { source: ProblemMuteSource }): ProblemMuteHandle;
+register(source: ProblemMuteSource): ProblemMuteHandle;
 ```
 
 Usage:
@@ -76,5 +76,5 @@ import { problemMuteSourceExtensionPoint } from "@checkstack/problems-backend-ap
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(problemMuteSourceExtensionPoint).register(/* input: { source: ProblemMuteSource } */);
+env.getExtensionPoint(problemMuteSourceExtensionPoint).register(/* source: ProblemMuteSource */);
 ```

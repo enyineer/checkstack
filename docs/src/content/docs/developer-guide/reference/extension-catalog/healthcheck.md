@@ -27,7 +27,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { HealthCheckConfigDetailsSlot } from "@checkstack/healthcheck-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(HealthCheckConfigDetailsSlot, {
@@ -59,7 +59,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { HealthCheckDiagramSlot } from "@checkstack/healthcheck-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(HealthCheckDiagramSlot, {
@@ -92,7 +92,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { AssignmentSettingsSectionSlot } from "@checkstack/healthcheck-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(AssignmentSettingsSectionSlot, {
@@ -126,7 +126,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { HealthCheckEditorSectionSlot } from "@checkstack/healthcheck-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(HealthCheckEditorSectionSlot, {
@@ -176,7 +176,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { ResultViewerSlot } from "@checkstack/healthcheck-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(ResultViewerSlot, {
@@ -207,7 +207,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { RunDetailExtrasSlot } from "@checkstack/healthcheck-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(RunDetailExtrasSlot, {

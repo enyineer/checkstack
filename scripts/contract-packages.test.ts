@@ -52,7 +52,7 @@ describe("guard: contracts live in contract packages", () => {
   it("sees a contract export and a runtime import", () => {
     expect(
       contractExports({
-        source: 'export const fooRef = createServiceRef<Foo>("a.foo");\nexport const p: X =\n  createExtensionPoint<P>({});',
+        source: 'export const fooRef = createServiceRef<Foo>({ plugin, id: "foo" });\nexport const p: X =\n  createExtensionPoint<P>({});',
       }),
     ).toEqual(["fooRef", "p"]);
     expect(

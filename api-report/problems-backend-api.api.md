@@ -67,7 +67,7 @@ interface ProblemMuteSource { id: string; noun: Text; mutedFor(args: { kindId: s
 
 ### ProblemMuteSourceExtensionPoint
 ```ts
-interface ProblemMuteSourceExtensionPoint { register(input: { source: ProblemMuteSource; }): ProblemMuteHandle; }
+interface ProblemMuteSourceExtensionPoint { register(source: ProblemMuteSource): ProblemMuteHandle; }
 ```
 
 ### ProblemNotifyContext

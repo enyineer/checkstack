@@ -75,7 +75,7 @@
       "TtsSynthesizer": "interface",
       "TtsVoice": "interface",
       "VoiceProvider": "interface",
-      "VoiceProviderCapabilities": "interface",
+      "VoiceProviderCapabilities": "type",
       "VoiceProviderExtensionPoint": "interface",
       "VoiceProviderHost": "interface",
       "builtInMessages": "function",

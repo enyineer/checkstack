@@ -40,7 +40,7 @@ export function stringOf({
 
 /** The plugin id a package's own `plugin-metadata.ts` declares. */
 export function pluginIdOfPackage({ dir }: { dir: string }): string | undefined {
-  for (const name of ["plugin-metadata.ts", "pluginMetadata.ts"]) {
+  for (const name of ["plugin-metadata.ts", "metadata.ts"]) {
     const file = path.join(dir, "src", name);
     if (!existsSync(file)) continue;
     const match = /pluginId:\s*"([^"]+)"/.exec(readFileSync(file, "utf8"));

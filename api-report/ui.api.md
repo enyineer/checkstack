@@ -1167,7 +1167,7 @@ type FreshnessMode = "live" | "paused" | "stale";
 
 ### GLYPH_PARTS
 ```ts
-const GLYPH_PARTS: Record<"up" | "degraded" | "down" | "maintenance" | "nodata" | "paused", readonly GlyphPart[]>
+const GLYPH_PARTS: Record<"maintenance" | "up" | "degraded" | "down" | "nodata" | "paused", readonly GlyphPart[]>
 ```
 
 ### GenerateTypesOptions
@@ -1887,7 +1887,7 @@ function QueryBoundary<TData>({ query, queries, resource, kind, loading, denied,
 
 ### QueryBoundaryProps
 ```ts
-interface QueryBoundaryProps<TData> { query: GatedRead<TData>; queries?: GatedRead<unknown>[]; resource?: string; kind?: LoadingKind; loading?: React.ReactNode; denied?: React.ReactNode; empty?: React.ReactNode | ((props: { scope: ReadScope; }) => React.ReactNode) | EmptyPreset; isEmpty?: (data: TData) => boolean; idle?: React.ReactNode; isMissing?: (data: TData) => boolean; missing?: React.ReactNode; children: (data: TData) => React.ReactNode; }
+interface QueryBoundaryProps<TData> { query: GatedRead<TData>; queries?: GatedRead<unknown>[]; resource?: string; kind?: LoadingKind; loading?: React.ReactNode; denied?: React.ReactNode; empty?: React.ReactNode | ((props: { scope: ReadCoverage; }) => React.ReactNode) | EmptyPreset; isEmpty?: (data: TData) => boolean; idle?: React.ReactNode; isMissing?: (data: TData) => boolean; missing?: React.ReactNode; children: (data: TData) => React.ReactNode; }
 ```
 
 ### QueryBoundaryQuery
@@ -1897,7 +1897,7 @@ type QueryBoundaryQuery<TData> = GatedRead<TData>;
 
 ### QueryBoundaryState
 ```ts
-type QueryBoundaryState<TData> = { kind: "loading"; } | { kind: "denied"; } | { kind: "error"; error: unknown; } | { kind: "empty"; scope: ReadScope; } | { kind: "idle"; } | { kind: "missing"; } | { kind: "data"; data: TData; };
+type QueryBoundaryState<TData> = { kind: "loading"; } | { kind: "denied"; } | { kind: "error"; error: unknown; } | { kind: "empty"; scope: ReadCoverage; } | { kind: "idle"; } | { kind: "missing"; } | { kind: "data"; data: TData; };
 ```
 
 ### QueryErrorState

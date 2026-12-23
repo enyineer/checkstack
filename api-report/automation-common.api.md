@@ -102,7 +102,7 @@ type Automation = z.infer<typeof AutomationSchema>;
 
 ### AutomationApi
 ```ts
-const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }, z.core.$ZodTypeInternals<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; a ...[len=54881 sha1=0291a28fb14b]
+const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }, z.core.$ZodTypeInternals<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; a ...[len=54879 sha1=f7f965e61e02]
 ```
 
 ### AutomationArtifact
@@ -242,12 +242,7 @@ const AutomationTemplateInfoSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodSt
 
 ### AutomationTemplateInput
 ```ts
-type AutomationTemplateInput = z.input<typeof AutomationTemplateInputSchema>;
-```
-
-### AutomationTemplateInputSchema
-```ts
-const AutomationTemplateInputSchema: z.ZodObject<{ description: z.ZodString; icon: z.ZodOptional<z.ZodType<IconName, unknown, z.core.$ZodTypeInternals<IconName, unknown>>>; name: z.ZodString; category: z.ZodString; id: z.ZodString; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodStr ...[len=2459 sha1=76317546c330]
+type AutomationTemplateInput = Omit<z.input<typeof AutomationTemplateSchema>, "ownerPluginId" | "name" | "description"> & { label: Text; description: Text; };
 ```
 
 ### AutomationTemplateRequirement
@@ -1297,7 +1292,7 @@ const automationCapabilities: Record<"view" | "edit" | "manageSettings" | "run",
 
 ### automationContract
 ```ts
-const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }, z.core.$ZodTypeInternals<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: Acces ...[len=54868 sha1=32ac7699cc08]
+const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }, z.core.$ZodTypeInternals<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: Acces ...[len=54866 sha1=d4ca96dacfea]
 ```
 
 ### automationProblem
@@ -1357,7 +1352,7 @@ const automationSettingsAccess: AccessRule
 
 ### automationSettingsPage
 ```ts
-const automationSettingsPage: { readonly pluginId: string; readonly id: "automations"; readonly group: "organization"; readonly label: "Automations"; readonly description: "How long finished automation runs and their artifacts are kept."; readonly icon: "Workflow"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["automation", "runs ...[len=1809 sha1=982231d804a6]
+const automationSettingsPage: { readonly pluginId: string; readonly id: "automations"; readonly group: "organization"; readonly label: "Automations"; readonly description: "How long finished automation runs and their artifacts are kept."; readonly icon: "Workflow"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["automation", "runs ...[len=1809 sha1=302c8b2ad7b3]
 ```
 
 ### automationStoryLink
@@ -1553,6 +1548,11 @@ function subjectFromScope(scope: unknown): RunSubject
 ### subjectProvisionOfJsonSchema
 ```ts
 function subjectProvisionOfJsonSchema(jsonSchema: unknown): TriggerSubjectProvision
+```
+
+### toAutomationTemplate
+```ts
+function toAutomationTemplate(args: { template: AutomationTemplateInput; ownerPluginId: string; }): AutomationTemplate
 ```
 
 ### toShellEnvKey

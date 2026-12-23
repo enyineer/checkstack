@@ -417,14 +417,14 @@ export const SignalsExplorerTabSlot = createSlot<
 >({ plugin: pluginMetadata, id: "signals-explorer.tab" });
 
 /** Pick the tab to show: the requested kind if registered, else the first by order. */
-export function resolveSignalsTab<T extends { kind: string; order: number }>({
+export function resolveSignalsTab<T extends { kind: string; order?: number }>({
   tabs,
   requestedKind,
 }: {
   tabs: readonly T[];
   requestedKind: string | undefined;
 }): T | undefined {
-  const sorted = [...tabs].toSorted((a, b) => a.order - b.order);
+  const sorted = [...tabs].toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0));
   if (requestedKind) {
     const match = sorted.find((tab) => tab.kind === requestedKind);
     if (match) return match;

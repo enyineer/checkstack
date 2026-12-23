@@ -17,7 +17,7 @@ type BannerDto = z.infer<typeof BannerDtoSchema>;
 
 ### BannerDtoSchema
 ```ts
-const BannerDtoSchema: z.ZodObject<{ status: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; title: z.ZodString; }, z.core.$strip>
+const BannerDtoSchema: z.ZodObject<{ status: z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; title: z.ZodString; }, z.core.$strip>
 ```
 
 ### BuildDetailHref
@@ -97,7 +97,7 @@ type GroupStatusDto = z.infer<typeof GroupStatusDtoSchema>;
 
 ### GroupStatusDtoSchema
 ```ts
-const GroupStatusDtoSchema: z.ZodObject<{ label: z.ZodString; status: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; systems: z.ZodArray<z.ZodObject<{ label: z.ZodString; status: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; uptimePct: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; collapseWhenHealthy: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
+const GroupStatusDtoSchema: z.ZodObject<{ label: z.ZodString; status: z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; systems: z.ZodArray<z.ZodObject<{ label: z.ZodString; status: z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; uptimePct: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; collapseWhenHealthy: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### HeadingConfigSchema
@@ -142,7 +142,7 @@ type IncidentDtoItem = z.infer<typeof IncidentDtoItemSchema>;
 
 ### IncidentDtoItemSchema
 ```ts
-const IncidentDtoItemSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; status: z.ZodString; severity: z.ZodString; severityLabel: z.ZodOptional<z.ZodString>; impact: z.ZodOptional<z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>>; systems: z.ZodArray<z.ZodString>; startedAt: z.ZodString; resolvedAt: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; updates: z.ZodArray<z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodString>; at: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const IncidentDtoItemSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; status: z.ZodString; severity: z.ZodString; severityLabel: z.ZodOptional<z.ZodString>; impact: z.ZodOptional<z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>>; systems: z.ZodArray<z.ZodString>; startedAt: z.ZodString; resolvedAt: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; updates: z.ZodArray<z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodString>; at: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### IncidentsDto
@@ -152,7 +152,7 @@ type IncidentsDto = z.infer<typeof IncidentsDtoSchema>;
 
 ### IncidentsDtoSchema
 ```ts
-const IncidentsDtoSchema: z.ZodObject<{ incidents: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString; status: z.ZodString; severity: z.ZodString; severityLabel: z.ZodOptional<z.ZodString>; impact: z.ZodOptional<z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>>; systems: z.ZodArray<z.ZodString>; startedAt: z.ZodString; resolvedAt: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; updates: z.ZodArray<z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodString>; at: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
+const IncidentsDtoSchema: z.ZodObject<{ incidents: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString; status: z.ZodString; severity: z.ZodString; severityLabel: z.ZodOptional<z.ZodString>; impact: z.ZodOptional<z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>>; systems: z.ZodArray<z.ZodString>; startedAt: z.ZodString; resolvedAt: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; updates: z.ZodArray<z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodString>; at: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### InternalUpdate
@@ -207,7 +207,7 @@ type OverallStatus = PublicStatus;
 
 ### OverallStatusSchema
 ```ts
-const OverallStatusSchema: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>
+const OverallStatusSchema: z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>
 ```
 
 ### OverallStatusSummary
@@ -217,7 +217,7 @@ type OverallStatusSummary = z.infer<typeof OverallStatusSummarySchema>;
 
 ### OverallStatusSummarySchema
 ```ts
-const OverallStatusSummarySchema: z.ZodObject<{ status: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; label: z.ZodString; }, z.core.$strip>
+const OverallStatusSummarySchema: z.ZodObject<{ status: z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; label: z.ZodString; }, z.core.$strip>
 ```
 
 ### PublicEventDetailContext
@@ -247,7 +247,7 @@ type PublicStatus = z.infer<typeof PublicStatusSchema>;
 
 ### PublicStatusSchema
 ```ts
-const PublicStatusSchema: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>
+const PublicStatusSchema: z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>
 ```
 
 ### PublicUpdate
@@ -267,7 +267,7 @@ type PublishedStatusPage = z.infer<typeof PublishedStatusPageSchema>;
 
 ### PublishedStatusPageSchema
 ```ts
-const PublishedStatusPageSchema: z.ZodObject<{ slug: z.ZodString; title: z.ZodString; theme: z.ZodObject<{ brandColorHsl: z.ZodOptional<z.ZodString>; logoUrl: z.ZodOptional<z.ZodString>; mode: z.ZodDefault<z.ZodEnum<{ auto: "auto"; light: "light"; dark: "dark"; }>>; }, z.core.$strip>; blocks: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; label: z.ZodOptional<z.ZodString>; dtoVersion ...[len=1217 sha1=afbb9e0654f7]
+const PublishedStatusPageSchema: z.ZodObject<{ slug: z.ZodString; title: z.ZodString; theme: z.ZodObject<{ brandColorHsl: z.ZodOptional<z.ZodString>; logoUrl: z.ZodOptional<z.ZodString>; mode: z.ZodDefault<z.ZodEnum<{ auto: "auto"; light: "light"; dark: "dark"; }>>; }, z.core.$strip>; blocks: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; label: z.ZodOptional<z.ZodString>; dtoVersion ...[len=1217 sha1=84bd7b6696c4]
 ```
 
 ### RendererRemote
@@ -307,7 +307,7 @@ interface SelectedEvents<T> { active: T[]; past: T[]; }
 
 ### StatusItemDtoSchema
 ```ts
-const StatusItemDtoSchema: z.ZodObject<{ label: z.ZodString; status: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; uptimePct: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+const StatusItemDtoSchema: z.ZodObject<{ label: z.ZodString; status: z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; uptimePct: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### StatusPage
@@ -317,7 +317,7 @@ type StatusPage = z.infer<typeof StatusPageSchema>;
 
 ### StatusPageApi
 ```ts
-const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=23885 sha1=605ea3f99dd4]
+const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=23885 sha1=02a8e851d857]
 ```
 
 ### StatusPageBlock
@@ -547,7 +547,7 @@ type SystemHealthDto = z.infer<typeof SystemHealthDtoSchema>;
 
 ### SystemHealthDtoSchema
 ```ts
-const SystemHealthDtoSchema: z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ label: z.ZodString; status: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; uptimePct: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
+const SystemHealthDtoSchema: z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ label: z.ZodString; status: z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; uptimePct: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### TextConfigSchema
@@ -587,7 +587,7 @@ const UpdateStatusPageThemeSchema: z.ZodObject<{ brandColorHsl: z.ZodOptional<z.
 
 ### UptimeBarSchema
 ```ts
-const UptimeBarSchema: z.ZodObject<{ date: z.ZodString; uptimePct: z.ZodNumber; status: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; }, z.core.$strip>
+const UptimeBarSchema: z.ZodObject<{ date: z.ZodString; uptimePct: z.ZodNumber; status: z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; }, z.core.$strip>
 ```
 
 ### UptimeDto
@@ -597,7 +597,7 @@ type UptimeDto = z.infer<typeof UptimeDtoSchema>;
 
 ### UptimeDtoSchema
 ```ts
-const UptimeDtoSchema: z.ZodObject<{ label: z.ZodString; uptimePct: z.ZodNumber; bars: z.ZodArray<z.ZodObject<{ date: z.ZodString; uptimePct: z.ZodNumber; status: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; maintenance: "maintenance"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; }, z.core.$strip>>; }, z.core.$strip>
+const UptimeDtoSchema: z.ZodObject<{ label: z.ZodString; uptimePct: z.ZodNumber; bars: z.ZodArray<z.ZodObject<{ date: z.ZodString; uptimePct: z.ZodNumber; status: z.ZodEnum<{ maintenance: "maintenance"; unknown: "unknown"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### WIDGET_EDITOR_PARTS_KEY
@@ -802,7 +802,7 @@ const statusPageCapabilities: Record<"view" | "manage" | "viewPublished" | "publ
 
 ### statusPageContract
 ```ts
-const statusPageContract: { readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; customDomain: ...[len=23872 sha1=d107439757b7]
+const statusPageContract: { readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; customDomain: ...[len=23872 sha1=db16816bab9a]
 ```
 
 ### statusPageParentResource

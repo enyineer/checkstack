@@ -57,7 +57,7 @@ interface SignalService { broadcast<T>(args: { signal: Signal<T>; payload: T; })
 
 ### createSignal
 ```ts
-function createSignal<T>(props: { pluginMetadata: PluginMetadata; event: string; payloadSchema: z.ZodType<T>; scope: SignalScope<T>; accessRule?: SignalAccessRule; }): Signal<T>
+function createSignal<T>(props: { plugin: Pick<PluginMetadata, "pluginId">; id: string; payloadSchema: z.ZodType<T>; scope: SignalScope<T>; accessRule?: SignalAccessRule; }): Signal<T>
 ```
 
 ### emitsSignal

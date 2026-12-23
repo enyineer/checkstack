@@ -6,7 +6,7 @@ interface Meta {
   userType: string;
   ai?: {
     effect?: string;
-    name?: string;
+    id?: string;
     description?: string;
     core?: boolean;
     handTool?: { id: string };

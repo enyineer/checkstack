@@ -341,7 +341,7 @@ function makeRouter({
     {
       id: "sample-template",
       legacyIds: ["automation.sample-template"],
-      name: "Sample template",
+      label: "Sample template",
       description: "A template",
       category: "Test",
       definition: sampleDefinition,

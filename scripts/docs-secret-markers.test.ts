@@ -17,10 +17,10 @@ const ROOT = path.join(import.meta.dir, "..");
 
 /** What the pages teach about secrets, and where it is imported from. */
 const TAUGHT: ReadonlyArray<[object, readonly string[]]> = [
-  [common, ["secret", "SECRET_CLEAR_SENTINEL", "defineSettings", "Versioned", "migrationChain"]],
+  [common, ["secret", "SECRET_CLEAR_SENTINEL", "withConfigMeta", "defineSettings", "Versioned", "migrationChain"]],
   [
     backendApi,
-    ["secret", "mergeConfigSecrets", "readConfigView", "healStoredConfigs", "withConfigMeta"],
+    ["mergeConfigSecrets", "readConfigView", "healStoredConfigs"],
   ],
 ];
 

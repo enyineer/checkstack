@@ -867,9 +867,9 @@ describe("template: re-check a system when its maintenance ends or its incident 
   });
 });
 
-// ─── SLO: warn when the error budget runs low ────────────────────────────
+// ─── SLO: warn when little downtime is left ────────────────────────────
 
-describe("template: warn me when an SLO's error budget runs low", () => {
+describe("template: warn me when an SLO has little downtime left", () => {
   const slo = (s: ReturnType<typeof scenario>, id: string, systemId: string, budget: number) =>
     s.change({
       kind: "slo",

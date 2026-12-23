@@ -54,7 +54,7 @@ describe("notification target governance (team channel read check)", () => {
     for (const [name, rule] of Object.entries(GOVERNANCE)) {
       if (rule.by !== "resolver") continue;
       const text = await Bun.file(rule.registeredIn).text();
-      expect({ name, named: text.includes(`${name}.targetTypeId`) }).toEqual({
+      expect({ name, named: text.includes(`${name}.id`) }).toEqual({
         name,
         named: true,
       });

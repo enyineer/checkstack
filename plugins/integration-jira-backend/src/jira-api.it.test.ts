@@ -353,7 +353,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", issueKey: "OPS-9", body: "Recovered" } as never,
       });
-      expect(result).toMatchObject({ success: true, externalId: "10500" });
+      expect(result).toMatchObject({ ok: true, externalId: "10500" });
       const req = jira.requests[0]!;
       expect(req.method).toBe("POST");
       expect(req.path).toBe("/rest/api/3/issue/OPS-9/comment");

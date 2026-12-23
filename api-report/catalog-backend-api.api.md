@@ -27,7 +27,7 @@ interface SystemHubChangeHook<T = unknown> { hook: Hook<T>; systemIds: (payload:
 
 ### SystemHubContributor
 ```ts
-interface SystemHubContributor { sourceId: string; access: SystemHubSourceAccess; readSituation?(context: SystemHubReadContext & { environmentId: string | null; }): Promise<SystemHubResult<SystemSituationPart>>; readActivity?(context: SystemHubReadContext & { before: Date; limit: number; }): Promise<SystemHubResult<SystemActivityItem[]>>; changeHooks?: SystemHubChangeHook[]; }
+interface SystemHubContributor { id: string; access: SystemHubSourceAccess; readSituation?(context: SystemHubReadContext & { environmentId: string | null; }): Promise<SystemHubResult<SystemSituationPart>>; readActivity?(context: SystemHubReadContext & { before: Date; limit: number; }): Promise<SystemHubResult<SystemActivityItem[]>>; changeHooks?: SystemHubChangeHook[]; }
 ```
 
 ### SystemHubExtensionPoint
@@ -60,14 +60,14 @@ interface SystemHubStatusPart { status: SystemDisplayStatus; since: Date | null;
 interface SystemSituationPart { sections?: SystemSituationSectionPart[]; status?: SystemHubStatusPart; failing?: SystemFailingItem[]; incidents?: SystemSituationIncident[]; maintenances?: SystemSituationMaintenance[]; downstream?: { items: SystemDownstreamItem[]; hiddenCount: number; }; }
 ```
 
-### situationRelay
+### defineSituationRelay
 ```ts
-function situationRelay<T>(relay: SituationRelay<T>): SituationRelay
+function defineSituationRelay<T>(relay: SituationRelay<T>): SituationRelay
 ```
 
-### systemHubChangeHook
+### defineSystemHubChangeHook
 ```ts
-function systemHubChangeHook<T>(hook: { hook: Hook<T>; systemIds: (payload: T) => string[]; }): SystemHubChangeHook
+function defineSystemHubChangeHook<T>(hook: { hook: Hook<T>; systemIds: (payload: T) => string[]; }): SystemHubChangeHook
 ```
 
 ### systemHubExtensionPoint

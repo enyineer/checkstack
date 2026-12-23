@@ -42,7 +42,7 @@ export function auditProcedureAiExposure({
   }
   if ("handTool" in ai) {
     const ref = ai.handTool;
-    return isRecord(ref) && isNonEmptyString(ref.name)
+    return isRecord(ref) && isNonEmptyString(ref.id)
       ? []
       : ["`ai.handTool` must be a ref made with defineAiToolRef"];
   }
@@ -61,8 +61,8 @@ export function auditProcedureAiExposure({
       "`ai.label` must be a non-empty human name (never derived from the tool id)",
     );
   }
-  if (ai.name !== undefined && !isNonEmptyString(ai.name)) {
-    problems.push("`ai.name` must be a non-empty string when set");
+  if (ai.id !== undefined && !isNonEmptyString(ai.id)) {
+    problems.push("`ai.id` must be a non-empty string when set");
   }
   if (ai.transports !== undefined) {
     const valid =

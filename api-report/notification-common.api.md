@@ -7,17 +7,17 @@
 
 ### AlertType
 ```ts
-interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificationTarget> { readonly alertTypeId: string; readonly ownerPlugin: string; readonly localId: string; readonly display: AlertTypeDisplay; readonly aboutTargets: readonly TAbout[]; readonly replacesSpecLocalIds?: readonly string[]; readonly readRuleIds: readonly string[]; about(target: TAbout, resourceKey: string, options?: { parents?: readonly FollowRef[]; }): FollowSubject; }
+interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificationTarget> extends Readonly<AlertTypeDisplay> { readonly id: string; readonly ownerPlugin: string; readonly localId: string; readonly aboutTargets: readonly TAbout[]; readonly replacesSpecLocalIds?: readonly string[]; readonly readRuleIds: readonly string[]; about(target: TAbout, resourceKey: string, options?: { parents?: readonly FollowRef[]; }): FollowSubject; }
 ```
 
 ### AlertTypeDisplay
 ```ts
-interface AlertTypeDisplay { title: string; description: string; iconName?: string; }
+interface AlertTypeDisplay { label: Text; description: Text; icon?: string; }
 ```
 
 ### AlertTypeInput
 ```ts
-interface AlertTypeInput<TAbout extends AnyNotificationTarget> { localId: string; display: AlertTypeDisplay; about: readonly TAbout[]; replacesSpecLocalIds?: readonly string[]; readRules?: ReadonlyArray<{ qualifiedId: string; }>; }
+interface AlertTypeInput<TAbout extends AnyNotificationTarget> extends AlertTypeDisplay { plugin: PluginMetadataLike; id: string; about: readonly TAbout[]; replacesSpecLocalIds?: readonly string[]; readRules?: ReadonlyArray<{ qualifiedId: string; }>; }
 ```
 
 ### AlertTypeRecord
@@ -402,7 +402,7 @@ const NotificationActionSchema: z.ZodObject<{ label: z.ZodString; url: z.ZodStri
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47840 sha1=6fe6a8daf98f]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47840 sha1=f5d34e5d9068]
 ```
 
 ### NotificationContract
@@ -427,12 +427,12 @@ const NotificationSubjectSchema: z.ZodObject<{ kind: z.ZodString; id: z.ZodStrin
 
 ### NotificationTarget
 ```ts
-interface NotificationTarget<TResource, TId extends string = string> { readonly targetTypeId: TId; readonly ownerPlugin: string; readonly localId: string; readonly resourceKind: string; keyOf(resource: TResource): string; labelOf(resource: TResource): string; readonly parents?: NotificationTargetParents; readonly linkOf?: (resourceKey: string) => string; }
+interface NotificationTarget<TResource, TId extends string = string> { readonly id: TId; readonly ownerPlugin: string; readonly localId: string; readonly resourceKind: string; keyOf(resource: TResource): string; labelOf(resource: TResource): string; readonly parents?: NotificationTargetParents; readonly linkOf?: (resourceKey: string) => string; }
 ```
 
 ### NotificationTargetInput
 ```ts
-interface NotificationTargetInput<TResource, TLocal extends string = string> { pluginMetadata: PluginMetadataLike; localId: TLocal; resourceKind: string; keyOf: NotificationTarget<TResource>["keyOf"]; labelOf: NotificationTarget<TResource>["labelOf"]; parents?: NotificationTargetParents; linkOf?: (resourceKey: string) => string; }
+interface NotificationTargetInput<TResource, TLocal extends string = string> { plugin: PluginMetadataLike; id: TLocal; resourceKind: string; keyOf: NotificationTarget<TResource>["keyOf"]; labelOf: NotificationTarget<TResource>["labelOf"]; parents?: NotificationTargetParents; linkOf?: (resourceKey: string) => string; }
 ```
 
 ### NotificationTargetParents
@@ -610,24 +610,24 @@ function coversAlertType({ setting, alertTypeId, }: { setting: Pick<FollowSettin
 function coversEnvironment({ setting, environmentId, }: { setting: Pick<FollowSetting, "environmentIds" | "includeUnscoped">; environmentId: string | null | undefined; }): boolean
 ```
 
-### createAlertTypeFactory
-```ts
-function createAlertTypeFactory(pluginMetadata: PluginMetadataLike): { defineAlertType: <TAbout extends AnyNotificationTarget>(input: AlertTypeInput<TAbout>) => AlertType<TAbout>; }
-```
-
 ### createCollapseKeyBuilder
 ```ts
-function createCollapseKeyBuilder(pluginMetadata: PluginMetadataLike, localKind: string): (...entityIds: [string, ...string[]]) => string
+function createCollapseKeyBuilder({ plugin, id, }: { plugin: PluginMetadataLike; id: string; }): (...entityIds: [string, ...string[]]) => string
 ```
 
 ### createSubjectKindBuilder
 ```ts
-function createSubjectKindBuilder(pluginMetadata: PluginMetadataLike, localKind: string): (props: { id: string; name: string; url?: string; status?: NotificationSubject["status"]; }) => NotificationSubject
+function createSubjectKindBuilder({ plugin, id, }: { plugin: PluginMetadataLike; id: string; }): (props: { id: string; name: string; url?: string; status?: NotificationSubject["status"]; }) => NotificationSubject
 ```
 
 ### decideFollow
 ```ts
 function decideFollow({ subject, graph, settingOf, alertTypeId, importance, environmentId, }: { subject: FollowRef; graph: FollowGraph; settingOf: (ref: FollowRef) => FollowSetting | undefined; alertTypeId: string; importance?: FollowImportance; environmentId?: string | null; }): FollowDecision
+```
+
+### defineAlertType
+```ts
+function defineAlertType<TAbout extends AnyNotificationTarget>(input: AlertTypeInput<TAbout>): AlertType<TAbout>
 ```
 
 ### defineNotificationTarget
@@ -667,7 +667,7 @@ function followRef<TResource>(target: NotificationTarget<TResource>, resourceKey
 
 ### identityProcedures
 ```ts
-const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.Zo ...[len=8366 sha1=90d692f52e6a]
+const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.Zo ...[len=8366 sha1=5cc5ecdc6dc2]
 ```
 
 ### isEverything
@@ -702,7 +702,7 @@ const notificationCapabilities: Record<"manage" | "send", CapabilityDefinition>
 
 ### notificationContract
 ```ts
-const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47827 sha1=95a2ddc6fd8b]
+const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47827 sha1=9b84f695f1dc]
 ```
 
 ### notificationRoutes
@@ -712,7 +712,7 @@ const notificationRoutes: PluginRoutes<{ readonly home: RouteDefinition<never>; 
 
 ### notificationRoutingSettingsPage
 ```ts
-const notificationRoutingSettingsPage: { readonly pluginId: string; readonly id: "notification-routing"; readonly group: "organization"; readonly label: "Notification routing"; readonly description: "Delivery channels for everyone, how long notifications are kept, and delivery attempts."; readonly icon: "Send"; readonly routes: { readonly page: "routing"; readonly section: "routingSection"; }; rea ...[len=5256 sha1=7519afe910eb]
+const notificationRoutingSettingsPage: { readonly pluginId: string; readonly id: "notification-routing"; readonly group: "organization"; readonly label: "Notification routing"; readonly description: "Delivery channels for everyone, how long notifications are kept, and delivery attempts."; readonly icon: "Send"; readonly routes: { readonly page: "routing"; readonly section: "routingSection"; }; rea ...[len=5256 sha1=5cbd5285d112]
 ```
 
 ### notificationStrategyRegistry
@@ -792,7 +792,7 @@ function targetToRegistration<TResource>(target: NotificationTarget<TResource>):
 
 ### teamChannelProcedures
 ```ts
-const teamChannelProcedures: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; lis ...[len=10345 sha1=d746b0c845f0]
+const teamChannelProcedures: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; lis ...[len=10345 sha1=67d16a2bd92c]
 ```
 
 ### toAbsoluteUrl

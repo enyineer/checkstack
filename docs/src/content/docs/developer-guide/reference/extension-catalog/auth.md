@@ -35,7 +35,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SignInMethodSlot } from "@checkstack/auth-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SignInMethodSlot, {
@@ -67,7 +67,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(TeamDetailSectionsSlot, {

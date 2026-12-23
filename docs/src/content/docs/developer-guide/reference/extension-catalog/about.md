@@ -29,7 +29,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(AboutSectionsSlot, {

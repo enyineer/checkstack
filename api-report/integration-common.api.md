@@ -37,7 +37,7 @@ const GetConnectionOptionsInputSchema: z.ZodObject<{ providerId: z.ZodString; co
 
 ### IntegrationApi
 ```ts
-const IntegrationApi: ClientDefinition<{ listProviders: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ qualifiedId: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; ownerPluginId: z.ZodString; connectionSchema: z.ZodOptional<z.Zod ...[len=6908 sha1=975b1fb8982d]
+const IntegrationApi: ClientDefinition<{ listProviders: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ qualifiedId: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; ownerPluginId: z.ZodString; connectionSchema: z.ZodOptional<z.Zod ...[len=6908 sha1=8688b8b5385b]
 ```
 
 ### IntegrationProviderInfo
@@ -87,7 +87,7 @@ const integrationCapabilities: Record<"view" | "manage" | "test", CapabilityDefi
 
 ### integrationContract
 ```ts
-const integrationContract: { listProviders: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ qualifiedId: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; ownerPluginId: z.ZodString; connectionSchema: z.ZodOptional<z.ZodRecord<z.Zod ...[len=6895 sha1=b7f7b67f761b]
+const integrationContract: { listProviders: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ qualifiedId: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; ownerPluginId: z.ZodString; connectionSchema: z.ZodOptional<z.ZodRecord<z.Zod ...[len=6895 sha1=b4dd47cbe55a]
 ```
 
 ### integrationProviderRegistry
@@ -97,12 +97,12 @@ const integrationProviderRegistry: ConfigRegistryRef
 
 ### integrationRoutes
 ```ts
-const integrationRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "integrations"; readonly group: "organization"; readonly label: "Integrations"; readonly description: "Connections to Jira, Slack, webhooks and other systems that automations use."; readonly icon: "Webhook"; readonly routes: { readonly page: "list"; readonly legacy: readonly ["/integration"]; }; readon ...[len=2973 sha1=ad2e20da6dba]
+const integrationRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "integrations"; readonly group: "organization"; readonly label: "Integrations"; readonly description: "Connections to Jira, Slack, webhooks and other systems that automations use."; readonly icon: "Webhook"; readonly routes: { readonly page: "list"; readonly legacy: readonly ["/integration"]; }; readon ...[len=2973 sha1=7077a4444c9c]
 ```
 
 ### integrationSettingsPage
 ```ts
-const integrationSettingsPage: { readonly pluginId: string; readonly id: "integrations"; readonly group: "organization"; readonly label: "Integrations"; readonly description: "Connections to Jira, Slack, webhooks and other systems that automations use."; readonly icon: "Webhook"; readonly routes: { readonly page: "list"; readonly legacy: readonly ["/integration"]; }; readonly keywords: readonly [" ...[len=2947 sha1=88a7bf72788f]
+const integrationSettingsPage: { readonly pluginId: string; readonly id: "integrations"; readonly group: "organization"; readonly label: "Integrations"; readonly description: "Connections to Jira, Slack, webhooks and other systems that automations use."; readonly icon: "Webhook"; readonly routes: { readonly page: "list"; readonly legacy: readonly ["/integration"]; }; readonly keywords: readonly [" ...[len=2947 sha1=0254bd00fa3f]
 ```
 
 ### pluginMetadata

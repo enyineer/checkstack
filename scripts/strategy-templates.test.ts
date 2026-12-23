@@ -25,7 +25,7 @@ const ROOT = join(import.meta.dir, "..");
 const TemplateSchema = z.object({
   id: z.string().min(1),
   label: z.unknown(),
-  featured: z.number().int().positive().optional(),
+  featuredOrder: z.number().int().positive().optional(),
   collectors: z.array(z.object({ collectorId: z.string() })),
 });
 
@@ -122,11 +122,11 @@ describe("health-check strategy templates", () => {
     const problems: string[] = [];
     for (const strategy of strategies) {
       for (const template of strategy.templates) {
-        if (template.featured === undefined) continue;
+        if (template.featuredOrder === undefined) continue;
         const where = `${strategy.qualifiedId}/${template.id}`;
-        const other = seen.get(template.featured);
-        if (other) problems.push(`featured ${template.featured} is used by ${other} and ${where}`);
-        seen.set(template.featured, where);
+        const other = seen.get(template.featuredOrder);
+        if (other) problems.push(`featured ${template.featuredOrder} is used by ${other} and ${where}`);
+        seen.set(template.featuredOrder, where);
       }
     }
     expect(problems).toEqual([]);
@@ -136,9 +136,9 @@ describe("health-check strategy templates", () => {
     const featured = strategies
       .flatMap((strategy) =>
         strategy.templates.flatMap((template) =>
-          template.featured === undefined
+          template.featuredOrder === undefined
             ? []
-            : [{ position: template.featured, key: `${strategy.qualifiedId}/${template.id}` }],
+            : [{ position: template.featuredOrder, key: `${strategy.qualifiedId}/${template.id}` }],
         ),
       )
       .toSorted((a, b) => a.position - b.position)

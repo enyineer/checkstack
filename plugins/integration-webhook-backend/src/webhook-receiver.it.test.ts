@@ -65,7 +65,7 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
   it("sends the method, JSON content type, user agent and exact body bytes", async () => {
     receiver.setHandler(() => new Response(JSON.stringify({ id: "evt-9" }), { status: 201 }));
     const result = await send({ body: '{"title":"Checkout down","sev":"critical"}' });
-    expect(result).toMatchObject({ success: true, externalId: "evt-9" });
+    expect(result).toMatchObject({ ok: true, externalId: "evt-9" });
     const req = receiver.requests[0]!;
     expect(req.method).toBe("POST");
     expect(req.path).toBe("/hook");
@@ -111,7 +111,7 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
   it("asks for a retry after Retry-After seconds for a configured retryOnStatus code", async () => {
     receiver.setHandler(() => new Response("slow down", { status: 429, headers: { "Retry-After": "7" } }));
     const result = await send({ body: "{}", retryOnStatus: [429, 503] });
-    expect(result).toMatchObject({ success: false, error: "Received status 429 (retryable)", retryAfterMs: 7000 });
+    expect(result).toMatchObject({ ok: false, error: "Received status 429 (retryable)", retryAfterMs: 7000 });
   });
 
   it("falls back to 30s when a retryable response has no Retry-After", async () => {

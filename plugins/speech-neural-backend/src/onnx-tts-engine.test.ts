@@ -39,8 +39,8 @@ function setup({ installed = true }: { installed?: boolean } = {}) {
   };
   const spec: OnnxTtsSpec = {
     id: "fake",
-    displayName: "Fake",
-    priority: 1,
+    label: "Fake",
+    precedence: 1,
     defaultVoice: "a",
     voiceIds: ["a", "b"],
     readVocab: async () => VOCAB,
@@ -210,8 +210,8 @@ describe("onnx tts engine", () => {
     const engine = createOnnxTtsEngine({
       spec: {
         id: "f",
-        displayName: "F",
-        priority: 0,
+        label: "F",
+        precedence: 0,
         defaultVoice: "a",
         voiceIds: ["a"],
         readVocab: async () => VOCAB,
@@ -254,8 +254,8 @@ describe("onnx tts engine", () => {
     const engine = createOnnxTtsEngine({
       spec: {
         id: "f",
-        displayName: "F",
-        priority: 0,
+        label: "F",
+        precedence: 0,
         defaultVoice: "a",
         voiceIds: ["a"],
         readVocab: async () => VOCAB,

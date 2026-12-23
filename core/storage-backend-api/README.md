@@ -27,10 +27,18 @@ without touching the others.
 ## Usage
 
 ```ts
-import { storageExtensionPoint } from "@checkstack/storage-backend-api";
+import { storageServiceRef } from "@checkstack/storage-backend-api";
 
-env.getExtensionPoint(storageExtensionPoint).register({
-  sourceId: "my-plugin",
-  describe: async ({ itemId }) => `Item ${itemId}`,
+env.registerInit({
+  deps: { storage: storageServiceRef },
+  init: async ({ storage }) => {
+    storage.registerNamespace({
+      id: "my-plugin-reports",
+      label: "Reports",
+      sizeClass: "small",
+      description: "Generated reports.",
+      listReferenced: async () => referencedHashes(),
+    });
+  },
 });
 ```

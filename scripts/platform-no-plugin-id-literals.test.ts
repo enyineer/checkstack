@@ -67,6 +67,14 @@ function stripComments({ text }: { text: string }): string {
   return text.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/^\s*\/\/.*$/gm, "");
 }
 
+/**
+ * `{ plugin, id: "dashboard.widget" }` declares a LOCAL id: it lands under the
+ * declaring plugin, so its first word is never another plugin's id.
+ */
+function stripLocalIds({ text }: { text: string }): string {
+  return text.replaceAll(/(\bplugin(?::\s*\w+)?,\s*id:\s*)"[^"]*"/g, '$1""');
+}
+
 /** `<file>` -> the `<pluginId>.` prefixes it may name, and why that is not coupling. */
 const ALLOWED: ReadonlyArray<{ file: string; reason: string }> = [
   // ---- data, not behaviour: historic ids being UPGRADED ----
@@ -172,7 +180,9 @@ function offenders(): Array<{ file: string; literals: string[] }> {
     for (const file of new Glob(`${dir}/src/**/*.{ts,tsx}`).scanSync({ cwd: ROOT })) {
       if (/\.(test|it\.test|stories)\.tsx?$/.test(file)) continue;
       if (/(generated|fixture|test-support)/.test(file)) continue;
-      const code = stripComments({ text: readFileSync(path.join(ROOT, file), "utf8") });
+      const code = stripLocalIds({
+        text: stripComments({ text: readFileSync(path.join(ROOT, file), "utf8") }),
+      });
       const literals = new Set<string>();
       for (const match of code.matchAll(/["'`]([a-z0-9-]+)\.[^"'`]*["'`]/g)) {
         if (ids.has(match[1]!)) literals.add(match[0]);

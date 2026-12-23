@@ -162,7 +162,7 @@ const NavTargetSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral
 
 ### NavigationApi
 ```ts
-const NavigationApi: ClientDefinition<{ getFindabilityReport: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ days: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, z.ZodObject<{ enabled: z.ZodBoolean; since: z.ZodString; totals: z.ZodObject<{ pageViews: z.ZodNumber; searchNavigations: z.ZodNumber; searchesAbandoned: z.ZodNumber; searchesWithoutResults: z.ZodNumber; deadEnds: z.ZodNumber; }, z. ...[len=8993 sha1=6dcee36920dd]
+const NavigationApi: ClientDefinition<{ getFindabilityReport: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ days: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, z.ZodObject<{ enabled: z.ZodBoolean; since: z.ZodString; totals: z.ZodObject<{ pageViews: z.ZodNumber; searchNavigations: z.ZodNumber; searchesAbandoned: z.ZodNumber; searchesWithoutResults: z.ZodNumber; deadEnds: z.ZodNumber; }, z. ...[len=8993 sha1=79f0725ed474]
 ```
 
 ### RECENT_LIMIT
@@ -197,7 +197,7 @@ const findabilitySettings: SettingsDefinition<ZodObject<{ enabled: ZodBoolean; r
 
 ### findabilitySettingsPage
 ```ts
-const findabilitySettingsPage: { readonly pluginId: string; readonly id: "findability"; readonly group: "platform"; readonly label: MessageRef; readonly description: MessageRef; readonly icon: "Compass"; readonly routes: { readonly page: "findability"; readonly section: "findabilitySection"; }; readonly keywords: readonly ["telemetry", "usage", "analytics", "dead ends", "navigation"]; readonly ord ...[len=3039 sha1=cefc43b21485]
+const findabilitySettingsPage: { readonly pluginId: string; readonly id: "findability"; readonly group: "platform"; readonly label: MessageRef; readonly description: MessageRef; readonly icon: "Compass"; readonly routes: { readonly page: "findability"; readonly section: "findabilitySection"; }; readonly keywords: readonly ["telemetry", "usage", "analytics", "dead ends", "navigation"]; readonly ord ...[len=3039 sha1=fa68f9e25ede]
 ```
 
 ### navTargetKey
@@ -217,7 +217,7 @@ const navigationCapabilities: Record<"manageFindability", CapabilityDefinition>
 
 ### navigationContract
 ```ts
-const navigationContract: { getFindabilityReport: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ days: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, z.ZodObject<{ enabled: z.ZodBoolean; since: z.ZodString; totals: z.ZodObject<{ pageViews: z.ZodNumber; searchNavigations: z.ZodNumber; searchesAbandoned: z.ZodNumber; searchesWithoutResults: z.ZodNumber; deadEnds: z.ZodNumber; }, z.core.$strip> ...[len=8980 sha1=0cc089c0f12d]
+const navigationContract: { getFindabilityReport: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ days: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, z.ZodObject<{ enabled: z.ZodBoolean; since: z.ZodString; totals: z.ZodObject<{ pageViews: z.ZodNumber; searchNavigations: z.ZodNumber; searchesAbandoned: z.ZodNumber; searchesWithoutResults: z.ZodNumber; deadEnds: z.ZodNumber; }, z.core.$strip> ...[len=8980 sha1=abd06bfcc99d]
 ```
 
 ### navigationMessages
@@ -227,7 +227,7 @@ const navigationMessages: { readonly findability: MessageRef; readonly findabili
 
 ### navigationRoutes
 ```ts
-const navigationRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "findability"; readonly group: "platform"; readonly label: MessageRef; readonly description: MessageRef; readonly icon: "Compass"; readonly routes: { readonly page: "findability"; readonly section: "findabilitySection"; }; readonly keywords: readonly ["telemetry", "usage", "analytics", "dead ends", "nav ...[len=3064 sha1=81f3eabfaaeb]
+const navigationRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "findability"; readonly group: "platform"; readonly label: MessageRef; readonly description: MessageRef; readonly icon: "Compass"; readonly routes: { readonly page: "findability"; readonly section: "findabilitySection"; }; readonly keywords: readonly ["telemetry", "usage", "analytics", "dead ends", "nav ...[len=3064 sha1=ab684208a31c]
 ```
 
 ### normalizeSearchTerm

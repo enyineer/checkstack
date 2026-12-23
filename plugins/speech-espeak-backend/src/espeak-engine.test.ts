@@ -85,8 +85,8 @@ describe("espeak engine", () => {
   it("belongs to the espeak-ng library entry", () => {
     expect(engineOf()).toMatchObject({
       id: "espeak-ng",
-      displayName: "eSpeak NG",
-      priority: 0,
+      label: "eSpeak NG",
+      precedence: 0,
       libraryEntryId: "espeak-ng",
     });
   });

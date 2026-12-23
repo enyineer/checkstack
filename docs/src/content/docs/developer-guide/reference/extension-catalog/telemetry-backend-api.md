@@ -18,8 +18,8 @@ Connect a signal's post-flush record tap to the platform's derive dispatcher so 
 Interface (`TelemetryDeriveTapExtensionPoint`):
 
 ```ts
-/** Connect a tap. Returns the DISCONNECT function: after it runs, the dispatch handed to `onReady` becomes a no-op (and a tap still buffered before the dispatcher existed never fires). The platform also disconnects every tap of a plugin when that plugin is uninstalled. */
-register(input: { /** The signal whose flushed batches the caller will dispatch. */ signal: TelemetrySignal; onReady(dispatch: TelemetryDeriveDispatch): void; }): () => void;
+/** Connect a tap. The platform disconnects every tap of a plugin when that plugin is uninstalled: the dispatch handed to `onReady` then does nothing, and a tap still buffered never fires. */
+register(input: { /** The signal whose flushed batches the caller will dispatch. */ signal: TelemetrySignal; onReady(dispatch: TelemetryDeriveDispatch): void; }): void;
 ```
 
 Usage:
@@ -67,7 +67,7 @@ Register a telemetry source type (a way to pull or receive telemetry from an ext
 Interface (`TelemetrySourceExtensionPoint`):
 
 ```ts
-register(def: TelemetrySourceTypeDefinition): void;
+register<TConfig>(definition: TelemetrySourceTypeDefinition<TConfig>): void;
 ```
 
 Usage:
@@ -77,5 +77,5 @@ import { telemetrySourceExtensionPoint } from "@checkstack/telemetry-backend-api
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(telemetrySourceExtensionPoint).register(/* def: TelemetrySourceTypeDefinition */);
+env.getExtensionPoint(telemetrySourceExtensionPoint).register(/* definition: TelemetrySourceTypeDefinition<TConfig> */);
 ```

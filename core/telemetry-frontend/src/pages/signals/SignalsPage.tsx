@@ -294,7 +294,7 @@ export function SignalsPage(): React.ReactElement {
         <div className="space-y-4">
           <Tabs
             items={visible
-              .toSorted((a, b) => a.order - b.order)
+              .toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0))
               .map((tab) => ({
                 id: tab.kind,
                 label: resolveText(tab.label),

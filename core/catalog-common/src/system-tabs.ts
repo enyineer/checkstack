@@ -624,7 +624,7 @@ export function defineSystemTab({
  */
 type SystemTabSectionDeclaration = Omit<
   SystemTabSectionMetadata,
-  "readGate" | "useSectionState"
+  "gate" | "useSectionState"
 > &
   ExtensionReads & {
     scope: ExtensionScope;

@@ -112,7 +112,7 @@ type SecretUsage = z.infer<typeof secretUsageSchema>;
 
 ### SecretsApi
 ```ts
-const SecretsApi: ClientDefinition<{ listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z. ...[len=6987 sha1=44eee877456c]
+const SecretsApi: ClientDefinition<{ listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z. ...[len=6987 sha1=20ff2c0d1bbb]
 ```
 
 ### SecretsBackendConfigValues
@@ -327,7 +327,7 @@ const secretsChangedPayloadSchema: z.ZodObject<{ name: z.ZodString; change: z.Zo
 
 ### secretsContract
 ```ts
-const secretsContract: { listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z.ZodNullable< ...[len=6974 sha1=09d6c2e0f9db]
+const secretsContract: { listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z.ZodNullable< ...[len=6974 sha1=ab1c573e0b8a]
 ```
 
 ### secretsReferenceRule
@@ -347,12 +347,12 @@ const secretsResourceTypes: { secret: ResourceType; }
 
 ### secretsRoutes
 ```ts
-const secretsRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: read ...[len=4306 sha1=91943a0347c2]
+const secretsRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: read ...[len=4306 sha1=acfdba7c3d71]
 ```
 
 ### secretsSettingsPage
 ```ts
-const secretsSettingsPage: { readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: readonly [{ readonly path: " ...[len=4280 sha1=d6eba2b0b892]
+const secretsSettingsPage: { readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: readonly [{ readonly path: " ...[len=4280 sha1=413bebb2d409]
 ```
 
 ### setBackendConfigInputSchema

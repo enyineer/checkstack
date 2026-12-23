@@ -6,12 +6,13 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { SYSTEM_ACTOR, entityKind } from "@checkstack/common";
+import { SYSTEM_ACTOR, defineMessages, entityKind } from "@checkstack/common";
 import type { EntityChanged } from "@checkstack/automation-common";
 
 import { defineEntityType, parseEntityChange } from "./entity-type";
 import {
   defineEntityTrigger,
+  toTriggerDefinition,
   deriveEntityTriggerEvents,
   entityTriggerPayload,
 } from "./entity-triggers";
@@ -179,5 +180,29 @@ describe("deriveEntityTriggerEvents", () => {
         changed: change({ next: { status: "closed", title: 42 } }),
       }),
     ).toEqual([]);
+  });
+});
+
+describe("toTriggerDefinition", () => {
+  it("keeps a translatable label, description and context label", () => {
+    const text = defineMessages({
+      plugin: { pluginId: "demo" },
+      messages: { label: "Moved", description: "The ticket moved.", dimension: "Ticket" },
+    });
+    const trigger = defineEntityTrigger({
+      category: "Test",
+      entity: ticketEntity,
+      id: "moved",
+      label: text.label,
+      description: text.description,
+      contextKeyLabel: text.dimension,
+      payloadSchema: z.object({}),
+      toPayload: () => ({}),
+      when: () => true,
+    });
+    const definition = toTriggerDefinition(trigger);
+    expect(definition.label).toEqual(text.label);
+    expect(definition.description).toEqual(text.description);
+    expect(definition.contextKeyLabel).toEqual(text.dimension);
   });
 });

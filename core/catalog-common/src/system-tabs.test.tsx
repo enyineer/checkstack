@@ -132,13 +132,13 @@ describe("defineSystemTab / defineSystemTabSection", () => {
     });
   }
 
-  it("derives readGate from the source procedure, not a hand-typed rule", () => {
+  it("derives gate from the source procedure, not a hand-typed rule", () => {
     const ext = tab();
     expect(ext.metadata?.gate).toEqual({ procedure: listWidgets });
     expect(ext.metadata?.label).toBe("Widgets");
   });
 
-  it("section keeps tabId/order/title and derives readGate", () => {
+  it("section keeps tabId/order/title and derives gate", () => {
     const ext = defineSystemTabSection({
       scope,
       extensionId: "system-tab-section.widgets",

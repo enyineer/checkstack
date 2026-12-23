@@ -101,6 +101,7 @@ export interface CommandDefinition {
   label: Text;
   subtitle?: Text;
   /** Icon name (Lucide PascalCase, e.g., 'AlertCircle') */
+  // closed-icon: a command is a verb in the shell's palette, drawn from its glyph set.
   icon?: LucideIconName;
   /** Keyboard shortcuts, e.g. ["meta+shift+i", "ctrl+shift+i"] */
   shortcuts?: string[];

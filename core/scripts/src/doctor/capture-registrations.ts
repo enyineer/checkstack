@@ -186,6 +186,9 @@ function withTimeout<T>({
   ]);
 }
 
+const toLocalId = ({ pluginId, id }: { pluginId: string; id: string }): string =>
+  id.startsWith(`${pluginId}.`) ? id.slice(pluginId.length + 1) : id;
+
 /**
  * Record what the backend plugins register. `root` scans a monorepo checkout
  * (`core/*` and `plugins/*`); `dirs` names backend package directories
@@ -253,7 +256,9 @@ async function captureRegistrationsUnguarded(
     // eslint-disable-next-line unicorn/consistent-function-scoping -- closes over the per-plugin accumulators
     const record: Recorder = ({ method, arg }) => {
       result.calls.push({ pluginId, method, arg });
-      const id = definitionIdOf({ arg });
+      const given = definitionIdOf({ arg });
+      // The local id and the plugin's own full id are the same id to the host.
+      const id = given === undefined ? undefined : toLocalId({ pluginId, id: given });
       // An entity declares the triggers it drives: they register as triggers
       // whatever the API that carried them.
       if (method === "defineEntity") {
@@ -261,7 +266,7 @@ async function captureRegistrationsUnguarded(
         // Triggers are declared as a list of `defineEntityTrigger` specs
         // (or, historically, a record keyed by trigger id).
         const entries: Array<[string, unknown]> = Array.isArray(declared)
-          ? declared.map((spec: { id: string }) => [spec.id, spec])
+          ? declared.map((spec: { id: string }) => [toLocalId({ pluginId, id: spec.id }), spec])
           : declared && typeof declared === "object"
             ? Object.entries(declared)
             : [];

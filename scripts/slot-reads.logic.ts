@@ -20,10 +20,12 @@
  * imports and `@checkstack/*` workspace packages, following re-exports).
  * Procedures are named `<Api>.<procedure>`; a contract object
  * (`fooContract.proc`) is mapped to its client definition through
- * `createClientDefinition(fooContract, ...)`.
+ * `createClientDefinition({ plugin, contract: fooContract })`.
  */
 
 import ts from "typescript";
+
+import { propertyOf } from "./lib/declared-ids";
 
 /** Reads a module set: a file path to its source (undefined when absent). */
 export type SourceReader = (path: string) => string | undefined;
@@ -674,16 +676,20 @@ function collectClientDefinitions({
     node.initializer &&
     ts.isCallExpression(node.initializer) &&
     ts.isIdentifier(node.initializer.expression) &&
-    node.initializer.expression.text === "createClientDefinition" &&
-    node.initializer.arguments[0] &&
-    ts.isIdentifier(node.initializer.arguments[0])
+    node.initializer.expression.text === "createClientDefinition"
   ) {
-    map.set(node.initializer.arguments[0].text, node.name.text);
+    const contract = propertyOf({
+      object: node.initializer.arguments[0],
+      name: "contract",
+    });
+    if (contract && ts.isIdentifier(contract)) {
+      map.set(contract.text, node.name.text);
+    }
   }
   ts.forEachChild(node, (child) => collectClientDefinitions({ node: child, map }));
 }
 
-/** Contract object name -> client definition name, from `createClientDefinition(x, ...)` calls. */
+/** Contract object name -> client definition name, from `createClientDefinition({ contract: x })` calls. */
 export function contractToApiMap({
   sources,
 }: {

@@ -53,7 +53,7 @@ function resolvers(): Resolver[] {
   const found: Resolver[] = [];
   for (const file of files) {
     const text = readFileSync(file, "utf8");
-    for (const call of text.matchAll(/defineStoryLinkResolver\(\{([\s\S]*?)\}\)/g)) {
+    for (const call of text.matchAll(/defineStoryLinkResolver\(\{([\s\S]*?\bnamespace:\s*[^,\s]+)/g)) {
       const ns = /namespace:\s*(?:"([^"]+)"|(\w+))/.exec(call[1]!);
       if (!ns) continue;
       const namespace = ns[1] ?? constants.get(ns[2]!);

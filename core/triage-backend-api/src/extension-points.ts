@@ -215,7 +215,7 @@ export interface TriageResponder {
 export interface TriageResponderProvider {
   /**
    * Lower first (default 100). When several providers name responders for the
-   * same system, triage concatenates them in provider-priority order (then in
+   * same system, triage concatenates them in provider `order` (then in
    * the order each provider returned them), drops a user already named, and
    * shows the FIRST as the responder; every further distinct user counts as one
    * of "others".

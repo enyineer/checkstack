@@ -9,47 +9,6 @@ This page is split to stay small. All parts: [part 1](/checkstack/developer-guid
 
 ## Frontend slots
 
-### `core.shell.palette.results`
-
-Headless sources of command palette rows that live on the client (the navigation plugin's Recent items). Mounted only while the palette is open. Rows from a source come first while the query is empty and after the page results once the user types; sources are mounted in `order`.
-
-- Export: `PaletteResultsSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `PaletteResultsContext`
-- Metadata: `SlotOrdering`
-
-Context (`PaletteResultsContext`):
-
-```ts
-/** The text typed into the palette (empty right after opening). */
-query: string;
-/** Report the rows this source contributes for the current query (call it again whenever they change; an empty list clears them). `sourceId` keeps one source from overwriting another. */
-onResults: (props: { sourceId: string; results: PaletteSlotResult[]; }) => void;
-```
-
-Metadata (`SlotOrdering`):
-
-```ts
-/** Position among the slot's fillers (lower first, default `0`). */
-order?: number;
-```
-
-Usage:
-
-```tsx
-import { extensionScope } from "@checkstack/frontend-api";
-import { PaletteResultsSlot } from "@checkstack/frontend-api";
-
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
-
-// in createFrontendPlugin({ extensions: [...] })
-ext.slot(PaletteResultsSlot, {
-  id: "<what-it-adds>",
-  component: MyComponent, // props: PaletteResultsContext
-  // metadata: { ... } is optional (SlotOrdering)
-});
-```
-
 ### `core.shell.right-panel`
 
 Page-aware right-hand panels (the Assistant). The shell renders a toggle in the top bar for each registered panel and mounts the open one as a right column (a sheet on small screens).
@@ -97,7 +56,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { ShellRightPanelSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(ShellRightPanelSlot, {
@@ -142,7 +101,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SidebarModeSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SidebarModeSlot, {
@@ -176,7 +135,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SidebarTopBandSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SidebarTopBandSlot, {
@@ -208,7 +167,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { TopBarActionsSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(TopBarActionsSlot, {
@@ -240,7 +199,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { TopBarScopeSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(TopBarScopeSlot, {
@@ -272,13 +231,45 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { TopBarSearchSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(TopBarSearchSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
   // metadata: { ... } is optional (SlotOrdering)
+});
+```
+
+### `core.shell.user-menu.items`
+
+The user menu's single item slot, rendered below the profile header and its divider. Order within the menu is expressed by `order`.
+
+- Export: `UserMenuItemsSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `UserMenuItemsContext`
+- Metadata: `UserMenuItemsMetadata`
+
+Context (`UserMenuItemsContext`):
+
+```ts
+/** Id of the signed-in user. */
+userId: string;
+```
+
+Usage:
+
+```tsx
+import { extensionScope } from "@checkstack/frontend-api";
+import { UserMenuItemsSlot } from "@checkstack/frontend-api";
+
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
+
+// in createFrontendPlugin({ extensions: [...] })
+ext.slot(UserMenuItemsSlot, {
+  id: "<what-it-adds>",
+  component: MyComponent, // props: UserMenuItemsContext
+  metadata: { /* UserMenuItemsMetadata */ },
 });
 ```
 
@@ -304,7 +295,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { ForeignSignalsSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(ForeignSignalsSlot, {

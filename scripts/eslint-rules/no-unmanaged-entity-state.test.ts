@@ -23,24 +23,24 @@ ruleTester.run("no-unmanaged-entity-state", noUnmanagedEntityState, {
     // (a) A non-entity-shaped hook id is fine.
     {
       filename: BACKEND,
-      code: `const h = defineHook({ id: "notification.delivered" });`,
+      code: `const h = defineHook({ plugin: pluginMetadata, id: "delivered" });`,
     },
     // (a) An entity-shaped hook id OUTSIDE a backend plugin is not flagged
     // (structural scope guard).
     {
       filename: NON_BACKEND,
-      code: `const h = defineHook({ id: "incident.created" });`,
+      code: `const h = defineHook({ plugin: pluginMetadata, id: "created" });`,
     },
     // (a) An entity-shaped id explicitly allow-listed is suppressed.
     {
       filename: BACKEND,
-      code: `const h = defineHook({ id: "auth.user.deleted" });`,
-      options: [{ allowedHookIds: ["auth.user.deleted"] }],
+      code: `const h = defineHook({ plugin: pluginMetadata, id: "user.deleted" });`,
+      options: [{ allowedHookIds: ["incident.user.deleted"] }],
     },
     // (a) Non-literal id argument cannot be statically classified → ignored.
     {
       filename: BACKEND,
-      code: `const h = defineHook({ id: buildId() });`,
+      code: `const h = defineHook({ plugin: pluginMetadata, id: buildId() });`,
     },
   ],
 
@@ -48,33 +48,33 @@ ruleTester.run("no-unmanaged-entity-state", noUnmanagedEntityState, {
     // (a) Each entity-change naming-shape suffix inside a backend plugin.
     {
       filename: BACKEND,
-      code: `const h = defineHook({ id: "incident.created" });`,
+      code: `const h = defineHook({ plugin: pluginMetadata, id: "created" });`,
       errors: [{ messageId: "changeHook" }],
     },
     {
       filename: BACKEND,
-      code: `const h = defineHook({ id: "incident.updated" });`,
+      code: `const h = defineHook({ plugin: pluginMetadata, id: "updated" });`,
       errors: [{ messageId: "changeHook" }],
     },
     {
       filename: BACKEND,
-      code: `const h = defineHook({ id: "catalog.system.deleted" });`,
+      code: `const h = defineHook({ plugin: pluginMetadata, id: "system.deleted" });`,
       errors: [{ messageId: "changeHook" }],
     },
     {
       filename: BACKEND,
-      code: `const h = defineHook({ id: "healthcheck.system.health_changed" });`,
+      code: `const h = defineHook({ plugin: pluginMetadata, id: "system.health_changed" });`,
       errors: [{ messageId: "changeHook" }],
     },
     {
       filename: BACKEND,
-      code: `const h = defineHook({ id: "incident.resolved" });`,
+      code: `const h = defineHook({ plugin: pluginMetadata, id: "resolved" });`,
       errors: [{ messageId: "changeHook" }],
     },
     // (a) Namespaced/member defineHook (e.g. `hooks.defineHook(...)`).
     {
       filename: BACKEND,
-      code: `const h = api.defineHook({ id: "maintenance.updated" });`,
+      code: `const h = api.defineHook({ plugin: pluginMetadata, id: "updated" });`,
       errors: [{ messageId: "changeHook" }],
     },
   ],

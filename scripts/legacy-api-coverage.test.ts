@@ -44,6 +44,14 @@ const fixtureSchema = z.record(
  * Differences a 0.x client can live with. The value says why.
  */
 const HARMLESS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    ["command.search", "command.getCommands"].flatMap((id) =>
+      ["requiredAccessRules", "manageCapability"].map((field) => [
+        `${id} output [].${field}`,
+        "optional, and repeated a check the server already made: a result the caller may not open is never in the list",
+      ]),
+    ),
+  ),
   "notification.getDeliveryStrategies output [].contactResolution.provider":
     "named the OAuth provider of a social contact lookup, which no strategy declares any more",
   "notification.listNotificationTargets output [].legacyGroupIdTemplate":
