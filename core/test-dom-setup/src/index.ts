@@ -24,6 +24,19 @@ if (!("document" in globalThis)) {
   GlobalRegistrator.register();
 }
 
+// A failed `expect(element).toBeNull()` prints the element. Bun would follow it
+// into the DOM implementation and React's internals: megabytes of text and up to
+// minutes of work. Inside a `waitFor` that hit a test which only had to look
+// twice, so it timed out on a busy machine and passed on a fast one.
+const MAX_PRINTED = 500;
+Object.defineProperty(Node.prototype, Symbol.for("nodejs.util.inspect.custom"), {
+  configurable: true,
+  value(this: Node): string {
+    const html = this instanceof Element ? this.outerHTML : `${this.nodeName} ${this.textContent ?? ""}`;
+    return html.length > MAX_PRINTED ? `${html.slice(0, MAX_PRINTED)}...` : html;
+  },
+});
+
 // Then set up Testing Library
 import { afterEach, expect } from "bun:test";
 import { cleanup } from "@testing-library/react";
