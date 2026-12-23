@@ -7,7 +7,9 @@ One row for every field, one way to report a problem, and opening a record chang
 - `FormRow` draws the label line, one sentence of help, the control and the error. `optional` puts a muted "Optional" after the label, `more` holds longer help behind the "i".
 - `DynamicForm` shows each problem at its field after a save attempt (`revealAllErrors`, set by `EditorSaveBar` on editor pages) or when the person changed and left the field. `onProblemsChange` reports every problem with the DOM id to jump to.
 - Defaults and constants of a schema go through `onDefaultsFilled`, never through `onChange`. `useEditorForm` has `fillDefaults` for it.
-- `EditorSaveBar` has a `publish` slot and keeps the focused control above itself (`--editor-save-bar-height`).
+- `EditorSaveBar` has a `publish` slot. A `SchemaForm` with a sticky save bar keeps the focused control above the bar, too, and several pinned bars on one page no longer undo each other.
+- `useEditorSections` fails in development when a section has no title, instead of naming it "this section".
+- `SecretEnvEditor` and `DurationInput` fit a 320 px phone.
 - `Input` and `PasswordField` have `leadingIcon`, `SelectItem` has `description`, `SchemaForm` has `requireChanges`, and `useFormErrors` replaces the browser's own messages in hand-written forms.
 - Long options in a `Select` wrap and stay on the screen. Radio buttons look like checkboxes. An empty list says so in one line.
 

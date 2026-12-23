@@ -8,7 +8,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "./Sheet";
-import { MenuCloseContext, DropdownMenuLabel, DropdownMenuSeparator } from "./Menu";
+import { MenuCloseContext, MenuList, DropdownMenuLabel, DropdownMenuSeparator } from "./Menu";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cn, focusRing, touchTarget } from "../utils";
 import {
@@ -142,7 +142,9 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             <div className="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col gap-1 [&>*]:shrink-0">
               {userInfo}
               <DropdownMenuSeparator />
-              {children}
+              <MenuList label="Account" className="flex flex-col gap-1">
+                {children}
+              </MenuList>
             </div>
           </SheetContent>
         </Sheet>
@@ -161,7 +163,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         >
           {userInfo}
           <DropdownMenuSeparator />
-          {children}
+          <MenuList label="Account">{children}</MenuList>
         </PopoverContent>
       </Popover>
     </MenuCloseContext.Provider>

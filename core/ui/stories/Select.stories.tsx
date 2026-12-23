@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../src/components/Select";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta = {
   title: "Components/Inputs/Select",
@@ -37,7 +38,10 @@ const Demo = () => {
   );
 };
 
-export const Default: Story = { render: () => <Demo /> };
+export const Default: Story = {
+  render: () => <Demo />,
+  play: pressToOpen({ name: "Environment", role: "combobox" }),
+};
 
 const GroupedDemo = () => {
   const [value, setValue] = useState("");
@@ -66,15 +70,17 @@ const GroupedDemo = () => {
 };
 
 /** Options grouped under labels, with a separator between groups. */
-export const Grouped: Story = { render: () => <GroupedDemo /> };
+export const Grouped: Story = {
+  render: () => <GroupedDemo />,
+  play: pressToOpen({ name: "Region", role: "combobox" }),
+};
 
 /** Options that need a word of explanation: the closed field shows the name alone. */
 export const WithDescriptions: Story = {
   render: () => (
     <div className="max-w-xs pb-72">
-      <Select defaultOpen defaultValue="viewer">
-        {/* The open list hides the page behind it from screen readers; this trigger never closes, so it stays out of the tab order. */}
-        <SelectTrigger aria-label="Role" tabIndex={-1}>
+      <Select defaultValue="viewer">
+        <SelectTrigger aria-label="Role">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -94,4 +100,5 @@ export const WithDescriptions: Story = {
       </Select>
     </div>
   ),
+  play: pressToOpen({ name: "Role", role: "combobox" }),
 };

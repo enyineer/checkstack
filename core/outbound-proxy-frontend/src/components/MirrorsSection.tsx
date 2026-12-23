@@ -14,6 +14,7 @@ import {
   SettingsSection,
   Toggle,
   useConfirm,
+  useShellBottomBar,
   FormGrid,
   Panel,
 } from "@checkstack/ui";
@@ -55,6 +56,7 @@ export function MirrorsSection({
   }) => Promise<TestDownloadResult>;
 }): React.ReactElement {
   const confirm = useConfirm();
+  const barRef = useShellBottomBar();
   const [rules, setRules] = useState<MirrorRule[]>(() => [...saved]);
   const [baseline, setBaseline] = useState<readonly MirrorRule[]>(saved);
   const [results, setResults] = useState<
@@ -369,7 +371,7 @@ export function MirrorsSection({
             ))}
           </div>
         </div>
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-border bg-card py-3">
+        <div ref={barRef} className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-border bg-card py-3">
           <Button
             disabled={!dirty || anyInvalid || saving}
             onClick={() => void save()}

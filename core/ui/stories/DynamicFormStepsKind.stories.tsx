@@ -49,7 +49,7 @@ const Demo: React.FC<{
   registerDemoStepsRenderer();
   const [value, setValue] = React.useState<Record<string, unknown>>({ steps });
   return (
-    <div className="w-[720px] max-w-full space-y-4">
+    <div className="w-full max-w-[720px] space-y-4">
       <DynamicForm onDefaultsFilled={setValue} schema={schemaFor(kind)} value={value} onChange={setValue} fieldErrors={fieldErrors} />
       <details>
         <summary className="cursor-pointer text-xs text-muted-foreground">Saved value</summary>

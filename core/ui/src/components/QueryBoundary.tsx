@@ -204,7 +204,13 @@ export function QueryBoundary<TData>({
   switch (state.kind) {
     case "loading": {
       if (loading !== undefined) return <>{loading}</>;
-      return kind ? <LoadingSkeleton kind={kind} /> : <Skeleton variant="card" />;
+      return kind ? (
+        <LoadingSkeleton kind={kind} />
+      ) : (
+        <div role="status" aria-busy="true" aria-label="Loading">
+          <Skeleton variant="card" />
+        </div>
+      );
     }
     case "denied": {
       return <>{denied ?? null}</>;

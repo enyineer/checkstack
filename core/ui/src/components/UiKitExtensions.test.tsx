@@ -5,7 +5,7 @@ import { MemoryRouter, Link } from "react-router";
 import { FactList } from "./FactList";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
-import { DropdownMenuItem, MenuCloseContext } from "./Menu";
+import { DropdownMenuItem, MenuCloseContext, MenuList } from "./Menu";
 import { QueryErrorState } from "./QueryErrorState";
 import { Spinner } from "./Spinner";
 import { Disclosure } from "./Disclosure";
@@ -212,5 +212,39 @@ describe("KpiValue lg", () => {
   it("renders the 30px step", () => {
     const { container } = render(<KpiValue value={42} size="lg" />);
     expect(container.firstElementChild?.className).toContain("text-3xl");
+  });
+});
+
+describe("MenuList", () => {
+  it("is a named menu whose items the arrow keys reach, past the disabled ones", () => {
+    const { getByRole } = render(
+      <MenuList label="Actions for checkout">
+        <DropdownMenuItem>Edit</DropdownMenuItem>
+        <DropdownMenuItem disabled>Pause</DropdownMenuItem>
+        <DropdownMenuItem>Delete</DropdownMenuItem>
+      </MenuList>,
+    );
+    const menu = getByRole("menu", { name: "Actions for checkout" });
+    const press = (key: string) => {
+      fireEvent.keyDown(menu, { key });
+      return document.activeElement?.textContent;
+    };
+    expect(press("ArrowDown")).toBe("Edit");
+    expect(press("ArrowDown")).toBe("Delete");
+    expect(press("ArrowDown")).toBe("Edit");
+    expect(press("ArrowUp")).toBe("Delete");
+    expect(press("Home")).toBe("Edit");
+    expect(press("End")).toBe("Delete");
+  });
+
+  it("closes the popover after a choice", () => {
+    const onClose = mock(() => {});
+    const { getByText } = render(
+      <MenuList label="Actions" onClose={onClose}>
+        <DropdownMenuItem>Edit</DropdownMenuItem>
+      </MenuList>,
+    );
+    fireEvent.click(getByText("Edit"));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

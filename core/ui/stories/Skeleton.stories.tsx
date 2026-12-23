@@ -5,6 +5,15 @@ const meta: Meta<typeof Skeleton> = {
   title: "Components/Feedback/Skeleton",
   component: Skeleton,
   tags: ["autodocs"],
+  // A skeleton has no words of its own, so each story says what it stands for.
+  decorators: [
+    (Story, { name }) => (
+      <figure className="space-y-3">
+        <Story />
+        <figcaption className="text-xs text-muted-foreground">{name}: gray blocks where the content will be.</figcaption>
+      </figure>
+    ),
+  ],
 };
 
 export default meta;

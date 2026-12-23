@@ -36,7 +36,7 @@ const sampleProperties: TemplateProperty[] = [
 const WithPropertiesDemo = () => {
   const [value, setValue] = useState("Title: ");
   return (
-    <div className="w-96 p-4">
+    <div className="w-full max-w-96 p-4">
       <TemplateValueInput
         value={value}
         onChange={setValue}
@@ -50,7 +50,7 @@ const WithPropertiesDemo = () => {
 const NoPropertiesDemo = () => {
   const [value, setValue] = useState("");
   return (
-    <div className="w-96 p-4">
+    <div className="w-full max-w-96 p-4">
       <TemplateValueInput
         value={value}
         onChange={setValue}
@@ -65,7 +65,7 @@ const ExpressionModeDemo = () => {
     "artifacts.find.issue_search.found != true",
   );
   return (
-    <div className="w-96 space-y-4 p-4">
+    <div className="w-full max-w-96 space-y-4 p-4">
       <TemplateValueInput
         value={value}
         onChange={setValue}

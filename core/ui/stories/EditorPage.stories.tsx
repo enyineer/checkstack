@@ -5,7 +5,6 @@ import {
   EditorBody,
   EditorSaveBar,
   EditorSection,
-  EditorSectionIndex,
   useEditorSections,
   useSaveShortcut,
   type EditorIssue,
@@ -101,22 +100,10 @@ export const Edit: Story = {
   render: () => <DemoEditor mode="edit" />,
 };
 
-/** The section sidebar on its own (EditorBody draws it from 1440px wide). */
+/** The section index beside the editor. `EditorBody` draws it from 1440px wide. */
 export const SectionIndex: Story = {
-  render: () => (
-    <div className="min-w-[1440px] bg-background p-6">
-      <EditorSectionIndex
-        sections={[
-          { id: "what", title: "What happened", anchor: "demo-section-what" },
-          { id: "systems", title: "Affected systems", anchor: "demo-section-systems" },
-          { id: "notify", title: "Notifications", anchor: "demo-section-notify" },
-        ]}
-        issues={{ what: 1, systems: 1 }}
-        active="what"
-        onJump={() => {}}
-      />
-    </div>
-  ),
+  globals: { viewport: { value: "wide" } },
+  render: () => <DemoEditor mode="create" />,
 };
 
 /** After a failed save the bar names the first problem and leads to it. */

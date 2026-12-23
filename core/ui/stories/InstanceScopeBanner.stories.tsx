@@ -21,4 +21,7 @@ export const OneServerCache: Story = {
 /** All servers share one queue: there is nothing to say. */
 export const AllServers: Story = {
   args: { scope: "cluster", subject: "queue" },
+  parameters: {
+    rendersNothing: "All servers share one queue, so there is nothing to warn about.",
+  },
 };

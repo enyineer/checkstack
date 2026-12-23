@@ -10,6 +10,7 @@ import { countLabel, secretsOptionalSchema } from "@checkstack/common";
 
 import { Button } from "../Button";
 import { cn, focusRing, linkClass } from "../../utils";
+import { useShellBottomBar } from "../../shell-scroll";
 import { fieldIdForPath, findFieldElement, focusField } from "../field-element";
 import { problemSentence } from "./fieldMessages.logic";
 import type { JsonSchema } from "./types";
@@ -129,6 +130,7 @@ export function SchemaForm<S extends z.ZodObject>({
     () => ({ ...extractDefaults(jsonSchema), ...givenValue }),
     [jsonSchema, givenValue],
   );
+  const pinnedBarRef = useShellBottomBar();
   const resolvers = useFormOptionsResolvers(optionsResolvers);
   const [submitted, setSubmitted] = React.useState(false);
   const [submittingOwn, setSubmitting] = React.useState(false);
@@ -307,6 +309,7 @@ export function SchemaForm<S extends z.ZodObject>({
       </div>
       {saveBar !== "none" && (
         <div
+          ref={saveBar === "sticky" ? pinnedBarRef : undefined}
           className={cn(
             "flex flex-wrap items-center justify-end gap-3 border-t border-border py-3",
             // Without a card of its own the row has the surface it stands on; only

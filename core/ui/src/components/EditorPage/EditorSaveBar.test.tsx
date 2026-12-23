@@ -66,12 +66,4 @@ describe("EditorSaveBar slots", () => {
     const view = render(bar({ publish: <button type="button">Publish</button> }));
     expect(view.getAllByRole("button").at(-1)?.textContent).toBe("Publish");
   });
-
-  it("tells the page how much of it the bar covers, and takes it back", () => {
-    const view = render(bar());
-    const height = () => document.documentElement.style.getPropertyValue("--editor-save-bar-height");
-    expect(height()).toMatch(/^\d+px$/);
-    view.unmount();
-    expect(height()).toBe("");
-  });
 });

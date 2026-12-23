@@ -148,13 +148,13 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
       {showLegend && (
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {layout.slices.map((slice, i) => (
-          <li key={slice.id} className="flex items-center gap-1.5">
+          <li key={slice.id} className="flex min-w-0 max-w-full items-center gap-1.5">
             <SeriesSwatch
               filled
               color={sliceStyle({ slice, index: i }).color}
               dash={sliceStyle({ slice, index: i }).dash}
             />
-            <span className="text-muted-foreground">{slice.label}</span>
+            <span className="min-w-0 break-words text-muted-foreground">{slice.label}</span>
             <span className="font-medium tabular-nums">
               {formatValue({ value: slice.value, fraction: slice.fraction })}
             </span>

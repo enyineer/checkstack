@@ -13,7 +13,7 @@ test.describe("an editor on a phone (390x844)", () => {
 
   test("tabbing through the form never puts the focus behind the save bar", async ({ page }) => {
     await page.goto(EDITOR, { timeout: 30_000 });
-    const bar = page.locator("[data-editor-save-bar]");
+    const bar = page.locator("[data-shell-bottom-bar]");
     await expect(bar).toBeVisible({ timeout: 30_000 });
     await page.locator("main#main-content input:visible").first().focus();
 
@@ -23,7 +23,7 @@ test.describe("an editor on a phone (390x844)", () => {
       await page.keyboard.press("Tab");
       const focus = await page.evaluate(() => {
         const active = document.activeElement;
-        const saveBar = document.querySelector("[data-editor-save-bar]");
+        const saveBar = document.querySelector("[data-shell-bottom-bar]");
         if (!active || !saveBar || active === document.body) return;
         const box = active.getBoundingClientRect();
         return {
@@ -43,7 +43,7 @@ test.describe("an editor on a phone (390x844)", () => {
 
   test("a failed save names the first empty field and goes there", async ({ page }) => {
     await page.goto(EDITOR, { timeout: 30_000 });
-    const bar = page.locator("[data-editor-save-bar]");
+    const bar = page.locator("[data-shell-bottom-bar]");
     await expect(bar).toBeVisible({ timeout: 30_000 });
     const main = page.locator("main#main-content");
     await expect(main.locator('[aria-invalid="true"]')).toHaveCount(0);

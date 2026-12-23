@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Sparkline } from "../../src/components/charts";
 import { sparkValues } from "./sample-data";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const meta: Meta<typeof Sparkline> = {
   title: "Charts/Sparkline",
@@ -79,19 +80,9 @@ export const Tones: Story = {
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-surface p-4 text-foreground`}
-        >
-          <p className="mb-2 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <Sparkline values={c} tone="primary" width={200} ariaLabel="latency trend" />
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes>
+      <Sparkline values={c} tone="primary" width={200} ariaLabel="latency trend" />
+    </LightAndDarkPanes>
   ),
 };
 
@@ -99,15 +90,17 @@ export const SinglePoint: Story = {
   render: () => <Sparkline values={[42]} ariaLabel="One sample" width={96} />,
 };
 
-export const AllZero: Story = {
+/** A value that never changes is a flat line, zero or not. The number beside it tells which. */
+export const Flat: Story = {
   render: () => (
-    <Sparkline values={[0, 0, 0, 0, 0, 0]} ariaLabel="No activity" width={96} />
-  ),
-};
-
-export const FlatNonZero: Story = {
-  render: () => (
-    <Sparkline values={[7, 7, 7, 7, 7, 7]} ariaLabel="Constant 7" width={96} />
+    <div className="space-y-2 text-sm">
+      {[0, 7].map((value) => (
+        <p key={value} className="flex items-center gap-3">
+          <Sparkline values={Array.from({ length: 6 }, () => value)} ariaLabel={`Always ${value}`} width={96} />
+          {value} requests
+        </p>
+      ))}
+    </div>
   ),
 };
 

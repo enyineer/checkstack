@@ -11,7 +11,7 @@ import {
   Button,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  MenuCloseContext,
+  MenuList,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -51,7 +51,7 @@ export const AddMenu: React.FC<{
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-1">
-        <MenuCloseContext.Provider value={{ onClose: () => setOpen(false) }}>
+        <MenuList label="Add to the dashboard" onClose={() => setOpen(false)}>
           <DropdownMenuItem
             icon={<LineChart className="h-4 w-4" />}
             onClick={run(onAddPanel)}
@@ -91,7 +91,7 @@ export const AddMenu: React.FC<{
               Separate groups of panels
             </span>
           </DropdownMenuItem>
-        </MenuCloseContext.Provider>
+        </MenuList>
       </PopoverContent>
     </Popover>
   );

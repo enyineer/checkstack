@@ -633,7 +633,8 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
           </div>
           {/* The highlighted item's description (e.g. where an artifact
               comes from, or what a payload field means) - visible without
-              hovering, pinned below the list while it scrolls. */}
+              hovering, pinned below the list while it scrolls.
+              shell-sticky-ok: pins inside the list */}
           {items[selectedIndex]?.description && (
             <p
               data-testid="template-completion-description"

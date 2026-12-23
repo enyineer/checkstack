@@ -28,7 +28,7 @@ const Demo = ({ initial }: { initial?: string }) => {
 
 export const Empty: Story = { render: () => <Demo /> };
 
-export const Set: Story = { render: () => <Demo initial="22:00" /> };
+export const Set: Story = { render: () => <Demo initial="07:30" /> };
 
 /** Story-only: pins the clock while the story is mounted. */
 const onClock =

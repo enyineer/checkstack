@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { STATUS_WORD, type StatusKind } from "@checkstack/common";
-import { StatusGlyph } from "../../src/components/status/StatusGlyph";
+import { StatusGlyph, statusWord } from "../../src/components/status/StatusGlyph";
 
 const meta: Meta<typeof StatusGlyph> = {
   title: "Status/StatusGlyph",
@@ -14,7 +14,13 @@ type Story = StoryObj<typeof StatusGlyph>;
 
 const ALL: StatusKind[] = ["up", "degraded", "down", "maintenance", "nodata", "paused"];
 
-export const Playground: Story = {};
+export const Playground: Story = {
+  render: (args) => (
+    <p className="flex items-center gap-2 text-sm">
+      <StatusGlyph {...args} /> {statusWord({ status: args.status })}
+    </p>
+  ),
+};
 
 /**
  * One shape per status, so status never depends on hue: filled square,

@@ -4,7 +4,7 @@ import { cn } from "../utils";
 import { MoreVertical } from "lucide-react";
 import { Button } from "./Button";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
-import { DropdownMenuItem, MenuCloseContext } from "./Menu";
+import { DropdownMenuItem, MenuList } from "./Menu";
 
 /**
  * RowActions - the container for a table row's action cluster. Renders its
@@ -131,7 +131,7 @@ export function RowActionMenu({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-52 p-1">
-        <MenuCloseContext.Provider value={{ onClose: () => setOpen(false) }}>
+        <MenuList label={label} onClose={() => setOpen(false)}>
           {items.map((item) => (
             <DropdownMenuItem
               key={item.label}
@@ -144,7 +144,7 @@ export function RowActionMenu({
               {item.label}
             </DropdownMenuItem>
           ))}
-        </MenuCloseContext.Provider>
+        </MenuList>
       </PopoverContent>
     </Popover>
   );

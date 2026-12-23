@@ -188,7 +188,7 @@ A default that a person cleared stays cleared.
 
 Nothing is red before the first save attempt, except a field the person changed and left. After the attempt every empty or wrong field says what it needs, the bar lists the problems ("URL: enter a full URL") and the page goes to the first one. A `DynamicForm` inside `EditorBody` learns about the attempt from the save bar. Elsewhere pass `revealAllErrors` yourself, and use `onProblemsChange` to get the problems with the DOM id of each field.
 
-The page keeps the focused control above the save bar: the bar publishes its height as `--editor-save-bar-height`, and the shell uses it as `scroll-padding-bottom`.
+The page keeps the focused control above the save bar: the bar publishes its height with `useShellBottomBar()` (see [the app shell](/checkstack/developer-guide/frontend/app-shell/)), and the shell keeps that much free when it scrolls.
 
 ## Rules
 

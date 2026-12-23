@@ -16,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   IconButton,
-  MenuCloseContext,
+  MenuList,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -84,7 +84,7 @@ export const PanelMenu: React.FC<PanelActions> = ({
         />
       </PopoverTrigger>
       <PopoverContent className="w-44 p-1">
-        <MenuCloseContext.Provider value={{ onClose: () => setOpen(false) }}>
+        <MenuList label="Panel actions" onClose={() => setOpen(false)}>
           {onView && (
             <DropdownMenuItem
               icon={<Maximize2 className="h-4 w-4" />}
@@ -121,7 +121,7 @@ export const PanelMenu: React.FC<PanelActions> = ({
               </DropdownMenuItem>
             </>
           )}
-        </MenuCloseContext.Provider>
+        </MenuList>
       </PopoverContent>
     </Popover>
   );

@@ -29,9 +29,17 @@
  * `scrollIntoView` / anchor jumps / focus never land under it
  * (`scroll-padding-top`). From lg up the bar sits above `<main>`, which
  * scrolls itself, so the offset is 0.
+ *
+ * `--shell-bottom-offset` is the height of a bar pinned to the bottom of the
+ * page (a save bar); `useShellBottomBar` sets it while the bar is mounted.
+ * Whatever scrolls the page keeps that much free, too.
  */
 :root {
   --shell-top-offset: 0px;
+}
+html,
+[data-shell-scroll] {
+  scroll-padding-bottom: calc(var(--shell-bottom-offset, 0px) + 0.5rem);
 }
 @media not all and (min-width: 1024px) {
   :root {
@@ -40,14 +48,6 @@
   html {
     scroll-padding-top: calc(var(--shell-top-offset) + 0.5rem);
   }
-}
-
-/* An editor's save bar sticks to the bottom and sets its height here while it is
-   on the page, so a control reached with Tab is never focused behind it. Both
-   scrollers read it: the document below lg, `<main>` from lg up. */
-html,
-main {
-  scroll-padding-bottom: calc(var(--editor-save-bar-height, 0px) + 0.5rem);
 }
 
 /* Code blocks use the Porcelain mono face (Atkinson Hyperlegible Mono). */

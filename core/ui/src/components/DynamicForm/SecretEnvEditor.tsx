@@ -91,31 +91,36 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
           row.secretName.trim() !== "" && unknown.has(row.secretName.trim());
         return (
           <div key={index} className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Input
-                id={`${id}-env-${index}`}
-                value={row.envName}
-                onChange={(e) => {
-                  const next = [...rows];
-                  next[index] = { ...next[index], envName: e.target.value };
-                  notify(next);
-                }}
-                placeholder="ENV_NAME"
-                aria-label={`Variable name ${index + 1}`}
-                className="flex-1 font-mono text-sm"
-              />
-              <span className="text-muted-foreground">=</span>
-              <SecretNameCombobox
-                id={`${id}-secret-${index}`}
-                value={row.secretName}
-                secretNames={secretNames}
-                invalid={isUnknown}
-                onChange={(secretName) => {
-                  const next = [...rows];
-                  next[index] = { ...next[index], secretName };
-                  notify(next);
-                }}
-              />
+            <div className="flex items-start gap-2">
+              {/* Side by side with room, one under the other on a phone. */}
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <Input
+                  id={`${id}-env-${index}`}
+                  value={row.envName}
+                  onChange={(e) => {
+                    const next = [...rows];
+                    next[index] = { ...next[index], envName: e.target.value };
+                    notify(next);
+                  }}
+                  placeholder="ENV_NAME"
+                  aria-label={`Variable name ${index + 1}`}
+                  className="min-w-0 flex-1 basis-40 font-mono text-sm"
+                />
+                <div className="flex min-w-0 flex-1 basis-44 items-center gap-2">
+                  <span className="text-muted-foreground">=</span>
+                  <SecretNameCombobox
+                    id={`${id}-secret-${index}`}
+                    value={row.secretName}
+                    secretNames={secretNames}
+                    invalid={isUnknown}
+                    onChange={(secretName) => {
+                      const next = [...rows];
+                      next[index] = { ...next[index], secretName };
+                      notify(next);
+                    }}
+                  />
+                </div>
+              </div>
               <Button
                 type="button"
                 variant="ghost"
@@ -235,7 +240,7 @@ const SecretNameCombobox: React.FC<SecretNameComboboxProps> = ({
   };
 
   return (
-    <div className="relative flex-1">
+    <div className="relative min-w-0 flex-1">
       <Popover open={open && hasNames} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
           <div className="relative">

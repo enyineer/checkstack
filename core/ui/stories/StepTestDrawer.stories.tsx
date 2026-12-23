@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { Button } from "../src/components/Button";
 import { StepBadge, StepTestDrawer } from "../src/components/step-editor";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof StepTestDrawer> = {
   title: "Components/Editors/StepTestDrawer",
@@ -28,7 +29,7 @@ const result = (
 
 export const Inline: Story = {
   render: () => (
-    <div className="w-[480px] max-w-full">
+    <div className="w-full max-w-[480px] max-w-full">
       <StepTestDrawer
         title="Test this step"
         description="Runs the flow up to here with your current settings."
@@ -67,4 +68,7 @@ const DrawerDemo: React.FC = () => {
   );
 };
 
-export const AsDrawer: Story = { render: () => <DrawerDemo /> };
+export const AsDrawer: Story = {
+  render: () => <DrawerDemo />,
+  play: pressToOpen({ name: /failed/i }),
+};

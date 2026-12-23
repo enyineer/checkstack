@@ -2,7 +2,7 @@ import React from "react";
 import { ChevronRight, Code2, Search } from "lucide-react";
 import { Input } from "./Input";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
-import { cn, focusRing, touchTarget } from "../utils";
+import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
 
 /**
  * One node in the variable scope tree.
@@ -205,7 +205,7 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
               event.stopPropagation();
               setExpanded((v) => !v);
             }}
-            className="flex h-6 w-4 shrink-0 items-center justify-center rounded hover:bg-accent hover:text-accent-foreground"
+            className={cn("flex h-6 w-4 shrink-0 items-center justify-center rounded hover:bg-accent hover:text-accent-foreground", touchTarget)}
             aria-label={isExpanded ? "Collapse" : "Expand"}
             aria-expanded={isExpanded}
           >
@@ -216,12 +216,12 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
             />
           </button>
         ) : (
-          <span className="h-6 w-4 shrink-0" />
+          <span className={cn("h-6 w-4 shrink-0", touchTarget)} />
         )}
         <button
           type="button"
           onClick={() => onSelect(node.templateRef ?? node.path)}
-          className="flex flex-1 items-center gap-2 py-1 pr-2 text-left hover:bg-accent hover:text-accent-foreground"
+          className={cn("flex min-w-0 flex-1 items-center gap-2 py-1 pr-2 text-left hover:bg-accent hover:text-accent-foreground", touchTargetHeight)}
           title={`Insert {{${node.templateRef ?? node.path}}}`}
         >
           <code className="flex-1 truncate font-mono">{leafName(node.path)}</code>

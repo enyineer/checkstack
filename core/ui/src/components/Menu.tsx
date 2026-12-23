@@ -8,6 +8,49 @@ export const MenuCloseContext = createRegisteredContext<{ onClose?: () => void }
   {},
 );
 
+const MENU_ITEM = "[role=menuitem]:not(:disabled),[role=menuitemradio]:not(:disabled)";
+
+export interface MenuListProps {
+  /** What the menu is for, for screen readers: "Actions for checkout". */
+  label: string;
+  /** Closes the popover after a choice. Default: the `MenuCloseContext` around it. */
+  onClose?: () => void;
+  className?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * The items of a menu inside a `PopoverContent`. Every `DropdownMenuItem` in a
+ * popover needs it: an item outside a menu is announced as nothing a person can
+ * use. The arrow keys, Home and End move between the items.
+ */
+export function MenuList({ label, onClose, className, children }: MenuListProps): React.ReactElement {
+  const outer = useContext(MenuCloseContext);
+  const close = onClose ?? outer.onClose;
+  const context = React.useMemo(() => ({ onClose: close }), [close]);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>(MENU_ITEM)];
+    const focused = document.activeElement;
+    const current = focused instanceof HTMLElement ? items.indexOf(focused) : -1;
+    const next = {
+      ArrowDown: current + 1,
+      ArrowUp: current === -1 ? items.length - 1 : current - 1,
+      Home: 0,
+      End: items.length - 1,
+    }[event.key];
+    if (next === undefined || items.length === 0) return;
+    event.preventDefault();
+    items.at(next % items.length)?.focus();
+  };
+
+  return (
+    <div role="menu" aria-label={label} className={className} onKeyDown={handleKeyDown}>
+      <MenuCloseContext.Provider value={context}>{children}</MenuCloseContext.Provider>
+    </div>
+  );
+}
+
 export interface DropdownMenuItemProps {
   children: React.ReactNode;
   onClick?: () => void;

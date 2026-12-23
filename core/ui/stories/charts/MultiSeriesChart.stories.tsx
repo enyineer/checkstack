@@ -48,7 +48,7 @@ const Interactive: React.FC<{
     .filter((s) => !hidden.has(s.id))
     .map((s) => ({ ...s, color: styles.get(s.id)?.color ?? "", dash: styles.get(s.id)?.dash }));
   return (
-    <div className="w-[720px] rounded-lg border border-border bg-card p-2">
+    <div className="w-full max-w-[720px] rounded-lg border border-border bg-card p-2">
       <MultiSeriesChart
         series={series}
         kind={kind}
@@ -94,11 +94,8 @@ export const TwentyThousandPoints: Story = {
 };
 
 export const DarkTheme: Story = {
-  render: () => (
-    <div className="dark">
-      <Interactive count={10} />
-    </div>
-  ),
+  parameters: { themePane: "dark" },
+  render: () => <Interactive count={10} />,
 };
 
 /** 14 stacked series: a stripe pattern where the line would have a dash. */

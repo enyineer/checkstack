@@ -1,7 +1,7 @@
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import { cn, type ControlSize, controlHeightFor, focusRing } from "../utils";
+import { cn, type ControlSize, controlHeightFor, focusRing, touchTargetHeight } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 
 /**
@@ -147,6 +147,7 @@ const SelectItem = React.forwardRef<
     aria-describedby={description ? descriptionId : undefined}
     className={cn(
       "relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none rounded focus:bg-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      touchTargetHeight,
       className
     )}
     {...props}

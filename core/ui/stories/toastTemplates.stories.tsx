@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Button } from "../src/components/Button";
 import { useToast } from "../src/components/ToastProvider";
 import { toastError, toastSuccess } from "../src/utils/toastTemplates";
+import { press } from "./support/play";
 
 const meta: Meta = {
   title: "Foundations/toastTemplates",
@@ -58,4 +59,7 @@ const Demo = () => {
   );
 };
 
-export const Helpers: Story = { render: () => <Demo /> };
+export const Helpers: Story = {
+  render: () => <Demo />,
+  play: press({ name: ["Fire success", "Fire error", "Fire truncated error"], shows: /Validation failed/ }),
+};

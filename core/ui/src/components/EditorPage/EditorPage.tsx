@@ -10,6 +10,7 @@ import {
   getShellStickyTopInset,
   isShellAtBottom,
   subscribeShellScroll,
+  useShellBottomBar,
 } from "../../shell-scroll";
 import {
   activeSectionAt,
@@ -373,7 +374,15 @@ export function useEditorSections<Id extends string>({
     },
     [prefix, sections, issues, setExpanded],
   );
-  const titleOf = (id: Id) => sections.find((section) => section.id === id)?.title ?? "this section";
+  const titleOf = (id: Id): string => {
+    const title = sections.find((section) => section.id === id)?.title;
+    if (title) return title;
+    // A page bug: loud while developing, and never a blank page for a user.
+    if (import.meta.env?.DEV) {
+      throw new Error(`useEditorSections("${prefix}"): the section "${id}" has no title in \`sections\``);
+    }
+    return id;
+  };
 
   return {
     active,
@@ -468,32 +477,6 @@ export interface EditorSaveBarProps {
 }
 
 /**
- * Tells the browser how much of the page the save bar covers
- * (`--editor-save-bar-height`, read by `scroll-padding-bottom` in the shell's
- * CSS), so a control reached with Tab is never focused behind the bar.
- */
-function useSaveBarInset({ barRef }: { barRef: React.RefObject<HTMLDivElement | null> }): void {
-  React.useEffect(() => {
-    const bar = barRef.current;
-    if (!bar) return;
-    const root = document.documentElement;
-    const measure = () => {
-      const offset = Number.parseFloat(getComputedStyle(bar).bottom) || 0;
-      root.style.setProperty(SAVE_BAR_HEIGHT_VAR, `${Math.ceil(bar.offsetHeight + offset)}px`);
-    };
-    measure();
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
-    observer?.observe(bar);
-    return () => {
-      observer?.disconnect();
-      root.style.removeProperty(SAVE_BAR_HEIGHT_VAR);
-    };
-  }, [barRef]);
-}
-
-const SAVE_BAR_HEIGHT_VAR = "--editor-save-bar-height";
-
-/**
  * The editor's sticky save bar: what the save will do, what blocks it (with
  * jump links), Discard / Cancel and the one Save. Save is never disabled for a
  * blocker: pressing it explains what to fix.
@@ -521,6 +504,7 @@ export function EditorSaveBar({
   compact = false,
 }: EditorSaveBarProps): React.ReactElement {
   const [expanded, setExpanded] = React.useState(false);
+  const barRef = useShellBottomBar();
   // Problems stay hidden until the first save attempt (the button or
   // Ctrl/Cmd+S, which pages handle themselves, so it is observed here without
   // being consumed): somebody who just started has done nothing wrong. The
@@ -547,8 +531,6 @@ export function EditorSaveBar({
     if (wasDirty.current && !dirty) setAttempted(false);
     wasDirty.current = dirty;
   }, [dirty]);
-  const barRef = React.useRef<HTMLDivElement>(null);
-  useSaveBarInset({ barRef });
   const showIssues = attempted;
   const revealGate = React.useContext(IssueRevealContext);
   const publishRevealed = revealGate?.setRevealed;
@@ -568,7 +550,6 @@ export function EditorSaveBar({
   return (
     <div
       ref={barRef}
-      data-editor-save-bar=""
       className={cn(
         "sticky bottom-0 z-10 mt-6 rounded-t-lg border border-border bg-card px-4",
         // The bottom padding extends by the safe-area inset (0 on desktop) so

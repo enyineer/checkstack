@@ -127,10 +127,9 @@ test.describe("navigation, sidebar & access", () => {
 
     await page.getByRole("button", { name: ADMIN_NAME }).click();
 
-    // The desktop user menu is a Radix Popover (role="dialog") whose entries
-    // are role="menuitem" - NOT a role="menu" (asserting `getByRole("menu")`
-    // matches nothing, so a `toHaveCount(0)` on it can never fail).
-    const menu = page.getByRole("dialog");
+    // The desktop user menu is a Radix Popover (role="dialog") around a named
+    // role="menu" that holds the entries.
+    const menu = page.getByRole("dialog").getByRole("menu");
     await expect(menu).toBeVisible({ timeout: 15_000 });
 
     // Account actions live here: assert real, contributed items.

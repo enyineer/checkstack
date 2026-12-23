@@ -19,6 +19,14 @@ type Story = StoryObj;
 
 type IncidentStatus = "investigating" | "identified" | "monitoring" | "resolved";
 
+/** The words a page shows for the stored values. */
+const STATUS_LABELS: Record<IncidentStatus, string> = {
+  investigating: "Investigating",
+  identified: "Identified",
+  monitoring: "Monitoring",
+  resolved: "Resolved",
+};
+
 const updates: StatusUpdate<IncidentStatus>[] = [
   {
     id: "1",
@@ -53,12 +61,12 @@ const updates: StatusUpdate<IncidentStatus>[] = [
 export const Updates: Story = {
   render: () => (
     <div className="max-w-xl">
-      <StatusUpdateTimeline
+      <StatusUpdateTimeline<IncidentStatus, StatusUpdate<IncidentStatus>>
         updates={updates}
         renderStatusBadge={(status) => (
           <StatusBadge
             status={status === "resolved" ? "up" : "neutral"}
-            label={status}
+            label={STATUS_LABELS[status]}
           />
         )}
       />
@@ -72,7 +80,7 @@ export const GenericTimeline: Story = {
       <Timeline
         items={updates.map((u) => ({ id: u.id, date: u.createdAt, msg: u.message }))}
         renderItem={(item) => (
-          <div className="rounded-md border border-border p-3">
+          <div className="rounded-md border border-border bg-card p-3">
             <p className="text-sm">{item.msg}</p>
           </div>
         )}

@@ -17,6 +17,7 @@ import {
   Input,
   Label,
   Popover,
+  MenuList,
   PopoverContent,
   PopoverTrigger,
   Spinner,
@@ -128,7 +129,7 @@ export const TimeRangePicker: React.FC<{
                 onApply={apply}
               />
             </div>
-            <div className="max-h-80 overflow-y-auto p-1">
+            <MenuList label="Time range" className="max-h-80 overflow-y-auto p-1">
               {TIME_RANGE_PRESETS.map((preset) => {
                 const active =
                   preset.range.from === range.from &&
@@ -144,7 +145,7 @@ export const TimeRangePicker: React.FC<{
                   </DropdownMenuItem>
                 );
               })}
-            </div>
+            </MenuList>
           </div>
         </PopoverContent>
       </Popover>
@@ -198,19 +199,21 @@ export const RefreshPicker: React.FC<{
           <p className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
             Auto refresh
           </p>
-          {REFRESH_INTERVALS.map((interval) => (
-            <DropdownMenuItem
-              key={interval.seconds}
-              dense
-              selected={interval.seconds === refreshSeconds}
-              onClick={() => {
-                onChange(interval.seconds);
-                setOpen(false);
-              }}
-            >
-              {interval.label}
-            </DropdownMenuItem>
-          ))}
+          <MenuList label="Auto refresh">
+            {REFRESH_INTERVALS.map((interval) => (
+              <DropdownMenuItem
+                key={interval.seconds}
+                dense
+                selected={interval.seconds === refreshSeconds}
+                onClick={() => {
+                  onChange(interval.seconds);
+                  setOpen(false);
+                }}
+              >
+                {interval.label}
+              </DropdownMenuItem>
+            ))}
+          </MenuList>
         </PopoverContent>
       </Popover>
     </div>
