@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { listRow } from "./support/lists";
 
 /**
  * Browser check editor: paste a Chrome DevTools Recorder export, review it,
@@ -86,7 +87,7 @@ test.describe("browser check editor", () => {
 
   test("the saved check reopens with its steps and the password still bound", async ({ page }) => {
     await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
-    const row = page.getByRole("row", { name: new RegExp(CHECK_NAME) });
+    const row = listRow({ page, text: CHECK_NAME });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
     await row.getByRole("button", { name: "Edit configuration" }).click();
 

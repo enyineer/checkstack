@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import { seedPublishedStatusPage } from "./support/status-page-seed";
+import { listOf } from "./support/lists";
 
 /**
  * Item #2 (reported by @stuajnht): the Announcements block rendered NOTHING on a
@@ -59,7 +60,7 @@ test.describe("status page - announcement block renders on the public bundle (#2
       timeout: NAV_TIMEOUT,
     });
     await expect(
-      page.getByRole("cell", { name: ANNOUNCEMENT_TITLE }),
+      listOf(page).getByText(ANNOUNCEMENT_TITLE),
     ).toBeVisible();
   });
 

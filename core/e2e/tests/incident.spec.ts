@@ -2,6 +2,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
 import { pickResource } from "./support/pickers";
 import { createSystemViaEditor } from "./support/catalog";
+import { listRow } from "./support/lists";
 
 /**
  * Authenticated E2E for the Incidents area.
@@ -171,7 +172,7 @@ test.describe("incidents", () => {
     // It is in the table with an "Investigating" status badge (the default
     // status for a freshly reported incident).
     await page.goto("/incidents", { timeout: NAV_TIMEOUT });
-    const row = page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) });
+    const row = listRow({ page, text: INCIDENT_TITLE });
     await expect(row).toBeVisible();
     await expect(row.getByText("Investigating")).toBeVisible();
   });
@@ -210,7 +211,7 @@ test.describe("incidents", () => {
     await gotoSystemIncidentHistory(page);
 
     // Click the incident entry to open its detail page.
-    await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();
+    await listRow({ page, text: INCIDENT_TITLE }).click();
     await expect(page).toHaveURL(/\/incidents\/(?!config|new)[^/]+(\?|$)/, {
       timeout: NAV_TIMEOUT,
     });
@@ -235,7 +236,7 @@ test.describe("incidents", () => {
     // Re-derive the detail URL through the same navigation chain (each test gets
     // a fresh page, and detail URLs are id-based which we don't hardcode).
     await gotoSystemIncidentHistory(page);
-    await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();
+    await listRow({ page, text: INCIDENT_TITLE }).click();
 
     await expect(
       page.getByRole("heading", { name: INCIDENT_TITLE }),
@@ -264,7 +265,7 @@ test.describe("incidents", () => {
     // incident only - the shared DB may hold other parallel specs' incidents
     // (open or resolved), so we never assert a global empty state, just that
     // our resolved incident is absent from the default (open-only) list.
-    const ourRow = page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) });
+    const ourRow = listRow({ page, text: INCIDENT_TITLE });
     await expect(ourRow).toHaveCount(0);
 
     // Toggling "Show resolved" brings our resolved incident back into the list.

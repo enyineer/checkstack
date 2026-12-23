@@ -1,6 +1,7 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
 import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
+import { listRow } from "./support/lists";
 
 /**
  * RLAC / team-scoped access for the HEALTH-CHECK editor and its embedded ANOMALY
@@ -141,7 +142,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // --- MEMBER: the grant unlocks the check editor + its config -----------
     // The config surface is now reachable (was Access Denied above).
     await memberPage.goto("/health-checks", { timeout: NAV });
-    const row = memberPage.getByRole("row", { name: new RegExp(CHECK) });
+    const row = listRow({ page: memberPage, text: CHECK });
     await expect(row).toBeVisible({ timeout: NAV });
 
     // POSITIVE "see the check's configuration in the editor": open the editor

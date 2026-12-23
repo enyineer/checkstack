@@ -1,4 +1,5 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { listRow } from "./support/lists";
 
 /**
  * Health checks config CRUD + history. Drives the authenticated admin through
@@ -95,7 +96,7 @@ test.describe("health checks", () => {
     // Scoped to OUR namespaced check; the shared DB may hold rows from other
     // parallel specs, so we never assert global counts or the empty state.
     await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
-    const row = page.getByRole("row", { name: new RegExp(checkName) });
+    const row = listRow({ page, text: checkName });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
     // The Type column names the check type as the picker does.
     await expect(row.getByText("Website or API", { exact: true })).toBeVisible();
@@ -104,7 +105,7 @@ test.describe("health checks", () => {
   test("opening the editor seeds the saved values", async ({ page }) => {
     await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
 
-    const row = page.getByRole("row", { name: new RegExp(checkName) });
+    const row = listRow({ page, text: checkName });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Edit button carries the title "Edit configuration".
@@ -145,7 +146,7 @@ test.describe("health checks", () => {
   }) => {
     await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
 
-    const row = page.getByRole("row", { name: new RegExp(checkName) });
+    const row = listRow({ page, text: checkName });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Delete sits in the row's "More actions" menu.

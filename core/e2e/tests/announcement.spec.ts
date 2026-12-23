@@ -1,4 +1,5 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { listOf, listRow } from "./support/lists";
 
 /**
  * Boot-once, data-isolated E2E coverage for the Announcements area.
@@ -102,9 +103,9 @@ test.describe("announcements (boot-once)", () => {
 
     // Our namespaced row is rendered with default Info severity and an Active
     // status (default active=true, no schedule window).
-    await expect(page.getByRole("cell", { name: TITLE })).toBeVisible();
+    await expect(listOf(page).getByText(TITLE)).toBeVisible();
 
-    const row = page.getByRole("row", { name: new RegExp(NS) });
+    const row = listRow({ page, text: NS });
     await expect(row.getByText("Info")).toBeVisible();
     await expect(row.getByText("Active")).toBeVisible();
   });
@@ -127,7 +128,7 @@ test.describe("announcements (boot-once)", () => {
   test("edits the announcement title", async ({ page }) => {
     await page.goto(MANAGE_ROUTE, { waitUntil: "domcontentloaded" });
 
-    const row = page.getByRole("row", { name: new RegExp(NS) });
+    const row = listRow({ page, text: NS });
     await expect(row).toBeVisible({ timeout: 30_000 });
 
     // Select the Edit action by its accessible name so the assertion is robust
@@ -150,9 +151,9 @@ test.describe("announcements (boot-once)", () => {
     await expect(page).toHaveURL(/\/settings\/announcements$/, {
       timeout: 30_000,
     });
-    await expect(page.getByRole("cell", { name: EDITED_TITLE })).toBeVisible();
+    await expect(listOf(page).getByText(EDITED_TITLE)).toBeVisible();
     await expect(
-      page.getByRole("cell", { name: TITLE, exact: true }),
+      listOf(page).getByText(TITLE, { exact: true }),
     ).toBeHidden();
   });
 
@@ -161,7 +162,7 @@ test.describe("announcements (boot-once)", () => {
   }) => {
     await page.goto(MANAGE_ROUTE, { waitUntil: "domcontentloaded" });
 
-    const row = page.getByRole("row", { name: new RegExp(NS) });
+    const row = listRow({ page, text: NS });
     await expect(row).toBeVisible({ timeout: 30_000 });
 
     // Open the delete confirmation via the trash action, selected by its
@@ -181,7 +182,7 @@ test.describe("announcements (boot-once)", () => {
     // Cancelling keeps the announcement.
     await confirm.getByRole("button", { name: "Cancel" }).click();
     await expect(confirm).toBeHidden();
-    await expect(page.getByRole("cell", { name: EDITED_TITLE })).toBeVisible();
+    await expect(listOf(page).getByText(EDITED_TITLE)).toBeVisible();
 
     // Now actually delete it.
     await row.getByRole("button", { name: "Delete announcement" }).click();
@@ -197,7 +198,7 @@ test.describe("announcements (boot-once)", () => {
 
     // Our specific namespaced row is gone. We do NOT assert a global empty
     // state: the DB is shared and other rows may exist.
-    await expect(page.getByRole("cell", { name: EDITED_TITLE })).toBeHidden();
-    await expect(page.getByRole("row", { name: new RegExp(NS) })).toHaveCount(0);
+    await expect(listOf(page).getByText(EDITED_TITLE)).toBeHidden();
+    await expect(listRow({ page, text: NS })).toHaveCount(0);
   });
 });

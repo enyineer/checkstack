@@ -1,5 +1,6 @@
 import { expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { listRow } from "./lists";
 
 const NAV = 30_000;
 
@@ -43,8 +44,7 @@ export async function openTeam({
   page: Page;
   teamName: string;
 }): Promise<void> {
-  await page
-    .getByRole("row", { name: new RegExp(teamName) })
+  await listRow({ page, text: teamName })
     .getByRole("button", { name: teamName, exact: true })
     .click({ timeout: NAV });
   // The team opens inside the "Teams and access" page (its one h1), titled at

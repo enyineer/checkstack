@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwri
 import { seedPublishedStatusPage } from "./support/status-page-seed";
 import { fillDateTime, pickResource } from "./support/pickers";
 import { createSystemViaEditor } from "./support/catalog";
+import { listRow } from "./support/lists";
 
 /**
  * Public status-page rendering of incident / maintenance event feeds, reported by
@@ -153,7 +154,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await page.goto(`/systems/${systemId}/incidents`, {
       waitUntil: "commit",
     });
-    await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();
+    await listRow({ page, text: INCIDENT_TITLE }).click();
     await expect(
       page.getByRole("heading", { name: INCIDENT_TITLE }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -201,7 +202,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
       waitUntil: "commit",
     });
-    await page.getByRole("row", { name: new RegExp(WINDOW_TITLE) }).click();
+    await listRow({ page, text: WINDOW_TITLE }).click();
     await expect(
       page.getByRole("heading", { name: WINDOW_TITLE }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -378,7 +379,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await page.goto(`/systems/${systemId}/incidents`, {
       waitUntil: "commit",
     });
-    await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();
+    await listRow({ page, text: INCIDENT_TITLE }).click();
     await expect(
       page.getByRole("heading", { name: INCIDENT_TITLE }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
