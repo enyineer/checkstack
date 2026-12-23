@@ -69,16 +69,16 @@ describe("heartbeat logic", () => {
     const end = new Date("2026-01-02T00:00:00Z");
     const ticks = autoHeartbeatAxis({ buckets: [{ start, end }] });
     expect(ticks).toEqual([
-      { at: 0, label: "−24h" },
+      { at: 0, label: "24 h ago" },
       { at: 1, label: "now" },
     ]);
     expect(autoHeartbeatAxis({ buckets: [{}] })).toEqual([]);
   });
 
   it("formats spans compactly", () => {
-    expect(formatSpan({ ms: 45 * 60_000 })).toBe("45m");
-    expect(formatSpan({ ms: 24 * 3_600_000 })).toBe("24h");
-    expect(formatSpan({ ms: 7 * 86_400_000 })).toBe("7d");
+    expect(formatSpan({ ms: 45 * 60_000 })).toBe("45 min");
+    expect(formatSpan({ ms: 24 * 3_600_000 })).toBe("24 h");
+    expect(formatSpan({ ms: 7 * 86_400_000 })).toBe("7 d");
   });
 
   it("titles a bucket with status, range and label", () => {

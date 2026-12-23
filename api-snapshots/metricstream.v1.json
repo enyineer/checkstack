@@ -402,6 +402,11 @@
             },
             "type": "array"
           },
+          "seriesLimit": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
           "unit": {
             "type": [
               "string",
@@ -413,6 +418,268 @@
           "grain",
           "points",
           "exemplars"
+        ],
+        "type": "object"
+      }
+    },
+    "getMetricBucketsByLabel": {
+      "input": {
+        "properties": {
+          "aggregation": {
+            "enum": [
+              "avg",
+              "sum",
+              "min",
+              "max",
+              "last",
+              "count",
+              "rate"
+            ],
+            "type": "string"
+          },
+          "from": {},
+          "grain": {
+            "enum": [
+              "minute",
+              "hour"
+            ],
+            "type": "string"
+          },
+          "groupBy": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "labelFilters": {
+            "items": {
+              "properties": {
+                "key": {
+                  "maxLength": 1024,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "maxLength": 1024,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "metricName": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "streamId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {}
+        },
+        "required": [
+          "streamId",
+          "metricName",
+          "from",
+          "to",
+          "groupBy"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "grain": {
+            "enum": [
+              "minute",
+              "hour"
+            ],
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "points": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bucketStart": {},
+                      "count": {
+                        "type": "number"
+                      },
+                      "deltaSum": {
+                        "type": "number"
+                      },
+                      "increase": {
+                        "type": "number"
+                      },
+                      "last": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "lastTs": {
+                        "anyOf": [
+                          {},
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "max": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "min": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "sum": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "bucketStart",
+                      "count",
+                      "sum",
+                      "min",
+                      "max",
+                      "last",
+                      "lastTs",
+                      "deltaSum",
+                      "increase"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "value",
+                "points"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "points": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "bucketStart": {},
+                        "count": {
+                          "type": "number"
+                        },
+                        "deltaSum": {
+                          "type": "number"
+                        },
+                        "increase": {
+                          "type": "number"
+                        },
+                        "last": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lastTs": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "max": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "min": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "sum": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "bucketStart",
+                        "count",
+                        "sum",
+                        "min",
+                        "max",
+                        "last",
+                        "lastTs",
+                        "deltaSum",
+                        "increase"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "valueCount": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "valueCount",
+                  "points"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seriesLimit": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "grain",
+          "groups",
+          "other"
         ],
         "type": "object"
       }

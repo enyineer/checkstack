@@ -3,39 +3,31 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { countLabel } from "@checkstack/common";
 import { cn, focusRing } from "../../utils";
 import { usePerformance } from "../PerformanceProvider";
+import { StatusGlyph } from "../status/StatusGlyph";
 import { VirtualList } from "../VirtualList";
+import type { SeriesStyle } from "./chart-palette";
+import { SeriesFill } from "./SeriesSwatch";
 import {
   buildTraceTree,
   collectParentSpanIds,
   flattenVisibleRows,
   formatSpanDuration,
-  serviceColorIndex,
+  serviceStyles,
+  waterfallColumns,
+  waterfallTicks,
   type WaterfallRow,
   type WaterfallSpan,
 } from "./TraceWaterfall.logic";
+import { useMeasuredWidth } from "./use-measured-width";
 
 export type { WaterfallSpan, WaterfallSpanStatus } from "./TraceWaterfall.logic";
 
-/**
- * Categorical service palette, one lane color per service. Cycles the shared
- * chart tokens so the waterfall reads as part of the same system in light/dark.
- * `null` (no service) falls back to the muted foreground.
- */
-const SERVICE_FILLS = [
-  "hsl(var(--chart-1))",
-  "hsl(var(--chart-2))",
-  "hsl(var(--chart-3))",
-  "hsl(var(--chart-4))",
-  "hsl(var(--chart-5))",
-];
+/** Steps without a service. */
+const NO_SERVICE_STYLE = { color: "hsl(var(--muted-foreground))", dash: undefined };
+const FAILED_STYLE = { color: "hsl(var(--destructive))", dash: undefined };
 
-function serviceFill(serviceName: string | null | undefined): string {
-  const index = serviceColorIndex(serviceName);
-  return index === null ? "hsl(var(--muted-foreground))" : SERVICE_FILLS[index]!;
-}
-
-/** Shared grid columns so the axis header and every row line up exactly. */
-const GRID_TEMPLATE = "minmax(150px, 32%) 1fr 76px";
+/** Width assumed until the waterfall is measured (before the first paint). */
+const FALLBACK_WIDTH_PX = 720;
 /** Fixed row height (px); keeps the virtualizer's estimate exact. */
 const ROW_HEIGHT = 30;
 /** Per-depth indent of the name column, px. */
@@ -50,8 +42,11 @@ export interface TraceWaterfallProps {
   selectedSpanId?: string | null;
   /** Format a duration. Defaults to {@link formatSpanDuration}. */
   formatMs?: (ms: number) => string;
-  /** Bounded height for the scroll container. Defaults to `h-[28rem]`. */
-  heightClassName?: string;
+  /**
+   * The most height the rows may take before they scroll. Defaults to
+   * `max-h-[28rem]`. A short trace is only as high as its rows.
+   */
+  maxHeightClassName?: string;
   className?: string;
 }
 
@@ -63,7 +58,7 @@ export interface TraceWaterfallProps {
  * the critical path reads straight off the chart. Subtrees collapse/expand from
  * the chevron; the visible nodes are flattened into a virtualized list, so a
  * 2000-span trace stays cheap to scroll and collapsing genuinely shortens the
- * windowed set. Service names get a deterministic color lane, error spans are
+ * windowed set. Every service has its own color, error spans are
  * tinted with the destructive token, and the selected row is emphasized. Motion
  * is gated behind `usePerformance().isLowPower`; bars scale to the container so
  * the page never scrolls horizontally.
@@ -73,12 +68,15 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
   onSpanClick,
   selectedSpanId,
   formatMs = formatSpanDuration,
-  heightClassName = "h-[28rem]",
+  maxHeightClassName = "max-h-[28rem]",
   className,
 }) => {
   const { isLowPower } = usePerformance();
+  const { ref: measureRef, width } = useMeasuredWidth();
+  const { template, lanePx } = waterfallColumns({ width: width ?? FALLBACK_WIDTH_PX });
 
   const tree = useMemo(() => buildTraceTree({ spans }), [spans]);
+  const styles = useMemo(() => serviceStyles({ spans }), [spans]);
   const allParentIds = useMemo(
     () => collectParentSpanIds({ roots: tree.roots }),
     [tree],
@@ -115,36 +113,33 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
     return (
       <div
         role="img"
-        aria-label="Trace waterfall: no spans"
+        aria-label="Trace waterfall: no steps"
         className={cn(
           "flex items-center justify-center rounded-[var(--radius)] border bg-card px-3 py-8 text-sm text-muted-foreground",
           className,
         )}
       >
-        No spans in this trace
+        No steps in this trace
       </div>
     );
   }
 
-  // Axis ticks at quarters of the trace span.
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => ({
-    fraction: f,
-    label: formatMs(tree.totalMs * f),
-  }));
+  const ticks = waterfallTicks({ totalMs: tree.totalMs, lanePx, formatMs });
 
   return (
     <div
+      ref={measureRef}
       className={cn(
         "flex flex-col overflow-hidden rounded-[var(--radius)] border bg-card",
         className,
       )}
       role="group"
-      aria-label={`Trace waterfall, ${countLabel({ count: tree.spanCount, singular: "span" })} over ${formatMs(tree.totalMs)}`}
+      aria-label={`Trace waterfall, ${countLabel({ count: tree.spanCount, singular: "step" })} over ${formatMs(tree.totalMs)}`}
     >
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
         <span className="text-xs text-muted-foreground tabular-nums">
-          {countLabel({ count: tree.spanCount, singular: "span" })} · {formatMs(tree.totalMs)}
+          {countLabel({ count: tree.spanCount, singular: "step" })} · {formatMs(tree.totalMs)}
         </span>
         {allParentIds.length > 0 && (
           <button
@@ -160,13 +155,13 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
       {/* Time axis header (aligned to the bar lane via the shared grid). */}
       <div
         className="grid items-center border-b px-2 py-1"
-        style={{ gridTemplateColumns: GRID_TEMPLATE }}
+        style={{ gridTemplateColumns: template }}
         aria-hidden
       >
         <span className="pl-1 text-xs font-medium text-muted-foreground">
-          Span
+          Step
         </span>
-        <div className="relative h-4">
+        <div className="relative mx-2 h-4">
           {ticks.map((t) => (
             <span
               key={t.fraction}
@@ -195,10 +190,16 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
         getKey={({ item }) => item.spanId}
         estimateSize={() => ROW_HEIGHT}
         scrollToIndex={selectedIndex}
-        className={cn("min-h-0", heightClassName)}
+        className={cn("min-h-0", maxHeightClassName)}
         renderItem={({ item }) => (
           <TraceWaterfallRow
             row={item}
+            style={
+              item.isError
+                ? FAILED_STYLE
+                : (styles.get(item.span.serviceName ?? "") ?? NO_SERVICE_STYLE)
+            }
+            template={template}
             selected={item.spanId === selectedSpanId}
             isLowPower={isLowPower}
             formatMs={formatMs}
@@ -213,6 +214,10 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
 
 interface TraceWaterfallRowProps {
   row: WaterfallRow;
+  /** The look of the step's service; red when it failed. */
+  style: Pick<SeriesStyle, "color" | "dash">;
+  /** Grid columns shared with the axis header. */
+  template: string;
   selected: boolean;
   isLowPower: boolean;
   formatMs: (ms: number) => string;
@@ -222,14 +227,14 @@ interface TraceWaterfallRowProps {
 
 const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
   row,
+  style,
+  template,
   selected,
   isLowPower,
   formatMs,
   onToggle,
   onSelect,
 }) => {
-  const barColor = row.isError ? "hsl(var(--destructive))" : serviceFill(row.span.serviceName);
-
   return (
     // The row itself is NOT a control (it holds the expand button, and a
     // button must not contain another focusable control). Pointer users can
@@ -242,7 +247,7 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
         onSelect && "cursor-pointer hover:bg-surface-inset",
         selected && "bg-[hsl(var(--primary)/0.1)] ring-1 ring-inset ring-[hsl(var(--primary)/0.4)]",
       )}
-      style={{ gridTemplateColumns: GRID_TEMPLATE, height: ROW_HEIGHT }}
+      style={{ gridTemplateColumns: template, height: ROW_HEIGHT }}
     >
       {/* Name column: indent + chevron + service dot + name/service. */}
       <div
@@ -271,9 +276,13 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
         )}
         <span
           className="h-2.5 w-1 shrink-0 rounded-sm"
-          style={{ backgroundColor: barColor }}
+          style={{ backgroundColor: style.color }}
           aria-hidden
         />
+        {/* a failed step has the status sign, never only the red */}
+        {row.isError && (
+          <StatusGlyph status="down" size={10} label="Failed" className="shrink-0" />
+        )}
         {onSelect ? (
           <button
             type="button"
@@ -321,7 +330,7 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
       <div className="relative mx-2 h-[14px] rounded-[var(--radius)] bg-[hsl(var(--surface-inset))]">
         <span
           className={cn(
-            "absolute top-0 h-[14px] rounded-[var(--radius)]",
+            "absolute top-0 h-[14px] overflow-hidden rounded-[var(--radius)]",
             !isLowPower && "transition-[width] duration-200",
           )}
           style={{
@@ -329,9 +338,10 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
             width: `${row.widthFraction * 100}%`,
             minWidth: "2px",
             maxWidth: "100%",
-            backgroundColor: barColor,
           }}
-        />
+        >
+          <SeriesFill color={style.color} dash={style.dash} />
+        </span>
       </div>
 
       {/* Duration column. */}

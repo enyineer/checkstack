@@ -1,14 +1,12 @@
 import type { DashboardSnapshotReader } from "@checkstack/dashboards-backend-api";
 import { pickGrain } from "@checkstack/common";
 import {
-  MAX_GROUP_BY_VALUES,
   MetricstreamApi,
   buildMetricFrames,
   metricstreamAccess,
   metricstreamResourceTypes,
-  pinnedGroupValue,
-  planMetricSeries,
-  resolveGroupValues,
+  metricReadSeries,
+  planMetricRead,
   type MetricQuery,
 } from "@checkstack/metricstream-common";
 
@@ -42,38 +40,26 @@ export const metricSnapshotReader: DashboardSnapshotReader<MetricQuery> = {
     });
     const metric = info.names.find((n) => n.name === query.metricName);
 
-    const pinned = pinnedGroupValue({ query });
-    const labelValues =
-      query.groupBy && pinned === undefined
-        ? await client.listLabelValues({
-            streamId: query.streamId,
-            metricName: query.metricName,
-            key: query.groupBy,
-            limit: MAX_GROUP_BY_VALUES,
-          })
-        : undefined;
-
-    const plans = planMetricSeries({
+    const plan = planMetricRead({
       query,
-      groupValues: resolveGroupValues({
-        query,
-        labelValues: labelValues?.values,
-      }),
       from: timeRange.from,
       to: timeRange.to,
       grain: pickGrain({ range: timeRange }),
     });
-    const data = await Promise.all(
-      plans.map((plan) => client.getMetricBuckets(plan.input)),
-    );
+    if (plan === undefined) return { status: "ok", frames: [] };
+    const { results, seriesLimit } = await (async () => {
+      if (plan.kind === "single") {
+        const data = await client.getMetricBuckets(plan.input);
+        return { results: metricReadSeries({ plan, data }), seriesLimit: data.seriesLimit };
+      }
+      const data = await client.getMetricBucketsByLabel(plan.input);
+      return { results: metricReadSeries({ plan, data }), seriesLimit: data.seriesLimit };
+    })();
     return {
       status: "ok",
       frames: buildMetricFrames({
-        results: plans.map((plan, index) => ({
-          id: plan.id,
-          name: plan.name,
-          data: data[index],
-        })),
+        results,
+        seriesLimit,
         aggregation: query.aggregation,
         kind: {
           type: metric?.type ?? null,

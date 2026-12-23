@@ -70,7 +70,17 @@ The legacy names (`--status-ok`, `--status-warn`, `--success`, `--warning`, `--d
 
 ### Charts
 
-`--chart-1` to `--chart-10` are the categorical series colors (each at least 3:1 on surface, pairwise distinct, no violet). `chart-1` is cobalt, `chart-2` is muted ink; slots 7 to 10 are sand, rose, sky and ink. Do not reuse status colors as series colors, and assign them with `seriesStyle({ index })` from `@checkstack/ui` rather than picking slots by hand: it orders them for neighbor contrast and varies the dash past ten series.
+`--chart-1` to `--chart-10` are the categorical series colors: nine hues and ink, each at least 3:1 on surface, no violet and no status color. `--chart-other` is the gray of a summed "Other" series and is always dashed or striped. Assign them with `seriesStyle({ index })` from `@checkstack/ui` rather than picking slots by hand: it orders them so that neighbors differ for normal vision and for every kind of color blindness, and adds a dash where hues get close. `chart-palette.test.ts` measures every pair.
+
+### Quiet marks and loading blocks
+
+| Token | Class | Use |
+|---|---|---|
+| `--status-up-quiet` | `bg-status-up-quiet` | The "up" ticks of a `HeartbeatStrip`: calm, but at least 3:1. |
+| `--status-paused-quiet` | `bg-status-paused-quiet` | The same for paused ticks. |
+| `--skeleton` | `bg-skeleton` | Loading blocks, at least 1.3:1 on every surface. |
+
+Do not lower the opacity of a status color to make it calmer, because that lowers its contrast too.
 
 ## Typography
 

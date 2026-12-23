@@ -94,6 +94,7 @@ export default {
           8: hsl("chart-8"),
           9: hsl("chart-9"),
           10: hsl("chart-10"),
+          other: hsl("chart-other"),
         },
         success: {
           DEFAULT: hsl("success"),
@@ -113,12 +114,13 @@ export default {
           inset: hsl("surface-inset"),
         },
         status: {
-          up: statusColor("up"),
+          up: { ...statusColor("up"), quiet: hsl("status-up-quiet") },
           degraded: statusColor("degraded"),
           down: statusColor("down"),
           maintenance: statusColor("maintenance"),
           nodata: statusColor("nodata"),
           neutral: statusColor("neutral"),
+          paused: { quiet: hsl("status-paused-quiet") },
           // Legacy aliases (one release).
           ok: {
             DEFAULT: hsl("status-ok"),
@@ -138,6 +140,7 @@ export default {
           },
         },
         "grid-line": hsl("grid-line"),
+        skeleton: hsl("skeleton"),
       },
       fontFamily: {
         sans: ["var(--font-sans)"],

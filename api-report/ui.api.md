@@ -255,6 +255,11 @@ const ChartCard: React.FC<ChartCardProps>
 interface ChartCardProps { title: string; heroValue?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string; contentClassName?: string; }
 ```
 
+### ChartNoData
+```ts
+const ChartNoData: React.FC<{ label: string; height?: number; className?: string; }>
+```
+
 ### ChartTooltip
 ```ts
 const ChartTooltip: React.FC<ChartTooltipProps>
@@ -267,7 +272,7 @@ interface ChartTooltipProps { title?: string; rows: ReadonlyArray<ChartTooltipRo
 
 ### ChartTooltipRow
 ```ts
-interface ChartTooltipRow { id: string; label: string; value: string; tone?: ChartTooltipTone; color?: string; }
+interface ChartTooltipRow { id: string; label: string; value: string; tone?: ChartTooltipTone; color?: string; dash?: string; filled?: boolean; }
 ```
 
 ### ChartTooltipTone
@@ -597,7 +602,7 @@ interface DataTableProps<TData> { data: TData[]; columns: DataTableColumn<TData>
 
 ### DateFormatters
 ```ts
-interface DateFormatters { date: (value: DateInput | null | undefined) => string; dateTime: (value: DateInput | null | undefined) => string; dateTimeSeconds: (value: DateInput | null | undefined) => string; time: (value: DateInput | null | undefined) => string; relative: (value: DateInput | null | undefined) => string; }
+interface DateFormatters { date: (value: DateInput | null | undefined) => string; dateTime: (value: DateInput | null | undefined) => string; dateTimeSeconds: (value: DateInput | null | undefined) => string; dateTimeMilliseconds: (value: DateInput | null | undefined) => string; time: (value: DateInput | null | undefined) => string; relative: (value: DateInput | null | undefined) => string; }
 ```
 
 ### DateInput
@@ -642,7 +647,7 @@ function DateTimeText({ value, mode, liveMs, className, }: DateTimeTextProps): R
 
 ### DateTimeTextMode
 ```ts
-type DateTimeTextMode = "relative" | "datetime" | "datetime-seconds" | "date" | "time";
+type DateTimeTextMode = "relative" | "datetime" | "datetime-seconds" | "datetime-ms" | "date" | "time";
 ```
 
 ### DateTimeTextProps
@@ -1335,6 +1340,11 @@ const LOCAL_TIME_ZONE: "local"
 const Label: React.ForwardRefExoticComponent<LabelProps & React.RefAttributes<HTMLLabelElement>>
 ```
 
+### LabelBox
+```ts
+interface LabelBox { left: number; right: number; top: number; bottom: number; }
+```
+
 ### LabelProps
 ```ts
 interface LabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> { required?: boolean; }
@@ -1497,7 +1507,7 @@ const MultiSeriesChart: React.FC<MultiSeriesChartProps>
 
 ### MultiSeriesChartProps
 ```ts
-interface MultiSeriesChartProps { series: ReadonlyArray<PlotSeries>; kind?: "line" | "area" | "bars"; stacked?: boolean; bucketMs?: number; from: number; to: number; yMin?: number; yMax?: number; includeValues?: ReadonlyArray<number>; integerTicks?: boolean; formatY?: (value: number) => string; formatTooltipY?: (value: number) => string; formatX?: (args: { t: number; bucketMs: number | undefined; }) => string; bands?: ReadonlyArray<PlotBand>; lines?: ReadonlyArray<PlotLine>; lineWidth?: number; fillOpacity?: number; connectNulls?: boolean; height?: number; onRangeSelect?: (range: { from: number; to: number; }) => void; ariaLabel?: string; className?: string; }
+interface MultiSeriesChartProps { series: ReadonlyArray<PlotSeries>; kind?: "line" | "area" | "bars"; stacked?: boolean; bucketMs?: number; from: number; to: number; yMin?: number; yMax?: number; includeValues?: ReadonlyArray<number>; integerTicks?: boolean; unit?: string; formatY?: (value: number) => string; formatTooltipY?: (value: number) => string; formatX?: (args: { t: number; bucketMs: number | undefined; }) => string; bands?: ReadonlyArray<PlotBand>; lines?: ReadonlyArray<PlotLine>; lineWidth?: number; fillOpacity?: number; connectNulls?: boolean; height?: number; onRangeSelect?: (range: { from: number; to: number; }) => void; ariaLabel?: string; className?: string; }
 ```
 
 ### MultiTypeEditorField
@@ -1533,6 +1543,11 @@ const NumberInput: React.FC<NumberInputProps>
 ### NumberInputProps
 ```ts
 interface NumberInputProps { id?: string; value: number | undefined; onChange: (value: number | undefined) => void; optional?: boolean; min?: number; max?: number; integer?: boolean; unit?: string; placeholder?: string; disabled?: boolean; invalid?: boolean; size?: "default" | "sm"; className?: string; "aria-label"?: string; "aria-describedby"?: string; }
+```
+
+### OTHER_SERIES_STYLE
+```ts
+const OTHER_SERIES_STYLE: SeriesStyle
 ```
 
 ### OWN_CONTROL_SELECTOR
@@ -1665,6 +1680,11 @@ function PickableValue({ pick, onPick, ariaLabel, className, children, trigger, 
 interface PickableValueProps { pick: ResultPick; onPick: (pick: ResultPick) => void; ariaLabel: string; className?: string; children: React.ReactNode; trigger?: "button" | "inline"; open?: boolean; onOpenChange?: (open: boolean) => void; onRestoreFocus?: () => void; }
 ```
 
+### PlacedLabel
+```ts
+interface PlacedLabel { x: number; y: number; anchor: "start" | "end"; box: LabelBox; }
+```
+
 ### PlotBand
 ```ts
 interface PlotBand { from: number; to: number; color: string; }
@@ -1677,7 +1697,7 @@ interface PlotBox { left: number; top: number; width: number; height: number; }
 
 ### PlotLine
 ```ts
-interface PlotLine { value: number; color: string; }
+interface PlotLine { value: number; color: string; label?: string; labelColor?: string; }
 ```
 
 ### PlotSeries
@@ -1737,7 +1757,7 @@ interface PopupPlacementInput { inputTop: number; inputBottom: number; inputLeft
 
 ### PorcelainPalette
 ```ts
-interface PorcelainPalette { ground: string; surface: string; inset: string; ink: string; inkContrast: string; muted: string; border: string; borderStrong: string; input: string; link: string; up: string; upText: string; upForeground: string; degraded: string; degradedText: string; degradedForeground: string; down: string; downText: string; downForeground: string; maintenance: string; maintenanceText: string; maintenanceForeground: string; chart: readonly [ string, string, string, string, string, string, string, string, string, string ]; selectionAlpha: number; shadowFloat: string; scrim: string; }
+interface PorcelainPalette { ground: string; surface: string; inset: string; ink: string; inkContrast: string; muted: string; border: string; borderStrong: string; input: string; link: string; up: string; upText: string; upForeground: string; degraded: string; degradedText: string; degradedForeground: string; down: string; downText: string; downForeground: string; maintenance: string; maintenanceText: string; maintenanceForeground: string; upQuiet: string; pausedQuiet: string; skeleton: string; chartOther: string; chart: readonly [ string, string, string, string, string, string, string, string, string, string ]; selectionAlpha: number; shadowFloat: string; scrim: string; }
 ```
 
 ### PorcelainTheme
@@ -1980,19 +2000,9 @@ const SEARCH_TRIGGER_LABEL: "Search..."
 const SECTION_ROW_HEIGHT_CLASS: "min-h-10"
 ```
 
-### SERIES_DASHES
-```ts
-const SERIES_DASHES: readonly (string | undefined)[]
-```
-
 ### SERIES_TOKEN_ORDER
 ```ts
 const SERIES_TOKEN_ORDER: readonly number[]
-```
-
-### SERVICE_PALETTE_SIZE
-```ts
-const SERVICE_PALETTE_SIZE: 5
 ```
 
 ### SHELL_DESKTOP_QUERY
@@ -2292,7 +2302,7 @@ interface SeriesLegendItem { id: string; label: string; color: string; dash?: st
 
 ### SeriesLegendProps
 ```ts
-interface SeriesLegendProps { items: ReadonlyArray<SeriesLegendItem>; hidden: ReadonlySet<string>; onToggle: (args: { id: string; isolate: boolean; }) => void; onShowAll?: () => void; valueColumns?: ReadonlyArray<string>; widthPx?: number; maxHeightPx?: number; className?: string; }
+interface SeriesLegendProps { items: ReadonlyArray<SeriesLegendItem>; hidden: ReadonlySet<string>; onToggle: (args: { id: string; isolate: boolean; }) => void; onShowAll?: () => void; valueColumns?: ReadonlyArray<string>; widthPx?: number; maxHeightPx?: number; filled?: boolean; className?: string; }
 ```
 
 ### SeriesPoint
@@ -2302,7 +2312,12 @@ interface SeriesPoint { x: number; y: number | null; }
 
 ### SeriesStyle
 ```ts
-interface SeriesStyle { color: string; dash: string | undefined; slot: number; }
+interface SeriesStyle { color: string; dash: string | undefined; slot: number | undefined; }
+```
+
+### SeriesSwatch
+```ts
+const SeriesSwatch: React.FC<{ color: string; dash?: string; filled?: boolean; }>
 ```
 
 ### ServerValidationData
@@ -2507,7 +2522,7 @@ const StackedTimeline: React.FC<StackedTimelineProps>
 
 ### StackedTimelineProps
 ```ts
-interface StackedTimelineProps { buckets: ReadonlyArray<StackedBucket>; height?: number; maxBars?: number; toneLabels?: Partial<Record<StackTone, string>>; buildTooltip?: (bar: StackedBar) => StackedTimelineTooltipContent; showLegend?: boolean; ariaLabel: string; className?: string; }
+interface StackedTimelineProps { buckets: ReadonlyArray<StackedBucket>; unit: string; height?: number; maxBars?: number; toneLabels?: Partial<Record<StackTone, string>>; buildTooltip?: (bar: StackedBar) => StackedTimelineTooltipContent; showLegend?: boolean; ariaLabel: string; className?: string; }
 ```
 
 ### StackedTimelineTooltipContent
@@ -2940,6 +2955,16 @@ type Theme = "light" | "dark" | "system";
 const ThemeProvider: React.FC<ThemeProviderProps>
 ```
 
+### ThresholdLabel
+```ts
+const ThresholdLabel: React.FC<{ label: string; place: PlacedLabel; color: string; }>
+```
+
+### ThresholdLine
+```ts
+const ThresholdLine: React.FC<{ x1: number; x2: number; y: number; color: string; }>
+```
+
 ### TightText
 ```ts
 const TightText: React.FC<{ text: string; className?: string; }>
@@ -2967,7 +2992,7 @@ const TimeSeriesChart: React.FC<TimeSeriesChartProps>
 
 ### TimeSeriesChartProps
 ```ts
-interface TimeSeriesChartProps { primary: TimeSeries; secondary?: TimeSeries; healthyBand?: HealthyBand; referenceLine?: ReferenceLineSpec; formatY?: (value: number) => string; formatTooltipY?: (value: number) => string; formatX?: (x: number) => string; yTicks?: number; zeroFloor?: boolean; integerTicks?: boolean; maxValue?: number; height?: number; ariaLabel?: string; className?: string; }
+interface TimeSeriesChartProps { primary: TimeSeries; secondary?: TimeSeries; healthyBand?: HealthyBand; referenceLine?: ReferenceLineSpec; formatY?: (value: number) => string; formatTooltipY?: (value: number) => string; formatX?: (x: number) => string; yTicks?: number; zeroFloor?: boolean; unit?: string; integerTicks?: boolean; maxValue?: number; height?: number; renderBelow?: (plot: { left: number; }) => React.ReactNode; ariaLabel?: string; className?: string; }
 ```
 
 ### TimeZoneBoundary
@@ -3067,7 +3092,7 @@ const TraceWaterfall: React.FC<TraceWaterfallProps>
 
 ### TraceWaterfallProps
 ```ts
-interface TraceWaterfallProps { spans: ReadonlyArray<WaterfallSpan>; onSpanClick?: (spanId: string) => void; selectedSpanId?: string | null; formatMs?: (ms: number) => string; heightClassName?: string; className?: string; }
+interface TraceWaterfallProps { spans: ReadonlyArray<WaterfallSpan>; onSpanClick?: (spanId: string) => void; selectedSpanId?: string | null; formatMs?: (ms: number) => string; maxHeightClassName?: string; className?: string; }
 ```
 
 ### UTC_TIME_ZONE
@@ -3292,7 +3317,7 @@ const areVscodeServicesReady: () => boolean
 
 ### assignSeriesStyles
 ```ts
-function assignSeriesStyles({ ids, }: { ids: ReadonlyArray<string>; }): Map<string, SeriesStyle>
+function assignSeriesStyles({ ids, otherIds, }: { ids: ReadonlyArray<string>; otherIds?: ReadonlySet<string>; }): Map<string, SeriesStyle>
 ```
 
 ### assignStableKeys
@@ -3310,9 +3335,24 @@ function autoHeartbeatAxis({ buckets, }: { buckets: ReadonlyArray<Pick<Heartbeat
 function bandIndexAtX({ x, width, count, }: { x: number; width: number; count: number; }): number | null
 ```
 
+### barBudget
+```ts
+function barBudget({ width }: { width: number; }): number
+```
+
+### barSlots
+```ts
+function barSlots({ count, width, gap, maxBarPx, }: { count: number; width: number; gap?: number; maxBarPx: number; }): BarSlots
+```
+
 ### brandIcons
 ```ts
 const brandIcons: Record<BrandIconName, (props: BrandIconProps) => React.JSX.Element>
+```
+
+### breakAtGaps
+```ts
+function breakAtGaps({ points, }: { points: ReadonlyArray<SeriesPoint>; }): SeriesPoint[]
 ```
 
 ### buildTraceTree
@@ -3675,6 +3715,11 @@ function formatDate(value: DateInput | null | undefined): string
 function formatDateTime(value: DateInput | null | undefined): string
 ```
 
+### formatDateTimeMilliseconds
+```ts
+function formatDateTimeMilliseconds(value: DateInput | null | undefined): string
+```
+
 ### formatDateTimeSeconds
 ```ts
 function formatDateTimeSeconds(value: DateInput | null | undefined): string
@@ -3793,6 +3838,11 @@ function getShellStickyTopInset({ doc, }?: { doc?: ShellScrollDocument; }): numb
 ### getTimeZonePreference
 ```ts
 function getTimeZonePreference(): TimeZonePreference
+```
+
+### groupNeighbours
+```ts
+function groupNeighbours<T>({ items, max, }: { items: ReadonlyArray<T>; max: number; }): Array<{ from: number; items: T[]; }>
 ```
 
 ### groupStepTypeOptions
@@ -3923,6 +3973,11 @@ function issueCountsBySection<Id extends string>({ sections, issues, }: { sectio
 ### layoutDistribution
 ```ts
 function layoutDistribution({ slices, maxSlices, }: { slices: ReadonlyArray<DistributionSlice>; maxSlices?: number; }): { slices: LaidOutDistributionSlice[]; total: number; }
+```
+
+### legendHeightPx
+```ts
+function legendHeightPx({ count, rowPx, hasHeader, panelHeightPx, share, }: { count: number; rowPx: number; hasHeader: boolean; panelHeightPx: number; share?: number; }): number
 ```
 
 ### listSecretFieldKeys
@@ -4060,14 +4115,19 @@ function parseTableFilters({ params, facetIds, prefix, }: { params: { get: (key:
 function parsedFacetValue<TValue>({ filters, facetId, schema, }: { filters: DataTableFilterState; facetId: string; schema: { safeParse: (value: unknown) => { success: boolean; data?: TValue; }; }; }): TValue | undefined
 ```
 
-### pickTickFormat
+### placeThresholdLabel
 ```ts
-function pickTickFormat({ intervalSeconds, }: { intervalSeconds: number; }): string
+function placeThresholdLabel({ text, lineY, plot, lines, taken, }: { text: string; lineY: number; plot: LabelBox; lines: ReadonlyArray<ReadonlyArray<{ cx: number; cy: number; } | null>>; taken?: ReadonlyArray<LabelBox>; }): PlacedLabel
 ```
 
 ### pointIndexAtX
 ```ts
 function pointIndexAtX({ x, width, count, }: { x: number; width: number; count: number; }): number | null
+```
+
+### pointMarks
+```ts
+function pointMarks<P extends { cx: number; }>({ projected, }: { projected: ReadonlyArray<P | null>; }): P[]
 ```
 
 ### porcelainCssVariables
@@ -4270,9 +4330,9 @@ function serverFieldIssues({ sections, errors, idPrefix, }: { sections: readonly
 const serverValidationDataSchema: z.ZodObject<{ code: z.ZodLiteral<"CONFIG_VALIDATION">; issues: z.ZodArray<z.ZodObject<{ path: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>; message: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
-### serviceColorIndex
+### serviceStyles
 ```ts
-function serviceColorIndex(serviceName: string | null | undefined): number | null
+function serviceStyles({ spans, }: { spans: ReadonlyArray<Pick<WaterfallSpan, "serviceName">>; }): Map<string, SeriesStyle>
 ```
 
 ### setClockPreference
@@ -4495,6 +4555,11 @@ function useAnyModalOpen(): boolean
 function useBandHover({ count, mode, positions, insetLeftFraction, insetRightFraction, }: { count: number; mode?: "band" | "point"; positions?: ReadonlyArray<number | null>; insetLeftFraction?: number; insetRightFraction?: number; }): UseBandHoverResult
 ```
 
+### useBarBudget
+```ts
+function useBarBudget(): UseBarBudgetResult
+```
+
 ### useConfirm
 ```ts
 const useConfirm: () => ConfirmFn
@@ -4588,6 +4653,11 @@ function useIsMobile(): boolean
 ### useKeptPrevious
 ```ts
 function useKeptPrevious<T>({ data, isFetching, }: { data: T[]; isFetching: boolean; }): UseKeptPreviousResult<T>
+```
+
+### useLegendRowPx
+```ts
+function useLegendRowPx(): number
 ```
 
 ### useLocalResourceSource
@@ -4708,6 +4778,11 @@ function uses12Hour({ locale, }?: { locale?: string | readonly string[]; }): boo
 ### usesTwelveHourClock
 ```ts
 function usesTwelveHourClock(): boolean
+```
+
+### usualGap
+```ts
+function usualGap({ points, }: { points: ReadonlyArray<SeriesPoint>; }): number | undefined
 ```
 
 ### validateAgainstJsonSchema

@@ -23,6 +23,8 @@ export {
 } from "./MultiSeriesChart";
 export {
   SeriesLegend,
+  legendHeightPx,
+  useLegendRowPx,
   type SeriesLegendProps,
   type SeriesLegendItem,
 } from "./SeriesLegend";
@@ -30,9 +32,26 @@ export {
   assignSeriesStyles,
   seriesStyle,
   SERIES_TOKEN_ORDER,
-  SERIES_DASHES,
+  OTHER_SERIES_STYLE,
   type SeriesStyle,
 } from "./chart-palette";
+export { ChartNoData } from "./ChartNoData";
+export { SeriesSwatch } from "./SeriesSwatch";
+export { ThresholdLine, ThresholdLabel } from "./ThresholdLine";
+export {
+  placeThresholdLabel,
+  type LabelBox,
+  type PlacedLabel,
+} from "./threshold-label.logic";
+export {
+  barBudget,
+  barSlots,
+  breakAtGaps,
+  groupNeighbours,
+  pointMarks,
+  usualGap,
+} from "./series-marks";
+export { useBarBudget } from "./use-bar-budget";
 export { nextHiddenSet, downsampleM4 } from "./multi-series.logic";
 export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";
 export {
@@ -44,11 +63,10 @@ export {
 export {
   buildTraceTree,
   flattenVisibleRows,
-  serviceColorIndex,
+  serviceStyles,
   collectParentSpanIds,
   formatSpanDuration,
   toMs,
-  SERVICE_PALETTE_SIZE,
   type TraceTree,
   type TraceTreeNode,
   type WaterfallRow,
@@ -95,7 +113,6 @@ export {
   toAreaPaths,
   downsampleStacked,
   stackFractions,
-  pickTickFormat,
   bandIndexAtX,
   pointIndexAtX,
   nearestIndexByFraction,

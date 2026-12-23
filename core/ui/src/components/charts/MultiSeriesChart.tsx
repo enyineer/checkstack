@@ -9,6 +9,7 @@ import {
 import { useTimeZonePreference } from "../../hooks/useTimeZonePreference";
 import { usePerformance } from "../PerformanceProvider";
 import {
+  axisGutter,
   dedupeTickLabels,
   formatTickNumber,
   niceTicks,
@@ -20,7 +21,9 @@ import {
   type Range,
   type SeriesPoint,
 } from "./chart-math";
+import { ChartNoData } from "./ChartNoData";
 import { ChartTooltip, type ChartTooltipRow } from "./ChartTooltip";
+import { SeriesFillPattern } from "./SeriesSwatch";
 import {
   bandPath,
   barsPath,
@@ -29,12 +32,20 @@ import {
   nearestSortedIndex,
   stackSeries,
   unionXs,
-  valueAt,
   type BandPoint,
   type PixelBar,
   type PixelPoint,
   type StackedSlot,
 } from "./multi-series.logic";
+import {
+  breakAtGaps,
+  POINT_MARK_RADIUS,
+  pointMarks,
+  readingNear,
+  usualGap,
+} from "./series-marks";
+import { placeThresholdLabel, type LabelBox } from "./threshold-label.logic";
+import { ThresholdLabel, ThresholdLine } from "./ThresholdLine";
 import { useMeasuredWidth } from "./use-measured-width";
 
 /** One series of a {@link MultiSeriesChart}, already styled by the caller. */
@@ -56,10 +67,14 @@ export interface PlotBand {
   color: string;
 }
 
-/** A dashed horizontal line, e.g. a threshold. */
+/** A dashed horizontal line, e.g. a threshold. Always named. */
 export interface PlotLine {
   value: number;
   color: string;
+  /** Name written on the line. Defaults to the formatted value. */
+  label?: string;
+  /** CSS colour of the name when the line colour is too light for text. */
+  labelColor?: string;
 }
 
 export interface MultiSeriesChartProps {
@@ -82,6 +97,8 @@ export interface MultiSeriesChartProps {
   /** Extra values the y range must cover (thresholds). */
   includeValues?: ReadonlyArray<number>;
   integerTicks?: boolean;
+  /** Unit of the values, so ticks are round in it ("512 MB", "5 min"). */
+  unit?: string;
   /** Y value for axis ticks and the tooltip. */
   formatY?: (value: number) => string;
   /** Tooltip-only y value formatter (more precise than the axis). */
@@ -92,9 +109,16 @@ export interface MultiSeriesChartProps {
   lines?: ReadonlyArray<PlotLine>;
   /** Stroke width in px for line / area outlines. Defaults to 2. */
   lineWidth?: number;
-  /** Area fill opacity 0-1. Defaults to 0.18. */
+  /**
+   * Area fill opacity 0-1. Defaults to 0.18. Several areas that are not stacked
+   * are drawn as lines only: fills on top of each other mix into colours that
+   * belong to no series.
+   */
   fillOpacity?: number;
-  /** Join points across gaps instead of breaking the line. */
+  /**
+   * Join points across every gap. Without it a line breaks where the series was
+   * silent for more than three times its usual distance between values.
+   */
   connectNulls?: boolean;
   height?: number;
   /** Drag-select a time range; the callback receives the selected range. */
@@ -118,6 +142,8 @@ interface RenderedSeries {
   line: string | null;
   area: string | null;
   bars: string | null;
+  /** Points without neighbours, drawn as dots. */
+  dots: PixelPoint[];
 }
 
 /**
@@ -143,6 +169,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
   yMax,
   includeValues,
   integerTicks = false,
+  unit,
   formatY,
   formatTooltipY,
   formatX = ({ t }) => formatChartTimestamp({ t, seconds: true }),
@@ -159,6 +186,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
   const timeZone = useTimeZonePreference();
   const { isLowPower } = usePerformance();
   const clipId = useId();
+  const fillId = useId();
   const { ref: measureRef, width: measuredWidth } = useMeasuredWidth();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -168,8 +196,22 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
   const xs = useMemo(() => unionXs({ series }), [series]);
   const doStack = stacked && kind !== "line";
   const stackMap = useMemo(
-    () => (doStack ? stackSeries({ series, xs }) : null),
-    [doStack, series, xs],
+    () =>
+      doStack
+        ? stackSeries({ series, xs, interpolate: kind !== "bars" })
+        : null,
+    [doStack, series, xs, kind],
+  );
+  /** How far from the pointer a series may be read, per series. */
+  const reach = useMemo(
+    () =>
+      new Map(
+        series.map((s) => [
+          s.id,
+          kind === "bars" ? 0 : (usualGap({ points: s.points }) ?? 0),
+        ]),
+      ),
+    [series, kind],
   );
 
   const model = useMemo(() => {
@@ -206,6 +248,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
       max: Math.max(hi, lo),
       count: height >= 200 ? 5 : 4,
       integer: integerTicks,
+      unit,
     });
     const domain: Range = {
       min: yMin ?? axis.domain.min,
@@ -216,14 +259,14 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
       (v) => v >= domain.min - 1e-9 && v <= domain.max + 1e-9,
     );
 
-    // ---- gutter from the widest y label
+    // ---- gutter from the widest text in it, the zone label included
     const labels = tickValues.map((value) =>
       formatY
         ? formatY(value)
         : formatTickNumber({ value, step: axis.step }),
     );
-    const widest = Math.max(1, ...labels.map((l) => l.length));
-    const gutter = Math.min(84, Math.max(36, widest * 6 + 12));
+    const zoneLabel = timeZoneLabel({ t: (from + to) / 2, preference: timeZone });
+    const gutter = axisGutter({ labels, zoneLabel });
     const box = {
       left: gutter,
       top: PAD_TOP,
@@ -265,6 +308,12 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
     );
     const slotPx =
       bucketMs === undefined ? 0 : (box.width * bucketMs) / Math.max(1, to - from);
+    // A dot outside the plot (another time range, a fixed axis) is not drawn.
+    const inPlot = (dot: PixelPoint) =>
+      dot.cx >= box.left - 0.5 &&
+      dot.cx <= box.left + box.width + 0.5 &&
+      dot.cy >= box.top - 0.5 &&
+      dot.cy <= box.top + box.height + 0.5;
     const rendered: RenderedSeries[] = series.map((s, seriesIndex) => {
       const out: RenderedSeries = {
         id: s.id,
@@ -273,6 +322,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
         line: null,
         area: null,
         bars: null,
+        dots: [],
       };
       if (kind === "bars") {
         const group = Math.max(2, slotPx * 0.72);
@@ -295,12 +345,11 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
         } else {
           for (const slot of stackMap.get(s.id) ?? []) {
             if (slot === null) continue;
-            bars.push({
-              cx: xFor(slot.x),
-              width: each,
-              top: yFor(slot.y1),
-              bottom: yFor(slot.y0),
-            });
+            const top = yFor(slot.y1);
+            const bottom = yFor(slot.y0);
+            // A 1px gap keeps neighbouring segments of a stack apart.
+            const gap = seriesIndex > 0 && bottom - top > 3 ? 1 : 0;
+            bars.push({ cx: xFor(slot.x), width: each, top, bottom: bottom - gap });
           }
         }
         out.bars = barsPath({ bars });
@@ -314,27 +363,27 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
             ? null
             : { cx: xFor(slot.x), upper: yFor(slot.y1), lower: yFor(slot.y0) },
         );
+        const tops = bandPoints.map((b) =>
+          b === null ? null : { cx: b.cx, cy: b.upper },
+        );
         out.area = bandPath({ projected: bandPoints });
-        out.line = linePath({
-          projected: bandPoints.map((b) =>
-            b === null ? null : { cx: b.cx, cy: b.upper },
-          ),
-        });
+        out.line = linePath({ projected: tops });
+        out.dots = pointMarks({ projected: tops }).filter((dot) => inPlot(dot));
         return out;
       }
 
-      let points: ReadonlyArray<SeriesPoint> = s.points;
-      if (connectNulls) {
-        points = points.filter((p) => p.y !== null && Number.isFinite(p.y));
-      }
-      points = downsampleM4({ points, columns });
+      const drawn: ReadonlyArray<SeriesPoint> = connectNulls
+        ? s.points.filter((p) => p.y !== null && Number.isFinite(p.y))
+        : breakAtGaps({ points: s.points });
+      const points = downsampleM4({ points: drawn, columns });
       const projected: Array<PixelPoint | null> = points.map((p) =>
         p.y === null || !Number.isFinite(p.y)
           ? null
           : { cx: xFor(p.x), cy: yFor(p.y) },
       );
       out.line = linePath({ projected });
-      if (kind === "area") {
+      out.dots = pointMarks({ projected }).filter((dot) => inPlot(dot));
+      if (kind === "area" && series.length === 1) {
         out.area = bandPath({
           projected: projected.map((p) =>
             p === null ? null : { cx: p.cx, upper: p.cy, lower: baseline },
@@ -342,6 +391,39 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
         });
       }
       return out;
+    });
+
+    // ---- threshold lines, each with its name where the data leaves room
+    const plot: LabelBox = {
+      left: box.left,
+      right: box.left + box.width,
+      top: box.top,
+      bottom: box.top + box.height,
+    };
+    const shownLines = (lines ?? []).filter(
+      (l) => l.value >= domain.min && l.value <= domain.max,
+    );
+    const tops =
+      shownLines.length === 0
+        ? []
+        : series.map((s) =>
+            stackMap === null
+              ? downsampleM4({ points: breakAtGaps({ points: s.points }), columns }).map(
+                  (p) => (p.y === null ? null : { cx: xFor(p.x), cy: yFor(p.y) }),
+                )
+              : (stackMap.get(s.id) ?? []).map((slot) =>
+                  slot === null ? null : { cx: xFor(slot.x), cy: yFor(slot.y1) },
+                ),
+          );
+    const taken: LabelBox[] = [];
+    const lineMarks = shownLines.map((l) => {
+      const label =
+        l.label ??
+        (formatY ? formatY(l.value) : formatTickNumber({ value: l.value, step: axis.step }));
+      const y = yFor(l.value);
+      const place = placeThresholdLabel({ text: label, lineY: y, plot, lines: tops, taken });
+      taken.push(place.box);
+      return { y, color: l.color, labelColor: l.labelColor ?? l.color, label, place };
     });
 
     return {
@@ -354,15 +436,13 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
       xTickMarks,
       rendered,
       slotPx,
-      zoneLabel: timeZoneLabel({ t: (from + to) / 2, preference: timeZone }),
+      zoneLabel,
       bandRects: (bands ?? []).map((b) => {
         const top = yFor(Math.min(b.to, domain.max));
         const bottom = yFor(Math.max(b.from, domain.min));
         return { top, height: Math.max(0, bottom - top), color: b.color };
       }),
-      lineMarks: (lines ?? [])
-        .filter((l) => l.value >= domain.min && l.value <= domain.max)
-        .map((l) => ({ y: yFor(l.value), color: l.color })),
+      lineMarks,
     };
   }, [
     series,
@@ -375,6 +455,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
     yMax,
     includeValues,
     integerTicks,
+    unit,
     formatY,
     height,
     viewW,
@@ -394,17 +475,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
 
   if (model === null) {
     return (
-      <div
-        role="img"
-        aria-label={`${description}: no data`}
-        className={cn(
-          "flex items-center justify-center rounded-lg bg-[hsl(var(--surface-inset))] text-sm text-muted-foreground",
-          className,
-        )}
-        style={{ height }}
-      >
-        No data
-      </div>
+      <ChartNoData label={description} height={height} className={className} />
     );
   }
 
@@ -462,8 +533,12 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
     const entries: Array<{ s: PlotSeries; value: number }> = [];
     let total = 0;
     for (const s of series) {
-      const v = valueAt({ points: s.points, x: hoverX });
-      if (typeof v !== "number") continue;
+      const v = readingNear({
+        points: s.points,
+        x: hoverX,
+        within: reach.get(s.id) ?? 0,
+      });
+      if (v === undefined) continue;
       entries.push({ s, value: v });
       total += v;
       if (kind !== "bars") {
@@ -485,6 +560,8 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
         label: s.label,
         value: formatValue(value),
         color: s.color,
+        dash: s.dash,
+        filled: kind === "bars",
       }));
     if (rows.length > 0) {
       const cx = tToPx(hoverX);
@@ -544,6 +621,17 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
                 height={box.height}
               />
             </clipPath>
+            {kind !== "line" &&
+              model.rendered.map((s, i) =>
+                s.dash === undefined ? null : (
+                  <SeriesFillPattern
+                    key={s.id}
+                    id={`${fillId}-${i}`}
+                    color={s.color}
+                    dash={s.dash}
+                  />
+                ),
+              )}
           </defs>
 
           {/* threshold bands */}
@@ -622,16 +710,12 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
 
           {/* threshold lines */}
           {model.lineMarks.map((l, i) => (
-            <line
+            <ThresholdLine
               key={`tl-${i}`}
               x1={box.left}
-              y1={l.y}
               x2={box.left + box.width}
-              y2={l.y}
-              stroke={l.color}
-              strokeWidth={1}
-              strokeDasharray="4 4"
-              strokeOpacity={0.8}
+              y={l.y}
+              color={l.color}
             />
           ))}
 
@@ -649,13 +733,20 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
 
           {/* series: one path each */}
           <g clipPath={`url(#${clipId})`}>
-            {model.rendered.map((s) => (
+            {model.rendered.map((s, i) => (
               <g key={s.id}>
                 {s.area && (
-                  <path d={s.area} fill={s.color} fillOpacity={fillOpacity} />
+                  <path
+                    d={s.area}
+                    fill={s.color}
+                    fillOpacity={fillOpacity}
+                  />
                 )}
                 {s.bars && (
-                  <path d={s.bars} fill={s.color} fillOpacity={0.85} />
+                  <path
+                    d={s.bars}
+                    fill={s.dash === undefined ? s.color : `url(#${fillId}-${i})`}
+                  />
                 )}
                 {s.line && (
                   <path
@@ -664,13 +755,37 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
                     stroke={s.color}
                     strokeWidth={lineWidth}
                     strokeDasharray={s.dash}
-                    strokeLinecap="round"
+                    strokeLinecap={s.dash ? "butt" : "round"}
                     strokeLinejoin="round"
                   />
                 )}
               </g>
             ))}
           </g>
+
+          {/* points without neighbours; outside the clip so an edge dot is whole */}
+          {model.rendered.flatMap((s) =>
+            s.dots.map((dot) => (
+              <circle
+                key={`${s.id}-${dot.cx}`}
+                data-point-mark=""
+                cx={dot.cx}
+                cy={dot.cy}
+                r={POINT_MARK_RADIUS}
+                fill={s.color}
+              />
+            )),
+          )}
+
+          {/* names of the threshold lines, over the data */}
+          {model.lineMarks.map((l, i) => (
+            <ThresholdLabel
+              key={`tn-${i}`}
+              label={l.label}
+              place={l.place}
+              color={l.labelColor}
+            />
+          ))}
 
           {/* hover crosshair + point markers */}
           {hoverX !== null && drag === null && (

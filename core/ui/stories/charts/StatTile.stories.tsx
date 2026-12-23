@@ -109,7 +109,7 @@ const ExpandedTimelineDemo: React.FC = () => {
         expanded={expanded}
         onToggleExpand={() => setExpanded((e) => !e)}
       >
-        <StackedTimeline
+        <StackedTimeline unit="run"
           buckets={stackedStatusBuckets({ buckets: 48, incidentAt: 30 }).map(
             (b) => ({
               ...b,

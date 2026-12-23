@@ -61,20 +61,26 @@ interface TimeSeriesFrame {
     name: string;
     unit?: DashboardUnit; // "ms", "percent", "bytes", "reqps", ...
     points: Array<{ t: number; v: number | null }>; // epoch ms; null = gap
+    otherCount?: number; // set on the sum of the rest: how many it stands for
   }>;
+  notice?: string;
 }
 
 interface TableFrame {
   kind: "table";
   columns: Array<{ key: string; label: string; type: "string" | "number" | "time" | "status"; unit?: DashboardUnit }>;
   rows: Array<Record<string, string | number | null>>;
+  notice?: string;
 }
 
 interface LogsFrame {
   kind: "logs";
-  entries: Array<{ id: string; ts: number; level: LogLevel; message: string; attributes?: Record<string, string>; traceId?: string }>;
+  entries: Array<{ id: string; ts: number; level: LogLevel; message: string; attributes?: Record<string, string>; omittedAttributes?: number; traceId?: string }>;
+  notice?: string;
 }
 ```
+
+A data source never cuts data silently. Set `notice` to one sentence when the frame does not cover everything ("Newest 100 lines shown, there are older ones."), and every visualization shows it under its content. When you split a metric into more series than you return, sum the rest into one series with `otherCount`: it is drawn gray, and the panel reads "9 of 14 shown, the rest is in Other.".
 
 A `status` column holds `"healthy" | "degraded" | "unhealthy" | "unknown" | "maintenance"`; the Status visualization renders it as health tiles. Pure helpers such as `reduceSeries`, `framesToTable` and `applyLegend` are exported for reuse.
 

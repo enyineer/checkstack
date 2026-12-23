@@ -60,6 +60,7 @@ export const tracesSnapshotReader: DashboardSnapshotReader<TracesQuery> = {
           tracesToWallSummaryFrame({
             traces: result.traces,
             limit: query.limit,
+            hasMore: result.nextCursor !== null,
           }),
         ],
         summary: TRACE_WALL_SUMMARY_LABEL,

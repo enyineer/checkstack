@@ -27,6 +27,8 @@
     --status-up: 155.9 60.5% 29.8%; /* #1E7A55 */
     --status-up-text: 157.4 61.2% 27.3%; /* #1B7050 */
     --status-up-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --status-up-quiet: 155.7 33.3% 43.5%; /* #4A9476, heartbeat tick */
+    --status-paused-quiet: 216 4.1% 52.2%; /* #80848A */
     --status-degraded: 35.1 100% 35.5%; /* #B56A00 */
     --status-degraded-text: 35.1 100% 30.2%; /* #9A5A00 */
     --status-degraded-foreground: 216 9.8% 10%; /* #17191C */
@@ -42,16 +44,18 @@
     --status-neutral: 216.9 7% 36.7%; /* #575C64 */
     --status-neutral-text: 216.9 7% 36.7%; /* #575C64 */
     --status-neutral-foreground: 60 25% 98.4%; /* #FCFCFA */
-    --chart-1: 226.2 62.9% 38%; /* #24409E */
-    --chart-2: 216.9 7% 36.7%; /* #575C64 */
-    --chart-3: 195.6 63.5% 33.3%; /* #1F6F8B */
-    --chart-4: 31.9 35.6% 35.3%; /* #7A5C3A */
-    --chart-5: 207.9 31.1% 35.3%; /* #3E5C76 */
-    --chart-6: 77.1 11.6% 35.5%; /* #5F6550 */
-    --chart-7: 47.5 55.8% 33.7%; /* #867226 */
-    --chart-8: 333.6 50.4% 45.9%; /* #B03A6E */
-    --chart-9: 207.5 60.5% 46.7%; /* #2F7DBF */
+    --chart-1: 231.7 57.8% 46.5%; /* #3245BB */
+    --chart-2: 323.6 58.4% 44.3%; /* #B32F7F */
+    --chart-3: 200.3 51.2% 49.8%; /* #3E94C0 */
+    --chart-4: 35.1 98.5% 25.9%; /* #834D01 */
+    --chart-5: 232.2 32.5% 53.5%; /* #626CAF */
+    --chart-6: 64.5 60.9% 34.1%; /* #848C22 */
+    --chart-7: 345.9 50.5% 62%; /* #CF6D84 */
+    --chart-8: 331.6 80.1% 31.6%; /* #91104D */
+    --chart-9: 250.3 90.1% 72.2%; /* #8E78F8 */
     --chart-10: 216 9.8% 10%; /* #17191C */
+    --chart-other: 84 2% 50.8%; /* #82847F, always hatched */
+    --skeleton: 60 7.5% 79.2%; /* #CECEC6, loading blocks */
     --shadow-float: 0 1px 2px rgb(23 25 28 / 0.06), 0 8px 24px -8px rgb(23 25 28 / 0.18);
     --scrim: rgb(23 25 28 / 0.4);
     --background: 60 14.3% 94.5%; /* #F3F3EF, = ground */
@@ -107,6 +111,8 @@
     --status-up: 153.9 49.6% 51%; /* #44C08A */
     --status-up-text: 153.9 49.6% 51%; /* #44C08A */
     --status-up-foreground: 210 10% 7.8%; /* #121416 */
+    --status-up-quiet: 154.8 44.4% 38.8%; /* #378F6A, heartbeat tick */
+    --status-paused-quiet: 212.7 4.5% 48.4%; /* #767B81 */
     --status-degraded: 37.5 77.1% 57.3%; /* #E6A73E */
     --status-degraded-text: 37.5 77.1% 57.3%; /* #E6A73E */
     --status-degraded-foreground: 210 10% 7.8%; /* #121416 */
@@ -122,16 +128,18 @@
     --status-neutral: 216.9 7.2% 64.5%; /* #9EA3AB */
     --status-neutral-text: 216.9 7.2% 64.5%; /* #9EA3AB */
     --status-neutral-foreground: 210 10.3% 11.4%; /* #1A1D20 */
-    --chart-1: 228 78.5% 76.3%; /* #93A6F2 */
-    --chart-2: 216.9 7.2% 64.5%; /* #9EA3AB */
-    --chart-3: 195 53.8% 59.2%; /* #5FB3CF */
-    --chart-4: 31.4 42.7% 59.6%; /* #C49A6C */
-    --chart-5: 207.5 37.4% 68%; /* #8FB0CC */
-    --chart-6: 75.6 14.3% 62.9%; /* #A7AE93 */
-    --chart-7: 48.5 49.7% 61%; /* #CDBA6A */
-    --chart-8: 335.6 56.6% 72%; /* #E08FB0 */
-    --chart-9: 209.8 81.1% 68.8%; /* #6FB0F0 */
+    --chart-1: 221.8 80.8% 59.2%; /* #4376EB */
+    --chart-2: 330 54.3% 50.2%; /* #C53B80 */
+    --chart-3: 191.9 82.7% 45.3%; /* #14ADD3 */
+    --chart-4: 32 61.5% 37.6%; /* #9B6425 */
+    --chart-5: 241 100% 77.5%; /* #8E8CFF */
+    --chart-6: 79.6 55.1% 40.2%; /* #7A9F2E */
+    --chart-7: 352 40.1% 59.4%; /* #C16E79 */
+    --chart-8: 326.2 77.1% 65.7%; /* #EB64B0 */
+    --chart-9: 239.1 29.9% 54.7%; /* #696AAE */
     --chart-10: 80 6.4% 90.8%; /* #E8E9E6 */
+    --chart-other: 212.7 4.5% 51.6%; /* #7E8389, always hatched */
+    --skeleton: 212.7 9.2% 23.3%; /* #363B41, loading blocks */
     --shadow-float: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -8px rgb(0 0 0 / 0.55);
     --scrim: rgb(0 0 0 / 0.6);
     --background: 210 10% 7.8%; /* #121416, = ground */

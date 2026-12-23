@@ -8,7 +8,6 @@ import {
   layoutDistribution,
   padRange,
   nearestIndexByFraction,
-  pickTickFormat,
   pointIndexAtX,
   projectSeries,
   scaleLinear,
@@ -252,21 +251,6 @@ describe("stackFractions", () => {
   });
 });
 
-describe("pickTickFormat", () => {
-  test("daily and coarser buckets show the date only", () => {
-    expect(pickTickFormat({ intervalSeconds: 86_400 })).toBe("MMM d");
-    expect(pickTickFormat({ intervalSeconds: 7 * 86_400 })).toBe("MMM d");
-  });
-
-  test("hourly buckets show date and time", () => {
-    expect(pickTickFormat({ intervalSeconds: 3600 })).toBe("MMM d HH:mm");
-  });
-
-  test("sub-hourly buckets show time only", () => {
-    expect(pickTickFormat({ intervalSeconds: 300 })).toBe("HH:mm");
-  });
-});
-
 describe("bandIndexAtX", () => {
   test("maps an x position to its band index", () => {
     expect(bandIndexAtX({ x: 0, width: 100, count: 4 })).toBe(0);
@@ -370,7 +354,7 @@ describe("layoutDistribution", () => {
     expect(other?.id).toBe("__other");
     // Other = the 3 smallest values: 7 + 6 + 5 = 18.
     expect(other?.value).toBe(18);
-    expect(other?.label).toBe("Other");
+    expect(other?.label).toBe("Other (3)");
   });
 
   test("drops non-positive and non-finite values", () => {

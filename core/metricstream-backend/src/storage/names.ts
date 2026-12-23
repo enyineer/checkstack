@@ -1,6 +1,6 @@
 import { containsPattern } from "@checkstack/backend-api";
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
-import { and, eq, ilike, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, sql } from "drizzle-orm";
 import type {
   CounterKind,
   MetricNameInfo,
@@ -119,7 +119,9 @@ export async function listMetricNames({
     .select()
     .from(metricNames)
     .where(where)
-    .orderBy(metricNames.name)
+    // The exact name comes first: a caller that knows the name must find it
+    // even when more than `limit` other names contain it.
+    .orderBy(...(query ? [desc(eq(metricNames.name, query))] : []), metricNames.name)
     .limit(limit);
   return rows.map((r) => ({
     name: r.name,

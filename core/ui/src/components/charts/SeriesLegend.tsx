@@ -1,7 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import { countLabel } from "@checkstack/common";
 import { cn } from "../../utils";
 import { TableScroller } from "../TableScroller";
+import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
+import { useMediaQuery } from "../step-editor/useMediaQuery";
+import { SeriesSwatch } from "./SeriesSwatch";
 
 /** One legend entry. */
 export interface SeriesLegendItem {
@@ -31,69 +34,82 @@ export interface SeriesLegendProps {
   valueColumns?: ReadonlyArray<string>;
   /** Fixed width in px when the legend sits beside the chart. */
   widthPx?: number;
-  /** Cap the height (px) and scroll when there are many series. */
+  /**
+   * The room there is, in px. Only whole rows are shown; the last one says how
+   * many series are left ("+9 more") and opens the full list.
+   */
   maxHeightPx?: number;
+  /** The series are drawn as bars: swatches are squares. */
+  filled?: boolean;
   className?: string;
 }
 
-/** A line swatch that shows the series' dash pattern. */
-const Swatch: React.FC<{ color: string; dash?: string }> = ({ color, dash }) => (
-  <svg
-    width={16}
-    height={8}
-    viewBox="0 0 16 8"
-    aria-hidden="true"
-    className="shrink-0"
-  >
-    <line
-      x1={0}
-      y1={4}
-      x2={16}
-      y2={4}
-      stroke={color}
-      strokeWidth={3}
-      strokeDasharray={dash}
-    />
-  </svg>
-);
+/** Height of one legend row: 44px where a finger has to hit it. */
+const ROW_PX = 24;
+const TOUCH_ROW_PX = 44;
+/** Height of the value-column headings. */
+const HEADER_PX = 16;
+
+/** The row height of the legend on this device (mouse or finger). */
+export function useLegendRowPx(): number {
+  const coarse = useMediaQuery({ query: "(pointer: coarse)", fallback: false });
+  return coarse ? TOUCH_ROW_PX : ROW_PX;
+}
 
 /**
- * The shared series legend: a colour/dash swatch and name per series, with
- * optional value columns. Every entry is a real button (`aria-pressed` = the
- * series is shown), so the legend is operable by keyboard and screen reader:
- * Enter / Space shows only that series, Shift+Enter (or Ctrl/Command-click)
- * toggles it, and "Show all" restores the rest.
+ * How many series rows a legend may show in `maxHeightPx`. When not all of them
+ * fit, one row is kept for the "+N more" button, and there is always at least
+ * one series beside it.
  */
-export const SeriesLegend: React.FC<SeriesLegendProps> = ({
-  items,
-  hidden,
-  onToggle,
-  onShowAll,
-  valueColumns,
-  widthPx,
+export function visibleLegendRows({
+  count,
+  rowPx,
   maxHeightPx,
-  className,
-}) => {
+  hasHeader,
+}: {
+  count: number;
+  rowPx: number;
+  maxHeightPx: number | undefined;
+  hasHeader: boolean;
+}): number {
+  if (maxHeightPx === undefined) return count;
+  const room = Math.floor((maxHeightPx - (hasHeader ? HEADER_PX : 0)) / rowPx);
+  return count <= room ? count : Math.min(count, Math.max(1, room - 1));
+}
+
+/**
+ * The height to give a legend under a chart: all rows when they fit into
+ * `share` of the panel, else as many whole rows as do (two at least).
+ */
+export function legendHeightPx({
+  count,
+  rowPx,
+  hasHeader,
+  panelHeightPx,
+  share = 0.4,
+}: {
+  count: number;
+  rowPx: number;
+  hasHeader: boolean;
+  panelHeightPx: number;
+  share?: number;
+}): number {
+  const header = hasHeader ? HEADER_PX : 0;
+  const room = Math.max(2, Math.floor((panelHeightPx * share - header) / rowPx));
+  return header + Math.min(count, room) * rowPx;
+}
+
+/** The rows themselves; used inline and in the opened full list. */
+const LegendTable: React.FC<
+  Pick<SeriesLegendProps, "items" | "hidden" | "onToggle" | "valueColumns" | "filled"> & {
+    rowPx: number;
+  }
+> = ({ items, hidden, onToggle, valueColumns, filled, rowPx }) => {
   const hint =
     "Show only this series. Hold Shift, Ctrl or Command to toggle it instead.";
   const hasValues = valueColumns !== undefined && valueColumns.length > 0;
   return (
-    <div
-      role="group"
-      aria-label="Series legend"
-      className={cn("min-h-0 overflow-auto text-xs", className)}
-      style={{ width: widthPx, maxHeight: maxHeightPx }}
-    >
-      {hidden.size > 0 && onShowAll && (
-        <button
-          type="button"
-          onClick={onShowAll}
-          className="mb-0.5 min-h-6 rounded px-1 text-[11px] text-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Show all {countLabel({ count: items.length, singular: "series", plural: "series" })}
-        </button>
-      )}
-      <TableScroller label="Series">
+    <TableScroller label="Series">
       <table className="w-full border-separate border-spacing-0">
         {hasValues && (
           <thead>
@@ -133,9 +149,14 @@ export const SeriesLegend: React.FC<SeriesLegendProps> = ({
                         ),
                       })
                     }
-                    className="flex w-full min-w-0 items-center gap-1.5 rounded min-h-6 px-1 py-0.5 text-left hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    style={{ minHeight: rowPx }}
+                    className="flex w-full min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <Swatch color={item.color} dash={item.dash} />
+                    <SeriesSwatch
+                      color={item.color}
+                      dash={item.dash}
+                      filled={filled}
+                    />
                     <span
                       className={cn(
                         "min-w-0 truncate text-foreground",
@@ -166,7 +187,86 @@ export const SeriesLegend: React.FC<SeriesLegendProps> = ({
           })}
         </tbody>
       </table>
-      </TableScroller>
+    </TableScroller>
+  );
+};
+
+/**
+ * The shared series legend: a colour/dash swatch and name per series, with
+ * optional value columns. Every entry is a real button (`aria-pressed` = the
+ * series is shown), so the legend is operable by keyboard and screen reader:
+ * Enter / Space shows only that series, Shift+Enter (or Ctrl/Command-click)
+ * toggles it, and "Show all" restores the rest. With `maxHeightPx` it never cuts a
+ * row or hides one without saying so: "+9 more" opens the whole list.
+ */
+export const SeriesLegend: React.FC<SeriesLegendProps> = ({
+  items,
+  hidden,
+  onToggle,
+  onShowAll,
+  valueColumns,
+  widthPx,
+  maxHeightPx,
+  filled = false,
+  className,
+}) => {
+  const rowPx = useLegendRowPx();
+  const [open, setOpen] = useState(false);
+  const showAll = hidden.size > 0 && onShowAll !== undefined;
+  const shown = visibleLegendRows({
+    count: items.length,
+    rowPx,
+    maxHeightPx,
+    hasHeader: valueColumns !== undefined && valueColumns.length > 0,
+  });
+  const more = items.length - shown;
+  const linkClass =
+    "rounded px-1 text-xs text-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const showAllButton = (
+    <button
+      type="button"
+      onClick={onShowAll}
+      style={{ minHeight: rowPx }}
+      className={linkClass}
+    >
+      Show all {countLabel({ count: items.length, singular: "series", plural: "series" })}
+    </button>
+  );
+  const table = { hidden, onToggle, valueColumns, filled, rowPx };
+  return (
+    <div
+      role="group"
+      aria-label="Series legend"
+      className={cn("min-h-0 text-xs", className)}
+      style={{ width: widthPx }}
+    >
+      {showAll && more === 0 && showAllButton}
+      <LegendTable items={items.slice(0, shown)} {...table} />
+      {more > 0 && (
+        <div className="flex flex-wrap items-center gap-x-2">
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                style={{ minHeight: rowPx }}
+                className={linkClass}
+                aria-label={`+${more} more series. Open the full list.`}
+              >
+                +{more} more
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              className="max-h-80 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto p-2 text-xs"
+              aria-label="All series"
+            >
+              {showAll && showAllButton}
+              <LegendTable items={items} {...table} />
+            </PopoverContent>
+          </Popover>
+          {showAll && showAllButton}
+        </div>
+      )}
     </div>
   );
 };

@@ -62,6 +62,7 @@ const Interactive: React.FC<{
       <SeriesLegend
         className="pt-1"
         maxHeightPx={110}
+        filled={kind === "bars"}
         hidden={hidden}
         items={raw.map((s) => ({ id: s.id, label: s.label, color: styles.get(s.id)?.color ?? "", dash: styles.get(s.id)?.dash }))}
         onToggle={({ id, isolate }) =>
@@ -96,6 +97,47 @@ export const DarkTheme: Story = {
   render: () => (
     <div className="dark">
       <Interactive count={10} />
+    </div>
+  ),
+};
+
+/** 14 stacked series: a stripe pattern where the line would have a dash. */
+export const FourteenSeriesBars: Story = {
+  render: () => <Interactive count={14} points={24} kind="bars" stacked bucketMs={HOUR} />,
+};
+
+/** Every threshold carries its value; a single sample is a dot. */
+export const ThresholdsAndSinglePoint: Story = {
+  render: () => (
+    <div className="w-full max-w-[720px] rounded-lg border border-border bg-card p-2">
+      <MultiSeriesChart
+        series={[
+          {
+            ...(makeSeries({ count: 1 })[0] ?? { id: "s", label: "s", points: [] }),
+            color: "hsl(var(--chart-1))",
+          },
+          {
+            id: "once",
+            label: "one sample",
+            color: "hsl(var(--chart-2))",
+            points: [{ x: FROM + 12 * HOUR, y: 95 }],
+          },
+        ]}
+        from={FROM}
+        to={TO}
+        height={240}
+        yMin={0}
+        lines={[
+          { value: 70, color: "hsl(var(--warning))", labelColor: "hsl(var(--status-degraded-text))" },
+          {
+            value: 90,
+            label: "Limit 90 ms",
+            color: "hsl(var(--destructive))",
+            labelColor: "hsl(var(--status-down-text))",
+          },
+        ]}
+        formatY={(v) => formatMetricUnitValue({ value: v, unit: "ms" })}
+      />
     </div>
   ),
 };

@@ -18,7 +18,7 @@ import {
   FormRow,
 } from "@checkstack/ui";
 import { Plus, X } from "lucide-react";
-import { MetricstreamApi } from "@checkstack/metricstream-common";
+import { MAX_GROUP_BY_VALUES, MetricstreamApi } from "@checkstack/metricstream-common";
 import type { TypedQueryEditorProps } from "@checkstack/dashboards-common";
 import {
   METRIC_AGGREGATIONS,
@@ -290,7 +290,8 @@ export function MetricQueryEditor({
         </Select>
         {query.groupBy && (
           <p className="text-xs text-muted-foreground">
-            One series per value, up to 10 values.
+            One series per value. With more than {MAX_GROUP_BY_VALUES} values, the largest{" "}
+            {MAX_GROUP_BY_VALUES - 1} are drawn and the rest is added up as Other.
           </p>
         )}
       </div>

@@ -53,10 +53,23 @@ export interface PorcelainPalette {
   maintenance: string;
   maintenanceText: string;
   maintenanceForeground: string;
+  /** Heartbeat `up` tick: calmer than `up`, still 3:1 without opacity. */
+  upQuiet: string;
+  /** Heartbeat `paused` dash: a solid grey, 3:1 without opacity. */
+  pausedQuiet: string;
+  /** Loading placeholders: at least 1.3:1 on every surface. */
+  skeleton: string;
   /**
-   * Categorical chart series (10 hues, see `chart-palette.ts` for the order
-   * they are assigned in): no violet, no status hues. Slots 7-10 are sand,
-   * rose, sky and ink.
+   * The "Other" slice / series: a neutral grey, always drawn with a hatch so it
+   * is never mistaken for a named series.
+   */
+  chartOther: string;
+  /**
+   * Categorical chart series, see `chart-palette.ts` for the order they are
+   * assigned in. Slots 1-9 are hues: blue, pink, sky, brown, slate blue,
+   * olive, rose, wine, periwinkle; slot 10 is the ink. Every hue keeps its family
+   * in both themes. `chart-palette.test.ts` measures them: any two differ in
+   * normal vision and with protanopia, deuteranopia and tritanopia.
    */
   chart: readonly [
     string,
@@ -105,16 +118,20 @@ export const porcelainTokens: Record<PorcelainTheme, PorcelainPalette> = {
     maintenance: "#7A7F87",
     maintenanceText: "#666B73",
     maintenanceForeground: "#17191C",
+    upQuiet: "#4A9476",
+    pausedQuiet: "#80848A",
+    skeleton: "#CECEC6",
+    chartOther: "#82847F",
     chart: [
-      "#24409E",
-      "#575C64",
-      "#1F6F8B",
-      "#7A5C3A",
-      "#3E5C76",
-      "#5F6550",
-      "#867226",
-      "#B03A6E",
-      "#2F7DBF",
+      "#3245BB",
+      "#B32F7F",
+      "#3E94C0",
+      "#834D01",
+      "#626CAF",
+      "#848C22",
+      "#CF6D84",
+      "#91104D",
+      "#8E78F8",
       "#17191C",
     ],
     selectionAlpha: 0.12,
@@ -145,16 +162,20 @@ export const porcelainTokens: Record<PorcelainTheme, PorcelainPalette> = {
     maintenance: "#8A9099",
     maintenanceText: "#8A9099",
     maintenanceForeground: "#121416",
+    upQuiet: "#378F6A",
+    pausedQuiet: "#767B81",
+    skeleton: "#363B41",
+    chartOther: "#7E8389",
     chart: [
-      "#93A6F2",
-      "#9EA3AB",
-      "#5FB3CF",
-      "#C49A6C",
-      "#8FB0CC",
-      "#A7AE93",
-      "#CDBA6A",
-      "#E08FB0",
-      "#6FB0F0",
+      "#4376EB",
+      "#C53B80",
+      "#14ADD3",
+      "#9B6425",
+      "#8E8CFF",
+      "#7A9F2E",
+      "#C16E79",
+      "#EB64B0",
+      "#696AAE",
       "#E8E9E6",
     ],
     selectionAlpha: 0.18,
@@ -212,6 +233,8 @@ export function porcelainCssVariables({
     { name: "status-up", value: color(p.up) },
     { name: "status-up-text", value: color(p.upText) },
     { name: "status-up-foreground", value: color(p.upForeground) },
+    { name: "status-up-quiet", value: color(p.upQuiet), note: "heartbeat tick" },
+    { name: "status-paused-quiet", value: color(p.pausedQuiet) },
     { name: "status-degraded", value: color(p.degraded) },
     { name: "status-degraded-text", value: color(p.degradedText) },
     { name: "status-degraded-foreground", value: color(p.degradedForeground) },
@@ -233,6 +256,8 @@ export function porcelainCssVariables({
     ...p.chart.map(
       (hex, i): TokenEntry => ({ name: `chart-${i + 1}`, value: color(hex) }),
     ),
+    { name: "chart-other", value: color(p.chartOther), note: "always hatched" },
+    { name: "skeleton", value: color(p.skeleton), note: "loading blocks" },
     { name: "shadow-float", value: { kind: "raw", value: p.shadowFloat } },
     { name: "scrim", value: { kind: "raw", value: p.scrim } },
 

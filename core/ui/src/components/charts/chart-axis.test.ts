@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll, afterAll } from "bun:test";
 import { setClockPreference } from "../../formatting/clock";
 import {
+  axisGutter,
   dedupeTickLabels,
   formatTickNumber,
   niceTicks,
@@ -186,5 +187,62 @@ describe("niceTicks ceiling", () => {
     expect(niceTicks({ min: 0, max: 99, count: 4 }).domain.max).toBe(100);
     expect(niceTicks({ min: 0, max: 85, count: 4 }).domain.max).toBe(100);
     expect(niceTicks({ min: 0, max: 85, count: 4, ceiling: 80 }).domain.max).toBe(80);
+  });
+});
+
+describe("niceTicks in a unit", () => {
+  const KIB = 1024;
+  const cases: Array<{ unit: string; max: number; allowed: (step: number) => boolean }> = [
+    ...[700, 5000, 300 * KIB, 7.3 * KIB ** 2, 900 * KIB ** 2, 3.2 * KIB ** 3].map((max) => ({
+      unit: "bytes",
+      max,
+      allowed: (step: number) => {
+        let scaled = step;
+        while (scaled >= KIB) scaled /= KIB;
+        return [1, 2, 5, 10, 20, 50, 100, 200, 500].includes(scaled);
+      },
+    })),
+    ...[40, 90, 240, 1500, 5000].map((max) => ({
+      unit: "s",
+      max,
+      allowed: (step: number) =>
+        [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].includes(step),
+    })),
+    ...[40_000, 240_000, 1_500_000].map((max) => ({
+      unit: "ms",
+      max,
+      allowed: (step: number) =>
+        [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800].includes(step / 1000),
+    })),
+    ...[7, 73, 730].map((max) => ({
+      unit: "count",
+      max,
+      allowed: (step: number) => [1, 2, 5].includes(step / 10 ** Math.floor(Math.log10(step))),
+    })),
+  ];
+  for (const { unit, max, allowed } of cases) {
+    it(`steps round for ${max} ${unit}`, () => {
+      const { ticks, step } = niceTicks({ min: 0, max, unit });
+      expect(allowed(step)).toBe(true);
+      expect(ticks.length).toBeGreaterThanOrEqual(3);
+      expect(ticks.length).toBeLessThanOrEqual(8);
+      expect(ticks.at(-1)).toBeGreaterThanOrEqual(max);
+    });
+  }
+
+  it("treats a rate like its base unit", () => {
+    expect(niceTicks({ min: 0, max: 5000, unit: "bytes/s" })).toEqual(
+      niceTicks({ min: 0, max: 5000, unit: "bytes" }),
+    );
+  });
+});
+
+describe("axisGutter", () => {
+  it("makes room for the time zone under short values", () => {
+    const zoneLabel = "GMT+5:30";
+    const width = axisGutter({ labels: ["0", "5"], zoneLabel });
+    // 10px text is at most 6px per character, plus the 6px beside the plot.
+    expect(width).toBeGreaterThanOrEqual(zoneLabel.length * 5.5 + 6);
+    expect(width).toBeGreaterThan(axisGutter({ labels: ["0", "5"], zoneLabel: "UTC" }));
   });
 });

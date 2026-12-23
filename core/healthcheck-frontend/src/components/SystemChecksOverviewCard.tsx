@@ -42,12 +42,12 @@ const MAX_ROWS = 6;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WINDOW_TICK_MS = 60_000;
 
-/** The mockup's axis under the strips: -24h, -18h, -12h, -6h, now. */
+/** The mockup's axis under the strips: 24 h ago, 18 h, 12 h, 6 h, now. */
 const AXIS_TICKS = [
-  { at: 0, label: "−24h" },
-  { at: 0.25, label: "−18h" },
-  { at: 0.5, label: "−12h" },
-  { at: 0.75, label: "−6h" },
+  { at: 0, label: "24 h ago" },
+  { at: 0.25, label: "18 h" },
+  { at: 0.5, label: "12 h" },
+  { at: 0.75, label: "6 h" },
   { at: 1, label: "now" },
 ];
 

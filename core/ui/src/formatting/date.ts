@@ -83,6 +83,22 @@ export function formatDateTimeSeconds(value: DateInput | null | undefined): stri
 }
 
 /**
+ * Like {@link formatDateTimeSeconds} with milliseconds ("Jan 5, 2025,
+ * 2:30:05.123 PM"), for things that start and end within one second, such as
+ * the steps of a trace.
+ */
+export function formatDateTimeMilliseconds(value: DateInput | null | undefined): string {
+  const date = toDate(value);
+  if (!date) return "";
+  return date.toLocaleString(undefined, {
+    ...DATE_TIME_FORMAT_OPTIONS,
+    second: "2-digit",
+    fractionalSecondDigits: 3,
+    timeZone: zone(),
+  });
+}
+
+/**
  * Format a date value as a time-of-day string with seconds on the viewer's
  * clock ("3:37:05 PM", or "15:37:05" on a 24-hour clock). Returns an empty
  * string for absent or invalid input.

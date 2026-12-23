@@ -36,6 +36,8 @@ import {
   ListMetricSeriesResultSchema,
   GetMetricBucketsSchema,
   GetMetricBucketsResultSchema,
+  GetMetricBucketsByLabelSchema,
+  GetMetricBucketsByLabelResultSchema,
   ListImportantEventsSchema,
   ListImportantEventsResultSchema,
   StreamOverviewSchema,
@@ -394,6 +396,26 @@ export const metricstreamContract = {
   })
     .input(GetMetricBucketsSchema)
     .output(GetMetricBucketsResultSchema),
+
+  /**
+   * The same buckets split by a label. The values are ranked on the server over
+   * all of them, so what has no series of its own is in `other`, never missing.
+   */
+  getMetricBucketsByLabel: proc({
+    ai: {
+      title: "Get metric buckets by label",
+      effect: "read",
+      callAssistant: true,
+      name: "metricstream.metricBucketsByLabel",
+      description:
+        "Query a metric's values over a time window split by one label (groupBy, found with {{tool:metricstream.listLabelKeys}}), one series of time buckets per label value. With many values it returns the largest ones by aggregation and adds up the rest in other. Use this to compare regions, status codes, hosts and the like; use {{tool:metricstream.metricBuckets}} for the metric as a whole.",
+    },
+    userType: "authenticated",
+    access: [metricstreamAccess.read],
+    instanceAccess: { by: "id", idParam: "streamId" },
+  })
+    .input(GetMetricBucketsByLabelSchema)
+    .output(GetMetricBucketsByLabelResultSchema),
 
   listImportantEvents: proc({
     ai: {

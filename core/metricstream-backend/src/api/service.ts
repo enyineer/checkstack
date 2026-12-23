@@ -3,6 +3,7 @@ import { ORPCError } from "@orpc/server";
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
+  ScopedQueryRunner,
   Logger,
   RpcClient,
   EmitHookFn,
@@ -19,6 +20,8 @@ import {
 import { AuthApi } from "@checkstack/auth-common";
 import {
   MAX_CHART_EXEMPLARS,
+  MAX_GROUP_BY_VALUES,
+  MAX_SELECTED_SERIES,
   MetricStreamConfigSchema,
   metricstreamResourceTypes,
   type MetricStream,
@@ -34,6 +37,11 @@ import {
   type ListMetricSeries,
   type GetMetricBuckets,
   type GetMetricBucketsResult,
+  type GetMetricBucketsByLabel,
+  type GetMetricBucketsByLabelResult,
+  type BucketGrain,
+  type LabelFilter,
+  type MetricBucketPoint,
   type ListImportantEvents,
   type ListImportantEventsResult,
   type ImportantEvent,
@@ -75,13 +83,15 @@ import {
   partitionWindowAtBoundary,
   foldMetricPointsByHour,
   mergeMetricPoints,
+  mergeSeriesTotals,
   readBucketPoints,
+  readSeriesTotals,
+  type SeriesTotals,
 } from "./buckets-merge";
+import { splitByLabel } from "./label-groups";
 
 /** How many stream-scoped rows to delete per batch in the deleteStream cascade. */
 const CASCADE_BATCH = 5000;
-/** Max concrete series a chart/aggregate selection resolves (label cardinality bound). */
-const MAX_SELECTED_SERIES = 20_000;
 /** Top metric names surfaced on the overview page. */
 const OVERVIEW_TOP_METRICS = 5;
 
@@ -119,6 +129,9 @@ export interface MetricstreamService extends MetricMultiStreamReads {
   listLabelValues(input: ListLabelValues): Promise<{ values: string[] }>;
   listMetricSeries(input: ListMetricSeries): Promise<{ series: MetricSeriesInfo[] }>;
   getMetricBuckets(input: GetMetricBuckets): Promise<GetMetricBucketsResult>;
+  getMetricBucketsByLabel(
+    input: GetMetricBucketsByLabel,
+  ): Promise<GetMetricBucketsByLabelResult>;
   listImportantEvents(input: ListImportantEvents): Promise<ListImportantEventsResult>;
   getStreamOverview(input: { streamId: string }): Promise<StreamOverview>;
 
@@ -193,16 +206,24 @@ export function createMetricstreamService({
     return row;
   }
 
-  /** Resolve the series ids a `(metricName, labelFilters)` selection matches. */
-  async function selectMatchingSeriesIds({
+  /**
+   * The series a `(metricName, labelFilters)` selection matches, each with its
+   * value of the `groupBy` label (null without one).
+   */
+  async function selectMatchingSeries({
     streamId,
     metricName,
     labelFilters,
+    groupBy,
   }: {
     streamId: string;
     metricName: string;
-    labelFilters?: { key: string; value: string }[];
-  }): Promise<string[]> {
+    labelFilters?: LabelFilter[];
+    groupBy?: string;
+  }): Promise<{
+    series: Array<{ id: string; value: string | null }>;
+    seriesLimit: number | undefined;
+  }> {
     const conditions = [
       eq(metricSeries.streamId, streamId),
       eq(metricSeries.name, metricName),
@@ -215,11 +236,95 @@ export function createMetricstreamService({
       );
     }
     const rows = await db
-      .select({ id: metricSeries.id })
+      .select({
+        id: metricSeries.id,
+        value:
+          groupBy === undefined
+            ? sql<string | null>`null`
+            : sql<string | null>`${metricSeries.labels} ->> ${groupBy}`,
+      })
       .from(metricSeries)
       .where(and(...conditions))
-      .limit(MAX_SELECTED_SERIES);
-    return rows.map((r) => r.id);
+      // Ordered, so a selection over the limit is the same one on every read.
+      .orderBy(metricSeries.id)
+      .limit(MAX_SELECTED_SERIES + 1);
+    return {
+      series: rows.slice(0, MAX_SELECTED_SERIES),
+      seriesLimit: rows.length > MAX_SELECTED_SERIES ? MAX_SELECTED_SERIES : undefined,
+    };
+  }
+
+  type Runner = ScopedQueryRunner<typeof schema>;
+
+  /**
+   * Run `read` with the tiers a window at `grain` is stored in. Minute grain is
+   * the minute tier. Hour grain is the hourly tier for the old part and minute
+   * buckets, not yet rolled up, for the recent one; both are read in one
+   * transaction, so a rollup in between cannot count a bucket twice or never.
+   */
+  async function withTiers<T>({
+    streamId,
+    from,
+    to,
+    grain,
+    read,
+  }: {
+    streamId: string;
+    from: Date;
+    to: Date;
+    grain: BucketGrain;
+    read: (args: {
+      runner: Runner;
+      tiers: Array<{ grain: BucketGrain; from: Date; to: Date }>;
+    }) => Promise<T>;
+  }): Promise<T> {
+    if (grain === "minute") {
+      return read({ runner: db, tiers: [{ grain: "minute", from, to }] });
+    }
+    const stream = await getStreamRowOrThrow(streamId);
+    const config = MetricStreamConfigSchema.parse(stream.config ?? {});
+    const { coarse, fine } = partitionWindowAtBoundary({
+      from,
+      to,
+      boundary: rollupBoundary({
+        now: now(),
+        minuteRetentionHours: config.minuteRetentionHours,
+      }),
+    });
+    return withScopedTransaction({
+      db,
+      run: (tx) =>
+        read({
+          runner: tx,
+          tiers: [
+            ...(coarse ? [{ grain: "hour" as const, ...coarse }] : []),
+            ...(fine ? [{ grain: "minute" as const, ...fine }] : []),
+          ],
+        }),
+    });
+  }
+
+  /** The points of a set of series over all tiers, in buckets of `grain`. */
+  async function readTieredPoints({
+    runner,
+    tiers,
+    seriesIds,
+    grain,
+  }: {
+    runner: Runner;
+    tiers: ReadonlyArray<{ grain: BucketGrain; from: Date; to: Date }>;
+    seriesIds: string[];
+    grain: BucketGrain;
+  }): Promise<MetricBucketPoint[]> {
+    let points: MetricBucketPoint[] = [];
+    for (const tier of tiers) {
+      const read = await readBucketPoints({ runner, seriesIds, ...tier });
+      points = mergeMetricPoints(
+        points,
+        tier.grain === grain ? read : foldMetricPointsByHour(read),
+      );
+    }
+    return points;
   }
 
   /** The unit registered for a metric name (null when it has none). */
@@ -577,11 +682,8 @@ export function createMetricstreamService({
     },
 
     async getMetricBuckets(input) {
-      const seriesIds = await selectMatchingSeriesIds({
-        streamId: input.streamId,
-        metricName: input.metricName,
-        labelFilters: input.labelFilters,
-      });
+      const { series, seriesLimit } = await selectMatchingSeries(input);
+      const seriesIds = series.map((s) => s.id);
       const grain = resolveGrain({
         from: input.from,
         to: input.to,
@@ -604,57 +706,65 @@ export function createMetricstreamService({
         limit: MAX_CHART_EXEMPLARS,
       });
 
-      if (grain === "minute") {
-        const points = await readBucketPoints({
-          runner: db,
-          seriesIds,
-          from: input.from,
-          to: input.to,
-          grain: "minute",
-        });
-        return { grain, unit, points, exemplars };
-      }
-
-      // Hour grain: coarse part from the hourly tier, recent fine part folded
-      // from minute buckets not yet rolled up, then merged by hour.
-      const stream = await getStreamRowOrThrow(input.streamId);
-      const config = MetricStreamConfigSchema.parse(stream.config ?? {});
-      const boundary = rollupBoundary({
-        now: now(),
-        minuteRetentionHours: config.minuteRetentionHours,
+      const points = await withTiers({
+        ...input,
+        grain,
+        read: ({ runner, tiers }) =>
+          readTieredPoints({ runner, tiers, seriesIds, grain }),
       });
-      const { coarse, fine } = partitionWindowAtBoundary({
+      return { grain, unit, points, exemplars, seriesLimit };
+    },
+
+    async getMetricBucketsByLabel(input) {
+      const { series, seriesLimit } = await selectMatchingSeries(input);
+      const seriesIds = series.map((s) => s.id);
+      const grain = resolveGrain({
         from: input.from,
         to: input.to,
-        boundary,
+        explicit: input.grain,
       });
-      const points = await withScopedTransaction({
-        db,
-        run: async (tx) => {
-          const coarsePoints = coarse
-            ? await readBucketPoints({
-                runner: tx,
-                seriesIds,
-                from: coarse.from,
-                to: coarse.to,
-                grain: "hour",
-              })
-            : [];
-          const finePoints = fine
-            ? foldMetricPointsByHour(
-                await readBucketPoints({
-                  runner: tx,
-                  seriesIds,
-                  from: fine.from,
-                  to: fine.to,
-                  grain: "minute",
-                }),
-              )
-            : [];
-          return mergeMetricPoints(coarsePoints, finePoints);
+      const unit = await readMetricUnit(input);
+      if (seriesIds.length === 0) return { grain, unit, groups: [], other: null };
+      return withTiers({
+        ...input,
+        grain,
+        read: async ({ runner, tiers }) => {
+          let totals = new Map<string, SeriesTotals>();
+          for (const tier of tiers) {
+            totals = mergeSeriesTotals({
+              a: totals,
+              b: await readSeriesTotals({ runner, seriesIds, ...tier }),
+            });
+          }
+          const split = splitByLabel({
+            series,
+            totals,
+            aggregation: input.aggregation,
+            limit: MAX_GROUP_BY_VALUES,
+          });
+          // At most MAX_GROUP_BY_VALUES reads, one after the other: they share
+          // one connection.
+          const points = (ids: string[]) =>
+            readTieredPoints({ runner, tiers, seriesIds: ids, grain });
+          const groups: GetMetricBucketsByLabelResult["groups"] = [];
+          for (const group of split.groups) {
+            groups.push({ value: group.value, points: await points(group.seriesIds) });
+          }
+          return {
+            grain,
+            unit,
+            groups,
+            other:
+              split.other === null
+                ? null
+                : {
+                    valueCount: split.other.valueCount,
+                    points: await points(split.other.seriesIds),
+                  },
+            seriesLimit,
+          };
         },
       });
-      return { grain: "hour", unit, points, exemplars };
     },
 
     async listImportantEvents({ streamId, cursor, limit }) {

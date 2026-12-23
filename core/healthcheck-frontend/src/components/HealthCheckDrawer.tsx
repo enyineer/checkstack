@@ -548,6 +548,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   }
                 >
                   <StackedTimeline
+                    unit="run"
                     buckets={bucketsToStacked({
                       buckets: chartContext.buckets,
                     })}

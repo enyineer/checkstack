@@ -1,10 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { Shift } from "@checkstack/oncall-common";
 import {
-  colorIndexFor,
+  personStyles,
   dayMarks,
   describeBar,
-  TIMELINE_COLORS,
   timelineBars,
 } from "./timeline.logic";
 
@@ -54,27 +53,24 @@ describe("timelineBars", () => {
     expect(timelineBars({ shifts: [], from: to, to: from })).toEqual([]);
   });
 
-  test("an unnamed external person still gets a label and a stable color", () => {
+  test("an unnamed external person still gets a label", () => {
     const [bar] = timelineBars({
       shifts: [{ user: { userId: null, name: "Gina" }, start: from, end: to }],
       from,
       to,
     });
     expect(bar!.name).toBe("Gina");
-    expect(bar!.colorIndex).toBe(colorIndexFor({ userKey: "Gina" }));
   });
 });
 
-describe("colorIndexFor", () => {
-  test("is stable and inside the palette", () => {
-    expect(colorIndexFor({ userKey: "alice" })).toBe(
-      colorIndexFor({ userKey: "alice" }),
+describe("personStyles", () => {
+  test("two people never look alike, whatever the order of the shifts", () => {
+    const shifts = Array.from({ length: 14 }, (_, i) =>
+      shift(`user-${i}`, "2026-01-07T00:00:00Z", "2026-01-08T00:00:00Z"),
     );
-    for (const id of ["a", "b", "c", "user-1", "user-2", "x".repeat(40)]) {
-      const index = colorIndexFor({ userKey: id });
-      expect(index).toBeGreaterThanOrEqual(0);
-      expect(index).toBeLessThan(TIMELINE_COLORS);
-    }
+    const styles = personStyles({ shifts });
+    expect(new Set([...styles.values()].map((s) => `${s.color} ${s.dash}`)).size).toBe(14);
+    expect([...personStyles({ shifts: shifts.toReversed() })]).toEqual([...styles]);
   });
 });
 

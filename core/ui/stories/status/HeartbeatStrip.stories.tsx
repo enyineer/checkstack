@@ -142,3 +142,22 @@ export const VeryManyBuckets: Story = {
     </div>
   ),
 };
+
+/** 0, 1, 90 and 1000 buckets in 240 px: always something to see, and the worst wins. */
+export const AnyNumberOfBucketsNarrow: Story = {
+  render: () => (
+    <div className="w-[240px] space-y-3">
+      {[0, 1, 90, 1000].map((count) => (
+        <HeartbeatStrip
+          key={count}
+          ariaLabel={`${count} buckets`}
+          buckets={Array.from({ length: count }, (_, i) => ({
+            status: i === 500 || i === 45 ? ("down" as const) : ("up" as const),
+            start: new Date(END - (count - i) * 60_000),
+            end: new Date(END - (count - i - 1) * 60_000),
+          }))}
+        />
+      ))}
+    </div>
+  ),
+};

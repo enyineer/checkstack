@@ -111,7 +111,7 @@ describe("HeartbeatStrip", () => {
       <HeartbeatStrip buckets={buckets} ariaLabel="5 h" axis="auto" />,
     );
     expect(getByText("now")).toBeDefined();
-    expect(getByText("−5h")).toBeDefined();
+    expect(getByText("5 h ago")).toBeDefined();
   });
 
   it("makes buckets clickable when asked", () => {

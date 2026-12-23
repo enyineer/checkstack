@@ -18,7 +18,7 @@ const roughDay = stackedStatusBuckets({ buckets: 48, seed: 11, incidentAt: 30 })
 export const MostlyHealthy: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline
+      <StackedTimeline unit="run"
         buckets={healthyDay}
         ariaLabel="Run status distribution over the last 24 hours"
       />
@@ -29,7 +29,7 @@ export const MostlyHealthy: Story = {
 export const WithIncident: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline
+      <StackedTimeline unit="run"
         buckets={roughDay}
         ariaLabel="Run status distribution over the last 24 hours"
       />
@@ -40,7 +40,7 @@ export const WithIncident: Story = {
 export const PassFail: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline
+      <StackedTimeline unit="run"
         buckets={roughDay.map((b) => ({
           ...b,
           counts: {
@@ -58,7 +58,7 @@ export const PassFail: Story = {
 export const Downsampled: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline
+      <StackedTimeline unit="run"
         buckets={stackedStatusBuckets({ buckets: 300, seed: 4, incidentAt: 220 })}
         maxBars={60}
         ariaLabel="Run status distribution, downsampled from 300 buckets"
@@ -70,7 +70,7 @@ export const Downsampled: Story = {
 export const Empty: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline buckets={[]} ariaLabel="Run status distribution" />
+      <StackedTimeline unit="run" buckets={[]} ariaLabel="Run status distribution" />
     </div>
   ),
 };
@@ -86,7 +86,7 @@ export const LightAndDark: Story = {
           <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
             {theme}
           </p>
-          <StackedTimeline
+          <StackedTimeline unit="run"
             buckets={roughDay}
             ariaLabel="Run status distribution over the last 24 hours"
           />
@@ -100,7 +100,7 @@ export const LightAndDark: Story = {
 export const SingleBucket: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline
+      <StackedTimeline unit="run"
         buckets={stackedStatusBuckets({ buckets: 1 })}
         ariaLabel="A single bucket"
       />
@@ -112,7 +112,7 @@ export const SingleBucket: Story = {
 export const AllZero: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline
+      <StackedTimeline unit="run"
         buckets={stackedStatusBuckets({ buckets: 12 }).map((b) => ({
           ...b,
           counts: { ok: 0, warn: 0, down: 0 },
@@ -127,7 +127,7 @@ export const AllZero: Story = {
 export const DailyBuckets: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline
+      <StackedTimeline unit="run"
         buckets={dailyStatusBuckets()}
         ariaLabel="Daily run status over the last 30 days"
       />
@@ -139,7 +139,7 @@ export const DailyBuckets: Story = {
 export const VeryLargeCounts: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline
+      <StackedTimeline unit="run"
         buckets={stackedStatusBuckets({ buckets: 48, incidentAt: 20 }).map((b) => ({
           ...b,
           counts: {
@@ -158,7 +158,7 @@ export const VeryLargeCounts: Story = {
 export const TinyNextToHuge: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline
+      <StackedTimeline unit="run"
         buckets={[
           { start: 0, end: 3_600_000, counts: { ok: 10_000 } },
           { start: 3_600_000, end: 7_200_000, counts: { ok: 1 } },
@@ -174,7 +174,7 @@ export const TinyNextToHuge: Story = {
 export const AllLayersCustomLabels: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <StackedTimeline
+      <StackedTimeline unit="run"
         buckets={stackedStatusBuckets({ buckets: 40, incidentAt: 18 }).map((b, i) => ({
           ...b,
           counts: { ...b.counts, unknown: i % 5 === 0 ? 3 : 0 },
@@ -190,7 +190,7 @@ export const LowPower: Story = {
   render: () => (
     <LowPowerScope>
       <div className="max-w-2xl">
-        <StackedTimeline buckets={roughDay} ariaLabel="Run status (reduced motion)" />
+        <StackedTimeline unit="run" buckets={roughDay} ariaLabel="Run status (reduced motion)" />
       </div>
     </LowPowerScope>
   ),

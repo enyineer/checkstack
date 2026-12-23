@@ -37,7 +37,7 @@ export const DateOnly: Story = {
 export const AllModes: Story = {
   render: () => (
     <dl className="grid max-w-sm grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-      {(["relative", "datetime", "datetime-seconds", "date", "time"] as const).map((mode) => (
+      {(["relative", "datetime", "datetime-seconds", "datetime-ms", "date", "time"] as const).map((mode) => (
         <div key={mode} className="contents">
           <dt className="text-muted-foreground">{mode}</dt>
           <dd><DateTimeText value={fiveMinutesAgo} mode={mode} /></dd>

@@ -1,9 +1,10 @@
 import React from "react";
-import { usePerformance } from "@checkstack/ui";
+import { SeriesSwatch, usePerformance, type SeriesStyle } from "@checkstack/ui";
 import type { Shift } from "@checkstack/oncall-common";
 import {
   dayMarks,
   describeBar,
+  personStyles,
   timelineBars,
   type TimelineBar,
 } from "../timeline.logic";
@@ -38,6 +39,10 @@ export const ScheduleTimeline: React.FC<{
   const marks = React.useMemo(
     () => dayMarks({ from, to, timeZone }),
     [from, to, timeZone],
+  );
+  const styles = React.useMemo(
+    () => personStyles({ shifts: rows.flatMap((row) => row.shifts) }),
+    [rows],
   );
   const barsByRow = React.useMemo(
     () =>
@@ -100,6 +105,7 @@ export const ScheduleTimeline: React.FC<{
                     <Block
                       key={bar.key}
                       bar={bar}
+                      style={styles.get(bar.userKey)}
                       timeZone={timeZone}
                       animate={!isLowPower}
                     />
@@ -121,21 +127,22 @@ export const ScheduleTimeline: React.FC<{
 
 const Block: React.FC<{
   bar: TimelineBar;
+  style: SeriesStyle | undefined;
   timeZone: string;
   animate: boolean;
-}> = ({ bar, timeZone, animate }) => {
+}> = ({ bar, style, timeZone, animate }) => {
   const label = describeBar({ bar, timeZone });
   return (
     <li
-      className={`absolute inset-y-0.5 overflow-hidden flex items-center rounded-sm px-1.5 text-xs leading-5 text-primary-foreground ${animate ? "transition-opacity hover:opacity-80" : ""}`}
+      className={`absolute inset-y-0.5 overflow-hidden flex items-center gap-1 rounded-sm border border-border-strong bg-surface-inset px-1 text-xs leading-5 text-foreground ${animate ? "transition-opacity hover:opacity-80" : ""}`}
       style={{
         left: `${bar.leftPercent}%`,
         width: `${bar.widthPercent}%`,
-        backgroundColor: `hsl(var(--chart-${bar.colorIndex + 1}))`,
       }}
       title={label}
       aria-label={label}
     >
+      {style && <SeriesSwatch filled color={style.color} dash={style.dash} />}
       <span className="block min-w-0 truncate">{bar.name}</span>
     </li>
   );

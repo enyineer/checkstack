@@ -5,6 +5,8 @@ import { RowButton, StatusGlyph, cn, statusKindStyles, getDisplayIntlZone, IdTex
 import { LOG_LEVEL_STATUS } from "../lib/palette";
 import { LogsOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
+import { PanelNote } from "../components/PanelNote";
+import { panelNote } from "../lib/series-names";
 
 function timeLabel(ts: number): string {
   const d = new Date(ts);
@@ -60,6 +62,9 @@ const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = 
               {v}
             </p>
           ))}
+          {entry.omittedAttributes !== undefined && (
+            <p className="text-muted-foreground">+{entry.omittedAttributes} more attributes</p>
+          )}
         </div>
       )}
     </div>
@@ -84,11 +89,15 @@ export const LogsViz: React.FC<VisualizationProps> = ({ frames, options: raw }) 
       />
     );
   }
+  const note = panelNote({ frames });
   return (
-    <div className="h-full w-full overflow-auto">
-      {entries.map((e) => (
-        <LogRow key={e.id} entry={e} showTime={options.showTime} wrap={options.wrapLines} />
-      ))}
+    <div className="flex h-full w-full flex-col">
+      <div className="min-h-0 w-full flex-1 overflow-auto">
+        {entries.map((e) => (
+          <LogRow key={e.id} entry={e} showTime={options.showTime} wrap={options.wrapLines} />
+        ))}
+      </div>
+      {note !== undefined && <PanelNote>{note}</PanelNote>}
     </div>
   );
 };

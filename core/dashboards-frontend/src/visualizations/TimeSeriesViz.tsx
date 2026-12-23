@@ -9,14 +9,17 @@ import {
   SeriesLegend,
   assignSeriesStyles,
   cn,
+  legendHeightPx,
   nextHiddenSet,
+  useLegendRowPx,
   type PlotBand,
   type PlotLine,
   type PlotSeries,
   type SeriesLegendItem,
 } from "@checkstack/ui";
 import { formatTimeSpan, formatTimestamp, formatValue } from "../lib/format";
-import { THRESHOLD_CSS } from "../lib/thresholds";
+import { THRESHOLD_CSS, THRESHOLD_TEXT_CSS } from "../lib/thresholds";
+import { seriesDisplayNames, panelNote } from "../lib/series-names";
 import {
   allIntegers,
   bucketSeries,
@@ -31,8 +34,7 @@ import {
   parseOptions,
 } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
-
-const LEGEND_ROW_PX = 22;
+import { PANEL_NOTE_PX, PanelNote } from "../components/PanelNote";
 
 /**
  * Multi-series time series on the shared chart kit: lines, areas or bars
@@ -61,9 +63,17 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
 
   // Styles are assigned over ALL series so hiding one never recolours the rest.
   const styles = useMemo(
-    () => assignSeriesStyles({ ids: series.map((s) => s.id) }),
+    () =>
+      assignSeriesStyles({
+        ids: series.map((s) => s.id),
+        otherIds: new Set(
+          series.filter((s) => s.otherCount !== undefined).map((s) => s.id),
+        ),
+      }),
     [series],
   );
+  const names = useMemo(() => seriesDisplayNames({ series }), [series]);
+  const rowPx = useLegendRowPx();
   const visible = useMemo(
     () => series.filter((s) => !hidden.has(s.id)),
     [series, hidden],
@@ -100,7 +110,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
       const style = styles.get(s.id);
       return {
         id: s.id,
-        label: s.name,
+        label: names.get(s.id) ?? s.name,
         color: style?.color ?? "hsl(var(--chart-1))",
         dash: style?.dash,
         points:
@@ -109,7 +119,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
             : rowsToPlotPoints({ rows, id: s.id }),
       };
     });
-  }, [visible, styles, bucketMs, fromMs, toMs]);
+  }, [visible, styles, names, bucketMs, fromMs, toMs]);
 
   const integers = useMemo(() => allIntegers({ series: visible }), [visible]);
   const summary = useMemo(
@@ -141,6 +151,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
         ? thresholdSteps.map((step) => ({
             value: step.value,
             color: THRESHOLD_CSS[step.color],
+            labelColor: THRESHOLD_TEXT_CSS[step.color],
           }))
         : [],
     [options.thresholdDisplay, thresholdSteps],
@@ -168,7 +179,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
     const rowUnit = options.unit === "none" ? s.unit : options.unit;
     return {
       id: s.id,
-      label: s.name,
+      label: names.get(s.id) ?? s.name,
       color: style?.color ?? "hsl(var(--chart-1))",
       dash: style?.dash,
       values: options.legendValues
@@ -178,14 +189,19 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
         : undefined,
     };
   });
+  const note = panelNote({ frames });
+  // Whole rows only, more of them in a taller panel; "+N more" names the rest.
   const legendHeight =
     options.legend === "hidden" || vertical
       ? 0
-      : Math.min(
-          96,
-          (series.length + (options.legendValues ? 1 : 0)) * LEGEND_ROW_PX + 6,
-        );
-  const chartHeight = Math.max(60, height - legendHeight);
+      : legendHeightPx({
+          count: series.length,
+          rowPx,
+          hasHeader: options.legendValues,
+          panelHeightPx: height,
+        });
+  const contentHeight = height - (note === undefined ? 0 : PANEL_NOTE_PX);
+  const chartHeight = Math.max(60, contentHeight - legendHeight);
 
   // Side-by-side bars thinner than ~5px are unreadable: stack them instead.
   const plotWidthPx = Math.max(20, chartWidth - 64);
@@ -197,66 +213,71 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
     bars && visible.length > 1 && (slotPx * 0.72) / visible.length < 5;
 
   return (
-    <div
-      className={cn("flex h-full w-full", vertical ? "flex-row" : "flex-col")}
-    >
-      <MultiSeriesChart
-        className="min-w-0 flex-1"
-        series={plotSeries}
-        kind={options.style}
-        stacked={options.stacked || stackBars}
-        bucketMs={bucketMs}
-        from={fromMs}
-        to={toMs}
-        yMin={options.min}
-        yMax={options.max}
-        includeValues={thresholdValues}
-        integerTicks={integers}
-        formatY={fmt}
-        formatX={({ t, bucketMs: bucket }) =>
-          bucket === undefined
-            ? formatTimestamp(t)
-            : formatTimeSpan({ from: t - bucket / 2, to: t + bucket / 2 })
-        }
-        bands={bands}
-        lines={lines}
-        lineWidth={options.lineWidth}
-        fillOpacity={options.fillOpacity / 100}
-        connectNulls={options.connectNulls}
-        height={chartHeight}
-        onRangeSelect={
-          onTimeRangeChange
-            ? ({ from, to }) =>
-                onTimeRangeChange({
-                  from: new Date(from).toISOString(),
-                  to: new Date(to).toISOString(),
-                })
-            : undefined
-        }
-      />
-      {options.legend !== "hidden" && (
-        <SeriesLegend
-          items={legendItems}
-          hidden={hidden}
-          onToggle={({ id, isolate }) =>
-            setHidden((prev) =>
-              nextHiddenSet({
-                hidden: prev,
-                allIds: series.map((s) => s.id),
-                id,
-                isolate,
-              }),
-            )
+    <div className="flex h-full w-full flex-col">
+      <div
+        className={cn("flex min-h-0 w-full flex-1", vertical ? "flex-row" : "flex-col")}
+      >
+        <MultiSeriesChart
+          className={vertical ? "min-w-0 flex-1" : "min-w-0 shrink-0"}
+          series={plotSeries}
+          kind={options.style}
+          stacked={options.stacked || stackBars}
+          bucketMs={bucketMs}
+          from={fromMs}
+          to={toMs}
+          yMin={options.min}
+          yMax={options.max}
+          includeValues={thresholdValues}
+          integerTicks={integers}
+          unit={unit}
+          formatY={fmt}
+          formatX={({ t, bucketMs: bucket }) =>
+            bucket === undefined
+              ? formatTimestamp(t)
+              : formatTimeSpan({ from: t - bucket / 2, to: t + bucket / 2 })
           }
-          onShowAll={() => setHidden(new Set())}
-          valueColumns={options.legendValues ? summary.columns : undefined}
-          widthPx={vertical ? legendWidth : undefined}
-          maxHeightPx={vertical ? undefined : legendHeight + 18}
-          className={
-            vertical ? "shrink-0 border-l border-border pl-2" : "pt-1"
+          bands={bands}
+          lines={lines}
+          lineWidth={options.lineWidth}
+          fillOpacity={options.fillOpacity / 100}
+          connectNulls={options.connectNulls}
+          height={chartHeight}
+          onRangeSelect={
+            onTimeRangeChange
+              ? ({ from, to }) =>
+                  onTimeRangeChange({
+                    from: new Date(from).toISOString(),
+                    to: new Date(to).toISOString(),
+                  })
+              : undefined
           }
         />
-      )}
+        {options.legend !== "hidden" && (
+          <SeriesLegend
+            items={legendItems}
+            hidden={hidden}
+            onToggle={({ id, isolate }) =>
+              setHidden((prev) =>
+                nextHiddenSet({
+                  hidden: prev,
+                  allIds: series.map((s) => s.id),
+                  id,
+                  isolate,
+                }),
+              )
+            }
+            onShowAll={() => setHidden(new Set())}
+            valueColumns={options.legendValues ? summary.columns : undefined}
+            widthPx={vertical ? legendWidth : undefined}
+            maxHeightPx={vertical ? contentHeight : legendHeight}
+            filled={bars}
+            className={
+              vertical ? "shrink-0 border-l border-border pl-2" : "shrink-0"
+            }
+          />
+        )}
+      </div>
+      {note !== undefined && <PanelNote>{note}</PanelNote>}
     </div>
   );
 };
