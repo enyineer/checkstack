@@ -5,8 +5,8 @@ import {
   requiredMessage,
   storedDurationToMs,
   type FieldDurationHint,
-  withoutFullStop,
 } from "@checkstack/common";
+import { withoutFullStop } from "@checkstack/common/host";
 import { midSentence, rangeMessage } from "@checkstack/common/host";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";

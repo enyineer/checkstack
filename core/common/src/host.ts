@@ -121,3 +121,4 @@ export {
   isUnreachableError,
 } from "./user-facing-error";
 export { getSecretId } from "./zod-config";
+export { withoutFullStop } from "./glossary";

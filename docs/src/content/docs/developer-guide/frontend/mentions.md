@@ -171,7 +171,7 @@ export const IncidentMentionRegistrar = () => {
   // type always render as plain text.
   useEffect(() => {
     setMentionResolve({
-      type: "incident",
+      mention: incidentMention,
       resolveRefs: async ({ ids }) => {
         const { incidents } = await client.resolveIncidentRefs.call({ ids });
         return incidents.map((incident) => incident.id);
@@ -275,21 +275,18 @@ a reference needs no lookup.
 
 ## Test it
 
-Mount your registrar and ask the picker's own search:
+Mount your registrar and search like the picker does:
 
 ```tsx
 import "@checkstack/test-utils-frontend/setup";
 import { waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
-import { registerMentionRoutes, searchMentions } from "@checkstack/frontend-api";
 import { mockApi, renderPlugin } from "@checkstack/test-utils-frontend";
 import { WidgetsApi } from "@acme/widgets-common";
 import widgetsPlugin from "./index";
 
 it("suggests a widget by its name", async () => {
-  // The app does this when it registers your plugin.
-  for (const mention of widgetsPlugin.mentions ?? []) registerMentionRoutes(mention);
-  await renderPlugin({
+  const view = await renderPlugin({
     plugin: widgetsPlugin,
     extension: "widgets.mention-registrar",
     apis: [
@@ -299,7 +296,7 @@ it("suggests a widget by its name", async () => {
     ],
   });
   await waitFor(async () => {
-    expect(await searchMentions({ query: "lob" })).toMatchObject([{ label: "Lobby" }]);
+    expect(await view.searchMentions({ query: "lob" })).toMatchObject([{ label: "Lobby" }]);
   });
 });
 ```

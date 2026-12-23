@@ -42,3 +42,4 @@ export {
 export { revealTarget } from "./shell-navigation";
 export { resolveMobilePresentation } from "./slots";
 export { TextResolverProvider } from "./use-text";
+export { registerMentionRoutes, searchMentions } from "./mentions";

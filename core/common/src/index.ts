@@ -426,7 +426,6 @@ export {
   issueText,
   loadErrorText,
   requiredMessage,
-  withoutFullStop,
   type DoneVerb,
 } from "./glossary";
 export * from "./measured-value";

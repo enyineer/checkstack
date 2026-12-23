@@ -1,4 +1,4 @@
-import { withoutFullStop } from "@checkstack/common";
+import { withoutFullStop } from "@checkstack/common/host";
 import React from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, X } from "lucide-react";
 import { cn, focusRing, touchTarget, touchTargetHeight } from "../../utils";

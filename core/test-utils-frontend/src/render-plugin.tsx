@@ -1,7 +1,11 @@
 import type { ComponentType, ReactNode } from "react";
 import { render, type RenderResult } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { AppQueryClient } from "@checkstack/frontend-api/host";
+import {
+  AppQueryClient,
+  registerMentionRoutes,
+  searchMentions,
+} from "@checkstack/frontend-api/host";
 import { MemoryRouter, Route, Routes } from "react-router";
 import {
   ApiProvider,
@@ -97,6 +101,8 @@ export interface RenderPluginResult extends RenderResult {
   persona: Persona;
   /** The route's gate refused the persona, so the page never mounted. */
   accessDenied: boolean;
+  /** What the `#` picker offers for a text, from the plugin's `mentions`. */
+  searchMentions: typeof searchMentions;
 }
 
 type PageComponent = ComponentType<Record<string, unknown>>;
@@ -199,6 +205,9 @@ export async function renderPlugin({
     throw new Error("renderPlugin needs `plugin` to mount a route or extension.");
   }
 
+  // The app does this when it registers the plugin.
+  for (const mention of plugin?.mentions ?? []) registerMentionRoutes(mention);
+
   const calls: RecordedRpcCall[] = [];
   const queryClient = new AppQueryClient({
     defaultOptions: {
@@ -282,6 +291,7 @@ export async function renderPlugin({
     calls,
     persona: as,
     accessDenied,
+    searchMentions,
   };
 }
 

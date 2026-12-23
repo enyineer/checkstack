@@ -1,6 +1,7 @@
 import "./setup";
 import { describe, expect, it } from "bun:test";
 import { fireEvent } from "@testing-library/react";
+import { useEffect } from "react";
 import {
   accessApiRef,
   createFrontendPlugin,
@@ -9,6 +10,8 @@ import {
   readyData,
   useApi,
   UserMenuItemsSlot,
+  setMentionSearch,
+  type PluginMention,
 } from "@checkstack/frontend-api";
 import { useConfirm } from "@checkstack/ui";
 import {
@@ -254,6 +257,34 @@ describe("renderPlugin", () => {
       extension: "widgets.user-menu.widgets",
     });
     expect(view.queryByText("Widgets")).not.toBeNull();
+  });
+
+  it("answers the mention picker from the plugin's own registrar", async () => {
+    const mention: PluginMention = {
+      type: "widget",
+      label: "Widgets",
+      toRoute: ({ id }) => `/widgets/${id}`,
+    };
+    const Registrar = () => {
+      useEffect(() => {
+        setMentionSearch({
+          mention,
+          search: async ({ query }) =>
+            [{ id: "w1", label: "Lobby" }].filter(({ label }) =>
+              label.toLowerCase().includes(query),
+            ),
+        });
+      }, []);
+      return <></>;
+    };
+    const view = await renderPlugin({
+      plugin: { ...widgetsPlugin, mentions: [mention] },
+      ui: <Registrar />,
+    });
+    expect(await view.searchMentions({ query: "lob" })).toMatchObject([
+      { type: "widget", label: "Lobby", displayName: "Widgets" },
+    ]);
+    expect(await view.searchMentions({ query: "zzz" })).toEqual([]);
   });
 
   it("mounts any element under the same providers", async () => {

@@ -615,7 +615,6 @@
       "validateSecretIds": "function",
       "wholeValue": "function",
       "withConfigMeta": "function",
-      "withoutFullStop": "function",
       "withoutSystemFilter": "function",
       "withoutUnfinishedRules": "function",
       "worstStatus": "function",
@@ -735,7 +734,8 @@
       "subRouteSectionClash": "function",
       "tarballPluginSourceSchema": "const",
       "testRuleIds": "function",
-      "versionApiUrl": "function"
+      "versionApiUrl": "function",
+      "withoutFullStop": "function"
     }
   },
   "patterns": []

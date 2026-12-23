@@ -3067,11 +3067,6 @@ function wholeValue<T extends z.ZodTypeAny>(schema: T): T
 function withConfigMeta<T extends z.ZodTypeAny>({ schema, meta, }: { schema: T; meta: PlainConfigMeta; }): T
 ```
 
-### withoutFullStop
-```ts
-function withoutFullStop({ text }: { text: string; }): string
-```
-
 ### withoutSystemFilter
 ```ts
 function withoutSystemFilter({ searchParams, }: { searchParams: URLSearchParams; }): URLSearchParams
