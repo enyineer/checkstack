@@ -77,7 +77,7 @@ export default createBackendPlugin({
 
 | Phase | You write | What belongs there |
 |-------|-----------|--------------------|
-| `register(env)` | `env.registerInit`, `registerResource`, `registerCapabilities`, `registerAccessRules`, `registerService`, `registerExtensionPoint`, `registerCleanup`, `registerReadinessCheck`, `registerShutdownHook`, `onUserDeleted` | Declarations the host must know before it orders plugins. `register` may be `async` (the loader awaits it before sorting). Calling `env.getExtensionPoint` here throws. |
+| `register(env)` | `env.registerInit`, `registerResource`, `registerCapabilities`, `registerAccessRules`, `registerService`, `registerServiceFactory`, `registerExtensionPoint`, `registerCleanup`, `registerReadinessCheck`, `registerShutdownHook`, `onUserDeleted` | Declarations the host must know before it orders plugins. `register` may be `async` (the loader awaits it before sorting). Calling `env.getExtensionPoint` here throws. |
 | `init` | The `init` callback of `registerInit` | Build services and routers, `rpc.registerRouter`, `env.registerSettings`, `env.registerJob`, `env.registerWorker`, contribute to other plugins' extension points. Do not call other plugins here. |
 | `afterPluginsReady` | The callback of `registerInit` | Cross-plugin RPC calls, `onHook` subscriptions, `emitHook`. Receives `initResult`. |
 
@@ -102,6 +102,7 @@ At boot the host does this, in order:
 | `registerWorker(worker)` | `register` or `init` | A queue worker; returns a typed `enqueue`. |
 | `onUserDeleted({ handler, workerGroup? })` | `register`, `init` or `afterPluginsReady` | Clean up your data when a user is deleted. |
 | `registerService({ ref, impl })` | `register` | Offer a service to other plugins. |
+| `registerServiceFactory({ ref, factory })` | `register` | Offer a service that is built once per consumer: `factory({ consumer })` gets the metadata of the plugin that asks. Use it when the service must know who calls it. |
 | `getService(ref)` | `init` and later | Resolve a service by ref at runtime. |
 | `registerExtensionPoint({ ref, create })` | `register` | Offer an extension point other plugins contribute to. |
 | `getExtensionPoint(ref)` | `init` and later | The handle for contributing to an extension point, bound to your plugin. |
@@ -327,9 +328,9 @@ export const MyfeatureApi = createClientDefinition({ plugin: pluginMetadata, con
 |-------|--------------|
 | `"anonymous"` | Anyone, no authentication |
 | `"public"` | Anyone the rule allows, including anonymous callers that hold it |
-| `"user"` | Signed-in users and applications only |
+| `"user"` | Signed-in users only. An application (API key) is refused |
 | `"service"` | Backend-to-backend calls only (`serviceScope` can restrict the plugin ids) |
-| `"authenticated"` | Users or services, authenticated |
+| `"authenticated"` | Signed-in users, applications and services |
 
 The types enforce the rest of the metadata:
 
@@ -664,6 +665,9 @@ Every emitted hook carries the actor that caused it (`user`, `application`, `ser
 | `accessRulesRegistered` | `{ pluginId, accessRules }` | A plugin registered access rules |
 | `configUpdated` | `{ pluginId, key, value }` | Configuration or a setting changed (value redacted) |
 | `userDeleted` | `{ userId }` | A user was deleted; prefer `env.onUserDeleted` |
+| `resourceCreated` | `{ resourceType, ids }` | Resources of a team-scopable type were created (a system, a health check, ...) |
+| `resourceUpdated` | `{ resourceType, ids, changedFields? }` | Resources changed; without `changedFields`, treat everything as changed |
+| `resourceDeleted` | `{ resourceType, ids }` | Resources were deleted. Subscribe if you store ids of another plugin's resource, and remove your rows for them |
 | `pluginInitialized` | `{ pluginId }` | A plugin finished `init`; `pluginId` is its `metadata.pluginId` |
 | `pluginsReady` | none | Instance-local: every plugin's `afterPluginsReady` completed at boot |
 | `pluginInstallationRequested` | `{ packageName, pluginPath }` | Install broadcast; `packageName` is the npm package name |

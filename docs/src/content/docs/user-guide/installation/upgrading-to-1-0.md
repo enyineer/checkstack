@@ -42,4 +42,4 @@ What you built around Checkstack keeps working too: bookmarks and links in old m
 
 A plugin states which Checkstack versions it supports. One that does not support this version stays switched off and keeps its data; the notice after the upgrade names it, and so does **Settings > Platform > Plugins**. Install a version made for 1.0 when its author publishes one.
 
-If you write plugins or maintain an API client, read [Upgrading to 1.0 for plugin authors](/checkstack/developer-guide/getting-started/upgrading-to-1-0/) and [API changes in 1.0](/checkstack/developer-guide/reference/api-changes-1-0/).
+If you write plugins or maintain an API client, read [Plugin API overview](/checkstack/developer-guide/getting-started/plugin-api-overview/) and [API changes in 1.0](/checkstack/developer-guide/reference/api-changes-1-0/).

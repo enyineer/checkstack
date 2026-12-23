@@ -156,8 +156,8 @@ export const ItemApi = createClientDefinition({ plugin: pluginMetadata, contract
 | `userType` | Who may call it |
 | --- | --- |
 | `"public"` | Everybody. The access rules are checked, for a guest with the rules of the anonymous role. |
-| `"authenticated"` | A signed-in user or an application. |
-| `"user"` | A signed-in user. |
+| `"authenticated"` | A signed-in user, an application (API key) or another backend plugin. |
+| `"user"` | A signed-in user. An application is refused. |
 | `"service"` | Another backend plugin. |
 | `"anonymous"` | Everybody, without any access check. |
 

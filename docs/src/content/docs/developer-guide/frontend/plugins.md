@@ -77,6 +77,7 @@ export * from "./api";
 | `settings` | Settings pages and sections (`pages`, `sections`). |
 | `redirects` | Function redirects for old URLs whose target depends on the query. |
 | `mentions` | The routing half of mention providers for record types you own. |
+| `displayNames` | Names for the ids of definitions you own, so pages never show a raw id. See [Display names](/checkstack/developer-guide/frontend/display-names/). |
 | `apis` | API implementations offered to other plugins, each built with `defineApi({ ref, factory })`, which checks that the factory returns the type of the ref. Most plugins offer none; omit it. Factories are resolved lazily and memoized (`createApiResolver`), so `deps.get(otherRef)` works whichever plugin registered first and an unrelated plugin installing does not rebuild your API. The registry rejects a ref provided twice, a ref the host owns (`core.logger`, `core.fetch`, `core.rpc`) and, for a plugin installed at runtime, a ref not named `<pluginId>.<name>`. |
 
 ## Routes, placement and gates
