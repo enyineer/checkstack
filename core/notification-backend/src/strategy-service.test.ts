@@ -48,6 +48,14 @@ function createMockConfigService(): ConfigService & {
       const stored = storage.get(id);
       return stored?.data;
     }) as ConfigService["get"],
+    getMany: (async ({ entries }: { entries: ReadonlyArray<{ id: string }> }) => {
+      const found = new Map<string, unknown>();
+      for (const { id } of entries) {
+        const stored = storage.get(id);
+        if (stored) found.set(id, stored.data);
+      }
+      return found;
+    }) as ConfigService["getMany"],
     getRedacted: (async ({ id }: { id: string }) => {
       const stored = storage.get(id);
       if (!stored) return undefined;
@@ -258,7 +266,7 @@ describe("StrategyService", () => {
     });
   });
 
-  describe("getAllUserPreferences", () => {
+  describe("getUserPreferences", () => {
     it("returns all preferences for a user", async () => {
       await strategyService.setUserPreference("user-123", "test-plugin.smtp", {
         enabled: true,
@@ -267,10 +275,13 @@ describe("StrategyService", () => {
         enabled: false,
       });
 
-      const prefs = await strategyService.getAllUserPreferences("user-123");
+      const prefs = await strategyService.getUserPreferences({
+        userId: "user-123",
+        strategyIds: ["test-plugin.smtp", "test-plugin.sms", "test-plugin.none"],
+      });
 
-      expect(prefs.length).toBe(2);
-      expect(prefs.map((p) => p.strategyId).sort()).toEqual([
+      expect(prefs.size).toBe(2);
+      expect([...prefs.keys()].sort()).toEqual([
         "test-plugin.sms",
         "test-plugin.smtp",
       ]);
@@ -288,8 +299,11 @@ describe("StrategyService", () => {
 
       await strategyService.deleteUserPreferences("user-123");
 
-      const prefs = await strategyService.getAllUserPreferences("user-123");
-      expect(prefs.length).toBe(0);
+      const prefs = await strategyService.getUserPreferences({
+        userId: "user-123",
+        strategyIds: ["test-plugin.smtp", "test-plugin.sms"],
+      });
+      expect(prefs.size).toBe(0);
     });
   });
 

@@ -127,4 +127,51 @@ describe.skipIf(!isIntegrationEnabled())("config service (Postgres)", () => {
     await settle();
     expect(await stored()).toEqual({ url: "saved", tls: {} });
   });
+
+  describe("getMany", () => {
+    const insert = async ({ id, url, secretValue }: { id: string; url: string; secretValue?: string }) =>
+      pod(60_000).set({ id, config, data: { url, tls: { ca: secretValue } } });
+
+    it("reads many rows in ONE statement and answers what get answers", async () => {
+      await insert({ id: "a", url: "ua", secretValue: "sa" });
+      await insert({ id: "b", url: "ub" });
+      const opened = testDb.openPool();
+      const service = new ConfigServiceImpl(
+        "demo",
+        opened.db as unknown as SafeDatabase<Record<string, unknown>>,
+        logger,
+        { reencryptDelayMs: 60_000 },
+      );
+      let statements = 0;
+      const query = opened.pool.query.bind(opened.pool) as (...args: unknown[]) => unknown;
+      (opened.pool as unknown as { query: unknown }).query = (...args: unknown[]) => {
+        statements += 1;
+        return query(...args);
+      };
+
+      const found = await service.getMany({
+        entries: ["a", "b", "missing", "c"].map((id) => ({ id, config })),
+      });
+
+      expect(statements).toBe(1);
+      expect([...found.keys()].sort()).toEqual(["a", "b", "c"]);
+      expect(found.get("a")).toEqual(await service.get({ id: "a", config }));
+      expect(found.get("a")?.tls.ca).toBe("sa");
+      expect(found.get("b")?.url).toBe("ub");
+    });
+
+    it("reads nothing for an empty list", async () => {
+      expect((await pod(60_000).getMany({ entries: [] })).size).toBe(0);
+    });
+
+    it("never reaches the rows of another plugin", async () => {
+      await insert({ id: "a", url: "mine" });
+      await testDb.pool.query(
+        "INSERT INTO plugin_configs (plugin_id, config_id, data) VALUES ('other', 'a', $1)",
+        [JSON.stringify({ version: 1, pluginId: "other", data: { url: "theirs", tls: {} } })],
+      );
+      const found = await pod(60_000).getMany({ entries: [{ id: "a", config }] });
+      expect(found.get("a")?.url).toBe("mine");
+    });
+  });
 });

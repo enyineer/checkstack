@@ -317,6 +317,18 @@ export function createMemoryConfig(): ConfigService {
       );
     },
     get: async <T>({ id }: { id: string }) => rows.get(id) as T | undefined,
+    getMany: async <T>({
+      entries,
+    }: {
+      entries: ReadonlyArray<{ id: string; config: Versioned<T> }>;
+    }) => {
+      const found = new Map<string, T>();
+      for (const { id } of entries) {
+        const row = rows.get(id);
+        if (row !== undefined) found.set(id, row as T);
+      }
+      return found;
+    },
     getRedacted: async <T>({
       id,
       config,

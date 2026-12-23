@@ -1015,20 +1015,33 @@ function makeCountingConfigService({
   prefByUser?: Record<string, { enabled: boolean } | null>;
 }): { configService: unknown; getIds: string[] } {
   const getIds: string[] = [];
-  const configService = {
-    get: mock(async ({ id: configId }: { id: string }) => {
-      getIds.push(configId);
-      if (configId.endsWith(".meta")) return { enabled: true };
-      if (configId.endsWith(".layoutConfig")) return undefined;
-      if (configId.startsWith("user-pref.")) {
-        for (const [userId, pref] of Object.entries(prefByUser)) {
-          if (configId.startsWith(`user-pref.${userId}.`)) return pref;
-        }
-        return null;
+  const read = async (configId: string) => {
+    getIds.push(configId);
+    if (configId.endsWith(".meta")) return { enabled: true };
+    if (configId.endsWith(".layoutConfig")) return undefined;
+    if (configId.startsWith("user-pref.")) {
+      for (const [userId, pref] of Object.entries(prefByUser)) {
+        if (configId.startsWith(`user-pref.${userId}.`)) return pref;
       }
-      // strategy.<id>.config — non-null so the strategy is "configured".
-      return { opaque: true };
-    }),
+      return null;
+    }
+    // strategy.<id>.config — non-null so the strategy is "configured".
+    return { opaque: true };
+  };
+  const configService = {
+    get: mock(async ({ id: configId }: { id: string }) => read(configId)),
+    // One call reads every row, as the real service does; each id is still
+    // recorded so the tests can count the rows read per recipient.
+    getMany: mock(
+      async ({ entries }: { entries: ReadonlyArray<{ id: string }> }) => {
+        const found = new Map<string, unknown>();
+        for (const { id } of entries) {
+          const value = await read(id);
+          if (value !== undefined && value !== null) found.set(id, value);
+        }
+        return found;
+      },
+    ),
     set: mock(async () => {}),
   };
   return { configService, getIds };
@@ -1234,14 +1247,24 @@ function buildRouterForSendTransactional({
   //
   // We provide a configService mock that returns the values keyed by
   // id pattern (`strategy.<id>.meta` -> { enabled: true }, etc.).
+  const read = (id: string) => {
+    if (id.endsWith(".meta")) return { enabled: true };
+    if (id.endsWith(".layoutConfig")) return undefined;
+    if (id.includes("user-pref.")) return null;
+    // strategy config (`strategy.<id>.config`)
+    return { opaque: true };
+  };
   const configService = {
-    get: mock(async ({ id }: { id: string }) => {
-      if (id.endsWith(".meta")) return { enabled: true };
-      if (id.endsWith(".layoutConfig")) return undefined;
-      if (id.includes("user-pref.")) return null;
-      // strategy config (`strategy.<id>.config`)
-      return { opaque: true };
-    }),
+    get: mock(async ({ id }: { id: string }) => read(id)),
+    getMany: mock(
+      async ({ entries }: { entries: ReadonlyArray<{ id: string }> }) =>
+        new Map(
+          entries.flatMap(({ id }) => {
+            const value = read(id);
+            return value === undefined || value === null ? [] : [[id, value]];
+          }),
+        ),
+    ),
     set: mock(async () => {}),
   };
 

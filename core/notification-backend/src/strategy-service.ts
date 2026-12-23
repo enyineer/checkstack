@@ -163,6 +163,24 @@ export interface StrategyServiceDeps {
 }
 
 /**
+ * The stored admin config, or, when nothing is stored, the defaults. Strategies
+ * whose admin config is empty or fully defaulted (e.g. Discord, where each
+ * user brings their own webhook) never get an admin save, so "no required
+ * fields" counts as configured.
+ */
+export function configOrDefaults<T>({
+  schema,
+  stored,
+}: {
+  schema: Versioned<T>;
+  stored: T | undefined;
+}): T | undefined {
+  if (stored !== undefined) return stored;
+  const defaults = schema.safeValidate({});
+  return defaults.success ? defaults.data : undefined;
+}
+
+/**
  * The parts of a (registered) strategy the admin-config accessors need. The
  * config type is inferred from the strategy's own `config` schema, never
  * chosen by the caller.
@@ -178,6 +196,22 @@ export interface StrategyLayoutRef<TLayoutConfig> {
   layoutConfig?: Versioned<TLayoutConfig>;
 }
 
+/** The parts of a strategy {@link StrategyService.getStrategySettings} reads. */
+export interface StrategySettingsRef {
+  qualifiedId: string;
+  config: Versioned<unknown>;
+  layoutConfig?: Versioned<unknown>;
+}
+
+/** What is stored for one strategy: enabled flag, admin settings, layout. */
+export interface StrategySettings {
+  meta: StrategyMetaConfig;
+  /** The stored admin settings (decrypted); `undefined` when nothing is saved. */
+  config: unknown;
+  /** The stored layout settings (decrypted); `undefined` when none are saved. */
+  layoutConfig: unknown;
+}
+
 export interface StrategyService {
   // ─────────────────────────────────────────────────────────────────────────
   // Admin Strategy Management
@@ -185,6 +219,23 @@ export interface StrategyService {
 
   /** Get meta-config (enabled state) for a strategy */
   getStrategyMeta(strategyId: string): Promise<StrategyMetaConfig>;
+
+  /**
+   * The meta-config of several strategies in ONE read. Every id is in the
+   * result; a strategy that was never saved is disabled.
+   */
+  getStrategyMetas(args: {
+    strategyIds: ReadonlyArray<string>;
+  }): Promise<Map<string, StrategyMetaConfig>>;
+
+  /**
+   * Everything stored for a list of strategies (enabled flag, admin settings,
+   * layout settings) in ONE read, instead of three per strategy. Every
+   * strategy is in the result.
+   */
+  getStrategySettings(args: {
+    strategies: ReadonlyArray<StrategySettingsRef>;
+  }): Promise<Map<string, StrategySettings>>;
 
   /** Update meta-config (enabled state) for a strategy */
   setStrategyMeta(strategyId: string, meta: StrategyMetaConfig): Promise<void>;
@@ -270,13 +321,15 @@ export interface StrategyService {
     logger: Pick<Logger, "debug">;
   }): Promise<void>;
 
-  /** Get all preferences for a user (includes decrypted tokens - internal use) */
-  getAllUserPreferences(userId: string): Promise<
-    Array<{
-      strategyId: string;
-      preference: UserPreferenceConfig;
-    }>
-  >;
+  /**
+   * A user's preferences for several strategies in ONE read (includes
+   * decrypted tokens - internal use). A strategy without a saved preference is
+   * absent from the result.
+   */
+  getUserPreferences(args: {
+    userId: string;
+    strategyIds: ReadonlyArray<string>;
+  }): Promise<Map<string, UserPreferenceConfig>>;
 
   /** Delete all preferences for a user (for cleanup on user deletion) */
   deleteUserPreferences(userId: string): Promise<void>;
@@ -357,6 +410,55 @@ export function createStrategyService(
       return meta ?? { enabled: false };
     },
 
+    async getStrategyMetas({ strategyIds }) {
+      if (strategyIds.length === 0) return new Map();
+      const stored = await configService.getMany({
+        entries: strategyIds.map((strategyId) => ({
+          id: strategyMetaId(strategyId),
+          config: strategyMetaConfig,
+        })),
+      });
+      return new Map(
+        strategyIds.map((strategyId) => [
+          strategyId,
+          stored.get(strategyMetaId(strategyId)) ?? { enabled: false },
+        ]),
+      );
+    },
+
+    async getStrategySettings({ strategies }) {
+      if (strategies.length === 0) return new Map();
+      const stored = await configService.getMany<unknown>({
+        entries: strategies.flatMap((strategy) => [
+          { id: strategyMetaId(strategy.qualifiedId), config: strategyMetaConfig },
+          { id: strategyConfigId(strategy.qualifiedId), config: strategy.config },
+          ...(strategy.layoutConfig
+            ? [
+                {
+                  id: strategyLayoutConfigId(strategy.qualifiedId),
+                  config: strategy.layoutConfig,
+                },
+              ]
+            : []),
+        ]),
+      });
+      return new Map(
+        strategies.map((strategy) => {
+          const meta = strategyMetaConfig.safeValidate(
+            stored.get(strategyMetaId(strategy.qualifiedId)),
+          );
+          return [
+            strategy.qualifiedId,
+            {
+              meta: meta.success ? meta.data : { enabled: false },
+              config: stored.get(strategyConfigId(strategy.qualifiedId)),
+              layoutConfig: stored.get(strategyLayoutConfigId(strategy.qualifiedId)),
+            },
+          ];
+        }),
+      );
+    },
+
     async setStrategyMeta(
       strategyId: string,
       meta: StrategyMetaConfig
@@ -370,13 +472,7 @@ export function createStrategyService(
         id: strategyConfigId(strategy.qualifiedId),
         config: versioned,
       });
-      if (config !== undefined) return config;
-
-      // Nothing stored. Strategies whose admin config is empty or fully
-      // defaulted (e.g. Discord, where each user brings their own webhook)
-      // never get an admin save, so treat "no required fields" as configured.
-      const defaults = versioned.safeValidate({});
-      return defaults.success ? defaults.data : undefined;
+      return configOrDefaults({ schema: versioned, stored: config });
     },
 
     async getStrategyConfigRedacted({ strategy }) {
@@ -478,34 +574,20 @@ export function createStrategyService(
       });
     },
 
-    async getAllUserPreferences(userId: string): Promise<
-      Array<{
-        strategyId: string;
-        preference: UserPreferenceConfig;
-      }>
-    > {
-      // List all config IDs and filter for user preferences
-      const allIds = await configService.list();
-      const prefix = `user-pref.${userId}.`;
-      const userPrefIds = allIds.filter((id) => id.startsWith(prefix));
-
-      const results: Array<{
-        strategyId: string;
-        preference: UserPreferenceConfig;
-      }> = [];
-
-      for (const id of userPrefIds) {
-        const strategyId = id.slice(prefix.length);
-        const pref = await configService.get({
-          id,
+    async getUserPreferences({ userId, strategyIds }) {
+      if (strategyIds.length === 0) return new Map();
+      const stored = await configService.getMany({
+        entries: strategyIds.map((strategyId) => ({
+          id: userPreferenceId(userId, strategyId),
           config: preferenceConfig(strategyId),
-        });
-        if (pref) {
-          results.push({ strategyId, preference: pref });
-        }
+        })),
+      });
+      const preferences = new Map<string, UserPreferenceConfig>();
+      for (const strategyId of strategyIds) {
+        const preference = stored.get(userPreferenceId(userId, strategyId));
+        if (preference) preferences.set(strategyId, preference);
       }
-
-      return results;
+      return preferences;
     },
 
     viewUserConfig({ strategyId, userConfig }) {

@@ -5,7 +5,7 @@ import {
   hasUnencryptedSecret,
 } from "@checkstack/backend-api/host";
 import { SafeDatabase } from "@checkstack/backend-api";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   ConfigService,
@@ -256,7 +256,23 @@ export class ConfigServiceImpl implements ConfigService {
     id: string;
     config: Versioned<T>;
   }): Promise<Record<string, unknown> | undefined> {
-    const storedRecord = await this.readRecord(configId);
+    return this.loadRecord({
+      configId,
+      config,
+      storedRecord: await this.readRecord(configId),
+    });
+  }
+
+  /** {@link load} for a row that was already read. */
+  private async loadRecord<T>({
+    configId,
+    config,
+    storedRecord,
+  }: {
+    configId: string;
+    config: Versioned<T>;
+    storedRecord: VersionedPluginRecord<Record<string, unknown>> | undefined;
+  }): Promise<Record<string, unknown> | undefined> {
     if (storedRecord === undefined) return undefined;
 
     // Migrate the raw stored payload (the typed schema is applied afterwards,
@@ -281,7 +297,56 @@ export class ConfigServiceImpl implements ConfigService {
   }): Promise<T | undefined> {
     const decryptedData = await this.load({ id: configId, config });
     if (decryptedData === undefined) return undefined;
+    return this.parseStored({ configId, config, decryptedData });
+  }
 
+  async getMany<T>({
+    entries,
+  }: {
+    entries: ReadonlyArray<{ id: string; config: Versioned<T> }>;
+  }): Promise<Map<string, T>> {
+    const result = new Map<string, T>();
+    const ids = [...new Set(entries.map((entry) => entry.id))];
+    if (ids.length === 0) return result;
+    const rows = await this.db
+      .select()
+      .from(pluginConfigs)
+      .where(
+        and(
+          eq(pluginConfigs.pluginId, this.pluginId),
+          inArray(pluginConfigs.configId, ids)
+        )
+      );
+    const recordOf = new Map(
+      rows.map((row) => [
+        row.configId,
+        row.data as VersionedPluginRecord<Record<string, unknown>>,
+      ])
+    );
+    for (const { id: configId, config } of entries) {
+      const decryptedData = await this.loadRecord({
+        configId,
+        config,
+        storedRecord: recordOf.get(configId),
+      });
+      if (decryptedData === undefined) continue;
+      result.set(
+        configId,
+        this.parseStored({ configId, config, decryptedData })
+      );
+    }
+    return result;
+  }
+
+  private parseStored<T>({
+    configId,
+    config,
+    decryptedData,
+  }: {
+    configId: string;
+    config: Versioned<T>;
+    decryptedData: Record<string, unknown>;
+  }): T {
     // Validate with schema. A limit applies to NEW values: a stored config that
     // only exceeds a limit tightened since it was saved loads, works and can be
     // saved again as it is, so there is nothing for an operator to do (hence

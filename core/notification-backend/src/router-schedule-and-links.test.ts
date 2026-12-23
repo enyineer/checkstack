@@ -56,6 +56,13 @@ function build() {
     configService: {
       get: async ({ id }: { id: string }) =>
         id === `strategy.${SLACK}.meta` ? { enabled: true } : { enabled: false },
+      getMany: async ({ entries }: { entries: ReadonlyArray<{ id: string }> }) =>
+        new Map(
+          entries.map(({ id }) => [
+            id,
+            id === `strategy.${SLACK}.meta` ? { enabled: true } : { enabled: false },
+          ]),
+        ),
     } as never,
     signalService: {} as never,
     strategyRegistry: {

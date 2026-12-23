@@ -3,7 +3,7 @@ import { type ErasedNotificationSendContext, type NotificationPayload, type Noti
 import { summarizeAttemptCounts } from "./delivery-attempts";
 import { ORPCError } from "@orpc/server";
 import { and, count, desc, eq, gte, lt, sql } from "drizzle-orm";
-import { type RpcContext, type RealUser, type ConfigService, toJsonSchema, type RpcClient, type Logger, signOAuthState, implementContract, notFound, type VerificationService } from "@checkstack/backend-api";
+import { type RpcContext, type RealUser, type ConfigService, toJsonSchema, type RpcClient, type Logger, signOAuthState, implementContract, notFound, type VerificationService, redactConfigSecrets, storedSecretFieldsOf, Versioned } from "@checkstack/backend-api";
 import {
   CHAT_LINK_PURPOSE,
   CHAT_LINK_TTL_MS,
@@ -59,6 +59,7 @@ import {
   AlertTypeTargetNotRegisteredError,
 } from "./follow-engine";
 import {
+  configOrDefaults,
   createStrategyService,
   type StrategyService,
 } from "./strategy-service";
@@ -145,6 +146,19 @@ function toConfigRecord(value: unknown): Record<string, unknown> | undefined {
   if (value === undefined) return undefined;
   const parsed = ConfigRecordSchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
+}
+
+/** A stored settings object without its secrets, in the contract's record shape. */
+function redactedSettings({
+  schema,
+  stored,
+}: {
+  schema: Versioned<unknown>;
+  stored: unknown;
+}): Record<string, unknown> | undefined {
+  const record = toConfigRecord(stored);
+  if (record === undefined) return undefined;
+  return toConfigRecord(redactConfigSecrets({ schema: schema.schema, data: record }));
 }
 
 /**
@@ -399,16 +413,20 @@ export const createNotificationRouter = ({
     strategies: ReadonlyArray<RegisteredStrategy>,
   ): Promise<Map<string, PreparedStrategyConfig>> => {
     const byStrategyId = new Map<string, PreparedStrategyConfig>();
+    const settings = await strategyService.getStrategySettings({ strategies });
     for (const strategy of strategies) {
-      const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
-      if (!meta.enabled) {
+      const stored = settings.get(strategy.qualifiedId);
+      if (!stored?.meta.enabled) {
         logger.debug(
           `[external-delivery] Strategy ${strategy.qualifiedId} is disabled, skipping`,
         );
         continue;
       }
 
-      const strategyConfig = await strategyService.getStrategyConfig({ strategy });
+      const strategyConfig = configOrDefaults({
+        schema: strategy.config,
+        stored: stored.config,
+      });
       if (!strategyConfig) {
         logger.debug(
           `[external-delivery] No strategyConfig for ${strategy.qualifiedId}, skipping`,
@@ -416,8 +434,10 @@ export const createNotificationRouter = ({
         continue;
       }
 
-      const layoutConfig = await strategyService.getLayoutConfig({ strategy });
-      byStrategyId.set(strategy.qualifiedId, { strategyConfig, layoutConfig });
+      byStrategyId.set(strategy.qualifiedId, {
+        strategyConfig,
+        layoutConfig: stored.layoutConfig,
+      });
     }
     return byStrategyId;
   };
@@ -509,16 +529,18 @@ export const createNotificationRouter = ({
   }: {
     userId: string;
   }): Promise<DeliverySchedule> => {
-    const [schedules, pending, strategies] = await Promise.all([
+    const registered = strategyRegistry.getStrategies();
+    const [schedules, pending, metas] = await Promise.all([
       scheduleStore.loadForUsers({ userIds: [userId] }),
       digestStore.countPending({ userId }),
-      Promise.all(
-        strategyRegistry.getStrategies().map(async (strategy) => ({
-          strategy,
-          meta: await strategyService.getStrategyMeta(strategy.qualifiedId),
-        })),
-      ),
+      strategyService.getStrategyMetas({
+        strategyIds: registered.map((strategy) => strategy.qualifiedId),
+      }),
     ]);
+    const strategies = registered.map((strategy) => ({
+      strategy,
+      meta: metas.get(strategy.qualifiedId) ?? { enabled: false },
+    }));
     const mine = scheduleForUser({ schedules, userId });
     const pendingBy = new Map(
       pending.map((p) => [p.strategyQualifiedId, p.count]),
@@ -1711,19 +1733,27 @@ export const createNotificationRouter = ({
     getDeliveryStrategies: os.getDeliveryStrategies.handler(async () => {
       const strategies = strategyRegistry.getStrategies();
 
+      // One read for the enabled flag, settings and layout of every channel.
+      const settings = await strategyService.getStrategySettings({ strategies });
+
       const result = await Promise.all(
         strategies.map(async (strategy) => {
-          // Get meta-config (enabled state)
-          const meta = await strategyService.getStrategyMeta(
-            strategy.qualifiedId
-          );
-
-          // Get redacted config (secrets stripped for frontend)
-          const config = await strategyService.getStrategyConfigRedacted({ strategy });
-          const storedSecretFields = await strategyService.getStoredStrategySecretFields({ strategy });
-
-          // Get redacted layout config (if strategy supports it)
-          const layoutConfig = await strategyService.getLayoutConfigRedacted({ strategy });
+          const stored = settings.get(strategy.qualifiedId);
+          const meta = stored?.meta ?? { enabled: false };
+          const config = redactedSettings({
+            schema: strategy.config,
+            stored: stored?.config,
+          });
+          const storedSecretFields = storedSecretFieldsOf({
+            schema: strategy.config.schema,
+            data: toConfigRecord(stored?.config),
+          });
+          const layoutConfig = strategy.layoutConfig
+            ? redactedSettings({
+                schema: strategy.layoutConfig,
+                stored: stored?.layoutConfig,
+              })
+            : undefined;
 
           // Determine if strategy requires user config or OAuth
           const requiresUserConfig = !!strategy.userConfig;
@@ -1821,20 +1851,17 @@ export const createNotificationRouter = ({
 
         // Decrypted: a channel may need a secret to know its address. Only the
         // redacted view of the settings is returned below.
-        const userPrefs = await strategyService.getAllUserPreferences(userId);
-        const prefsMap = new Map(
-          userPrefs.map((p) => [p.strategyId, p.preference])
-        );
+        const strategyIds = strategies.map((strategy) => strategy.qualifiedId);
+        const [prefsMap, metas] = await Promise.all([
+          strategyService.getUserPreferences({ userId, strategyIds }),
+          strategyService.getStrategyMetas({ strategyIds }),
+        ]);
 
         // Get enabled strategies only
-        const enabledStrategies = await Promise.all(
-          strategies.map(async (strategy) => {
-            const meta = await strategyService.getStrategyMeta(
-              strategy.qualifiedId
-            );
-            return { strategy, enabled: meta.enabled };
-          })
-        );
+        const enabledStrategies = strategies.map((strategy) => ({
+          strategy,
+          enabled: metas.get(strategy.qualifiedId)?.enabled ?? false,
+        }));
 
         // Personal channels are ready when the user has an ACTIVE identity.
         const identityReady = new Set<string>();
