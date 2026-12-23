@@ -149,7 +149,10 @@ describe("e2e copy exists in the product", () => {
       const source = readFileSync(join(ROOT, file), "utf8");
       for (const { text, line } of extractExpectedCopy({ source })) {
         if (USER_DATA.some((entry) => entry.file === file && entry.text === text)) continue;
-        if (!containsCopy({ haystack, needle: text, patterns })) {
+        // A save bar lists a field's problem as a link without its full stop
+        // (`withoutFullStop`), so the source holds the text with one.
+        const spellings = /^(Enter|Choose) /.test(text) ? [text, `${text}.`] : [text];
+        if (!spellings.some((needle) => containsCopy({ haystack, needle, patterns }))) {
           stale.push(`${file}:${line}  ${JSON.stringify(text)}`);
         }
       }
