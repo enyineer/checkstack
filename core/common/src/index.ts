@@ -16,6 +16,7 @@ export * from "./plugin-metadata";
 export * from "./plugin-package";
 export * from "./plugin-assets";
 export * from "./content-hashed-file";
+export * from "./stable-hash";
 export * from "./api-version";
 export * from "./plugin-source";
 export * from "./client-definition";

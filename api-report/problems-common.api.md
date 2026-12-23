@@ -422,7 +422,7 @@ interface ResponderRow { systemId: string; responderUserId: string; severity: Pr
 
 ### STORY_LIMITS
 ```ts
-const STORY_LIMITS: { readonly groups: 20; readonly itemsPerGroup: 50; readonly factsPerItem: 6; readonly links: 10; }
+const STORY_LIMITS: { readonly groups: 20; readonly itemsPerGroup: 50; readonly factsPerItem: 6; readonly links: 10; readonly factText: 200; readonly id: 200; readonly sentence: 1000; readonly sentenceParam: 500; }
 ```
 
 ### SetProblemResponderInput

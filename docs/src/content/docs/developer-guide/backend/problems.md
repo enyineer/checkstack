@@ -301,7 +301,7 @@ await metricWindowKind.report({
 | `facts[]` | `{ field, value, expected? }`. `field` is `StoredText`; `value` is the already-formatted current value. The "then" value comes from the story at open, matched by `field.key`. |
 | `links[]` | Namespaced references, never URLs or names: `{ namespace, kindId, label, resourceType, resourceId, role }`. `role` is `subject` (a chip in the header), `primary` (the page's main button) or `related` (listed under "Where to look"). |
 
-Stories are capped (`STORY_LIMITS`): extra groups, items, facts and links are cut, not rejected. Item ids must be unique across the story.
+Stories are capped (`STORY_LIMITS`): extra groups, items, facts and links are cut, and long texts are shortened, so you can pass an error message as it is. Group ids must be unique in the story and item ids in their group. A malformed story is left out with a warning in the log; the problem is still opened and shows its summary.
 
 ### StoredText
 

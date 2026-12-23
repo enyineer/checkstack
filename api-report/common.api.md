@@ -3877,6 +3877,11 @@ function simpleTestEnvelope({ success, message, durationMs, details, }: { succes
 function splitVersionedApiPath({ pathname, prefix, }: { pathname: string; prefix: ApiProtocolPrefix; }): { pluginId: string; version: number; versioned: boolean; rest: string; } | undefined
 ```
 
+### stableHash
+```ts
+function stableHash({ text }: { text: string; }): string
+```
+
 ### standardProcedureErrors
 ```ts
 function standardProcedureErrors({ meta, }: { meta: Pick<ProcedureMetadata, "userType" | "access">; }): ProcedureDocsError[]

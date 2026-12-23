@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  ProblemStorySchema,
   STORY_LIMITS,
   defaultProblemStory,
   diffStories,
@@ -137,6 +138,33 @@ describe("normalizeStory", () => {
     expect(out.findings[0]!.items[0]!.facts).toHaveLength(STORY_LIMITS.factsPerItem);
   });
 
+  it("shortens long texts and ids instead of failing", () => {
+    const long = (length: number) => "x".repeat(length);
+    const big = input();
+    big.headline = { key: "h", default: long(3000), params: { name: long(900), count: 3 } };
+    big.findings = [
+      {
+        id: long(300),
+        symptom: text("s", long(3000)),
+        items: ["1", "2"].map((end) => ({
+          ...item("i", "failing"),
+          id: `${long(400)}${end}`,
+          context: text("c", long(3000)),
+          facts: [{ field: text("f", long(3000)), value: `${long(198)}\u{1F600}${long(50)}`, expected: long(900) }],
+        })),
+      },
+    ];
+    big.links[0]!.label = text("l", long(3000));
+    const out = normalizeStory({ story: big });
+    const [first, second] = out.findings[0]!.items;
+    expect(out.headline.params).toEqual({ name: `${long(499)}…`, count: 3 });
+    // Never half an emoji, which Postgres refuses to store as JSON.
+    expect(first!.facts[0]!.value).toBe(`${long(198)}…`);
+    // Two long ids with the same start stay different, and the same on every report.
+    expect(first!.id).not.toBe(second!.id);
+    expect(normalizeStory({ story: big }).findings[0]!.items[0]!.id).toBe(first!.id);
+  });
+
   it("rejects duplicate ids and malformed shapes", () => {
     const dup = input();
     dup.findings[0]!.items = [item("a", "failing"), item("a", "ok")];
@@ -148,6 +176,11 @@ describe("normalizeStory", () => {
 });
 
 describe("defaultProblemStory", () => {
+  it("fits the schema with a very long summary", () => {
+    const story = defaultProblemStory({ title: "t", summary: "x".repeat(5000) });
+    expect(ProblemStorySchema.safeParse(story).success).toBe(true);
+  });
+
   it("uses the summary, else the title, and has no findings", () => {
     expect(defaultProblemStory({ title: "T", summary: "S" }).headline.default).toBe("S");
     expect(defaultProblemStory({ title: "T", summary: null }).headline.default).toBe("T");

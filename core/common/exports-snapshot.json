@@ -777,6 +777,7 @@
       "sharedState": "function",
       "simpleTestEnvelope": "function",
       "splitVersionedApiPath": "function",
+      "stableHash": "function",
       "standardProcedureErrors": "function",
       "statusKindOrUndefined": "function",
       "statusKindSchema": "const",

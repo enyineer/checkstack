@@ -14,6 +14,7 @@
  * could not complete.
  */
 import { z } from "zod";
+import { stableHash } from "../stable-hash";
 
 // ============================================================================
 // OPERATORS
@@ -360,16 +361,6 @@ const DefaultedSetSchema = z
   .max(MAX_RULES_PER_SET);
 export type AssertionSetInput = z.input<typeof AssertionSetInputSchema>;
 
-/** FNV-1a 32-bit, hex. Deterministic and environment independent. */
-function fnv1a(text: string): string {
-  let hash = 0x81_1C_9D_C5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.codePointAt(i) ?? 0;
-    hash = Math.imul(hash, 0x01_00_01_93);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
-
 /**
  * Deterministic id for a rule or group authored without one: derived from its
  * position and content, so re-applying the same manifest (GitOps) yields the
@@ -382,7 +373,7 @@ export function deriveRuleId({
   position: string;
   content: unknown;
 }): string {
-  return `r${fnv1a(`${position}|${JSON.stringify(content)}`)}`;
+  return `r${stableHash({ text: `${position}|${JSON.stringify(content)}` })}`;
 }
 
 /**

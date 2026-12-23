@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { StoredTextSchema, type StoredText } from "@checkstack/common";
+import { StoredTextSchema, stableHash, type StoredText } from "@checkstack/common";
 
 /**
  * The problem "story": what a problem means in plain language, computed by the
@@ -16,6 +16,13 @@ export const STORY_LIMITS = {
   itemsPerGroup: 50,
   factsPerItem: 6,
   links: 10,
+  /** Characters of a fact's value and of what it should be. */
+  factText: 200,
+  /** Characters of a group's or an item's id. */
+  id: 200,
+  /** Characters of a sentence, and of one value inside it (see `StoredTextSchema`). */
+  sentence: 1000,
+  sentenceParam: 500,
 } as const;
 
 /** The current state of one finding item, as reported by the source. */
@@ -34,15 +41,15 @@ export const StoryFactSchema = z.object({
   /** What is measured ("Last sample age"). Facts of the same item are matched by `field.key`. */
   field: StoredTextSchema,
   /** The current value, already formatted ("786 s"). */
-  value: z.string().max(200),
+  value: z.string().max(STORY_LIMITS.factText),
   /** What it should be ("under 60 s"), when there is an expectation. */
-  expected: z.string().max(200).optional(),
+  expected: z.string().max(STORY_LIMITS.factText).optional(),
 });
 export type StoryFact = z.infer<typeof StoryFactSchema>;
 
 export const FindingItemSchema = z.object({
   /** Stable across reports of the same problem (so open and now can be matched). */
-  id: z.string().min(1).max(200),
+  id: z.string().min(1).max(STORY_LIMITS.id),
   label: StoredTextSchema,
   /** Where it belongs ("on the Centrifugo stream"). */
   context: StoredTextSchema.optional(),
@@ -53,7 +60,7 @@ export type FindingItem = z.infer<typeof FindingItemSchema>;
 
 export const FindingGroupSchema = z.object({
   /** Stable across reports of the same problem. */
-  id: z.string().min(1).max(200),
+  id: z.string().min(1).max(STORY_LIMITS.id),
   /** The shared symptom ("stopped receiving samples"). */
   symptom: StoredTextSchema,
   items: z.array(FindingItemSchema).max(STORY_LIMITS.itemsPerGroup),
@@ -94,21 +101,65 @@ export const ProblemStorySchema = z.object({
 export type ProblemStory = z.output<typeof ProblemStorySchema>;
 export type ProblemStoryInput = z.input<typeof ProblemStorySchema>;
 
+/** Cut a text to `max` characters, with an ellipsis, never inside a surrogate pair. */
+function cut({ text, max }: { text: string; max: number }): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max - 1);
+  return `${/[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head}…`;
+}
+
+function cutStoredText(text: StoredText): StoredText {
+  return {
+    ...text,
+    default: cut({ text: text.default, max: STORY_LIMITS.sentence }),
+    ...(text.params && {
+      params: Object.fromEntries(
+        Object.entries(text.params).map(([name, value]) => [
+          name,
+          typeof value === "string" ? cut({ text: value, max: STORY_LIMITS.sentenceParam }) : value,
+        ]),
+      ),
+    }),
+  };
+}
+
+/** A too long id keeps its start and ends in a hash of the whole, so it stays stable and unique. */
+function shortId(id: string): string {
+  if (id.length <= STORY_LIMITS.id) return id;
+  const suffix = `~${stableHash({ text: id })}`;
+  return id.slice(0, STORY_LIMITS.id - suffix.length) + suffix;
+}
+
 /**
- * Cut a story to the size caps, then validate its shape and the unique ids.
- * Throws a readable error for a malformed story (a bug in the kind).
+ * Cut a story to the size caps, then validate its shape and the unique ids. A
+ * long text (an error message, a URL) is normal input and is shortened. Throws
+ * a readable error for a malformed story (a bug in the kind).
  */
 export function normalizeStory({ story }: { story: ProblemStoryInput }): ProblemStory {
   const capped: ProblemStoryInput = {
     ...story,
+    headline: cutStoredText(story.headline),
     findings: story.findings.slice(0, STORY_LIMITS.groups).map((group) => ({
       ...group,
+      id: shortId(group.id),
+      symptom: cutStoredText(group.symptom),
       items: group.items.slice(0, STORY_LIMITS.itemsPerGroup).map((item) => ({
         ...item,
-        facts: item.facts.slice(0, STORY_LIMITS.factsPerItem),
+        id: shortId(item.id),
+        label: cutStoredText(item.label),
+        ...(item.context && { context: cutStoredText(item.context) }),
+        facts: item.facts.slice(0, STORY_LIMITS.factsPerItem).map((fact) => ({
+          field: cutStoredText(fact.field),
+          value: cut({ text: fact.value, max: STORY_LIMITS.factText }),
+          ...(fact.expected !== undefined && {
+            expected: cut({ text: fact.expected, max: STORY_LIMITS.factText }),
+          }),
+        })),
       })),
     })),
-    links: story.links.slice(0, STORY_LIMITS.links),
+    links: story.links
+      .slice(0, STORY_LIMITS.links)
+      .map((link) => ({ ...link, label: cutStoredText(link.label) })),
   };
   const parsed = ProblemStorySchema.parse(capped);
   const groupIds = new Set<string>();
@@ -140,7 +191,10 @@ export function defaultProblemStory({
 }): ProblemStory {
   const text = summary && summary.trim().length > 0 ? summary : title;
   return {
-    headline: { key: "problems.story.default-headline", default: text },
+    headline: {
+      key: "problems.story.default-headline",
+      default: cut({ text, max: STORY_LIMITS.sentence }),
+    },
     findings: [],
     links: [],
   };

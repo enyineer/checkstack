@@ -19,13 +19,15 @@ import {
   type ProblemKindInfo,
   type ProblemLinkType,
   type ProblemPage,
+  type ProblemStory,
+  type ProblemStoryInput,
   type ProblemSummary,
   type SetProblemResponderOutput,
   normalizeStory,
   plainProblemSummary,
   summarizeSystemResponders,
 } from "@checkstack/problems-common";
-import { resolveText } from "@checkstack/common";
+import { extractErrorMessage, resolveText } from "@checkstack/common";
 import * as schema from "./schema";
 import { resolveGateFacts } from "./facts";
 import type {
@@ -285,6 +287,31 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
     }
   };
 
+  /**
+   * The story to store. A malformed one is a bug in the kind, but the problem
+   * itself is real: it is stored without a story (the page shows its summary)
+   * instead of getting lost.
+   */
+  const storyOf = ({
+    runtime,
+    kindId,
+    input,
+  }: {
+    runtime: ProblemsRuntime;
+    kindId: string;
+    input: ProblemStoryInput | undefined;
+  }): ProblemStory | undefined => {
+    if (!input) return undefined;
+    try {
+      return normalizeStory({ story: input });
+    } catch (error) {
+      runtime.logger.warn(
+        `[problems] the story of a "${kindId}" problem is malformed and was left out: ${extractErrorMessage(error)}`,
+      );
+      return undefined;
+    }
+  };
+
   return {
     attachRuntime(runtime: ProblemsRuntime) {
       resolveRuntime?.(runtime);
@@ -301,7 +328,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           const runtime = await runtimeReady;
           const key = kind.key.validate(input.key);
           const evidence = kind.evidence.validate(input.evidence);
-          const story = input.story ? normalizeStory({ story: input.story }) : undefined;
+          const story = storyOf({ runtime, kindId: kind.kindId, input: input.story });
           const identity = {
             kindId: kind.kindId,
             dedupeKey: kind.dedupeKey(key),
