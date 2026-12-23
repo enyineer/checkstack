@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { LoadingSkeleton } from "../src/components/LoadingSkeleton";
+import {
+  LoadingSkeleton,
+  StillLoading,
+  TableSkeletonRows,
+} from "../src/components/LoadingSkeleton";
+import { Panel } from "../src/components/Panel";
 
 const meta: Meta<typeof LoadingSkeleton> = {
   title: "Components/Feedback/LoadingSkeleton",
@@ -15,3 +20,15 @@ export const Table: Story = { args: { kind: "table" } };
 export const Cards: Story = { args: { kind: "cards" } };
 export const Detail: Story = { args: { kind: "detail" } };
 export const Form: Story = { args: { kind: "form" } };
+
+/** The rows alone, for a table that already has its box. */
+export const RowsOnly: Story = {
+  render: () => (
+    <Panel padding="none">
+      <TableSkeletonRows rows={3} />
+    </Panel>
+  ),
+};
+
+/** The line alone, under a loading frame of your own. It appears after three seconds. */
+export const LineOnly: Story = { render: () => <StillLoading /> };

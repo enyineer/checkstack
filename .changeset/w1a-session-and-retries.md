@@ -13,4 +13,8 @@ A server that is away no longer looks like "signed out", and the app recovers by
 - The first request for the app's settings is repeated too, so a restart of the server no longer shows the setup screen for a wrong `BASE_URL`.
 - The sign-in, sign-up and password pages show plain sentences instead of raw error text.
 
-**BREAKING CHANGES:** `useAccessFactQuery` returns `{ data, isLoading, failure }` instead of the full query result. `AuthApi.useSession` returns `failure` instead of `error`. `RuntimeConfigContextValue.error` is only set for a wrong `BASE_URL`; a server that does not answer is `failure`.
+BREAKING CHANGES:
+
+- `useAccessFactQuery` returns `{ data, isLoading, failure }` instead of the full query result. Read `failure` where you read `error`.
+- `AuthApi.useSession` returns `failure` instead of `error`. Use `failure.error` and `failure.retry`.
+- `RuntimeConfigContextValue.error` is only set for a wrong `BASE_URL`. A server that does not answer is `failure`.
