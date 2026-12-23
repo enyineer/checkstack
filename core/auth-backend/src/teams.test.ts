@@ -3248,6 +3248,90 @@ describe("Teams and Resource Access Control", () => {
     });
   });
 
+  describe("myTeamGrantTypes (the team half of every gate, per principal kind)", () => {
+    const makeRouter = (mockDb: AuthDatabase) =>
+      createAuthRouter(
+        mockDb,
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined
+      );
+    const EMPTY = { read: [], operate: [], manage: [], create: [] };
+
+    /** A database whose caller is in `teamIds` and whose teams hold `grants`. */
+    const dbWith = ({
+      teamIds,
+      grants,
+    }: {
+      teamIds: string[];
+      grants: Array<{ objectType: string; relation: string; concrete: boolean }>;
+    }) => {
+      const mockDb = createMockDb();
+      (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain(teamIds.map((teamId) => ({ teamId })))),
+      }));
+      (mockDb as unknown as { selectDistinct: unknown }).selectDistinct = mock(() => ({
+        from: mock(() => createChain(grants)),
+      }));
+      return mockDb;
+    };
+
+    it("a team grant holder gets each type at the levels their roles reach", async () => {
+      const result = await call(
+        makeRouter(
+          dbWith({
+            teamIds: ["team-beta"],
+            grants: [
+              { objectType: "catalog.system", relation: "owner", concrete: true },
+              { objectType: "incident.incident", relation: "viewer", concrete: true },
+              { objectType: "healthcheck.configuration", relation: "creator", concrete: false },
+            ],
+          }),
+        ).myTeamGrantTypes,
+        {},
+        { context: createMockRpcContext({ user: mockRegularUser }) },
+      );
+      expect(result.manage).toEqual(["catalog.system"]);
+      expect(result.read.toSorted()).toEqual(["catalog.system", "incident.incident"]);
+      expect(result.operate).toEqual(["catalog.system"]);
+      // A type-wide creator grant is a create capability only: not a read of anything.
+      expect(result.create).toEqual(["healthcheck.configuration"]);
+      expect(result.read).not.toContain("healthcheck.configuration");
+    });
+
+    it("someone in no team has no team grant, whatever they hold globally", async () => {
+      // A global rule holder is admitted by their rules (`getMyAccessRules`),
+      // never by this answer: it lists TEAM grants only.
+      for (const user of [mockRegularUser, mockScopedUser, mockAdminUser]) {
+        const result = await call(
+          makeRouter(dbWith({ teamIds: [], grants: [] })).myTeamGrantTypes,
+          {},
+          { context: createMockRpcContext({ user }) },
+        );
+        expect(result).toEqual(EMPTY);
+      }
+    });
+
+    it("a service has no team grants and never reads the database", async () => {
+      const mockDb = createMockDb();
+      const result = await call(makeRouter(mockDb).myTeamGrantTypes, {}, {
+        context: createMockRpcContext({ user: mockServiceUser }),
+      });
+      expect(result).toEqual(EMPTY);
+      expect(mockDb.select).not.toHaveBeenCalled();
+    });
+
+    it("an anonymous caller is refused", async () => {
+      await expect(
+        call(makeRouter(createMockDb()).myTeamGrantTypes, {}, {
+          context: createMockRpcContext({ user: undefined }),
+        }),
+      ).rejects.toThrow();
+    });
+  });
+
   describe("setOwner (S2S)", () => {
     it("writes the owner tuple and a private marker when private", async () => {
       const mockDb = createMockDb();
