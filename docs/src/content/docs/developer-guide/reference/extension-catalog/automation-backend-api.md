@@ -29,7 +29,7 @@ import { automationActionExtensionPoint } from "@checkstack/automation-backend-a
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(automationActionExtensionPoint).register(/* definition: DefinedAction */);
+env.getExtensionPoint(automationActionExtensionPoint).register(definition); // definition: DefinedAction
 ```
 
 ### `automation.artifactType`
@@ -53,7 +53,7 @@ import { automationArtifactTypeExtensionPoint } from "@checkstack/automation-bac
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(automationArtifactTypeExtensionPoint).register(/* definition: ArtifactTypeDefinition<T> */);
+env.getExtensionPoint(automationArtifactTypeExtensionPoint).register(definition); // definition: ArtifactTypeDefinition<T>
 ```
 
 ### `automation.entity`
@@ -104,7 +104,7 @@ import { automationFilterExtensionPoint } from "@checkstack/automation-backend-a
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(automationFilterExtensionPoint).register(/* definition: FilterDefinition */);
+env.getExtensionPoint(automationFilterExtensionPoint).register(definition); // definition: FilterDefinition
 ```
 
 ### `automation.outcome`
@@ -129,7 +129,7 @@ import { automationOutcomeExtensionPoint } from "@checkstack/automation-backend-
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(automationOutcomeExtensionPoint).register(/* outcome: DefinedOutcome */);
+env.getExtensionPoint(automationOutcomeExtensionPoint).register(outcome); // outcome: DefinedOutcome
 ```
 
 ### `automation.targetProvider`
@@ -155,7 +155,7 @@ import { automationTargetProviderExtensionPoint } from "@checkstack/automation-b
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(automationTargetProviderExtensionPoint).register(/* provider: AutomationTargetProvider */);
+env.getExtensionPoint(automationTargetProviderExtensionPoint).register(provider); // provider: AutomationTargetProvider
 ```
 
 ### `automation.template`
@@ -179,7 +179,7 @@ import { automationTemplateExtensionPoint } from "@checkstack/automation-backend
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(automationTemplateExtensionPoint).register(/* template: AutomationTemplateInput */);
+env.getExtensionPoint(automationTemplateExtensionPoint).register(template); // template: AutomationTemplateInput
 ```
 
 ### `automation.trigger`
@@ -204,5 +204,5 @@ import { automationTriggerExtensionPoint } from "@checkstack/automation-backend-
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(automationTriggerExtensionPoint).register(/* definition: DefinedTrigger */);
+env.getExtensionPoint(automationTriggerExtensionPoint).register(definition); // definition: DefinedTrigger
 ```

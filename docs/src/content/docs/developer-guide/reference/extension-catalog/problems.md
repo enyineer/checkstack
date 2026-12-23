@@ -71,7 +71,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(ProblemEvidenceSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: ProblemEvidenceContext
-  metadata: { /* ProblemEvidenceMetadata: fill in kindId: ... */ },
+  metadata: { kindId }, // required fields of ProblemEvidenceMetadata
 });
 ```
 
@@ -96,6 +96,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(ProblemStoryLinkSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* ProblemStoryLinkMetadata */ },
+  metadata: { namespace, resolve }, // required fields of ProblemStoryLinkMetadata
 });
 ```

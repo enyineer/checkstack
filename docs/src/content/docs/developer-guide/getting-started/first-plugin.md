@@ -177,12 +177,18 @@ Add the query to the service:
 // src/backend/service.ts
 import { count, desc, eq } from "drizzle-orm";
 
+export class WidgetService {
+  constructor(private readonly database: SafeDatabase<typeof schema>) {}
+
+  // ... the other methods stay as they are
+
   async countItems() {
     const [row] = await this.database
       .select({ total: count() })
       .from(widgetItems);
     return { total: row?.total ?? 0 };
   }
+}
 ```
 
 Then the handler in `src/backend/router.ts`. The router is typed as `ContractRouter<typeof widgetContract>`, so a missing or mistyped handler is a compile error, and `implementContract` applies authentication and the access rules from the contract for you:
@@ -244,6 +250,8 @@ The route in `src/frontend/index.tsx` carries one `gate`. The same gate guards t
 The page title is now "Widgets", so update the heading the persona e2e test looks for in `e2e/personas.e2e.ts`. The scaffold's page tests mock `listItems` only: add `countItems: async () => ({ total: 0 })` to their `mockApi(WidgetApi, { ... })` blocks, because a procedure you do not mock fails the test and names itself.
 
 ```ts
+import type { Page } from "@playwright/test";
+
 const heading = (page: Page) =>
   page.getByRole("heading", { name: "Widgets" });
 ```

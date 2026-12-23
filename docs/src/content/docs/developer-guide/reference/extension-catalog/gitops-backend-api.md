@@ -35,7 +35,7 @@ import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(entityKindExtensionPoint).register(/* definition: EntityKindDefinition<TSpec> */);
+env.getExtensionPoint(entityKindExtensionPoint).register(definition); // definition: EntityKindDefinition<TSpec>
 ```
 
 ### `gitops.providerType`
@@ -60,5 +60,5 @@ import { gitopsProviderTypeExtensionPoint } from "@checkstack/gitops-backend-api
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(gitopsProviderTypeExtensionPoint).register(/* type: GitOpsProviderType */);
+env.getExtensionPoint(gitopsProviderTypeExtensionPoint).register(type); // type: GitOpsProviderType
 ```

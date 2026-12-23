@@ -27,8 +27,7 @@ Extension point ids follow `<owner>.<noun>`, with ONE singular camelCase noun (`
 ## The definition shape
 
 ```ts
-import { Versioned, type RegistryDefinition } from "@checkstack/common";
-
+// @checkstack/common
 interface RegistryDefinition<TConfig> {
   id: string; // unique within the owning registry
   label: Text; // sentence case, shown in the UI

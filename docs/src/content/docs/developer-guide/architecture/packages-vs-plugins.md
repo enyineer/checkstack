@@ -105,8 +105,10 @@ A domain plugin's `-backend` never depends on another domain plugin's `-backend`
 ```ts
 // healthcheck-backend-api: the contract
 export const healthCheckHooks = { checkCompleted: defineHook({ /* ... */ }) } as const;
+```
 
-// anomaly-backend: contributes without importing healthcheck-backend
+```ts
+// anomaly-backend: subscribes without importing healthcheck-backend
 import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 ```
 

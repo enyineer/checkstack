@@ -75,14 +75,14 @@ Import everything from `@checkstack/test-utils-backend`. Use `describeItService`
 ```ts
 import { describeItService, itServices } from "@checkstack/test-utils-backend";
 import { expect, it } from "bun:test";
-import { createConnection } from "mysql2/promise";
+import { createConnection, type RowDataPacket } from "mysql2/promise";
 
 describeItService("mysql", "mysql strategy", () => {
   it("answers SELECT 1", async () => {
     const { host, port, user, password, database } = itServices.mysql;
     const connection = await createConnection({ host, port, user, password, database });
-    const [rows] = await connection.query("SELECT 1 AS one");
-    expect(rows).toEqual([{ one: 1 }]);
+    const [rows] = await connection.query<RowDataPacket[]>("SELECT 1 AS one");
+    expect(rows[0]).toMatchObject({ one: 1 });
     await connection.end();
   });
 });

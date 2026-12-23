@@ -402,7 +402,7 @@ loaded core packages.
 {
   "dependencies": {
     "@checkstack/backend-api": "^0.20.0",  // must match what is loaded
-    "@checkstack/widget-common": "^0.1.0", // resolved from the bundle if present
+    "@acme/widget-common": "^0.1.0", // resolved from the bundle if present
     "lodash": "^4.0.0"                     // ignored (not @checkstack/*)
   }
 }

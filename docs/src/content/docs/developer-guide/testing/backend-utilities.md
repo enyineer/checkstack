@@ -100,24 +100,13 @@ import { createMockDb } from "@checkstack/test-utils-backend";
 
 const mockDb = createMockDb();
 
-// SELECT queries
-await mockDb.select().from(usersTable);
-await mockDb.select().from(usersTable).where(eq(usersTable.id, "123"));
-await mockDb.select().from(usersTable).where(eq(usersTable.id, "123")).limit(10);
-await mockDb.select().from(usersTable).innerJoin(rolesTable).where(condition);
-await mockDb.select().from(usersTable).where(condition).orderBy(usersTable.name).limit(5);
-
-// INSERT queries
-await mockDb.insert(usersTable).values({ name: "Alice" });
-await mockDb.insert(usersTable).values({ name: "Bob" }).onConflictDoUpdate({ ... });
-await mockDb.insert(usersTable).values({ name: "Charlie" }).returning();
-
-// UPDATE queries
-await mockDb.update(usersTable).set({ name: "Updated" }).where(eq(usersTable.id, "123"));
-await mockDb.update(usersTable).set({ name: "Updated" }).returning();
-
-// DELETE queries
-await mockDb.delete(usersTable).where(eq(usersTable.id, "123"));
+// Chains resolve to an empty result. In your service they are ordinary queries.
+await mockDb.select().from().where().orderBy().limit();
+await mockDb.select().from().innerJoin().where();
+await mockDb.insert().values().onConflictDoUpdate();
+await mockDb.insert().values().returning();
+await mockDb.update().set().where();
+await mockDb.delete().where();
 ```
 
 #### Basic Usage
@@ -222,7 +211,7 @@ logger.info("Information message");
 logger.debug("Debug message");
 logger.warn("Warning message");
 logger.error("Error message");
-const childLogger = logger.child({ context: "my-component" });
+const childLogger = logger.child(); // another mock logger
 ```
 
 #### Module Mocking
@@ -563,24 +552,16 @@ import { createMockDb } from "@checkstack/test-utils-backend";
 const mockDb = createMockDb();
 ```
 
-### 2. Avoid Importing from Main Entry Points
+### 2. Import the module under test, not an entry point
 
-**❌ Bad**: Importing from production packages
-
-```typescript
-// DON'T DO THIS - triggers production initialization
-import { EventBus } from "@checkstack/backend";
-```
-
-**✅ Good**: Import only what you need
+A package's `index.ts` registers the plugin and pulls in everything it needs. Import the file that holds the code instead:
 
 ```typescript
-// Import test utilities from dedicated packages
 import { createMockQueueManager } from "@checkstack/test-utils-backend";
-
-// Import classes directly (no side effects)
-import { EventBus } from "@checkstack/backend/event-bus";
+import { WidgetService } from "./service"; // not from "./index"
 ```
+
+To test the registration itself, use `createTestPlugin({ plugin })`.
 
 ### 3. Use Module Mocking for Integration Tests
 
@@ -635,7 +616,7 @@ Do not silence a type error with `as any` or a cast to an erased type: the error
 const mockDb = createMockDb();
 
 // ❌ Incorrect
-const mockDb = { select: mock() };
+const partialDb = { select: mock() };
 ```
 
 ### "Module evaluation triggered database connection"

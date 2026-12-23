@@ -85,6 +85,7 @@ export default createBackendPlugin({
         env.getExtensionPoint(entityKindExtensionPoint).register({
           apiVersion: CHECKSTACK_API_VERSION,
           kind: "Item",
+          label: "Item",
           specSchema: z.object({
             // Define the fields that appear under `spec:` in the YAML
           }),
@@ -221,12 +222,11 @@ An object that a GitOps manifest manages is read-only in the UI and over the API
 
 ```typescript
 updateSystem: proc({
-  operationType: "mutation",
   userType: "user",
-  access: catalogAccess.system.manage,
+  access: [catalogAccess.system.manage],
   instanceAccess: { by: "id", idParam: "id" },
   gitops: { kind: "System", idParam: "id" }, // input field that carries the entity id
-  ai: { effect: "write", description: "Update a system" },
+  ai: { label: "Update system", effect: "mutate", description: "Update a system." },
 })
 ```
 
@@ -485,11 +485,15 @@ interface ReconcileContext {
    * Schema-driven secret resolution. Walks the provided Zod schema,
    * finds fields annotated with secret(),
    * and resolves ${{ secrets.NAME }} templates only in those fields.
+   * `warnings` names each template found in another field; it stays as it is.
    */
   resolveSecretsBySchema: <T>(params: {
     value: T;
     schema: z.ZodTypeAny;
-  }) => Promise<T>;
+  }) => Promise<{ resolved: T; warnings: string[] }>;
+
+  /** Record a warning on the entity's sync status. Absent in previews and tests. */
+  addWarning?: (message: string) => void;
 }
 ```
 
@@ -501,12 +505,13 @@ reconcile: async ({ entity, context }) => {
   const strategy = registry.getStrategy(entity.spec.strategy);
 
   // Resolve secrets using the strategy's schema — only x-secret fields are resolved
-  const resolvedConfig = await context.resolveSecretsBySchema({
+  const { resolved, warnings } = await context.resolveSecretsBySchema({
     value: entity.spec.config,
     schema: strategy.config.schema,
   });
+  for (const warning of warnings) context.addWarning?.(warning);
 
-  await createConfiguration({ config: resolvedConfig });
+  await createConfiguration({ config: resolved });
 }
 ```
 
@@ -530,13 +535,14 @@ export const widgetDocs: KindDocsInput = {
   notes: ["Gotchas worth knowing."],
 };
 
-kindRegistry.register({
+env.getExtensionPoint(entityKindExtensionPoint).register({
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "Widget",
+  label: "Widget",
   specSchema,
   docs: widgetDocs,
   reconcile,
-  delete,
+  // ... delete, deleteProcedure
 });
 ```
 

@@ -253,7 +253,12 @@ return (
 
 ```tsx
 <SettingsPageLayout title="API tokens" width="table" loading={loading} allowed={allowed}>
-  <DataTable data={tokens} columns={columns} />
+  <DataTable
+    data={tokens}
+    columns={columns}
+    noun={{ singular: "token", plural: "tokens" }}
+    getRowId={(token) => token.id}
+  />
 </SettingsPageLayout>
 ```
 
@@ -291,7 +296,14 @@ const satellites = client.listSatellites.useGatedQuery();
     empty={<EmptyState title="No satellites yet" actions={createButton} ownsCreateAction />}
     isEmpty={(data) => data.satellites.length === 0}
   >
-    {(data) => <DataTable data={data.satellites} />}
+    {(data) => (
+      <DataTable
+        data={data.satellites}
+        columns={columns}
+        noun={{ singular: "satellite", plural: "satellites" }}
+        getRowId={(satellite) => satellite.id}
+      />
+    )}
   </QueryBoundary>
 </SettingsPageLayout>
 ```

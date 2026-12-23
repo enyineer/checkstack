@@ -81,6 +81,7 @@ Declare an `ai` block on the contract procedure. `ai-backend` auto-projects it f
 listIncidents: proc({
   userType: "authenticated",
   access: [incidentAccess.incident.read],
+  instanceAccess: { by: "listFilter" },
   ai: {
     label: "List incidents",
     effect: "read",

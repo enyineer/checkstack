@@ -49,7 +49,7 @@ import {
   myfeatureResource,
   myfeatureContract,
   pluginMetadata,
-} from "@checkstack/myfeature-common";
+} from "@acme/myfeature-common";
 import * as schema from "./schema";
 import { createMyfeatureRouter } from "./router";
 
@@ -226,7 +226,7 @@ init: async () => {
   const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
   guidance.register({
     id: "myfeature",
-    title: "My feature",
+    label: "My feature",
     body: "Read {{tool:myfeature.listItems}} before changing anything.",
     tools: ["myfeature.listItems"],
   });
@@ -281,8 +281,27 @@ export const myfeatureContract = {
     docs: { summary: "List items, newest first." },
     ai: { label: "List items", effect: "read", description: "List items, newest first." },
   })
-    .input(z.object({ limit: z.number().int().min(1).max(200).default(50) }))
+    .input(
+      z.object({
+        limit: z.number().int().min(1).max(200).default(50),
+        offset: z.number().int().min(0).default(0),
+      }),
+    )
     .output(z.array(ItemSchema)),
+
+  getItem: proc({
+    userType: "user",
+    access: [myfeatureAccess.read],
+    instanceAccess: { by: "global" },
+    docs: { summary: "Get one item." },
+    ai: {
+      label: "Get item",
+      effect: "read",
+      description: "Get one item. Find the id with {{tool:myfeature.listItems}}.",
+    },
+  })
+    .input(z.object({ id: z.string().min(1).max(64) }))
+    .output(ItemSchema),
 
   deleteItem: proc({
     userType: "user",
@@ -314,7 +333,7 @@ export const MyfeatureApi = createClientDefinition({ plugin: pluginMetadata, con
 
 The types enforce the rest of the metadata:
 
-- `ai` is required on every `user`, `public` and `authenticated` procedure: `{ effect, description }`, a deliberate `{ exclude }` with a reason, or `{ handTool }` for a cross-procedure workflow. A `mutate` or `destructive` effect generates the mutation tool, its dry run and the confirm card (`preview`) from the procedure, so you do not hand-write a propose tool. `service` and `anonymous` procedures carry `docs` and no `ai`.
+- `ai` is required on every `user`, `public` and `authenticated` procedure: `{ label, effect, description }`, a deliberate `{ exclude }` with a reason, or `{ handTool }` for a cross-procedure workflow. A `mutate` or `destructive` effect generates the mutation tool, its dry run and the confirm card (`preview`) from the procedure, so you do not hand-write a propose tool. `service` and `anonymous` procedures carry `docs` and no `ai`.
 - The operation (query or mutation) is derived from `ai.effect`. Only a procedure with nothing to derive it from (`exclude`, `handTool`, `service`, `anonymous`) or a read that must be a `POST` states `operationType` itself.
 - `instanceAccess` is required whenever `access` names a rule minted by `defineResource`. `{ by: "global" }` is the explicit "not team-scoped" marker.
 - Optional metadata: `deletes` (drop team grants of deleted objects), `gitops: { kind, idParam }` (enforce the GitOps lock), `emits` (broadcast a signal after a successful call), `accessNote` (document handler-enforced authorization), `deprecated`.
@@ -355,7 +374,7 @@ import {
   implementContract,
   orThrow,
 } from "@checkstack/backend-api";
-import { myfeatureContract } from "@checkstack/myfeature-common";
+import { myfeatureContract } from "@acme/myfeature-common";
 import type * as schema from "./schema";
 import { MyfeatureService } from "./service";
 
@@ -822,7 +841,7 @@ import {
   createTestPlugin,
   userPrincipal,
 } from "@checkstack/test-utils-backend";
-import { myfeatureContract } from "@checkstack/myfeature-common";
+import { myfeatureContract } from "@acme/myfeature-common";
 import myfeatureBackend from "./index";
 import type { createMyfeatureRouter } from "./router";
 

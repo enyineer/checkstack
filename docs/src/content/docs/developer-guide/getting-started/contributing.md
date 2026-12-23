@@ -128,7 +128,7 @@ The backend scaffold tests through `createTestPlugin` and `callRouterError` from
 ```ts
 import { describe, it, expect } from "bun:test";
 import { createTestPlugin } from "@checkstack/test-utils-backend";
-import { myfeatureContract } from "@checkstack/myfeature-common";
+import { myfeatureContract } from "@acme/myfeature-common";
 import myfeatureBackend from "./index";
 
 describe("myfeature backend", () => {
@@ -198,7 +198,7 @@ Create a changeset in `.changeset/` for a change that affects a package's behavi
 
 ```md
 ---
-"@checkstack/myplugin-backend": minor
+"@acme/myplugin-backend": minor
 ---
 
 Add the item archive procedure.

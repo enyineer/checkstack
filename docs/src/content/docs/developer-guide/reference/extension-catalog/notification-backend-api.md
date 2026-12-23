@@ -28,7 +28,7 @@ import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/notific
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(notificationAcknowledgeActionExtensionPoint).register(/* action: NotificationAcknowledgeAction<TParams> */);
+env.getExtensionPoint(notificationAcknowledgeActionExtensionPoint).register(action); // action: NotificationAcknowledgeAction<TParams>
 ```
 
 ### `notification.audience`
@@ -52,7 +52,7 @@ import { notificationAudienceExtensionPoint } from "@checkstack/notification-bac
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(notificationAudienceExtensionPoint).register(/* sink: NotificationAudienceSink */);
+env.getExtensionPoint(notificationAudienceExtensionPoint).register(sink); // sink: NotificationAudienceSink
 ```
 
 ### `notification.follow`
@@ -77,7 +77,7 @@ import { notificationFollowExtensionPoint } from "@checkstack/notification-backe
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(notificationFollowExtensionPoint).registerTarget(/* target: AnyNotificationTarget */);
+env.getExtensionPoint(notificationFollowExtensionPoint).registerTarget(target); // target: AnyNotificationTarget
 ```
 
 ### `notification.resourceAccess`
@@ -101,7 +101,7 @@ import { notificationResourceAccessExtensionPoint } from "@checkstack/notificati
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(/* resolver: NotificationResourceAccessResolver */);
+env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(resolver); // resolver: NotificationResourceAccessResolver
 ```
 
 ### `notification.strategy`
@@ -126,5 +126,5 @@ import { notificationStrategyExtensionPoint } from "@checkstack/notification-bac
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(notificationStrategyExtensionPoint).register(/* see the signature above */);
+env.getExtensionPoint(notificationStrategyExtensionPoint).register(strategy); // see the signature above
 ```

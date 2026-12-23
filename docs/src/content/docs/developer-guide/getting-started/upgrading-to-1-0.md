@@ -140,6 +140,7 @@ export const widgetContract = {
     instanceAccess: { by: "listFilter" },
     docs: { summary: "List widgets, newest first." },
     ai: {
+      label: "List widgets",
       effect: "read",
       description: "List widgets, newest first. Use limit and offset to page.",
     },
@@ -153,6 +154,7 @@ export const widgetContract = {
     instanceAccess: { by: "id", idParam: "id" },
     docs: { summary: "Delete a widget." },
     ai: {
+      label: "Delete widget",
       effect: "destructive",
       description: "Permanently delete a widget. Find the id with {{tool:widget.listWidgets}}.",
     },
@@ -192,6 +194,7 @@ import {
   defineSettings,
   defineSettingsPage,
   mergeRoutes,
+  IaNodes,
   settingsRouteMap,
 } from "@checkstack/common";
 
@@ -206,8 +209,11 @@ export const widgetSettings = defineSettings({
   access: widgetSettingsRule,
   names: { get: "getWidgetSettings", update: "setWidgetSettings" },
   ai: {
-    get: "Get the widget settings.",
-    update: "Change the widget settings. Only the fields you pass change.",
+    get: { title: "Get widget settings", description: "Get the widget settings." },
+    update: {
+      title: "Change widget settings",
+      description: "Change the widget settings. Only the fields you pass change.",
+    },
   },
 });
 
@@ -219,7 +225,7 @@ export const widgetSettingsPage = defineSettingsPage({
   description: "Control how widgets behave.",
   icon: "Boxes",
   sections: [
-    { id: "general", label: "General", gate: { procedure: widgetContract.setWidgetSettings } },
+    { id: "general", label: "General", gate: { procedure: widgetSettings.procedures.setWidgetSettings } },
   ],
 });
 
@@ -227,7 +233,13 @@ export const widgetSettingsPage = defineSettingsPage({
 export const widgetRoutes = mergeRoutes(
   createRoutes({
     plugin: pluginMetadata,
-    routes: { /* home, detail, ... */ },
+    routes: {
+      home: {
+        path: "/",
+        ia: { parent: IaNodes.explore, label: messages.widgets, icon: "Boxes" },
+      },
+      // ... detail and the other pages
+    },
   }),
   settingsRouteMap(widgetSettingsPage),
 );

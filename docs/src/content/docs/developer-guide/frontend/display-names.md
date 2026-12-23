@@ -27,10 +27,10 @@ export default createFrontendPlugin({
       namespace: "automationTrigger",
       noun: "trigger", // required: "Unknown trigger"
       resolve: async ({ ids, client }) => {
-        const triggers = await client(AutomationApi).listTriggers.call({});
+        const { items } = await client(AutomationApi).listTriggers.call({});
         const wanted = new Set(ids);
         return Object.fromEntries(
-          triggers
+          items
             .filter((trigger) => wanted.has(trigger.qualifiedId))
             .map((trigger) => [trigger.qualifiedId, trigger.displayName]),
         );

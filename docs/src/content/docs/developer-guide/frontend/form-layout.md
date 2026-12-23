@@ -13,12 +13,14 @@ Every single-line control in `@checkstack/ui` (`Input`, the `Select` trigger, `N
 import { Input, Select, SelectTrigger, SelectValue } from "@checkstack/ui";
 
 // Same height, side by side, by construction.
-<Input value={name} onChange={(event) => setName(event.target.value)} />
-<Select value={kind} onValueChange={setKind}>
-  <SelectTrigger controlSize="sm">
-    <SelectValue />
-  </SelectTrigger>
-</Select>
+<div className="flex gap-2">
+  <Input value={name} onChange={(event) => setName(event.target.value)} />
+  <Select value={kind} onValueChange={setKind}>
+    <SelectTrigger controlSize="sm">
+      <SelectValue />
+    </SelectTrigger>
+  </Select>
+</div>
 ```
 
 Never put an `h-*` class on a control: pass `controlSize="sm"` instead. A control that sets its own height is exactly how two fields end up a few pixels apart. `core/ui/src/components/controlHeight.test.tsx` renders every control and asserts it carries the shared height and no other `h-*`; add a new control to that test.

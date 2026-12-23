@@ -28,7 +28,7 @@ import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(problemKindExtensionPoint).register(/* input: ProblemKindRegisterInput<TKey, TEvidence> */);
+env.getExtensionPoint(problemKindExtensionPoint).register(input); // input: ProblemKindRegisterInput<TKey, TEvidence>
 ```
 
 ### `problems.linkType`
@@ -52,7 +52,7 @@ import { problemLinkTypeExtensionPoint } from "@checkstack/problems-backend-api"
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(problemLinkTypeExtensionPoint).register(/* input: ProblemLinkTypeRegisterInput */);
+env.getExtensionPoint(problemLinkTypeExtensionPoint).register(input); // input: ProblemLinkTypeRegisterInput
 ```
 
 ### `problems.muteSource`
@@ -76,5 +76,5 @@ import { problemMuteSourceExtensionPoint } from "@checkstack/problems-backend-ap
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(problemMuteSourceExtensionPoint).register(/* source: ProblemMuteSource */);
+env.getExtensionPoint(problemMuteSourceExtensionPoint).register(source); // source: ProblemMuteSource
 ```

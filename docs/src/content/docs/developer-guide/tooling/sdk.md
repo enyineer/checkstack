@@ -115,8 +115,8 @@ const client = createCheckstackClient({
 });
 
 // Fully typed - each key is InferClient<typeof XApi>.
-const checks = await client.healthcheck.list({ ... });
-const incidents = await client.incident.list({ ... });
+const checks = await client.healthcheck.getConfigurations({});
+const incidents = await client.incident.listIncidents({ limit: 20 });
 ```
 
 The client mirrors the backend's REST surface - one entry per plugin id, each

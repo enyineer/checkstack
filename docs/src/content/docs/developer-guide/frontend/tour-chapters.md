@@ -210,11 +210,13 @@ export const catalogTourContribution = defineTourContribution({
 Register the contribution on the frontend and the backend exactly like a chapter (`defineTourChapters` and the `register` call). Done detection works the same way, keyed `<chapterId>/<stepId>`:
 
 ```tsx
-defineTourChapters({
-  scope: ext,
-  contribution: catalogTourContribution,
-  stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem },
-}),
+extensions: [
+  defineTourChapters({
+    scope: ext,
+    contribution: catalogTourContribution,
+    stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem },
+  }),
+],
 ```
 
 How the chapter is assembled, in the browser, in the assistant's backend and in `check:tour` alike:

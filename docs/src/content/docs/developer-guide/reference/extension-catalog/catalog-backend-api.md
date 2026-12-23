@@ -28,5 +28,5 @@ import { systemHubExtensionPoint } from "@checkstack/catalog-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(systemHubExtensionPoint).register(/* contributor: SystemHubContributor */);
+env.getExtensionPoint(systemHubExtensionPoint).register(contributor); // contributor: SystemHubContributor
 ```

@@ -34,6 +34,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(AutomationEntityLinkSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* AutomationEntityLinkMetadata: fill in buildLinkResolvers: ... */ },
+  metadata: { buildLinkResolvers }, // required fields of AutomationEntityLinkMetadata
 });
 ```

@@ -91,6 +91,7 @@ A transport shared by several plugins (SSH, RCON, container) lives in its shared
 ### Class definition
 
 ```typescript
+import type { PluginIcon, Text, Versioned } from "@checkstack/common";
 import type {
   AggregatedResultShape,
   BaseStrategyConfig,
@@ -113,7 +114,7 @@ export abstract class HealthCheckStrategyBase<
   abstract id: string;
   abstract label: Text;
   declare description?: Text;
-  declare icon?: LucideIconName;
+  declare icon?: PluginIcon;
   /** Category for UI grouping in the picker (REQUIRED, see below) */
   abstract category: StrategyCategory;
   /** Optional Markdown operator setup guide shown above the config fields. */
@@ -182,7 +183,8 @@ are unique per strategy and that featured positions are unique.
 ```typescript
 import type { StrategyTemplate } from "@checkstack/healthcheck-backend-api";
 
-export class HttpHealthCheckStrategy extends HealthCheckStrategyBase</* ... */> {
+export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<HttpConfig, HttpTransportClient> {
+  // ... id, label, category, config, transport
   templates: ReadonlyArray<StrategyTemplate> = [
     {
       id: "website",
@@ -454,15 +456,19 @@ const sshResultSchema = healthResultSchema({
   connected: healthResultBoolean({
     "x-chart-type": "boolean",
     "x-chart-label": "Connected",
+    "x-anomaly-enabled": false,
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
     "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "lower-is-better",
   }),
   error: healthResultString({
     "x-chart-type": "status",
     "x-chart-label": "Error",
+    "x-anomaly-enabled": false,
   }).optional(),
 });
 ```
@@ -485,28 +491,56 @@ const sshResultSchema = healthResultSchema({
 For bucket-level summaries during retention processing:
 
 ```typescript
-const sshAggregatedSchema = healthResultSchema({
-  avgConnectionTime: healthResultNumber({
+import {
+  VersionedAggregated,
+  aggregatedAverage,
+  aggregatedCounter,
+  aggregatedRate,
+} from "@checkstack/healthcheck-backend-api";
+
+const sshAggregatedFields = {
+  avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
     "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
+    "x-anomaly-enabled": false,
   }),
-  successRate: healthResultNumber({
+  successRate: aggregatedRate({
     "x-chart-type": "gauge",
     "x-chart-label": "Success rate",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": false,
   }),
-  errorCount: healthResultNumber({
+  errorCount: aggregatedCounter({
     "x-chart-type": "counter",
     "x-chart-label": "Errors",
+    "x-anomaly-enabled": false,
   }),
+};
+
+const aggregatedResult = new VersionedAggregated({
+  version: 1,
+  fields: sshAggregatedFields,
 });
 ```
 
-## Complete Example
+Each helper carries the merge state it needs, so `mergeResult` folds a run into the bucket without the raw runs. `aggregatedMinMax` keeps the smallest and largest value.
+
+Every `healthResult*` and `aggregated*` field states whether anomaly detection may watch it: `"x-anomaly-enabled": false`, or `true` together with `"x-anomaly-direction"`. The type requires it.
+
+## Complete example
 
 ```typescript
 import { Client } from "ssh2";
+import { z } from "zod";
+import {
+  Versioned,
+  configNumber,
+  configString,
+  defineTransportPlugin,
+  secret,
+  type TransportClient,
+} from "@checkstack/common"
 import {
   HealthCheckStrategyBase,
   VersionedAggregated,
@@ -530,41 +564,60 @@ import {
 } from "@checkstack/healthcheck-common";
 import { pluginMetadata } from "./plugin-metadata";
 
-// Configuration schema - extend baseStrategyConfigSchema for timeout
+// Every field is described and bounded: registration refuses the schema otherwise.
+// `timeout` comes from baseStrategyConfigSchema (30 s default).
 export const sshConfigSchema = baseStrategyConfigSchema.extend({
-  host: z.string().describe("SSH server hostname"),
-  port: z.number().int().min(1).max(65535).default(22),
-  username: z.string().describe("SSH username"),
-  password: secret({ id: "password" }).max(4096).optional(),
-  privateKey: secret({ id: "privateKey" }).max(4096).optional(),
-  // timeout inherited from baseStrategyConfigSchema (30s default)
+  host: configString({ "x-destination": true }).min(1).max(255).describe("SSH server hostname"),
+  port: configNumber({ "x-destination": true })
+    .int()
+    .min(1)
+    .max(65_535)
+    .default(22)
+    .describe("SSH port"),
+  username: configString({}).min(1).max(255).describe("SSH username"),
+  // `id` keys the stored secret, so renaming the field later never strands it.
+  password: secret({ id: "password" }).max(4096).optional().describe("Password"),
+  privateKey: secret({ id: "privateKey" }).max(16_384).optional().describe("Private key (PEM)"),
 });
 
 type SshConfig = z.infer<typeof sshConfigSchema>;
 
 // Transport client + the plugin's transport ref (collectors list the ref)
-export type SshTransportClient = TransportClient<
-  string,
-  { exitCode: number; stdout: string; stderr: string }
->;
+export interface SshCommandResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+export type SshTransportClient = TransportClient<string, SshCommandResult>;
 export const sshTransportPlugin = defineTransportPlugin<SshTransportClient>({
   pluginMetadata,
 });
+
+// The network seam: production uses `openSsh` below, a test passes a fake.
+export interface SshConnection {
+  exec(command: string): Promise<SshCommandResult>;
+  end(): void;
+}
+export type OpenSsh = (config: SshConfig) => Promise<SshConnection>;
 
 // Per-run result
 const sshResultSchema = healthResultSchema({
   connected: healthResultBoolean({
     "x-chart-type": "boolean",
     "x-chart-label": "Connected",
+    "x-anomaly-enabled": false,
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
     "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "lower-is-better",
   }),
   error: healthResultString({
     "x-chart-type": "status",
     "x-chart-label": "Error",
+    "x-anomaly-enabled": false,
   }).optional(),
 });
 
@@ -601,7 +654,8 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "ssh";
   label = "SSH";
-  description = "Connect to a server over SSH and run a command";
+  description = "Connect to a server over SSH and run a command.";
+  category = "infrastructure" as const;
 
   config = new Versioned({ version: 1, schema: sshConfigSchema });
   result = new Versioned({ version: 1, schema: sshResultSchema });
@@ -610,6 +664,10 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
     fields: sshAggregatedFields,
   });
   transport = sshTransportPlugin;
+
+  constructor(private readonly open: OpenSsh = openSsh) {
+    super();
+  }
 
   /**
    * Connect from the VALIDATED config. The base class's createClient has
@@ -621,7 +679,7 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
   }: HealthCheckConnectParams<SshConfig>): Promise<
     ConnectedClient<SshTransportClient>
   > {
-    const connection = await openSsh(config);
+    const connection = await this.open(config);
     signal?.addEventListener("abort", () => connection.end(), {
       once: true,
     });
@@ -654,11 +712,6 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
       }),
     };
   }
-}
-
-interface SshConnection {
-  exec(command: string): Promise<{ exitCode: number; stdout: string; stderr: string }>;
-  end(): void;
 }
 
 function openSsh(config: SshConfig): Promise<SshConnection> {
@@ -703,7 +756,7 @@ function openSsh(config: SshConfig): Promise<SshConnection> {
 Register strategies in your plugin's `init` phase:
 
 ```typescript
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api"
 import { healthCheckStrategyExtensionPoint } from "@checkstack/healthcheck-backend-api";
 import { SshHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
@@ -719,7 +772,7 @@ export default createBackendPlugin({
         env
           .getExtensionPoint(healthCheckStrategyExtensionPoint)
           .register(new SshHealthCheckStrategy());
-        logger.info("✅ SSH health check strategy registered");
+        logger.info("SSH health check strategy registered");
       },
     });
   },
@@ -759,47 +812,37 @@ See [Collector Plugin Development](/checkstack/developer-guide/backend/healthche
 
 ## Testing
 
-Use dependency injection to mock the underlying client library:
+Pass a fake connection, so the test needs no server:
 
 ```typescript
-import { describe, it, expect, mock } from "bun:test";
-import { SshHealthCheckStrategy, type SshClient } from "./strategy";
+import { describe, expect, it, mock } from "bun:test";
+import { auditConfigBounds } from "@checkstack/backend-api"
+import { SshHealthCheckStrategy, sshConfigSchema } from "./strategy";
 
 describe("SshHealthCheckStrategy", () => {
-  it("should create client and allow command execution", async () => {
-    // Mock SSH client
-    const mockSshClient: SshClient = {
-      connect: mock().mockResolvedValue({
-        exec: mock().mockResolvedValue({
-          exitCode: 0,
-          stdout: "hello",
-          stderr: "",
-        }),
-        end: mock(),
-      }),
-    };
+  it("runs a command over the opened connection", async () => {
+    const end = mock(() => {});
+    const strategy = new SshHealthCheckStrategy(async () => ({
+      exec: async () => ({ exitCode: 0, stdout: "hello", stderr: "" }),
+      end,
+    }));
 
-    const strategy = new SshHealthCheckStrategy(mockSshClient);
     const { client, close } = await strategy.createClient({
-      config: {
-        host: "test.example.com",
-        port: 22,
-        username: "testuser",
-        password: "testpass",
-        timeout: 10000,
-      },
+      config: { host: "test.example.com", username: "testuser", timeout: 10_000 },
     });
-
-    const result = await client.exec("echo hello");
-    expect(result.stdout).toBe("hello");
+    expect((await client.exec("echo hello")).stdout).toBe("hello");
 
     await close();
-    expect(mockSshClient.connect).toHaveBeenCalled();
+    expect(end).toHaveBeenCalled();
+  });
+
+  it("describes and bounds every config field", () => {
+    expect(auditConfigBounds({ schema: sshConfigSchema })).toEqual([]);
   });
 });
 ```
 
-## Next Steps
+## Next steps
 
 - [Collector Plugin Development](/checkstack/developer-guide/backend/healthchecks/collectors/) - Extend strategies with collectors
 - [Versioned Configurations](/checkstack/developer-guide/backend/versioned-configs/) - Schema versioning and migrations

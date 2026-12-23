@@ -48,7 +48,7 @@ import {
   MyfeatureApi,
   myfeatureRoutes,
   pluginMetadata,
-} from "@checkstack/myfeature-common";
+} from "@acme/myfeature-common";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -108,7 +108,7 @@ export const myfeatureRoutes = createRoutes({
 });
 ```
 
-`ia` is one of `{ parent, label, icon, order?, keywords?, listed? }` for a page users navigate to, `{ parentRoute, label }` for a detail, create or edit page, or `{ exempt, reason }` for anonymous pages and sign-in flows. A new plugin mounts at `/<pluginId>`. The flat nouns in `RESERVED_MOUNT_NOUNS` (`/systems`, `/settings`, ...) belong to the platform: only plugins bundled with Checkstack may mount there, and the plugin registry rejects a plugin installed at runtime whose routes sit under one. Labels are sentence case. Never hard-code a path: use `resolveRoute(myfeatureRoutes.routes.detail, { itemId })`. See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/), [Routing](/checkstack/developer-guide/frontend/routing/) and [IA migration](/checkstack/developer-guide/frontend/ia-migration/) for the rules, `legacy` paths and the checks (`bun run check:ia`).
+`ia` is one of `{ parent, label, icon, order?, keywords?, listed? }` for a page users navigate to, `{ parentRoute, label }` for a detail, create or edit page, or `{ exempt, reason }` for anonymous pages and sign-in flows. A new plugin mounts at `/<pluginId>`. The flat nouns in `RESERVED_MOUNT_NOUNS` (`/systems`, `/settings`, ...) belong to the platform: only plugins bundled with Checkstack may mount there, and the plugin registry rejects a plugin installed at runtime whose routes sit under one. Labels are sentence case. Never hard-code a path: use `resolveRoute(myfeatureRoutes.routes.detail, { itemId })`. See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/) and [Routing](/checkstack/developer-guide/frontend/routing/) for the rules, `legacy` paths and the checks (`bun run check:ia`).
 
 ### Gate every route
 
@@ -156,8 +156,11 @@ export const myfeatureSettingsPage = defineSettingsPage({
   ],
 });
 
-// routes.ts
-export const myfeatureRoutes = settingsRouteMap(myfeatureSettingsPage);
+// routes.ts: the pages of the plugin plus those of its settings page
+export const myfeatureRoutes = mergeRoutes(
+  createRoutes({ plugin: pluginMetadata, routes: { home, detail } }),
+  settingsRouteMap(myfeatureSettingsPage),
+);
 ```
 
 ```tsx
@@ -188,7 +191,7 @@ A page can also take `sectionLoads` and `subRouteLoads` keyed by section or sub-
 ```tsx
 import { extensionScope, UserMenuItemsSlot } from "@checkstack/frontend-api";
 import { SystemSettingsSectionsSlot } from "@checkstack/catalog-common";
-import { pluginMetadata } from "@checkstack/myfeature-common";
+import { pluginMetadata } from "@acme/myfeature-common";
 
 const ext = extensionScope({ plugin: pluginMetadata });
 
@@ -278,7 +281,7 @@ See [Tour chapters](/checkstack/developer-guide/frontend/tour-chapters/), [Menti
 ```tsx
 import { usePluginClient } from "@checkstack/frontend-api";
 import { PageLayout, QueryBoundary, useConfirm } from "@checkstack/ui";
-import { MyfeatureApi } from "@checkstack/myfeature-common";
+import { MyfeatureApi } from "@acme/myfeature-common";
 
 export const MyfeatureListPage = () => {
   const client = usePluginClient(MyfeatureApi);
@@ -347,7 +350,7 @@ Other verdicts come from the access API of `@checkstack/frontend-api`:
 | `useCanAccessType({ accessRule, objectType })` | The same decision from a rule and a resource type |
 | `useResourceAccess({ accessRule, objectType, resourceIds })` | Per-row controls through `canAccess(id)` |
 
-Filter every resource picker with `useManageableResources` from `@checkstack/auth-frontend`, so a team-scoped user is never offered a resource every submit would reject. `PageLayout` takes an `allowed` prop for the page-level verdict. See [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/).
+Offer only resources the backend will accept: use `ScopedResourcePicker` from `@checkstack/auth-frontend`, which searches and filters on the server. `PageLayout` takes an `allowed` prop for the page-level verdict. See [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/).
 
 ## UI components and translatable labels
 
@@ -400,7 +403,7 @@ import {
   mockApi,
   renderPlugin,
 } from "@checkstack/test-utils-frontend";
-import { MyfeatureApi, myfeatureRoutes } from "@checkstack/myfeature-common";
+import { MyfeatureApi, myfeatureRoutes } from "@acme/myfeature-common";
 import myfeaturePlugin from "../index";
 
 describe("MyfeatureListPage", () => {

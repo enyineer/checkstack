@@ -272,6 +272,7 @@ export const catalogSystemResource = defineResource({
   plugin: pluginMetadata,
   id: "system",
   label: "System",
+  labelPlural: "Systems",
   levels: { read: { description: "View systems" }, manage: { description: "Manage systems" } },
 });
 

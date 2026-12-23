@@ -20,7 +20,7 @@ The extension points live in the contract package `@checkstack/ai-backend-api` (
 
 ```ts
 import { aiToolExtensionPoint, type AiToolContribution } from "@checkstack/ai-backend-api";
-import { MyApi, myAccess } from "@checkstack/my-common";
+import { MyApi, myAccess } from "@acme/my-common";
 
 function buildMyAiTools(): AiToolContribution[] {
   return [

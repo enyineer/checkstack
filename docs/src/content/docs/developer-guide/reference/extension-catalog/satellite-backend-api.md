@@ -30,5 +30,5 @@ import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(satelliteCapabilityExtensionPoint).register(/* handler: SatelliteCapabilityHandler<TPayload> */);
+env.getExtensionPoint(satelliteCapabilityExtensionPoint).register(handler); // handler: SatelliteCapabilityHandler<TPayload>
 ```

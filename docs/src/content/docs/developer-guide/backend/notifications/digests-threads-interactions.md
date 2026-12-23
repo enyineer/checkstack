@@ -30,8 +30,8 @@ All of it is durable Postgres state in `notification-backend`'s schema, so every
 
 A hold inserts a `notification_digest_items` row. A recurring job (`notification-digest-flush`, every minute, competing consumers) calls `flushDueDigests`:
 
-```ts
-// claim: one statement, rows locked with FOR UPDATE SKIP LOCKED
+```sql
+-- claim: one statement, rows locked with FOR UPDATE SKIP LOCKED
 UPDATE notification_digest_items SET claimed_at = $now, claim_token = $token
 WHERE id IN (SELECT id FROM ... WHERE delivered_at IS NULL AND release_at <= $now
              AND (claimed_at IS NULL OR claimed_at < $now - lease)
@@ -62,7 +62,7 @@ A caller opts in by passing `thread: { event }` (`start`, `update` or `resolve`)
 
 ```ts
 interface NotificationThreadContext {
-  event: "start" | "update" | "resolve";
+  event: NotificationThreadEvent; // "start" | "update" | "resolve", more may follow
   root?: { externalId: string; meta?: Record<string, string> };
   /** The collapse key: the same for every message of one thread. */
   key?: string;

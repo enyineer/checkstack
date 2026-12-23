@@ -125,10 +125,9 @@ import { TightText } from "@checkstack/ui";
 | Auto | `system` | follows `prefers-color-scheme` |
 
 ```ts
-import { resolveTheme, useTheme } from "@checkstack/ui";
+import { useTheme } from "@checkstack/ui";
 
-resolveTheme({ theme: "system", systemPrefersDark: true }); // "dark"
-
+// `theme` is the choice ("system"), `resolvedTheme` what applies now ("dark").
 const { theme, resolvedTheme, setTheme } = useTheme();
 ```
 

@@ -38,7 +38,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(DashboardSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  // metadata: { ... } is optional (DashboardSectionMetadata)
+  metadata: { title }, // required fields of DashboardSectionMetadata
 });
 ```
 
@@ -111,7 +111,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(FieldRendererSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: FieldRendererProps<unknown>
-  metadata: { /* FieldRendererMetadata: fill in kind: ... */ },
+  metadata: { kind }, // required fields of FieldRendererMetadata
 });
 ```
 
@@ -144,7 +144,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(OptionsResolverSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* OptionsResolverMetadata: fill in resolver: ..., resolve: ... */ },
+  metadata: { resolver, resolve }, // required fields of OptionsResolverMetadata
 });
 ```
 
@@ -227,7 +227,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(HomeSectionSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: HomeSectionContext
-  metadata: { /* HomeSectionMetadata: fill in id: ... */ },
+  metadata: { id, title }, // required fields of HomeSectionMetadata
 });
 ```
 
@@ -474,7 +474,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(IaBadgeSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: IaBadgeContext
-  metadata: { /* IaBadgeMetadata: fill in node: ... */ },
+  metadata: { node }, // required fields of IaBadgeMetadata
 });
 ```
 
@@ -513,7 +513,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(IaLandingStatSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: IaLandingStatContext
-  metadata: { /* IaLandingStatMetadata: fill in routeIds: ... */ },
+  metadata: { routeIds }, // required fields of IaLandingStatMetadata
 });
 ```
 
@@ -554,47 +554,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(NavItemDecoratorSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: NavItemDecoratorContext
-  metadata: { /* NavItemDecoratorMetadata: fill in resourceType: ... */ },
-});
-```
-
-### `core.shell.palette.results`
-
-Headless sources of command palette rows that live on the client (the navigation plugin's Recent items). Mounted only while the palette is open. Rows from a source come first while the query is empty and after the page results once the user types; sources are mounted in `order`.
-
-- Export: `PaletteResultsSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `PaletteResultsContext`
-- Metadata: `SlotOrdering`
-
-Context (`PaletteResultsContext`):
-
-```ts
-/** The text typed into the palette (empty right after opening). */
-query: string;
-/** Report the rows this source contributes for the current query (call it again whenever they change; an empty list clears them). `sourceId` keeps one source from overwriting another. */
-onResults: (props: { sourceId: string; results: PaletteSlotResult[]; }) => void;
-```
-
-Metadata (`SlotOrdering`):
-
-```ts
-/** Position among the slot's fillers (lower first, default `0`). */
-order?: number;
-```
-
-Usage:
-
-```tsx
-import { extensionScope } from "@checkstack/frontend-api";
-import { PaletteResultsSlot } from "@checkstack/frontend-api";
-
-const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
-
-// in createFrontendPlugin({ extensions: [...] })
-ext.slot(PaletteResultsSlot, {
-  id: "<what-it-adds>",
-  component: MyComponent, // props: PaletteResultsContext
-  // metadata: { ... } is optional (SlotOrdering)
+  metadata: { resourceType }, // required fields of NavItemDecoratorMetadata
 });
 ```

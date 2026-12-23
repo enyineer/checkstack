@@ -29,5 +29,5 @@ import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend-
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(statusWidgetTypeExtensionPoint).register(/* definition: WidgetTypeRegistration */);
+env.getExtensionPoint(statusWidgetTypeExtensionPoint).register(definition); // definition: WidgetTypeRegistration
 ```

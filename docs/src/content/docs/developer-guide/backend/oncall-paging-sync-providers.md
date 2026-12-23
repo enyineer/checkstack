@@ -49,7 +49,7 @@ export interface PagingSyncProvider<TConfig = unknown>
   }): Promise<ExternalPageLink | null>;
   /** capabilities.services */
   listServices?(args: { config: TConfig; cursor: string | null }): Promise<{
-    services: PagingSyncService[];
+    services: readonly PagingSyncService[];
     nextCursor: string | null;
   }>;
   /** capabilities.inbound */

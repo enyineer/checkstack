@@ -131,10 +131,12 @@ The endpoint owner turns a presented token into an authorization verdict WITHOUT
 import {
   telemetryPushTokenVerifierRef,
   createPushTokenLookup,
+  type PushTokenVerifier,
 } from "@checkstack/telemetry-backend-api";
 import { createIngestAuthenticator } from "@checkstack/ingest-utils";
 
-const verifier = env.getService(telemetryPushTokenVerifierRef);
+// deps: { verifier: telemetryPushTokenVerifierRef }, resolved for your init.
+declare const verifier: PushTokenVerifier;
 
 const authenticator = createIngestAuthenticator({
   lookup: createPushTokenLookup({
@@ -147,7 +149,7 @@ const authenticator = createIngestAuthenticator({
 });
 
 // On each delivery: verify, resolve the bound stream, then record activity.
-const verdict = await authenticator.authenticate(presentedToken);
+const verdict = await authenticator.verify(presentedToken);
 if (verdict.ok) {
   await ingest({ streamId: verdict.resourceId, records });
   void verifier.recordPushSeen(verdict.tokenId); // throttled lastRunAt stamp
@@ -259,13 +261,12 @@ A derive source can only consume a signal whose owning plugin connects a tap. Th
 
 ```ts
 export interface TelemetryDeriveTapExtensionPoint {
-  /** Returns the disconnect function; the dispatch becomes a no-op after it runs. */
   register(input: {
     /** The signal whose flushed batches the caller will dispatch. */
     signal: TelemetrySignal;
     /** Called once with the dispatch function when the dispatcher exists. */
     onReady(dispatch: TelemetryDeriveDispatch): void;
-  }): () => void;
+  }): void;
 }
 
 export type TelemetryDeriveDispatch = (input: {
@@ -280,10 +281,10 @@ Call `register` (on `telemetryDeriveTapExtensionPoint`) in `register()` or `init
 
 ```ts
 const deriveTap = createLogDeriveTap();
-env.getExtensionPoint(telemetryDeriveTapExtensionPoint).register(
-  { signal: "logs", onReady: (dispatch) => deriveTap.connect(dispatch) },
-  pluginMetadata,
-);
+env.getExtensionPoint(telemetryDeriveTapExtensionPoint).register({
+  signal: "logs",
+  onReady: (dispatch) => deriveTap.connect(dispatch),
+});
 
 // In the ingest pipeline, post-commit:
 await deriveTap.onDeriveFlush({ streamId, lines });
@@ -303,29 +304,26 @@ The two satellite-capable pull types below are the reference implementations for
 ```ts
 import { telemetrySinkExtensionPoint } from "@checkstack/telemetry-backend-api";
 
-env.getExtensionPoint(telemetrySinkExtensionPoint).register(
-  {
-    signal: "logs",
-    // Required: the qualified ReBAC type of this signal's streams. It must be
-    // prefixed with YOUR plugin id (a sink cannot claim another plugin's
-    // grants); registration throws otherwise. The team-grant backfill reads a
-    // bound stream's grants under this type.
-    streamResourceType: logstreamResourceTypes.stream,
-    assertBindable: async ({ streamId, user }) => {
-      // Throw FORBIDDEN unless `user` may MANAGE the stream (global rule or
-      // team grant). The check lives HERE because only the owning plugin
-      // knows its access rules.
-    },
-    describeStream: async ({ streamId }) => lookupIdAndName(streamId),
-    // OPTIONAL: back the binding editor's per-signal picker. List every stream
-    // (id + name), then FILTER to the ones `user` may manage - reuse the same
-    // rule as assertBindable. Omit it and the picker for this signal is empty.
-    listBindableStreams: async ({ user }) => listManageableStreams(user),
-    write: async ({ streamId, records, source, now }) =>
-      pipeline.ingest({ streamId, lines: mapToIngestedLines(records), now }),
+env.getExtensionPoint(telemetrySinkExtensionPoint).register({
+  signal: "logs",
+  // Required: the qualified ReBAC type of this signal's streams. It must be
+  // prefixed with YOUR plugin id (a sink cannot claim another plugin's
+  // grants); registration throws otherwise. The team-grant backfill reads a
+  // bound stream's grants under this type.
+  streamResourceType: logstreamResourceTypes.stream,
+  assertBindable: async ({ streamId, user }) => {
+    // Throw FORBIDDEN unless `user` may MANAGE the stream (global rule or
+    // team grant). The check lives HERE because only the owning plugin
+    // knows its access rules.
   },
-  pluginMetadata,
-);
+  describeStream: async ({ streamId }) => lookupIdAndName(streamId),
+  // OPTIONAL: back the binding editor's per-signal picker. List every stream
+  // (id + name), then FILTER to the ones `user` may manage - reuse the same
+  // rule as assertBindable. Omit it and the picker for this signal is empty.
+  listBindableStreams: async ({ user }) => listManageableStreams(user),
+  write: async ({ streamId, records, source, now }) =>
+    pipeline.ingest({ streamId, lines: mapToIngestedLines(records), now }),
+});
 ```
 
 A sink's `write` runs on machine paths with no user context: authorization happened at bind time, exactly like a source token pre-authorizes a push endpoint. Apply the same normalization the plugin's own endpoints apply, so records behave identically regardless of the entry path.

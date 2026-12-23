@@ -31,7 +31,7 @@ import {
   myDataSourceSpec,
   buildMyFrame,
   type MyQuery,
-} from "@checkstack/my-common";
+} from "@acme/my-common";
 
 export const mySnapshotReader: DashboardSnapshotReader<MyQuery> = {
   async read({ query, timeRange, gate, rpcClient }) {
@@ -127,7 +127,7 @@ env.getExtensionPoint(dashboardBlockExtensionPoint).register({
   ...defineDashboardWidgetSpec({
     plugin: pluginMetadata,
     id: "dashboard.widget", // stored as "my.dashboard.widget"
-    title: "My widget",
+    label: "My widget",
     description: "What the widget shows.",
     defaultSize: { w: 24, h: 6 },
   }),

@@ -121,11 +121,13 @@ For real-world usage, see [core/anomaly-backend/src/plugin.ts](https://github.co
 Cache backends implement `CachePlugin<Config>` ([core/cache-api/src/cache-plugin.ts](https://github.com/enyineer/checkstack/blob/main/core/cache-api/src/cache-plugin.ts)):
 
 ```typescript
+import type { PluginIcon, Text } from "@checkstack/common";
+
 interface CachePlugin<Config = unknown> extends RegistryDefinition<Config, CacheCapabilities> {
   id: string;
   label: Text;
   description?: Text;
-  icon?: IconName;
+  icon?: PluginIcon;
   config: Versioned<Config>; // schema, version and migrations
   capabilities: CacheCapabilities; // declared, required
   isDefault?: boolean;             // the backend a fresh install starts on

@@ -141,6 +141,7 @@ Build the tables from the package's real migrations, never with a hand-written `
 To simulate several pods on one database, open more pools on the same schema with `testDb.openPool()`. Each returns an independent `{ pool, db }` that `dispose()` closes; `testDb.pool` is the raw pool behind `testDb.db`, for raw SQL such as seeding a backdated row:
 
 ```ts
+let testDb: TestDb<typeof schema>;
 let podA: TestDbPool<typeof schema>;
 let podB: TestDbPool<typeof schema>;
 

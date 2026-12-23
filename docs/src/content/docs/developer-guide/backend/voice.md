@@ -313,11 +313,26 @@ A provider that has its own speech recognition (Twilio) does not use `stt`: it r
 ```ts
 export interface CallConversationEngine {
   id: string;
+  label: Text;
   isAvailable(args: { connectionId: string | undefined }): Promise<boolean>;
-  listConnections(): Promise<ReadonlyArray<{ id: string; label: string }>>;
-  compose(args: { connectionId; instruction; variables; locale; maxWords; calleeUserId; signal }): Promise<{ text: string }>;
-  respond(args: { connectionId; transcript; variables; locale; allowedActions; prompt; maxWords; calleeUserId; signal }):
-    Promise<{ kind: "action"; action } | { kind: "speak"; text: string } | { kind: "none" }>;
+  listConnections(): Promise<ReadonlyArray<{ id: string; label: Text }>>;
+  compose(args: CallConversationContext & { instruction: string }): Promise<{ text: string }>;
+  respond(
+    args: CallConversationContext & {
+      transcript: string;
+      allowedActions: readonly string[]; // intent ids; any other answer is discarded
+      prompt: string; // the question the caller was asked
+    },
+  ): Promise<{ kind: "action"; action: string } | { kind: "speak"; text: string } | { kind: "none" }>;
+}
+
+export interface CallConversationContext {
+  connectionId: string | undefined; // the AI connection chosen for calls
+  variables: Record<string, string>;
+  locale: string;
+  maxWords: number;
+  calleeUserId: string;
+  signal: AbortSignal;
 }
 ```
 

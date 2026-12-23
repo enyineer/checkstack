@@ -160,6 +160,7 @@ import { automationFilterExtensionPoint } from "@checkstack/automation-backend-a
 const ext = env.getExtensionPoint(automationFilterExtensionPoint);
 ext.register({
   id: "percent", // qualified on registration: my-plugin.percent
+  label: "Percent",
   description: "Format a 0-1 ratio as a percentage string.",
   args: [{ name: "decimals", optional: true }],
   example: "{{ ratio | my-plugin.percent(1) }}",

@@ -28,5 +28,5 @@ import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(tourChapterExtensionPoint).register(/* contribution: TourContribution */);
+env.getExtensionPoint(tourChapterExtensionPoint).register(contribution); // contribution: TourContribution
 ```

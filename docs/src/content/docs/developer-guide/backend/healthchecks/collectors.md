@@ -113,10 +113,10 @@ interface CollectorStrategy<
   id: string;
 
   /** Human-readable name (the `label` of every registry definition) */
-  label: string;
+  label: Text;
 
   /** Optional description */
-  description?: string;
+  description?: Text;
 
   /** Transport refs of the strategies this collector supports (typed by TClient) */
   supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>;
@@ -135,6 +135,12 @@ interface CollectorStrategy<
 
   /** Per-execution result schema (with x-chart-* metadata) */
   result: Versioned<TResult>;
+
+  /** What rules may check (see "Assertable fields") */
+  resultContract: CollectorResultContract<TResult>;
+
+  /** What one entry is called ("query" / "queries") */
+  instanceNoun: CollectorInstanceNoun;
 
   /** Aggregated result fields for bucket storage */
   aggregatedResult: VersionedAggregated<TAggregatedFields>;
@@ -237,6 +243,8 @@ class MyFlowCollector implements CollectorStrategy<MyClient, MyConfig, MyResult,
     registerSecretValue?.(token);
     return { result };
   }
+
+  // ... the required members of a collector
 }
 ```
 
@@ -526,6 +534,12 @@ target. Each entry names a top-level result field, a sentence-case label, a
 `json`, `list`) and an optional unit:
 
 ```ts
+const requestResultSchema = z.object({
+  statusCode: z.number(),
+  responseTimeMs: z.number(),
+  body: z.string().optional(),
+});
+
 export const requestResultContract = defineCollectorResult({
   schema: requestResultSchema,
   assertable: {
@@ -644,7 +658,7 @@ import {
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
 
-export class CpuCollector implements CollectorStrategy<SshTransportClient, ...> {
+export class CpuCollector implements CollectorStrategy<SshTransportClient, CpuConfig> {
   supportedPlugins = [sshTransportPlugin];
   // ...
 }
@@ -690,25 +704,25 @@ const cpuConfigSchema = z.object({
 Use `healthResultNumber`, `healthResultString`, etc. from `@checkstack/healthcheck-common` to annotate fields for auto-chart generation:
 
 ```typescript
-import {
-  healthResultNumber,
-  healthResultString,
-  healthResultBoolean,
-} from "@checkstack/healthcheck-common";
+import { healthResultNumber } from "@checkstack/healthcheck-common";
 
 const cpuResultSchema = z.object({
   usagePercent: healthResultNumber({
     "x-chart-type": "line",
     "x-chart-label": "CPU usage",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "lower-is-better",
   }),
   loadAvg1m: healthResultNumber({
     "x-chart-type": "line",
     "x-chart-label": "Load (1m)",
+    "x-anomaly-enabled": false,
   }).optional(),
   coreCount: healthResultNumber({
     "x-chart-type": "counter",
     "x-chart-label": "CPU cores",
+    "x-anomaly-enabled": false,
   }).optional(),
 });
 ```
@@ -744,15 +758,16 @@ These keys are valid on both per-run (`healthResult*`) and aggregated
 > has no anomaly detection, or to override the anomaly-derived default.
 
 ```typescript
-const cpuAggregatedSchema = z.object({
-  avgUsagePercent: healthResultNumber({
+const cpuAggregatedFields = {
+  avgUsagePercent: aggregatedAverage({
     "x-chart-type": "line",
     "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": false,
     "x-chart-priority": 10, // leads the collector's tile group
     "x-chart-good-direction": "down", // lower CPU is the improvement
   }),
-});
+};
 ```
 
 ### Aggregated Result Schema
@@ -760,24 +775,38 @@ const cpuAggregatedSchema = z.object({
 For bucket-level summaries:
 
 ```typescript
-const cpuAggregatedSchema = z.object({
-  avgUsagePercent: healthResultNumber({
+import {
+  VersionedAggregated,
+  aggregatedAverage,
+  aggregatedMinMax,
+} from "@checkstack/healthcheck-backend-api";
+
+const cpuAggregatedFields = {
+  avgUsagePercent: aggregatedAverage({
     "x-chart-type": "line",
     "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": false,
   }),
-  maxUsagePercent: healthResultNumber({
+  usageRange: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max CPU usage",
+    "x-chart-label": "CPU usage range",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": false,
   }),
+};
+
+const aggregatedResult = new VersionedAggregated({
+  version: 1,
+  fields: cpuAggregatedFields,
 });
 ```
 
-## Complete Example
+## Complete example
 
 ```typescript
-import { Versioned } from "@checkstack/common";
+import { z } from "zod";
+import { Versioned, defineCollectorResult } from "@checkstack/common";
 import {
   VersionedAggregated,
   aggregatedAverage,
@@ -795,7 +824,10 @@ import {
 
 // Configuration
 const cpuConfigSchema = z.object({
-  includeLoadAverage: z.boolean().default(true),
+  includeLoadAverage: z
+    .boolean()
+    .default(true)
+    .describe("Include the 1 minute load average"),
 });
 
 type CpuConfig = z.infer<typeof cpuConfigSchema>;
@@ -806,14 +838,27 @@ const cpuResultSchema = z.object({
     "x-chart-type": "line",
     "x-chart-label": "CPU usage",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "lower-is-better",
   }),
   loadAvg1m: healthResultNumber({
     "x-chart-type": "line",
     "x-chart-label": "Load (1m)",
+    "x-anomaly-enabled": false,
   }).optional(),
 });
 
 type CpuResult = z.infer<typeof cpuResultSchema>;
+
+// What a rule can check, and the rules a new check starts with
+const cpuResultContract = defineCollectorResult({
+  schema: cpuResultSchema,
+  assertable: {
+    usagePercent: { label: "CPU usage", symptom: "used too much CPU", kind: "percent" },
+    loadAvg1m: { label: "Load (1m)", symptom: "had a high load average", kind: "number" },
+  },
+  defaults: [{ field: "usagePercent", operator: "lessThan", value: 90, expectedType: "number" }],
+});
 
 // Aggregated fields: chart metadata plus the incremental merge state
 const cpuAggregatedFields = {
@@ -838,12 +883,14 @@ export class CpuCollector
 {
   id = "cpu";
   label = "CPU metrics";
-  description = "Collects CPU usage via SSH";
+  description = "Collect CPU usage over SSH.";
+  instanceNoun = { singular: "CPU reading", plural: "CPU readings" };
 
   supportedPlugins = [sshTransportPlugin];
 
   config = new Versioned({ version: 1, schema: cpuConfigSchema });
   result = new Versioned({ version: 1, schema: cpuResultSchema });
+  resultContract = cpuResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: cpuAggregatedFields,
@@ -932,7 +979,7 @@ export default createBackendPlugin({
         collectors.register(new CpuCollector());
         collectors.register(new MemoryCollector());
 
-        logger.info("✅ Hardware collectors registered");
+        logger.info("Hardware collectors registered");
       },
     });
   },
@@ -952,11 +999,11 @@ Use protocol-isolated unit tests that mock the transport client:
 ```typescript
 import { describe, it, expect } from "bun:test";
 import { CpuCollector } from "./cpu";
-import type { SshTransportClient, SshCommandResult } from "@checkstack/healthcheck-ssh-common";
+import type { SshResult, SshTransportClient } from "@checkstack/healthcheck-ssh-common";
 
 describe("CpuCollector", () => {
   const mockClient: SshTransportClient = {
-    exec: async (command: string): Promise<SshCommandResult> => {
+    exec: async (command: string): Promise<SshResult> => {
       if (command.includes("/proc/stat")) {
         return {
           exitCode: 0,
@@ -975,7 +1022,7 @@ describe("CpuCollector", () => {
     },
   };
 
-  it("should collect CPU usage", async () => {
+  it("collects CPU usage", async () => {
     const collector = new CpuCollector();
     const result = await collector.execute({
       config: { includeLoadAverage: true },
@@ -989,7 +1036,7 @@ describe("CpuCollector", () => {
 });
 ```
 
-## Next Steps
+## Next steps
 
 - [Health Check Strategy Development](/checkstack/developer-guide/backend/healthchecks/strategies/) - Transport strategy implementation
 - [Auto-Generated Charts](/checkstack/developer-guide/backend/healthchecks/strategies/#auto-generated-charts) - Chart metadata reference

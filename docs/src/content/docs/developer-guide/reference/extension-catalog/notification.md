@@ -36,7 +36,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(FollowDetailsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* FollowDetailsMetadata: fill in alertTypeId: ..., targetTypeId: ..., component: ... */ },
+  metadata: { alertTypeId, targetTypeId, component }, // required fields of FollowDetailsMetadata
 });
 ```
 
@@ -68,6 +68,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(SubjectKindSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* SubjectKindMetadata: fill in kind: ... */ },
+  metadata: { kind, label, icon }, // required fields of SubjectKindMetadata
 });
 ```

@@ -27,7 +27,7 @@ Usage:
 import { triageAcknowledgeExtensionPoint } from "@checkstack/triage-backend-api";
 
 // in a handler, a job or afterPluginsReady: the owner answers once it has started
-env.getExtensionPoint(triageAcknowledgeExtensionPoint).acknowledgeAs(/* args: { userId: string; systemId: string; note?: string; } */);
+env.getExtensionPoint(triageAcknowledgeExtensionPoint).acknowledgeAs(args); // args: { userId: string; systemId: string; note?: string; }
 ```
 
 ### `triage.coverageGap`
@@ -51,7 +51,7 @@ import { triageCoverageGapExtensionPoint } from "@checkstack/triage-backend-api"
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageCoverageGapExtensionPoint).register(/* gap: TriageCoverageGap */);
+env.getExtensionPoint(triageCoverageGapExtensionPoint).register(gap); // gap: TriageCoverageGap
 ```
 
 ### `triage.issueSource`
@@ -75,7 +75,7 @@ import { triageIssueSourceExtensionPoint } from "@checkstack/triage-backend-api"
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageIssueSourceExtensionPoint).register(/* source: TriageIssueSource */);
+env.getExtensionPoint(triageIssueSourceExtensionPoint).register(source); // source: TriageIssueSource
 ```
 
 ### `triage.responder`
@@ -99,7 +99,7 @@ import { triageResponderExtensionPoint } from "@checkstack/triage-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageResponderExtensionPoint).register(/* provider: TriageResponderProvider */);
+env.getExtensionPoint(triageResponderExtensionPoint).register(provider); // provider: TriageResponderProvider
 ```
 
 ### `triage.scope`
@@ -123,7 +123,7 @@ import { triageScopeExtensionPoint } from "@checkstack/triage-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageScopeExtensionPoint).register(/* provider: TriageScopeProvider */);
+env.getExtensionPoint(triageScopeExtensionPoint).register(provider); // provider: TriageScopeProvider
 ```
 
 ### `triage.taskSource`
@@ -147,7 +147,7 @@ import { triageTaskSourceExtensionPoint } from "@checkstack/triage-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageTaskSourceExtensionPoint).register(/* source: TriageTaskSource */);
+env.getExtensionPoint(triageTaskSourceExtensionPoint).register(source); // source: TriageTaskSource
 ```
 
 ### `triage.timeline`
@@ -171,7 +171,7 @@ import { triageTimelineExtensionPoint } from "@checkstack/triage-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageTimelineExtensionPoint).register(/* provider: TriageTimelineProvider */);
+env.getExtensionPoint(triageTimelineExtensionPoint).register(provider); // provider: TriageTimelineProvider
 ```
 
 ### `triage.wallView`
@@ -195,5 +195,5 @@ import { triageWallViewExtensionPoint } from "@checkstack/triage-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageWallViewExtensionPoint).register(/* provider: TriageWallViewProvider */);
+env.getExtensionPoint(triageWallViewExtensionPoint).register(provider); // provider: TriageWallViewProvider
 ```

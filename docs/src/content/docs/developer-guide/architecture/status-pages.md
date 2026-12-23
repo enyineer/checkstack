@@ -188,7 +188,7 @@ Declare the config schema in your `*-common` package with `field.*` hints (label
 ```ts
 // latency-common/src/status-page-widget.ts
 export const LatencyConfigSchema = z.object({
-  systemId: field.resource({ label: "System", type: "catalog.system", action: "manage" }),
+  systemId: field.resource({ label: "System", type: catalogResourceTypes.system, action: "manage" }),
   windowDays: field
     .duration({ label: "Window", storedAs: "d", min: "1d", max: "30d", integer: true })
     .default(7),
@@ -261,9 +261,10 @@ The summary block a widget renders is deliberately lean: an event-feed widget ca
 resolveDetail: async ({ id, config, ctx }) => {
   const bound = await effectiveScope(config, ctx); // same scope helper as resolvePublic
   if (bound.size === 0) return null;               // fail closed: nothing bound
-  const found = /* fetch the one item + its FULL update timeline, scope-checked */;
+  // The one item with its FULL update timeline, scope-checked.
+  const found = await loadItem({ id, scope: bound });
   if (!found) return null;                         // id not one this config surfaces
-  const item: DetailItem = { /* ...all updates, description... */ };
+  const item: DetailItem = { /* ... all updates, description */ };
   return item;
 },
 ```
@@ -338,7 +339,7 @@ import {
   pluginMetadata,
   LatencyDtoSchema,
   type LatencyDto,
-} from "@checkstack/myplugin-common";
+} from "@acme/myplugin-common";
 
 const LatencyRenderer: React.FC<StatusWidgetRendererProps<LatencyDto>> = ({
   data,
@@ -456,6 +457,7 @@ argument, because a caller holding a single update cannot derive it:
 ```tsx
 <StatusUpdateTimeline
   updates={updates}
+  renderStatusBadge={(status) => <StatusBadge status={statusFor(status)} />}
   renderDot={(_update, _index, statusInEffect) => (
     <TimelineDot
       className={statusKindStyles[statusFor(statusInEffect ?? currentStatus)].fill}

@@ -128,13 +128,13 @@ A typical `mutate` call wraps the plugin's own write:
 
 ```ts
 // Inside the incident service, after computing the new state:
-await incidentEntity.mutate({
+await handle.mutate({
   id: incidentId,
   // `apply` does the REAL incidents/junction write in the plugin's own tx and
   // returns the resulting reactive subset. The framework snapshots `prev` via
   // `read`, diffs, records the transition, and emits the change.
   apply: async () => {
-    const incident = await this.persistIncident(incidentId, input);
+    const incident = await persistIncident(incidentId, input);
     return {
       status: incident.status,
       severity: incident.severity,

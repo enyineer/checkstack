@@ -157,13 +157,13 @@ Home offers the scopes plugins contribute, plus the built-in `all`. A scope id i
 
 ```ts
 interface TriageScopeProvider {
-  scope: string;            // qualified, verified against your plugin
+  id: string;               // qualified (`<pluginId>.<scope>`), verified against your plugin
   label: Text;              // the switch label
   summary: Text;            // "Showing systems owned by your teams"
   emptyText?: Text;         // why it can be empty
   order?: number;           // lower first (default 100); `all` is last
   defaultCandidate?: boolean; // first candidate that resolves to a system is the default
-  aliases?: string[];       // retired ids (a bookmarked ?scope=teams still works)
+  aliases?: readonly string[]; // retired ids (a bookmarked ?scope=teams still works)
   describe?(args: { principal: AuthUser }): Promise<{ summary: string }>;
   resolveSystemIds(args: { principal: AuthUser }): Promise<TriageScopeResolution>;
 }
@@ -369,14 +369,14 @@ The triage scope is saved per user, so it follows the user across browsers and t
 ```ts
 // getHomePreferences (query) and setHomePreferences (mutation)
 interface HomePreferences {
-  scope: "starred" | "teams" | "all" | null;    // null = the server default applies
+  scope: string | null;                         // `all` or a contributed id such as `catalog.teams`; null = the default applies
   hiddenSections: string[];                     // lower-band Home sections the user hid
   lastVisitAt: string | null;                   // ISO; stamped by recordHomeVisit
-  saved: boolean;                               // false = no scope chosen yet
 }
+// getHomePreferences also returns `saved: boolean`; false = no scope chosen yet
 // setHomePreferences input: every field optional, at least one required
 interface SetHomePreferencesInput {
-  scope?: "starred" | "teams" | "all";
+  scope?: string;
   hiddenSections?: string[];
 }
 // recordHomeVisit (mutation, no input) -> { previousVisitAt: string | null }

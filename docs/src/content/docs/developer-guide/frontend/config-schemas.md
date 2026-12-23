@@ -48,7 +48,7 @@ import {
   configBoolean,
   withConfigMeta,
 } from "@checkstack/common";
-import { myPluginContract } from "@checkstack/myplugin-common";
+import { myPluginContract } from "@acme/myplugin-common";
 
 // Contract-based implementation; correlation and auth are already applied
 const os = implementContract(myPluginContract);
@@ -88,15 +88,20 @@ const configSchema = z.object({
 
 The frontend automatically handles the password fields:
 
-```typescript
+```tsx
 import { PluginConfigForm } from "@checkstack/ui";
 
 // The configSchema from the backend already has x-secret metadata
 <PluginConfigForm
-  plugins={plugins}  // Contains schemas with x-secret metadata
+  label="Queue type"
+  plugins={plugins} // Contains schemas with x-secret metadata
   selectedPluginId={selectedPluginId}
+  onPluginChange={selectPlugin}
   config={config}
   onConfigChange={setConfig}
+  // The schema's defaults are no edit: fill the saved copy too.
+  onDefaultsFilled={fillDefaults}
+  storedSecretFields={storedSecretFields}
 />
 ```
 
@@ -126,12 +131,12 @@ function toJsonSchema(zodSchema: z.ZodTypeAny): Record<string, unknown> {
 
 The `DynamicForm` component in [`DynamicForm.tsx`](https://github.com/enyineer/checkstack/blob/main/core/ui/src/components/DynamicForm/DynamicForm.tsx) detects branded fields:
 
-```typescript
+```tsx
 // Detect secret fields from x-secret metadata
 const isSecret = propSchema["x-secret"];
 if (isSecret) {
   // Render password input with show/hide toggle
-  return <Input type={showPassword ? "text" : "password"} ... />;
+  return <Input type={showPassword ? "text" : "password"} value={value} onChange={onChange} />;
 }
 
 // Detect color fields from x-color metadata
@@ -688,7 +693,7 @@ configSchema: z.toJSONSchema(p.config.schema)
 ### ❌ Forgetting to Import
 ```typescript
 // WRONG: zod is not re-exported from @checkstack/backend-api
-import { z } from "@checkstack/backend-api";
+// import { z } from "@checkstack/backend-api";
 
 // RIGHT: import zod itself, and the converter from backend-api
 import { z } from "zod";

@@ -64,10 +64,9 @@ triggers.register(
     label: "Incident created",
     category: "Incidents",
     payloadSchema: z.object({ incidentId: z.string(), severity: z.string() }),
-    hook: incidentHooks.incidentCreated, // must emit { incidentId, severity }
+    hook: incidentHooks.created, // must emit { incidentId, severity }
     contextKey: ({ payload: p }) => p.incidentId, // p is typed from payloadSchema
   }),
-  pluginMetadata,
 );
 ```
 
@@ -101,7 +100,6 @@ triggers.register(
     hook: problemHooks.opened,
     contextKey: ({ payload: p }) => p.problemId,
   }),
-  pluginMetadata,
 );
 ```
 
@@ -130,15 +128,21 @@ import {
 export const latencyTrigger = defineNumericStateTrigger({
   id: "numeric_state",
   label: "Numeric threshold",
+  category: "Latency",
   hook: checkCompletedHook,
   // The payload schema must include the two fields the trigger adds.
-  payloadSchema: checkPayloadSchema.extend(numericStatePayloadFields),
-  readField: ({ payload, field }) => readNumber(payload, field), // null = no value
+  payloadSchema: z.object({
+    systemId: z.string(),
+    latencyMs: z.number().optional(),
+    ...numericStatePayloadFields,
+  }),
+  readField: ({ payload, field }) =>
+    field === "latencyMs" ? (payload.latencyMs ?? null) : null, // null = no value
   contextKey: ({ payload }) => payload.systemId,
   // A sentence when the field name can never resolve; refuses the save.
   describeInvalidField: ({ field }) =>
-    isKnownField(field) ? undefined : `"${field}" is not a number this check reports.`,
-  aliases: ["automation.numeric_state"], // former qualified ids
+    field === "latencyMs" ? undefined : `"${field}" is not a number this check reports.`,
+  aliases: ["latency.threshold"], // former qualified ids
 });
 ```
 
@@ -153,6 +157,7 @@ triggers.register(
   defineTrigger({
     id: "issue_lifecycle",
     label: "Jira issue lifecycle",
+    category: "Jira",
     payloadSchema: issueLifecyclePayloadSchema, // adds `lifecycle`
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     hook: issueChangedHook,
@@ -160,7 +165,6 @@ triggers.register(
     evaluateConfig: ({ payload: p, config }) => issueLifecyclePhase(p, config) !== undefined,
     projectPayload: ({ payload: p, config }) => ({ ...p, lifecycle: issueLifecyclePhase(p, config) }),
   }),
-  pluginMetadata,
 );
 ```
 
@@ -225,6 +229,7 @@ triggers.register(
   defineTrigger({
     id: "issue_created",
     label: "Jira issue created",
+    category: "Jira",
     payloadSchema: issueChangedPayloadSchema,
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     hook: issueChangedHook,
@@ -232,7 +237,6 @@ triggers.register(
     connectionProviderId: "integration-jira.jira",
     evaluateConfig: isIssueCreated,
   }),
-  pluginMetadata,
 );
 ```
 
@@ -300,7 +304,6 @@ actions.register(
       };
     },
   }),
-  pluginMetadata,
 );
 ```
 
@@ -340,7 +343,10 @@ const action = defineAction({
       payload: { ...request, headers: redactHeaders({ headers: request.headers }) },
     });
   },
-  execute: async ({ config /* ... */ }) => { /* uses buildPostRequest too */ },
+  execute: async ({ config }) => {
+    // ... builds the same request with buildPostRequest and sends it
+    return { ok: true };
+  },
 });
 ```
 
@@ -543,6 +549,7 @@ import { automationFilterExtensionPoint } from "@checkstack/automation-backend-a
 const filters = env.getExtensionPoint(automationFilterExtensionPoint);
 filters.register({
   id: "percent", // qualified on registration: my-plugin.percent
+  label: "Percent",
   description: "Format a 0-1 ratio as a percentage string.",
   args: [{ name: "decimals", optional: true }],
   filter: ({ value, args: [decimals] }) => {
@@ -594,10 +601,21 @@ Declare an outcome with `defineOutcome` and register it on `automationOutcomeExt
 
 ```ts
 import { z } from "zod";
+import { entityKind, Versioned } from "@checkstack/common";
 import {
   automationOutcomeExtensionPoint,
+  defineEntityType,
   defineOutcome,
 } from "@checkstack/automation-backend-api";
+
+const healthEntity = defineEntityType({
+  kind: entityKind("health"),
+  state: z.object({
+    status: z.enum(["healthy", "degraded", "unhealthy"]),
+    systemId: z.string(),
+    environmentId: z.string().optional(),
+  }),
+});
 
 env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
   entity: healthEntity, // types `state` below
@@ -637,7 +655,7 @@ env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
 import { automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
 
 env.getExtensionPoint(automationTargetProviderExtensionPoint).register({
-  dimension: "groups",
+  id: "groups",
   label: "Groups",
   search: ({ query, limit, reader }) => searchGroups({ query, limit, client: reader.rpcClient }),
   describe: ({ ids, reader }) => groupNames({ ids, client: reader.rpcClient }),

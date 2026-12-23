@@ -202,7 +202,7 @@ The audit reuses the installer's exact scratch / `.npmrc` / registry-config setu
 ```ts
 import { createAuditScanner, parseBunAudit } from "@checkstack/script-packages-backend";
 
-const scanner = createAuditScanner({ scratchDir, registry });
+const scanner = createAuditScanner({ scratchDir, cacheDir, registry });
 const { advisories } = await scanner.scan({ packages, ignoreScripts: true });
 ```
 

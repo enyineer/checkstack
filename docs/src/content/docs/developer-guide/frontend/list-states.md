@@ -76,6 +76,8 @@ A list page offers "Create X" ONCE. Put the header action in `PageLayout`'s `cre
 >
   <DataTable
     data={incidents}
+    columns={columns}
+    getRowId={(incident) => incident.id}
     noun={{ singular: "incident", plural: "incidents" }}
     emptyState={
       <EmptyState
