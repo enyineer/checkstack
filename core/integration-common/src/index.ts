@@ -18,8 +18,8 @@ export {
   type ConnectionOptionOutput,
 } from "./schemas";
 
-// NOTE: All backend-only types (IntegrationProvider, IntegrationDeliveryContext, etc.)
-// are defined in @checkstack/integration-backend/provider-types.
+// NOTE: The backend-only contract (IntegrationProvider, connectionStoreRef, ...)
+// is defined in @checkstack/integration-backend-api.
 // Frontend code should only use the Zod schemas above for API contracts.
 
 // Access rules

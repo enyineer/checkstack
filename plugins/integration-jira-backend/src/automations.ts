@@ -17,10 +17,7 @@ import {
   type PlainConfigMeta,
 } from "@checkstack/backend-api";
 import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
-import {
-  connectionStoreRef,
-  type ConnectionStore,
-} from "@checkstack/integration-backend";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 import { extractErrorMessage, field } from "@checkstack/common";
 import {
   JIRA_STATUS_CATEGORIES,

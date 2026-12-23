@@ -7,7 +7,7 @@ A schedule provider lets on-call read a rotation that lives in another tool. Thi
 
 ## The shape of a provider plugin
 
-A provider plugin depends only on platform and contract packages: `@checkstack/backend-api`, `@checkstack/common`, `@checkstack/oncall-backend-api` and, for its connection, `@checkstack/integration-backend`. It never imports `oncall-backend`. It registers two things:
+A provider plugin depends only on platform and contract packages: `@checkstack/backend-api`, `@checkstack/common`, `@checkstack/oncall-backend-api` and, for its connection, `@checkstack/integration-backend-api`. It never imports `oncall-backend`. It registers two things:
 
 | Registration | Purpose |
 | --- | --- |

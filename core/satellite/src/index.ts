@@ -5,7 +5,7 @@ import { resolveScriptPackagesDir } from "@checkstack/script-packages-backend";
 import { SatelliteClient } from "./satellite-client";
 import { SatelliteSandboxPolicyCache } from "./sandbox-policy-cache";
 import { Scheduler } from "./scheduler";
-import { loadStrategies } from "./strategy-loader";
+import { loadStrategies, provideService } from "./strategy-loader";
 import { collectStrategyReadiness } from "./strategy-readiness";
 import { executeAssignment } from "./execute-assignment";
 import { handleTestRun } from "./test-run";
@@ -91,6 +91,17 @@ logger.info("Loading health check strategies...");
 
 const { healthCheckRegistry, collectorRegistry } = await loadStrategies({
   logger,
+  services: [
+    provideService({
+      ref: scriptPackageRootRef,
+      impl: createScriptPackageRootService({
+        storeRoot: resolveScriptPackagesDir(),
+        hostLabel: "satellite",
+        // Read when a script runs, long after `scriptPackages` below exists.
+        configuredHash: async () => scriptPackages.configuredHash,
+      }),
+    }),
+  ],
 });
 
 // =============================================================================

@@ -1,9 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
-import {
-  connectionStoreRef,
-  type ConnectionStore,
-} from "@checkstack/integration-backend";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 import type { Logger, RpcClient, ServiceRef } from "@checkstack/backend-api";
 
 import { createJiraActions } from "./automations";

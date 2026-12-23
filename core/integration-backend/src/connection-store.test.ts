@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { z } from "zod";
-import {
-  createConnectionStore,
-  type ConnectionStore,
-} from "./connection-store";
+import type { ConnectionStore } from "@checkstack/integration-backend-api";
+import { createConnectionStore } from "./connection-store";
 import type { ConfigService, Logger } from "@checkstack/backend-api";
 import { Versioned, configString, secret } from "@checkstack/backend-api";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";

@@ -6,10 +6,8 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createIntegrationRouter } from "./router";
 import type { IntegrationProviderRegistry } from "./provider-registry";
-import {
-  ConnectionNotFoundError,
-  type ConnectionStore,
-} from "./connection-store";
+import type { ConnectionStore } from "@checkstack/integration-backend-api";
+import { ConnectionNotFoundError } from "./connection-store";
 import type * as schema from "./schema";
 
 const connectionConfig = new Versioned({

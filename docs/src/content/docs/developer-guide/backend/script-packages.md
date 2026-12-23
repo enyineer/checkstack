@@ -8,8 +8,34 @@ Script packages let an admin curate a global, pinned allowlist of npm packages t
 ## Packages
 
 - `@checkstack/script-packages-common` - schemas, oRPC contract, the `script-packages.manage` / `script-packages.read` access rules, the `script-packages.package.changed` hook id/payload, and the `script-packages.script_packages_audit_completed` frontend signal.
+- `@checkstack/script-packages-backend-api` - what a plugin that runs scripts needs: `scriptPackageRootRef`, see [Run a script with the packages](#run-a-script-with-the-packages).
 - `@checkstack/script-packages-backend` - data model, install/resolve service, elected installer, the integrity-to-archive index, and the per-host reconciler. Archives live in the [storage platform](/checkstack/developer-guide/backend/storage/).
 - `@checkstack/script-packages-frontend` - the admin Settings page and the `useScriptPackageTypeAcquisition()` editor hook.
+
+## Run a script with the packages
+
+A plugin that runs scripts depends on `scriptPackageRootRef`. The same service answers on a core instance and on a satellite.
+
+```ts
+import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
+
+env.registerInit({
+  deps: { packages: scriptPackageRootRef },
+  init: async ({ packages }) => {
+    const packageRoot = await packages.resolve({ set: "configured" });
+    if (packageRoot.mode === "notReady") throw new Error(packageRoot.reason);
+    const resolutionRoot = packageRoot.mode === "ready" ? packageRoot.root : undefined;
+    // Pass `resolutionRoot` to the script runner.
+  },
+});
+```
+
+| `set` | Answer | Use it for |
+|---|---|---|
+| `"configured"` | `notReady` until this host has the set an admin configured. | Work that must not run with an older package version (the `run_script` action). |
+| `"installed"` | The set this host has now, also while a newer one is being installed. Never `notReady`. | Recurring work that should not pause for an update (the inline-script collector). |
+
+`none` means there are no packages: run the script without a resolution root.
 
 ## Allowlist and resolution
 
@@ -65,7 +91,7 @@ await defaultEsmScriptRunner.run({
 
 When unset it falls back to `os.tmpdir()` (no `node_modules` visible) - fully backward compatible. Execution isolation is unchanged: the subprocess still only receives `SAFE_ENV_VARS`, so packages cannot read backend secrets. The new risk is purely at install time, mitigated by admin-only + pinned versions + `--ignore-scripts`.
 
-Every user-script execution call site resolves the root per run and passes it to the runner: the `run_script` automation action, the inline-script health-check collector (on core and satellites), and the in-UI `testScript` / `testCollectorScript` endpoints (so testing matches runtime). The root is resolved from the local store - `resolveResolutionRootFromStore(<dataDir>/script-packages)` returns `ready` (points the runner at `current`) when a tree is materialized, else `none` (unset). The `run_script` action additionally surfaces a clear `notReady` error when packages are configured but the desired hash isn't materialized yet. Shell scripts (`run_shell`, the shell collector) run via `sh -c` and don't resolve npm modules, so they get no resolution root.
+Every user-script execution call site resolves the root per run and passes it to the runner: the `run_script` automation action, the inline-script health-check collector (on core and satellites), and the in-UI `testScript` / `testCollectorScript` endpoints (so testing matches runtime). The root comes from the local store. Shell scripts (`run_shell`, the shell collector) run via `sh -c` and don't resolve npm modules, so they get no resolution root.
 
 > [!IMPORTANT]
 > The runner ALWAYS writes a per-run `bunfig.toml` with `[install] auto = "disable"` and runs with that dir as CWD. Without it, Bun silently auto-installs any imported package from the registry (verified), defeating the managed allowlist. With it, an `import` resolves only against the reconciled `current/node_modules` (when set) and otherwise fails fast - the degradation the feature requires, independent of whether a resolution root is set.

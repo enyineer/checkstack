@@ -109,10 +109,7 @@ import { createRunStore } from "./dispatch/run-state";
 import { automationHooks } from "@checkstack/automation-backend-api";
 import { createRunStateStore } from "./dispatch/run-state-store";
 import { createRunSecretRegistry } from "./dispatch/run-secret-registry";
-import {
-  SECRET_RESOLVER_REF_ID,
-  CONNECTION_STORE_REF_ID,
-} from "./dispatch/secret-ref-ids";
+import { connectionStoreRef } from "@checkstack/integration-backend-api";
 import {
   startStalledSweeper,
   type StalledSweeper,
@@ -126,7 +123,6 @@ import {
 import type { DispatchDeps } from "./dispatch/types";
 import { assembleDispatchGetService } from "./dispatch/assemble-get-service";
 import { automationActionExtensionPoint, automationTriggerConfigsRef, automationArtifactTypeExtensionPoint, automationFilterExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, automationOutcomeExtensionPoint, automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
-import { automationArtifactStoreRef, automationRegistriesRef } from "./service-refs";
 import {
   createAutomationTemplateRegistry,
 } from "./template-registry";
@@ -650,22 +646,11 @@ export default createBackendPlugin({
         const entityStore = createEntityStore(database);
         entityRegistry.setStore({ store: entityStore });
 
-        env.registerService({ ref: automationArtifactStoreRef, impl: artifactStore });
         env.registerService({
           ref: automationTriggerConfigsRef,
           impl: createTriggerConfigReader({ automationStore }),
         }
         );
-        env.registerService({
-          ref: automationRegistriesRef,
-          impl: {
-          triggers: triggerRegistry,
-          actions: actionRegistry,
-          artifactTypes: artifactTypeRegistry,
-          outcomes: outcomeRegistry,
-          targets: targetProviderRegistry,
-        },
-        });
 
         // ─── Built-in triggers + actions ──────────────────────────────
         // automation-backend ships its own triggers/actions through the
@@ -803,8 +788,8 @@ export default createBackendPlugin({
           // to register resolved secrets here, and the run store masks step
           // / run output before persistence.
           secretRegistry,
-          secretResolverRefId: SECRET_RESOLVER_REF_ID,
-          connectionStoreRefId: CONNECTION_STORE_REF_ID,
+          secretResolverRefId: coreServices.secrets.id,
+          connectionStoreRefId: connectionStoreRef.id,
           // Serialize the concurrency-mode check-then-create with a
           // transaction-scoped advisory lock (blocks until granted,
           // auto-releases at COMMIT) so racing fires can't double-run a

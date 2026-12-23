@@ -358,8 +358,4 @@ export {
   createInternalSecretsService,
   type InternalSecretsService,
 } from "./internal-secrets-service";
-export {
-  createMaskingContext,
-  EMPTY_MASKING_CONTEXT,
-  type SecretMaskingContext,
-} from "./masking-context";
+export { createMaskingContext } from "./masking-context";

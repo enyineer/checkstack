@@ -15,10 +15,7 @@ import {
   jiraIssueArtifactType,
   jiraIssueSearchArtifactType,
 } from "./automations";
-import {
-  connectionStoreRef,
-  type ConnectionStore,
-} from "@checkstack/integration-backend";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 import type { RpcClient, ServiceRef } from "@checkstack/backend-api";
 
 const logger = createMockLogger() as Logger;

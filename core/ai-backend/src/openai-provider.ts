@@ -6,11 +6,8 @@ import {
   configNumber,
   configBoolean,
 } from "@checkstack/backend-api";
-import { defineForm, extractErrorMessage, field } from "@checkstack/common";
-import type {
-  IntegrationProvider,
-  TestConnectionResult,
-} from "@checkstack/integration-backend";
+import { defineForm, extractErrorMessage, field, type ConnectionTestOutcome } from "@checkstack/common";
+import type { IntegrationProvider } from "@checkstack/integration-backend-api";
 import {
   AI_MODEL_FAMILIES,
   OPENAI_COMPATIBLE_DEFAULT_BASE_URL,
@@ -208,7 +205,7 @@ Configure credentials for any OpenAI-compatible chat-completions endpoint.
       config,
     }: {
       config: OpenAiCompatibleConnection;
-    }): Promise<TestConnectionResult> {
+    }): Promise<ConnectionTestOutcome> {
       try {
         // Strip trailing slashes without a backtracking-prone regex
         // (`/\/+$/` is O(n^2) on inputs like "////...x" - CodeQL js/polynomial-redos).

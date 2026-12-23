@@ -86,7 +86,7 @@ describe("the family registry", () => {
     }
   });
 
-  it("depends on published platform packages, never on a host's -backend implementation but the one without a contract package", () => {
+  it("depends on published platform packages, never on a host's -backend implementation", () => {
     const platform = repoWorkspacePackages();
     for (const family of PLUGIN_FAMILIES) {
       for (const [type, dependencies] of Object.entries(family.dependencies)) {
@@ -97,14 +97,11 @@ describe("the family registry", () => {
             fs.readFileSync(path.join(dir!, "package.json"), "utf8"),
           ) as { private?: boolean };
           expect(manifest.private).not.toBe(true);
-          if (/-backend$/.test(name)) {
-            // `integration-backend` has no `-backend-api` yet (see families.ts).
-            expect([family.id, type, name]).toEqual([
-              "integration-provider",
-              "backend",
-              "@checkstack/integration-backend",
-            ]);
-          }
+          expect({ family: family.id, type, implementation: /-backend$/.test(name) }).toEqual({
+            family: family.id,
+            type,
+            implementation: false,
+          });
         }
       }
       // The package that exports the extension point is a dependency of the backend.

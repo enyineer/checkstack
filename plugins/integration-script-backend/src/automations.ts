@@ -31,16 +31,12 @@ import {
   withConfigMeta,
   migrationChain,
   type Logger,
-  type ServiceRef,
+  type ServiceRef, EMPTY_MASKING_CONTEXT, type SecretMaskingContext
 } from "@checkstack/backend-api";
 import type { ActionRunScope, DefinedActionOf } from "@checkstack/automation-backend-api";
-import type { ResolutionRootStatus } from "@checkstack/script-packages-backend";
+import type { ScriptPackageRoot } from "@checkstack/script-packages-backend-api";
 import { extractErrorMessage, SYSTEM_ACTOR } from "@checkstack/common";
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
-import {
-  EMPTY_MASKING_CONTEXT,
-  type SecretMaskingContext,
-} from "@checkstack/secrets-backend";
 import { flattenScopeToShellEnv } from "./script-env";
 
 /**
@@ -498,7 +494,7 @@ export interface ScriptActionDeps {
    * is attempted (today's behavior). `notReady` fails the run with a clear
    * error instead of running against a stale / empty tree.
    */
-  getResolutionRoot?: () => Promise<ResolutionRootStatus>;
+  getResolutionRoot?: () => Promise<ScriptPackageRoot>;
 }
 
 export function createScriptRunAction(

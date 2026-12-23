@@ -1,10 +1,8 @@
 import { describe, it, expect } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { toJsonSchema } from "@checkstack/common";
-import {
-  EMPTY_MASKING_CONTEXT,
-  type SecretResolverService,
-} from "@checkstack/secrets-backend";
+import { EMPTY_MASKING_CONTEXT } from "@checkstack/backend-api";
+import { type SecretResolverService } from "@checkstack/secrets-backend";
 import type {
   BoundTelemetrySink,
   TelemetryPullContext,

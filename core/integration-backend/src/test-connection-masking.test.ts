@@ -4,7 +4,7 @@ import { type SafeDatabase } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createIntegrationRouter } from "./router";
 import type { IntegrationProviderRegistry } from "./provider-registry";
-import type { ConnectionStore } from "./connection-store";
+import type { ConnectionStore } from "@checkstack/integration-backend-api";
 import type * as schema from "./schema";
 
 /**

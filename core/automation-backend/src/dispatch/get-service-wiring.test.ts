@@ -9,7 +9,7 @@ import { Versioned, createServiceRef } from "@checkstack/backend-api";
 // service to a provider action at execute time. Importing `@checkstack/backend`'s
 // index would connect to a DB at import; the deep path avoids that.
 import { ServiceRegistry } from "@checkstack/backend/src/services/service-registry";
-import { connectionStoreRef } from "@checkstack/integration-backend";
+import { connectionStoreRef } from "@checkstack/integration-backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
@@ -18,10 +18,6 @@ import { dispatchTrigger } from "./engine";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import { createRunSecretRegistry } from "./run-secret-registry";
 import { assembleDispatchGetService } from "./assemble-get-service";
-import {
-  CONNECTION_STORE_REF_ID,
-  SECRET_RESOLVER_REF_ID,
-} from "./secret-ref-ids";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 
 /**
@@ -81,7 +77,7 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
   resolved: string[];
 } {
   const resolved: string[] = [];
-  const storeRefId = opts?.storeRefId ?? CONNECTION_STORE_REF_ID;
+  const storeRefId = opts?.storeRefId ?? connectionStoreRef.id;
   // Ref typed to the minimal shape the action uses; same id as the real
   // `connectionStoreRef` so the run-secret masking interceptor matches.
   const storeRef = createServiceRef<FakeConnectionStore>(storeRefId);
@@ -203,8 +199,8 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
       ...deps,
       getService: makeRegistryBackedGetService(registry),
       secretRegistry,
-      secretResolverRefId: SECRET_RESOLVER_REF_ID,
-      connectionStoreRefId: CONNECTION_STORE_REF_ID,
+      secretResolverRefId: coreServices.secrets.id,
+      connectionStoreRefId: connectionStoreRef.id,
     };
 
     const result = await dispatchTrigger(wired, {
@@ -272,7 +268,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     expect(result.status).toBe("failed");
     const step = runs.steps.find((s) => s.actionId === "create");
     expect(step?.status).toBe("failed");
-    expect(step?.errorMessage).toContain(CONNECTION_STORE_REF_ID);
+    expect(step?.errorMessage).toContain(connectionStoreRef.id);
   });
 });
 

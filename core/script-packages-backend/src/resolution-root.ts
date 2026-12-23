@@ -1,30 +1,12 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
+import type {
+  ScriptPackageRoot,
+  ScriptPackageRootService,
+} from "@checkstack/script-packages-backend-api";
 import { storePaths } from "./data-dir";
 import { readCurrentTarget } from "./atomic-symlink";
 import { packageSync, type PackageSync } from "./package-sync";
-
-/**
- * What a script-execution call site should do about package resolution.
- *
- *  - `none`     — no packages are configured (desired hash is null). The
- *                 caller leaves `resolutionRoot` UNSET so the runner uses
- *                 `os.tmpdir()` exactly as before: non-package scripts are
- *                 completely unaffected.
- *  - `ready`    — packages are configured AND this host has materialized
- *                 the desired tree. The caller passes `root` as the runner's
- *                 `resolutionRoot` so `import "<pkg>"` resolves.
- *  - `notReady` — packages ARE configured but this host hasn't materialized
- *                 the desired hash yet (cold start, mid-reconcile, or a
- *                 failed reconcile), also after waiting for a sync in
- *                 progress. The caller MUST surface a clear error
- *                 on any package import rather than running against a stale
- *                 or empty tree. `reason` is a ready-to-surface message.
- */
-export type ResolutionRootStatus =
-  | { mode: "none" }
-  | { mode: "ready"; root: string }
-  | { mode: "notReady"; reason: string };
 
 async function symlinkResolvesToTree(currentPath: string): Promise<boolean> {
   // `current` is a symlink to `trees/<hash>`; require it to resolve to a
@@ -63,7 +45,7 @@ export async function resolveResolutionRoot({
   storeRoot: string;
   hostLabel?: string;
   sync?: Pick<PackageSync, "settled">;
-}): Promise<ResolutionRootStatus> {
+}): Promise<ScriptPackageRoot> {
   const args = { desiredLockfileHash, storeRoot, hostLabel };
   const status = await readResolutionRoot(args);
   if (status.mode !== "notReady") return status;
@@ -79,7 +61,7 @@ async function readResolutionRoot({
   desiredLockfileHash: string | null;
   storeRoot: string;
   hostLabel: string;
-}): Promise<ResolutionRootStatus> {
+}): Promise<ScriptPackageRoot> {
   if (desiredLockfileHash === null) {
     return { mode: "none" };
   }
@@ -114,11 +96,43 @@ async function readResolutionRoot({
 export async function resolveResolutionRootFromStore(
   storeRoot: string,
   sync: Pick<PackageSync, "settled"> = packageSync,
-): Promise<ResolutionRootStatus> {
+): Promise<ScriptPackageRoot> {
   const paths = storePaths(storeRoot);
   if (!(await symlinkResolvesToTree(paths.current))) await sync.settled();
   if (await symlinkResolvesToTree(paths.current)) {
     return { mode: "ready", root: paths.current };
   }
   return { mode: "none" };
+}
+
+/**
+ * The {@link ScriptPackageRootService} of one host. `configuredHash` answers
+ * with the lockfile hash an admin configured, `null` for "no packages" and
+ * `undefined` when this host has not been told yet (a satellite before its
+ * first sync message), which falls back to the installed tree.
+ */
+export function createScriptPackageRootService({
+  storeRoot,
+  hostLabel,
+  configuredHash,
+  sync = packageSync,
+}: {
+  storeRoot: string;
+  hostLabel: string;
+  configuredHash: () => Promise<string | null | undefined>;
+  sync?: Pick<PackageSync, "settled">;
+}): ScriptPackageRootService {
+  return {
+    async resolve({ set }) {
+      const hash = set === "configured" ? await configuredHash() : undefined;
+      return hash === undefined
+        ? resolveResolutionRootFromStore(storeRoot, sync)
+        : resolveResolutionRoot({
+            desiredLockfileHash: hash,
+            storeRoot,
+            hostLabel,
+            sync,
+          });
+    },
+  };
 }

@@ -41,7 +41,7 @@ import {
   secretEnvMappingSchema,
   maskScriptRunOutput,
 } from "@checkstack/secrets-common";
-import type { ResolutionRootStatus } from "@checkstack/script-packages-backend";
+import type { ScriptPackageRoot } from "@checkstack/script-packages-backend-api";
 
 // ============================================================================
 // EXECUTOR ADAPTER
@@ -365,11 +365,11 @@ export class InlineScriptCollector implements CollectorStrategy<
   });
 
   private executor: InlineScriptExecutor;
-  private getResolutionRoot?: () => Promise<ResolutionRootStatus>;
+  private getResolutionRoot?: () => Promise<ScriptPackageRoot>;
 
   constructor(
     executor: InlineScriptExecutor = defaultInlineScriptExecutor,
-    getResolutionRoot?: () => Promise<ResolutionRootStatus>,
+    getResolutionRoot?: () => Promise<ScriptPackageRoot>,
   ) {
     this.executor = executor;
     this.getResolutionRoot = getResolutionRoot;

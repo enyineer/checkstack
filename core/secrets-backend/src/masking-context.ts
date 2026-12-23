@@ -1,4 +1,3 @@
-export { type SecretMaskingContext } from "@checkstack/backend-api";
 import { type SecretMaskingContext } from "@checkstack/backend-api";
 import { maskSecrets, maskSecretsDeep } from "@checkstack/secrets-common";
 
@@ -25,8 +24,3 @@ export function createMaskingContext({
     },
   };
 }
-
-/** A no-op context (no values) for paths with no resolved secrets. */
-export const EMPTY_MASKING_CONTEXT: SecretMaskingContext = createMaskingContext(
-  { values: [] },
-);

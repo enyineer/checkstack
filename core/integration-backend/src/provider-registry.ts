@@ -19,7 +19,7 @@ import type {
  */
 export interface IntegrationProviderRegistry {
   /**
-   * Register an integration provider, erased by `defineIntegrationProvider`.
+   * Register an integration provider, erased by `eraseIntegrationProvider`.
    * Called via the extension point during plugin registration.
    */
   register(

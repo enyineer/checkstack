@@ -3,8 +3,6 @@ import {
   runUpgradeStep,
   createBackendPlugin,
   coreServices,
-  createExtensionPoint,
-  createServiceRef,
   configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
 import {
@@ -17,15 +15,16 @@ import {
 } from "@checkstack/integration-common";
 import { countLabel, resolveRoute } from "@checkstack/common";
 import { encryptCredentialBackups } from "./connection-credentials-migration";
-import type { IntegrationProvider } from "./provider-types";
-import { defineIntegrationProvider } from "./define-provider";
+import {
+  connectionStoreRef,
+  integrationProviderExtensionPoint,
+  type ConnectionStore,
+} from "@checkstack/integration-backend-api";
+import { eraseIntegrationProvider } from "./erase-provider";
 
 import * as schema from "./schema";
 import { createIntegrationProviderRegistry } from "./provider-registry";
-import {
-  createConnectionStore,
-  type ConnectionStore,
-} from "./connection-store";
+import { createConnectionStore } from "./connection-store";
 import { createIntegrationRouter } from "./router";
 import { createIntegrationConfigValidator } from "./config-registry-validator";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
@@ -35,43 +34,6 @@ import {
 import {
   createIntegrationSecretReferenceContributor,
 } from "./secret-usage-contributor";
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Service References
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Service reference for the connection store. Provider plugins inject
- * this to look up credentials when an automation action runs.
- */
-export const connectionStoreRef = createServiceRef<ConnectionStore>(
-  "integration.connectionStore",
-);
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Extension Points
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Extension point for registering integration providers. After the
- * migration to the Automation Platform a provider is just the
- * connection metadata + dropdown resolvers + a test endpoint — the
- * per-event delivery work moved onto automation actions.
- */
-export interface IntegrationProviderExtensionPoint {
-  register<TConnection = undefined>(
-    provider: IntegrationProvider<TConnection>,
-  ): void;
-}
-
-/**
- * Register an integration provider: connection metadata, dropdown resolvers
- * and a connection test.
- */
-export const integrationProviderExtensionPoint =
-  createExtensionPoint<IntegrationProviderExtensionPoint>({ id: "integration.provider",
-    contributions: { register: { ids: "local", boundedConfigs: ["config"] } }, description: "Register an integration provider: connection metadata, dropdown resolvers and a connection test.", since: "1.0.0" }
-  );
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -90,7 +52,7 @@ export default createBackendPlugin({
       create: ({ plugin }) => ({
       // Erased at the registry boundary through the typed helper (no cast).
       register: (provider) => {
-        providerRegistry.register(defineIntegrationProvider(provider), plugin);
+        providerRegistry.register(eraseIntegrationProvider(provider), plugin);
       },
     }),
     });
@@ -204,26 +166,3 @@ export default createBackendPlugin({
     });
   },
 });
-
-// ─── Re-exports ─────────────────────────────────────────────────────────
-
-
-export type {
-  TestConnectionResult,
-  ProviderDocumentation,
-  ConnectionOption,
-  GetConnectionOptionsParams,
-  ErasedGetConnectionOptionsParams,
-  IntegrationProvider,
-  ErasedIntegrationProvider,
-  RegisteredIntegrationProvider,
-  TypedProviderConnection,
-} from "./provider-types";
-
-export {
-  defineIntegrationProvider,
-  parseConnectionConfig,
-  ConnectionConfigInvalidError,
-} from "./define-provider";
-
-export type { ConnectionStore } from "./connection-store";

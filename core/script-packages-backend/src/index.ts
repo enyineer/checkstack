@@ -72,6 +72,8 @@ import { resolveRegistryRequestConfig } from "./registry-request-config";
 import { createReconcileFsDeps } from "./reconcile-fs";
 import { packageSync } from "./package-sync";
 import { reconcileToHash } from "./reconciler";
+import { createScriptPackageRootService } from "./resolution-root";
+import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
 import { serializeCalls } from "./serialize";
 import { convergeOnStartup } from "./reconcile-self-heal";
 import {
@@ -200,6 +202,15 @@ export default createBackendPlugin({
         const lockfileHistory = createLockfileHistoryStore(database);
         const installState = createInstallStateStore(database);
         const installerLock = createInstallerLock(advisoryLock);
+
+        env.registerService({
+          ref: scriptPackageRootRef,
+          impl: createScriptPackageRootService({
+            storeRoot,
+            hostLabel: "central backend",
+            configuredHash: async () => (await installState.load()).lockfileHash,
+          }),
+        });
 
         // Package archives live in the Storage platform (namespace
         // `script-packages`, small class). The platform's clean-up asks which
@@ -741,7 +752,7 @@ export {
 export {
   resolveResolutionRoot,
   resolveResolutionRootFromStore,
-  type ResolutionRootStatus,
+  createScriptPackageRootService,
 } from "./resolution-root";
 export {
   runInstallNow,

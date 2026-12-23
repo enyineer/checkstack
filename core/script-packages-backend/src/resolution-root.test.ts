@@ -3,7 +3,11 @@ import { mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PackageSync } from "./package-sync";
-import { resolveResolutionRoot, resolveResolutionRootFromStore } from "./resolution-root";
+import {
+  createScriptPackageRootService,
+  resolveResolutionRoot,
+  resolveResolutionRootFromStore,
+} from "./resolution-root";
 import { storePaths } from "./data-dir";
 
 describe("resolveResolutionRoot", () => {
@@ -105,5 +109,24 @@ describe("resolveResolutionRoot", () => {
       storeRoot,
     });
     expect(res.mode).toBe("notReady");
+  });
+
+  test("the service answers for the configured or the installed set", async () => {
+    await materialize("old-hash");
+    let configured: string | null | undefined = "new-hash";
+    const service = createScriptPackageRootService({
+      storeRoot,
+      hostLabel: "satellite",
+      configuredHash: async () => configured,
+    });
+    expect((await service.resolve({ set: "configured" })).mode).toBe("notReady");
+    expect((await service.resolve({ set: "installed" })).mode).toBe("ready");
+    configured = "old-hash";
+    expect((await service.resolve({ set: "configured" })).mode).toBe("ready");
+    configured = null;
+    expect((await service.resolve({ set: "configured" })).mode).toBe("none");
+    // Not told yet (a satellite before its first message): what is installed.
+    configured = undefined;
+    expect((await service.resolve({ set: "configured" })).mode).toBe("ready");
   });
 });

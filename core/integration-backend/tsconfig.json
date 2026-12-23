@@ -17,6 +17,9 @@
       "path": "../drizzle-helper"
     },
     {
+      "path": "../integration-backend-api"
+    },
+    {
       "path": "../integration-common"
     },
     {

@@ -1,6 +1,9 @@
-import type {
-  BackendPluginRegistry,
-  ExtensionPoint,
+import {
+  coreServices,
+  type BackendPluginRegistry,
+  type ExtensionPoint,
+  type Logger,
+  type ServiceRef,
 } from "@checkstack/backend-api";
 import {
   healthCheckStrategyExtensionPoint,
@@ -26,6 +29,49 @@ interface LoaderLogger {
 export interface LoadedStrategies {
   healthCheckRegistry: StrategyRegistry;
   collectorRegistry: CollectorRegistryStore;
+}
+
+/** A service the satellite offers to the plugins it loads. */
+export interface SatelliteService {
+  readonly id: string;
+  readonly impl: unknown;
+}
+
+/** Pair a service ref with its implementation on this satellite. */
+export function provideService<T>({
+  ref,
+  impl,
+}: {
+  ref: ServiceRef<T>;
+  impl: T;
+}): SatelliteService {
+  return { id: ref.id, impl };
+}
+
+/**
+ * The `deps` of a plugin's init, resolved by service ref. A satellite has the
+ * logger and what `services` lists; any other dependency fails that plugin's
+ * load loudly instead of handing its init `undefined`.
+ */
+export function resolveSatelliteDeps({
+  deps,
+  services,
+  logger,
+}: {
+  deps: Record<string, { id: string }>;
+  services: readonly SatelliteService[];
+  logger: Logger;
+}): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(deps).map(([key, ref]) => {
+      if (ref.id === coreServices.logger.id) return [key, logger];
+      const service = services.find((candidate) => candidate.id === ref.id);
+      if (!service) {
+        throw new Error(`service "${ref.id}" is not available on a satellite`);
+      }
+      return [key, service.impl];
+    }),
+  );
 }
 
 /**
@@ -59,9 +105,12 @@ export function satellitePluginRoots({
  */
 export async function loadStrategies({
   logger,
+  services = [],
   roots = satellitePluginRoots(),
 }: {
   logger: LoaderLogger;
+  /** Services besides the logger that plugins may depend on here. */
+  services?: readonly SatelliteService[];
   roots?: readonly string[];
 }): Promise<LoadedStrategies> {
   const { strategies, collectors, strategyPoint, collectorPoint } =
@@ -101,12 +150,20 @@ export async function loadStrategies({
         );
       };
 
-      let storedInit:
-        | ((deps: Record<string, unknown>) => Promise<void>)
-        | undefined;
+      const pluginLogger: Logger = {
+        debug: (msg) => logger.debug(`[${pluginId}] ${msg}`),
+        info: (msg) => logger.info(`[${pluginId}] ${msg}`),
+        warn: (msg) => logger.warn(`[${pluginId}] ${msg}`),
+        error: (msg) => logger.warn(`[${pluginId}] ${msg}`),
+      };
+      let runInit: (() => Promise<void>) | undefined;
       const env: Partial<BackendPluginRegistry> = {
-        registerInit: ({ init }) => {
-          storedInit = init as unknown as typeof storedInit;
+        registerInit: ({ deps, init }) => {
+          const run = init as unknown as (
+            args: Record<string, unknown>,
+          ) => Promise<void>;
+          runInit = async () =>
+            run(resolveSatelliteDeps({ deps, services, logger: pluginLogger }));
         },
         registerAccessRules: () => {
           // No-op in satellite
@@ -114,19 +171,7 @@ export async function loadStrategies({
         getExtensionPoint,
       };
       await plugin.register(env);
-
-      if (storedInit) {
-        await storedInit({
-          healthCheckRegistry: strategies,
-          collectorRegistry: collectors,
-          logger: {
-            debug: (msg: string) => logger.debug(`[${pluginId}] ${msg}`),
-            info: (msg: string) => logger.info(`[${pluginId}] ${msg}`),
-            warn: (msg: string) => logger.warn(`[${pluginId}] ${msg}`),
-            error: (msg: string) => logger.warn(`[${pluginId}] ${msg}`),
-          },
-        });
-      }
+      await runInit?.();
       logger.info(`Loaded strategy plugin: ${pluginId}`);
     } catch (error) {
       logger.warn(

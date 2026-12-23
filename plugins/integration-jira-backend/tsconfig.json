@@ -5,9 +5,6 @@
   ],
   "references": [
     {
-      "path": "../../core/automation-backend"
-    },
-    {
       "path": "../../core/automation-backend-api"
     },
     {
@@ -23,7 +20,7 @@
       "path": "../../core/drizzle-helper"
     },
     {
-      "path": "../../core/integration-backend"
+      "path": "../../core/integration-backend-api"
     },
     {
       "path": "../../core/test-utils-backend"

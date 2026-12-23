@@ -22,7 +22,7 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
-    "@checkstack/integration-backend": "workspace:*",
+    "@checkstack/integration-backend-api": "workspace:*",
     "@checkstack/usage-reporting-backend-api": "workspace:*",
     "@checkstack/voice-backend-api": "workspace:*",
     "@orpc/client": "1.15.0",

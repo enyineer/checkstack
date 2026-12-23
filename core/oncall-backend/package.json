@@ -24,7 +24,7 @@
     "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/incident-common": "workspace:*",
-    "@checkstack/integration-backend": "workspace:*",
+    "@checkstack/integration-backend-api": "workspace:*",
     "@checkstack/notification-backend-api": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/oncall-backend-api": "workspace:*",

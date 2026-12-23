@@ -4,10 +4,7 @@ import {
   coreServices,
   type SafeDatabase,
 } from "@checkstack/backend-api";
-import {
-  connectionStoreRef,
-  integrationProviderExtensionPoint,
-} from "@checkstack/integration-backend";
+import { connectionStoreRef, integrationProviderExtensionPoint } from "@checkstack/integration-backend-api";
 import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationTemplateExtensionPoint, automationTriggerConfigsRef, automationTriggerExtensionPoint, entityExtensionPoint } from "@checkstack/automation-backend-api";
 import { pluginMetadata, jiraCapabilities, jiraAccess } from "@checkstack/integration-jira-common";
 import { jiraProvider } from "./provider";

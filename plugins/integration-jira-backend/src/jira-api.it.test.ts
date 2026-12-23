@@ -15,7 +15,7 @@ import {
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
 import type { Logger, ServiceRef } from "@checkstack/backend-api";
-import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 
 import { createJiraActions } from "./automations";
 import { createJiraClient } from "./jira-client";

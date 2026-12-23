@@ -41,7 +41,7 @@ The directory is the name you typed (`acme`). The plugin id gets the family's pr
 | `healthcheck-strategy` | `healthcheck-` | backend | `healthCheckStrategyExtensionPoint` | `@checkstack/healthcheck-backend-api` |
 | `notification-channel` | `notification-` | backend | `notificationStrategyExtensionPoint` | `@checkstack/notification-backend-api` |
 | `auth-strategy` | `auth-` | backend | `authStrategyExtensionPoint` | `@checkstack/auth-backend-api` |
-| `integration-provider` | `integration-` | backend | `integrationProviderExtensionPoint` | `@checkstack/integration-backend` |
+| `integration-provider` | `integration-` | backend | `integrationProviderExtensionPoint` | `@checkstack/integration-backend-api` |
 | `automation-action` | `automation-` | backend | `automationActionExtensionPoint` | `@checkstack/automation-backend-api` |
 | `storage-backend` | `storage-` | backend | `storageAdapterExtensionPoint` | `@checkstack/storage-backend-api` |
 | `cache-backend` | `cache-` | backend | `cacheBackendExtensionPoint` | `@checkstack/backend-api` |
@@ -52,7 +52,7 @@ The directory is the name you typed (`acme`). The plugin id gets the family's pr
 | `dashboard-widget` | `dashboard-widget-` | common, backend, frontend | `dashboardBlockExtensionPoint` | `@checkstack/dashboards-backend-api` |
 | `flow-node-type` | `flow-node-` | backend | `flowNodeTypeExtensionPoint` | `@checkstack/voice-backend-api` |
 
-The `speech-engine` example also contributes a speech-to-text engine through `speechToTextEngineExtensionPoint`. The `integration-provider` family imports from `@checkstack/integration-backend` because that plugin does not have a `-backend-api` contract package yet; every other family depends on a contract package only.
+The `speech-engine` example also contributes a speech-to-text engine through `speechToTextEngineExtensionPoint`. The `integration-provider` family imports from `@checkstack/integration-backend-api` because that plugin does not have a `-backend-api` contract package yet; every other family depends on a contract package only.
 
 > [!NOTE]
 > The table is checked against the family registry (`core/scripts/src/scaffold/families.ts`) by a test, so a family cannot be added or renamed without this page changing with it.

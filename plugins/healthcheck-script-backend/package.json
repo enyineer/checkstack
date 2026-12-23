@@ -19,7 +19,7 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
-    "@checkstack/script-packages-backend": "workspace:*",
+    "@checkstack/script-packages-backend-api": "workspace:*",
     "@checkstack/secrets-common": "workspace:*",
     "zod": "^4.2.1"
   },

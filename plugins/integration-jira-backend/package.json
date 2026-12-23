@@ -18,12 +18,11 @@
     "pack": "bunx @checkstack/scripts plugin-pack"
   },
   "dependencies": {
-    "@checkstack/automation-backend": "workspace:*",
     "@checkstack/automation-backend-api": "workspace:*",
     "@checkstack/automation-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/integration-backend": "workspace:*",
+    "@checkstack/integration-backend-api": "workspace:*",
     "@checkstack/integration-jira-common": "workspace:*",
     "drizzle-orm": "^0.45.0",
     "zod": "^4.2.1"

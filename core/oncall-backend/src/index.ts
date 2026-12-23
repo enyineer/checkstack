@@ -21,7 +21,7 @@ import { emitAttachmentsChanged, emitUserRemoved } from "./lifecycle";
 import { type EmitHookFn, type Hook } from "@checkstack/backend-api";
 import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { createCachedScope } from "@checkstack/cache-utils";
-import { connectionStoreRef } from "@checkstack/integration-backend";
+import { connectionStoreRef } from "@checkstack/integration-backend-api";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { resolveRoute } from "@checkstack/common";
 import {

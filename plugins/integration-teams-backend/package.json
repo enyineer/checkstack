@@ -18,7 +18,7 @@
     "@checkstack/automation-backend-api": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/integration-backend": "workspace:*",
+    "@checkstack/integration-backend-api": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

@@ -18,7 +18,7 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/integration-backend": "workspace:*",
+    "@checkstack/integration-backend-api": "workspace:*",
     "@checkstack/oncall-backend-api": "workspace:*",
     "zod": "^4.2.1"
   },

@@ -44,7 +44,7 @@
       "path": "../gitops-common"
     },
     {
-      "path": "../integration-backend"
+      "path": "../integration-backend-api"
     },
     {
       "path": "../integration-common"

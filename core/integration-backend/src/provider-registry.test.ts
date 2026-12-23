@@ -16,8 +16,8 @@ import {
   createIntegrationProviderRegistry,
   type IntegrationProviderRegistry,
 } from "./provider-registry";
-import type { IntegrationProvider } from "./provider-types";
-import { defineIntegrationProvider } from "./define-provider";
+import type { IntegrationProvider } from "@checkstack/integration-backend-api";
+import { eraseIntegrationProvider } from "./erase-provider";
 
 const testPlugin = testPluginMetadata({ pluginId: "test-plugin" });
 
@@ -45,7 +45,7 @@ describe("IntegrationProviderRegistry", () => {
   });
 
   it("namespaces ids by plugin", () => {
-    registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
+    registry.register(eraseIntegrationProvider(sampleProvider), testPlugin);
     const registered = registry.getProvider("test-plugin.sample");
     expect(registered).toBeDefined();
     expect(registered?.qualifiedId).toBe("test-plugin.sample");
@@ -53,22 +53,22 @@ describe("IntegrationProviderRegistry", () => {
   });
 
   it("returns all registered providers", () => {
-    registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
+    registry.register(eraseIntegrationProvider(sampleProvider), testPlugin);
     registry.register(
-      defineIntegrationProvider({ ...sampleProvider, id: "other" }),
+      eraseIntegrationProvider({ ...sampleProvider, id: "other" }),
       testPlugin,
     );
     expect(registry.getProviders()).toHaveLength(2);
   });
 
   it("reports presence via hasProvider", () => {
-    registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
+    registry.register(eraseIntegrationProvider(sampleProvider), testPlugin);
     expect(registry.hasProvider("test-plugin.sample")).toBe(true);
     expect(registry.hasProvider("test-plugin.missing")).toBe(false);
   });
 
   it("exposes the connection JSON schema", () => {
-    registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
+    registry.register(eraseIntegrationProvider(sampleProvider), testPlugin);
     const schema = registry.getProviderConnectionSchema("test-plugin.sample");
     expect(schema).toBeDefined();
     expect((schema as Record<string, unknown>).type).toBe("object");
@@ -81,7 +81,7 @@ describe("IntegrationProviderRegistry", () => {
   });
 
   it("finds the registered provider by its typed definition", () => {
-    const erased = defineIntegrationProvider(sampleProvider);
+    const erased = eraseIntegrationProvider(sampleProvider);
     registry.register(erased, testPlugin);
     expect(registry.getProviderByDefinition(sampleProvider)?.qualifiedId).toBe(
       "test-plugin.sample",
@@ -92,24 +92,24 @@ describe("IntegrationProviderRegistry", () => {
   });
 
   it("throws on a duplicate provider id, naming both plugins", () => {
-    registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
+    registry.register(eraseIntegrationProvider(sampleProvider), testPlugin);
     expect(() =>
-      registry.register(defineIntegrationProvider(sampleProvider), testPluginMetadata({
+      registry.register(eraseIntegrationProvider(sampleProvider), testPluginMetadata({
         pluginId: "test-plugin",
       })),
     ).toThrow("test-plugin");
     // Different plugins never collide: ids are namespaced.
-    registry.register(defineIntegrationProvider(sampleProvider), testPluginMetadata({
+    registry.register(eraseIntegrationProvider(sampleProvider), testPluginMetadata({
       pluginId: "other-plugin",
     }));
     expect(registry.getProviders()).toHaveLength(2);
   });
 
   it("removes an uninstalled plugin's providers and their derived state", () => {
-    const erased = defineIntegrationProvider(sampleProvider);
+    const erased = eraseIntegrationProvider(sampleProvider);
     registry.register(erased, testPlugin);
     const otherDefinition = { ...sampleProvider };
-    registry.register(defineIntegrationProvider(otherDefinition), testPluginMetadata({
+    registry.register(eraseIntegrationProvider(otherDefinition), testPluginMetadata({
       pluginId: "other-plugin",
     }));
     unregisterAllRegistriesByOwner({ pluginId: "test-plugin" });

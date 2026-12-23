@@ -16,10 +16,7 @@ import {
   aiContract,
   pluginMetadata,
   OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID } from "@checkstack/ai-common";
-import {
-  integrationProviderExtensionPoint,
-  connectionStoreRef,
-} from "@checkstack/integration-backend";
+import { integrationProviderExtensionPoint, connectionStoreRef } from "@checkstack/integration-backend-api";
 import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
 import {
   aiToolExtensionPoint,

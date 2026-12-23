@@ -1,13 +1,12 @@
 {
   "name": "@checkstack/integration-backend",
   "version": "0.7.18",
-  "description": "The integrations platform: the provider extension point and connection store that integration plugins register with.",
+  "description": "The integrations platform: stores connections and serves the registered integration providers.",
   "license": "Elastic-2.0",
   "type": "module",
   "main": "src/index.ts",
   "checkstack": {
-    "type": "backend",
-    "publicApi": true
+    "type": "backend"
   },
   "scripts": {
     "typecheck": "tsgo -b",
@@ -20,6 +19,7 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/integration-backend-api": "workspace:*",
     "@checkstack/integration-common": "workspace:*",
     "@checkstack/secrets-backend": "workspace:*",
     "@checkstack/secrets-backend-api": "workspace:*",

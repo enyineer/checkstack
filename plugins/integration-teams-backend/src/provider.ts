@@ -1,12 +1,7 @@
 import { z } from "zod";
 import { configString, secret, Versioned } from "@checkstack/backend-api";
-import type {
-  ConnectionOption,
-  GetConnectionOptionsParams,
-  IntegrationProvider,
-  TestConnectionResult,
-} from "@checkstack/integration-backend";
-import { defineForm, extractErrorMessage, field } from "@checkstack/common";
+import type { ConnectionOption, GetConnectionOptionsParams, IntegrationProvider } from "@checkstack/integration-backend-api";
+import { defineForm, extractErrorMessage, field, type ConnectionTestOutcome } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ─── Provider id ─────────────────────────────────────────────────────────
@@ -251,7 +246,7 @@ export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
     return [];
   },
 
-  async testConnection({ config }): Promise<TestConnectionResult> {
+  async testConnection({ config }): Promise<ConnectionTestOutcome> {
     try {
       const parsedConfig = TeamsConnectionSchema.parse(config);
       const tokenResult = await getAppToken(parsedConfig);
