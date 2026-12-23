@@ -165,7 +165,7 @@ describe("providerSaveSummary", () => {
   it("says what the save does", () => {
     expect(
       providerSaveSummary({ mode: "create", typeLabel: "GitHub", value: { target: "acme/infra", syncInterval: 300 } }),
-    ).toBe("Adds a GitHub provider that syncs acme/infra every 5m.");
+    ).toBe("Adds a GitHub provider that syncs acme/infra every 5 min.");
     expect(providerSaveSummary({ mode: "create", typeLabel: undefined, value: {} })).toBe("Adds a provider.");
     expect(providerSaveSummary({ mode: "edit", typeLabel: "GitLab", value: { target: "grp" } })).toBe(
       "Saves the GitLab provider for grp. The next sync uses the new settings.",

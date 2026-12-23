@@ -97,7 +97,7 @@ describe("postProcessCollectorResult", () => {
 
 describe("runMessage", () => {
   it("words the three verdicts", () => {
-    expect(runMessage({ verdict: "healthy", latencyMs: 12 })).toBe("Completed in 12ms");
+    expect(runMessage({ verdict: "healthy", latencyMs: 12 })).toBe("Completed in 12 ms");
     expect(runMessage({ verdict: "degraded", errorMessage: "slow", latencyMs: 1 })).toBe("Degraded: slow");
     expect(runMessage({ verdict: "unhealthy", errorMessage: "down", latencyMs: 1 })).toBe("Check failed: down");
   });

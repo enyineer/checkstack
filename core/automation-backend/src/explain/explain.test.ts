@@ -245,7 +245,7 @@ describe("explainRun with the run's state", () => {
       },
     });
     const [, held, ticket] = gate?.clauses ?? [];
-    expect(held).toMatchObject({ passed: true, actual: '"unhealthy" for 10m' });
+    expect(held).toMatchObject({ passed: true, actual: '"unhealthy" for 10 min' });
     expect(held?.detail).toContain("run's saved state");
     expect(ticket).toMatchObject({ passed: false, actual: '"OPS-2"' });
   });
@@ -255,7 +255,7 @@ describe("explainRun with the run's state", () => {
       source: "live",
       values: { health: { systems: { "sys-1": { status: "degraded", in_status_for_ms: 0 } } } },
     });
-    expect(gate?.clauses?.[1]).toMatchObject({ passed: false, actual: '"degraded" for 0s' });
+    expect(gate?.clauses?.[1]).toMatchObject({ passed: false, actual: '"degraded" for 0 s' });
     expect(gate?.clauses?.[1]?.detail).toContain("read live now");
   });
 
@@ -288,7 +288,7 @@ describe("explainRun with the run's state", () => {
     });
     const gate = result.items.find((i) => i.title.includes("stopped the run"));
     const [, held, ticket] = gate?.clauses ?? [];
-    expect(held).toMatchObject({ passed: true, actual: '"unhealthy" for 15m' });
+    expect(held).toMatchObject({ passed: true, actual: '"unhealthy" for 15 min' });
     expect(held?.detail).toContain("as the step saw them");
     expect(ticket).toMatchObject({ passed: false, actual: '"OPS-3"' });
     expect(gate?.detail).toContain("the ones the step read");
@@ -430,7 +430,7 @@ describe("checkEvent", () => {
       },
     });
     expect(result.wouldFire).toBe(true);
-    expect(result.conditions[0]?.clauses?.[0]).toMatchObject({ passed: true, actual: '"unhealthy" for 1m' });
+    expect(result.conditions[0]?.clauses?.[0]).toMatchObject({ passed: true, actual: '"unhealthy" for 1 min' });
     expect(result.conditions[0]?.clauses?.[0]?.detail).toContain("live at the time of this check");
   });
 

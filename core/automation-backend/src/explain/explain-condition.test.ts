@@ -104,16 +104,16 @@ describe("explainCondition: state", () => {
     });
     expect(result.passed).toBe(true);
     expect(result.clauses[0]).toMatchObject({
-      expression: 'System "sys-1" is unhealthy for at least 1m',
-      actual: '"unhealthy" for 2m',
-      expected: "unhealthy for at least 1m",
+      expression: 'System "sys-1" is unhealthy for at least 1 min',
+      actual: '"unhealthy" for 2 min',
+      expected: "unhealthy for at least 1 min",
     });
   });
 
   it("fails on the wrong status with the actual status", () => {
     const result = explain({ state: { entity: "sys-2", status: "unhealthy" } });
     expect(result.passed).toBe(false);
-    expect(result.clauses[0]).toMatchObject({ actual: '"healthy" for 1h', expected: "unhealthy" });
+    expect(result.clauses[0]).toMatchObject({ actual: '"healthy" for 1 h', expected: "unhealthy" });
   });
 
   it("fails when the status has not held long enough", () => {
@@ -162,7 +162,7 @@ describe("explainCondition: nesting", () => {
       [0, "All of these must hold", false, "1 of 2 hold"],
       [1, "trigger.payload.latency is above 500", true, "750"],
       [1, "At least one of these must hold", false, "0 of 2 hold"],
-      [2, 'System "sys-2" is unhealthy', false, '"healthy" for 1h'],
+      [2, 'System "sys-2" is unhealthy', false, '"healthy" for 1 h'],
       [2, "Not: the part below must NOT hold", false, "it holds"],
       [3, 'trigger.payload.severity == "high"', true, '"high"'],
     ]);
