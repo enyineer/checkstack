@@ -22,7 +22,7 @@ describe("describeStepBadge", () => {
     const badge = describeStepBadge({ status: "passed", durationMs: 142, variableCount: 3 });
     expect(badge.status).toBe("up");
     expect(badge.parts).toEqual(["Passed", "142 ms", "3 variables"]);
-    expect(badge.accessibleLabel).toBe("Last run: passed, 142 ms, 3 variables");
+    expect(badge.ariaLabel).toBe("Last run: passed, 142 ms, 3 variables");
   });
 
   it("uses the singular and hides a zero count", () => {

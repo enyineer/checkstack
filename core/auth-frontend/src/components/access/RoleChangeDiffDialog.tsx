@@ -68,7 +68,7 @@ export const RoleChangeDiffDialog: React.FC<RoleChangeDiffDialogProps> = ({
           <p className="text-sm text-foreground">{model.affectedText}</p>
 
           {model.issues.length > 0 && (
-            <Alert variant="error">
+            <Alert tone="danger">
               <AlertIcon>
                 <AlertTriangle className="h-4 w-4" />
               </AlertIcon>
@@ -95,7 +95,7 @@ export const RoleChangeDiffDialog: React.FC<RoleChangeDiffDialogProps> = ({
           )}
 
           {model.warnings.map((warning) => (
-            <Alert key={warning} variant="warning">
+            <Alert key={warning} tone="warning">
               <AlertIcon>
                 <AlertTriangle className="h-4 w-4" />
               </AlertIcon>
@@ -157,9 +157,9 @@ const DiffColumn: React.FC<{
   const Icon = tone === "gain" ? Plus : Minus;
   const count = groups.reduce((n, g) => n + g.capabilities.length, 0);
   return (
-    <Panel as="section" tone="inset" aria-label={heading}>
+    <Panel as="section" surface="inset" aria-label={heading}>
       <Subheading
-        level={4}
+        headingLevel={4}
         icon={<Icon aria-hidden />}
         count={count}
         className="mb-2"

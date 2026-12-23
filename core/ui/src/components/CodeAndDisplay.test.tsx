@@ -25,7 +25,7 @@ describe("CodeBlock", () => {
   it("wraps, grows, and adds a copy button on request", () => {
     const { getByRole } = render(
       <ToastProvider>
-        <CodeBlock code="x" ariaLabel="Command" wrap maxHeight="none" copyLabel="Command" />
+        <CodeBlock code="x" ariaLabel="Command" wrap maxHeight="none" copyNoun="Command" />
       </ToastProvider>,
     );
     const region = getByRole("region", { name: "Command" });
@@ -42,8 +42,8 @@ describe("CodeBlock", () => {
   it("is the same box as CopyableValue, with the copy button inside", () => {
     const { getByRole, getByText } = render(
       <ToastProvider>
-        <CodeBlock code="a" ariaLabel="Command" copyLabel="Command" />
-        <CopyableValue value="b" label="Token" />
+        <CodeBlock code="a" ariaLabel="Command" copyNoun="Command" />
+        <CopyableValue value="b" noun="Token" />
       </ToastProvider>,
     );
     const box = getByText("b").parentElement;
@@ -70,7 +70,7 @@ describe("Panel", () => {
     expect(raised.className).toContain("bg-card");
     expect(raised.className).toContain("border-border");
     cleanup();
-    const inset = render(<Panel tone="inset" padding="lg" as="section">x</Panel>).container
+    const inset = render(<Panel surface="inset" padding="lg" as="section">x</Panel>).container
       .firstElementChild as HTMLElement;
     expect(inset.tagName).toBe("SECTION");
     expect(inset.className).toContain("bg-surface-inset");
@@ -88,14 +88,14 @@ describe("EmptyHint", () => {
 
 describe("Subheading", () => {
   it("renders the requested level without any outer margin", () => {
-    const { container } = render(<Subheading level={4}>Request</Subheading>);
+    const { container } = render(<Subheading headingLevel={4}>Request</Subheading>);
     const heading = container.querySelector("h4");
     expect(heading?.textContent).toBe("Request");
     expect(heading?.className).not.toMatch(/\bm[tb]?-\d/);
   });
   it("has a label tone, a count and an actions row", () => {
     const { container, getByText } = render(
-      <Subheading tone="label" count={3} actions={<button type="button">Add</button>}>
+      <Subheading variant="label" count={3} actions={<button type="button">Add</button>}>
         Recurring
       </Subheading>,
     );

@@ -126,8 +126,8 @@ export function SettingsPageLayout({
               id: section.id,
               label: section.label,
             }))}
-            activeTab={activeSectionId}
-            onTabChange={(id) => {
+            value={activeSectionId}
+            onValueChange={(id) => {
               const target = view.sections.find((section) => section.id === id);
               if (target) navigate(target.href);
             }}

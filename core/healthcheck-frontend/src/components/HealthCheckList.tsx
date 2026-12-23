@@ -431,7 +431,7 @@ const HealthCheckActionButtons: React.FC<HealthCheckActionButtonsProps> = ({
     menuItems.push({
       label: "Delete",
       icon: Trash,
-      tone: "destructive",
+      tone: "danger",
       disabled: isLocked,
       onClick: () => onDelete(config.id),
     });

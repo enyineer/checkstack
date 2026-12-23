@@ -70,7 +70,7 @@ export const StepPanelBody: React.FC<{
   ];
   return (
     <div className="space-y-4" data-testid={`step-panel-${step.id}`}>
-      <Tabs items={items} activeTab={tab} onTabChange={(id) => setTab(id as StepTab)} />
+      <Tabs items={items} value={tab} onValueChange={(id) => setTab(id as StepTab)} />
       {tab === "request" && (
         <RequestTab
           idPrefix={idPrefix}
@@ -100,7 +100,7 @@ export const StepPanelBody: React.FC<{
       {onRunUpToHere && (
         <Panel as="section" className="space-y-2" aria-label="Last run of this step">
           <div className="flex flex-wrap items-center gap-2">
-            <Subheading level={4}>Last run</Subheading>
+            <Subheading headingLevel={4}>Last run</Subheading>
             {stale && run?.trace && (
               <span className="text-xs text-muted-foreground">Out of date: the flow changed since.</span>
             )}

@@ -96,13 +96,13 @@ const SettingsContent: React.FC = () => {
     <SettingsPageLayout title="Script sandbox">
       <div className="space-y-6">
         {error && (
-          <Alert variant="error">
+          <Alert tone="danger">
             <AlertTitle>Something went wrong</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         {saved && (
-          <Alert variant="success">
+          <Alert tone="success">
             <AlertTitle>Saved</AlertTitle>
             <AlertDescription>
               The script sandbox policy was updated. It applies to every script
@@ -114,7 +114,7 @@ const SettingsContent: React.FC = () => {
         <SchemaForm
           form={sandboxPolicyForm}
           value={form}
-          onChange={(next) => {
+          onValueChange={(next) => {
             setSaved(false);
             setForm(next);
           }}

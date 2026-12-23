@@ -20,7 +20,7 @@ export const ExportDialog: React.FC<{
   onOpenChange: (open: boolean) => void;
   prepared: PreparedExport;
 }> = ({ open, onOpenChange, prepared }) => {
-  const { copy, copied } = useCopyToClipboard({ label: "Recording JSON" });
+  const { copy, copied } = useCopyToClipboard({ noun: "Recording JSON" });
   const download = () => {
     const url = URL.createObjectURL(new Blob([prepared.json], { type: "application/json" }));
     const link = document.createElement("a");
@@ -41,7 +41,7 @@ export const ExportDialog: React.FC<{
         <p className="text-sm text-muted-foreground">{EXPORT_LIMITS_NOTE}</p>
         {prepared.warnings.length > 0 && (
           <div className="space-y-1">
-            <Subheading level={4}>Left out</Subheading>
+            <Subheading headingLevel={4}>Left out</Subheading>
             <ul className="list-disc space-y-0.5 pl-5 text-sm" data-testid="export-warnings">
               {prepared.warnings.map((warning, index) => (
                 <li key={index}>{warning.message}</li>

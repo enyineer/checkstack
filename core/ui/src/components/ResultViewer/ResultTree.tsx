@@ -44,7 +44,7 @@ export interface ResultTreeHandle {
 export interface ResultTreeProps {
   value: unknown;
   sectionId: string;
-  label: string;
+  ariaLabel: string;
   viewerId: string;
   mode: "inspect" | "pick";
   onPick?: (pick: ResultPick) => void;
@@ -105,7 +105,7 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
   {
     value,
     sectionId,
-    label,
+    ariaLabel,
     viewerId,
     mode,
     onPick,
@@ -278,7 +278,7 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
     <div
       // A tree must own tree items: an empty value is a plain labelled group.
       role={rows.length === 0 ? "group" : "tree"}
-      aria-label={label}
+      aria-label={ariaLabel}
       className={cn("rounded border border-border bg-surface-inset font-mono text-xs", className)}
       onFocus={() => {
         hasFocus.current = true;

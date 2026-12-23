@@ -39,7 +39,7 @@ export interface SecretEnvEditorProps {
   /** Current mapping `{ ENV_NAME: "${{ secrets.NAME }}" }`. */
   value: Record<string, string>;
   /** Callback when the mapping changes. */
-  onChange: (next: Record<string, string>) => void;
+  onValueChange: (next: Record<string, string>) => void;
   /** Available secret names for the value picker (names only, never values). */
   secretNames?: string[];
 }
@@ -47,7 +47,7 @@ export interface SecretEnvEditorProps {
 export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
   id,
   value,
-  onChange,
+  onValueChange,
   secretNames,
 }) => {
   // Internal row state allows incomplete rows while editing; serialization
@@ -68,7 +68,7 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
   const notify = (next: SecretEnvRow[]) => {
     isInternalChangeRef.current = true;
     setRows(next);
-    onChange(rowsToObject(next));
+    onValueChange(rowsToObject(next));
   };
 
   // Referenced names not in the loaded list — drives the per-row warning.

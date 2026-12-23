@@ -55,7 +55,7 @@ const PoliciesPageContent: React.FC = () => {
       title: "Delete escalation policy",
       description: `Delete "${policy.name}"? Systems, groups and teams that use it keep their schedule and fall back to one level. This cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (ok) remove.mutate({ id: policy.id });
   };
@@ -75,7 +75,7 @@ const PoliciesPageContent: React.FC = () => {
         <RowAction
           icon={Trash}
           label={`Delete ${policy.name}`}
-          tone="destructive"
+          tone="danger"
           onClick={() => void requestDelete(policy)}
         />
       </RowActions>

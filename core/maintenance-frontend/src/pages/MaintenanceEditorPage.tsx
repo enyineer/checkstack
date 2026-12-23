@@ -265,7 +265,7 @@ function MaintenanceEditorForm({
         "You have unsaved changes. If you leave now, they will be lost.",
       confirmLabel: "Discard",
       cancelLabel: "Keep editing",
-      variant: "warning",
+      tone: "warning",
     },
   });
 
@@ -412,7 +412,7 @@ function MaintenanceEditorForm({
             <MarkdownEditor
               id="mt-description"
               value={draft.description}
-              onChange={(description) => update({ description })}
+              onValueChange={(description) => update({ description })}
               onMentionSearch={onMentionSearch}
               placeholder="What changes, and what users may notice"
               rows={4}
@@ -446,7 +446,7 @@ function MaintenanceEditorForm({
               >
                 <DateTimePicker
                   value={draft.startAt ?? null}
-                  onChange={(date) => {
+                  onValueChange={(date) => {
                     markTouched("startAt");
                     // Rescheduling keeps the window's length.
                     update(
@@ -493,7 +493,7 @@ function MaintenanceEditorForm({
               >
                 <DateTimePicker
                   value={draft.endAt ?? null}
-                  onChange={(date) => {
+                  onValueChange={(date) => {
                     markTouched("endAt");
                     update({ endAt: date ?? undefined });
                   }}
@@ -505,12 +505,12 @@ function MaintenanceEditorForm({
               <DurationInput
                 id={durationId}
                 storedAs="ms"
-                value={durationMs}
-                onChange={(nextMs) => {
+                value={durationMs ?? null}
+                onValueChange={(nextMs) => {
                   markTouched("endAt");
                   const nextEnd = endAtForDuration({
                     startAt: draft.startAt,
-                    durationMs: nextMs,
+                    durationMs: nextMs ?? undefined,
                   });
                   if (nextEnd) update({ endAt: nextEnd });
                 }}
@@ -523,7 +523,7 @@ function MaintenanceEditorForm({
           </FormGrid>
           {windowText && (
             <Panel
-              tone="inset"
+              surface="inset"
               padding="sm"
               className="px-3 text-sm"
               aria-live="polite"
@@ -563,14 +563,14 @@ function MaintenanceEditorForm({
               resourceType={catalogResourceTypes.system}
               action={systemPickAction}
               noun="system"
-              multiple
+              mode="multiple"
               value={draft.systemIds}
-              onChange={(ids) => {
+              onValueChange={(ids) => {
                 markTouched("systems");
                 update({ systemIds: ids });
               }}
               invalid={Boolean(systemsError)}
-              aria-describedby={systemsError ? "mt-systems-error" : undefined}
+              ariaDescribedBy={systemsError ? "mt-systems-error" : undefined}
             />
             <FormError id="mt-systems-error">{systemsError}</FormError>
           </div>
@@ -634,7 +634,7 @@ function MaintenanceEditorForm({
           summary={maintenanceSaveSummary({ mode, draft, now })}
           issues={issues}
           dirty={dirty}
-          saving={saving}
+          pending={saving}
           onSave={save}
           onDiscard={discard}
           onCancel={() => void cancel()}

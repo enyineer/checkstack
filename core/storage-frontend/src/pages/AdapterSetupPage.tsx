@@ -310,7 +310,7 @@ const AdapterSetupForm: React.FC<{
                 key={`${section.id}-${formKey}`}
                 schema={section.schema}
                 value={value}
-                onChange={(next) =>
+                onValueChange={(next) =>
                   setValue((previous) =>
                     mergeSectionValue({ previous, next, keys: section.keys }),
                   )
@@ -326,7 +326,7 @@ const AdapterSetupForm: React.FC<{
             </EditorSection>
           ))
         ) : (
-          <Alert variant="info">
+          <Alert tone="info">
             <AlertContent>
               <AlertTitle>Nothing to set up</AlertTitle>
               <AlertDescription>
@@ -406,7 +406,7 @@ const AdapterSetupForm: React.FC<{
           ]}
           issues={issues}
           dirty={dirty}
-          saving={saveMutation.isPending}
+          pending={saveMutation.isPending}
           onSave={save}
           onDiscard={discard}
           onCancel={() => void leave()}

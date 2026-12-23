@@ -58,7 +58,7 @@ export function StreamSettingsSchemaForm<C extends object, CIn>({
         key={stream.id}
         form={form}
         value={value}
-        onChange={setForm}
+        onValueChange={setForm}
         initialValue={initialValue}
         onDiscard={() => setForm(initialValue)}
         idPrefix={`stream-${stream.id}`}

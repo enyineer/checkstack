@@ -45,7 +45,7 @@ export const SloTrendChart: React.FC<SloTrendChartProps> = ({
   return (
     <TimeSeriesChart
       primary={{ id: "availability", label: "Availability", points }}
-      referenceLine={{ value: target, label: `Target ${target}%`, tone: "down" }}
+      referenceLine={{ value: target, label: `Target ${target}%`, tone: "danger" }}
       zeroFloor={false}
       maxValue={100}
       height={CHART_HEIGHT}

@@ -30,7 +30,7 @@ export const QueueLagAlert: React.FC<QueueLagAlertProps> = ({
   if (severity === "none") {
     return;
   }
-  const variant = severity === "critical" ? "error" : "warning";
+  const tone = severity === "critical" ? "danger" : "warning";
   const Icon = severity === "critical" ? AlertCircle : AlertTriangle;
   const title =
     severity === "critical" ? "Queue backlog critical" : "Queue building up";
@@ -40,7 +40,7 @@ export const QueueLagAlert: React.FC<QueueLagAlertProps> = ({
       : `${pending} jobs pending. Some jobs may be delayed.`;
 
   return (
-    <Alert variant={variant} className="mb-4">
+    <Alert tone={tone} className="mb-4">
       <Icon className="h-5 w-5" />
       <div>
         <AlertTitle>{title}</AlertTitle>

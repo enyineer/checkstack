@@ -32,7 +32,7 @@ function RetentionSection() {
           settings={problemRetentionSettings}
           value={fetched}
           onSave={(value) => save.mutate(value)}
-          saving={save.isPending}
+          pending={save.isPending}
           saveLabel="Save retention"
         />
       )}

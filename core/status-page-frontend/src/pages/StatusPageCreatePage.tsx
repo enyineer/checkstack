@@ -180,7 +180,7 @@ export const StatusPageCreatePage: React.FC = () => {
               />
             </FormRow>
           </FormGrid>
-          <Panel tone="inset" className="mt-4 py-2">
+          <Panel surface="inset" className="mt-4 py-2">
             <p className="text-xs text-muted-foreground">Public address once published</p>
             <p
               className="[overflow-wrap:anywhere] font-mono text-sm text-foreground"
@@ -205,10 +205,10 @@ export const StatusPageCreatePage: React.FC = () => {
             </p>
             <ResourcePicker
               id={CREATE_FIELD_IDS.environments}
-              multiple
+              mode="multiple"
               noun="environment"
               value={draft.publishedEnvironmentIds}
-              onChange={(next) =>
+              onValueChange={(next) =>
                 patch({
                   publishedEnvironmentIds: Array.isArray(next)
                     ? next
@@ -243,7 +243,7 @@ export const StatusPageCreatePage: React.FC = () => {
           ]}
           issues={issues}
           dirty={dirty}
-          saving={createMutation.isPending}
+          pending={createMutation.isPending}
           results={results}
           onSave={() => void save()}
           onCancel={() => void leave()}

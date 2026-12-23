@@ -155,7 +155,7 @@ const NewTargetForm: React.FC = () => {
         {provider?.capabilities.services && draft.connectionId && (
           <FormRow label="Service" htmlFor="ps-service">
             {servicesRead.state === "error" ? (
-              <Alert variant="error">
+              <Alert tone="danger">
                 <AlertDescription>
                   {extractErrorMessage(
                     servicesRead.error,
@@ -202,7 +202,7 @@ const NewTargetForm: React.FC = () => {
         </FormRow>
       </FormGrid>
       {test.data && (
-        <Alert variant={test.data.ok ? "info" : "error"}>
+        <Alert tone={test.data.ok ? "info" : "danger"}>
           <AlertDescription>{test.data.message}</AlertDescription>
         </Alert>
       )}
@@ -260,7 +260,7 @@ const PagingSyncPageContent: React.FC = () => {
       title: "Remove paging-sync target",
       description: `Stop mirroring pages to ${describeTarget({ target, providers })}? Deliveries still waiting are dropped. Incidents already created there stay.`,
       confirmLabel: "Remove",
-      variant: "danger",
+      tone: "danger",
     });
     if (ok) remove.mutate({ id: target.id });
   };
@@ -312,7 +312,7 @@ const PagingSyncPageContent: React.FC = () => {
           <RowAction
             icon={Trash}
             label={`Remove ${t.name}`}
-            tone="destructive"
+            tone="danger"
             onClick={() => void requestDelete(t)}
           />
         </RowActions>

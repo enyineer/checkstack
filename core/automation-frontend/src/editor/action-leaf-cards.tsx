@@ -159,7 +159,7 @@ export const ProviderActionBody: React.FC<{
     return loading ? (
       <Spinner label="Loading action…" />
     ) : (
-      <Alert variant="error">
+      <Alert tone="danger">
         <AlertContent>
           <AlertDescription>
             Unknown action{" "}
@@ -199,7 +199,7 @@ export const ProviderActionBody: React.FC<{
       <DynamicForm
         schema={selected.configSchema}
         value={value.config}
-        onChange={(next) => onChange({ ...value, config: next })}
+        onValueChange={(next) => onChange({ ...value, config: next })}
         onDefaultsFilled={fillStepDefaults}
         optionsResolvers={optionsResolvers}
         templateProperties={templateProperties}
@@ -263,7 +263,7 @@ export const VariablesActionBody: React.FC<{
       <KeyValueEditor
         id="vars"
         value={pairs}
-        onChange={handleChange}
+        onValueChange={handleChange}
         keyPlaceholder="name"
         valuePlaceholder='"literal" or {{ template }}'
         templateProperties={templateProperties}
@@ -304,7 +304,7 @@ export const StopActionBody: React.FC<{
     <div className="flex items-center justify-between gap-3">
       <Label className="text-xs">Mark run as failed</Label>
       <Toggle
-        aria-label="Mark run as failed"
+        ariaLabel="Mark run as failed"
         checked={value.stop.error === true}
         onCheckedChange={(error) =>
           onChange({ ...value, stop: { ...value.stop, error } })
@@ -359,7 +359,7 @@ export const SetSubjectActionBody: React.FC<{
           <Label className="text-xs">Step output</Label>
           <TemplateValueInput
             value={config.from ?? ""}
-            onChange={(next) => update({ from: next, mode })}
+            onValueChange={(next) => update({ from: next, mode })}
             placeholder="e.g. {{ artifacts.open_incident.incident }}"
             completionProvider={completionProvider}
             disabled={disabled}
@@ -520,7 +520,7 @@ export const FindArtifactActionBody: React.FC<{
           <Label className="text-xs">Key</Label>
           <TemplateValueInput
             value={config.key ?? ""}
-            onChange={(key) => update({ key })}
+            onValueChange={(key) => update({ key })}
             placeholder="e.g. {{ trigger.payload.issueKey }}"
             completionProvider={completionProvider}
             disabled={disabled}
@@ -566,7 +566,7 @@ export const CloseArtifactActionBody: React.FC<{
     </HelpLabel>
     <TemplateValueInput
       value={value.close_artifact.artifact}
-      onChange={(artifact) => onChange({ ...value, close_artifact: { artifact } })}
+      onValueChange={(artifact) => onChange({ ...value, close_artifact: { artifact } })}
       placeholder="e.g. {{ artifacts.open_issue.issue }}"
       completionProvider={completionProvider}
       disabled={disabled}
@@ -622,7 +622,7 @@ export const DelayActionBody: React.FC<{
           <Label className="text-xs">Template (renders to seconds)</Label>
           <TemplateValueInput
             value={delay.template}
-            onChange={(next) =>
+            onValueChange={(next) =>
               onChange({ ...value, delay: { template: next } })
             }
             placeholder="e.g. {{ trigger.payload.delaySeconds }}"
@@ -634,7 +634,7 @@ export const DelayActionBody: React.FC<{
         <DurationInput
           {...AUTOMATION_DURATION_FIELDS.delay}
           value={delay.seconds}
-          onChange={(next: number | undefined) =>
+          onValueChange={(next: number | null) =>
             onChange({ ...value, delay: { seconds: next ?? 0 } })
           }
           unitAriaLabel="Delay unit"
@@ -676,7 +676,7 @@ const WaitTimeoutField: React.FC<{
           {...AUTOMATION_DURATION_FIELDS.waitTimeout}
           value={value}
           // A cleared value stays visible with its "at least" message.
-          onChange={(next: number | undefined) => onChange(next ?? 0)}
+          onValueChange={(next: number | null) => onChange(next ?? 0)}
           unitAriaLabel="Timeout unit"
           disabled={disabled}
         />
@@ -829,7 +829,7 @@ export const WaitUntilActionBody: React.FC<{
           Continue on timeout (off = fail the run on timeout)
         </Label>
         <Toggle
-          aria-label="Continue on timeout"
+          ariaLabel="Continue on timeout"
           checked={wu.continue_on_timeout ?? true}
           onCheckedChange={(checked) => patch({ continue_on_timeout: checked })}
           disabled={disabled}

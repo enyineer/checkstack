@@ -19,7 +19,7 @@ const meta: Meta<typeof Button> = {
   args: {
     children: "Click me",
     variant: "primary",
-    size: "default",
+    size: "md",
   },
 };
 
@@ -43,7 +43,7 @@ export const AllSizes: Story = {
       <Button {...args} size="sm">
         Small
       </Button>
-      <Button {...args} size="default">
+      <Button {...args} size="md">
         Default
       </Button>
       <Button {...args} size="lg">

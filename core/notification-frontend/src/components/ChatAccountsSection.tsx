@@ -178,7 +178,7 @@ function ChatLinkConfirmDialog() {
           if (!open) close();
         }}
       >
-        <DialogContent size="default">
+        <DialogContent size="md">
           <DialogHeader>
             <DialogTitle>Is this your chat account?</DialogTitle>
             <DialogDescription>
@@ -186,24 +186,24 @@ function ChatLinkConfirmDialog() {
               with your permissions.
             </DialogDescription>
           </DialogHeader>
-          <Panel tone="inset" className="text-sm">
+          <Panel surface="inset" className="text-sm">
             <p className="font-medium">{pending.channelName}</p>
             <p className="text-lg font-semibold">{chatAccount}</p>
           </Panel>
           {claimedChannel ? (
-            <Alert variant="info">
+            <Alert tone="info">
               Now click the button in {claimedChannel} again. Its reply names
               you and shows a code; open the link in that reply and enter the
               code to finish.
             </Alert>
           ) : (
-            <Alert variant="warning">
+            <Alert tone="warning">
               Only continue if you clicked the button in {pending.channelName}{" "}
               yourself, as {chatAccount}. If someone sent you this link, close
               it: whoever controls that chat account could act as you.
             </Alert>
           )}
-          {result && <Alert variant="error">{result}</Alert>}
+          {result && <Alert tone="danger">{result}</Alert>}
           <DialogFooter>
             <DialogCancel onClick={close}>
               {claimedChannel ? "Close" : "Cancel"}
@@ -241,7 +241,7 @@ function ChatLinkConfirmDialog() {
         if (!open) close();
       }}
     >
-      <DialogContent size="default">
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Link your chat account</DialogTitle>
           <DialogDescription>
@@ -259,7 +259,7 @@ function ChatLinkConfirmDialog() {
               submit();
             }}
           >
-            <Panel tone="inset" className="text-sm">
+            <Panel surface="inset" className="text-sm">
               <p className="font-medium">{pending.channelName}</p>
               <p className="text-muted-foreground">
                 {pending.displayName ?? "an unnamed chat account"}
@@ -288,13 +288,13 @@ function ChatLinkConfirmDialog() {
             onRetry={() => void requestRead.refetch()}
           />
         ) : (
-          <Alert variant="warning">
+          <Alert tone="warning">
             {request?.status === "other-user"
               ? "This link was sent for another Checkstack account. Sign in as the person the alert was sent to."
               : "This link is no longer valid. Click the Acknowledge button in chat again to get a new code."}
           </Alert>
         )}
-        {result && <Alert variant="error">{result}</Alert>}
+        {result && <Alert tone="danger">{result}</Alert>}
         <DialogFooter>
           <DialogCancel onClick={close}>
             {pending ? "Cancel" : "Close"}

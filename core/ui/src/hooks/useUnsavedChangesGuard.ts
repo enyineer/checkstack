@@ -34,7 +34,7 @@ const DEFAULT_PROMPT: ConfirmOptions = {
   description: "Your changes are not saved.",
   confirmLabel: "Discard changes",
   cancelLabel: "Keep editing",
-  variant: "warning",
+  tone: "warning",
 };
 
 /**
@@ -64,7 +64,7 @@ export function useUnsavedChangesGuard({
   }, [dirty]);
 
   const options: ConfirmOptions = { ...DEFAULT_PROMPT, ...prompt };
-  const { title, description, confirmLabel, cancelLabel, variant } = options;
+  const { title, description, confirmLabel, cancelLabel, tone } = options;
 
   const ask = useCallback(
     () =>
@@ -73,10 +73,10 @@ export function useUnsavedChangesGuard({
         description,
         confirmLabel,
         cancelLabel,
-        variant,
+        tone,
         mainAction: "cancel",
       }),
-    [confirm, title, description, confirmLabel, cancelLabel, variant],
+    [confirm, title, description, confirmLabel, cancelLabel, tone],
   );
 
   useEffect(() => {

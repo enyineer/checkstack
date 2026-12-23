@@ -109,7 +109,7 @@ export function ProblemsList({
   if (read.state === "denied" || read.state === "idle") return null;
   if (read.state === "loading") {
     return embedded ? (
-      <SectionCardSkeletonRows rows={2} label="Loading problems" />
+      <SectionCardSkeletonRows rows={2} ariaLabel="Loading problems" />
     ) : (
       <LoadingSpinner />
     );
@@ -119,7 +119,7 @@ export function ProblemsList({
     if (embedded) {
       return (
         <SectionCardMessage
-          tone="error"
+          kind="error"
           action={
             <SectionCardAction onClick={() => void read.refetch()}>
               Retry

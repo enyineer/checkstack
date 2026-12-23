@@ -86,7 +86,7 @@ export const UserPicker: React.FC<UserPickerProps> = ({
       id={id}
       noun="person"
       value={value}
-      onChange={(next) => {
+      onValueChange={(next) => {
         const userId =
           typeof next === "string" && next !== "" ? next : null;
         onChange(userId, userId ? (picked.current.get(userId) ?? null) : null);
@@ -94,8 +94,8 @@ export const UserPicker: React.FC<UserPickerProps> = ({
       search={search}
       resolveSelected={resolveSelected}
       invalid={invalid}
-      aria-label={ariaLabel}
-      aria-describedby={ariaDescribedBy}
+      ariaLabel={ariaLabel}
+      ariaDescribedBy={ariaDescribedBy}
     />
   );
 };

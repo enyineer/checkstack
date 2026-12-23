@@ -176,7 +176,7 @@ function Harness({
       onDefaultsFilled={setValue}
       schema={patternMetricLikeSchema}
       value={value}
-      onChange={setValue}
+      onValueChange={setValue}
       optionsResolvers={resolvers}
     />
   );

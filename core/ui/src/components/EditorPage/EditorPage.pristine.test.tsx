@@ -22,7 +22,7 @@ function page({ dirty }: { dirty: boolean }) {
         mode="create"
         issues={issues}
         dirty={dirty}
-        saving={false}
+        pending={false}
         onSave={() => {}}
         onJump={() => {}}
       />

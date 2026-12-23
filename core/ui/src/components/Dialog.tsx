@@ -40,20 +40,20 @@ const dialogContentVariants = cva(
     variants: {
       size: {
         sm: "max-w-sm",
-        default: "max-w-lg",
+        md: "max-w-lg",
         lg: "max-w-2xl",
         xl: "max-w-4xl",
         full: "max-w-[90vw]",
       },
     },
     defaultVariants: {
-      size: "default",
+      size: "md",
     },
   },
 );
 
 interface DialogContentProps extends LayerContentProps {
-  size?: "sm" | "default" | "lg" | "xl" | "full";
+  size?: "sm" | "md" | "lg" | "xl" | "full";
 }
 
 interface DialogContentExtraProps {

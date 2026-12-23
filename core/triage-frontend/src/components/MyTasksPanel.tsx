@@ -47,7 +47,7 @@ export const MyTasksPanel: React.FC<{
     // Not "nothing to do": the list could not be checked.
     return (
       <SectionCard title="For you">
-        <SectionCardMessage tone="error">
+        <SectionCardMessage kind="error">
           Your tasks could not be loaded.
         </SectionCardMessage>
       </SectionCard>
@@ -65,7 +65,7 @@ export const MyTasksPanel: React.FC<{
           <SectionCardRow
             key={task.id}
             to={task.href ?? undefined}
-            aria-label={
+            ariaLabel={
               task.href ? `${task.title}: ${taskActionText({ task })}` : undefined
             }
             title={task.title}

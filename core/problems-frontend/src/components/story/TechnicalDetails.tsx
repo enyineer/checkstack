@@ -49,7 +49,7 @@ export const EvidencePanel: React.FC<{
   );
   return (
     <Panel as="section" className="bg-surface" data-testid={`evidence-${moment}`}>
-      <Subheading tone="label" className="mb-2">{title}</Subheading>
+      <Subheading variant="label" className="mb-2">{title}</Subheading>
       {evidence === null ? (
         <p className="text-sm text-muted-foreground">Nothing recorded.</p>
       ) : renderers.length > 0 ? (
@@ -87,7 +87,7 @@ export const TechnicalDetails: React.FC<{
         <div className="mt-3 space-y-4">
           <FactList
             facts={[
-              { label: "Problem", value: <CopyableValue value={problem.id} label="Problem id" /> },
+              { label: "Problem", value: <CopyableValue value={problem.id} noun="Problem id" /> },
               {
                 label: "Kind",
                 value: (

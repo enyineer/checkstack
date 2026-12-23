@@ -124,7 +124,7 @@ export function CheckItemCard({
         <DynamicForm
           schema={collectorDef.configSchema}
           value={entry.config}
-          onChange={onConfigChange}
+          onValueChange={onConfigChange}
           onDefaultsFilled={onDefaultsFilled}
           // Validity covers the whole item: report it once, from the card.
           {...(part === "essential" ? { onValidChange: reportValid } : {})}
@@ -158,7 +158,7 @@ export function CheckItemCard({
   if (part === "rest") {
     return (
       <div className="space-y-3">
-        <Subheading level={4}>{label}</Subheading>
+        <Subheading headingLevel={4}>{label}</Subheading>
         {fields}
       </div>
     );
@@ -167,7 +167,7 @@ export function CheckItemCard({
   return (
     <Panel
       as="section"
-      tone="inset"
+      surface="inset"
       padding="lg"
       id={`hc-item-${entry.id}`}
       aria-label={label}

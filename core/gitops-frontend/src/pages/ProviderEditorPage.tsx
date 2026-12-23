@@ -255,7 +255,7 @@ const ProviderEditorForm: React.FC<{
             <OptionCardGroup
               ariaLabel="Provider type"
               columns={3}
-              value={typeId}
+              value={typeId ?? null}
               onValueChange={pickType}
             >
               {types.map((type) => (
@@ -286,7 +286,7 @@ const ProviderEditorForm: React.FC<{
               key={`${typeId}-${section.id}-${formKey}`}
               schema={section.schema}
               value={config}
-              onChange={(next) =>
+              onValueChange={(next) =>
                 setConfig((previous) => mergeSectionValue({ previous, next, keys: section.keys }))
               }
               onDefaultsFilled={(fill) => {
@@ -308,7 +308,7 @@ const ProviderEditorForm: React.FC<{
           summary={[providerSaveSummary({ mode, typeLabel: activeType?.label, value: config })]}
           issues={issues}
           dirty={dirty}
-          saving={saving}
+          pending={saving}
           onSave={save}
           onDiscard={discard}
           onCancel={() => void leave()}

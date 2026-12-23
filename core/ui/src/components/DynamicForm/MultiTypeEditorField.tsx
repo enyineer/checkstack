@@ -51,7 +51,7 @@ export interface MultiTypeEditorFieldProps {
   /** The label line, help and error of the field. */
   row: FieldRow;
   /** Current string value */
-  value: string | undefined;
+  value: string | null;
   /** Available editor types */
   editorTypes: EditorType[];
   /** Optional template properties for autocomplete */
@@ -108,7 +108,7 @@ export interface MultiTypeEditorFieldProps {
    */
   siblingSecretEnv?: Record<string, string>;
   /** Callback when value changes */
-  onChange: (value: string | undefined) => void;
+  onValueChange: (value: string | null) => void;
 }
 
 /**
@@ -133,11 +133,11 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   importablePackages,
   fieldId,
   siblingSecretEnv,
-  onChange,
+  onValueChange,
 }) => {
   // Detect initial editor type from value
   const [selectedType, setSelectedType] = React.useState<EditorType>(() =>
-    detectEditorType(value, editorTypes),
+    detectEditorType(value ?? undefined, editorTypes),
   );
 
   // React reuses this `MultiTypeEditorField` instance across collector
@@ -156,7 +156,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   // manual dropdown choice mid-edit.
   React.useEffect(() => {
     if (!editorTypes.includes(selectedType)) {
-      const next = detectEditorType(value, editorTypes);
+      const next = detectEditorType(value ?? undefined, editorTypes);
       setSelectedType(next);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: only re-derive when the offered types change
@@ -167,7 +167,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
 
     // Clear value when switching to "none"
     if (newType === "none") {
-      onChange("");
+      onValueChange("");
       return;
     }
 
@@ -175,12 +175,12 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
     // for the new language, seed it. (Switching languages on a non-empty
     // field preserves the existing content, just like before.)
     const starter = pickStarterForEmptyField({
-      value,
+      value: value ?? undefined,
       selectedType: newType,
       starterTemplates,
     });
     if (starter !== undefined) {
-      onChange(starter);
+      onValueChange(starter);
       return;
     }
 
@@ -188,7 +188,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
     if (newType === "formdata") {
       if (!value || value.trim() === "") {
         // Empty value, start fresh
-        onChange("");
+        onValueChange("");
         return;
       }
 
@@ -204,7 +204,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
             key,
             value: String(val),
           }));
-          onChange(serializeFormData(pairs));
+          onValueChange(serializeFormData(pairs));
           return;
         }
       } catch {
@@ -218,7 +218,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
       }
 
       // Can't convert - clear value to start fresh
-      onChange("");
+      onValueChange("");
       return;
     }
 
@@ -232,7 +232,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         }
         try {
            
-          onChange(JSON.stringify(obj, null, 2));
+          onValueChange(JSON.stringify(obj, null, 2));
           return;
         } catch {
           // Keep current value
@@ -252,7 +252,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
     [selectedType, starterTemplates],
   );
   const showStarterChoices = canOfferStarterChoices({
-    value,
+    value: value ?? undefined,
     choices: starterChoices,
   });
   const [starterUndo, setStarterUndo] = React.useState<
@@ -264,12 +264,12 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
     starterUndo && starterUndo.appliedContent === value ? starterUndo : undefined;
   const handleStarterPick = (choiceId: string) => {
     const applied = applyStarterChoice({
-      value,
+      value: value ?? undefined,
       choices: starterChoices,
       choiceId,
     });
     if (!applied) return;
-    onChange(applied.content);
+    onValueChange(applied.content);
     setStarterUndo(
       applied.undoValue === undefined
         ? undefined
@@ -348,7 +348,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
             type="button"
             className={cn(linkClass, focusRing, touchTarget, "shrink-0 rounded")}
             onClick={() => {
-              onChange(activeStarterUndo.undoValue);
+              onValueChange(activeStarterUndo.undoValue);
               setStarterUndo(undefined);
             }}
           >
@@ -368,7 +368,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <RawEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onChange={onValueChange}
           templateProperties={templateProperties}
         />
       )}
@@ -377,7 +377,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="json"
           minHeight="150px"
           templateProperties={templateProperties}
@@ -388,7 +388,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="yaml"
           minHeight="150px"
           templateProperties={templateProperties}
@@ -399,7 +399,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="xml"
           minHeight="150px"
           templateProperties={templateProperties}
@@ -410,7 +410,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="markdown"
           minHeight="150px"
           templateProperties={templateProperties}
@@ -421,7 +421,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <KeyValueEditor
           id={id}
           value={parseFormData(value ?? "")}
-          onChange={(pairs) => onChange(serializeFormData(pairs))}
+          onValueChange={(pairs) => onValueChange(serializeFormData(pairs))}
           templateProperties={templateProperties}
         />
       )}
@@ -438,7 +438,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="javascript"
           minHeight="150px"
           typeDefinitions={typeDefinitions}
@@ -454,7 +454,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="typescript"
           minHeight="150px"
           typeDefinitions={typeDefinitions}
@@ -470,7 +470,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="shell"
           minHeight="150px"
           shellEnvVars={shellEnvVars}

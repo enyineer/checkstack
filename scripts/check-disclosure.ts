@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
- * Disclosure guard (CI). Fails on a literal `aria-expanded`, a
- * `type="single"` Accordion without `collapsible`, an Accordion with a
+ * Disclosure guard (CI). Fails on a literal `aria-expanded`, an
+ * Accordion in `single` mode, an Accordion with a
  * `key`, and a clickable non-control (a `div`/`tr`/`span` with `onClick` and no
  * control role + keyboard handler, unless justified with `// clickable-ok:
  * <reason>`). Reports how many hand-written `aria-expanded` attributes remain.

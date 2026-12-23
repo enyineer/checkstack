@@ -161,7 +161,7 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
           />
           {/* The time-range filter wraps to its own line when tight, so both
               custom datetime pickers stay reachable. */}
-          <DateRangeFilter value={range} onChange={setRange} />
+          <DateRangeFilter value={range} onValueChange={setRange} />
         </div>
       }
     >

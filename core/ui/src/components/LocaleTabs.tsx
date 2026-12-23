@@ -12,10 +12,10 @@ export interface LocaleTabItem {
 
 export interface LocaleTabsProps {
   locales: readonly LocaleTabItem[];
-  active: string;
-  onChange: (code: string) => void;
+  value: string;
+  onValueChange: (code: string) => void;
   /** Names the strip for assistive technology. */
-  label?: string;
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -27,9 +27,9 @@ export interface LocaleTabsProps {
  */
 export function LocaleTabs({
   locales,
-  active,
-  onChange,
-  label = "Language",
+  value,
+  onValueChange,
+  ariaLabel = "Language",
   className,
 }: LocaleTabsProps): React.ReactElement {
   const refs = React.useRef<Array<HTMLButtonElement | null>>([]);
@@ -37,20 +37,20 @@ export function LocaleTabs({
     const next = (index + by + locales.length) % locales.length;
     const target = locales[next];
     if (!target) return;
-    onChange(target.code);
+    onValueChange(target.code);
     refs.current[next]?.focus();
   };
   return (
     <div
       role="tablist"
-      aria-label={label}
+      aria-label={ariaLabel}
       className={cn(
         "inline-flex max-w-full min-w-0 gap-1 overflow-x-auto rounded-md border border-border bg-card p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className,
       )}
     >
       {locales.map((locale, index) => {
-        const selected = locale.code === active;
+        const selected = locale.code === value;
         return (
           <button
             key={locale.code}
@@ -61,7 +61,7 @@ export function LocaleTabs({
             role="tab"
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(locale.code)}
+            onClick={() => onValueChange(locale.code)}
             onKeyDown={(event) => {
               if (event.key === "ArrowRight") move(index, 1);
               else if (event.key === "ArrowLeft") move(index, -1);

@@ -19,7 +19,7 @@ const Demo = ({ initial = getDefaultDateRange() }: { initial?: DateRange }) => {
   const [range, setRange] = useState<DateRange>(initial);
   return (
     <div className="space-y-3">
-      <DateRangeFilter value={range} onChange={setRange} />
+      <DateRangeFilter value={range} onValueChange={setRange} />
       <p className="text-xs text-muted-foreground">
         {range.startDate.toISOString()} → {range.endDate.toISOString()}
       </p>

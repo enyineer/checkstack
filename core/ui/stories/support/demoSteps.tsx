@@ -84,7 +84,7 @@ export const DemoStepsField: React.FC<FieldRendererProps<DemoStep[]>> = ({
   const steps = value ?? [];
   const list = useStepList<DemoStep>({
     steps,
-    onChange,
+    onStepsChange: onChange,
     keyPrefix: "demo",
     noun: "Step",
     cloneStep: ({ step }) => ({ ...step, id: `${step.id}-copy`, name: `${step.name} copy` }),
@@ -96,7 +96,7 @@ export const DemoStepsField: React.FC<FieldRendererProps<DemoStep[]>> = ({
         list={list}
         disabled={disabled}
         emptyState={<p className="text-xs italic text-muted-foreground">No steps yet.</p>}
-        renderStep={({ step, index, stepKey, dragHandleProps, reorder, onChange: set, onDelete, onDuplicate }) => {
+        renderStep={({ step, index, stepKey, dragHandleProps, reorder, onStepChange: set, onDelete, onDuplicate }) => {
           const earlier = demoVariableGroups({ steps: steps.slice(0, index) });
           const provider = createTemplateCompletionProvider({
             fields: () => stepVariableCompletionFields({ groups: earlier }),
@@ -142,7 +142,7 @@ export const DemoStepsField: React.FC<FieldRendererProps<DemoStep[]>> = ({
                   <TemplateValueInput
                     id={`${stepKey}-url`}
                     value={step.url}
-                    onChange={(url) => set({ ...step, url })}
+                    onValueChange={(url) => set({ ...step, url })}
                     completionProvider={provider}
                     placeholder="https://example.com/${{ steps.login.statusCode }}"
                   />

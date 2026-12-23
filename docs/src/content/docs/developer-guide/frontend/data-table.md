@@ -56,7 +56,7 @@ const columns: ListColumns<Service> = {
     canManage(s.id)
       ? {
           primary: { label: "Edit", icon: Pencil, to: editHref(s.id) },
-          more: [{ label: "Delete", icon: Trash2, tone: "destructive", onClick: () => remove(s) }],
+          more: [{ label: "Delete", icon: Trash2, tone: "danger", onClick: () => remove(s) }],
         }
       : undefined,
 };
@@ -150,12 +150,12 @@ A list becomes cards instead of scrolling (see above). A raw `Table`, and a tabl
 - The scroll area is a named, focusable region while it overflows, so keyboard users scroll it with the arrow keys.
 - A solid edge line shows that more columns are hidden to the left or right.
 
-Name the region with `scrollLabel` on `Table`. Wrap a raw `<table>` (for example rendered markdown) in `TableScroller` yourself:
+Name the region with `scrollAriaLabel` on `Table`. Wrap a raw `<table>` (for example rendered markdown) in `TableScroller` yourself:
 
 ```tsx
 import { TableScroller } from "@checkstack/ui";
 
-<TableScroller label="Error codes">
+<TableScroller ariaLabel="Error codes">
   <table className="w-full text-sm">...</table>
 </TableScroller>
 ```
@@ -180,7 +180,7 @@ In a `DataTable`, describe actions as data in the `actions` slot (see above). Ev
       {
         label: "Delete",
         icon: Trash2,
-        tone: "destructive",
+        tone: "danger",
         disabledReason: row.locked ? "Managed in Git" : undefined,
         onClick: () => onDelete(row.id),
       },
@@ -189,7 +189,7 @@ In a `DataTable`, describe actions as data in the `actions` slot (see above). Ev
 />
 ```
 
-Pass the lucide icon component (`icon={Trash2}`), not an element. The label is one verb ("Edit", "Pause"); the row's name is added for screen readers. `tone="destructive"` tints an action red and never makes it a filled button. Pass `labeled` for a card, where a pointer cannot hover for a tooltip: the button then shows its label and an action that is off says why in words.
+Pass the lucide icon component (`icon={Trash2}`), not an element. The label is one verb ("Edit", "Pause"); the row's name is added for screen readers. `tone="danger"` tints an action red and never makes it a filled button. Pass `labeled` for a card, where a pointer cannot hover for a tooltip: the button then shows its label and an action that is off says why in words.
 
 ## Filtering
 
@@ -241,9 +241,9 @@ An `id` doubles as the URL parameter name, so keep it short and URL-safe. A row 
 
 Do NOT pre-filter `data` yourself and hand the table the survivors: an empty `data` means "none yet" to the table. If the server or the page has to filter, pass `narrowed`.
 
-### Pills, and when to tone them
+### Pills, and when to color them
 
-`kind: "pills"` renders a segmented row instead of a dropdown - right for two or three short options worth seeing at a glance, wrong for a dozen. An option may carry a `tone` from the shared status set, applied only while that option is selected:
+`kind: "pills"` renders a segmented row instead of a dropdown - right for two or three short options worth seeing at a glance, wrong for a dozen. An option may carry a `status`, applied only while that option is selected:
 
 ```ts
 {
@@ -251,13 +251,13 @@ Do NOT pre-filter `data` yourself and hand the table the survivors: an empty `da
   label: "Status",
   kind: "pills",
   options: [
-    { value: "healthy", label: STATUS_WORD.up, tone: "ok" },
-    { value: "failing", label: "Failing", tone: "down" },
+    { value: "healthy", label: STATUS_WORD.up, status: "up" },
+    { value: "failing", label: "Failing", status: "down" },
   ],
 }
 ```
 
-Reserve `tone` for a dimension that genuinely IS a status. On a health surface green and red are the product's vocabulary, and a selected "Failing" that looks identical to a selected "Up" throws that away. Leave it unset for everything else - a neutral selected state is right for "enabled/disabled", and coloring those dilutes the tones that mean something. Tone is presentation only; it never affects matching.
+Reserve `status` for a dimension that genuinely IS a status. On a health surface green and red are the product's vocabulary, and a selected "Failing" that looks identical to a selected "Up" throws that away. Leave it unset for everything else - a neutral selected state is right for "enabled/disabled", and coloring those dilutes the tones that mean something. Tone is presentation only; it never affects matching.
 
 ### Disabling a facet
 

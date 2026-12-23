@@ -21,7 +21,7 @@ function type({ field, text }: { field: HTMLElement; text: string }) {
 describe("TimeOfDayInput", () => {
   it("shows a stored time on the viewer's 12-hour clock", () => {
     setClockPreference("12h");
-    const view = render(<TimeOfDayInput value="22:05" onChange={() => {}} />);
+    const view = render(<TimeOfDayInput value="22:05" onValueChange={() => {}} />);
     expect(value(view.getByLabelText("Hour"))).toBe("10");
     expect(value(view.getByLabelText("Minute"))).toBe("05");
     expect(view.getByRole("button").textContent).toBe("PM");
@@ -29,33 +29,33 @@ describe("TimeOfDayInput", () => {
 
   it("shows the same time without a switch on a 24-hour clock", () => {
     setClockPreference("24h");
-    const view = render(<TimeOfDayInput value="22:05" onChange={() => {}} />);
+    const view = render(<TimeOfDayInput value="22:05" onValueChange={() => {}} />);
     expect(value(view.getByLabelText("Hour"))).toBe("22");
     expect(view.queryByRole("button")).toBeNull();
   });
 
   it("stores 24 hours, whatever clock it is typed on", () => {
     setClockPreference("12h");
-    const onChange = mock((_: string | undefined) => {});
-    const view = render(<TimeOfDayInput value="09:30" onChange={onChange} />);
+    const onValueChange = mock((_: string | null) => {});
+    const view = render(<TimeOfDayInput value="09:30" onValueChange={onValueChange} />);
     fireEvent.click(view.getByRole("button"));
-    expect(onChange).toHaveBeenLastCalledWith("21:30");
+    expect(onValueChange).toHaveBeenLastCalledWith("21:30");
     type({ field: view.getByLabelText("Hour"), text: "12" });
-    expect(onChange).toHaveBeenLastCalledWith("12:30");
+    expect(onValueChange).toHaveBeenLastCalledWith("12:30");
     type({ field: view.getByLabelText("Hour"), text: "" });
-    expect(onChange).toHaveBeenLastCalledWith(undefined);
+    expect(onValueChange).toHaveBeenLastCalledWith(null);
     // The side is kept while the hour is empty.
     type({ field: view.getByLabelText("Hour"), text: "8" });
-    expect(onChange).toHaveBeenLastCalledWith("20:30");
+    expect(onValueChange).toHaveBeenLastCalledWith("20:30");
   });
 
   it("lets a side be picked before an hour is typed", () => {
     setClockPreference("12h");
-    const onChange = mock((_: string | undefined) => {});
-    const view = render(<TimeOfDayInput value={undefined} onChange={onChange} />);
+    const onValueChange = mock((_: string | null) => {});
+    const view = render(<TimeOfDayInput value={null} onValueChange={onValueChange} />);
     fireEvent.click(view.getByRole("button"));
     type({ field: view.getByLabelText("Hour"), text: "7" });
     type({ field: view.getByLabelText("Minute"), text: "15" });
-    expect(onChange).toHaveBeenLastCalledWith("19:15");
+    expect(onValueChange).toHaveBeenLastCalledWith("19:15");
   });
 });

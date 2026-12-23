@@ -172,7 +172,7 @@ const SettingsContent: React.FC = () => {
                                 title: "Delete call flow",
                                 description: `Delete "${flow.name}"? This cannot be undone.`,
                                 confirmLabel: "Delete",
-                                variant: "danger",
+                                tone: "danger",
                               });
                               if (ok) remove.mutate({ id: flow.id });
                             }}

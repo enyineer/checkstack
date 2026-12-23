@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { formatNumber, SectionCard, TerminalFeed, type TerminalEntry } from "@checkstack/ui";
+import { formatNumber, SectionCard, TerminalFeed, type TerminalEntry, type Tone } from "@checkstack/ui";
 import {
   HEALTH_CHECK_RUN_COMPLETED,
   HealthCheckApi,
@@ -12,9 +12,9 @@ import { sectionAccess } from "../logic/sectionAccess";
 
 const MAX_TERMINAL_ENTRIES = 8;
 
-const statusToVariant = (
+const statusToTone = (
   status: string,
-): "default" | "success" | "warning" | "error" => {
+): Tone => {
   switch (status) {
     case "healthy": {
       return "success";
@@ -23,10 +23,10 @@ const statusToVariant = (
       return "warning";
     }
     case "unhealthy": {
-      return "error";
+      return "danger";
     }
     default: {
-      return "default";
+      return "neutral";
     }
   }
 };
@@ -81,7 +81,7 @@ export const DashboardRecentActivitySection: React.FC = () => {
           status,
           environmentName,
         }),
-        variant: statusToVariant(status),
+        tone: statusToTone(status),
         suffix: latencyMs === undefined ? undefined : `${formatNumber(latencyMs)} ms`,
       };
       setTerminalEntries((prev) =>

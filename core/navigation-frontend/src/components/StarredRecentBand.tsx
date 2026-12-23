@@ -327,7 +327,7 @@ export function StarredRecentBand({
   if (mode === "rail") {
     return (
       <HoverFlyout
-        label="Starred and recent"
+        ariaLabel="Starred and recent"
         menuClassName="max-h-[70dvh] min-w-[220px] overflow-y-auto"
         trigger={
           <Button

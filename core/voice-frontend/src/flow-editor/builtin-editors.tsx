@@ -65,7 +65,7 @@ export function KeyPicker({
 }): React.ReactElement {
   return (
     <SegmentedControl
-      multiple
+      mode="multiple"
       wrap
       size="sm"
       ariaLabel="Keys this step offers"
@@ -136,7 +136,7 @@ function IntentsEditor({
           <Panel
             as="li"
             key={intent.id}
-            tone="inset"
+            surface="inset"
             className="grid gap-2"
           >
             <div className="grid gap-1">
@@ -274,8 +274,8 @@ function SayForm({
                 min={5}
                 max={MAX_COMPOSE_WORDS}
                 integer
-                onChange={(maxWords) =>
-                  maxWords !== undefined && onChange({ ...node, maxWords })
+                onValueChange={(maxWords) =>
+                  maxWords !== null && onChange({ ...node, maxWords })
                 }
               />
             </FormRow>
@@ -287,8 +287,8 @@ function SayForm({
                 min={1}
                 max={MAX_COMPOSE_BUDGET_SECONDS}
                 integer
-                onChange={(budgetSeconds) =>
-                  budgetSeconds !== undefined &&
+                onValueChange={(budgetSeconds) =>
+                  budgetSeconds !== null &&
                   onChange({ ...node, budgetSeconds })
                 }
               />
@@ -365,7 +365,7 @@ function AskingFields<
             min={1}
             max={60}
             integer
-            onChange={(value) =>
+            onValueChange={(value) =>
               value !== undefined &&
               onChange({ ...node, timeoutSeconds: value })
             }
@@ -379,7 +379,7 @@ function AskingFields<
             max={5}
             integer
             unit="times"
-            onChange={(value) =>
+            onValueChange={(value) =>
               value !== undefined && onChange({ ...node, maxRetries: value })
             }
           />
@@ -395,7 +395,7 @@ function AskingFields<
                 min={1}
                 max={30}
                 integer
-                onChange={(value) =>
+                onValueChange={(value) =>
                   value !== undefined &&
                   onChange({ ...node, maxSeconds: value })
                 }
@@ -430,8 +430,8 @@ function ListenForm({
             min={1}
             max={MAX_TRANSCRIBE_BUDGET_SECONDS}
             integer
-            onChange={(transcribeSeconds) =>
-              transcribeSeconds !== undefined &&
+            onValueChange={(transcribeSeconds) =>
+              transcribeSeconds !== null &&
               onChange({ ...node, transcribeSeconds })
             }
           />
@@ -445,8 +445,8 @@ function ListenForm({
               min={1}
               max={MAX_ASSISTANT_BUDGET_SECONDS}
               integer
-              onChange={(assistantSeconds) =>
-                assistantSeconds !== undefined &&
+              onValueChange={(assistantSeconds) =>
+                assistantSeconds !== null &&
                 onChange({ ...node, assistantSeconds })
               }
             />
@@ -540,8 +540,8 @@ function PauseEditor({
         min={1}
         max={10}
         integer
-        onChange={(seconds) =>
-          seconds !== undefined && onChange({ ...node, seconds })
+        onValueChange={(seconds) =>
+          seconds !== null && onChange({ ...node, seconds })
         }
       />
     </div>

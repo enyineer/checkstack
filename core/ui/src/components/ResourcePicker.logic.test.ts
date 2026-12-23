@@ -2,12 +2,12 @@ import { describe, expect, it } from "bun:test";
 
 import {
   appendPage,
-  nextValue,
-  removeValue,
+  removeId,
   resolveLocalResources,
   searchLocalResources,
   selectedIds,
   selectedLabel,
+  toggleId,
 } from "./ResourcePicker.logic";
 
 describe("ResourcePicker logic", () => {
@@ -18,15 +18,13 @@ describe("ResourcePicker logic", () => {
     expect(selectedIds(["a", "", "b"])).toEqual(["a", "b"]);
   });
 
-  it("replaces for single and toggles for multiple", () => {
-    expect(nextValue({ value: "a", id: "b", multiple: false })).toBe("b");
-    expect(nextValue({ value: ["a"], id: "b", multiple: true })).toEqual(["a", "b"]);
-    expect(nextValue({ value: ["a", "b"], id: "a", multiple: true })).toEqual(["b"]);
+  it("toggles an id of a multiple selection", () => {
+    expect(toggleId({ value: ["a"], id: "b" })).toEqual(["a", "b"]);
+    expect(toggleId({ value: ["a", "b"], id: "a" })).toEqual(["b"]);
   });
 
   it("removes a selected id", () => {
-    expect(removeValue({ value: "a", id: "a", multiple: false })).toBeNull();
-    expect(removeValue({ value: ["a", "b"], id: "a", multiple: true })).toEqual(["b"]);
+    expect(removeId({ value: ["a", "b"], id: "a" })).toEqual(["b"]);
   });
 
   it("appends pages without duplicates", () => {

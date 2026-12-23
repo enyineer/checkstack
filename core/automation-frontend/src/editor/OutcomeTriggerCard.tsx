@@ -125,7 +125,7 @@ export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
             schema={info.configSchema}
             optionsResolvers={optionsResolvers}
             value={value.config ?? {}}
-            onChange={(next) => onChange({ ...value, config: next })}
+            onValueChange={(next) => onChange({ ...value, config: next })}
             onDefaultsFilled={fillStepDefaults}
           />
         </fieldset>

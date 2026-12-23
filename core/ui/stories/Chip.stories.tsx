@@ -57,8 +57,8 @@ export const ToggleFilters: Story = { render: () => <Filters /> };
 export const ToneByStatus: Story = {
   render: () => (
     <div className="flex gap-2">
-      <Chip tone="down" selected onClick={() => {}} icon={<span>!</span>}>Error</Chip>
-      <Chip tone="degraded" onClick={() => {}} selected={false} icon={<span>!</span>}>Warn</Chip>
+      <Chip tone="danger" selected onClick={() => {}} icon={<span>!</span>}>Error</Chip>
+      <Chip tone="warning" onClick={() => {}} selected={false} icon={<span>!</span>}>Warn</Chip>
       <Chip tone="neutral" onClick={() => {}} selected={false}>Debug</Chip>
     </div>
   ),

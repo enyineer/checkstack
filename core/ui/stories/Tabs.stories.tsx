@@ -21,7 +21,7 @@ const InteractiveTabs = () => {
   const [active, setActive] = useState("overview");
   return (
     <div className="space-y-4">
-      <Tabs items={items} activeTab={active} onTabChange={setActive} />
+      <Tabs items={items} value={active} onValueChange={setActive} />
       <TabPanel id="overview" activeTab={active}>
         <p className="text-sm text-muted-foreground">Overview content.</p>
       </TabPanel>
@@ -51,7 +51,7 @@ const OverflowingTabs = () => {
   const [active, setActive] = useState("post");
   return (
     <div className="w-full max-w-[560px] rounded-lg border border-border bg-card p-3">
-      <Tabs items={manyItems} activeTab={active} onTabChange={setActive} />
+      <Tabs items={manyItems} value={active} onValueChange={setActive} />
     </div>
   );
 };

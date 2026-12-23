@@ -3,7 +3,7 @@
  * accessible name (UX critic M12: Sign-in, Settings > Health checks, Telemetry,
  * Script packages and the automation editor had unnamed switches).
  *
- * The `Toggle` type already requires `aria-label`, `aria-labelledby` or `id`.
+ * The `Toggle` type already requires `ariaLabel`, `ariaLabelledBy` or `id`.
  * An `id` only names the switch when a `<Label htmlFor>` with the SAME
  * expression is rendered next to it, which the compiler cannot see, so this
  * test checks that a switch named by `id` has its `htmlFor` in the same file.
@@ -54,7 +54,7 @@ export function unnamedToggles({
   const problems: string[] = [];
   for (const match of source.matchAll(/<Toggle\b([\s\S]*?)\/>/g)) {
     const attributes = match[1];
-    if (/\baria-label(ledby)?=/.test(attributes)) continue;
+    if (/\bariaLabel(ledBy)?=/.test(attributes)) continue;
     const id = /\bid=(\{[^}]*\}|"[^"]*")/.exec(attributes)?.[1];
     if (!id) {
       problems.push(`${path.relative(ROOT, file)}: <Toggle> without a name`);
@@ -76,7 +76,7 @@ describe("every switch has an accessible name", () => {
     ).toBeGreaterThan(10);
   });
 
-  it("names every <Toggle> by aria-label, aria-labelledby or a matching <Label htmlFor>", () => {
+  it("names every <Toggle> by ariaLabel, ariaLabelledBy or a matching <Label htmlFor>", () => {
     const problems = sources.flatMap((file) =>
       unnamedToggles({ file, source: readFileSync(file, "utf8") }),
     );

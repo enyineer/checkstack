@@ -548,7 +548,7 @@ function SystemActions({
       {canManage && (
         <RowAction
           icon={Trash}
-          tone="destructive"
+          tone="danger"
           label={`Delete ${system.name}`}
           disabled={isLocked}
           title={lockTitle}

@@ -92,7 +92,7 @@ const SatelliteListPageContent: React.FC = () => {
       title: "Delete satellite",
       description: `Are you sure you want to delete satellite "${satellite.name}"? This will remove all satellite assignments from health checks.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id: satellite.id });
   };
@@ -222,7 +222,7 @@ const SatelliteListPageContent: React.FC = () => {
                 {
                   label: "Delete satellite",
                   icon: Trash,
-                  tone: "destructive",
+                  tone: "danger",
                   disabled: lock.isLocked,
                   onClick: () => void handleDelete(sat),
                 },

@@ -234,8 +234,8 @@ export function StepTypePicker<T extends StepTypeOption>({
             {tabs.length > 1 && (
               <Tabs
                 items={tabItems}
-                activeTab={activeSpec?.id ?? ""}
-                onTabChange={(next) => {
+                value={activeSpec?.id ?? ""}
+                onValueChange={(next) => {
                   setTab(next);
                   setHighlight(undefined);
                 }}

@@ -44,32 +44,14 @@ export function appendPage({
   return out;
 }
 
-/** The next value after picking `id`: replaces for single, toggles for multiple. */
-export function nextValue({
-  value,
-  id,
-  multiple,
-}: {
-  value: string | readonly string[] | null;
-  id: string;
-  multiple: boolean;
-}): string | string[] | null {
-  if (!multiple) return id;
+/** The ids after a click on `id`: adds it, or takes it out again. */
+export function toggleId({ value, id }: { value: readonly string[]; id: string }): string[] {
   const ids = selectedIds(value);
-  return ids.includes(id) ? ids.filter((existing) => existing !== id) : [...ids, id];
+  return ids.includes(id) ? removeId({ value, id }) : [...ids, id];
 }
 
-/** The value after removing `id`. */
-export function removeValue({
-  value,
-  id,
-  multiple,
-}: {
-  value: string | readonly string[] | null;
-  id: string;
-  multiple: boolean;
-}): string | string[] | null {
-  if (!multiple) return null;
+/** The ids without `id`. */
+export function removeId({ value, id }: { value: readonly string[]; id: string }): string[] {
   return selectedIds(value).filter((existing) => existing !== id);
 }
 

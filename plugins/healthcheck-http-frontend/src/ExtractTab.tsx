@@ -68,7 +68,7 @@ export const ExtractTab: React.FC<{
           return (
             <Panel
               as="li"
-              tone="inset"
+              surface="inset"
               key={index}
               className="space-y-2"
               aria-label={`Extract ${index + 1}`}

@@ -47,7 +47,7 @@ export const McpClientSetupGuide: React.FC<{ url: string }> = ({ url }) => {
               </p>
               <CopyableValue
                 value={snippet.value}
-                label={snippet.label}
+                noun={snippet.label}
                 multiline={snippet.value.includes("\n")}
               />
             </div>

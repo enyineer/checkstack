@@ -1,13 +1,14 @@
 import * as React from "react";
-import { cn } from "../utils";
+import { cn, type ControlSize } from "../utils";
 import { Input } from "./Input";
 import { commitNumber, numberToDraft } from "./NumberInput.logic";
 
 export interface NumberInputProps {
   id?: string;
-  value: number | undefined;
-  /** Called on blur / Enter with the clamped value; `undefined` clears an optional field. */
-  onChange: (value: number | undefined) => void;
+  /** `null` = nothing set. */
+  value: number | null;
+  /** Called on blur / Enter with the clamped value; `null` clears an optional field. */
+  onValueChange: (value: number | null) => void;
   /** An empty input clears the value instead of restoring it. */
   optional?: boolean;
   min?: number;
@@ -20,10 +21,10 @@ export interface NumberInputProps {
   disabled?: boolean;
   invalid?: boolean;
   /** Smaller control for dense editors (panel options). */
-  size?: "default" | "sm";
+  controlSize?: ControlSize;
   className?: string;
-  "aria-label"?: string;
-  "aria-describedby"?: string;
+  ariaLabel?: string;
+  ariaDescribedBy?: string;
 }
 
 /**
@@ -38,7 +39,7 @@ export interface NumberInputProps {
 export const NumberInput: React.FC<NumberInputProps> = ({
   id,
   value,
-  onChange,
+  onValueChange,
   optional = false,
   min,
   max,
@@ -47,9 +48,10 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   placeholder,
   disabled,
   invalid,
-  size = "default",
+  controlSize = "md",
   className,
-  ...aria
+  ariaLabel,
+  ariaDescribedBy,
 }) => {
   const [draft, setDraft] = React.useState(numberToDraft(value));
   // Follow a new value from outside without an effect: only a genuinely new
@@ -67,7 +69,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
       return;
     }
     setDraft(numberToDraft(result.value));
-    if (result.value !== value) onChange(result.value);
+    if (result.value !== value) onValueChange(result.value);
   };
 
   return (
@@ -79,14 +81,15 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         placeholder={placeholder ?? (optional ? "Not set" : undefined)}
         disabled={disabled}
         invalid={invalid}
-        controlSize={size}
+        controlSize={controlSize}
         className={cn(unit !== undefined && "w-40")}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") commit();
         }}
-        {...aria}
+        aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
       />
       {unit !== undefined && <span className="text-sm text-muted-foreground">{unit}</span>}
     </div>

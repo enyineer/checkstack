@@ -39,7 +39,7 @@ export const OAuthClientsCard: React.FC = () => {
       title: `Delete ${client.name ?? "Unnamed client"}?`,
       description: `Every user connected through this client (${client.connectedUsers}) loses access immediately, and the registration is removed. This cannot be undone.`,
       confirmLabel: "Delete client",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ clientId: client.clientId });
   };
@@ -93,7 +93,7 @@ export const OAuthClientsCard: React.FC = () => {
           <RowAction
             icon={Trash}
             label={`Delete ${c.name ?? "Unnamed client"}`}
-            tone="destructive"
+            tone="danger"
             onClick={() => void requestDelete(c)}
           />
         </RowActions>

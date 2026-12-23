@@ -60,7 +60,7 @@ export function DangerZone({
       await requestConfirm.confirmDelete({ ...confirm, run: async () => onConfirm() });
       return;
     }
-    const confirmed = await requestConfirm({ variant: "danger", ...confirm });
+    const confirmed = await requestConfirm({ tone: "danger", ...confirm });
     if (confirmed) void onConfirm();
   };
   return (

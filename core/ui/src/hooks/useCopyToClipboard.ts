@@ -26,7 +26,7 @@ export async function copyText({
 
 export interface UseCopyToClipboardOptions {
   /** What is copied, for the toast: `"Public link"` -> "Public link copied". Default "Value". */
-  label?: string;
+  noun?: string;
   /** How long `copied` stays true. Default 2000ms. */
   resetMs?: number;
 }
@@ -45,7 +45,7 @@ export interface UseCopyToClipboardResult {
  * yourself (guard: `raw-clipboard`).
  */
 export function useCopyToClipboard({
-  label = "Value",
+  noun = "Value",
   resetMs = 2000,
 }: UseCopyToClipboardOptions = {}): UseCopyToClipboardResult {
   const toast = useToast();
@@ -58,7 +58,7 @@ export function useCopyToClipboard({
     async (value: string) => {
       const ok = await copyText({ text: value });
       if (ok) {
-        toast.success(`${label} copied`);
+        toast.success(`${noun} copied`);
         setCopied(true);
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setCopied(false), resetMs);
@@ -67,7 +67,7 @@ export function useCopyToClipboard({
       }
       return ok;
     },
-    [label, resetMs, toast],
+    [noun, resetMs, toast],
   );
 
   return { copy, copied };

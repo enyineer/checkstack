@@ -946,7 +946,7 @@ const HealthCheckEditorPageContent = () => {
       title: "Pause this check now?",
       description: "It stops running on every system right away. Unsaved changes on this page stay unsaved.",
       confirmLabel: "Pause now",
-      variant: "warning",
+      tone: "warning",
     });
     if (ok) pauseConfiguration.mutate({ id: routeConfigId });
   };
@@ -1118,7 +1118,7 @@ const HealthCheckEditorPageContent = () => {
             form.strategyId === draft.strategyId ? { ...form, strategyConfig: fill(form.strategyConfig) } : form,
           )
         }
-        onChange={(strategyConfig) => updateDraft((previous) => ({ ...previous, strategyConfig }))}
+        onValueChange={(strategyConfig) => updateDraft((previous) => ({ ...previous, strategyConfig }))}
         {...(part === "essential" ? { onValidChange: setStrategyConfigValid } : {})}
         templatePreviewContext={schemaHasTemplatableFields(strategy.configSchema) ? templatePreviewContext : undefined}
         templateCompletionProvider={templateCompletionProvider}
@@ -1251,7 +1251,7 @@ const HealthCheckEditorPageContent = () => {
       <div className="space-y-4" style={drawerReserve ? { paddingBottom: drawerReserve } : undefined}>
         {isLocked && provenance && <GitOpsLockBanner provenance={provenance} />}
         {systemManagerOnly && (
-          <Alert variant="info">
+          <Alert tone="info">
             <AlertIcon>
               <ShieldExclamationPoint className="h-4 w-4" />
             </AlertIcon>
@@ -1285,7 +1285,7 @@ const HealthCheckEditorPageContent = () => {
           />
         )}
         {mode === "edit" && assignmentsSettled && serverRows.length === 0 && (
-          <Alert variant="warning">
+          <Alert tone="warning">
             <AlertIcon>
               <Unplug className="h-4 w-4" />
             </AlertIcon>
@@ -1302,7 +1302,7 @@ const HealthCheckEditorPageContent = () => {
           </Alert>
         )}
         {savedConfig?.paused && (
-          <Alert variant="info">
+          <Alert tone="info">
             <AlertIcon>
               <Pause className="h-4 w-4" />
             </AlertIcon>
@@ -1386,7 +1386,7 @@ const HealthCheckEditorPageContent = () => {
                 {typePicked && (
                   <>
                     {strategy?.setupInstructions && (
-                      <Panel tone="inset" padding="none" className="overflow-hidden">
+                      <Panel surface="inset" padding="none" className="overflow-hidden">
                         <Disclosure
                           variant="row"
                           label={
@@ -1409,7 +1409,7 @@ const HealthCheckEditorPageContent = () => {
                         idPrefix="hc-name"
                         revealAllErrors={showAllIssues}
                         onDefaultsFilled={() => {}}
-                        onChange={(next) => {
+                        onValueChange={(next) => {
                           const name = typeof next.name === "string" ? next.name : "";
                           updateDraft((previous) => withEditedName({ draft: previous, name }));
                         }}
@@ -1448,7 +1448,7 @@ const HealthCheckEditorPageContent = () => {
                       <MoreOptionsDisclosure key={`more-${discardKey}`} id="hc-more-options" changed={moreOptions.changed}>
                         {strategy?.configSchema && (
                           <fieldset disabled={checkReadOnly} className="min-w-0 space-y-3 empty:hidden">
-                            <Subheading level={4}>Check settings</Subheading>
+                            <Subheading headingLevel={4}>Check settings</Subheading>
                             {renderStrategyForm("rest")}
                           </fieldset>
                         )}
@@ -1629,7 +1629,7 @@ const HealthCheckEditorPageContent = () => {
                 createLabel={createSaveLabel({ systemCount: enabledSystemCount })}
                 issues={showAllIssues ? displayIssues : []}
                 dirty={dirty}
-                saving={saving}
+                pending={saving}
                 results={results}
                 {...(footerReadOnly ? { readOnlyReason: footerReadOnly } : {})}
                 onSave={() => void save()}

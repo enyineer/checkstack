@@ -110,7 +110,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
     return (
       <SectionCard {...frameProps}>
         <SectionCardMessage
-          tone="error"
+          kind="error"
           action={
             <SectionCardAction onClick={() => void issuesQuery.refetch()}>
               Retry

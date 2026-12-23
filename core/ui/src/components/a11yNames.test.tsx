@@ -10,13 +10,13 @@ import { Toggle } from "./Toggle";
 describe("accessible names and semantics", () => {
   it("names the DurationInput unit picker, overridable by prop", () => {
     const { getByRole, rerender } = render(
-      <DurationInput value={{ minutes: 5 }} onChange={() => {}} />,
+      <DurationInput value={{ minutes: 5 }} onValueChange={() => {}} />,
     );
     expect(getByRole("combobox", { name: "Duration unit" })).toBeTruthy();
     rerender(
       <DurationInput
         value={{ minutes: 5 }}
-        onChange={() => {}}
+        onValueChange={() => {}}
         unitAriaLabel="Dwell unit"
       />,
     );
@@ -39,7 +39,7 @@ describe("accessible names and semantics", () => {
       { id: "two", label: "Two" },
     ];
     const bare = render(
-      <Tabs items={items} activeTab="one" onTabChange={() => {}} />,
+      <Tabs items={items} value="one" onValueChange={() => {}} />,
     );
     expect(
       bare.getByRole("tab", { name: "One" }).getAttribute("aria-controls"),
@@ -48,7 +48,7 @@ describe("accessible names and semantics", () => {
 
     const withPanel = render(
       <>
-        <Tabs items={items} activeTab="one" onTabChange={() => {}} />
+        <Tabs items={items} value="one" onValueChange={() => {}} />
         <TabPanel id="one" activeTab="one">
           Body
         </TabPanel>
@@ -61,7 +61,7 @@ describe("accessible names and semantics", () => {
 
   it("does not nest the native color input inside the swatch button", () => {
     const { getByRole, container } = render(
-      <ColorPicker value="#7c3aed" onChange={() => {}} />,
+      <ColorPicker value="#7c3aed" onValueChange={() => {}} />,
     );
     const button = getByRole("button", { name: "Pick color" });
     expect(button.querySelector("input")).toBeNull();

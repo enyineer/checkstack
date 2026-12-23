@@ -107,7 +107,7 @@ export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, 
     >
       {items.map((item) => (
         <Panel
-          tone="inset"
+          surface="inset"
           key={item.key}
           className="flex min-h-14 flex-col justify-between px-3 py-2"
         >

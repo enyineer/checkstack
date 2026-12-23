@@ -111,7 +111,7 @@ export function TeamDestinationFields({
         key={strategy.qualifiedId}
         schema={strategy.addressSchema}
         value={address}
-        onChange={onAddressChange}
+        onValueChange={onAddressChange}
         onDefaultsFilled={onAddressDefaultsFilled}
         keepExistingSecretFields={[...keptSecrets]}
         idPrefix={TEAM_CHANNEL_FIELD_PREFIX}

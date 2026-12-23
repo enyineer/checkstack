@@ -13,7 +13,7 @@ export interface SampleRateInputProps {
   onChange: (value: number | undefined) => void;
   disabled?: boolean;
   invalid?: boolean;
-  "aria-describedby"?: string;
+  ariaDescribedBy?: string;
 }
 
 /** A sample rate stored as a fraction (0 to 1), edited as a percentage. */
@@ -21,9 +21,9 @@ export function SampleRateInput({ value, onChange, ...rest }: SampleRateInputPro
   return (
     <NumberInput
       {...rest}
-      value={value === undefined ? undefined : fractionToPercent(value)}
-      onChange={(percent) =>
-        onChange(percent === undefined ? undefined : percentToFraction(percent))
+      value={value === undefined ? null : fractionToPercent(value)}
+      onValueChange={(percent) =>
+        onChange(percent === null ? undefined : percentToFraction(percent))
       }
       min={0}
       max={100}
@@ -48,7 +48,7 @@ export function SampleRateField({
       onChange={onChange}
       disabled={disabled}
       invalid={invalid}
-      aria-describedby={errorId}
+      ariaDescribedBy={errorId}
     />
   );
 }

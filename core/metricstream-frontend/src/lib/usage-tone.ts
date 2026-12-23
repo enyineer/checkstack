@@ -1,6 +1,6 @@
-import type { StatTileTone } from "@checkstack/ui";
+import type { Tone } from "@checkstack/ui";
 
-/** Cardinality usage at/above which the cap tile turns `warn`. */
+/** Cardinality usage at/above which the cap tile turns `warning`. */
 export const SERIES_CAP_WARN_RATIO = 0.8;
 
 /**
@@ -20,14 +20,14 @@ export function seriesUsageRatio({
 }
 
 /**
- * Map a cardinality-usage ratio to a stat-tile tone: `down` once the cap is
- * reached (new series are being DROPPED), `warn` from 80% of the cap, else the
- * plain `default` foreground.
+ * Map a cardinality-usage ratio to a stat-tile tone: `danger` once the cap is
+ * reached (new series are being DROPPED), `warning` from 80% of the cap, else the
+ * plain `neutral` foreground.
  */
-export function seriesUsageTone(ratio: number): StatTileTone {
-  if (ratio >= 1) return "down";
-  if (ratio >= SERIES_CAP_WARN_RATIO) return "warn";
-  return "default";
+export function seriesUsageTone(ratio: number): Tone {
+  if (ratio >= 1) return "danger";
+  if (ratio >= SERIES_CAP_WARN_RATIO) return "warning";
+  return "neutral";
 }
 
 /** Whole-percent usage for display (e.g. "82%"), clamped at 0. */

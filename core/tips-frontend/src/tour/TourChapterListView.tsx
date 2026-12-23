@@ -26,7 +26,7 @@ export function TourChapterListView({
   return (
     <section aria-label={heading ?? "Tour chapters"} className="p-3">
       {heading && (
-        <Subheading tone="label" className="px-1 pb-2">
+        <Subheading variant="label" className="px-1 pb-2">
           {heading}
         </Subheading>
       )}

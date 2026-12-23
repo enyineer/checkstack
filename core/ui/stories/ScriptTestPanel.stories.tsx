@@ -91,7 +91,7 @@ export const WithSampleContextEditor: Story = {
             onRun={() => delay(successResult)}
             defaultOpen
             contextEditor={
-              <ContextSampleEditor value={context} onChange={setContext} />
+              <ContextSampleEditor value={context} onValueChange={setContext} />
             }
           />
         </div>

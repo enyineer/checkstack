@@ -62,11 +62,11 @@ export const TemplateField: React.FC<{
       <TemplateValueInput
         id={id}
         value={value}
-        onChange={onChange}
+        onValueChange={onChange}
         completionProvider={provider}
         placeholder={placeholder}
         disabled={disabled}
-        aria-label={label}
+        ariaLabel={label}
         className="min-w-0 flex-1"
         inputRef={watch}
       />

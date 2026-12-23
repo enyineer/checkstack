@@ -28,7 +28,7 @@ import { useAjvReady } from "./ajv-loader";
 export const DynamicForm: React.FC<DynamicFormProps> = ({
   schema: givenSchema,
   value: givenValue,
-  onChange,
+  onValueChange,
   onDefaultsFilled,
   onProblemsChange,
   onValidChange,
@@ -207,12 +207,12 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       }}
       onFieldChange={({ key, value: val }) => {
         changed.current.add(key);
-        onChange({ ...value, [key]: val });
+        onValueChange({ ...value, [key]: val });
       }}
       onFieldBlur={(key) => {
         if (changed.current.has(key) && !left.has(key)) setLeft(new Set([...left, key]));
       }}
-      onFieldsChange={({ patch }) => onChange({ ...value, ...patch })}
+      onFieldsChange={({ patch }) => onValueChange({ ...value, ...patch })}
       onReportIssues={({ key, issues }) =>
         setReported((current) => withReportedIssues({ current, key, issues }))
       }

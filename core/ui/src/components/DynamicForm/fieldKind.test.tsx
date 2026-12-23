@@ -55,7 +55,7 @@ const Harness: React.FC<{
       onDefaultsFilled={() => {}}
       schema={schemaFor(kind)}
       value={value}
-      onChange={(next) => {
+      onValueChange={(next) => {
         setValue(next);
         onValue?.(next);
       }}

@@ -193,7 +193,7 @@ function MessageRow({
     return (
       <div className="flex justify-end">
         <Panel
-          tone="inset"
+          surface="inset"
           padding="none"
           className={cn(maxWidth, "whitespace-pre-wrap px-3 py-2 text-sm")}
         >
@@ -530,7 +530,7 @@ export function AssistantConversation({
         target.title ?? "Untitled chat"
       }"? This removes it from your list.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (!confirmed) return;
     await archiveConversation.mutateAsync({ id: target.id });
@@ -814,7 +814,7 @@ export function AssistantConversation({
           operator's message is saved, so offer to resume on the new server. */}
       {interrupted && !error ? (
         <div className="border-t border-border p-2">
-          <Alert variant="info">
+          <Alert tone="info">
             <AlertIcon>
               <RefreshCw className="h-4 w-4" />
             </AlertIcon>
@@ -850,7 +850,7 @@ export function AssistantConversation({
           refetch. This banner reads the durable hook `error` state instead. */}
       {error ? (
         <div className="border-t border-border p-2">
-          <Alert variant="error">
+          <Alert tone="danger">
             <AlertIcon>
               <AlertCircle className="h-4 w-4" />
             </AlertIcon>
@@ -866,7 +866,7 @@ export function AssistantConversation({
               {/* Copies the FULL error text (the provider's HTTP body); the banner only shows a one-line digest. */}
               <CopyButton
                 value={error}
-                label="error"
+                noun="error"
                 text="Copy"
                 variant="ghost"
                 className="h-7 gap-1 px-2 text-destructive hover:text-destructive"
@@ -973,7 +973,7 @@ export function AssistantConversation({
     // Panel: the conversation list collapses into a header select.
     <div className="flex items-center gap-1 border-b border-border p-2">
       <Select
-        value={conversationId ?? ""}
+        value={conversationId ?? null}
         onValueChange={(id) => id && openConversation(id)}
       >
         <SelectTrigger
@@ -1113,7 +1113,7 @@ export function AssistantConversation({
             )}
             <OptionCardGroup
               ariaLabel="Chat skills"
-              value={skillId}
+              value={skillId ?? null}
               onValueChange={(next) => applySkill(next)}
             >
               {chatSkills.map((skill) => (

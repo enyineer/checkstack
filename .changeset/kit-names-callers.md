@@ -1,0 +1,50 @@
+---
+"@checkstack/about-frontend": patch
+"@checkstack/ai-frontend": patch
+"@checkstack/announcement-frontend": patch
+"@checkstack/anomaly-frontend": patch
+"@checkstack/api-docs-frontend": patch
+"@checkstack/automation-frontend": patch
+"@checkstack/cache-frontend": patch
+"@checkstack/catalog-frontend": patch
+"@checkstack/dashboard-frontend": patch
+"@checkstack/dashboards-frontend": patch
+"@checkstack/dependency-frontend": patch
+"@checkstack/dev-server": patch
+"@checkstack/embed-frontend": patch
+"@checkstack/frontend": patch
+"@checkstack/gitops-frontend": patch
+"@checkstack/healthcheck-browser-frontend": patch
+"@checkstack/healthcheck-frontend": patch
+"@checkstack/healthcheck-http-frontend": patch
+"@checkstack/healthcheck-push-frontend": patch
+"@checkstack/incident-frontend": patch
+"@checkstack/integration-frontend": patch
+"@checkstack/logstream-frontend": patch
+"@checkstack/maintenance-frontend": patch
+"@checkstack/metricstream-frontend": patch
+"@checkstack/navigation-frontend": patch
+"@checkstack/notification-frontend": patch
+"@checkstack/oncall-frontend": patch
+"@checkstack/outbound-proxy-frontend": patch
+"@checkstack/pluginmanager-frontend": patch
+"@checkstack/problems-frontend": patch
+"@checkstack/queue-frontend": patch
+"@checkstack/satellite-frontend": patch
+"@checkstack/script-packages-frontend": patch
+"@checkstack/scripts": patch
+"@checkstack/secrets-frontend": patch
+"@checkstack/slo-frontend": patch
+"@checkstack/status-page-frontend": patch
+"@checkstack/storage-frontend": patch
+"@checkstack/telemetry-frontend": patch
+"@checkstack/theme-frontend": patch
+"@checkstack/tips-frontend": patch
+"@checkstack/tracestream-frontend": patch
+"@checkstack/triage-frontend": patch
+"@checkstack/updates-frontend": patch
+"@checkstack/usage-reporting-frontend": patch
+"@checkstack/voice-frontend": patch
+---
+
+Use the new prop names of `@checkstack/ui`. No change in look or behavior.

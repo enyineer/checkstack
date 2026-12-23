@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Plus, X } from "lucide-react";
-import type { StatusOrNeutral } from "@checkstack/common";
 import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
+import type { Tone } from "./tone";
 import { statusKindStyles } from "./status/status-styles";
 
 export interface ChipProps
@@ -25,11 +25,11 @@ export interface ChipProps
   onClick?: () => void;
   selected?: boolean;
   /**
-   * A status/severity hue (status tokens, or `info`): the icon reads in the tone and a
+   * A status or severity color: the icon reads in the tone and a
    * selected chip takes the tone's border. Words and the icon shape still
    * carry the meaning; colour is never the only signal.
    */
-  tone?: ChipTone;
+  tone?: Tone;
   /** `solid` (default) or the dashed "+ Add" affordance (an add-trigger chip). */
   variant?: "solid" | "dashed";
   /** A leading icon. */
@@ -46,11 +46,12 @@ export interface ChipProps
   className?: string;
 }
 
-/** Chip tones: a status kind, or `info` (an informational hue outside the status model). */
-export type ChipTone = StatusOrNeutral | "info";
-
-const TONE_STYLES: Record<ChipTone, { text: string; border: string }> = {
-  ...statusKindStyles,
+const TONE_STYLES: Record<Tone, { text: string; border: string }> = {
+  neutral: statusKindStyles.neutral,
+  muted: statusKindStyles.nodata,
+  success: statusKindStyles.up,
+  warning: statusKindStyles.degraded,
+  danger: statusKindStyles.down,
   info: { text: "text-info", border: "border-info" },
 };
 

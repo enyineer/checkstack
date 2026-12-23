@@ -55,7 +55,7 @@ function RunRetentionSection() {
               settings={runRetentionSettings}
               value={value}
               onSave={(next) => save.mutate(next)}
-              saving={save.isPending}
+              pending={save.isPending}
               saveLabel="Save run retention"
             />
           )}

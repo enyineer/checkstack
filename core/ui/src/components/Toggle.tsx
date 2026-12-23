@@ -11,16 +11,16 @@ interface ToggleBaseProps {
 /**
  * A switch must have an accessible name (final UX critique M12: several
  * switches were announced as just "switch"). Name it with ONE of:
- * - `aria-label`: the name itself;
- * - `aria-labelledby`: the id of the visible text that names it;
+ * - `ariaLabel`: the name itself;
+ * - `ariaLabelledBy`: the id of the visible text that names it;
  * - `id`, with a `<label htmlFor={id}>` (or `<Label>`) next to it.
  * Omitting all three is a type error.
  */
 export type ToggleProps = ToggleBaseProps &
   (
-    | { "aria-label": string; "aria-labelledby"?: string; id?: string }
-    | { "aria-labelledby": string; "aria-label"?: string; id?: string }
-    | { id: string; "aria-label"?: string; "aria-labelledby"?: string }
+    | { ariaLabel: string; ariaLabelledBy?: string; id?: string }
+    | { ariaLabelledBy: string; ariaLabel?: string; id?: string }
+    | { id: string; ariaLabel?: string; ariaLabelledBy?: string }
   );
 
 export const Toggle: React.FC<ToggleProps> = ({
@@ -29,8 +29,8 @@ export const Toggle: React.FC<ToggleProps> = ({
   onCheckedChange,
   disabled = false,
   className,
-  "aria-label": ariaLabel,
-  "aria-labelledby": ariaLabelledBy,
+  ariaLabel,
+  ariaLabelledBy,
 }) => {
   const handleToggle = () => {
     if (!disabled) {

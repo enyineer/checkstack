@@ -174,6 +174,8 @@ export const FormField: React.FC<FormFieldProps> = ({
     invalid: row.error !== undefined,
     "aria-describedby": row.errorId,
   };
+  /** The same for the inputs of the kit, which take `ariaDescribedBy`. */
+  const kitProblem = { invalid: problem.invalid, ariaDescribedBy: row.errorId };
   const issues = issuesForField({ key: path, errors: fieldErrors });
   const templates =
     templateCompletionProvider &&
@@ -225,7 +227,7 @@ export const FormField: React.FC<FormFieldProps> = ({
                       <TemplateValueInput
                         id={`${id}-template`}
                         value={text}
-                        onChange={setText}
+                        onValueChange={setText}
                         placeholder="{{ trigger.payload.… }} or an id"
                         completionProvider={templates}
                       />
@@ -346,7 +348,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       presets: hint?.presets,
       min: hint?.min,
       max: hint?.max,
-      ...problem,
+      ...kitProblem,
     };
     return (
       <FormRow {...row} htmlFor={id}>
@@ -354,14 +356,14 @@ export const FormField: React.FC<FormFieldProps> = ({
           <DurationInput
             {...common}
             storedAs={hint.storedAs as DurationStorageUnit}
-            value={typeof value === "number" ? value : undefined}
-            onChange={(next: number | undefined) => onChange(next)}
+            value={typeof value === "number" ? value : null}
+            onValueChange={(next: number | null) => onChange(next ?? undefined)}
           />
         ) : (
           <DurationInput
             {...common}
-            value={value as DurationValue | undefined}
-            onChange={(next) => onChange(next)}
+            value={(value as DurationValue | undefined) ?? null}
+            onValueChange={(next) => onChange(next ?? undefined)}
           />
         )}
       </FormRow>
@@ -454,7 +456,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           <MultiTypeEditorField
             id={id}
             row={row}
-            value={value as string | undefined}
+            value={(value as string | undefined) ?? null}
             editorTypes={editorTypes}
             templateProperties={inherited.templateProperties}
             typeDefinitions={inherited.typeDefinitions}
@@ -470,7 +472,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             importablePackages={inherited.importablePackages}
             fieldId={id}
             siblingSecretEnv={siblingSecretEnv}
-            onChange={onChange as (val: string | undefined) => void}
+            onValueChange={(next) => onChange(next ?? undefined)}
           />
           {preview}
         </div>
@@ -526,7 +528,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           <ColorPicker
             id={id}
             value={text}
-            onChange={(val) => onChange(val)}
+            onValueChange={(val) => onChange(val)}
             placeholder={
               propSchema.default
                 ? String(propSchema.default)
@@ -563,17 +565,17 @@ export const FormField: React.FC<FormFieldProps> = ({
           <TemplateValueInput
             id={id}
             value={text}
-            onChange={(next) => onChange(next)}
+            onValueChange={(next) => onChange(next)}
             placeholder={placeholder}
             completionProvider={templates}
             actionsRef={templateActions}
-            {...problem}
+            {...kitProblem}
           />
         ) : suggestions ? (
           <SuggestInput
             id={id}
             value={text}
-            onChange={onChange}
+            onValueChange={onChange}
             placeholder={placeholder}
             suggestions={suggestions}
             {...problem}
@@ -603,13 +605,14 @@ export const FormField: React.FC<FormFieldProps> = ({
           storedAs={inferredSpan.storedAs}
           min={inferredSpan.min}
           max={inferredSpan.max}
-          value={typeof value === "number" ? value : undefined}
-          onChange={(next: number | undefined) =>
+          value={typeof value === "number" ? value : null}
+          // An unset field is absent from the config, never stored as `null`.
+          onValueChange={(next) =>
             onChange(
-              next !== undefined && propSchema.type === "integer" ? Math.round(next) : next,
+              next !== null && propSchema.type === "integer" ? Math.round(next) : (next ?? undefined),
             )
           }
-          {...problem}
+          {...kitProblem}
         />
       </FormRow>
     );
@@ -670,7 +673,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         <KeyValueEditor
           id={id}
           value={recordToPairs(value)}
-          onChange={(pairs) => onChange(pairsToRecord(pairs))}
+          onValueChange={(pairs) => onChange(pairsToRecord(pairs))}
           keyPlaceholder={keyLabel}
           valuePlaceholder={valueLabel}
           keyLabel={keyLabel}
@@ -694,7 +697,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           id={id}
           value={(value as Record<string, string> | undefined) ?? {}}
           secretNames={secretNames}
-          onChange={(next) => onChange(next)}
+          onValueChange={(next) => onChange(next)}
         />
       </FormRow>
     );

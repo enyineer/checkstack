@@ -1,6 +1,7 @@
 /**
  * Pure logic of the "no dangling aria reference" guard: an
- * `aria-labelledby="x"` / `aria-describedby={`${p}-x`}` written as a literal
+ * `aria-labelledby="x"` / `aria-describedby={`${p}-x`}` (or the UI kit's
+ * `ariaLabelledBy` / `ariaDescribedBy`) written as a literal
  * must point at an element that declares that id (`id=`, or a `FormRow`'s
  * `labelId=` / `errorId=`). A refactor that moves a label into a `FormRow`
  * without carrying its `labelId` leaves the control unnamed for assistive tech
@@ -13,7 +14,7 @@ export interface DanglingAriaRef {
   reference: string;
 }
 
-const REF = /aria-(labelledby|describedby)=\{?(?:"([^"]+)"|`([^`]+)`)\}?/g;
+const REF = /\b(aria-labelledby|aria-describedby|ariaLabelledBy|ariaDescribedBy)=\{?(?:"([^"]+)"|`([^`]+)`)\}?/g;
 const DECLARATION = /(?:\bid|labelId|errorId)=\{?["`]([^"`]+)["`]\}?|[iI]d\w*:\s*["`]([^"`]+)["`]/g;
 
 /** Template holes compare equal whatever they are called (`tab-${item.id}` vs `tab-${id}`). */
@@ -27,7 +28,7 @@ export function findDanglingAriaRefs({ source }: { source: string }): DanglingAr
   }
   const found: DanglingAriaRef[] = [];
   for (const match of source.matchAll(REF)) {
-    const attribute = `aria-${match[1]}`;
+    const attribute = match[1] ?? "";
     const expression = match[2] ?? match[3] ?? "";
     for (const reference of expression.split(/\s+/).filter(Boolean)) {
       if (declared.has(normalize(reference))) continue;

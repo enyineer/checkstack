@@ -94,7 +94,7 @@ export function SystemsTable({
                 <Toggle
                   checked={row.enabled}
                   disabled={reason !== undefined}
-                  aria-label={`Run on ${row.systemName}`}
+                  ariaLabel={`Run on ${row.systemName}`}
                   onCheckedChange={(enabled) => onChange({ ...raw, enabled })}
                 />
                 <Button
@@ -151,7 +151,7 @@ export function SystemsTable({
   }
   return (
     <Panel padding="none" className="overflow-hidden">
-      <Table scrollLabel="Systems this check runs on">
+      <Table scrollAriaLabel="Systems this check runs on">
         <TableHeader className="bg-surface-inset">
           <TableRow className="hover:bg-transparent">
             <TableHead scope="col" className="w-16 font-medium">
@@ -189,7 +189,7 @@ export function SystemsTable({
                   <Toggle
                     checked={row.enabled}
                     disabled={reason !== undefined}
-                    aria-label={`Run on ${row.systemName}`}
+                    ariaLabel={`Run on ${row.systemName}`}
                     onCheckedChange={(enabled) => onChange({ ...raw, enabled })}
                   />
                 </TableCell>

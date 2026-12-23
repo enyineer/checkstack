@@ -19,9 +19,9 @@ export enum DateRangePreset {
 export interface DateRangeFilterProps {
   value: DateRange;
   /** Called when a preset is clicked (immediate) */
-  onChange: (range: DateRange) => void;
+  onValueChange: (range: DateRange) => void;
   /** Optional: Called when custom date picker values change (for debounced Apply pattern) */
-  onCustomChange?: (range: DateRange) => void;
+  onCustomValueChange?: (range: DateRange) => void;
   /** Disable all interactions (buttons and date pickers) */
   disabled?: boolean;
   className?: string;
@@ -73,8 +73,8 @@ export function detectPreset(range: DateRange): DateRangePreset {
  */
 export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   value,
-  onChange,
-  onCustomChange,
+  onValueChange,
+  onCustomValueChange,
   disabled = false,
   className,
 }) => {
@@ -89,12 +89,12 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
       setShowCustom(true);
     } else {
       setShowCustom(false);
-      onChange(getPresetRange(preset));
+      onValueChange(getPresetRange(preset));
     }
   };
 
-  // Use onCustomChange if provided, otherwise fall back to onChange
-  const handleCustomDateChange = onCustomChange ?? onChange;
+  // Use onCustomValueChange if provided, otherwise fall back to onValueChange
+  const handleCustomDateChange = onCustomValueChange ?? onValueChange;
 
   // Validate date range
   const isInvalidRange = showCustom && value.startDate >= value.endDate;
@@ -133,7 +133,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
             <div className="hidden sm:flex items-center gap-2">
               <DateTimePicker
                 value={value.startDate}
-                onChange={(startDate) => {
+                onValueChange={(startDate) => {
                   if (startDate && !disabled) {
                     handleCustomDateChange({ ...value, startDate });
                   }
@@ -144,7 +144,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
               <span className="text-sm text-muted-foreground">→</span>
               <DateTimePicker
                 value={value.endDate}
-                onChange={(endDate) => {
+                onValueChange={(endDate) => {
                   if (endDate && !disabled) {
                     handleCustomDateChange({ ...value, endDate });
                   }
@@ -158,7 +158,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
             <div className="flex sm:hidden flex-col items-center gap-1 w-full">
               <DateTimePicker
                 value={value.startDate}
-                onChange={(startDate) => {
+                onValueChange={(startDate) => {
                   if (startDate && !disabled) {
                     handleCustomDateChange({ ...value, startDate });
                   }
@@ -169,7 +169,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
               <span className="text-sm text-muted-foreground">↓</span>
               <DateTimePicker
                 value={value.endDate}
-                onChange={(endDate) => {
+                onValueChange={(endDate) => {
                   if (endDate && !disabled) {
                     handleCustomDateChange({ ...value, endDate });
                   }

@@ -54,7 +54,7 @@ export function PushSnippetsPanel({
   if (!active) return null;
 
   return (
-    <Panel tone="inset" padding="lg" className="space-y-3">
+    <Panel surface="inset" padding="lg" className="space-y-3">
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">
           Send data to this source
@@ -75,7 +75,7 @@ export function PushSnippetsPanel({
               <span className="text-muted-foreground">({endpoint.label})</span>
               <CopyButton
                 variant="ghost"
-                label={`${endpoint.label} address`}
+                noun={`${endpoint.label} address`}
                 value={`${origin}${endpoint.path}`}
               />
             </li>
@@ -90,8 +90,8 @@ export function PushSnippetsPanel({
       {snippets.length > 1 && (
         <Tabs
           items={snippets.map((s) => ({ id: s.id, label: s.label }))}
-          activeTab={activeTab}
-          onTabChange={(id) => setActiveTab(id as PushSnippetId)}
+          value={activeTab}
+          onValueChange={(id) => setActiveTab(id as PushSnippetId)}
         />
       )}
 
@@ -101,7 +101,7 @@ export function PushSnippetsPanel({
         code={active.code}
         ariaLabel={`${active.label} snippet`}
         maxHeight="lg"
-        copyLabel={`${active.label} snippet`}
+        copyNoun={`${active.label} snippet`}
       />
     </Panel>
   );

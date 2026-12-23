@@ -111,7 +111,7 @@ export const HeartbeatStrip: React.FC<HeartbeatStripProps> = ({
   );
 
   if (buckets.length === 0) {
-    return <ChartNoData label={ariaLabel} height={height} className={className} />;
+    return <ChartNoData ariaLabel={ariaLabel} height={height} className={className} />;
   }
 
   return (

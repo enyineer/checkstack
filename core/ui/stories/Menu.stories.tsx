@@ -18,7 +18,7 @@ type Story = StoryObj;
 export const Items: Story = {
   render: () => (
     <MenuList
-      label="Account menu"
+      ariaLabel="Account menu"
       className="w-64 rounded-md border border-border bg-popover p-1 shadow-md"
     >
       <DropdownMenuLabel>Account</DropdownMenuLabel>
@@ -43,7 +43,7 @@ export const Items: Story = {
 export const States: Story = {
   render: () => (
     <MenuList
-      label="Row actions"
+      ariaLabel="Row actions"
       className="w-64 rounded-md border border-border bg-popover p-1 shadow-md"
     >
       <DropdownMenuItem selected>Last 24 hours</DropdownMenuItem>
@@ -53,7 +53,7 @@ export const States: Story = {
       <DropdownMenuItem dense disabled disabledReason="You cannot edit this system">
         Edit
       </DropdownMenuItem>
-      <DropdownMenuItem dense tone="destructive">
+      <DropdownMenuItem dense tone="danger">
         Delete
       </DropdownMenuItem>
     </MenuList>

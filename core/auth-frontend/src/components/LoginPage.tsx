@@ -267,7 +267,7 @@ export const LoginPage = () => {
             title="Authentication unavailable"
           />
           <CardContent>
-            <Alert variant="warning">
+            <Alert tone="warning">
               <AlertIcon>
                 <AlertCircle className="h-4 w-4" />
               </AlertIcon>
@@ -303,7 +303,7 @@ export const LoginPage = () => {
           <div className="space-y-4">
             {/* Registration Disabled Banner */}
             {!registrationAllowed && (
-              <Alert variant="warning">
+              <Alert tone="warning">
                 <AlertIcon>
                   <AlertCircle className="h-4 w-4" />
                 </AlertIcon>
@@ -319,7 +319,7 @@ export const LoginPage = () => {
 
             {/* Generic Error Alert */}
             {error && (
-              <Alert variant="warning">
+              <Alert tone="warning">
                 <AlertIcon>
                   <AlertCircle className="h-4 w-4" />
                 </AlertIcon>
@@ -552,7 +552,7 @@ export const ActiveMethodView: React.FC<{
         </Button>
       </div>
       <div className="space-y-2">
-        <Subheading level={4}>Log in with {strategy.label}</Subheading>
+        <Subheading headingLevel={4}>Log in with {strategy.label}</Subheading>
         {strategy.description && (
           <p className="text-xs text-muted-foreground">
             {strategy.description}

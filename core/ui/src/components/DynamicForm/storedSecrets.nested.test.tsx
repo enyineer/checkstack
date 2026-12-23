@@ -47,7 +47,7 @@ function Harness({ onValue }: { onValue?: (value: Record<string, unknown>) => vo
       onDefaultsFilled={() => {}}
       schema={schema}
       value={value}
-      onChange={(next) => {
+      onValueChange={(next) => {
         setValue(next);
         onValue?.(next);
       }}

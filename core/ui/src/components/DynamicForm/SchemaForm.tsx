@@ -32,7 +32,7 @@ export interface SchemaFormProps<
   /** The form, declared once with `defineForm` in the owning `*-common`. */
   form: FormDefinition<S>;
   value: Record<string, unknown>;
-  onChange: (value: Record<string, unknown>) => void;
+  onValueChange: (value: Record<string, unknown>) => void;
   /**
    * Called with the parsed value when it passes validation. Blank secrets
    * kept from the stored value (`keepExistingSecretFields`) are omitted.
@@ -63,7 +63,7 @@ export interface SchemaFormProps<
    * in flight: Save reads "Saving..." and is disabled, as for an awaited
    * `onSubmit`.
    */
-  saving?: boolean;
+  pending?: boolean;
   /**
    * The `id` of the `<form>`. Set it when the submit button sits outside the
    * form (a dialog footer with `saveBar="none"`): give that button
@@ -103,7 +103,7 @@ export interface SchemaFormProps<
 export function SchemaForm<S extends z.ZodObject>({
   form,
   value: givenValue,
-  onChange,
+  onValueChange,
   onSubmit,
   initialValue,
   onDiscard,
@@ -112,7 +112,7 @@ export function SchemaForm<S extends z.ZodObject>({
   keepExistingSecretFields,
   saveBar = "sticky",
   idPrefix = "field",
-  saving = false,
+  pending = false,
   formId,
   card = false,
   requireChanges = false,
@@ -134,7 +134,7 @@ export function SchemaForm<S extends z.ZodObject>({
   const resolvers = useFormOptionsResolvers(optionsResolvers);
   const [submitted, setSubmitted] = React.useState(false);
   const [submittingOwn, setSubmitting] = React.useState(false);
-  const submitting = submittingOwn || saving;
+  const submitting = submittingOwn || pending;
   const [blurred, setBlurred] = React.useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -299,9 +299,9 @@ export function SchemaForm<S extends z.ZodObject>({
           if (!blurred.has(key)) setBlurred(new Set([...blurred, key]));
         }}
         onFieldChange={({ key, value: next }) =>
-          onChange({ ...value, [key]: next })
+          onValueChange({ ...value, [key]: next })
         }
-        onFieldsChange={({ patch }) => onChange({ ...value, ...patch })}
+        onFieldsChange={({ patch }) => onValueChange({ ...value, ...patch })}
         onReportIssues={({ key, issues }) =>
           setReported((current) => withReportedIssues({ current, key, issues }))
         }

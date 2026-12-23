@@ -105,22 +105,22 @@ interface ScopedResourcePickerBaseProps extends PickResourcesSourceArgs {
   disabled?: boolean;
   invalid?: boolean;
   /** Accessible name of the search field, when no `<label>` names it. */
-  "aria-label"?: string;
-  "aria-describedby"?: string;
+  ariaLabel?: string;
+  ariaDescribedBy?: string;
   onBlur?: () => void;
 }
 
 export interface ScopedSingleResourcePickerProps extends ScopedResourcePickerBaseProps {
-  multiple?: false;
+  mode?: "single";
   /** `null` while nothing is selected. */
   value: string | null;
-  onChange: (next: string | null) => void;
+  onValueChange: (value: string | null) => void;
 }
 
 export interface ScopedMultipleResourcePickerProps extends ScopedResourcePickerBaseProps {
-  multiple: true;
+  mode: "multiple";
   value: readonly string[];
-  onChange: (next: string[]) => void;
+  onValueChange: (value: string[]) => void;
 }
 
 export type ScopedResourcePickerProps =
@@ -143,29 +143,27 @@ export const ScopedResourcePicker: React.FC<ScopedResourcePickerProps> = (props)
     placeholder: rest.placeholder,
     disabled: rest.disabled,
     invalid: rest.invalid,
-    "aria-label": rest["aria-label"],
-    "aria-describedby": rest["aria-describedby"],
+    ariaLabel: rest.ariaLabel,
+    ariaDescribedBy: rest.ariaDescribedBy,
     onBlur: rest.onBlur,
     search: source.search,
     resolveSelected: source.resolveSelected,
   };
-  if (props.multiple) {
-    const { onChange } = props;
+  if (props.mode === "multiple") {
     return (
       <ResourcePicker
         {...common}
-        multiple
+        mode="multiple"
         value={props.value}
-        onChange={(next) => onChange(Array.isArray(next) ? next : next ? [next] : [])}
+        onValueChange={props.onValueChange}
       />
     );
   }
-  const { onChange } = props;
   return (
     <ResourcePicker
       {...common}
       value={props.value}
-      onChange={(next) => onChange(typeof next === "string" && next !== "" ? next : null)}
+      onValueChange={props.onValueChange}
     />
   );
 };

@@ -319,7 +319,7 @@ const IncidentDetailPageContent: React.FC = () => {
             metadata zone beneath. Static depth - this is a detail page. */}
         <Panel padding="lg" className="relative overflow-hidden p-6">
           <div>
-            <Subheading tone="label" className="mb-3">
+            <Subheading variant="label" className="mb-3">
               Incident details
             </Subheading>
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -345,7 +345,7 @@ const IncidentDetailPageContent: React.FC = () => {
             <div className="mt-5 space-y-4 border-t border-border/60 pt-4">
               {incident.description && (
                 <div>
-                  <Subheading level={4} tone="label" className="mb-1">Description</Subheading>
+                  <Subheading headingLevel={4} variant="label" className="mb-1">Description</Subheading>
                   <MarkdownBlock
                     size="sm"
                     className="text-foreground"
@@ -379,7 +379,7 @@ const IncidentDetailPageContent: React.FC = () => {
               />
 
               <div className="border-t border-border/60 pt-4">
-                <Subheading level={4} tone="label" className="mb-1">Started</Subheading>
+                <Subheading headingLevel={4} variant="label" className="mb-1">Started</Subheading>
                 <div className="flex items-center gap-2 text-sm text-foreground">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   <span>{formatDateTime(incident.createdAt)}</span>
@@ -388,7 +388,7 @@ const IncidentDetailPageContent: React.FC = () => {
 
               {resolvedAt && (
                 <div className="border-t border-border/60 pt-4">
-                  <Subheading level={4} tone="label" className="mb-1">Resolved</Subheading>
+                  <Subheading headingLevel={4} variant="label" className="mb-1">Resolved</Subheading>
                   <div className="flex items-center gap-2 text-sm text-foreground">
                     <CheckCircle2 className="h-4 w-4 text-status-up-text" />
                     <span>{formatDateTime(resolvedAt)}</span>
@@ -397,7 +397,7 @@ const IncidentDetailPageContent: React.FC = () => {
               )}
 
               <div className="border-t border-border/60 pt-4">
-                <Subheading level={4} tone="label" className="mb-2">Affected systems</Subheading>
+                <Subheading headingLevel={4} variant="label" className="mb-2">Affected systems</Subheading>
                 <div className="flex flex-wrap gap-2">
                   {incident.systemIds.map((systemId) => (
                     <Badge key={systemId} variant="outline">
@@ -411,7 +411,7 @@ const IncidentDetailPageContent: React.FC = () => {
               {incident.healthOverride &&
                 incident.status !== "resolved" && (
                   <div className="border-t border-border/60 pt-4">
-                    <Subheading level={4} tone="label" className="mb-2">Health override</Subheading>
+                    <Subheading headingLevel={4} variant="label" className="mb-2">Health override</Subheading>
                     <div className="flex flex-wrap items-center gap-2">
                       <HeartPulse className="h-4 w-4 text-muted-foreground" />
                       {getIncidentHealthOverrideBadge(incident.healthOverride)}
@@ -427,7 +427,7 @@ const IncidentDetailPageContent: React.FC = () => {
                   the self-persisting LinksEditor card below instead. */}
               {!canManage && incident.links.length > 0 && (
                 <div className="border-t border-border/60 pt-4">
-                  <Subheading level={4} tone="label" className="mb-2">Links</Subheading>
+                  <Subheading headingLevel={4} variant="label" className="mb-2">Links</Subheading>
                   <div className="flex flex-wrap gap-2">
                     {incident.links.map((link) => (
                       <a
@@ -480,7 +480,7 @@ const IncidentDetailPageContent: React.FC = () => {
                   default: "public",
                   renderBadge: (v) => <VisibilityBadge visibility={v} />,
                 }}
-                busy={
+                pending={
                   addLinkMutation.isPending ||
                   updateLinkMutation.isPending ||
                   removeLinkMutation.isPending

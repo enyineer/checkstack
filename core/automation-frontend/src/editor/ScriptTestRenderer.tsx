@@ -143,7 +143,7 @@ const AutomationScriptTestPanel: React.FC<AutomationScriptTestPanelProps> = ({
       contextEditor={
         <ContextSampleEditor
           value={sampleContext}
-          onChange={(next) => setEdited({ key: seedKey, text: next })}
+          onValueChange={(next) => setEdited({ key: seedKey, text: next })}
           runPicker={automationId ? <RunReplayPicker /> : undefined}
         />
       }

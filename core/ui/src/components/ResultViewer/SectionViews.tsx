@@ -69,13 +69,13 @@ function TextLines({
   lines,
   needle,
   activeLine,
-  label,
+  ariaLabel,
   className,
 }: {
   lines: ReadonlyArray<string>;
   needle?: string;
   activeLine?: number;
-  label: string;
+  ariaLabel: string;
   className?: string;
 }) {
   const indexed = useMemo(
@@ -92,7 +92,7 @@ function TextLines({
       {/* The scroll container itself is the named, focusable region, so
           keyboard users can scroll it (axe scrollable-region-focusable). */}
       <VirtualList
-        label={label}
+        ariaLabel={ariaLabel}
         items={indexed}
         getKey={({ item }) => String(item.index)}
         estimateSize={() => 18}
@@ -281,7 +281,7 @@ const TreeWithFilter = forwardRef<
         ref={treeRef}
         value={props.value}
         sectionId={props.sectionId}
-        label={props.label}
+        ariaLabel={props.label}
         viewerId={props.viewerId}
         mode={props.mode}
         onPick={props.onPick}
@@ -300,8 +300,8 @@ const TreeWithFilter = forwardRef<
 
 const SearchableText = forwardRef<
   SectionViewHandle,
-  { text: string; label: string; banner?: string }
->(function SearchableText({ text, label, banner }, ref) {
+  { text: string; ariaLabel: string; banner?: string }
+>(function SearchableText({ text, ariaLabel, banner }, ref) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [matchIndex, setMatchIndex] = useState(-1);
@@ -347,7 +347,7 @@ const SearchableText = forwardRef<
         lines={lines}
         needle={needle || undefined}
         activeLine={matches[matchIndex]}
-        label={label}
+        ariaLabel={ariaLabel}
       />
     </div>
   );
@@ -487,7 +487,7 @@ export const BodySectionView = forwardRef<
         <SearchableText
           ref={innerRef}
           text={effectiveMode === "pretty" ? pretty : section.text}
-          label={section.label}
+          ariaLabel={section.label}
           banner={banner}
         />
       )}
@@ -571,7 +571,7 @@ export const ValueSectionView = forwardRef<
 >(function ValueSectionView({ section, forceRaw, ...rest }, ref) {
   const raw = useMemo(() => prettyText(section.value), [section.value]);
   if (forceRaw)
-    return <SearchableText ref={ref} text={raw} label={section.label} />;
+    return <SearchableText ref={ref} text={raw} ariaLabel={section.label} />;
   return (
     <TreeWithFilter
       ref={ref}
@@ -602,7 +602,7 @@ export function HeadersTable({
   );
   return (
     <div className="overflow-clip rounded border border-border bg-card">
-      <TableScroller label={section.label}>
+      <TableScroller ariaLabel={section.label}>
         <table className="w-full text-left text-xs">
           <caption className="sr-only">{section.label}</caption>
           <thead className="bg-surface-inset text-muted-foreground">
@@ -683,7 +683,7 @@ export const StreamView = forwardRef<
     <SearchableText
       ref={ref}
       text={text}
-      label={section.label}
+      ariaLabel={section.label}
       banner={truncationNotice({ truncatedAt: section.truncatedAt })}
     />
   );

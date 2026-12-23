@@ -340,8 +340,8 @@ export function InstallControl({
     );
   }
   return (
-    <Panel tone="inset" className="w-full space-y-3">
-      <Alert variant="warning">
+    <Panel surface="inset" className="w-full space-y-3">
+      <Alert tone="warning">
         <AlertTitle>License notice</AlertTitle>
         <AlertDescription>{notice}</AlertDescription>
       </Alert>
@@ -507,7 +507,7 @@ export function ConnectionForm({
         </Button>
       </div>
       {testResult && (
-        <Alert variant={testResult.ok ? "success" : "error"} aria-live="polite">
+        <Alert tone={testResult.ok ? "success" : "danger"} aria-live="polite">
           <AlertTitle>
             {testResult.ok ? "The server works" : "The test failed"}
           </AlertTitle>
@@ -558,12 +558,12 @@ export function VariantPicker({
         Pick one. Every server downloads and keeps its own copy, and Checkstack
         verifies it before use.
       </p>
-      <Panel tone="inset" padding="none">
+      <Panel surface="inset" padding="none">
         <RadioGroup
           ariaLabel={
             entry.meta.kind === "stt" ? "Speech model" : "Languages and voices"
           }
-          value={choice}
+          value={choice ?? null}
           onValueChange={onChoose}
           disabled={disabled}
           className="gap-0 divide-y divide-border"
@@ -660,7 +660,7 @@ export function VoicePicker({
       </p>
       <RadioGroup
         ariaLabel="Voice"
-        value={entry.voices.find((voice) => voice.selected)?.id}
+        value={entry.voices.find((voice) => voice.selected)?.id ?? null}
         onValueChange={onChoose}
         disabled={disabled}
         className="gap-2"
@@ -673,11 +673,11 @@ export function VoicePicker({
             data-testid={`voice-group-${entry.meta.id}-${group.language ?? "other"}`}
           >
             {showHeadings && (
-              <Subheading level={4} tone="label" className="mb-1">
+              <Subheading headingLevel={4} variant="label" className="mb-1">
                 {group.name}
               </Subheading>
             )}
-            <Panel tone="inset" padding="none" className="divide-y divide-border">
+            <Panel surface="inset" padding="none" className="divide-y divide-border">
               {group.voices.map((voice) => (
                 <div
                   key={voice.id}
@@ -743,7 +743,7 @@ export function UploadFiles({
   >({});
   const ready = storage.state === "ready";
   return (
-    <Panel tone="inset" data-testid={`upload-${entry.meta.id}`}>
+    <Panel surface="inset" data-testid={`upload-${entry.meta.id}`}>
       <Disclosure
         label={
           <>
@@ -762,7 +762,7 @@ export function UploadFiles({
           there without contacting the internet.
         </p>
         {!ready && (
-          <Alert variant="warning" data-testid="upload-needs-storage">
+          <Alert tone="warning" data-testid="upload-needs-storage">
             <AlertTitle>Uploading needs large-file storage</AlertTitle>
             <AlertDescription>
               Configure an S3-compatible bucket or a shared folder in{" "}
@@ -952,7 +952,7 @@ export function EntryCard({
       data-testid={`entry-${meta.id}`}
     >
       <header className="space-y-2">
-        <Subheading id={`vc-card-${meta.id}`} level={4} className="text-base [overflow-wrap:anywhere]">
+        <Subheading id={`vc-card-${meta.id}`} headingLevel={4} className="text-base [overflow-wrap:anywhere]">
           {meta.name}
         </Subheading>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1001,7 +1001,7 @@ export function EntryCard({
         </p>
       )}
       {local && entry.engineProblem && (
-        <Alert variant="error" data-testid={`engine-problem-${meta.id}`}>
+        <Alert tone="danger" data-testid={`engine-problem-${meta.id}`}>
           <AlertTitle>The engine program is missing on this server</AlertTitle>
           <AlertDescription>{entry.engineProblem}</AlertDescription>
         </Alert>
@@ -1318,7 +1318,7 @@ export function SpeechLibraryView({
         firewall? Set it up under Settings, then Outbound network.
       </p>
       {library.storage.state === "unconfigured" && (
-        <Alert variant="info" data-testid="storage-note">
+        <Alert tone="info" data-testid="storage-note">
           <AlertTitle>No shared large-file storage is configured</AlertTitle>
           <AlertDescription>
             Every server downloads from the internet on its own. Configure a
@@ -1328,7 +1328,7 @@ export function SpeechLibraryView({
         </Alert>
       )}
       {library.storage.state === "unavailable" && (
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertTitle>Storage is unavailable</AlertTitle>
           <AlertDescription>{library.storage.message}</AlertDescription>
         </Alert>
@@ -1509,7 +1509,7 @@ export function SpeechLibrarySection(): React.ReactElement {
             title: "Remove speech provider",
             description: `Remove ${name}? Every server deletes its local copy. Calls that use it fall back to another engine.`,
             confirmLabel: "Remove",
-            variant: "danger",
+            tone: "danger",
           });
           if (ok) uninstall.mutate({ entryId });
         },

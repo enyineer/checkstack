@@ -22,16 +22,16 @@ export function RelativeChangeField({
   return (
     <NumberInput
       id={id}
-      value={value === undefined ? undefined : fractionToPercent(value)}
-      onChange={(percent) =>
-        onChange(percent === undefined ? undefined : percentToFraction(percent))
+      value={value === undefined ? null : fractionToPercent(value)}
+      onValueChange={(percent) =>
+        onChange(percent === null ? undefined : percentToFraction(percent))
       }
       min={0}
       optional
       unit="%"
       disabled={disabled}
       invalid={invalid}
-      aria-describedby={errorId}
+      ariaDescribedBy={errorId}
     />
   );
 }

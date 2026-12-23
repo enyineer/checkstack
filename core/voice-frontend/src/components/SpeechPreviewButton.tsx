@@ -38,13 +38,13 @@ export function SpeechPreviewButton({
   disabled,
   onPreview,
   testId,
-  size = "default",
+  size = "md",
 }: {
   label?: string;
   disabled?: boolean;
   onPreview: () => Promise<PreviewOutcome>;
   testId?: string;
-  size?: "default" | "sm";
+  size?: "sm" | "md";
 }): React.ReactElement {
   const [phase, setPhase] = React.useState<"idle" | "preparing" | "playing">(
     "idle",

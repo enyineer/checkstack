@@ -18,6 +18,6 @@ describe("duration value helpers", () => {
     expect(nextFixedDuration({ hours: 2 })).toEqual({ hours: 2 });
     expect(nextFixedDuration({ minutes: 15 })).toEqual({ minutes: 15 });
     expect(nextFixedDuration({ seconds: 30 })).toEqual({ seconds: 30 });
-    expect(nextFixedDuration(undefined)).toEqual({ seconds: 0 });
+    expect(nextFixedDuration(null)).toEqual({ seconds: 0 });
   });
 });

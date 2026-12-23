@@ -114,7 +114,7 @@ export const HealthCheckRulesEditor: React.FC<Props> = ({
   }
 
   return (
-    <Panel tone="inset" padding={compact ? "sm" : "md"}>
+    <Panel surface="inset" padding={compact ? "sm" : "md"}>
       <Disclosure
         open={expanded}
         onOpenChange={setExpanded}

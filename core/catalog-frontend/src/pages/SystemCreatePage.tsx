@@ -218,7 +218,7 @@ const SystemCreateForm: React.FC<{
           description="What the system is called and what it does."
         >
           {cloning && source && (
-            <Alert variant="info">
+            <Alert tone="info">
               <AlertIcon>
                 <Copy className="h-4 w-4" />
               </AlertIcon>
@@ -241,7 +241,7 @@ const SystemCreateForm: React.FC<{
               most common onboarding mistake. A clone already has a source to
               learn the shape from, so the hint would be noise there. */}
           {!cloning && (
-            <Alert variant="info">
+            <Alert tone="info">
               <AlertIcon>
                 <Layers className="h-4 w-4" />
               </AlertIcon>
@@ -298,7 +298,7 @@ const SystemCreateForm: React.FC<{
           ]}
           issues={issues}
           dirty={dirty}
-          saving={createSystem.isPending}
+          pending={createSystem.isPending}
           results={results}
           onSave={() => void save()}
           onCancel={() => void cancel()}

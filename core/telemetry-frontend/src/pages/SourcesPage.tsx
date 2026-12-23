@@ -102,7 +102,7 @@ export function SourcesPage() {
         </>
       ),
       confirmLabel: "Delete source",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id: source.id });
   };
@@ -173,7 +173,7 @@ export function SourcesPage() {
       cell: (s) =>
         canAccess(s.id) ? (
           <Toggle
-            aria-label={`Enable ${s.name}`}
+            ariaLabel={`Enable ${s.name}`}
             checked={s.enabled}
             disabled={toggleMutation.isPending}
             onCheckedChange={(checked) =>

@@ -48,7 +48,7 @@ export const OutcomeCheckView: React.FC<{ check: OutcomeCheck }> = ({ check }) =
         })}
       </ol>
       {members.length > 0 && (
-        <Table density="compact" scrollLabel="Targeted members">
+        <Table density="compact" scrollAriaLabel="Targeted members">
           <caption className="sr-only">Targeted members</caption>
           <TableHeader>
             <TableRow>

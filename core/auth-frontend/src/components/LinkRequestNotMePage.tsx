@@ -67,7 +67,7 @@ export const LinkRequestNotMePage: React.FC = () => {
     }
     if (!request) {
       return (
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertDescription>
             This request does not exist or belongs to a different account.
             Make sure you are signed in as the account the message was sent to.
@@ -77,7 +77,7 @@ export const LinkRequestNotMePage: React.FC = () => {
     }
     if (result) {
       return (
-        <Alert variant="success">
+        <Alert tone="success">
           <AlertDescription>{result}</AlertDescription>
         </Alert>
       );

@@ -58,9 +58,9 @@ export const AuthErrorPage = () => {
           {...(chrome.description ? { description: chrome.description } : {})}
         />
         <CardContent>
-          <Alert variant={chrome.alertVariant}>
+          <Alert tone={chrome.alertTone}>
             <AlertIcon>
-              {chrome.alertVariant === "info" ? (
+              {chrome.alertTone === "info" ? (
                 <Info className="h-4 w-4" />
               ) : (
                 <AlertCircle className="h-4 w-4" />

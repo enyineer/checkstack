@@ -71,7 +71,7 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
             )}
           </div>
           <section>
-            <Subheading level={4}>Requirements</Subheading>
+            <Subheading headingLevel={4}>Requirements</Subheading>
             <ul className="list-disc pl-5 text-sm text-muted-foreground">
               {adapter.requirements.map((line) => (
                 <li key={line}>{line}</li>
@@ -80,7 +80,7 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
           </section>
           <div className="grid gap-3 sm:grid-cols-2">
             <section>
-              <Subheading level={4}>Pros</Subheading>
+              <Subheading headingLevel={4}>Pros</Subheading>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {adapter.pros.map((line) => (
                   <li key={line} className="flex gap-1.5">
@@ -94,7 +94,7 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
               </ul>
             </section>
             <section>
-              <Subheading level={4}>Cons</Subheading>
+              <Subheading headingLevel={4}>Cons</Subheading>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {adapter.cons.map((line) => (
                   <li key={line} className="flex gap-1.5">

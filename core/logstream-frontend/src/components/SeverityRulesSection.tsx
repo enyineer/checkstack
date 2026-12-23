@@ -223,7 +223,7 @@ export function SeverityRulesSection({
             {form.patternOverrides.map((row) => (
               <div key={row.id} className="flex items-center gap-2">
                 <Select
-                  value={row.patternId || undefined}
+                  value={row.patternId || null}
                   disabled={disabled}
                   onValueChange={(patternId) =>
                     setOverrides(

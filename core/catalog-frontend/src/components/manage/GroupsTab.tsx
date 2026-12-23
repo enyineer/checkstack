@@ -673,7 +673,7 @@ function GroupActions({
       {canManage && (
         <RowAction
           icon={Trash}
-          tone="destructive"
+          tone="danger"
           label={`Delete ${group.name}`}
           disabled={isLocked}
           title={lockTitle}

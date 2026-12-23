@@ -9,7 +9,7 @@ describe("ClickableCard", () => {
   it("is a focusable button that opens on click, Enter and Space", () => {
     const onActivate = mock(() => {});
     const view = render(
-      <ClickableCard onActivate={onActivate} label="Open thing">
+      <ClickableCard onActivate={onActivate} ariaLabel="Open thing">
         <span>Thing</span>
       </ClickableCard>,
     );
@@ -25,7 +25,7 @@ describe("ClickableCard", () => {
     const onActivate = mock(() => {});
     const onInner = mock(() => {});
     const view = render(
-      <ClickableCard onActivate={onActivate} label="Open thing">
+      <ClickableCard onActivate={onActivate} ariaLabel="Open thing">
         <a href="/x">link</a>
         <button type="button" onClick={onInner}>
           inner

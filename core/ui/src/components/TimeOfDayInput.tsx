@@ -8,9 +8,9 @@ const padZero = (value: number): string => String(value).padStart(2, "0");
 const filterNumeric = (value: string): string => value.replaceAll(/[^0-9]/g, "");
 
 export interface TimeOfDayInputProps {
-  /** Stored form: `"HH:mm"` in 24 hours, or undefined when unset. */
-  value: string | undefined;
-  onChange: (next: string | undefined) => void;
+  /** Stored form: `"HH:mm"` in 24 hours, or `null` when unset. */
+  value: string | null;
+  onValueChange: (value: string | null) => void;
   disabled?: boolean;
   id?: string;
   className?: string;
@@ -21,7 +21,7 @@ const SEGMENT =
   "w-7 border-none bg-transparent text-center text-sm text-foreground outline-none placeholder:text-muted-foreground placeholder:italic disabled:cursor-not-allowed";
 
 /** Split a `"HH:mm"` string into its fields, tolerating partial input. */
-function split(value: string | undefined): { hour: string; minute: string } {
+function split(value: string | null): { hour: string; minute: string } {
   if (!value) return { hour: "", minute: "" };
   const [h = "", m = ""] = value.split(":");
   return { hour: h, minute: m };
@@ -31,14 +31,14 @@ function split(value: string | undefined): { hour: string; minute: string } {
  * Time-of-day input on the viewer's clock, like every other time in the
  * product: "10:00 PM" with an AM/PM switch on a 12-hour clock, "22:00" on a
  * 24-hour one. The STORED value is always a 24-hour `"HH:mm"` string (or
- * undefined when either field is empty), the shape the automation `time`
+ * `null` when either field is empty), the shape the automation `time`
  * condition's `after` / `before` accept, so it round-trips through YAML.
  *
  * Plain inputs, no animations - no `usePerformance` gating needed.
  */
 export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
   value,
-  onChange,
+  onValueChange,
   disabled,
   id,
   className,
@@ -67,12 +67,11 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
 
   const emit = (next: { hour: string; minute: string }) => {
     isInternalChange.current = true;
-    const cleared: string | undefined = undefined;
     if (next.hour === "" || next.minute === "") {
-      onChange(cleared);
+      onValueChange(null);
       return;
     }
-    onChange(`${padZero(Number(next.hour))}:${padZero(Number(next.minute))}`);
+    onValueChange(`${padZero(Number(next.hour))}:${padZero(Number(next.minute))}`);
   };
 
   const handleChange = (field: "hour" | "minute", raw: string) => {

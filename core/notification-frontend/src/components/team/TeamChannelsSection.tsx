@@ -212,17 +212,17 @@ function TeamChannelRow({
       <p className="text-xs text-muted-foreground">{status.hint}</p>
 
       <ConfirmationModal
-        isOpen={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
+        open={confirmDelete}
+        onOpenChange={() => setConfirmDelete(false)}
         onConfirm={() => {
           remove.mutate({ id: channel.id });
           setConfirmDelete(false);
         }}
         title="Remove channel"
-        message={`${channel.name} stops receiving the team's alerts. What the team follows stays.`}
-        confirmText="Remove"
-        variant="danger"
-        isLoading={remove.isPending}
+        description={`${channel.name} stops receiving the team's alerts. What the team follows stays.`}
+        confirmLabel="Remove"
+        tone="danger"
+        pending={remove.isPending}
       />
     </li>
   );

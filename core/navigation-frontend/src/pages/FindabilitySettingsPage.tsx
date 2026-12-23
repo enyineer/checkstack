@@ -66,7 +66,7 @@ function CollectionSection(): React.ReactElement {
       description:
         "Every findability counter is deleted. The settings stay as they are. This cannot be undone.",
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) clear.mutate({});
   };
@@ -110,7 +110,7 @@ function CollectionSection(): React.ReactElement {
             settings={findabilitySettings}
             value={current}
             onSave={(value) => update.mutateAsync(value)}
-            saving={update.isPending}
+            pending={update.isPending}
             saveLabel="Save collection settings"
           />
         )}

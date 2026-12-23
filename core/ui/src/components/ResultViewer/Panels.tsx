@@ -142,7 +142,7 @@ export function VerdictHeader({
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-48 p-1">
-          <MenuList label="Result actions" onClose={() => setMenuOpen(false)}>
+          <MenuList ariaLabel="Result actions" onClose={() => setMenuOpen(false)}>
             <DropdownMenuItem
               icon={<Copy className="size-4" aria-hidden />}
               onClick={() => {
@@ -273,7 +273,7 @@ function RuleRow({
       )}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className={cn("font-medium", STATE_STYLE[shown.tone])}>{shown.label}</span>
+        <span className={cn("font-medium", STATE_STYLE[shown.state])}>{shown.label}</span>
         {jumpable ? (
           <button
             type="button"
@@ -524,7 +524,7 @@ export function DiffPanel({ diff, compareLabel }: { diff: ResultDiff; compareLab
         </p>
       )}
       {timingChanges.length > 0 && (
-        <TableScroller label="Timing changes">
+        <TableScroller ariaLabel="Timing changes">
         <table className="w-full text-left">
           <caption className="sr-only">Timing changes</caption>
           <thead className="text-muted-foreground">

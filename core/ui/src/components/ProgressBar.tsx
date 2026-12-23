@@ -1,14 +1,14 @@
 import * as React from "react";
 import { cn } from "../utils";
+import type { Tone } from "./tone";
 import { usePerformance } from "./PerformanceProvider";
 
-export type ProgressTone = "default" | "ok" | "warn" | "down" | "info";
-
-const FILL_CLASS: Record<ProgressTone, string> = {
-  default: "bg-primary",
-  ok: "bg-status-ok",
-  warn: "bg-status-warn",
-  down: "bg-status-down",
+const FILL_CLASS: Record<Tone, string> = {
+  neutral: "bg-primary",
+  muted: "bg-status-nodata",
+  success: "bg-status-ok",
+  warning: "bg-status-warn",
+  danger: "bg-status-down",
   info: "bg-status-info",
 };
 
@@ -30,11 +30,11 @@ export interface ProgressBarProps {
   value: number;
   /** The value that fills the bar. Default 100. */
   max?: number;
-  /** Fill colour; `ok`/`warn`/`down` for a threshold, never for decoration. */
-  tone?: ProgressTone;
+  /** Fill colour; `success`/`warning`/`danger` for a threshold, never for decoration. */
+  tone?: Tone;
   size?: "sm" | "md";
   /** Accessible name ("Storage used"). Required: a bar has no text of its own. */
-  label: string;
+  ariaLabel: string;
   /** Spoken value when the percentage is not enough ("3.2 GB of 10 GB"). */
   valueText?: string;
   className?: string;
@@ -49,9 +49,9 @@ export interface ProgressBarProps {
 export function ProgressBar({
   value,
   max = 100,
-  tone = "default",
+  tone = "neutral",
   size = "md",
-  label,
+  ariaLabel,
   valueText,
   className,
 }: ProgressBarProps): React.ReactElement {
@@ -60,7 +60,7 @@ export function ProgressBar({
   return (
     <div
       role="progressbar"
-      aria-label={label}
+      aria-label={ariaLabel}
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={Math.min(max, Math.max(0, value))}

@@ -104,7 +104,7 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
       title: `Move ${sizeClassLabel({ sizeClass }).toLowerCase()}`,
       description: `Copy ${pending.objects} ${pending.objects === 1 ? "file" : "files"} (${formatBytes(pending.bytes)}) to ${target}. Each file is verified by its SHA-256 before the old copy is removed. Files stay readable while they move.`,
       confirmLabel: "Start move",
-      variant: "warning",
+      tone: "warning",
     });
     if (!confirmed) return;
     try {
@@ -121,7 +121,7 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
       description:
         "Delete stored files that this feature no longer uses and that are older than the grace period (24 hours by default). This cannot be undone.",
       confirmLabel: "Delete unused files",
-      variant: "danger",
+      tone: "danger",
     });
     if (!confirmed) return;
     try {
@@ -143,7 +143,7 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
   return (
     <div className="space-y-6">
       {notice && (
-        <Alert variant="info">
+        <Alert tone="info">
           <AlertContent>
             <AlertDescription>{notice}</AlertDescription>
           </AlertContent>
@@ -266,7 +266,7 @@ const OverviewContent: React.FC = () => {
         resource="storage"
         loading={<LoadingSpinner />}
         denied={
-          <Alert variant="warning">
+          <Alert tone="warning">
             <AlertContent>
               <AlertTitle>You cannot see storage</AlertTitle>
               <AlertDescription>

@@ -117,7 +117,7 @@ export const SnoozeMenu: React.FC<{
         <p className="px-2 py-1.5 text-xs text-muted-foreground">
           Hide from your Home for
         </p>
-        <MenuList label={`Snooze ${systemName}`} onClose={() => setOpen(false)}>
+        <MenuList ariaLabel={`Snooze ${systemName}`} onClose={() => setOpen(false)}>
             {SNOOZE_PRESETS.map((preset) => (
               <DropdownMenuItem
                 key={preset.id}

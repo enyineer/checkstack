@@ -88,7 +88,7 @@ export function linkWaitingPage({
       },
       chrome: {
         heading: "Sign-in declined",
-        alertVariant: "error",
+        alertTone: "danger",
       },
     };
   }

@@ -23,14 +23,14 @@ const noop = () => {};
  */
 describe("stored secret hint", () => {
   it("is absent on a fresh form", () => {
-    const view = render(<DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{}} onChange={noop} />);
+    const view = render(<DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{}} onValueChange={noop} />);
     expect(view.queryByText(/value is stored/i)).toBeNull();
     expect(view.container.querySelector("input")?.getAttribute("placeholder") ?? "").not.toContain("•");
   });
 
   it("is shown only when the caller lists the key", () => {
     const view = render(
-      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{}} onChange={noop} keepExistingSecretFields={["password"]} />,
+      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{}} onValueChange={noop} keepExistingSecretFields={["password"]} />,
     );
     expect(view.getByText(/value is stored/i)).toBeTruthy();
   });

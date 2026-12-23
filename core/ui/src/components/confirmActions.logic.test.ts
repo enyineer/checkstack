@@ -38,7 +38,7 @@ describe("confirmation wording", () => {
   it("is red only for what is lost", () => {
     expect(CONFIRM_ACTIONS.replace.tone).toBe("danger");
     expect(CONFIRM_ACTIONS.takeOffline.tone).toBe("danger");
-    expect(CONFIRM_ACTIONS.resolve.tone).toBe("default");
-    expect(CONFIRM_ACTIONS.alertOnCall.tone).toBe("default");
+    expect(CONFIRM_ACTIONS.resolve.tone).toBe("neutral");
+    expect(CONFIRM_ACTIONS.alertOnCall.tone).toBe("neutral");
   });
 });

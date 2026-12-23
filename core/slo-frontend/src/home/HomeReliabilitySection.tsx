@@ -58,7 +58,7 @@ const BURN: Record<BurnDirection, { Icon: typeof ArrowUp; label: string; classNa
 /** "Couldn't load X · Retry" on one line. */
 const LoadError: React.FC<{ what: string; onRetry: () => void }> = ({ what, onRetry }) => (
   <SectionCardMessage
-    tone="error"
+    kind="error"
     action={<SectionCardAction onClick={onRetry}>Retry</SectionCardAction>}
   >
     {`Couldn't load ${what}`}

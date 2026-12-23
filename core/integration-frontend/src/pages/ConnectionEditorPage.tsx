@@ -356,7 +356,7 @@ const ConnectionEditorForm: React.FC<{
             key={formKey}
             schema={schema}
             value={config}
-            onChange={setConfig}
+            onValueChange={setConfig}
             onDefaultsFilled={(fill) => {
               setConfig(fill);
               setInitial((previous) => ({ ...previous, config: fill(previous.config) }));
@@ -415,7 +415,7 @@ const ConnectionEditorForm: React.FC<{
           summary={[connectionSaveSummary({ mode, providerName, name })]}
           issues={issues}
           dirty={dirty}
-          saving={saving}
+          pending={saving}
           onSave={save}
           onDiscard={discard}
           onCancel={() => void leave()}

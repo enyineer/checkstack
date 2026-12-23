@@ -15,8 +15,9 @@ import type {
   DistributionSlice,
   RibbonCell,
   SeriesPoint,
+  Tone,
 } from "@checkstack/ui";
-import { computeDelta, deltaSentiment } from "@checkstack/ui";
+import { computeDelta, deltaTone } from "@checkstack/ui";
 import type { HeartbeatBucket } from "@checkstack/ui";
 import type { StatusKind, StatusOrNeutral } from "@checkstack/common";
 import type { AnomalyBaselineDto } from "@checkstack/anomaly-common";
@@ -56,12 +57,15 @@ const chartTypeToKind: Record<ChartField["chartType"], TileKind> = {
 };
 
 /** Value tone for the tile's number (mirrors the status triad). */
-export type TileTone = "ok" | "warn" | "down" | "unknown" | "default";
+export type TileTone = Extract<
+  Tone,
+  "success" | "warning" | "danger" | "muted" | "neutral"
+>;
 
 export interface TileDelta {
   direction: "up" | "down" | "flat";
   text: string;
-  sentiment: "good" | "bad" | "neutral";
+  tone: Extract<Tone, "success" | "danger" | "neutral">;
 }
 
 /** A ready-to-render tile for one annotated metric field. */
@@ -202,7 +206,7 @@ function numberTile({
       delta = {
         direction: change.direction,
         text: `${sign}${formatMetricValue({ value: change.absolute, unit: field.unit ?? "" })}`,
-        sentiment: deltaSentiment({
+        tone: deltaTone({
           direction: change.direction,
           goodDirection: field.goodDirection,
         }),
@@ -222,11 +226,11 @@ function numberTile({
 }
 
 const TILE_TONE_KIND: Record<TileTone, StatusOrNeutral> = {
-  ok: "up",
-  warn: "degraded",
-  down: "down",
-  unknown: "nodata",
-  default: "neutral",
+  success: "up",
+  warning: "degraded",
+  danger: "down",
+  muted: "nodata",
+  neutral: "neutral",
 };
 
 /** Map a tile tone onto the Porcelain status model. */
@@ -260,13 +264,13 @@ export function gaugeTone({
   goodDirection?: "up" | "down";
 }): TileTone {
   if (goodDirection === "down") {
-    if (value <= 10) return "ok";
-    if (value <= 30) return "warn";
-    return "down";
+    if (value <= 10) return "success";
+    if (value <= 30) return "warning";
+    return "danger";
   }
-  if (value >= 90) return "ok";
-  if (value >= 70) return "warn";
-  return "down";
+  if (value >= 90) return "success";
+  if (value >= 70) return "warning";
+  return "danger";
 }
 
 /**
@@ -336,7 +340,7 @@ export function buildTileModels({
       kind,
       priority: field.priority,
       latestText: "—",
-      tone: "default",
+      tone: "neutral",
       expandable: false,
     };
 
@@ -477,7 +481,7 @@ export function buildTileModels({
           : latest
             ? "Yes"
             : "No";
-        base.tone = latest ? "ok" : "down";
+        base.tone = latest ? "success" : "danger";
         base.boolCells = cells;
         // The field's own prose labels when annotated, else the tile's
         // Yes/No value language.
@@ -506,7 +510,7 @@ export function buildTileModels({
         const latest = cells.at(-1)?.category ?? "—";
         const allSame = cells.every((c) => c.category === latest);
         base.latestText = latest || "—";
-        base.tone = allSame ? "default" : "warn";
+        base.tone = allSame ? "neutral" : "warning";
         base.categoryCells = cells;
         base.dominantChip = formatDominantChip({ baseline });
         base.expandable = true;
@@ -518,7 +522,7 @@ export function buildTileModels({
         const hasValue =
           latest !== undefined && latest !== null && latest !== "";
         base.latestText = hasValue ? String(latest) : "No errors";
-        base.tone = hasValue ? "down" : "default";
+        base.tone = hasValue ? "danger" : "neutral";
         break;
       }
     }
@@ -567,7 +571,7 @@ export interface AssertionTileModel {
 export interface StackedBucketCounts {
   start: number;
   end: number;
-  counts: { ok: number; down: number };
+  counts: { success: number; danger: number };
 }
 
 /**
@@ -624,7 +628,7 @@ export function buildAssertionTileModels({
       if (counts === undefined) {
         // Pre-feature or no-data bucket: an honest gap, not a zero.
         sparkValues.push(null);
-        stacked.push({ start, end, counts: { ok: 0, down: 0 } });
+        stacked.push({ start, end, counts: { success: 0, danger: 0 } });
         continue;
       }
       const total = counts.passCount + counts.failCount;
@@ -634,7 +638,7 @@ export function buildAssertionTileModels({
       stacked.push({
         start,
         end,
-        counts: { ok: counts.passCount, down: counts.failCount },
+        counts: { success: counts.passCount, danger: counts.failCount },
       });
       totalPass += counts.passCount;
       totalFail += counts.failCount;
@@ -643,12 +647,12 @@ export function buildAssertionTileModels({
 
     const total = totalPass + totalFail;
     const passRate = total === 0 ? null : (totalPass / total) * 100;
-    let tone: TileTone = "default";
+    let tone: TileTone = "neutral";
     if (passRate !== null) {
       if (totalFail === 0) {
-        tone = "ok";
+        tone = "success";
       } else {
-        tone = latestFailing === true ? "down" : "warn";
+        tone = latestFailing === true ? "danger" : "warning";
       }
     }
 

@@ -59,7 +59,7 @@ const SchedulesPageContent: React.FC = () => {
       title: "Delete schedule",
       description: `Delete "${schedule.name}"? Systems, groups and teams attached to it have nobody on call afterwards, and escalation levels that name it lose that target. This cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (ok) remove.mutate({ id: schedule.id });
   };
@@ -79,7 +79,7 @@ const SchedulesPageContent: React.FC = () => {
         <RowAction
           icon={Trash}
           label={`Delete ${schedule.name}`}
-          tone="destructive"
+          tone="danger"
           onClick={() => void requestDelete(schedule)}
         />
       </RowActions>

@@ -98,7 +98,7 @@ const Harness: React.FC<{
           replaceEnd: text.length,
           items: [{ label: "environment.baseUrl", insertText: "environment.baseUrl }}" }],
         })}
-        onChange={(next) => {
+        onValueChange={(next) => {
           setValue(next);
           onValue(next);
         }}

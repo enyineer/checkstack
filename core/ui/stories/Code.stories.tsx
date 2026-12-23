@@ -22,7 +22,7 @@ export const Default: Story = {
 };
 
 export const WithCopy: Story = {
-  args: { code: "bun add @checkstack/ui", ariaLabel: "Install command", copyLabel: "Install command" },
+  args: { code: "bun add @checkstack/ui", ariaLabel: "Install command", copyNoun: "Install command" },
 };
 
 export const WrappedAndTall: Story = {
@@ -43,7 +43,7 @@ export const LongLines: Story = {
       "  ghcr.io/enyineer/checkstack-satellite:latest",
     ].join("\n"),
     ariaLabel: "Deploy command",
-    copyLabel: "Deploy command",
+    copyNoun: "Deploy command",
   },
 };
 

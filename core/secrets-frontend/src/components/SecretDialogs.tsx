@@ -72,7 +72,7 @@ export function AddSecretDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Top-anchored: inline errors and the team picker change the height
           while the dialog is open. */}
-      <DialogContent size="default" anchor="top">
+      <DialogContent size="md" anchor="top">
         <DialogHeader>
           <DialogTitle>Add secret</DialogTitle>
           <DialogDescription>
@@ -211,7 +211,7 @@ export function RotateSecretDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent size="default">
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Rotate {name ?? ""}</DialogTitle>
           <DialogDescription>
@@ -290,7 +290,7 @@ export function RotationPolicyDialog({
       }}
     >
       {/* Top-anchored: the range error appears while you type. */}
-      <DialogContent size="default" anchor="top">
+      <DialogContent size="md" anchor="top">
         <DialogHeader>
           <DialogTitle>Rotation policy for {name ?? ""}</DialogTitle>
           <DialogDescription>
@@ -366,7 +366,7 @@ export function DeleteSecretDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent size="default">
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Delete {name ?? ""}</DialogTitle>
           <DialogDescription>

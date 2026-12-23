@@ -93,7 +93,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
 
   const list = useStepList<RequestStep>({
     steps,
-    onChange: commit,
+    onStepsChange: commit,
     keyPrefix: "http-step",
     noun: "Step",
     cloneStep: ({ index }) => duplicateStep({ steps, index }),

@@ -10,8 +10,7 @@ const sizeClasses = {
   lg: "h-6 w-6",
 } as const;
 
-export interface SpinnerProps
-  extends Omit<React.ComponentPropsWithoutRef<IconComponent>, "size" | "className"> {
+export interface SpinnerProps {
   /**
    * The icon that spins. Default `Loader2`; pass `RefreshCw` for a refresh
    * button, so the low-power gate lives here and not in each caller.
@@ -27,6 +26,8 @@ export interface SpinnerProps
    * inline-in-button need.
    */
   size?: keyof typeof sizeClasses;
+  /** Announces the spinner on its own, when no text next to it does. */
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -40,7 +41,7 @@ export interface SpinnerProps
  * guard without re-implementing it.
  *
  * Accessibility: decorative by default (`aria-hidden`), for the common case of
- * sitting next to visible text like "Saving...". Pass `aria-label` to announce
+ * sitting next to visible text like "Saving...". Pass `ariaLabel` to announce
  * it on its own; that switches the icon to `role="status"` and drops
  * `aria-hidden`.
  */
@@ -49,8 +50,7 @@ export const Spinner: React.FC<SpinnerProps> = ({
   className,
   icon: Icon = Loader2,
   label,
-  "aria-label": ariaLabel,
-  ...props
+  ariaLabel,
 }) => {
   const { isLowPower } = usePerformance();
 
@@ -63,7 +63,6 @@ export const Spinner: React.FC<SpinnerProps> = ({
         <Icon
           aria-hidden
           className={cn(!isLowPower && "animate-spin", sizeClasses[size], className)}
-          {...props}
         />
         {label}
       </span>
@@ -79,7 +78,6 @@ export const Spinner: React.FC<SpinnerProps> = ({
     <Icon
       className={cn(!isLowPower && "animate-spin", sizeClasses[size], className)}
       {...accessibility}
-      {...props}
     />
   );
 };

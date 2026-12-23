@@ -18,14 +18,14 @@ const meta: Meta<typeof ShownOnceDialog> = {
 export default meta;
 type Story = StoryObj<typeof ShownOnceDialog>;
 
-const Demo = (props: Omit<ShownOnceDialogProps, "open" | "onClose">) => {
+const Demo = (props: Omit<ShownOnceDialogProps, "open" | "onOpenChange">) => {
   const [open, setOpen] = useState(true);
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
         Create {props.noun}
       </Button>
-      <ShownOnceDialog {...props} open={open} onClose={() => setOpen(false)} />
+      <ShownOnceDialog {...props} open={open} onOpenChange={setOpen} />
     </>
   );
 };

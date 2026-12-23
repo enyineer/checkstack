@@ -43,8 +43,8 @@ export const DwellInput: React.FC<{
     <DurationInput
       id={id}
       {...AUTOMATION_DURATION_FIELDS.dwell}
-      value={fixedDuration(value)}
-      onChange={(next) => onChange(nextFixedDuration(next))}
+      value={fixedDuration(value) ?? null}
+      onValueChange={(next) => onChange(nextFixedDuration(next))}
       disabled={disabled}
     />
   );

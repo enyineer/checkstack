@@ -43,7 +43,7 @@ export const SingleChoice: Story = { render: () => <Single /> };
 const Toggle = () => {
   const [values, setValues] = useState<string[]>(["email"]);
   return (
-    <OptionCardGroup ariaLabel="Channels" mode="toggle" columns={2} values={values} onValuesChange={setValues}>
+    <OptionCardGroup ariaLabel="Channels" mode="multiple" columns={2} value={values} onValueChange={setValues}>
       <OptionCard value="email" title="Email" description="Sent to your address." />
       <OptionCard value="chat" title="Chat" description="Sent to your chat account." />
     </OptionCardGroup>

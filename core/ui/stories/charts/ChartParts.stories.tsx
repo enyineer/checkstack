@@ -106,7 +106,7 @@ export const ThresholdBesideTheData: Story = {
 export const NoData: Story = {
   render: () => (
     <div className="max-w-md rounded-lg border border-border bg-card p-4">
-      <ChartNoData label="Response time" height={120} />
+      <ChartNoData ariaLabel="Response time" height={120} />
     </div>
   ),
 };

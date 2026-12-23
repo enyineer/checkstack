@@ -175,7 +175,7 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
         }
         renderMobileCard={(maintenance) => (
           <ClickableCard
-            label={`Open ${maintenance.title}`}
+            ariaLabel={`Open ${maintenance.title}`}
             className="relative overflow-hidden rounded-lg border border-border bg-card p-3 text-card-foreground"
             onActivate={() => openMaintenance(maintenance)}
           >

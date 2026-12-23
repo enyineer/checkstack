@@ -124,7 +124,7 @@ describe("authErrorChrome", () => {
     const chrome = authErrorChrome({
       view: describeAuthError({ error: "link_request_pending" }),
     });
-    expect(chrome.alertVariant).toBe("info");
+    expect(chrome.alertTone).toBe("info");
     expect(chrome.heading).not.toContain("error");
   });
 
@@ -132,7 +132,7 @@ describe("authErrorChrome", () => {
     const chrome = authErrorChrome({
       view: describeAuthError({ error: "access_denied" }),
     });
-    expect(chrome.alertVariant).toBe("error");
+    expect(chrome.alertTone).toBe("danger");
     expect(chrome.heading).toBe("Sign-in failed");
   });
 });

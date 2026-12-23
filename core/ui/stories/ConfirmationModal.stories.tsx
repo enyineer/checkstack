@@ -16,17 +16,17 @@ const TEXT = {
   danger: {
     title: "Delete Frankfurt?",
     message: "Its token stops working and its recorded runs are deleted. This cannot be undone.",
-    confirmText: "Delete satellite",
+    confirmLabel: "Delete satellite",
   },
   warning: {
     title: "Apply this role change?",
     message: "2 people lose the right to edit systems.",
-    confirmText: "Apply",
+    confirmLabel: "Apply",
   },
   info: {
     title: "Resolve Checkout is slow?",
     message: "Its 12 followers are told that it is over.",
-    confirmText: "Resolve incident",
+    confirmLabel: "Resolve incident",
   },
 } as const;
 
@@ -47,15 +47,15 @@ const Demo = ({
         Open {variant} modal
       </Button>
       <ConfirmationModal
-        isOpen={open}
-        onClose={() => setOpen(false)}
+        open={open}
+        onOpenChange={() => setOpen(false)}
         onConfirm={() => setOpen(false)}
         title={TEXT[variant].title}
-        message={TEXT[variant].message}
-        confirmText={TEXT[variant].confirmText}
-        loadingText="Deleting..."
-        variant={variant}
-        isLoading={isLoading}
+        description={TEXT[variant].message}
+        confirmLabel={TEXT[variant].confirmLabel}
+        pendingLabel="Deleting..."
+        tone={variant}
+        pending={isLoading}
       />
     </>
   );
@@ -75,11 +75,11 @@ export const Loading: Story = {
 export const WithoutMessage: Story = {
   render: () => (
     <ConfirmationModal
-      isOpen
-      onClose={() => {}}
+      open
+      onOpenChange={() => {}}
       onConfirm={() => {}}
       title="Remove Alex from Payments?"
-      confirmText="Remove member"
+      confirmLabel="Remove member"
     />
   ),
 };

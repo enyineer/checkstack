@@ -259,7 +259,7 @@ export function TestPanel({
             mode="pick"
             onPick={onPick}
             onRunAgain={canRun ? onRun : undefined}
-            running={running}
+            pending={running}
             density="compact"
             describePick={describePick}
             {...(renderCustomView ? { renderCustomView } : {})}

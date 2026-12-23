@@ -46,7 +46,7 @@ export function EmbedsSettingsPage(): React.ReactElement {
               settings={embedWidgetSurfaceSettings}
               value={current}
               onSave={(value) => update.mutateAsync(value)}
-              saving={update.isPending}
+              pending={update.isPending}
               saveLabel="Save changes"
             />
           )}

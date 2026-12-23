@@ -190,7 +190,7 @@ const InstalledPluginsPageContent: React.FC = () => {
                 <RowActions>
                   <RowAction
                     icon={Trash}
-                    tone="destructive"
+                    tone="danger"
                     label={`Uninstall ${f.title}`}
                     onClick={() => openUninstall(removable)}
                   />
@@ -272,7 +272,7 @@ const InstalledPluginsPageContent: React.FC = () => {
                       <RowActions>
                         <RowAction
                           icon={Trash}
-                          tone="destructive"
+                          tone="danger"
                           label={`Uninstall ${f.title}`}
                           onClick={() => openUninstall(removable)}
                         />
@@ -288,8 +288,8 @@ const InstalledPluginsPageContent: React.FC = () => {
       </SettingsSection>
 
       <ConfirmationModal
-        isOpen={!!target}
-        onClose={() => setTarget(undefined)}
+        open={!!target}
+        onOpenChange={() => setTarget(undefined)}
         onConfirm={() => {
           if (!target) return;
           uninstallMutation.mutate({
@@ -302,10 +302,10 @@ const InstalledPluginsPageContent: React.FC = () => {
         }}
         title={`Uninstall ${target?.name}`}
         confirmPhrase={target?.name ?? ""}
-        confirmText="Uninstall"
-        variant="danger"
-        isLoading={uninstallMutation.isPending}
-        message={
+        confirmLabel="Uninstall"
+        tone="danger"
+        pending={uninstallMutation.isPending}
+        description={
           target ? (
             <UninstallDescription
               target={target}

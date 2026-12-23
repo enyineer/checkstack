@@ -7,7 +7,7 @@ import { filterSuggestions, moveActive } from "./SuggestInput.logic";
 export interface SuggestInputProps
   extends Omit<InputProps, "value" | "onChange" | "list" | "role"> {
   value: string;
-  onChange: (value: string) => void;
+  onValueChange: (value: string) => void;
   /** Values offered while typing. Any other text is still accepted. */
   suggestions: readonly string[];
 }
@@ -18,7 +18,7 @@ export interface SuggestInputProps
  * break form alignment. It is an `Input`, so it shares the control height.
  */
 export const SuggestInput = React.forwardRef<HTMLInputElement, SuggestInputProps>(
-  ({ value, onChange, suggestions, onKeyDown, onFocus, onBlur, className, ...rest }, ref) => {
+  ({ value, onValueChange, suggestions, onKeyDown, onFocus, onBlur, className, ...rest }, ref) => {
     const listId = React.useId();
     const [open, setOpen] = React.useState(false);
     const [active, setActive] = React.useState(-1);
@@ -29,7 +29,7 @@ export const SuggestInput = React.forwardRef<HTMLInputElement, SuggestInputProps
     const showList = open && options.length > 0;
 
     const pick = (option: string) => {
-      onChange(option);
+      onValueChange(option);
       setOpen(false);
       setActive(-1);
     };
@@ -49,7 +49,7 @@ export const SuggestInput = React.forwardRef<HTMLInputElement, SuggestInputProps
             value={value}
             className={className}
             onChange={(event) => {
-              onChange(event.target.value);
+              onValueChange(event.target.value);
               setOpen(true);
               setActive(-1);
             }}

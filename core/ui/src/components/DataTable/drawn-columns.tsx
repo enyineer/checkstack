@@ -49,7 +49,7 @@ export function selectionView<TData>({
       if (selected) next.add(id);
       else next.delete(id);
     }
-    selection.onChange(next);
+    selection.onSelectedChange(next);
   };
   return {
     canSelect,

@@ -15,7 +15,7 @@ export const Default: Story = {
   render: () => (
     <RowActions>
       <RowAction icon={Pencil} label="Edit" onClick={() => {}} />
-      <RowAction icon={Trash} label="Delete" tone="destructive" onClick={() => {}} />
+      <RowAction icon={Trash} label="Delete" tone="danger" onClick={() => {}} />
     </RowActions>
   ),
 };
@@ -31,7 +31,7 @@ export const WithDisabledAndTooltip: Story = {
         title="Managed by GitOps"
         onClick={() => {}}
       />
-      <RowAction icon={Trash} label="Delete" tone="destructive" onClick={() => {}} />
+      <RowAction icon={Trash} label="Delete" tone="danger" onClick={() => {}} />
     </RowActions>
   ),
 };
@@ -48,7 +48,7 @@ export const WithOverflowMenu: Story = {
         items={[
           { label: "Follow", icon: Bell, onClick: () => {} },
           { label: "Pause", icon: Pause, onClick: () => {} },
-          { label: "Delete", icon: Trash, tone: "destructive", onClick: () => {} },
+          { label: "Delete", icon: Trash, tone: "danger", onClick: () => {} },
         ]}
       />
     </RowActions>
@@ -60,7 +60,7 @@ const actions: RowActionSet = {
   primary: { label: "Edit", icon: Pencil, onClick: () => {} },
   more: [
     { label: "Pause", icon: Pause, onClick: () => {} },
-    { label: "Delete", icon: Trash, tone: "destructive", onClick: () => {} },
+    { label: "Delete", icon: Trash, tone: "danger", onClick: () => {} },
   ],
 };
 const locked: RowActionSet = {

@@ -1,23 +1,15 @@
 import React from "react";
 import { cn } from "../../utils";
+import type { Tone } from "../tone";
 import { SeriesSwatch } from "./SeriesSwatch";
 
-/** Tone of a tooltip row's leading dot. */
-export type ChartTooltipTone =
-  | "ok"
-  | "warn"
-  | "down"
-  | "unknown"
-  | "primary"
-  | "muted";
-
-const toneDotClass: Record<ChartTooltipTone, string> = {
-  ok: "bg-[hsl(var(--status-ok))]",
-  warn: "bg-[hsl(var(--status-warn))]",
-  down: "bg-[hsl(var(--status-down))]",
-  unknown: "bg-[hsl(var(--status-unknown))]",
-  primary: "bg-primary",
-  muted: "bg-muted-foreground",
+const toneDotClass: Record<Tone, string> = {
+  neutral: "bg-primary",
+  muted: "bg-[hsl(var(--status-unknown))]",
+  info: "bg-[hsl(var(--status-info))]",
+  success: "bg-[hsl(var(--status-ok))]",
+  warning: "bg-[hsl(var(--status-warn))]",
+  danger: "bg-[hsl(var(--status-down))]",
 };
 
 /** One label/value line of a chart tooltip. */
@@ -28,7 +20,7 @@ export interface ChartTooltipRow {
   /** Preformatted value, unit included. */
   value: string;
   /** Optional tone dot in front of the label. */
-  tone?: ChartTooltipTone;
+  tone?: Tone;
   /** A CSS colour for the leading swatch (series colour); wins over `tone`. */
   color?: string;
   /** The dash of the series line, so the swatch matches the drawn line. */

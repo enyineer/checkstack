@@ -143,7 +143,7 @@ export const RequestTab: React.FC<{
       </div>
 
       {curl && (
-        <Alert variant={curl.ok ? "info" : "error"} role="status">
+        <Alert tone={curl.ok ? "info" : "danger"} role="status">
           <AlertContent>
             <AlertTitle>{curl.ok ? "Imported from cURL" : "Could not import the cURL command"}</AlertTitle>
             <AlertDescription>
@@ -176,7 +176,7 @@ export const RequestTab: React.FC<{
       )}
 
       <section className="space-y-2" aria-label="Headers">
-        <Subheading level={4}>Headers</Subheading>
+        <Subheading headingLevel={4}>Headers</Subheading>
         <HeadersEditor
           idPrefix={idPrefix}
           stepIndex={index}
@@ -190,7 +190,7 @@ export const RequestTab: React.FC<{
       </section>
 
       <section className="space-y-2" aria-label="Body">
-        <Subheading level={4}>Body</Subheading>
+        <Subheading headingLevel={4}>Body</Subheading>
         <BodyEditor
           id={fieldIds.body}
           step={step}
@@ -207,12 +207,12 @@ export const RequestTab: React.FC<{
           storedAs="ms"
           presets={["1s", "5s", "30s"]}
           max="60s"
-          value={step.delayBeforeMs}
+          value={step.delayBeforeMs ?? null}
           disabled={disabled}
           invalid={messagesAt(issues, "delayBeforeMs").length > 0}
-          onChange={(value) => {
+          onValueChange={(value) => {
             const { delayBeforeMs: _drop, ...rest } = step;
-            onChange(value === undefined ? rest : { ...rest, delayBeforeMs: value });
+            onChange(value === null ? rest : { ...rest, delayBeforeMs: value });
           }}
         />
         {messagesAt(issues, "delayBeforeMs").map((message) => (
@@ -260,12 +260,12 @@ export const RequestTab: React.FC<{
               id={fieldIds.timeout}
               storedAs="ms"
               presets={["5s", "10s", "30s"]}
-              value={step.timeout}
+              value={step.timeout ?? null}
               disabled={disabled}
               invalid={messagesAt(issues, "timeout").length > 0}
-              onChange={(value) => {
+              onValueChange={(value) => {
                 const { timeout: _drop, ...rest } = step;
-                onChange(value === undefined ? rest : { ...rest, timeout: value });
+                onChange(value === null ? rest : { ...rest, timeout: value });
               }}
             />
           </FormRow>

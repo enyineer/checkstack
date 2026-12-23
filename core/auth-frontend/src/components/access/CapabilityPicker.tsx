@@ -18,7 +18,7 @@ export const CapabilityPicker: React.FC<{
   onChange: (capabilityId: string) => void;
   id?: string;
 }> = ({ catalog, value, onChange, id = "capability-picker" }) => (
-  <Select value={value ?? ""} onValueChange={onChange}>
+  <Select value={value ?? null} onValueChange={onChange}>
     <SelectTrigger id={id} aria-label="Capability">
       <SelectValue placeholder="Pick a capability" />
     </SelectTrigger>

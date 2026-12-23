@@ -18,8 +18,8 @@ describe("LocaleTabs", () => {
     const { getByRole } = render(
       <LocaleTabs
         locales={locales}
-        active="en"
-        onChange={(c) => picked.push(c)}
+        value="en"
+        onValueChange={(c) => picked.push(c)}
       />,
     );
     expect(
@@ -34,8 +34,8 @@ describe("LocaleTabs", () => {
     const { getByRole } = render(
       <LocaleTabs
         locales={locales}
-        active="en"
-        onChange={(c) => picked.push(c)}
+        value="en"
+        onValueChange={(c) => picked.push(c)}
       />,
     );
     fireEvent.keyDown(getByRole("tab", { name: "English" }), {
@@ -46,7 +46,7 @@ describe("LocaleTabs", () => {
 
   it("flags a locale whose text is incomplete", () => {
     const { getByLabelText } = render(
-      <LocaleTabs locales={locales} active="en" onChange={() => {}} />,
+      <LocaleTabs locales={locales} value="en" onValueChange={() => {}} />,
     );
     expect(getByLabelText("text missing")).toBeTruthy();
   });

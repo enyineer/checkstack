@@ -25,7 +25,7 @@ const Demo = () => {
             title: "Restart Frankfurt?",
             description: "Its checks pause for about a minute.",
             confirmLabel: "Restart",
-            variant: "info",
+            tone: "info",
           });
           setAnswer(confirmed ? "Confirmed" : "Canceled");
         }}

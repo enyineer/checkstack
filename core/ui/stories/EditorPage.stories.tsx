@@ -78,7 +78,7 @@ function DemoEditor({ mode }: { mode: "create" | "edit" }) {
           summary={[saved ? "Saved." : `Schedules "${title || "untitled"}" for 1 hour.`]}
           issues={issues}
           dirty={mode === "create" || title !== "Database upgrade" || notes !== ""}
-          saving={false}
+          pending={false}
           onSave={save}
           onDiscard={() => {
             setTitle("Database upgrade");
@@ -123,7 +123,7 @@ export const WithPublish: Story = {
         summary={["2 changes are not live yet."]}
         issues={[]}
         dirty
-        saving={false}
+        pending={false}
         onSave={() => {}}
         onDiscard={() => {}}
         onCancel={() => {}}

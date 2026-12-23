@@ -26,7 +26,7 @@ const Demo = ({
   return (
     <CodeEditor
       value={value}
-      onChange={setValue}
+      onValueChange={setValue}
       language={language}
       minHeight={minHeight}
     />

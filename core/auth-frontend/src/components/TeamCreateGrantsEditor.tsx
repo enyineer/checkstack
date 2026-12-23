@@ -138,7 +138,7 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
                       checked={granted}
                       disabled={!canManage || rowPending}
                       onCheckedChange={() => toggle(kind.resourceType, granted)}
-                      aria-label={`Allow ${kind.label} creation`}
+                      ariaLabel={`Allow ${kind.label} creation`}
                     />
                   </div>
                 );

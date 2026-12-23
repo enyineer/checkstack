@@ -18,7 +18,7 @@ export interface PanelProps extends React.HTMLAttributes<HTMLElement> {
    * `raised` (default): the card fill, for a box that groups controls or
    * facts. `inset`: the well fill, for read-only content (output, notes).
    */
-  tone?: keyof typeof TONE_CLASS;
+  surface?: keyof typeof TONE_CLASS;
   /** Inner padding. Default `md` (12px). */
   padding?: keyof typeof PADDING_CLASS;
   /** Render as another element (`section`, `article`, `li`, `dl`). Default `div`. */
@@ -33,14 +33,14 @@ export interface PanelProps extends React.HTMLAttributes<HTMLElement> {
  * page-level surface is a `Card`; a box inside those is a `Panel`.
  */
 export const Panel = React.forwardRef<HTMLElement, PanelProps>(
-  ({ tone = "raised", padding = "md", as = "div", className, ...props }, ref) => {
+  ({ surface = "raised", padding = "md", as = "div", className, ...props }, ref) => {
     const Component = as as React.ElementType;
     return (
       <Component
         ref={ref}
         className={cn(
           "rounded-md border border-border",
-          TONE_CLASS[tone],
+          TONE_CLASS[surface],
           PADDING_CLASS[padding],
           className,
         )}

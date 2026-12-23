@@ -1,17 +1,18 @@
-import { Chip, cn } from "@checkstack/ui";
+import { Chip, cn, type Tone } from "@checkstack/ui";
 import { SEVERITY_BANDS, type SeverityBand } from "@checkstack/logstream-common";
 import {
   severityBandIcon,
   severityBandLabel,
   severityBandToTone,
+  type SeverityBandTone,
 } from "../lib/severity-tone";
 
-const CHIP_TONE = {
-  error: "down",
-  warn: "degraded",
+const CHIP_TONE: Record<SeverityBandTone, Tone> = {
+  error: "danger",
+  warn: "warning",
   info: "info",
   neutral: "neutral",
-} as const;
+};
 
 export interface SeverityBandPillsProps {
   /** Currently selected bands; empty = no severity filter (all bands). */

@@ -205,7 +205,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
       description: "You have unsaved changes. Are you sure you want to discard them?",
       confirmLabel: "Discard",
       cancelLabel: "Keep editing",
-      variant: "warning",
+      tone: "warning",
     },
   });
 
@@ -314,7 +314,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
     >
       <EditorBody index={editor.indexProps}>
         {fromProblemIds.length > 0 && (
-          <Alert variant="info">
+          <Alert tone="info">
             <AlertIcon>
               <LinkHorizontal className="h-4 w-4" aria-hidden />
             </AlertIcon>
@@ -382,7 +382,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
             <MarkdownEditor
               id="incident-description"
               value={draft.description}
-              onChange={(description) => update({ description })}
+              onValueChange={(description) => update({ description })}
               onMentionSearch={onMentionSearch}
               placeholder="What users notice and what you know so far"
               rows={5}
@@ -411,14 +411,14 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
               resourceType={catalogResourceTypes.system}
               action={systemPickAction}
               noun="system"
-              multiple
+              mode="multiple"
               value={draft.systemIds}
-              onChange={(systemIds) => {
+              onValueChange={(systemIds) => {
                 setTouched((prev) => ({ ...prev, systems: true }));
                 update({ systemIds });
               }}
               invalid={Boolean(showError("systems"))}
-              aria-describedby={showError("systems") ? "incident-systems-error" : undefined}
+              ariaDescribedBy={showError("systems") ? "incident-systems-error" : undefined}
             />
             <FormError id="incident-systems-error" className="text-xs">
               {showError("systems")}
@@ -495,7 +495,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
           summary={incidentSaveSummary({ mode, draft, fromProblemCount: fromProblemIds.length })}
           issues={submitAttempted ? issues : []}
           dirty={dirty}
-          saving={mutation.isPending}
+          pending={mutation.isPending}
           onSave={save}
           onDiscard={() => void discard()}
           onCancel={() => void leave()}

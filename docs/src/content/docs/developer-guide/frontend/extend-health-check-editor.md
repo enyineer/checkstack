@@ -235,7 +235,7 @@ export default function QueueAlertsSection({
     <section className="space-y-2 rounded-md border border-border bg-card p-3">
       <SectionHeader title="Queue alerts" />
       <Toggle
-        aria-label="Alert on queue depth"
+        ariaLabel="Alert on queue depth"
         checked={enabled}
         disabled={readOnly}
         onCheckedChange={(next) => {

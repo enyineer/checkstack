@@ -42,7 +42,7 @@ function PanelSection({
 }) {
   return (
     <section className="space-y-1.5 border-t border-border px-4 py-3">
-      <Subheading tone="label">{title}</Subheading>
+      <Subheading variant="label">{title}</Subheading>
       {children}
     </section>
   );

@@ -152,7 +152,7 @@ export function DeliveryScheduleSection() {
               <FormRow label="From">
                 <TimeOfDayInput
                   value={quietHours.start}
-                  onChange={(start) => {
+                  onValueChange={(start) => {
                     if (start) setQuiet({ start });
                   }}
                 />
@@ -160,7 +160,7 @@ export function DeliveryScheduleSection() {
               <FormRow label="Until">
                 <TimeOfDayInput
                   value={quietHours.end}
-                  onChange={(end) => {
+                  onValueChange={(end) => {
                     if (end) setQuiet({ end });
                   }}
                 />
@@ -245,7 +245,7 @@ export function DeliveryScheduleSection() {
                       <Label className="block">Send the daily digest at</Label>
                       <TimeOfDayInput
                         value={channel.dailyAt}
-                        onChange={(dailyAt) => {
+                        onValueChange={(dailyAt) => {
                           if (dailyAt) setChannel(info.strategyId, { dailyAt });
                         }}
                       />
@@ -283,7 +283,7 @@ export function DeliveryScheduleSection() {
           </div>
         )}
 
-        {problem && <Alert variant="error">{problem}</Alert>}
+        {problem && <Alert tone="danger">{problem}</Alert>}
         <div className="flex items-center justify-end gap-2">
           <Button
             variant="secondary"

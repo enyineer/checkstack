@@ -59,7 +59,7 @@ export function ValidationResultView({ result }: ValidationResultViewProps) {
   const { summary } = result;
   return (
     <div className="space-y-4" aria-live="polite">
-      <Alert variant={result.valid ? "success" : "error"}>
+      <Alert tone={result.valid ? "success" : "danger"}>
         <AlertIcon>
           {result.valid ? <CheckCircle2 className="size-4" aria-hidden /> : <XCircle className="size-4" aria-hidden />}
         </AlertIcon>
@@ -145,7 +145,7 @@ export function ValidationResultView({ result }: ValidationResultViewProps) {
 
       {result.applyOrder.length > 0 && (
         <div className="text-sm">
-          <Subheading level={4} className="mb-1">Apply order</Subheading>
+          <Subheading headingLevel={4} className="mb-1">Apply order</Subheading>
           <ol className="list-decimal space-y-0.5 pl-5 text-muted-foreground">
             {result.applyOrder.map((entry) => (
               <li key={`${entry.kind}/${entry.name}`}>
@@ -201,7 +201,7 @@ export function ValidateYamlPanel({
         {pending ? "Validating" : "Validate"}
       </Button>
       {errorMessage && (
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertIcon>
             <XCircle className="size-4" aria-hidden />
           </AlertIcon>

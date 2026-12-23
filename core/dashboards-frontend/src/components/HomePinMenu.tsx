@@ -45,7 +45,7 @@ export const HomePinMenu: React.FC<{ dashboardId: string }> = ({ dashboardId }) 
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-1">
-        <MenuList label="Pin to home" onClose={() => setOpen(false)}>
+        <MenuList ariaLabel="Pin to home" onClose={() => setOpen(false)}>
           {pinnedForMe ? (
             <DropdownMenuItem
               icon={<PinOff className="h-4 w-4" />}

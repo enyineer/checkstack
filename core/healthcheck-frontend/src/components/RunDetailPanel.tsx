@@ -293,7 +293,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
                   ...(run.environmentId ? { environmentId: run.environmentId } : {}),
                   ...(run.sourceId ? { satelliteId: run.sourceId } : {}),
                 }),
-              running: testNow.isPending,
+              pending: testNow.isPending,
             }
           : {})}
       />

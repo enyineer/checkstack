@@ -89,13 +89,13 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
       <div className="flex-1">
         <ResourcePicker
           value={value || null}
-          onChange={(next) => onChange(typeof next === "string" ? next : "")}
+          onValueChange={(next) => onChange(typeof next === "string" ? next : "")}
           search={source.search}
           resolveSelected={source.resolveSelected}
           noun="system"
           placeholder="Pick a system"
           disabled={disabled}
-          aria-label="System"
+          ariaLabel="System"
         />
       </div>
       <Button

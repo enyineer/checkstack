@@ -158,7 +158,7 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
     return (
       <SectionCard title="Your dashboards">
         <SectionCardMessage
-          tone="error"
+          kind="error"
           action={
             <SectionCardAction onClick={() => void home.refetch()}>Retry</SectionCardAction>
           }
@@ -243,7 +243,7 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
       {dashboards.length === 0 ? (
         available.state === "error" ? (
           <SectionCardMessage
-            tone="error"
+            kind="error"
             action={
               <SectionCardAction onClick={() => void available.refetch()}>
                 Retry

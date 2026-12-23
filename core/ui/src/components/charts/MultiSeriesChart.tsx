@@ -475,7 +475,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
 
   if (model === null) {
     return (
-      <ChartNoData label={description} height={height} className={className} />
+      <ChartNoData ariaLabel={description} height={height} className={className} />
     );
   }
 

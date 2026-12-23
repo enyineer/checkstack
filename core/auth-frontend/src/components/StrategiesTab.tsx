@@ -38,7 +38,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
   return (
     <div className="space-y-4">
       {noMethodEnabled({ strategies }) && (
-        <Alert variant="warning">
+        <Alert tone="warning">
           <AlertIcon>
             <Shield className="h-4 w-4" />
           </AlertIcon>
