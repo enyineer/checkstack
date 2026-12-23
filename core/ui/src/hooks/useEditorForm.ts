@@ -35,8 +35,12 @@ export interface UseEditorFormOptions<TData, TForm> {
    * {@link EditorLoaderOptions}; pass them to the query:
    *
    * ```ts
-   * useLoader: (options) =>
-   *   client.getThing.useGatedQuery({ id }, { ...options, enabled: isEdit }),
+   * const client = usePluginClient(StationApi);
+   * const editor = useEditorForm({
+   *   useLoader: (options) => client.getStation.useGatedQuery({ id }, { ...options, enabled: id !== "new" }),
+   *   toForm: (station) => ({ name: station.name }),
+   *   initial: { name: "" },
+   * });
    * ```
    *
    * Omit it when the record is already in hand (`data`, e.g. a prop) or the
@@ -158,17 +162,18 @@ const DENIED_ERROR = Object.assign(new Error("You do not have access to this."),
  * owning plugin's queries.
  *
  * ```tsx
+ * const client = usePluginClient(StationApi);
  * const editor = useEditorForm({
- *   useLoader: (options) => client.getConfiguration.useGatedQuery(undefined, options),
- *   toForm: (config) => ({ pluginId: config.pluginId, config: config.config }),
- *   initial: { pluginId: "", config: {} },
+ *   useLoader: (options) => client.getStation.useGatedQuery({ id }, options),
+ *   toForm: (station) => ({ name: station.name }),
+ *   initial: { name: "" },
  * });
- * const save = client.updateConfiguration.useMutation({
- *   toast: { ok: "Configuration saved", fail: "Failed to save configuration" },
+ * const save = client.updateStation.useMutation({
+ *   toast: { ok: "Station saved", fail: "Failed to save station" },
  * });
  * <Button
  *   disabled={!editor.dirty || editor.isSubmitting}
- *   onClick={() => editor.submit((form) => save.mutateAsync(form))}
+ *   onClick={() => editor.submit((form) => save.mutateAsync({ id, ...form }))}
  * >
  *   Save
  * </Button>

@@ -1,5 +1,5 @@
 import { testPluginMetadata, Versioned, secret } from "@checkstack/common";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";

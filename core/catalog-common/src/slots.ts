@@ -277,15 +277,24 @@ export interface CatalogBrowseDataBoundarySlotContext {
  *
  * @example
  * // In a data-provider plugin (e.g. dashboard-frontend)
- * import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
+ * import {
+ *   CatalogBrowseDataBoundarySlot,
+ *   type CatalogBrowseDataBoundarySlotContext,
+ * } from "@checkstack/catalog-common";
+ * import type { ReactNode } from "react";
+ *
+ * const Boundary = ({
+ *   systemIds,
+ *   children,
+ * }: CatalogBrowseDataBoundarySlotContext & { children?: ReactNode }) => (
+ *   <MyBulkDataProvider systemIds={systemIds}>{children}</MyBulkDataProvider>
+ * );
  *
  * // const ext = extensionScope({ plugin: pluginMetadata });
  * extensions: [
  *   ext.slot(CatalogBrowseDataBoundarySlot, {
  *     id: "catalog-browse-boundary",
- *     component: ({ systemIds, children }) => (
- *       <MyBulkDataProvider systemIds={systemIds}>{children}</MyBulkDataProvider>
- *     ),
+ *     component: Boundary,
  *   }),
  * ]
  */

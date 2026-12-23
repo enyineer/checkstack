@@ -56,6 +56,9 @@ function visibleTextNodes({ root }: { root: Node }): string[] {
  * A user reads the definition's display name, never its id (DESIGN.md R6); the
  * renderer must resolve names through `<DefinitionName/>` or a payload field.
  * Ids inside `[data-id-display]` (shown on purpose) are ignored.
+ *
+ * @public A test of a component that renders definitions checks that no raw id is
+ * shown.
  */
 export function assertNoDefinitionIdLeak({
   container,
@@ -90,9 +93,14 @@ export function assertNoDefinitionIdLeak({
  * kind's schema produces.
  *
  * ```tsx
+ * const queueLagEvidence = defineProblemEvidenceRenderer({
+ *   scope: ext,
+ *   kind: queueLagProblem,
+ *   component: ({ evidence }) => <p>{evidence.pending} jobs waiting</p>,
+ * });
  * const { text, empty } = renderProblemEvidence({
- *   renderer: sloBreachEvidence,
- *   evidence: { systemName: "Payments", target: 99.9, ... },
+ *   renderer: queueLagEvidence,
+ *   evidence: { pending: 120, lagSeverity: "warning", warningThreshold: 100, criticalThreshold: 500 },
  * });
  * ```
  */

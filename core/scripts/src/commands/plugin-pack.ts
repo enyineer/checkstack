@@ -5,11 +5,11 @@ import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { create as tarCreate } from "tar";
 import {
-  hasFrontendPart,
   pluginBundleManifestSchema,
   type InstallPackageMetadata,
   type PluginBundleManifest,
 } from "@checkstack/common";
+import { hasFrontendPart } from "@checkstack/common/host";
 import { runDoctor } from "../doctor/doctor";
 import { readPluginIdFromCode } from "../doctor/plugin-id-from-code";
 import { describePackages, formatReport } from "../doctor/report";

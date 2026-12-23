@@ -1,15 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { loadAjv } from "../DynamicForm/ajv-loader";
 import type { JsonSchema } from "../DynamicForm/types";
-import {
-  mergeSectionValue,
-  schemaFieldAnchor,
-  schemaSectionIssues,
-  schemaSectionSummary,
-  sectionOfFieldPath,
-  serverFieldIssues,
-  splitSchemaSections,
-} from "./schema-sections.logic";
+import { mergeSectionValue, schemaFieldAnchor, schemaSectionIssues, schemaSectionSummary, splitSchemaSections } from "./schema-sections.logic";
 
 // Ajv / the XML parser load lazily in the app; the app primes them on mount.
 beforeAll(async () => {
@@ -240,26 +232,6 @@ describe("schemaSectionIssues", () => {
     });
     expect(issues.map((issue) => issue.anchor)).toEqual(["p-allowList[1].name"]);
     expect(issues[0]!.message).toBe("Allow list 2: enter a name");
-  });
-});
-
-describe("server field errors", () => {
-  const sections = splitSchemaSections({ schema });
-
-  it("finds the section of a field path by its top-level key", () => {
-    expect(sectionOfFieldPath({ sections, path: "authToken" })).toBe("access");
-    expect(sectionOfFieldPath({ sections, path: "target.deep" })).toBe("repository");
-    expect(sectionOfFieldPath({ sections, path: "unknown" })).toBeUndefined();
-  });
-
-  it("turns them into issues of the right section, dropping unknown fields", () => {
-    expect(
-      serverFieldIssues({
-        sections,
-        idPrefix: "p",
-        errors: { syncInterval: "Too low", nope: "ignored" },
-      }),
-    ).toEqual([{ section: "sync", anchor: "p-syncInterval", message: "Sync every: too low" }]);
   });
 });
 

@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import {
   SECRET_CLEAR_SENTINEL,
-  redactSchema,
   secretSchemaPaths,
   secretsOptionalSchema,
   configString,
   secret,
 } from "@checkstack/common";
+import { redactSchema } from "@checkstack/common/host";
 import { z } from "zod";
 import { SecretReentryError, mergeConfigSecrets, redactConfigSecrets, storedSecretFieldsOf, visitConfigSecrets } from "./index";
 import {

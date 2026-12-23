@@ -7,10 +7,7 @@
 import { parseInstanceNamespace } from "@checkstack/backend-api/host";
 import path from "node:path";
 
-import {
-  devStateEnvDefaults,
-  devStatePaths,
-} from "@checkstack/backend-api/dev-state";
+import { devStateEnvDefaults, devStatePaths } from "@checkstack/backend-api/host/dev-state";
 
 const paths = devStatePaths({
   repoRoot: path.resolve(import.meta.dir, "..", "..", ".."),

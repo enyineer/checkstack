@@ -14,10 +14,10 @@
  */
 
 export {
-  toWireSpan,
   type SatelliteSpan,
   type SatelliteTraceBatchItem,
 } from "@checkstack/tracestream-common";
+export { toWireSpan } from "@checkstack/tracestream-common/host";
 
 /** The telemetry kind the agent tags forwarded trace batches with. */
 export const TRACESTREAM_TELEMETRY_KIND = "tracestream.forward";

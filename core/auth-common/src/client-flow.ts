@@ -16,7 +16,11 @@ import { resolveText, type Text } from "@checkstack/common";
  * unavailable instead of crashing.
  */
 
-/** Field types the login page renders with a dedicated control. */
+/**
+ * Field types the login page renders with a dedicated control.
+ *
+ * @public A sign-in method picks the type of its form fields from it.
+ */
 export const KNOWN_AUTH_FIELD_TYPES = [
   "text",
   "password",

@@ -35,11 +35,6 @@ type NewForYouReason = "new-chapter" | "gained-access" | "updated";
 const TOUR_ANCHOR_ATTRIBUTE: "data-tour"
 ```
 
-### TOUR_CHAPTER_ALIASES
-```ts
-const TOUR_CHAPTER_ALIASES: Readonly<Record<string, string>>
-```
-
 ### TOUR_CHAPTER_PARAM
 ```ts
 const TOUR_CHAPTER_PARAM: "chapter"
@@ -53,11 +48,6 @@ const TOUR_PANEL_ID: "tour"
 ### TOUR_PANEL_PARAM
 ```ts
 const TOUR_PANEL_PARAM: "panel"
-```
-
-### TOUR_SNOOZE_DAYS
-```ts
-const TOUR_SNOOZE_DAYS: 3
 ```
 
 ### TOUR_WELCOME_TIP_LOCAL_ID
@@ -185,19 +175,9 @@ const TourStepSummarySchema: z.ZodObject<{ title: z.ZodString; text: z.ZodString
 interface UsableChapter { chapter: TourChapterDef; level: CapabilityLevel; }
 ```
 
-### WELCOME_MAX_CHAPTERS
-```ts
-const WELCOME_MAX_CHAPTERS: 6
-```
-
 ### accessFingerprint
 ```ts
 function accessFingerprint({ teamIds, accessibleTypes, usable, }: { teamIds: readonly string[]; accessibleTypes: Partial<Record<"read" | "operate" | "manage", readonly string[]>>; usable: readonly UsableChapter[]; }): string
-```
-
-### brandTourContribution
-```ts
-function brandTourContribution({ chapters, steps, exempt, }: { chapters: TourChapterDef[]; steps: TourStepContribution[]; exempt: TourExemption[]; }): TourContribution
 ```
 
 ### buildTourSearch
@@ -268,11 +248,6 @@ function highestUsableLevel({ chapter, verdicts, }: { chapter: TourChapterDef; v
 ### isViewOnly
 ```ts
 function isViewOnly({ chapter, level, }: { chapter: TourChapterDef; level: CapabilityLevel; }): boolean
-```
-
-### levelDefFor
-```ts
-function levelDefFor({ chapter, level, }: { chapter: TourChapterDef; level: CapabilityLevel; }): TourLevelDef | undefined
 ```
 
 ### orderChapters

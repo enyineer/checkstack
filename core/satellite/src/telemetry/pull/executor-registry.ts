@@ -17,7 +17,7 @@
  * and tested.
  */
 
-import type { SatellitePullExecutor } from "@checkstack/telemetry-common";
+import type { SatellitePullExecutor } from "@checkstack/telemetry-common/host";
 
 export class TelemetryPullExecutorRegistry {
   private readonly executors = new Map<string, SatellitePullExecutor>();

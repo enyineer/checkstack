@@ -1,10 +1,6 @@
 import { ServiceRef } from "@checkstack/backend-api";
-import {
-  corePluginMetadata,
-  parseQualifiedId,
-  pluginError,
-  type PluginIdentity,
-} from "@checkstack/common";
+import { parseQualifiedId, type PluginIdentity } from "@checkstack/common";
+import { corePluginMetadata, pluginError } from "@checkstack/common/host";
 
 type ServiceFactory<T> = (metadata: PluginIdentity) => T | Promise<T>;
 

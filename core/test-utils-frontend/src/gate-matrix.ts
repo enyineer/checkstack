@@ -1,18 +1,13 @@
 import {
   DEV_PERSONAS,
-  devPersonaPrincipal,
   evaluateGate,
-  gateRules,
-  gateTeamTypes,
   type AccessRule,
   type DevPersona,
   type Gate,
 } from "@checkstack/common";
-import {
-  resolveAppRoute,
-  resolvePluginRoutes,
-  type FrontendPlugin,
-} from "@checkstack/frontend-api";
+import { devPersonaPrincipal, gateRules, gateTeamTypes } from "@checkstack/common/host";
+import { resolvePluginRoutes, type FrontendPlugin } from "@checkstack/frontend-api";
+import { resolveAppRoute } from "@checkstack/frontend-api/host";
 
 /**
  * The persona gate matrix: for every route a plugin declares (its own routes
@@ -83,7 +78,11 @@ export interface BuildGateMatrixOptions {
   guestRules?: readonly string[];
 }
 
-/** Resolve a plugin's routes and evaluate each gate for each persona. */
+/**
+ * Resolve a plugin's routes and evaluate each gate for each persona.
+ *
+ * @public A test reads which persona may open which page.
+ */
 export function buildGateMatrix({
   plugin,
   plugins,
@@ -193,6 +192,8 @@ function renderMatrix({ matrix }: { matrix: GateMatrix }): string {
  * difference (empty when they agree): a persona that may open a route it
  * should not (or the reverse), a route the plugin declares but the
  * expectation does not mention, an expected route the plugin does not declare.
+ *
+ * @public A test compares the pages each persona may open with the expected ones.
  */
 export function diffGateMatrix({
   matrix,
@@ -242,10 +243,10 @@ export function diffGateMatrix({
  *
  * ```ts
  * expectGateMatrix({
- *   plugin: myPlugin,
+ *   plugin: stationFrontendPlugin,
  *   expected: {
- *     "my-plugin.home": ["admin", "editor", "viewer"],
- *     "my-plugin.create": ["admin", "editor"],
+ *     "stations.home": ["admin", "editor", "viewer"],
+ *     "stations.create": ["admin", "editor"],
  *   },
  * });
  * ```

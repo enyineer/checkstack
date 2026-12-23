@@ -4,15 +4,14 @@ import { readFileSync } from "node:fs";
 import { Glob } from "bun";
 import { z } from "zod";
 import {
-  configRegistry,
   isSecretSchema,
-  redactSchema,
   schemaAlternatives,
-  schemaHasSecret,
   secretSchemaPaths,
   secretsOptionalSchema,
   toJsonSchema,
 } from "../../core/common/src/index.ts";
+import { configRegistry } from "../../core/common/src/zod-config.ts";
+import { redactSchema, schemaHasSecret } from "../../core/common/src/secret-schema.ts";
 
 /**
  * The behavior every stored config schema with a `secret()` must have, checked

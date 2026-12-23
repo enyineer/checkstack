@@ -107,7 +107,7 @@ type DashboardIcon = React.ComponentType<{ className?: string; }>;
 
 ### DashboardSchema
 ```ts
-const DashboardSchema: z.ZodObject<{ description: z.ZodNullable<z.ZodString>; title: z.ZodString; id: z.ZodString; tags: z.ZodArray<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; systemId: z.ZodNullable<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: "team"; }>; createdBy: z.ZodNullable<z.ZodSt ...[len=1264 sha1=c55c0bcebafc]
+const DashboardSchema: z.ZodObject<{ id: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; title: z.ZodString; systemId: z.ZodNullable<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: "team"; }>; createdBy: z.ZodNullable<z.ZodSt ...[len=1264 sha1=cc2ed366442e]
 ```
 
 ### DashboardSettings
@@ -202,7 +202,7 @@ interface DashboardWidgetSpec { id: string; label: Text; description: Text; defa
 
 ### DashboardsApi
 ```ts
-const DashboardsApi: ClientDefinition<{ listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "rol ...[len=14406 sha1=9e85ea51c6f8]
+const DashboardsApi: ClientDefinition<{ listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "rol ...[len=14406 sha1=4de86d0c8633]
 ```
 
 ### DataFrame
@@ -345,19 +345,9 @@ type LogsOptions = z.infer<typeof LogsOptionsSchema>;
 const LogsOptionsSchema: z.ZodObject<{ showTime: z.ZodDefault<z.ZodBoolean>; wrapLines: z.ZodDefault<z.ZodBoolean>; sortOrder: z.ZodDefault<z.ZodEnum<{ desc: "desc"; asc: "asc"; }>>; }, z.core.$strip>
 ```
 
-### MAX_EXPLORE_QUERY_PARAM_LENGTH
-```ts
-const MAX_EXPLORE_QUERY_PARAM_LENGTH: 8000
-```
-
 ### MissingCapability
 ```ts
 interface MissingCapability { capabilityId: string; title: string; publicSafe: boolean; }
-```
-
-### PUBLISHED_DASHBOARDS_CAPABILITY_ID
-```ts
-const PUBLISHED_DASHBOARDS_CAPABILITY_ID: "dashboards.viewPublished"
 ```
 
 ### Panel
@@ -687,7 +677,7 @@ const dashboardsCapabilities: Record<"view" | "build" | "viewPublished" | "setHo
 
 ### dashboardsContract
 ```ts
-const dashboardsContract: { listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: " ...[len=14393 sha1=ab0f5ac41bb9]
+const dashboardsContract: { listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: " ...[len=14393 sha1=b130c2fb8d5b]
 ```
 
 ### dashboardsHomeRule
@@ -750,11 +740,6 @@ function defineVisualizationSpec<T extends DataSourceQuery, TIn extends DataSour
 function describePublicAccessGap({ gap, }: { gap: PublicAccessGap; }): string
 ```
 
-### documentVersionOf
-```ts
-function documentVersionOf({ document, }: { document: StoredDocument; }): number
-```
-
 ### findPublicAccessGaps
 ```ts
 function findPublicAccessGaps({ requirements, registry, anonymousRules, }: { requirements: readonly DataSourceRequirement[]; registry: CapabilityRegistry; anonymousRules: readonly string[]; }): PublicAccessGap[]
@@ -798,11 +783,6 @@ function resolveDataSourceRequirement({ spec, }: { spec: Pick<DashboardDataSourc
 ### stampDocumentVersion
 ```ts
 function stampDocumentVersion({ document, version, }: { document: StoredDocument; version: number; }): StoredDocument
-```
-
-### stripDocumentVersion
-```ts
-function stripDocumentVersion({ document, }: { document: StoredDocument; }): StoredDocument
 ```
 
 ### toDashboardExport

@@ -40,6 +40,8 @@ export interface UseBandHoverResult {
  * `insetLeftFraction` / `insetRightFraction` carve axis gutters out of the
  * measured width (e.g. a 44/720 left gutter on `TimeSeriesChart`); they apply
  * to the band/point modes only - `positions` are already container-relative.
+ *
+ * @public A chart you draw yourself gets the kit's hover behavior.
  */
 export function useBandHover({
   count,

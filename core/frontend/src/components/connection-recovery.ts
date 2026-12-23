@@ -1,4 +1,4 @@
-import { isUnreachableError } from "@checkstack/common";
+import { isUnreachableError } from "@checkstack/common/host";
 import { backoffMs } from "@checkstack/frontend-api";
 import type { AppQueryClient } from "@checkstack/frontend-api/host";
 

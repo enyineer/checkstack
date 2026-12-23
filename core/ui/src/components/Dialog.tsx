@@ -28,6 +28,7 @@ const DialogTrigger: React.ForwardRefExoticComponent<
 
 const DialogPortal: React.FC<DialogPortalProps> = DialogPrimitive.Portal;
 
+/** @public Closes the dialog from a button of your own. */
 const DialogClose: React.ForwardRefExoticComponent<
   PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
 > = DialogPrimitive.Close;

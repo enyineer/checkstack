@@ -180,11 +180,6 @@ const pluginMetadata: { pluginId: string; title: string; }
 function pluginOriginLabel({ installedByYou, }: { installedByYou: boolean; }): "Built in" | "Installed by you"
 ```
 
-### pluginmanagerCapabilities
-```ts
-const pluginmanagerCapabilities: Record<"view" | "manage", CapabilityDefinition>
-```
-
 ### uninstallPreviewSchema
 ```ts
 const uninstallPreviewSchema: z.ZodObject<{ pluginName: z.ZodString; siblings: z.ZodArray<z.ZodString>; dependents: z.ZodArray<z.ZodString>; schemasToDrop: z.ZodArray<z.ZodString>; schemasKept: z.ZodArray<z.ZodObject<{ schema: z.ZodString; ownedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; pluginConfigCount: z.ZodNumber; }, z.core.$strip>

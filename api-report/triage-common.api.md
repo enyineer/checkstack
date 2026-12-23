@@ -775,11 +775,6 @@ function isHomeWallLinkScope(scope: WallLinkScope): scope is HomeWallLinkScope
 function isQualifiedRuleGranted({ granted, ruleId, }: { granted: readonly string[]; ruleId: string; }): boolean
 ```
 
-### issueStatusForEnvironment
-```ts
-function issueStatusForEnvironment({ environmentId, issues, }: { environmentId: string; issues: readonly ScopedIssueStatus[]; }): StatusKind | null
-```
-
 ### overlayStatusVerdicts
 ```ts
 function overlayStatusVerdicts<T extends { systemId: string; status: StatusKind; }>({ items, verdicts, }: { items: readonly T[]; verdicts: ReadonlyMap<string, StatusKind | null> | undefined; }): Array<Omit<T, "status"> & { status: StatusKind; }>
@@ -788,11 +783,6 @@ function overlayStatusVerdicts<T extends { systemId: string; status: StatusKind;
 ### parseCoverageGapParams
 ```ts
 function parseCoverageGapParams({ params, }: { params: URLSearchParams; }): CoverageGapParams | undefined
-```
-
-### parseHomeScope
-```ts
-function parseHomeScope({ value, }: { value: string | null | undefined; }): TriageScope | undefined
 ```
 
 ### planHomePreferencesImport
@@ -850,11 +840,6 @@ function signalStatusKind({ signal, }: { signal: Pick<SystemSignal, "status" | "
 function sinceFromGroups({ groups, }: { groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "since">>; }): Map<string, Date | null>
 ```
 
-### statusTone
-```ts
-function statusTone({ status }: { status: StatusKind; }): TriageTone
-```
-
 ### toneToSeverity
 ```ts
 function toneToSeverity({ tone }: { tone: TriageTone; }): TriageSeverity
@@ -903,11 +888,6 @@ function verdictReason({ group, includeTitle, }: { group: { issues: ReadonlyArra
 ### verdictsFromGroups
 ```ts
 function verdictsFromGroups({ groups, }: { groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "status">>; }): Map<string, StatusKind | null>
-```
-
-### wallLinkViewProblems
-```ts
-function wallLinkViewProblems({ view, scope, }: { view: WallLinkView; scope: WallLinkScope; environmentId?: string | null; }): string[]
 ```
 
 ### wallLinksSettingsPage

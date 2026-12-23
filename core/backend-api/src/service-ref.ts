@@ -24,6 +24,10 @@ export interface CreateServiceRefInput {
  *
  * @example
  * ```ts
+ * export interface Stations {
+ *   nameOf(args: { id: string }): Promise<string | undefined>;
+ * }
+ *
  * export const stationsRef = createServiceRef<Stations>({
  *   plugin: pluginMetadata,
  *   id: "stations",

@@ -151,8 +151,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  *
  * @example
  * ```ts
+ * const WidgetConfigSchema = z.object({ label: z.string(), size: z.number().default(1) });
+ * const stored = { label: "Latency", size: 2 };
+ *
  * const next = WidgetConfigSchema.parse(
- *   mergePartialUpdate({ schema: WidgetConfigSchema, current: stored, update: input }),
+ *   mergePartialUpdate({ schema: WidgetConfigSchema, current: stored, update: { size: 3 } }),
  * );
  * ```
  */

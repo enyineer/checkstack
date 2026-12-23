@@ -4,7 +4,6 @@ import { Menu, Sparkles } from "lucide-react";
 import {
   ExtensionComponent,
   ExtensionSlot,
-  ShellQueries,
   TopBarActionsSlot,
   TopBarScopeSlot,
   ShellRightPanelSlot,
@@ -13,6 +12,7 @@ import {
   useText,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
+import { ShellQueries } from "@checkstack/frontend-api/host";
 import {
   AppMark,
   cn,

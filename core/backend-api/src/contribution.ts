@@ -1,9 +1,5 @@
-import {
-  parseQualifiedId,
-  pluginError,
-  qualifyId,
-  type PluginMetadata,
-} from "@checkstack/common";
+import { parseQualifiedId, qualifyId, type PluginMetadata } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { z } from "zod";
 import { auditConfigBounds } from "./config-audit";
 import type { ExtensionPoint } from "./extension-point";

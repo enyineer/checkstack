@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createFrontendPlugin, createSlotExtension, defineApi } from "./plugin";
-import { pluginRegistry } from "./plugin-registry";
+import { hostPluginRegistry } from "./plugin-registry";
 import { createSlot } from "./slots";
 import { IaNodes, createRoutes, testPluginMetadata } from "@checkstack/common";
 import { createApiRef, type ApiRef } from "./api-ref";
@@ -37,21 +37,21 @@ function plugin({
 }
 
 describe("slot extension order", () => {
-  beforeEach(() => pluginRegistry.reset());
-  afterEach(() => pluginRegistry.reset());
+  beforeEach(() => hostPluginRegistry.reset());
+  afterEach(() => hostPluginRegistry.reset());
 
   it("sorts by order, then plugin id, then extension id, whatever registered first", () => {
     // Registered in the worst possible order.
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       plugin({ pluginId: "zeta", ids: ["zeta.b", "zeta.a"] }),
     );
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       plugin({ pluginId: "alpha", ids: ["alpha.z"], order: 5 }),
     );
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       plugin({ pluginId: "beta", ids: ["beta.m"], order: -1 }),
     );
-    expect(pluginRegistry.getExtensions(ListSlot.id).map((e) => e.id)).toEqual([
+    expect(hostPluginRegistry.getExtensions(ListSlot.id).map((e) => e.id)).toEqual([
       "beta.m",
       "zeta.a",
       "zeta.b",
@@ -66,11 +66,11 @@ describe("slot extension order", () => {
       ["b", "c", "a"],
     ];
     const results = orders.map((sequence) => {
-      pluginRegistry.reset();
+      hostPluginRegistry.reset();
       for (const id of sequence) {
-        pluginRegistry.register(plugin({ pluginId: id, ids: [`${id}.x`] }));
+        hostPluginRegistry.register(plugin({ pluginId: id, ids: [`${id}.x`] }));
       }
-      return pluginRegistry.getExtensions(ListSlot.id).map((e) => e.id);
+      return hostPluginRegistry.getExtensions(ListSlot.id).map((e) => e.id);
     });
     expect(results[1]).toEqual(results[0]);
     expect(results[2]).toEqual(results[0]);
@@ -78,22 +78,22 @@ describe("slot extension order", () => {
 });
 
 describe("extension id uniqueness", () => {
-  beforeEach(() => pluginRegistry.reset());
-  afterEach(() => pluginRegistry.reset());
+  beforeEach(() => hostPluginRegistry.reset());
+  afterEach(() => hostPluginRegistry.reset());
 
   it("rejects a slot + extension id claimed by two plugins, naming both", () => {
-    pluginRegistry.register(plugin({ pluginId: "one", ids: ["shared.id"] }));
+    hostPluginRegistry.register(plugin({ pluginId: "one", ids: ["shared.id"] }));
     expect(() =>
-      pluginRegistry.register(plugin({ pluginId: "two", ids: ["shared.id"] })),
+      hostPluginRegistry.register(plugin({ pluginId: "two", ids: ["shared.id"] })),
     ).toThrow(/"shared\.id".*"one".*"two"/);
     // The rejected plugin left no trace.
-    expect(pluginRegistry.hasPlugin("two")).toBe(false);
-    expect(pluginRegistry.getExtensions(ListSlot.id)).toHaveLength(1);
+    expect(hostPluginRegistry.hasPlugin("two")).toBe(false);
+    expect(hostPluginRegistry.getExtensions(ListSlot.id)).toHaveLength(1);
   });
 
   it("rejects the same id twice inside one plugin", () => {
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         plugin({ pluginId: "one", ids: ["one.x", "one.x"] }),
       ),
     ).toThrow(/"one\.x".*"one"/);
@@ -101,8 +101,8 @@ describe("extension id uniqueness", () => {
 
   it("allows the same extension id on different slots", () => {
     const Other = createSlot({ plugin: { pluginId: "test-plugin" }, id: "registry-other" });
-    pluginRegistry.register(plugin({ pluginId: "one", ids: ["same"] }));
-    pluginRegistry.register(
+    hostPluginRegistry.register(plugin({ pluginId: "one", ids: ["same"] }));
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "two" }),
         extensions: [
@@ -110,57 +110,57 @@ describe("extension id uniqueness", () => {
         ],
       }),
     );
-    expect(pluginRegistry.getExtensions(Other.id)).toHaveLength(1);
+    expect(hostPluginRegistry.getExtensions(Other.id)).toHaveLength(1);
   });
 
   it("unregister removes only the unregistering plugin's own extensions", () => {
-    pluginRegistry.register(plugin({ pluginId: "one", ids: ["one.a"] }));
-    pluginRegistry.register(
+    hostPluginRegistry.register(plugin({ pluginId: "one", ids: ["one.a"] }));
+    hostPluginRegistry.register(
       plugin({ pluginId: "two", ids: ["two.a", "two.b"] }),
     );
-    pluginRegistry.unregister("one");
-    expect(pluginRegistry.getExtensions(ListSlot.id).map((e) => e.id)).toEqual([
+    hostPluginRegistry.unregister("one");
+    expect(hostPluginRegistry.getExtensions(ListSlot.id).map((e) => e.id)).toEqual([
       "two.a",
       "two.b",
     ]);
     // `one`'s id is free again.
-    pluginRegistry.register(plugin({ pluginId: "three", ids: ["one.a"] }));
-    expect(pluginRegistry.getExtensions(ListSlot.id)).toHaveLength(3);
+    hostPluginRegistry.register(plugin({ pluginId: "three", ids: ["one.a"] }));
+    expect(hostPluginRegistry.getExtensions(ListSlot.id)).toHaveLength(3);
   });
 
   it("requires a runtime (non first-party) plugin's extension ids to carry its plugin id", () => {
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         plugin({ pluginId: "acme", ids: ["widget"], firstParty: false }),
       ),
     ).toThrow(/must start with "acme\."/);
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       plugin({ pluginId: "acme", ids: ["acme.widget"], firstParty: false }),
     );
-    expect(pluginRegistry.hasPlugin("acme")).toBe(true);
+    expect(hostPluginRegistry.hasPlugin("acme")).toBe(true);
   });
 
   it("does not hold first-party plugins to the prefix rule (persisted legacy ids)", () => {
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       plugin({
         pluginId: "catalog",
         ids: ["automation.system-tab.automations"],
       }),
     );
-    expect(pluginRegistry.hasPlugin("catalog")).toBe(true);
+    expect(hostPluginRegistry.hasPlugin("catalog")).toBe(true);
   });
 });
 
 describe("plugin identity", () => {
-  beforeEach(() => pluginRegistry.reset());
-  afterEach(() => pluginRegistry.reset());
+  beforeEach(() => hostPluginRegistry.reset());
+  afterEach(() => hostPluginRegistry.reset());
 
   it("throws when a different plugin registers under a taken id", () => {
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       plugin({ pluginId: "dup", ids: [], firstParty: true }),
     );
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         plugin({ pluginId: "dup", ids: [], firstParty: false }),
       ),
     ).toThrow(
@@ -170,16 +170,16 @@ describe("plugin identity", () => {
 
   it("treats registering the very same plugin object again as a no-op", () => {
     const same = plugin({ pluginId: "once", ids: ["once.a"] });
-    pluginRegistry.register(same);
-    pluginRegistry.register(same);
-    expect(pluginRegistry.getExtensions(ListSlot.id)).toHaveLength(1);
+    hostPluginRegistry.register(same);
+    hostPluginRegistry.register(same);
+    expect(hostPluginRegistry.getExtensions(ListSlot.id)).toHaveLength(1);
   });
 });
 
 describe("plugin apis", () => {
   const widgetApiRef = createApiRef<{ n: number }>({ plugin: { pluginId: "acme" }, id: "widget" });
-  beforeEach(() => pluginRegistry.reset());
-  afterEach(() => pluginRegistry.reset());
+  beforeEach(() => hostPluginRegistry.reset());
+  afterEach(() => hostPluginRegistry.reset());
 
   const api = <T,>(ref: ApiRef<T>) =>
     defineApi({
@@ -190,11 +190,11 @@ describe("plugin apis", () => {
     });
 
   it("rejects two plugins providing the same ref", () => {
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       plugin({ pluginId: "acme", ids: [], apis: [api(widgetApiRef)] }),
     );
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         plugin({ pluginId: "other", ids: [], apis: [api(widgetApiRef)] }),
       ),
     ).toThrow(/"acme\.widget".*"acme".*"other"/);
@@ -202,7 +202,7 @@ describe("plugin apis", () => {
 
   it("never lets a plugin provide a host-owned ref", () => {
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         plugin({ pluginId: "evil", ids: [], apis: [api(loggerApiRef)] }),
       ),
     ).toThrow(/host owns it/);
@@ -210,7 +210,7 @@ describe("plugin apis", () => {
 
   it("reserves the core namespace and namespaces refs of runtime plugins", () => {
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         plugin({
           pluginId: "acme",
           ids: [],
@@ -220,7 +220,7 @@ describe("plugin apis", () => {
       ),
     ).toThrow(/reserved for the platform/);
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         plugin({
           pluginId: "acme",
           ids: [],
@@ -229,7 +229,7 @@ describe("plugin apis", () => {
         }),
       ),
     ).toThrow(/must start with "acme\."/);
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       plugin({
         pluginId: "acme",
         ids: [],
@@ -240,14 +240,14 @@ describe("plugin apis", () => {
   });
 
   it("lets a first-party plugin replace a host placeholder (core.access)", () => {
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       plugin({
         pluginId: "auth",
         ids: [],
         apis: [api(createApiRef({ plugin: { pluginId: "core" }, id: "access" }))],
       }),
     );
-    expect(pluginRegistry.hasPlugin("auth")).toBe(true);
+    expect(hostPluginRegistry.hasPlugin("auth")).toBe(true);
   });
 });
 
@@ -354,42 +354,42 @@ describe("createApiResolver", () => {
 });
 
 describe("mention providers and settings page ids", () => {
-  beforeEach(() => pluginRegistry.reset());
-  afterEach(() => pluginRegistry.reset());
+  beforeEach(() => hostPluginRegistry.reset());
+  afterEach(() => hostPluginRegistry.reset());
 
   const toRoute = ({ id }: { id: string }) => `/x/${id}`;
 
   it("removes a plugin's mention providers when it unregisters or the registry resets", async () => {
     const { getMentionProvider } = await import("./mentions");
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "owner" }),
         mentions: [{ type: "owner.thing", label: "Things", toRoute }],
       }),
     );
     expect(getMentionProvider({ type: "owner.thing" })).toBeDefined();
-    pluginRegistry.unregister("owner");
+    hostPluginRegistry.unregister("owner");
     expect(getMentionProvider({ type: "owner.thing" })).toBeUndefined();
 
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "owner" }),
         mentions: [{ type: "owner.thing", label: "Things", toRoute }],
       }),
     );
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
     expect(getMentionProvider({ type: "owner.thing" })).toBeUndefined();
   });
 
   it("rejects a mention type two plugins declare and an unprefixed runtime one", () => {
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "one" }),
         mentions: [{ type: "thing", label: "Things", toRoute }],
       }),
     );
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         createFrontendPlugin({
           metadata: testPluginMetadata({ pluginId: "two" }),
           mentions: [{ type: "thing", label: "Things", toRoute }],
@@ -397,7 +397,7 @@ describe("mention providers and settings page ids", () => {
       ),
     ).toThrow(/"thing" is declared by both plugin "one" and plugin "two"/);
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         createFrontendPlugin({
           metadata: testPluginMetadata({ pluginId: "acme", firstParty: false }),
           mentions: [{ type: "gadget", label: "Gadgets", toRoute }],
@@ -431,17 +431,17 @@ describe("mention providers and settings page ids", () => {
           ],
         },
       });
-    expect(() => pluginRegistry.register(settingsOf("monitoring"))).toThrow(
+    expect(() => hostPluginRegistry.register(settingsOf("monitoring"))).toThrow(
       /must be "acme" or start with "acme-"/,
     );
-    pluginRegistry.register(settingsOf("acme-monitoring"));
-    expect(pluginRegistry.hasPlugin("acme")).toBe(true);
+    hostPluginRegistry.register(settingsOf("acme-monitoring"));
+    expect(hostPluginRegistry.hasPlugin("acme")).toBe(true);
   });
 });
 
 describe("reserved platform URL nouns", () => {
-  beforeEach(() => pluginRegistry.reset());
-  afterEach(() => pluginRegistry.reset());
+  beforeEach(() => hostPluginRegistry.reset());
+  afterEach(() => hostPluginRegistry.reset());
 
   const routesFor = ({
     pluginId,
@@ -463,7 +463,7 @@ describe("reserved platform URL nouns", () => {
 
   it("lets a bundled plugin mount under a reserved noun and rejects a runtime plugin there", () => {
     const bundled = routesFor({ pluginId: "bundled", mount: "/systems" });
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "bundled" }),
         routes: [
@@ -473,7 +473,7 @@ describe("reserved platform URL nouns", () => {
     );
     const runtime = routesFor({ pluginId: "acme", mount: "/systems" });
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         createFrontendPlugin({
           metadata: testPluginMetadata({ pluginId: "acme", firstParty: false }),
           routes: [
@@ -491,7 +491,7 @@ describe("reserved platform URL nouns", () => {
   it("rejects a runtime plugin whose id equals a reserved noun", () => {
     const squatter = routesFor({ pluginId: "systems" });
     expect(() =>
-      pluginRegistry.register(
+      hostPluginRegistry.register(
         createFrontendPlugin({
           metadata: testPluginMetadata({ pluginId: "systems", firstParty: false }),
           routes: [

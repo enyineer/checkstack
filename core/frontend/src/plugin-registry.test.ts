@@ -1,9 +1,6 @@
 import { describe, it, expect, beforeEach } from "bun:test";
-import {
-  pluginRegistry,
-  createSlot,
-  createSlotExtension,
-} from "@checkstack/frontend-api";
+import { createSlot, createSlotExtension } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import { FrontendPlugin } from "@checkstack/frontend-api";
 import { createRoutes, IaNodes, PUBLIC_GATE, testPluginMetadata } from "@checkstack/common";
 import React from "react";
@@ -35,7 +32,7 @@ describe("PluginRegistry", () => {
     // or just accept that it's additive if we don't want to refactor.
     // Let's refactor the registry to be a class we can instantiate for testing.
     // For now, I'll just check if I can clear it.
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
   });
 
   const mockPlugin: FrontendPlugin = {
@@ -56,16 +53,16 @@ describe("PluginRegistry", () => {
   };
 
   it("should register a plugin and its extensions", () => {
-    pluginRegistry.register(mockPlugin);
+    hostPluginRegistry.register(mockPlugin);
 
-    expect(pluginRegistry.getPlugins()).toContain(mockPlugin);
-    const extensions = pluginRegistry.getExtensions(slotA.id);
+    expect(hostPluginRegistry.getPlugins()).toContain(mockPlugin);
+    const extensions = hostPluginRegistry.getExtensions(slotA.id);
     expect(extensions).toHaveLength(1);
     expect(extensions[0].id).toBe("extension-1");
   });
 
   it("should return empty array for unknown slotId", () => {
-    const extensions = pluginRegistry.getExtensions("unknown-slot");
+    const extensions = hostPluginRegistry.getExtensions("unknown-slot");
     expect(extensions).toEqual([]);
   });
 
@@ -81,10 +78,10 @@ describe("PluginRegistry", () => {
       ],
     };
 
-    pluginRegistry.register(mockPlugin);
-    pluginRegistry.register(pluginB);
+    hostPluginRegistry.register(mockPlugin);
+    hostPluginRegistry.register(pluginB);
 
-    const routes = pluginRegistry.getAllRoutes();
+    const routes = hostPluginRegistry.getAllRoutes();
     expect(routes).toHaveLength(2);
     expect(routes.map((r) => r.path)).toContain("/test");
     expect(routes.map((r) => r.path)).toContain("/plugin-b");
@@ -111,10 +108,10 @@ describe("PluginRegistry", () => {
       ],
     };
 
-    pluginRegistry.register(pluginA);
-    pluginRegistry.register(pluginB);
+    hostPluginRegistry.register(pluginA);
+    hostPluginRegistry.register(pluginB);
 
-    const extensions = pluginRegistry.getExtensions(sharedSlot.id);
+    const extensions = hostPluginRegistry.getExtensions(sharedSlot.id);
     expect(extensions).toHaveLength(2);
     expect(extensions.map((e) => e.id)).toContain("ext-a");
     expect(extensions.map((e) => e.id)).toContain("ext-b");
@@ -132,9 +129,9 @@ describe("PluginRegistry", () => {
         { route: testRoutes.routes.config, gate: PUBLIC_GATE, load: loader },
       ],
     };
-    pluginRegistry.register(plugin);
+    hostPluginRegistry.register(plugin);
 
-    const routes = pluginRegistry.getAllRoutes();
+    const routes = hostPluginRegistry.getAllRoutes();
     const home = routes.find((r) => r.path === "/test");
     const config = routes.find((r) => r.path === "/test/config");
     expect(home?.element).toBeDefined();
@@ -146,29 +143,29 @@ describe("PluginRegistry", () => {
   it("getPlugins returns a NEW snapshot reference on every change", () => {
     // Required for useSyncExternalStore / useMemo consumers to recompute when
     // a plugin is added or removed at runtime.
-    const before = pluginRegistry.getPlugins();
-    pluginRegistry.register(mockPlugin);
-    const afterRegister = pluginRegistry.getPlugins();
+    const before = hostPluginRegistry.getPlugins();
+    hostPluginRegistry.register(mockPlugin);
+    const afterRegister = hostPluginRegistry.getPlugins();
     expect(afterRegister).not.toBe(before);
     expect(afterRegister).toContain(mockPlugin);
 
-    pluginRegistry.unregister("test");
-    const afterUnregister = pluginRegistry.getPlugins();
+    hostPluginRegistry.unregister("test");
+    const afterUnregister = hostPluginRegistry.getPlugins();
     expect(afterUnregister).not.toBe(afterRegister);
     expect(afterUnregister).not.toContain(mockPlugin);
   });
 
   it("notifies subscribers on register and unregister", () => {
     let calls = 0;
-    const unsubscribe = pluginRegistry.subscribe(() => {
+    const unsubscribe = hostPluginRegistry.subscribe(() => {
       calls += 1;
     });
-    pluginRegistry.register(mockPlugin);
-    pluginRegistry.unregister("test");
+    hostPluginRegistry.register(mockPlugin);
+    hostPluginRegistry.unregister("test");
     expect(calls).toBe(2);
 
     unsubscribe();
-    pluginRegistry.register(mockPlugin);
+    hostPluginRegistry.register(mockPlugin);
     expect(calls).toBe(2); // no longer notified after unsubscribe
   });
 
@@ -198,19 +195,19 @@ describe("PluginRegistry", () => {
     };
 
     it("registers the mounted fullPath and resolves route ids to it", () => {
-      pluginRegistry.register(incidentPlugin);
-      expect(pluginRegistry.getAllRoutes().map((r) => r.path)).toEqual([
+      hostPluginRegistry.register(incidentPlugin);
+      expect(hostPluginRegistry.getAllRoutes().map((r) => r.path)).toEqual([
         "/incidents",
         "/incidents/:incidentId",
       ]);
       expect(
-        pluginRegistry.resolveRoute("incident.detail", { incidentId: "i1" }),
+        hostPluginRegistry.resolveRoute("incident.detail", { incidentId: "i1" }),
       ).toBe("/incidents/i1");
     });
 
     it("derives the nav entry from the IA placement", () => {
-      pluginRegistry.register(incidentPlugin);
-      const [overview, detail] = pluginRegistry.getAllRoutes();
+      hostPluginRegistry.register(incidentPlugin);
+      const [overview, detail] = hostPluginRegistry.getAllRoutes();
       expect(overview.nav).toMatchObject({
         group: "incidents",
         label: "Incidents",
@@ -220,17 +217,17 @@ describe("PluginRegistry", () => {
     });
 
     it("memoizes getAllRoutes, getIaTree and getRedirects per version", () => {
-      pluginRegistry.register(incidentPlugin);
-      expect(pluginRegistry.getAllRoutes()).toBe(pluginRegistry.getAllRoutes());
-      expect(pluginRegistry.getIaTree()).toBe(pluginRegistry.getIaTree());
-      const redirects = pluginRegistry.getRedirects();
-      expect(redirects).toBe(pluginRegistry.getRedirects());
+      hostPluginRegistry.register(incidentPlugin);
+      expect(hostPluginRegistry.getAllRoutes()).toBe(hostPluginRegistry.getAllRoutes());
+      expect(hostPluginRegistry.getIaTree()).toBe(hostPluginRegistry.getIaTree());
+      const redirects = hostPluginRegistry.getRedirects();
+      expect(redirects).toBe(hostPluginRegistry.getRedirects());
       expect(redirects.map((r) => r.path)).toEqual([
         "/incident",
         "/incident/:incidentId",
       ]);
       expect(
-        pluginRegistry
+        hostPluginRegistry
           .getIaTree()
           .childrenOfNode.get("incidents")
           ?.map((r) => r.id),
@@ -238,7 +235,7 @@ describe("PluginRegistry", () => {
     });
 
     it("throws on a duplicate canonical path and registers nothing of the plugin", () => {
-      pluginRegistry.register(incidentPlugin);
+      hostPluginRegistry.register(incidentPlugin);
       const clash: FrontendPlugin = {
         metadata: testPluginMetadata({ pluginId: "other" }),
         routes: [
@@ -255,12 +252,12 @@ describe("PluginRegistry", () => {
           },
         ],
       };
-      expect(() => pluginRegistry.register(clash)).toThrow(/duplicate-path/);
-      expect(pluginRegistry.hasPlugin("other")).toBe(false);
+      expect(() => hostPluginRegistry.register(clash)).toThrow(/duplicate-path/);
+      expect(hostPluginRegistry.hasPlugin("other")).toBe(false);
     });
 
     it("throws when a legacy path equals a canonical path", () => {
-      pluginRegistry.register(incidentPlugin);
+      hostPluginRegistry.register(incidentPlugin);
       const shadow: FrontendPlugin = {
         metadata: testPluginMetadata({ pluginId: "other" }),
         routes: [
@@ -278,7 +275,7 @@ describe("PluginRegistry", () => {
           },
         ],
       };
-      expect(() => pluginRegistry.register(shadow)).toThrow(
+      expect(() => hostPluginRegistry.register(shadow)).toThrow(
         /legacy-shadows-canonical/,
       );
     });

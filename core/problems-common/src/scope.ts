@@ -144,7 +144,7 @@ export function canReadRef({
  *
  * ```ts
  * const facts = staticGateFacts({ rules: [catalogAccess.system.read] });
- * expect(canReadProblemOfKind({ kind: myKind, key, facts })).toBe(false);
+ * expect(canReadProblemOfKind({ kind: queueLagProblem, key: { scope: "platform" }, facts })).toBe(false);
  * ```
  */
 export function staticGateFacts({

@@ -7,7 +7,6 @@ import {
   ApiProvider,
   ApiRegistryBuilder,
   OrpcQueryProvider,
-  TextResolverProvider,
   accessApiRef,
   loggerApiRef,
   rpcApiRef,
@@ -15,6 +14,7 @@ import {
   type FrontendPlugin,
   type TextResolver,
 } from "@checkstack/frontend-api";
+import { TextResolverProvider } from "@checkstack/frontend-api/host";
 import {
   AccessDenied,
   ConfirmProvider,
@@ -169,12 +169,12 @@ async function resolveExtensionElement({
  *
  * @example
  * const view = await renderPlugin({
- *   plugin: tipsPlugin,
- *   route: tipsRoutes.routes.settings,
- *   as: userPersona({ rules: ["tips.tip.read"] }),
- *   apis: [mockApi(TipsApi, { listDismissed: async () => ({ dismissed: [] }) })],
+ *   plugin: stationFrontendPlugin,
+ *   route: stationRoutes.routes.home,
+ *   as: userPersona({ rules: ["stations.station.read"] }),
+ *   apis: [mockApi(StationApi, { listStations: async () => ({ items: [], total: 0 }) })],
  * });
- * expect(await view.findByText("Tips")).toBeInTheDocument();
+ * expect(await view.findByText("Stations")).toBeTruthy();
  */
 export async function renderPlugin({
   plugin,

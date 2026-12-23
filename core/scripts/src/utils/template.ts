@@ -7,7 +7,7 @@ import {
   statSync,
 } from "node:fs";
 import path from "node:path";
-import { PLUGIN_API_VERSION } from "@checkstack/common";
+import { PLUGIN_API_VERSION } from "@checkstack/common/host";
 import type { PluginFamily } from "../scaffold/families";
 import { familyLocalName, familySeeIt } from "../scaffold/families";
 import { dependencyRange } from "../scaffold/dependency-ranges";

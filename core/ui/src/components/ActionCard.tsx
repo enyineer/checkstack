@@ -130,19 +130,31 @@ export interface ActionCardProps {
  * Composition pattern (consumed by automation-frontend's editor):
  *
  *   ```tsx
- *   <ActionCard
- *     id={action.id}
- *     title={action.action}
- *     enabled={action.enabled ?? true}
- *     onEnabledChange={(next) => onActionChange({ ...action, enabled: next })}
- *     onDelete={() => onDelete(action.id)}
- *   >
- *     <DynamicForm
- *       schema={registeredAction.configJsonSchema}
- *       value={action.config}
- *       onChange={(config) => onActionChange({ ...action, config })}
- *     />
- *   </ActionCard>
+ *   interface Action { id: string; title: string; enabled: boolean; config: Record<string, unknown> }
+ *
+ *   function EditableAction({ action, onChange, onDelete, schema }: {
+ *     action: Action;
+ *     onChange: (action: Action) => void;
+ *     onDelete: () => void;
+ *     schema: JsonSchema;
+ *   }) {
+ *     return (
+ *       <ActionCard
+ *         id={action.id}
+ *         title={action.title}
+ *         enabled={action.enabled}
+ *         onEnabledChange={(enabled) => onChange({ ...action, enabled })}
+ *         onDelete={onDelete}
+ *       >
+ *         <DynamicForm
+ *           schema={schema}
+ *           value={action.config}
+ *           onChange={(config) => onChange({ ...action, config })}
+ *           onDefaultsFilled={(fill) => onChange({ ...action, config: fill(action.config) })}
+ *         />
+ *       </ActionCard>
+ *     );
+ *   }
  *   ```
  *
  * The toggle, delete, and drag handle each gate on their respective

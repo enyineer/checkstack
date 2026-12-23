@@ -1,11 +1,12 @@
 import React, { useContext } from "react";
 import { Link, useLocation } from "react-router";
+import { usePageContext } from "@checkstack/frontend-api";
 import {
   markNavigationSourceFromClick,
   readNavigationOrigin,
-  usePageContext,
-} from "@checkstack/frontend-api";
-import { BackLink, Breadcrumb, cn, hasBreadcrumbTrail } from "@checkstack/ui";
+} from "@checkstack/frontend-api/host";
+import { BackLink, Breadcrumb, cn } from "@checkstack/ui";
+import { hasBreadcrumbTrail } from "@checkstack/ui/host";
 import { BreadcrumbsContext } from "./page-context/PageContextProvider";
 
 /**

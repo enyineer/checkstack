@@ -27,7 +27,6 @@
 import type { TelemetryEnqueuer } from "../enqueuer";
 import {
   countWireRecords,
-  filterWireRecordsToSignals,
   TELEMETRY_PULL_CAPABILITY_KIND,
   TelemetryPullConfigSchema,
   TelemetryPullSecretResponseSchema,
@@ -37,6 +36,7 @@ import {
   type TelemetryPullStatus,
   type WirePullRecords,
 } from "@checkstack/telemetry-common";
+import { filterWireRecordsToSignals } from "@checkstack/telemetry-common/host";
 import {
   CapabilityIntervalScheduler,
   type FetchSecretFn,

@@ -1,4 +1,4 @@
-import { pairSecretItems } from "@checkstack/common";
+import { pairSecretItems } from "@checkstack/common/host";
 import type { JsonSchema, JsonSchemaProperty } from "./types";
 
 /**

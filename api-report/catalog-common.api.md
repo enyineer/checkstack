@@ -15,11 +15,6 @@ const CATALOG_CHANGED: Signal<{ entity: "system" | "group" | "environment" | "me
 const CATALOG_CLONE_FROM_PARAM: "cloneFrom"
 ```
 
-### CATALOG_CONFIGURE_PARAM
-```ts
-const CATALOG_CONFIGURE_PARAM: "configure"
-```
-
 ### CATALOG_CREATED_PARAM
 ```ts
 const CATALOG_CREATED_PARAM: "created"
@@ -155,11 +150,6 @@ type Environment = z.infer<typeof EnvironmentSchema>;
 type EnvironmentFieldsAuth = Pick<CatalogAccessAuth, "listAccessibleObjectIds"> & { hasAnyTypeGrant(params: { userId: string; userType: "user" | "application"; objectType: string; action: "read" | "operate" | "manage"; includeCreator?: boolean; }): Promise<{ hasGrant: boolean; }>; };
 ```
 
-### EnvironmentFieldsScope
-```ts
-type EnvironmentFieldsScope = "all" | "manageable-only" | "none";
-```
-
 ### EnvironmentPreviewOption
 ```ts
 interface EnvironmentPreviewOption { id: string; name: string; }
@@ -198,11 +188,6 @@ const GroupSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; systemIds: 
 ### SYSTEM_SITUATION_CHANGED
 ```ts
 const SYSTEM_SITUATION_CHANGED: Signal<{ systemId: string; sourceId?: string | undefined; }>
-```
-
-### SYSTEM_TAB_ID_PATTERN
-```ts
-const SYSTEM_TAB_ID_PATTERN: RegExp
 ```
 
 ### SetDefaultEnvironmentInputSchema
@@ -510,11 +495,6 @@ const SystemTabsSlot: SlotDefinition<SystemTabContext, SystemTabMetadata>
 const UpdateEnvironmentSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodOptional<z.ZodNullable<z.ZodString>>>; metadata: z.ZodOptional<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>>; }, z.core.$strip>
 ```
 
-### addedSystemIds
-```ts
-function addedSystemIds({ previous, next, }: { previous: Iterable<string>; next: Iterable<string> | undefined; }): string[]
-```
-
 ### assertCatalogResourcesReadable
 ```ts
 function assertCatalogResourcesReadable(args: { client: CatalogClient; systemIds?: string[]; groupIds?: string[]; }): Promise<void>
@@ -640,11 +620,6 @@ const createGroupSubject: (props: { id: string; name: string; url?: string; stat
 const createSystemSubject: (props: { id: string; name: string; url?: string; status?: NotificationSubject["status"]; }) => NotificationSubject
 ```
 
-### decideEnvironmentFieldsScope
-```ts
-function decideEnvironmentFieldsScope({ principal, accessRules, managesAnySystem, }: { principal: "service" | "anonymous" | "user"; accessRules: readonly string[]; managesAnySystem: boolean; }): EnvironmentFieldsScope
-```
-
 ### defineSystemTab
 ```ts
 function defineSystemTab<TApi extends ClientDefinition, K extends QueryProcedureName<TApi>>(declaration: SystemTabDeclaration & { source: SystemTabProcedureSource<TApi, K>; }): Extension<typeof SystemTabsSlot>
@@ -665,11 +640,6 @@ function environmentToPreviewFields(environment: Environment | null | undefined)
 ### filterCatalogIdsForCaller
 ```ts
 function filterCatalogIdsForCaller({ user, auth, kind, action, ids, }: { user: CatalogAccessCaller; auth: CatalogAccessAuth; kind: "system" | "group"; action?: "read" | "manage"; ids: Iterable<string>; }): Promise<Set<string>>
-```
-
-### findSelectedEnvironment
-```ts
-function findSelectedEnvironment({ environments, selectedId, }: { environments: ReadonlyArray<Environment>; selectedId: string | null | undefined; }): Environment | null
 ```
 
 ### findUnattachableSystems
@@ -720,26 +690,6 @@ const pluginMetadata: { pluginId: string; title: string; }
 ### readFromSystemParam
 ```ts
 function readFromSystemParam({ params, }: { params: URLSearchParams; }): string | undefined
-```
-
-### redactEnvironmentFields
-```ts
-function redactEnvironmentFields<E extends { id: string; metadata: Record<string, unknown> | null; }>({ environments, visibleIds, }: { environments: E[]; visibleIds: ReadonlySet<string>; }): Array<E & { fieldsHidden?: boolean; }>
-```
-
-### resolveCatalogEntryActions
-```ts
-const resolveCatalogEntryActions: ({ canAccessManagement, canCreateSystem, loading, }: { canAccessManagement: boolean; canCreateSystem: boolean; loading: boolean; }) => CatalogEntryActions
-```
-
-### resolveSystemTabState
-```ts
-function resolveSystemTabState({ report, loading, }: { report: SystemTabStateReport; loading: boolean; }): SystemTabState
-```
-
-### resolveVisibleEnvironmentFieldIds
-```ts
-function resolveVisibleEnvironmentFieldIds({ user, auth, environmentIds, }: { user: CatalogAccessCaller; auth: EnvironmentFieldsAuth; environmentIds: Iterable<string>; }): Promise<Set<string>>
 ```
 
 ### safeLinkHref

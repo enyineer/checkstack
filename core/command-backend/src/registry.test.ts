@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import type { SearchContext } from "@checkstack/command-backend-api";
 import { COMMAND_CATEGORY } from "@checkstack/command-common";
 import type { AccessRule,

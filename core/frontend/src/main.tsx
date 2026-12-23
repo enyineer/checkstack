@@ -2,11 +2,8 @@ import React from "react";
 import { flushSync } from "react-dom";
 import ReactDOM from "react-dom/client";
 import "./index.css";
-import {
-  fetchRuntimeConfigOnce,
-  readBootstrap,
-  type RuntimeConfig,
-} from "@checkstack/frontend-api";
+import { type RuntimeConfig } from "@checkstack/frontend-api";
+import { fetchRuntimeConfigOnce, readBootstrap } from "@checkstack/frontend-api/host";
 import { isPublicPath } from "./public-path";
 
 /**

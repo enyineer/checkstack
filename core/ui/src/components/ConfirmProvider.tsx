@@ -84,7 +84,8 @@ const ConfirmContext = createRegisteredContext<ConfirmFn | undefined>(
  *
  * ```tsx
  * const { confirmDelete } = useConfirm();
- * const onDelete = () =>
+ * const remove = usePluginClient(AuthApi).deleteTeam.useMutation();
+ * const onDelete = (team: { id: string; name: string }) =>
  *   confirmDelete({
  *     type: "team",
  *     name: team.name,

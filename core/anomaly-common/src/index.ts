@@ -1,13 +1,26 @@
 export * from "./schema";
-export * from "./sensitivity";
+export {
+  ANOMALY_SENSITIVITY_LABELS,
+  ANOMALY_SENSITIVITY_LEVELS,
+  type AnomalySensitivity,
+  anomalySensitivityField,
+  sensitivityFromMultiplier,
+  sensitivityLevelOf,
+  sensitivityMultiplier,
+} from "./sensitivity";
 export * from "./engine/baseline";
 export * from "./engine/thresholds";
 export * from "./engine/config";
 export * from "./engine/drift";
-export * from "./engine/self-resolution";
+export {
+  STABLE_DRIFT_RESOLUTION_RUN_COUNT,
+  appendRecentSample,
+  hasChangedSinceSuppression,
+  hasSettledAtNewLevel,
+  isDriftFlatRelative,
+} from "./engine/self-resolution";
 export * from "./access";
 export * from "./capabilities";
-export * from "./signals";
 export * from "./field-path";
 export * from "./rpc-contract";
 export * from "./plugin-metadata";

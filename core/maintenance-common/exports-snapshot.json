@@ -20,7 +20,6 @@
       "ListMaintenancesFilters": "type",
       "ListMaintenancesInputSchema": "const",
       "MAINTENANCE_MENTION_TYPE": "const",
-      "MAINTENANCE_SIGNAL_SOURCE": "const",
       "MAINTENANCE_STATUS_LABELS": "const",
       "MAINTENANCE_UPDATED": "const",
       "Maintenance": "type",

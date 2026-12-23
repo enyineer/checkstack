@@ -5,7 +5,9 @@
  * check resolves "Settings > ... > <section>" against them.
  */
 import { describe, expect, it } from "bun:test";
-import { resolveAllPluginRoutes } from "../core/frontend-api/src/index.ts";
+import {
+  resolveAllPluginRoutes,
+} from "../core/frontend-api/src/resolve-plugin-routes.ts";
 import { resolveText } from "../core/common/src/text.ts";
 import { loadFrontendPlugins } from "./lib/load-frontend-plugins.ts";
 

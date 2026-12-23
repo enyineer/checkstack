@@ -12,9 +12,26 @@ export * from "./slots";
 export * from "./visualization-options";
 export * from "./building-blocks";
 export * from "./status-kind";
-export * from "./explore-query";
+export {
+  type ExploreQuerySeed,
+  ExploreQuerySeedSchema,
+  buildExploreQueryHref,
+  readExploreQueryParams,
+} from "./explore-query";
 export * from "./wall";
-export * from "./public-access";
+export {
+  type DataSourceRequirement,
+  type MissingCapability,
+  type PublicAccessGap,
+  describePublicAccessGap,
+  findPublicAccessGaps,
+  resolveDataSourceRequirement,
+} from "./public-access";
 export * from "./tour";
 export * from "./ai-tools";
-export * from "./versioned-document";
+export {
+  DOCUMENT_VERSION_KEY,
+  type StoredDocument,
+  migrateStoredDocument,
+  stampDocumentVersion,
+} from "./versioned-document";

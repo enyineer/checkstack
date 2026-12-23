@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
-import { hostEnginesRange } from "@checkstack/common";
+import { hostEnginesRange } from "@checkstack/common/host";
 import { readHostRelease } from "./compat";
 import { runDoctor } from "./doctor";
 import { formatReport } from "./report";

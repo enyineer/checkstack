@@ -80,11 +80,6 @@ type LinkCodeFailureCode = "unknown-channel" | "not-configured" | "delivery-fail
 interface LinkCodeMessage { title: Text; body: Text; action: { label: Text; url: string; }; }
 ```
 
-### TRUSTED_PROXY_HOPS_ENV
-```ts
-const TRUSTED_PROXY_HOPS_ENV: "CHECKSTACK_TRUSTED_PROXY_HOPS"
-```
-
 ### authStrategyExtensionPoint
 ```ts
 const authStrategyExtensionPoint: ExtensionPoint<AuthStrategyExtensionPoint>
@@ -135,11 +130,6 @@ function linkPendingResponse({ linkFlowToken, baseUrl, }: { linkFlowToken: strin
 function oauthCallbackUrl({ baseUrl, strategyId, }: { baseUrl: string; strategyId: string; }): string
 ```
 
-### parseTrustedProxyHops
-```ts
-function parseTrustedProxyHops({ raw, }: { raw: string | undefined; }): number | undefined
-```
-
 ### readLinkFlowToken
 ```ts
 function readLinkFlowToken({ cookieHeader, }: { cookieHeader: string | null | undefined; }): string | undefined
@@ -163,17 +153,5 @@ function runStrategyTest({ strategy, draft, stored, now, }: { strategy: Pick<Aut
 ### trustedProxyHopsFromEnv
 ```ts
 function trustedProxyHopsFromEnv(): number | undefined
-```
-
-## entry ./host
-
-### builtInOAuthProvider
-```ts
-function builtInOAuthProvider(): AuthOAuthDefinition
-```
-
-### isBuiltInOAuthProvider
-```ts
-function isBuiltInOAuthProvider({ definition, }: { definition: AuthOAuthDefinition; }): boolean
 ```
 

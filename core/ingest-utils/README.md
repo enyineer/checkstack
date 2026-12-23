@@ -10,6 +10,11 @@ A scaffolded plugin has the packages it needs. To add this one:
 bun add @checkstack/ingest-utils
 ```
 
+Import from:
+
+- `@checkstack/ingest-utils`
+- `@checkstack/ingest-utils/host`
+
 ## Read on
 
 - [Packages and plugins](https://enyineer.github.io/checkstack/developer-guide/architecture/packages-vs-plugins/)

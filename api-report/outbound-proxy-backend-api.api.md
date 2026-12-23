@@ -7,7 +7,7 @@
 
 ### DownloadError
 ```ts
-class DownloadError { cause?: unknown; constructor(__0: { kind: DownloadErrorKind; message: string; effectiveUrl: string; originalUrl: string; mirrorRuleId?: string; status?: number; attempts?: readonly DownloadAttempt[]; cause?: unknown; }); message: string; mirrorUsed: boolean; name: string; readonly attempts: readonly { url: string; direct: boolean; kind: "config" | "connect" | "not-found" | "f ...[len=1429 sha1=d777711d1ecd]
+class DownloadError { cause?: unknown; constructor(__0: { kind: DownloadErrorKind; message: string; effectiveUrl: string; originalUrl: string; mirrorRuleId?: string; status?: number; attempts?: readonly DownloadAttempt[]; cause?: unknown; }); message: string; mirrorUsed: boolean; name: string; readonly attempts: readonly { url: string; direct: boolean; kind: "config" | "not-found" | "forbidden" |  ...[len=1429 sha1=c1d87657f553]
 ```
 
 ### DownloadProgress

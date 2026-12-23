@@ -52,8 +52,6 @@ export const tarballPluginSourceSchema = z.object({
   /** Original filename for display in the UI. */
   filename: z.string().max(500).optional(),
 });
-export type TarballPluginSource = z.infer<typeof tarballPluginSourceSchema>;
-
 export const githubPluginSourceSchema = z.object({
   type: z.literal("github"),
   owner: z.string().min(1).max(200).describe("Owner (user or organization)"),
@@ -94,8 +92,6 @@ export const githubPluginSourceSchema = z.object({
     .optional()
     .describe("Token env var name (defaults to GITHUB_TOKEN)"),
 });
-export type GithubPluginSource = z.infer<typeof githubPluginSourceSchema>;
-
 /**
  * The id of an install source: a built-in (`npm`, `tarball`, `github`) or a
  * plugin-contributed `<pluginId>.<id>`. OPEN on purpose: the set of install

@@ -1,10 +1,5 @@
-import {
-  IaNodes,
-  resolveText,
-  type IaNodeId,
-  type IaSettingsSection,
-  type Text,
-} from "@checkstack/common";
+import { IaNodes, resolveText, type IaNodeId, type Text } from "@checkstack/common";
+import { type IaSettingsSection } from "@checkstack/common/host";
 
 /** A group of cards on a landing page. */
 export interface LandingSection<R> {

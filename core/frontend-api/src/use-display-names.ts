@@ -14,6 +14,7 @@ import { usePluginClientFactory, type PluginClientFactory } from "./orpc-query";
 
 type Loader = { load: (id: string) => Promise<Text | StoredText | undefined> };
 
+/** @perCopy A loader only batches requests: another copy sends its own batch. */
 const loaders = new WeakMap<QueryClient, Map<string, Loader>>();
 
 /** ONE loader per (query client, namespace): every row of the page shares it. */

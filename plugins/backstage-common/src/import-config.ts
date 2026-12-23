@@ -7,8 +7,8 @@ import { z } from "zod";
  * creates/owns Checkstack systems for entities annotated
  * `checkstack.dev/import: "true"`, limited by a namespace/kind allow-list. The
  * allow-list and the team defaults are persisted as the provider's JSON config;
- * every SECRET field is marked in {@link BACKSTAGE_IMPORT_SECRET_FIELDS} so the
- * platform encrypts it (not only a field literally named `authToken`).
+ * `authToken` is stored apart from it, in the encrypted token column every GitOps
+ * provider has (see `backstageImportExtrasSchema`).
  */
 
 /** Maximum number of allow-listed namespaces or kinds. */
@@ -16,20 +16,6 @@ export const BACKSTAGE_IMPORT_ALLOWLIST_MAX = 50;
 
 /** Default sync interval of a new import provider (5 minutes). */
 export const BACKSTAGE_IMPORT_DEFAULT_SYNC_INTERVAL_SECONDS = 300;
-
-/**
- * The config fields of a `backstage` provider that hold a SECRET and must be
- * encrypted at rest. The platform reads this list instead of special-casing one
- * field name.
- */
-export const BACKSTAGE_IMPORT_SECRET_FIELDS = ["authToken"] as const;
-export type BackstageImportSecretField =
-  (typeof BACKSTAGE_IMPORT_SECRET_FIELDS)[number];
-
-/** Whether a provider config field is a secret that must be encrypted. */
-export function isBackstageImportSecretField({ field }: { field: string }): boolean {
-  return (BACKSTAGE_IMPORT_SECRET_FIELDS as readonly string[]).includes(field);
-}
 
 /** The `backstage` import provider's config schema. */
 export const backstageImportConfigSchema = z.object({

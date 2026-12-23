@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isMessageRef, resolveText, type MessageRef, type Text } from "./text";
+import { type MessageRef } from "./text";
 
 /**
  * Translatable text that is STORED (a problem story, a frozen label): a
@@ -60,19 +60,4 @@ export function fillTextParams({
  */
 export function resolveStoredText(text: StoredText): string {
   return fillTextParams({ template: text.default, params: text.params });
-}
-
-/** True when `value` has the stored-text shape (a key, a default, optional params). */
-export function isStoredText(value: unknown): value is StoredText {
-  return StoredTextSchema.safeParse(value).success;
-}
-
-/** A definition {@link Text} or a stored text: what a renderer may be handed. */
-export type AnyText = Text | StoredText;
-
-/** Resolve either kind of text in English (backends, notifications, AI tools). */
-export function resolveAnyText(text: AnyText): string {
-  if (typeof text === "string") return text;
-  if (isMessageRef(text) && !("params" in text)) return resolveText(text);
-  return resolveStoredText(text as StoredText);
 }

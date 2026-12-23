@@ -1,7 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import {
-  registerDisplayNameNamespace,
-} from "@checkstack/frontend-api";
+import { registerDisplayNameNamespace } from "@checkstack/frontend-api/host";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DefinitionName } from "../src/components/DefinitionName";
 

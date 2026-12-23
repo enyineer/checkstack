@@ -10,10 +10,8 @@ import {
   isProcedure,
   type ImplementerInternal,
 } from "@orpc/server";
-import {
-  pluginError,
-  Logger,
-} from "@checkstack/common";
+import { Logger } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import type { AnyContractProcedure, AnyContractRouter } from "@orpc/contract";
 import { QueueManager } from "@checkstack/queue-api";
 import { CacheManager } from "@checkstack/cache-api";
@@ -30,9 +28,9 @@ import {
   type TeamAccessAction,
   ProcedureMetadata,
   qualifyResourceType,
-  acceptCorrelationId,
   CORRELATION_ID_HEADER,
 } from "@checkstack/common";
+import { acceptCorrelationId } from "@checkstack/common/host";
 import { SafeDatabase } from "./plugin-system";
 import { Fetch, AuthService, AuthUser, RealUser, ServiceUser } from "./types";
 import {
@@ -140,12 +138,20 @@ export interface RpcContext {
   readScope?: ReadScopeHandle;
 }
 
-/** Context with authenticated real user */
+/**
+ * Context with authenticated real user
+ *
+ * @public Types a helper that a handler of a signed-in caller passes its context to.
+ */
 export interface UserRpcContext extends RpcContext {
   user: RealUser;
 }
 
-/** Context with authenticated service */
+/**
+ * Context with authenticated service
+ *
+ * @public Types a helper that a handler of a service call passes its context to.
+ */
 export interface ServiceRpcContext extends RpcContext {
   user: ServiceUser;
 }
@@ -1722,9 +1728,13 @@ export type WithoutSettings<C extends AnyContractRouter> = {
  * internals (an inferred oRPC type is not portable in an isolated install).
  *
  * @example
- * export function createWidgetRouter(): ContractRouter<typeof widgetContract> {
- *   const os = implementContract(widgetContract);
- *   return os.router({ ... });
+ * export function createStationRouter(): ContractRouter<typeof stationContract> {
+ *   const os = implementContract(stationContract);
+ *   return os.router({
+ *     getStation: os.getStation.handler(async ({ input }) => loadStation(input.id)),
+ *     listStations: os.listStations.handler(async () => ({ items: [], total: 0 })),
+ *     updateStation: os.updateStation.handler(async ({ input }) => input),
+ *   });
  * }
  */
 export type ContractRouter<C extends AnyContractRouter> = Router<
@@ -1743,9 +1753,10 @@ export type ContractRouter<C extends AnyContractRouter> = Router<
  * Also available as `rpc.implement` on the `rpc` core service.
  *
  * @example
- * const os = implementContract(incidentContract);
- * export const router = os.router({
- *   listIncidents: os.listIncidents.handler(async ({ context }) => { ... }),
+ * const os = implementContract(stationContract);
+ * export const getStation = os.getStation.handler(async ({ input, context }) => {
+ *   context.logger.debug(`Reading station ${input.id}`);
+ *   return loadStation(input.id);
  * });
  */
 export function implementContract<C extends AnyContractRouter>(

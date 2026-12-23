@@ -25,8 +25,8 @@ import {
  * It reads a Backstage catalog as a read-only service account and creates and
  * owns Checkstack systems for entities annotated `checkstack.dev/import: "true"`,
  * limited by a namespace and kind allow-list. The allow-list and the team
- * defaults persist as the provider's JSON config, and every secret field is
- * listed in `BACKSTAGE_IMPORT_SECRET_FIELDS` so the platform encrypts it.
+ * defaults persist as the provider's JSON config; the token is stored encrypted,
+ * apart from it (see {@link backstageImportExtrasSchema}).
  *
  * The pure functions here (allow-list selection, the folded entity name, the
  * synthesized System manifest, the dry-run plan) are testable without a network

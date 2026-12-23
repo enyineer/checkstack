@@ -819,11 +819,6 @@ export function printExpect({
   };
 }
 
-/** Prints a full `check` step (convenience over {@link printExpect}). */
-export function printCheckStep({ step }: { step: CheckStep }): PrintExpectResult {
-  return printExpect({ step });
-}
-
 /**
  * Applies edited Playwright text to an existing check step: step metadata
  * (`id`, `name`, `retries`) is kept, the assertion content is replaced, and the
@@ -861,18 +856,4 @@ export function applyExpectText({
         : check.target;
   }
   return { ok: true, step: next };
-}
-
-/** Builds a fresh check step from Playwright text (for the "add check" box). */
-export function checkStepFromExpectText({
-  id,
-  text,
-}: {
-  id: string;
-  text: string;
-}): { ok: true; step: CheckStep } | { ok: false; error: ExpectSyntaxError } {
-  return applyExpectText({
-    step: { id, type: "check", matcher: "toBeVisible" },
-    text,
-  });
 }

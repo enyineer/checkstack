@@ -38,8 +38,10 @@
       "pluginManagerSettingsPage": "const",
       "pluginMetadata": "const",
       "pluginOriginLabel": "function",
-      "pluginmanagerCapabilities": "const",
       "uninstallPreviewSchema": "const"
+    },
+    "./host": {
+      "pluginmanagerCapabilities": "const"
     }
   },
   "patterns": []

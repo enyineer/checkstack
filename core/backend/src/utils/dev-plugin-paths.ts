@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { backendEntryFile, hasBackendPart } from "@checkstack/common";
+import { backendEntryFile, hasBackendPart } from "@checkstack/common/host";
 
 /**
  * The package root (the directory holding `package.json`, and so the plugin's

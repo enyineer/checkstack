@@ -45,21 +45,6 @@ const OFFLINE_THRESHOLD_MS: 45000
 const OfflineThresholdMsSchema: z.ZodNumber
 ```
 
-### RECONNECT_BASE_MS
-```ts
-const RECONNECT_BASE_MS: 1000
-```
-
-### RECONNECT_MAX_MS
-```ts
-const RECONNECT_MAX_MS: 30000
-```
-
-### RESULT_BUFFER_CAPACITY
-```ts
-const RESULT_BUFFER_CAPACITY: 100
-```
-
 ### ResultMessage
 ```ts
 type ResultMessage = z.infer<typeof ResultMessageSchema>;
@@ -210,21 +195,6 @@ const SatelliteWithStatusSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodStrin
 type ScriptPackageSyncStateMessage = z.infer<typeof ScriptPackageSyncStateMessageSchema>;
 ```
 
-### TELEMETRY_ACK_TIMEOUT_MS
-```ts
-const TELEMETRY_ACK_TIMEOUT_MS: 30000
-```
-
-### TELEMETRY_BATCH_MAX_BYTES
-```ts
-const TELEMETRY_BATCH_MAX_BYTES: 1000000
-```
-
-### TELEMETRY_BATCH_MAX_ITEMS
-```ts
-const TELEMETRY_BATCH_MAX_ITEMS: 2000
-```
-
 ### TELEMETRY_BUDGET_BYTES_PER_MIN
 ```ts
 const TELEMETRY_BUDGET_BYTES_PER_MIN: number
@@ -233,16 +203,6 @@ const TELEMETRY_BUDGET_BYTES_PER_MIN: number
 ### TELEMETRY_DEDUPE_WINDOW
 ```ts
 const TELEMETRY_DEDUPE_WINDOW: 256
-```
-
-### TELEMETRY_MAX_INFLIGHT
-```ts
-const TELEMETRY_MAX_INFLIGHT: 4
-```
-
-### TELEMETRY_PUMP_INTERVAL_MS
-```ts
-const TELEMETRY_PUMP_INTERVAL_MS: 250
 ```
 
 ### TelemetryAckMessage

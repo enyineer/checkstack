@@ -9,12 +9,14 @@
  * on the row and count on top of each other. Keys are namespaced per plugin.
  *
  * ```ts
+ * import { ORPCError } from "@orpc/server";
+ *
  * const verdict = await rateLimiter.take({
  *   key: `test-now:user:${user.id}`,
  *   max: 10,
  *   windowMs: 60_000,
  * });
- * if (!verdict.allowed) throw tooManyRequests(verdict.retryAfterMs);
+ * if (!verdict.allowed) throw new ORPCError("TOO_MANY_REQUESTS");
  * ```
  *
  * A refused take counts against nothing. Storage errors propagate (the limiter

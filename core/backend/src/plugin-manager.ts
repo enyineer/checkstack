@@ -4,25 +4,25 @@ import { and, eq, isNull, ne, or } from "drizzle-orm";
 import {
   coreHooks,
   coreServices,
-  unregisterAllRegistriesByOwner,
   type BackendPlugin,
   type CleanupHandler,
   type ExtensionPoint,
   type ExtensionPointFactory,
-  type ExtensionPointListing,
   type HookUnsubscribe,
   type ServiceRef,
   type ShutdownHook,
 } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
+import { type ExtensionPointListing } from "@checkstack/backend-api/host";
 import { assertCapabilitiesOwnedBy, hostServices } from "@checkstack/backend-api/host";
 import {
-  corePluginMetadata,
   extractErrorMessage,
   type AccessRule,
   type CapabilityDefinition,
   type PluginMetadata,
   type ProcedureMetadata,
 } from "@checkstack/common";
+import { corePluginMetadata } from "@checkstack/common/host";
 import type { AnyContractRouter } from "@orpc/contract";
 import { adminPool, db } from "./db";
 import { RELEASE_VERSION } from "./generated/release-version";

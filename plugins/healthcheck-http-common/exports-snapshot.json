@@ -7,12 +7,9 @@
       "EXTRACT_SOURCES": "const",
       "ExtractSource": "type",
       "FLOW_RESPONSES_FIELD": "const",
-      "FLOW_SUCCESS_FIELD": "const",
       "FlowExtract": "type",
-      "FlowIssue": "interface",
       "FlowReference": "type",
       "FlowStep": "type",
-      "HEADER_NAME_PATTERN": "const",
       "HTTP_FLOW_VERSION": "const",
       "HTTP_STEP_METHODS": "const",
       "HttpStepMethod": "type",
@@ -32,16 +29,13 @@
       "flowStepsSchema": "const",
       "httpStepsKind": "const",
       "isSensitiveByDefault": "function",
-      "locateStepAssertion": "function",
       "parseCurl": "function",
       "pluginMetadata": "const",
       "replaceReferences": "function",
       "requestStepSchema": "const",
       "splitReferences": "function",
       "stepAssertionSchema": "const",
-      "stepResultKey": "function",
-      "tokenizeShell": "function",
-      "validateFlowSteps": "function"
+      "stepResultKey": "function"
     }
   },
   "patterns": []

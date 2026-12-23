@@ -5,11 +5,6 @@
 
 ## entry .
 
-### CLIENT_CLOSE_TIMEOUT_MS
-```ts
-const CLIENT_CLOSE_TIMEOUT_MS: 5000
-```
-
 ### CollectionVerdict
 ```ts
 type CollectionVerdict = "healthy" | "degraded" | "unhealthy";
@@ -68,10 +63,5 @@ function createHealthCheckRegistries(): { strategies: StrategyRegistry; collecto
 ### runHealthCheckCollection
 ```ts
 function runHealthCheckCollection<TEntry>({ strategy, closeTimeoutMs, strategyConfig, collectors, runContext, pluginId, logger, timeoutMs, hooks, }: RunHealthCheckCollectionParams<TEntry>): Promise<HealthCheckCollectionOutcome>
-```
-
-### worseCollectionVerdict
-```ts
-function worseCollectionVerdict(a: CollectionVerdict, b: CollectionVerdict): CollectionVerdict
 ```
 

@@ -138,8 +138,8 @@ flags a declared range (in `dependencies`, `devDependencies` or
 `peerDependencies`) that cannot overlap the range the host shares, and a vite
 config that does not build through `defineFederationRemote`, which leaves the
 singletons unshared and bundles a second React. The shared set is read from
-`@checkstack/frontend-api` (`FEDERATION_SHARED`), the same declaration the host
-and every remote build from; doctor keeps no list of its own.
+`@checkstack/frontend-api`, the same declaration the host and every remote build
+from; doctor keeps no list of its own.
 
 ## Single-package plugins
 

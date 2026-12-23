@@ -16,10 +16,8 @@
  * Run: `bun run check:api-docs`.
  */
 
-import {
-  auditContractDocs,
-  type DocumentableMeta,
-} from "../core/common/src/index.ts";
+import { type DocumentableMeta } from "../core/common/src/index.ts";
+import { auditContractDocs } from "../core/common/src/procedure-docs.ts";
 import { contractProcedures, loadApiContracts } from "./lib/api-contracts.ts";
 
 async function main(): Promise<void> {

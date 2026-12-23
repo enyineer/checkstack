@@ -5,11 +5,6 @@
 
 ## entry .
 
-### DEFAULT_UI_PREFERENCES
-```ts
-const DEFAULT_UI_PREFERENCES: { density: "compact" | "comfortable"; reduceMotion: boolean; timeZone: string; }
-```
-
 ### GetUiPreferencesOutput
 ```ts
 type GetUiPreferencesOutput = z.infer<typeof GetUiPreferencesOutputSchema>;

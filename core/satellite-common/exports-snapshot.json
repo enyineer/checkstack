@@ -11,9 +11,6 @@
       "HEARTBEAT_INTERVAL_MS": "const",
       "OFFLINE_THRESHOLD_MS": "const",
       "OfflineThresholdMsSchema": "const",
-      "RECONNECT_BASE_MS": "const",
-      "RECONNECT_MAX_MS": "const",
-      "RESULT_BUFFER_CAPACITY": "const",
       "ResultMessage": "type",
       "SATELLITE_CONFIG_CHANGED": "const",
       "SATELLITE_PROTOCOL_BASELINE": "const",
@@ -44,13 +41,8 @@
       "SatelliteWithStatus": "type",
       "SatelliteWithStatusSchema": "const",
       "ScriptPackageSyncStateMessage": "type",
-      "TELEMETRY_ACK_TIMEOUT_MS": "const",
-      "TELEMETRY_BATCH_MAX_BYTES": "const",
-      "TELEMETRY_BATCH_MAX_ITEMS": "const",
       "TELEMETRY_BUDGET_BYTES_PER_MIN": "const",
       "TELEMETRY_DEDUPE_WINDOW": "const",
-      "TELEMETRY_MAX_INFLIGHT": "const",
-      "TELEMETRY_PUMP_INTERVAL_MS": "const",
       "TelemetryAckMessage": "type",
       "TelemetryBatchMessage": "type",
       "TestResultMessage": "type",
@@ -72,6 +64,16 @@
       "satelliteSettingsPage": "const",
       "satelliteStatusToKind": "function",
       "satelliteTarget": "const"
+    },
+    "./host": {
+      "RECONNECT_BASE_MS": "const",
+      "RECONNECT_MAX_MS": "const",
+      "RESULT_BUFFER_CAPACITY": "const",
+      "TELEMETRY_ACK_TIMEOUT_MS": "const",
+      "TELEMETRY_BATCH_MAX_BYTES": "const",
+      "TELEMETRY_BATCH_MAX_ITEMS": "const",
+      "TELEMETRY_MAX_INFLIGHT": "const",
+      "TELEMETRY_PUMP_INTERVAL_MS": "const"
     }
   },
   "patterns": []

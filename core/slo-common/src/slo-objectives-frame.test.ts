@@ -1,15 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { SloObjectivesQuerySchema } from "./dashboard-data-source";
-import {
-  buildSloSeriesFrame,
-  buildSloStatusFrame,
-  describeSloQuery,
-  filterObjectives,
-  objectiveLabel,
-  sloDashboardStatus,
-  snapshotRangeStart,
-  type SloItem,
-} from "./slo-objectives-frame";
+import { buildSloSeriesFrame, buildSloStatusFrame, describeSloQuery, filterObjectives, objectiveLabel, snapshotRangeStart, type SloItem } from "./slo-objectives-frame";
 
 function item({
   id,
@@ -30,15 +21,6 @@ function item({
     },
   };
 }
-
-describe("sloDashboardStatus", () => {
-  it("maps breaching -> unhealthy, degraded/at risk -> degraded, else healthy", () => {
-    expect(sloDashboardStatus({ status: item({ id: "a", status: { isBreaching: true } }).status })).toBe("unhealthy");
-    expect(sloDashboardStatus({ status: item({ id: "a", status: { hasOpenDowntime: true } }).status })).toBe("degraded");
-    expect(sloDashboardStatus({ status: item({ id: "a", status: { errorBudgetRemainingPercent: 10 } }).status })).toBe("degraded");
-    expect(sloDashboardStatus({ status: item({ id: "a" }).status })).toBe("healthy");
-  });
-});
 
 describe("buildSloStatusFrame", () => {
   it("emits one row per objective with percent columns", () => {

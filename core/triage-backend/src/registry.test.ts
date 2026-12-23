@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { defineAccessRule, testPluginMetadata } from "@checkstack/common";
 import { defineTriageIssueKind } from "@checkstack/triage-common";
 import { createTriageRegistry } from "./registry";

@@ -1,11 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-  BACKSTAGE_IMPORT_SECRET_FIELDS,
-  backstageImportConfigSchema,
-  backstageProviderName,
-  isBackstageImportSecretField,
-} from "./index";
+import { backstageImportConfigSchema, backstageProviderName } from "./index";
 
 const valid = {
   catalogUrl: "https://backstage.example.com",
@@ -41,14 +36,6 @@ describe("backstageImportConfigSchema", () => {
   it("rejects a non-URL catalog URL and an empty token", () => {
     expect(backstageImportConfigSchema.safeParse({ ...valid, catalogUrl: "not a url" }).success).toBe(false);
     expect(backstageImportConfigSchema.safeParse({ ...valid, authToken: "" }).success).toBe(false);
-  });
-});
-
-describe("import secret fields", () => {
-  it("marks authToken as a secret to encrypt", () => {
-    expect(BACKSTAGE_IMPORT_SECRET_FIELDS).toContain("authToken");
-    expect(isBackstageImportSecretField({ field: "authToken" })).toBe(true);
-    expect(isBackstageImportSecretField({ field: "catalogUrl" })).toBe(false);
   });
 });
 

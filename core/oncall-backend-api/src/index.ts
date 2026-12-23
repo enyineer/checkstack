@@ -35,7 +35,6 @@ export {
 export {
   buildVerifiedEmailIndex,
   matchExternalUsers,
-  normalizeEmail,
   type ExternalUserMatch,
   type ExternalUserMatchSource,
 } from "./external-users";

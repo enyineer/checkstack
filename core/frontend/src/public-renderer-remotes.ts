@@ -1,9 +1,7 @@
-import { mfRemoteName } from "@checkstack/common";
-import {
-  pluginRegistry,
-  remoteEntryFor,
-  type FrontendPlugin,
-} from "@checkstack/frontend-api";
+import { mfRemoteName } from "@checkstack/common/host";
+import { type FrontendPlugin } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
+import { remoteEntryFor } from "@checkstack/frontend-api/host";
 import type { RendererRemote } from "@checkstack/status-page-common";
 import { loadRemote, registerRemotes } from "@module-federation/runtime";
 
@@ -56,7 +54,7 @@ export async function loadRendererRemotes(
         registerRemotes([{ name, entry: remoteEntryFor({ packageName }) }]);
         const mod = await loadRemote(`${name}/plugin`);
         const plugin = asFrontendPlugin(mod);
-        if (plugin) pluginRegistry.register(plugin);
+        if (plugin) hostPluginRegistry.register(plugin);
       } catch (error) {
         loaded.delete(packageName); // allow a retry on a later render
         console.error(

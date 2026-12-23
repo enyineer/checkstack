@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import type { TtsEngine, TtsResult } from "@checkstack/voice-backend-api";
 import type { ClipStore } from "./tts/clip-store";
 import { createEngineRegistry } from "./engine-registry";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import {
   concatResults,
   createTtsService,

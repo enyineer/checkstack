@@ -8,7 +8,7 @@ import {
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { MaintenanceApi } from "../api";
-import { MAINTENANCE_MENTION_TYPE } from "../utils/mentions";
+import { maintenanceMention } from "../utils/mentions";
 
 /**
  * Headless component that installs maintenance search for the `#` mention
@@ -44,7 +44,7 @@ export const MaintenanceMentionRegistrar = () => {
     }));
 
     setMentionSearch({
-      type: MAINTENANCE_MENTION_TYPE,
+      mention: maintenanceMention,
       search: async ({ query }) => filterMentionCandidates({ candidates, query }),
     });
   }, [data]);
@@ -53,7 +53,7 @@ export const MaintenanceMentionRegistrar = () => {
   // eslint-disable-next-line checkstack/no-state-seed-in-effect -- this registers a global mention resolver, not editable component state; keep the client dependency so a changed client gets a current resolver.
   useEffect(() => {
     setMentionResolve({
-      type: MAINTENANCE_MENTION_TYPE,
+      mention: maintenanceMention,
       resolveRefs: async ({ ids }) => {
         const result = await maintenanceClient.resolveMaintenanceRefs.call({
           ids,

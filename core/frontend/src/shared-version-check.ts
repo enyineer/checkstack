@@ -1,5 +1,5 @@
 import { getInstance } from "@module-federation/runtime";
-import { remoteEntryFor } from "@checkstack/frontend-api";
+import { remoteEntryFor } from "@checkstack/frontend-api/host";
 import { z } from "zod";
 
 /**

@@ -45,6 +45,8 @@ export function currentSpeechPlatform({
  * a kind it does not know fails that artifact's install with a clear message
  * instead of failing the whole entry's validation, so a plugin written for a
  * newer platform still loads.
+ *
+ * @public A plugin that ships speech files picks the kind of each file from it.
  */
 export const KNOWN_SPEECH_ARTIFACT_KINDS = [
   /** Stored as is (a model file). */

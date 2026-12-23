@@ -6,13 +6,12 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import {
   ApiProvider,
   ApiRegistryBuilder,
-  PlaceholderApiBoundary,
   accessApiRef,
-  placeholderApi,
   type AccessApi,
 } from "@checkstack/frontend-api";
+import { PlaceholderApiBoundary, placeholderApi } from "@checkstack/frontend-api/host";
 import type { GatePrincipal } from "@checkstack/common";
-import { useShowErrorDetails } from "@checkstack/ui";
+import { useShowErrorDetails } from "@checkstack/ui/host";
 import { AccessApiReady } from "./AccessApiReady";
 
 afterEach(() => cleanup());

@@ -52,7 +52,7 @@ const ENTITY_LINK_PROVENANCE: readonly ["annotation", "imported", "suggestion"]
 
 ### EmbedApi
 ```ts
-const EmbedApi: ClientDefinition<{ listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAcce ...[len=7025 sha1=bd1e44e947f2]
+const EmbedApi: ClientDefinition<{ listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAcce ...[len=7025 sha1=03b451688151]
 ```
 
 ### EmbedSurfaceToggle
@@ -85,11 +85,6 @@ interface GridNode extends WidgetLayoutProps { type: "grid"; columns: number; ch
 interface HeatStripElement extends WidgetElementProps { type: "heatStrip"; data: DataBinding; scale?: WidgetTone[]; }
 ```
 
-### INSTANCE_SYSTEM_CAP
-```ts
-const INSTANCE_SYSTEM_CAP: 2000
-```
-
 ### IconElement
 ```ts
 interface IconElement extends WidgetElementProps { type: "icon"; name: string; }
@@ -118,11 +113,6 @@ interface LinkElement extends WidgetElementProps { type: "link"; text: string; h
 ### ListElement
 ```ts
 interface ListElement extends WidgetElementProps { type: "list"; items: DataBinding; maxItems?: number; }
-```
-
-### MeasurableLayoutNode
-```ts
-interface MeasurableLayoutNode { readonly type?: string; readonly children?: unknown; readonly columns?: unknown; }
 ```
 
 ### ProgressElement
@@ -210,11 +200,6 @@ const WIDGET_EMPHASIS: readonly ["subtle", "default", "strong"]
 const WIDGET_FORMATS: readonly ["raw", "number", "percent", "bytes", "duration", "relative-time", "absolute-time"]
 ```
 
-### WIDGET_LAYOUT_LIMITS
-```ts
-const WIDGET_LAYOUT_LIMITS: { readonly maxDepth: 8; readonly maxNodes: 250; readonly maxChildren: 50; readonly maxColumns: 12; }
-```
-
 ### WIDGET_LAYOUT_SCHEMA_PATH
 ```ts
 const WIDGET_LAYOUT_SCHEMA_PATH: "/api/embed/v1/schemas/widget-layout.v1.json"
@@ -223,11 +208,6 @@ const WIDGET_LAYOUT_SCHEMA_PATH: "/api/embed/v1/schemas/widget-layout.v1.json"
 ### WIDGET_LAYOUT_VERSION
 ```ts
 const WIDGET_LAYOUT_VERSION: 1
-```
-
-### WIDGET_LINK_SCHEMES
-```ts
-const WIDGET_LINK_SCHEMES: readonly ["https:", "http:", "mailto:"]
 ```
 
 ### WIDGET_SCOPES
@@ -315,11 +295,6 @@ type WidgetDescriptor = z.infer<typeof widgetDescriptorSchema>;
 interface WidgetElementProps { size?: WidgetSize; emphasis?: WidgetEmphasis; accent?: WidgetAccent; alignment?: WidgetAlignment; tone?: WidgetTone; }
 ```
 
-### WidgetElementType
-```ts
-type WidgetElementType = keyof typeof widgetElementSchemas;
-```
-
 ### WidgetEmphasis
 ```ts
 type WidgetEmphasis = z.infer<typeof widgetEmphasisSchema>;
@@ -360,24 +335,9 @@ type WidgetLayoutElement = StatElement | BigNumberElement | BadgeElement | Statu
 type WidgetLayoutNode = WidgetLayoutElement | WidgetLayoutContainer;
 ```
 
-### WidgetLayoutPrimitiveType
-```ts
-type WidgetLayoutPrimitiveType = keyof typeof widgetLayoutPrimitiveSchemas;
-```
-
 ### WidgetLayoutProps
 ```ts
 interface WidgetLayoutProps { density?: WidgetDensity; accent?: WidgetAccent; }
-```
-
-### WidgetLayoutSize
-```ts
-interface WidgetLayoutSize { nodes: number; depth: number; }
-```
-
-### WidgetLinkScheme
-```ts
-type WidgetLinkScheme = (typeof WIDGET_LINK_SCHEMES)[number];
 ```
 
 ### WidgetScope
@@ -435,14 +395,9 @@ function decideWidgetDataAccess({ widgetSystemIds, readableSystemIds, }: WidgetD
 const embedAccess: ResourceRules<{ readonly read: { readonly description: "Read embed widgets and their resolved data"; }; readonly manage: { readonly description: "Configure which widgets each host surface shows"; }; }>
 ```
 
-### embedCapabilities
-```ts
-const embedCapabilities: Record<"view" | "manage", CapabilityDefinition>
-```
-
 ### embedContract
 ```ts
-const embedContract: { listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAccessRule[]; in ...[len=7012 sha1=dd0f903d652f]
+const embedContract: { listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAccessRule[]; in ...[len=7012 sha1=444f3c39c002]
 ```
 
 ### embedResource
@@ -495,24 +450,9 @@ const entityLinkSchema: z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodStr
 function isAllowedWidgetLink({ url }: { url: string; }): boolean
 ```
 
-### isAllowedWidgetOpenUrl
-```ts
-function isAllowedWidgetOpenUrl({ url }: { url: string; }): boolean
-```
-
 ### layoutNodeSchema
 ```ts
 const layoutNodeSchema: z.ZodType<WidgetLayoutNode, unknown, z.core.$ZodTypeInternals<WidgetLayoutNode, unknown>>
-```
-
-### measureWidgetLayout
-```ts
-function measureWidgetLayout({ node, }: { node: MeasurableLayoutNode; }): WidgetLayoutSize
-```
-
-### parseWidgetUrl
-```ts
-function parseWidgetUrl({ url }: { url: string; }): URL | undefined
 ```
 
 ### pluginMetadata
@@ -567,12 +507,7 @@ const widgetDensitySchema: z.ZodEnum<{ compact: "compact"; comfortable: "comfort
 
 ### widgetDescriptorSchema
 ```ts
-const widgetDescriptorSchema: z.ZodObject<{ description: z.ZodOptional<z.ZodString>; title: z.ZodString; id: z.ZodString; scope: z.ZodOptional<z.ZodEnum<{ instance: "instance"; viewer: "viewer"; }>>; layout: z.ZodObject<{ version: z.ZodLiteral<1>; root: z.ZodType<WidgetLayoutNode, unknown, z.core.$ZodTypeInternals<WidgetLayoutNode, unknown>>; empty: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional ...[len=1430 sha1=1c59d774d242]
-```
-
-### widgetElementSchemas
-```ts
-const widgetElementSchemas: { readonly stat: z.ZodObject<{ size: z.ZodOptional<z.ZodEnum<{ sm: "sm"; md: "md"; lg: "lg"; xl: "xl"; }>>; emphasis: z.ZodOptional<z.ZodEnum<{ default: "default"; subtle: "subtle"; strong: "strong"; }>>; accent: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; brand: "brand"; }>>; alignment: z.ZodOpti ...[len=14551 sha1=9e42d2ecfc0a]
+const widgetDescriptorSchema: z.ZodObject<{ id: z.ZodString; description: z.ZodOptional<z.ZodString>; title: z.ZodString; scope: z.ZodOptional<z.ZodEnum<{ instance: "instance"; viewer: "viewer"; }>>; layout: z.ZodObject<{ version: z.ZodLiteral<1>; root: z.ZodType<WidgetLayoutNode, unknown, z.core.$ZodTypeInternals<WidgetLayoutNode, unknown>>; empty: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional ...[len=1430 sha1=91d6e381e9bc]
 ```
 
 ### widgetEmphasisSchema
@@ -595,19 +530,9 @@ const widgetFilterSchema: z.ZodObject<{ groupId: z.ZodOptional<z.ZodString>; min
 const widgetFormatSchema: z.ZodEnum<{ number: "number"; raw: "raw"; bytes: "bytes"; duration: "duration"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>
 ```
 
-### widgetLayoutPrimitiveSchemas
-```ts
-const widgetLayoutPrimitiveSchemas: { readonly stack: z.ZodObject<{ density: z.ZodOptional<z.ZodEnum<{ compact: "compact"; comfortable: "comfortable"; }>>; accent: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; brand: "brand"; }>>; type: z.ZodLiteral<"stack">; children: z.ZodArray<z.ZodLazy<z.ZodType<WidgetLayoutNode, unknown,  ...[len=2592 sha1=090efb189551]
-```
-
 ### widgetLayoutSchema
 ```ts
 const widgetLayoutSchema: z.ZodObject<{ version: z.ZodLiteral<1>; root: z.ZodType<WidgetLayoutNode, unknown, z.core.$ZodTypeInternals<WidgetLayoutNode, unknown>>; empty: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; }>>; }, z.core.$strip>>; loading: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; }>>; }, z.core.$strip>>; error: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; }>>; }, z.core.$strip>>; }, z.core.$strip>
-```
-
-### widgetLinkUrlSchema
-```ts
-const widgetLinkUrlSchema: z.ZodString
 ```
 
 ### widgetOpenUrlSchema

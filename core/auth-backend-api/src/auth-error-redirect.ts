@@ -6,6 +6,8 @@
 /**
  * Encode an error message for the URL (better-auth uses underscores for
  * spaces).
+ *
+ * @public A sign-in method that redirects builds its error link with it.
  */
 export function encodeAuthError({ message }: { message: string }): string {
   return message.replaceAll(" ", "_");
@@ -14,6 +16,8 @@ export function encodeAuthError({ message }: { message: string }): string {
 /**
  * The full redirect URL of the error page.
  * `frontendUrl` defaults to the `BASE_URL` env var.
+ *
+ * @public A sign-in method that redirects builds its error link with it.
  */
 export function buildAuthErrorUrl({
   message,

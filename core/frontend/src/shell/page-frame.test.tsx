@@ -2,13 +2,12 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
+import { GlobalScopeContext, type GlobalScopeController } from "@checkstack/frontend-api";
 import {
-  GlobalScopeContext,
   PageContextContext,
   SHELL_QUERY_META,
-  type GlobalScopeController,
   type PageContextController,
-} from "@checkstack/frontend-api";
+} from "@checkstack/frontend-api/host";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { SignalProvider } from "@checkstack/signal-frontend";
 import { ShellBreadcrumbs } from "./ShellBreadcrumbs";

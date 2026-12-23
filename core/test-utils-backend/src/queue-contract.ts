@@ -80,6 +80,7 @@ async function totalOf<T>(page: Promise<{ total: T }>): Promise<T> {
  *
  * ```ts
  * import { describeQueueContract } from "@checkstack/test-utils-backend";
+ * import { NatsQueuePlugin } from "./plugin";
  *
  * describeQueueContract({
  *   name: "NATS",

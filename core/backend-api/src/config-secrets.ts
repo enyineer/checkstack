@@ -1,12 +1,10 @@
 import { ORPCError } from "@orpc/server";
 import {
-  getSecretId,
   isSecretClearSentinel,
   isSecretSchema,
-  pairSecretItems,
   schemaAlternatives,
-  schemaHasSecret,
 } from "@checkstack/common";
+import { getSecretId, pairSecretItems, schemaHasSecret } from "@checkstack/common/host";
 import { z } from "zod";
 import { decrypt, encrypt, isEncrypted } from "./encryption";
 
@@ -501,6 +499,9 @@ export async function visitConfigSecrets({
  * Thrown when a save leaves a secret blank and it is not certain which stored
  * secret it means. A `BAD_REQUEST` that carries the field paths the way every
  * config validation failure does, so a form shows it on the field.
+ *
+ * @public Thrown by `mergeConfigSecrets`; a handler catches it to say which secret to
+ * enter again.
  */
 export class SecretReentryError extends ORPCError<
   "BAD_REQUEST",

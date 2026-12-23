@@ -1,5 +1,6 @@
 import type { AuthUser, RpcContext } from "@checkstack/backend-api";
-import { testRuleIds, type ObjectTuple, type TestRule } from "@checkstack/common";
+import { type ObjectTuple, type TestRule } from "@checkstack/common";
+import { testRuleIds } from "@checkstack/common/host";
 import type {
   AnySchema,
   ErrorMap,
@@ -205,9 +206,9 @@ export function createCallContext({
  *
  * @example
  * const output = await callRouter({
- *   procedure: router.listSystems,
- *   input: {},
- *   as: teamPrincipal({ grants: [{ objectType: "catalog.system", objectId: "s1", role: "viewer" }] }),
+ *   procedure: implementContract(stationContract).getStation.handler(({ input }) => loadStation(input.id)),
+ *   input: { id: "s1" },
+ *   as: teamPrincipal({ grants: [{ objectType: stationAccess.type, objectId: "s1", role: "viewer" }] }),
  * });
  */
 export async function callRouter<
@@ -248,7 +249,8 @@ export async function callRouter<
  * error, and fails the test when the call succeeds.
  *
  * @example
- * const error = await callRouterError({ procedure: router.deleteSystem, input: { id }, as: userPrincipal() });
+ * const getStation = implementContract(stationContract).getStation.handler(({ input }) => loadStation(input.id));
+ * const error = await callRouterError({ procedure: getStation, input: { id }, as: userPrincipal() });
  * expect(error).toMatchObject({ code: "FORBIDDEN" });
  */
 export async function callRouterError<

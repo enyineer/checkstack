@@ -39,11 +39,16 @@ export type PaginationInput = z.infer<typeof PaginationInput>;
  * @example
  * ```typescript
  * // In a contract:
- * getNotifications: _base
+ * listStations: proc({
+ *   userType: "user",
+ *   access: [stationAccess.rules.read],
+ *   instanceAccess: { by: "listFilter", outputKey: "items" },
+ *   ai: { label: "List stations", effect: "read", description: "List the stations." },
+ * })
  *   .input(PaginationInput)
- *   .output(PaginatedResult(NotificationSchema)),
+ *   .output(PaginatedResult(StationSchema));
  *
- * // Returns: { items: Notification[], total: number, limit: number, offset: number }
+ * // Returns: { items: Station[], total: number, limit: number, offset: number }
  * ```
  */
 export const PaginatedResult = <T extends z.ZodTypeAny>(itemSchema: T) =>
@@ -67,9 +72,10 @@ const COLLECT_PAGE_SIZE = 100;
  *
  * @example
  * ```typescript
+ * const incidents = rpcClient.forPlugin(IncidentApi);
  * const { items } = await collectAllPages({
  *   fetchPage: ({ limit, offset }) =>
- *     client.listIncidents({ includeResolved: true, limit, offset }),
+ *     incidents.listIncidents({ includeResolved: true, limit, offset }),
  * });
  * ```
  */

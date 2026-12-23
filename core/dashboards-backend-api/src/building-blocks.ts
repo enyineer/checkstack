@@ -53,7 +53,7 @@ export type DashboardWidgetBlock = DashboardWidgetSpec & {
  * ```ts
  * env
  *   .getExtensionPoint(dashboardBlockExtensionPoint)
- *   .register({ kind: "dataSource", ...sloObjectivesDataSourceSpec, snapshot: sloObjectivesSnapshotReader });
+ *   .register({ kind: "dataSource", ...sloObjectivesDataSourceSpec });
  * ```
  */
 export interface DashboardBlockExtensionPoint {

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useReducer } from "react";
 import {
   evaluateGate,
-  readsGate,
   type GatePrincipal,
   type ProcedureWithMeta,
 } from "@checkstack/common";
+import { readsGate } from "@checkstack/common/host";
 import { pluginRegistry } from "./plugin-registry";
 import type { Extension, SlotMetadata } from "./plugin";
 import type { SlotDefinition } from "./slots";

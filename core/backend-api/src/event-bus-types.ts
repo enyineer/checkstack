@@ -35,7 +35,7 @@ export interface EventBus {
    * ```ts
    * const unsubscribe = await eventBus.subscribe({
    *   hook: incidentHooks.created,
-   *   listener: async (payload) => { ... },
+   *   listener: async (payload) => logger.info(`Incident ${payload.incidentId}`),
    *   options: { mode: "work-queue", workerGroup: "my-handler", staleAfterSeconds: "never" },
    * });
    * ```

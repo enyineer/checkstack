@@ -25,19 +25,9 @@ type ExtractSource = (typeof EXTRACT_SOURCES)[number];
 const FLOW_RESPONSES_FIELD: "responses"
 ```
 
-### FLOW_SUCCESS_FIELD
-```ts
-const FLOW_SUCCESS_FIELD: "success"
-```
-
 ### FlowExtract
 ```ts
 type FlowExtract = z.infer<typeof extractSchema>;
-```
-
-### FlowIssue
-```ts
-interface FlowIssue { path: Array<string | number>; message: string; }
 ```
 
 ### FlowReference
@@ -48,11 +38,6 @@ type FlowReference = { kind: "step"; stepId: string; variable: string; raw: stri
 ### FlowStep
 ```ts
 type FlowStep = z.infer<typeof flowStepSchema>;
-```
-
-### HEADER_NAME_PATTERN
-```ts
-const HEADER_NAME_PATTERN: RegExp
 ```
 
 ### HTTP_FLOW_VERSION
@@ -150,11 +135,6 @@ const httpStepsKind: FieldKind<{ type: "request"; id: string; name: string; meth
 function isSensitiveByDefault({ from, variable, }: { from: ExtractSource; variable: string; }): boolean
 ```
 
-### locateStepAssertion
-```ts
-function locateStepAssertion({ stepId, assertion, }: { stepId: string; assertion: Pick<StepAssertion, "field" | "jsonPath">; }): { field: string; jsonPath?: string; }
-```
-
 ### parseCurl
 ```ts
 function parseCurl({ command, id, name, }: { command: string; id?: string; name?: string; }): CurlParseResult
@@ -188,15 +168,5 @@ const stepAssertionSchema: z.ZodObject<{ id: z.ZodOptional<z.ZodString>; field: 
 ### stepResultKey
 ```ts
 function stepResultKey({ stepId, field, }: { stepId: string; field: "statusCode" | "responseTimeMs" | "ok" | "skipped" | "bodyLength"; }): string
-```
-
-### tokenizeShell
-```ts
-function tokenizeShell({ command, }: { command: string; }): string[] | { error: string; }
-```
-
-### validateFlowSteps
-```ts
-function validateFlowSteps({ steps, }: { steps: ReadonlyArray<FlowStep>; }): FlowIssue[]
 ```
 

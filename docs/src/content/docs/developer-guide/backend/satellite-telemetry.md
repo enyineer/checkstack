@@ -39,7 +39,8 @@ relocated out of any `*-backend` into leaf packages the agent may import:
 - `@checkstack/logstream-common`, `@checkstack/metricstream-common` and
   `@checkstack/tracestream-common` carry the per-domain parsers and
   normalization. The tracestream leaf also holds the satellite trace wire
-  contract (`SatelliteTraceBatchSchema`, `toWireSpan` / `fromWireSpan`) and the
+  contract (`SatelliteTraceBatchSchema`, `fromWireSpan`, and `toWireSpan` in the
+  `/host` entry for the agent) and the
   span-timestamp clamp, so both the agent and the core handler share one shape.
 - `@checkstack/otlp-wire` is a new zero-node-builtin leaf holding the shared OTLP
   wire decode, so both domains and the agent depend on one implementation without

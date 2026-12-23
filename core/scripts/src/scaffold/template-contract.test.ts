@@ -3,11 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import semver from "semver";
-import {
-  HOST_SHARED_DEPENDENCIES,
-  PLUGIN_API_VERSION,
-  installPackageMetadataSchema,
-} from "@checkstack/common";
+import { installPackageMetadataSchema } from "@checkstack/common";
+import { HOST_SHARED_DEPENDENCIES, PLUGIN_API_VERSION } from "@checkstack/common/host";
 import { prepareTemplateData } from "../utils/template";
 import { dependencyRange } from "./dependency-ranges";
 import { REPO_ROOT } from "./fixture-workspace";

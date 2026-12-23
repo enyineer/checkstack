@@ -2,10 +2,9 @@ import { fromPreVersioningKind, toPreVersioningKind } from "./pre-versioning-cor
 import { type SandboxPolicy } from "@checkstack/common";
 import {
   HEARTBEAT_INTERVAL_MS,
-  RECONNECT_BASE_MS,
-  RECONNECT_MAX_MS,
   SATELLITE_PROTOCOL_VERSION,
 } from "@checkstack/satellite-common";
+import { RECONNECT_BASE_MS, RECONNECT_MAX_MS } from "@checkstack/satellite-common/host";
 import type {
   SatelliteAssignment,
   CoreToSatelliteMessage,

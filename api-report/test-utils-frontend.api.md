@@ -70,11 +70,6 @@ interface Persona { name: string; principal: GatePrincipal; accessibleIds: Reado
 interface ProblemEvidenceRendererLike { id: string; component?: ComponentType<EvidenceFillerProps>; }
 ```
 
-### ProcedureLike
-```ts
-interface ProcedureLike { "~orpc": { meta: { access?: readonly AccessRule[]; }; }; }
-```
-
 ### RecordedCall
 ```ts
 interface RecordedCall { pluginId: string; procedure: string; input: unknown; }
@@ -118,11 +113,6 @@ function adminPersona(): Persona
 ### assertNoDefinitionIdLeak
 ```ts
 function assertNoDefinitionIdLeak({ container, label, }: { container: HTMLElement; label: string; }): void
-```
-
-### audiencePersonas
-```ts
-function audiencePersonas({ audience, }: { audience: GateMatrixAudience; }): DevPersona[]
 ```
 
 ### buildGateMatrix
@@ -188,16 +178,6 @@ function guestPersona({ rules, }?: { rules?: readonly TestRule[]; }): Persona
 ### mockApi
 ```ts
 function mockApi<TDefinition extends ClientDefinition>(definition: TDefinition, implementation: Partial<InferClient<TDefinition>>): MockApi<TDefinition>
-```
-
-### navEntriesOfPersona
-```ts
-function navEntriesOfPersona({ matrix, persona, }: { matrix: GateMatrix; persona: DevPersona; }): string[]
-```
-
-### personasOfRoute
-```ts
-function personasOfRoute({ row, }: { row: GateMatrixRow; }): DevPersona[]
 ```
 
 ### provideApi
@@ -308,11 +288,6 @@ interface PlaywrightConfigOptions { baseURL?: string; testDir?: string; webServe
 type RouteAudience = readonly DevPersona[] | "everyone" | "signed-in" | "nobody";
 ```
 
-### RouteOutcome
-```ts
-type RouteOutcome = "visible" | "forbidden";
-```
-
 ### asPersona
 ```ts
 function asPersona({ page, persona, reload, }: { page: Page; persona: DevPersona; reload?: boolean; }): Promise<void>
@@ -321,11 +296,6 @@ function asPersona({ page, persona, reload, }: { page: Page; persona: DevPersona
 ### createPlaywrightConfig
 ```ts
 function createPlaywrightConfig(options?: PlaywrightConfigOptions): PlaywrightTestConfig
-```
-
-### describeIdLeaks
-```ts
-function describeIdLeaks({ leaks }: { leaks: readonly IdLeak[]; }): string
 ```
 
 ### expect
@@ -351,11 +321,6 @@ function findIdLeaks({ page, pluginIds, }: { page: EvaluatingPage; pluginIds?: r
 ### findUuids
 ```ts
 function findUuids({ text }: { text: string; }): string[]
-```
-
-### observeRoute
-```ts
-function observeRoute({ page, path, ready, timeoutMs, }: { page: Page; path: string; ready?: Locator; timeoutMs?: number; }): Promise<RouteOutcome>
 ```
 
 ### seedOncePerWorker

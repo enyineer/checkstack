@@ -9,9 +9,6 @@ import {
 } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import {
-  DEV_PERSONA_COOKIE,
-  DEV_PERSONA_TEAM,
-  DEV_PERSONA_USERS,
   defineAccessRule,
   defineCapabilities,
   defineResource,
@@ -19,7 +16,14 @@ import {
   presetForLevel,
   proc,
   rulesForCapabilities,
-  type ObjectTuple, testPluginMetadata } from "@checkstack/common";
+  type ObjectTuple,
+  testPluginMetadata,
+} from "@checkstack/common";
+import {
+  DEV_PERSONA_COOKIE,
+  DEV_PERSONA_TEAM,
+  DEV_PERSONA_USERS,
+} from "@checkstack/common/host";
 import * as realJwt from "./jwt";
 
 // Snapshot the real jwt module before mocking; restore it in afterAll so the

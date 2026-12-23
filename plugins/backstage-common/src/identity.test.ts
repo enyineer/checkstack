@@ -1,30 +1,12 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-  BACKSTAGE_CHANNEL_STRATEGY_ID,
-  BACKSTAGE_VOUCHED_LABEL,
-  identityLinkLabel,
-  isProvenIdentityLink,
-  normalizeDirectoryKey,
-  planDirectoryMatches,
-} from "./identity";
+import { BACKSTAGE_CHANNEL_STRATEGY_ID, normalizeDirectoryKey, planDirectoryMatches } from "./identity";
 
 describe("identity link method", () => {
   it("pins the Backstage channel strategy id (the personal-identity store key)", () => {
     // The `<pluginId>.<strategyId>` of the notification-backstage channel; a
     // rename on either side would silently disconnect the identity wiring.
     expect(BACKSTAGE_CHANNEL_STRATEGY_ID).toBe("notification-backstage.backstage");
-  });
-
-  it("treats only the OAuth connect as proof by the person", () => {
-    expect(isProvenIdentityLink({ method: "oauth" })).toBe(true);
-    expect(isProvenIdentityLink({ method: "same-idp" })).toBe(false);
-    expect(isProvenIdentityLink({ method: "directory" })).toBe(false);
-  });
-
-  it("labels a vouched link by its one phrase", () => {
-    expect(identityLinkLabel({ method: "oauth" })).toBe("connected");
-    expect(identityLinkLabel({ method: "directory" })).toBe(BACKSTAGE_VOUCHED_LABEL);
   });
 });
 

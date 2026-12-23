@@ -13,10 +13,7 @@ import {
   buildSettingsRegistry,
   describeWhoCanOpen,
   evaluateGate,
-  gateTeamTypes,
   filterVisibleSettings,
-  isContributedSettingsSection,
-  isSettingsPageDescriptor,
   presetForLevel,
   rulesForCapabilities,
   qualifyResourceType,
@@ -25,6 +22,11 @@ import {
   type SettingsPageDescriptor,
   type GatePrincipal,
 } from "../core/common/src/index.ts";
+import { gateTeamTypes } from "../core/common/src/gate.ts";
+import {
+  isContributedSettingsSection,
+  isSettingsPageDescriptor,
+} from "../core/common/src/settings.ts";
 import { collectCapabilities } from "../core/scripts/src/doctor/capabilities.logic.ts";
 import { secretsContract } from "../core/secrets-common/src/rpc-contract.ts";
 import { secretsResourceTypes } from "../core/secrets-common/src/access.ts";

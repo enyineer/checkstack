@@ -1,10 +1,10 @@
 import { createSettingsService } from "@checkstack/backend-api/host";
 import {
   resolveActiveSandboxPolicy,
-  resetSandboxPolicyProvider,
   FAIL_CLOSED_SANDBOX_PROFILE,
   resolveDefaultSandboxProfile,
 } from "@checkstack/backend-api/sandbox";
+import { resetSandboxPolicyProvider } from "@checkstack/backend-api/host";
 import { describe, expect, it, beforeEach } from "bun:test";
 import { type ConfigService } from "@checkstack/backend-api";
 import {

@@ -1,4 +1,4 @@
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { Versioned } from "@checkstack/common";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";

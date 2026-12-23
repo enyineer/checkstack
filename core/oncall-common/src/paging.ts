@@ -19,15 +19,6 @@ export const PAGE_STATUSES = [
 ] as const;
 export type PageStatus = (typeof PAGE_STATUSES)[number];
 
-/** Pages that still need attention: waiting for (or past) an acknowledgement. */
-export const ACTIVE_PAGE_STATUSES = ["open", "acknowledged"] as const;
-
-export const isActivePageStatus = ({
-  status,
-}: {
-  status: PageStatus;
-}): boolean => status === "open" || status === "acknowledged";
-
 /** What the chain offers one level, as the state machine needs it. */
 export interface PagingLevel {
   timeoutMinutes: number;

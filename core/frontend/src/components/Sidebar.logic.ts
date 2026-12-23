@@ -1,7 +1,5 @@
 import {
-  IA_LEVEL1,
   IA_SETTINGS,
-  IA_SETTINGS_SECTIONS,
   IaNodes,
   buildSettingsRegistry,
   filterVisibleSettings,
@@ -15,13 +13,9 @@ import {
   type Text,
   trimTrailingSlashes,
 } from "@checkstack/common";
-import {
-  iaRootOf,
-  listedAncestorOf,
-  matchRouteId,
-  revealTarget,
-  type IaTree,
-} from "@checkstack/frontend-api";
+import { IA_LEVEL1, IA_SETTINGS_SECTIONS } from "@checkstack/common/host";
+import { matchRouteId, type IaTree } from "@checkstack/frontend-api";
+import { iaRootOf, listedAncestorOf, revealTarget } from "@checkstack/frontend-api/host";
 
 /**
  * Sidebar section order, derived from the IA: the level-1 nodes (Home has no

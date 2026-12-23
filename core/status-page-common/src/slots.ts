@@ -131,7 +131,7 @@ export const StatusWidgetRendererSlot = createSlot<
  * package): the component is typed from it and only renders data that parses.
  *
  * ```tsx
- * import { pluginMetadata, LatencyDtoSchema } from "@checkstack/myplugin-common";
+ * import { pluginMetadata, LatencyDtoSchema } from "./common"; // your plugin's *-common package
  *
  * createFrontendPlugin({
  *   metadata: pluginMetadata,

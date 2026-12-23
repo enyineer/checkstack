@@ -7,11 +7,8 @@ import {
   mockApi,
   renderPlugin,
 } from "@checkstack/test-utils-frontend";
-import {
-  createFrontendPlugin,
-  extensionScope,
-  pluginRegistry,
-} from "@checkstack/frontend-api";
+import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import {
   PublicEventDetailSlot,
   StatusPageApi,
@@ -23,7 +20,7 @@ import { PublicEventDetailHost } from "./PublicEventDetailHost";
 
 afterEach(() => {
   cleanup();
-  pluginRegistry.reset();
+  hostPluginRegistry.reset();
 });
 
 const anonymous = () =>
@@ -72,7 +69,7 @@ describe("PublicEventDetailHost", () => {
         <RendererRemotesProvider
           value={async (remotes) => {
             loaded.push(...remotes.map((r) => r.packageName));
-            pluginRegistry.register(deploysPlugin());
+            hostPluginRegistry.register(deploysPlugin());
           }}
         >
           <PublicEventDetailHost {...CONTEXT} kind="deploy" />

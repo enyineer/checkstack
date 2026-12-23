@@ -3,7 +3,6 @@
  * and the plain-language verdict line.
  */
 import {
-  readableJsonPath,
   RESULT_VERDICT_WORD,
   ruleSentence,
   suggestMeasuredBound,
@@ -14,6 +13,7 @@ import {
   type RuleOperator,
   formatDuration,
 } from "@checkstack/common";
+import { readableJsonPath } from "@checkstack/common/host";
 
 /** A measured duration in the shared compact style ("312ms", "1.4s"). */
 const measuredDuration = (ms: number): string =>

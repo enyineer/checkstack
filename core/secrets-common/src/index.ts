@@ -3,7 +3,6 @@ export * from "./access";
 export { secretsCapabilities } from "./capabilities";
 export {
   MAX_ROTATE_EVERY_DAYS,
-  ROTATION_DUE_FRACTION,
   rotateEveryDaysSchema,
   secretRotationStatusSchema,
   computeSecretRotation,
@@ -36,7 +35,6 @@ export {
   secretEnvMappingSchema,
   secretEnvValueSchema,
   normalizeSecretEnvValue,
-  toSecretTemplate,
 } from "./env-mapping";
 export {
   secretMetadataSchema,
@@ -70,7 +68,6 @@ export {
   secretTestPlaceholder,
 } from "./test-secret-env";
 export {
-  INTERNAL_SECRET_PREFIX,
   internalSecretName,
   isInternalSecretName,
 } from "./internal-secrets";
@@ -87,10 +84,8 @@ export {
 export {
   SECRET_USE_ACCESS_RULE_ID,
   collectSecretReferenceNames,
-  findAddedSecretReferences,
   holdsSecretUseRule,
   authorizeSecretReferences,
-  formatSecretReferenceDenial,
   type SecretReferencePrincipal,
   type SecretReferenceAuthorization,
 } from "./secret-reference-authz";

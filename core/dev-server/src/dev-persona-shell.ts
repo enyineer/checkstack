@@ -18,15 +18,13 @@
  * Plus a tiny floating badge that shows the current persona and switches it.
  */
 import type { Plugin } from "vite";
+import { DEV_PERSONAS, devPersonaSchema, type DevPersona } from "@checkstack/common";
 import {
-  DEV_PERSONAS,
   DEV_PERSONA_COOKIE,
   DEV_PERSONA_DESCRIPTIONS,
-  devPersonaSchema,
   identityOfPersona,
   personaFromCookieHeader,
-  type DevPersona,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 
 export const PERSONA_SWITCH_PATH = "/__checkstack-dev/persona";
 export const SESSION_PATH = "/api/auth/get-session";

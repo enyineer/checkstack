@@ -6,11 +6,10 @@ import { act, cleanup, render } from "@testing-library/react";
 import {
   ApiProvider,
   ApiRegistryBuilder,
-  PlaceholderApiBoundary,
   accessApiRef,
-  placeholderApi,
   type AccessApi,
 } from "@checkstack/frontend-api";
+import { PlaceholderApiBoundary, placeholderApi } from "@checkstack/frontend-api/host";
 import { SignalProvider } from "@checkstack/signal-frontend";
 
 /**

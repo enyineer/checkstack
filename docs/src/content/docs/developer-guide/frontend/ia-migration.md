@@ -20,7 +20,7 @@ Checkstack's routes moved from per-plugin URL prefixes and plugin-chosen sidebar
 | Hard-coded `"/my-plugin/..."` strings | `resolveRoute(myPluginRoutes.routes.x)` everywhere, including backends |
 | Renamed paths simply broke old links | `legacy: [...]` on the route spec redirects old URLs |
 
-`RouteDefinition` gained `fullPath`, `ia` and `legacy`. `resolveRoute` and `routeFullPath` now return `fullPath`, so callers that already used them need no change.
+`RouteDefinition` gained `fullPath`, `ia` and `legacy`. `resolveRoute` now returns `fullPath`, so callers that already used it need no change.
 
 ## Step 1: add IA placements in the common package
 

@@ -3,7 +3,6 @@ import { z } from "zod";
 import type { Logger } from "@checkstack/common";
 import { resolveJobNames } from "@checkstack/backend-api";
 import {
-  JobLabels,
   isUnrecoverableJobError,
   type JobLabel,
   type Queue,
@@ -11,6 +10,7 @@ import {
   type QueueJob,
   type QueueManager,
 } from "@checkstack/queue-api";
+import { JobLabels } from "@checkstack/queue-api/host";
 import { createPluginJobs } from "./plugin-jobs";
 
 interface Scheduled {

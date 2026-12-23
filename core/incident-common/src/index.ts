@@ -1,5 +1,4 @@
 export {
-  INCIDENT_REFERENCE_PREFIX,
   formatIncidentReference,
   parseIncidentReference,
   incidentNumberFromSearch,
@@ -71,7 +70,6 @@ export {
 } from "./hooks";
 export { IncidentDetailsSlot } from "./slots";
 export {
-  INCIDENT_SIGNAL_SOURCE_ID,
   deriveIncidentSignals,
 } from "./signals";
 export * from "./plugin-metadata";
@@ -110,7 +108,6 @@ export * from "./tour";
 export {
   incidentProblemLink,
   incidentLinkLabel,
-  incidentSeverityForProblem,
   incidentDraftFromProblem,
   problemLinkedUpdateText,
   problemEventUpdateText,

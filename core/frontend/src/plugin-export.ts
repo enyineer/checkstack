@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import type { FrontendPlugin } from "@checkstack/frontend-api";
 
 /**

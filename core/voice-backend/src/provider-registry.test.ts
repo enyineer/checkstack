@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { Versioned } from "@checkstack/common";
 import type { VoiceProvider } from "@checkstack/voice-backend-api";
 import { z } from "zod";

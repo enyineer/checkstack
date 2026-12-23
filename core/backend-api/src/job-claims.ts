@@ -1,4 +1,5 @@
-import { extractErrorMessage, pluginError } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import parser from "cron-parser";
 import {
   resolveJobNames,

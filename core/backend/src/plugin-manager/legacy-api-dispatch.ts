@@ -1,11 +1,12 @@
 import { ORPCError } from "@orpc/server";
 import { StandardRPCJsonSerializer } from "@orpc/client/standard";
-import { LegacyProcedureGoneError, type LegacyApi } from "@checkstack/backend-api";
+import { type LegacyApi } from "@checkstack/backend-api";
+import { LegacyProcedureGoneError } from "@checkstack/backend-api/host";
 import {
   buildVersionedApiPath,
   DEFAULT_API_VERSION,
   type ApiProtocolPrefix,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 import { z } from "zod";
 
 /**

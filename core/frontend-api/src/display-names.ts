@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { resolveText, type StoredText, type Text } from "@checkstack/common";
 import type { PluginClientFactory } from "./orpc-query";
 

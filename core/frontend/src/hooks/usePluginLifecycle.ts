@@ -1,9 +1,6 @@
 import { useEffect, useReducer } from "react";
 import { useSignal } from "@checkstack/signal-frontend";
-import {
-  PLUGIN_INSTALLED,
-  PLUGIN_DEREGISTERED,
-} from "@checkstack/signal-common";
+import { PLUGIN_INSTALLED, PLUGIN_DEREGISTERED } from "@checkstack/signal-common/host";
 import { pluginRegistry } from "@checkstack/frontend-api";
 import { loadSinglePlugin, unloadPlugin } from "../plugin-loader";
 

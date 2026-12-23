@@ -16,8 +16,6 @@ import { backstageEntityRefSchema } from "./entity-ref";
 /** How a Backstage user was linked to a Checkstack account. */
 export const BACKSTAGE_IDENTITY_LINK_METHODS = ["oauth", "same-idp", "directory"] as const;
 export const backstageIdentityLinkMethodSchema = z.enum(BACKSTAGE_IDENTITY_LINK_METHODS);
-export type BackstageIdentityLinkMethod = z.infer<typeof backstageIdentityLinkMethodSchema>;
-
 /**
  * How the admin's bulk dry run matches users (plan v2, decision 10):
  * - `directory`: by a stable directory key the admin picks on each side (LDAP
@@ -71,9 +69,6 @@ export function defaultBackstageKeyForMethod({
   return method === "same-idp" ? "backstage.io/oidc-sub" : "backstage.io/ldap-dn";
 }
 
-/** The label the UI and docs use for a vouched (admin-mapped) link. */
-export const BACKSTAGE_VOUCHED_LABEL = "linked by admin mapping";
-
 /**
  * The qualified id of the Backstage notification channel's personal identity
  * strategy (`<pluginId>.<strategyId>`), where a Backstage user ref
@@ -82,24 +77,6 @@ export const BACKSTAGE_VOUCHED_LABEL = "linked by admin mapping";
  * test so a rename cannot silently disconnect the identity wiring.
  */
 export const BACKSTAGE_CHANNEL_STRATEGY_ID = "notification-backstage.backstage";
-
-/** Whether a link method is proof by the person (only the OAuth connect is). */
-export function isProvenIdentityLink({
-  method,
-}: {
-  method: BackstageIdentityLinkMethod;
-}): boolean {
-  return method === "oauth";
-}
-
-/** The words a person reads for a link method. */
-export function identityLinkLabel({
-  method,
-}: {
-  method: BackstageIdentityLinkMethod;
-}): string {
-  return method === "oauth" ? "connected" : BACKSTAGE_VOUCHED_LABEL;
-}
 
 /**
  * Normalize a directory key before matching: trim, lowercase and collapse inner

@@ -76,11 +76,6 @@ function collectUnbounded({
  * every id a caller sends must carry a maximum length (use
  * {@link ResourceIdSchema}), so a request cannot smuggle a megabyte "id" into a
  * lookup, a log line or a cache key.
- *
- * @example
- * ```ts
- * expect(findUnboundedIdFields({ schema: inputSchemaOf(proc) })).toEqual([]);
- * ```
  */
 export function findUnboundedIdFields({
   schema,

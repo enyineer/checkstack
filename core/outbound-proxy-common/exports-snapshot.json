@@ -69,7 +69,6 @@
       "planCandidates": "function",
       "pluginMetadata": "const",
       "sameOrigin": "function",
-      "shellQuote": "function",
       "splitPemCertificates": "function"
     }
   },

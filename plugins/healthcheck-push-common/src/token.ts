@@ -24,9 +24,6 @@ export function isPushTokenShape(value: string): boolean {
   return PUSH_TOKEN_PATTERN.test(value);
 }
 
-/** The qualified strategy id push checks are stored under. */
-export const PUSH_STRATEGY_ID = "healthcheck-push.push";
-
 /**
  * Placeholder shown in snippets where the real token is not retrievable (the
  * token is displayed once, at creation or rotation).

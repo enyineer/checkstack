@@ -1,4 +1,4 @@
-import type { PluginPart } from "@checkstack/common";
+import type { PluginPart } from "@checkstack/common/host";
 import type { CompatCheck } from "./compat";
 import type { ManifestCheck } from "./manifest";
 

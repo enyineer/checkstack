@@ -218,7 +218,7 @@ Function redirects win over a `legacy` entry for the same old path. A canonical 
 
 ## Registry validation
 
-`pluginRegistry.register()` validates the whole route table before mutating anything and throws a `RouteConflictError` on:
+The host registers your plugin's routes. It validates the whole route table before it changes anything and refuses the plugin with a `RouteConflictError` on:
 
 - two routes with the same full path,
 - a legacy path that shadows a canonical path,

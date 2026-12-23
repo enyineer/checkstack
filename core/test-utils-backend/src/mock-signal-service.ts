@@ -70,9 +70,9 @@ export interface MockSignalService extends SignalService {
  *
  * // In your code under test
  * await mockSignalService.sendToUser({
- * signal: NOTIFICATION_RECEIVED,
- * userId: "user-123",
- * payload: { ... },
+ *   signal: NOTIFICATION_RECEIVED,
+ *   userId: "user-123",
+ *   payload: { id: "n1", title: "Alert", body: "The API is down", importance: "critical" },
  * });
  *
  * // Assertions

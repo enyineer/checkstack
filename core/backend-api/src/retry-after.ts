@@ -61,7 +61,12 @@ function msFromHeader({ value, nowMs }: { value: string | undefined; nowMs: numb
  * `fallbackMs`. The result is always clamped to 1 second .. 1 hour.
  *
  * @example
- * retryAfterMs: parseRetryAfter({ headers: response.headers, body, nowMs: Date.now() })
+ * const response = await fetch("https://api.example.com/messages");
+ * const retryAfterMs = parseRetryAfter({
+ *   headers: response.headers,
+ *   body: await response.json(),
+ *   nowMs: Date.now(),
+ * });
  */
 export function parseRetryAfter({
   headers,

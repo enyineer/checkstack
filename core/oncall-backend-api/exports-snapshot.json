@@ -32,7 +32,6 @@
       "ScheduleProviderKind": "type",
       "buildVerifiedEmailIndex": "function",
       "matchExternalUsers": "function",
-      "normalizeEmail": "function",
       "pagingSyncProviderExtensionPoint": "const",
       "scheduleProviderExtensionPoint": "const"
     }

@@ -32,7 +32,6 @@
       "ProbeStepSchema": "const",
       "STORAGE_POSTGRES_MAX_OBJECT_BYTES": "const",
       "STORAGE_SIZE_CLASSES": "const",
-      "Sha256Schema": "const",
       "SharedAcrossPods": "type",
       "SharedAcrossPodsSchema": "const",
       "StorageAdapterIdSchema": "const",

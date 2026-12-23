@@ -5,7 +5,7 @@ import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { cn, linkClass } from "../utils";
-import { MENTION_SCHEME, parseMentionHref } from "@checkstack/common";
+import { MENTION_SCHEME, parseMentionHref } from "@checkstack/common/host";
 
 /**
  * Allow a SAFE subset of raw HTML in rendered markdown so model output that uses
@@ -221,8 +221,10 @@ export interface MarkdownProps {
  *
  * @example
  * ```tsx
- * <Markdown>**Bold** and *italic* text</Markdown>
- * <Markdown size="sm">Small text with [links](url)</Markdown>
+ * <>
+ *   <Markdown>**Bold** and *italic* text</Markdown>
+ *   <Markdown size="sm">Small text with [links](url)</Markdown>
+ * </>
  * ```
  */
 export function Markdown({

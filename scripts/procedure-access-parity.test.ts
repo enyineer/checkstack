@@ -5,9 +5,9 @@ import { Glob } from "bun";
 import {
   decideProcedureAccess,
   planProcedureAccess,
-  procedureNeedsSignIn,
   type ProcedureWithMeta,
 } from "../core/common/src/index";
+import { procedureNeedsSignIn } from "../core/common/src/procedure-gate";
 import {
   adminPersona,
   createPersonaAccessApi,

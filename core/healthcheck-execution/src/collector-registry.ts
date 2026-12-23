@@ -1,9 +1,6 @@
 import type { PluginMetadata, TransportClient } from "@checkstack/common";
-import {
-  createOwnedRegistry,
-  assertNoSecretTemplatableConflict,
-  enforceConfigBounds,
-} from "@checkstack/backend-api";
+import { createOwnedRegistry, enforceConfigBounds } from "@checkstack/backend-api";
+import { assertNoSecretTemplatableConflict } from "@checkstack/backend-api/host";
 import { validateSecretIds } from "@checkstack/common";
 import type {
   CollectorRegistry,

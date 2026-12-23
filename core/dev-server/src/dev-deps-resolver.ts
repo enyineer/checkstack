@@ -6,7 +6,7 @@ import {
   frontendEntryFile,
   hasBackendPart,
   type CheckstackPackageType,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 import { HOST_FRONTENDS } from "./dev-host-frontends";
 
 /**

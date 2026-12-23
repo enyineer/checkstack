@@ -11,7 +11,7 @@ import {
   tipsTourContribution,
   type TourContribution,
 } from "@checkstack/tips-common";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createTourRegistry } from "./tour-registry";
 
 const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));

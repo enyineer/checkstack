@@ -12,6 +12,11 @@
       "require": "./src/index.ts",
       "types": "./src/index.ts"
     },
+    "./host": {
+      "import": "./src/host.ts",
+      "require": "./src/host.ts",
+      "types": "./src/host.ts"
+    },
     "./docs-links": {
       "import": "./src/docs-links.ts",
       "require": "./src/docs-links.ts",

@@ -3,14 +3,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  FEDERATION_EDITOR_KEY,
-  FEDERATION_SHARED,
   defineFederationRemote,
   federationRemoteName,
   hostShared,
   remoteShared,
 } from "./federation";
-import { mfRemoteName } from "@checkstack/common";
+import { FEDERATION_EDITOR_KEY, FEDERATION_SHARED } from "./federation-shared";
+import { mfRemoteName } from "@checkstack/common/host";
 import { remoteEntryFor } from "./mf-remote";
 
 describe("federation shared set (single source for host and remotes)", () => {

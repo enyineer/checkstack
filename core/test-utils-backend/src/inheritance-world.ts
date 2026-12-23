@@ -1,4 +1,5 @@
-import { testPluginMetadata, testRuleIds } from "@checkstack/common";
+import { testPluginMetadata } from "@checkstack/common";
+import { testRuleIds } from "@checkstack/common/host";
 import type { RpcContext } from "@checkstack/backend-api";
 import type { InheritanceKind, ObjectTuple, TestRule } from "@checkstack/common";
 import { createFakeAuth, INHERITANCE_PARENT_TYPE } from "./fake-auth";

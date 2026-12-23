@@ -1,9 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { PluginMetadata } from "@checkstack/common";
-import {
-  unregisterAllRegistriesByOwner,
-  type PublicHostResolution,
-} from "@checkstack/backend-api";
+import { type PublicHostResolution } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import {
   createPublicHostRegistry,
   normalizeHost,

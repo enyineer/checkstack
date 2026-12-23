@@ -1,4 +1,4 @@
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { describe, expect, test } from "bun:test";
 import { type AiGuidanceSection } from "@checkstack/ai-backend-api";
 import { createGuidanceRegistry, renderGuidanceSections } from "./guidance";

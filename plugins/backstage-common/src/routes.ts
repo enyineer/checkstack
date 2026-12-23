@@ -5,6 +5,8 @@ import { backstageSettingsPage } from "./settings";
 /**
  * Routes of the Backstage settings page: `settings` is `/settings/backstage`,
  * `backstageSetup` and `backstageLinks` its two tabs.
+ *
+ * @public Another plugin links to the page with it.
  */
 export const backstageRoutes = settingsRouteMap(backstageSettingsPage);
 

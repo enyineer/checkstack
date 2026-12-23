@@ -2,7 +2,7 @@ import {
   auditGateCapabilities,
   routeFullPath,
   type GateCapabilityGap,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 import type { FrontendPlugin } from "./plugin";
 import { resolvePluginRoutes } from "./resolve-plugin-routes";
 

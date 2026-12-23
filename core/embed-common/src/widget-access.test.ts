@@ -1,10 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-  INSTANCE_SYSTEM_CAP,
-  decideInstanceWidgetAccess,
-  decideWidgetDataAccess,
-} from "./index";
+import { decideInstanceWidgetAccess, decideWidgetDataAccess } from "./index";
+import { INSTANCE_SYSTEM_CAP } from "./widget-access";
 
 describe("decideWidgetDataAccess", () => {
   const bound = ["sys_1", "sys_2", "sys_3"];

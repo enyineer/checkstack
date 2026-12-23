@@ -1,6 +1,6 @@
 import { affectedResourceIds } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createNotificationAudienceRegistry } from "./audience";
 
 describe("affectedResourceIds", () => {

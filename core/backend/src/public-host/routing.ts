@@ -1,4 +1,4 @@
-import { DOCS_BASE_PATH, stripApiVersionFromPath } from "@checkstack/common";
+import { DOCS_BASE_PATH, stripApiVersionFromPath } from "@checkstack/common/host";
 
 /**
  * How a request on a matched custom-domain (public) host should be treated.

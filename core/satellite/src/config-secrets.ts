@@ -1,4 +1,4 @@
-import { isUnresolvedConfigSecret } from "@checkstack/healthcheck-common";
+import { isUnresolvedConfigSecret } from "@checkstack/healthcheck-common/host";
 
 /**
  * Satellite-side half of the JIT config-secret channel: detect which fields of

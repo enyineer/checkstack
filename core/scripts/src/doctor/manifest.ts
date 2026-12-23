@@ -8,14 +8,14 @@
  * equal the code's.
  */
 import path from "node:path";
+import { installPackageMetadataSchema } from "@checkstack/common";
 import {
   PLUGIN_PARTS,
   PLUGIN_PART_EXPORTS,
   PLUGIN_PART_SOURCES,
   exportTarget,
-  installPackageMetadataSchema,
   type PluginPart,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 
 export type ManifestCheck = "manifest" | "metadata" | "plugin-id" | "layering";
 

@@ -1,4 +1,4 @@
-import { RESULT_BUFFER_CAPACITY } from "@checkstack/satellite-common";
+import { RESULT_BUFFER_CAPACITY } from "@checkstack/satellite-common/host";
 import type { ResultMessage } from "@checkstack/satellite-common";
 
 /**

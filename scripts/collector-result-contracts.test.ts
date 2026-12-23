@@ -12,10 +12,12 @@ import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
-  auditCollectorResultContract,
   validateAssertionSet,
   type CollectorResultContract,
 } from "../core/common/src/index.ts";
+import {
+  auditCollectorResultContract,
+} from "../core/common/src/assertions/collector-result.ts";
 import { BUILT_IN_RESULT_VIEWER_IDS } from "../core/healthcheck-common/src/result-viewers.ts";
 import { operationLatencyResultContract } from "../core/tracestream-backend/src/health/operation-latency-collector.ts";
 import { traceWindowResultContract } from "../core/tracestream-backend/src/health/window-collector.ts";

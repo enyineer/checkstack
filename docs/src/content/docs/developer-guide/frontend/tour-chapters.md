@@ -224,7 +224,7 @@ How the chapter is assembled, in the browser, in the assistant's backend and in 
 - A plugin that is not installed adds no step. When no plugin contributes a step, the chapter does not exist.
 - `check:tour` fails when a step names a chapter nobody defines, or when a platform chapter has no steps at all.
 
-Renaming a chapter later is a migration, not a find and replace: stored progress and "don't ask again" dismissals use the id. Add the old id to `TOUR_CHAPTER_ALIASES` (old links keep opening the chapter) and a forward migration in the tips backend that renames the rows. The `anomaly.first-steps` to `tips.first-steps` move is the example.
+Renaming a chapter later is a migration, not a find and replace: stored progress and "don't ask again" dismissals use the id. Add the old id to `TOUR_CHAPTER_ALIASES` in `core/tips-common/src/tour-logic.ts` (old links keep opening the chapter) and a forward migration in the tips backend that renames the rows. The `anomaly.first-steps` to `tips.first-steps` move is the example.
 
 ## A broken contribution never breaks the app
 

@@ -8,12 +8,12 @@ import { declareClientApiVersion, resolveApiVersion } from "./api-version";
  *
  * @example
  * ```typescript
- * // Define in auth-common
- * export const AuthApi = createClientDefinition({ plugin: pluginMetadata, contract: authContract });
+ * // Define in the plugin's *-common package
+ * export const StationApi = createClientDefinition({ plugin: pluginMetadata, contract: stationContract });
  *
  * // Use in frontend with TanStack Query hooks
- * const authClient = usePluginClient(AuthApi);
- * const { data } = authClient.getUser.useQuery({ id });
+ * const stationClient = usePluginClient(StationApi);
+ * const station = stationClient.getStation.useGatedQuery({ id });
  * ```
  */
 export interface ClientDefinition<
@@ -65,8 +65,8 @@ export type InferClient<T extends ClientDefinition> =
  *
  * // In consumer (frontend)
  * const authClient = usePluginClient(AuthApi);
- * const { data } = authClient.getUsers.useQuery({}); // Type-safe!
- * const mutation = authClient.deleteUser.useMutation(); // Type-safe!
+ * const users = authClient.getUsers.useGatedQuery({}); // Type-safe!
+ * const deleteUser = authClient.deleteUser.useMutation(); // Type-safe!
  * ```
  */
 export function createClientDefinition<TContract extends AnyContractRouter>({

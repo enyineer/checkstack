@@ -1,4 +1,4 @@
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { describe, expect, it } from "bun:test";
 import type { ScriptContextDefinition } from "@checkstack/ai-backend-api";
 import { createScriptContextCatalog } from "./script-contexts";

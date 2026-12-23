@@ -13,8 +13,6 @@ import { WIDGET_DATA_LIMITS } from "./limits";
 
 /** The URL schemes a widget link may use. */
 export const WIDGET_LINK_SCHEMES = ["https:", "http:", "mailto:"] as const;
-export type WidgetLinkScheme = (typeof WIDGET_LINK_SCHEMES)[number];
-
 /** Parse a URL, returning `undefined` instead of throwing on a malformed one. */
 export function parseWidgetUrl({ url }: { url: string }): URL | undefined {
   try {

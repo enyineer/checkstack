@@ -4,7 +4,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { isFirstPartyPackage } from "@checkstack/common";
+import { isFirstPartyPackage } from "@checkstack/common/host";
 import { validateNewPluginId } from "../utils/validation";
 import type { ManifestFinding } from "./manifest";
 

@@ -1,9 +1,7 @@
-import { mfRemoteName } from "@checkstack/common";
-import {
-  FrontendPlugin,
-  pluginRegistry,
-  remoteEntryFor,
-} from "@checkstack/frontend-api";
+import { mfRemoteName } from "@checkstack/common/host";
+import { FrontendPlugin } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
+import { remoteEntryFor } from "@checkstack/frontend-api/host";
 import {
   loadRemote,
   registerRemotes,
@@ -83,7 +81,7 @@ function registerFromModule({
     metadata: { ...picked.metadata, firstParty },
   };
   console.log(`Registering plugin: ${plugin.metadata.pluginId}`);
-  pluginRegistry.register(plugin);
+  hostPluginRegistry.register(plugin);
   return plugin.metadata.pluginId;
 }
 
@@ -154,11 +152,11 @@ export async function loadRemotePlugins({
 } = {}): Promise<void> {
   // An address nobody registered may belong to one of these plugins, so the
   // settings area waits for them before it calls an address wrong.
-  pluginRegistry.setLoading(true);
+  hostPluginRegistry.setLoading(true);
   try {
     await loadAndRegisterRemotes({ enabledPlugins });
   } finally {
-    pluginRegistry.setLoading(false);
+    hostPluginRegistry.setLoading(false);
   }
 }
 
@@ -256,15 +254,15 @@ export async function loadSinglePlugin({
     const mod = await loadRemotePluginModule({ packageName, version });
     const replaced =
       loaded &&
-      pluginRegistry
+      hostPluginRegistry
         .getPlugins()
         .find((plugin) => plugin.metadata.pluginId === loaded.pluginId);
-    if (loaded) pluginRegistry.unregister(loaded.pluginId);
+    if (loaded) hostPluginRegistry.unregister(loaded.pluginId);
     let pluginId: string;
     try {
       pluginId = registerFromModule({ mod, label: packageName, firstParty: false });
     } catch (error) {
-      if (replaced) pluginRegistry.register(replaced);
+      if (replaced) hostPluginRegistry.register(replaced);
       throw error;
     }
     remotePlugins.set(packageName, { pluginId, version });
@@ -291,6 +289,6 @@ export function unloadPlugin({ packageName }: { packageName: string }): void {
     return;
   }
   console.log(`Unloading plugin: ${pluginId} (${packageName})`);
-  pluginRegistry.unregister(pluginId);
+  hostPluginRegistry.unregister(pluginId);
   remotePlugins.delete(packageName);
 }

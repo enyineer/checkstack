@@ -70,7 +70,7 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 <DeleteIconButton label={`Delete ${team.name}`} size="sm" onClick={onDelete} />
 ```
 
-`CopyButton` copies a value with the standard toast and a check mark for two seconds. `useCopyToClipboard({ label })` returns `{ copy, copied }` for custom UI; `copyText` is the pure, testable core.
+`CopyButton` copies a value with the standard toast and a check mark for two seconds. `useCopyToClipboard({ label })` returns `{ copy, copied }` for custom UI.
 
 ```tsx
 <CopyButton value={url} label="Public link" />              {/* icon only */}

@@ -56,6 +56,8 @@ function withHeading({
  *
  * Returns an empty string for an empty list so callers can append
  * unconditionally.
+ *
+ * @public A channel that sends plain text renders the affected subjects with it.
  */
 export function renderSubjectsAsPlainText({
   subjects,
@@ -85,6 +87,8 @@ export function renderSubjectsAsPlainText({
  * the consistent status-emoji-or-bullet prefix in front of the name.
  *
  * Returns just `"<marker> <name>"`.
+ *
+ * @public A channel with its own markup renders one subject with it.
  */
 export function renderSubjectLabel({
   subject,
@@ -123,6 +127,8 @@ function escapeHtml(text: string): string {
  * list bullet, so there is no leading marker by default; a status emoji is
  * prefixed only when the subject carries a status hint. Returns an empty string
  * for an empty list so callers can append unconditionally.
+ *
+ * @public A channel that sends HTML renders the affected subjects with it.
  */
 export function renderSubjectsAsHtml({
   subjects,

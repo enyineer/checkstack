@@ -5,11 +5,6 @@
 
 ## entry .
 
-### DEFAULT_READ_PRINCIPAL_KINDS
-```ts
-const DEFAULT_READ_PRINCIPAL_KINDS: readonly ("user" | "team")[]
-```
-
 ### DIGEST_MAX_ITEMS
 ```ts
 const DIGEST_MAX_ITEMS: 25
@@ -20,11 +15,6 @@ const DIGEST_MAX_ITEMS: 25
 interface DirectAcknowledgeService { acknowledge(args: { actionId: string; strategyQualifiedId: string; userId: string; replayKey: string; }): Promise<NotificationInteractionOutcome>; }
 ```
 
-### ErasedNotificationDigestSendContext
-```ts
-type ErasedNotificationDigestSendContext = NotificationDigestSendContext<unknown, unknown, unknown>;
-```
-
 ### ErasedNotificationSendContext
 ```ts
 type ErasedNotificationSendContext = NotificationSendContext<unknown, unknown, unknown>;
@@ -33,16 +23,6 @@ type ErasedNotificationSendContext = NotificationSendContext<unknown, unknown, u
 ### ErasedNotificationStrategy
 ```ts
 interface ErasedNotificationStrategy extends NotificationStrategyBase<unknown, unknown, unknown, unknown> { contactResolution: NotificationContactResolution; personal?: NotificationPersonalChannel<unknown, unknown>; oauth?: StrategyOAuthConfig<unknown>; capabilities: ResolvedNotificationChannelCapabilities; }
-```
-
-### IMPORTANCE_EMOJI
-```ts
-const IMPORTANCE_EMOJI: Record<"info" | "warning" | "critical", string>
-```
-
-### NOTIFICATION_ACCESS_IDS_PER_CALL
-```ts
-const NOTIFICATION_ACCESS_IDS_PER_CALL: 500
 ```
 
 ### NotificationAcknowledgeAction
@@ -340,16 +320,6 @@ interface PostJsonOptions { url: string; body: unknown; headers?: Record<string,
 type PostJsonResult = { ok: true; response: Response; } | { ok: false; error: string; failure: NotificationFailureKind; retryAfterMs?: number; };
 ```
 
-### RICH_MAX_FIELDS
-```ts
-const RICH_MAX_FIELDS: 10
-```
-
-### RICH_MAX_SUBJECTS
-```ts
-const RICH_MAX_SUBJECTS: 25
-```
-
 ### RegisteredNotificationStrategy
 ```ts
 interface RegisteredNotificationStrategy extends ErasedNotificationStrategy { qualifiedId: string; ownerPluginId: string; accessRuleId: string | undefined; }
@@ -403,11 +373,6 @@ interface StrategyOAuthEndpoints { authorizationUrl: string; tokenUrl: string; }
 ### StrategyOAuthLinkedAccount
 ```ts
 interface StrategyOAuthLinkedAccount { externalId: string; displayName?: string; accessToken?: string; refreshToken?: string; expiresInSeconds?: number; }
-```
-
-### UserNotificationPreference
-```ts
-interface UserNotificationPreference { userId: string; strategyId: string; config: VersionedRecord<unknown> | null; enabled: boolean; externalId: string | null; linkedAt: Date | null; }
 ```
 
 ### WEBHOOK_EGRESS_DENY_CIDRS
@@ -550,11 +515,6 @@ const notificationStrategyExtensionPoint: ExtensionPoint<NotificationStrategyExt
 function omittedSubjectCount({ notification, }: { notification: NotificationPayload; }): number
 ```
 
-### parseNotificationConfig
-```ts
-function parseNotificationConfig<T>({ versioned, raw, strategyId, kind, }: { versioned: Versioned<T>; raw: unknown; strategyId: string; kind: NotificationConfigKind; }): T
-```
-
 ### personalAddressKey
 ```ts
 function personalAddressKey<TConfig, TAddress>({ personal, address, }: { personal: Pick<NotificationPersonalChannel<TConfig, TAddress>, "key" | "contact">; address: TAddress; }): string
@@ -573,11 +533,6 @@ function postJson(options: PostJsonOptions): Promise<PostJsonResult>
 ### principalKey
 ```ts
 function principalKey(principal: NotificationReadPrincipal): string
-```
-
-### resolveChannelCapabilities
-```ts
-function resolveChannelCapabilities({ strategyId, declared, members, }: { strategyId: string; declared: NotificationStrategy["capabilities"]; members: Record<"digest" | "interactions" | "connectionTest" | "team" | "personal" | "oauth", boolean>; }): ResolvedNotificationChannelCapabilities
 ```
 
 ### resolveNotificationInstructions

@@ -1,6 +1,6 @@
 {
   "package": "@checkstack/ingest-utils",
-  "hasExportsMap": false,
+  "hasExportsMap": true,
   "entryPoints": {
     ".": {
       "BodyTooLargeError": "class",
@@ -30,16 +30,13 @@
       "RateLimitResult": "interface",
       "RateLimiter": "class",
       "SourceTokenKit": "interface",
-      "TELEMETRY_ITEM_OVERHEAD_BYTES": "const",
       "TOKEN_CACHE_TTL_MS": "const",
       "badRequest": "function",
-      "chunkTelemetryBatchItems": "function",
       "constantTimeHexEqual": "function",
       "createFlushLoop": "function",
       "createIngestAuthenticator": "function",
       "createIngestTokenCache": "function",
       "createSourceTokenKit": "function",
-      "estimateTelemetryItemBytes": "function",
       "ingestTokenCacheKey": "function",
       "ingestTokenMissKey": "function",
       "jsonResponse": "function",
@@ -49,6 +46,10 @@
       "rateLimited": "function",
       "readCappedBody": "function",
       "unauthorized": "function"
+    },
+    "./host": {
+      "chunkTelemetryBatchItems": "function",
+      "estimateTelemetryItemBytes": "function"
     }
   },
   "patterns": []

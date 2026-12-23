@@ -5,16 +5,6 @@ import { PAGE_STATUSES } from "./paging";
 
 export const PageStatusSchema = z.enum(PAGE_STATUSES);
 
-export const PAGE_STATUS_LABELS: Record<
-  (typeof PAGE_STATUSES)[number],
-  string
-> = {
-  open: "Waiting for acknowledgement",
-  acknowledged: "Acknowledged",
-  resolved: "Resolved",
-  expired: "Expired, nobody answered",
-};
-
 /** Where a page came from. */
 export const PageSourceSchema = z.enum([
   /** A problem opened on a system with an escalation policy. */

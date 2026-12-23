@@ -4,8 +4,6 @@
   "entryPoints": {
     ".": {
       "AI_MODEL_FAMILIES": "const",
-      "AI_SKILL_TARGET_AI_ANALYZE": "const",
-      "AI_SKILL_TARGET_CHAT": "const",
       "AiApi": "const",
       "AiChatIntegration": "type",
       "AiChatIntegrationSchema": "const",
@@ -66,18 +64,15 @@
       "FindToolsOutput": "type",
       "FindToolsOutputSchema": "const",
       "FoundToolSchema": "const",
-      "GetCapabilitySchemaInputSchema": "const",
       "GetCapabilitySchemaOutput": "type",
       "GetCapabilitySchemaOutputSchema": "const",
       "GetDocInput": "type",
       "GetDocInputSchema": "const",
       "GetDocOutput": "type",
       "GetDocOutputSchema": "const",
-      "GetScriptContextInputSchema": "const",
       "GetScriptContextOutput": "type",
       "GetScriptContextOutputSchema": "const",
       "JsonSchemaNode": "interface",
-      "ListCapabilitiesInputSchema": "const",
       "ListCapabilitiesOutput": "type",
       "ListCapabilitiesOutputSchema": "const",
       "ListDocsInput": "type",
@@ -116,10 +111,8 @@
       "clampPageContext": "function",
       "collectResourceIds": "function",
       "computeFieldDiff": "function",
-      "humanizeKey": "function",
       "pluginMetadata": "const",
-      "summarizeConfigSchema": "function",
-      "summarizeFieldType": "function"
+      "summarizeConfigSchema": "function"
     }
   },
   "patterns": []

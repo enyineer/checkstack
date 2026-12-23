@@ -200,11 +200,6 @@ const REPORT_LEVELS: readonly ["basic", "usage", "errors"]
 const REPORT_SEND_TIME_UTC: { readonly hour: 3; readonly minute: 7; }
 ```
 
-### ROUTE_ID_PATTERN
-```ts
-const ROUTE_ID_PATTERN: RegExp
-```
-
 ### RUNTIME_ARCH_VALUES
 ```ts
 const RUNTIME_ARCH_VALUES: readonly ["arm", "arm64", "ia32", "loong64", "mips", "mipsel", "ppc", "ppc64", "riscv64", "s390", "s390x", "x64", "unknown"]
@@ -600,11 +595,6 @@ const REPORT_LEVELS: readonly ["basic", "usage", "errors"]
 ### REPORT_SEND_TIME_UTC
 ```ts
 const REPORT_SEND_TIME_UTC: { readonly hour: 3; readonly minute: 7; }
-```
-
-### ROUTE_ID_PATTERN
-```ts
-const ROUTE_ID_PATTERN: RegExp
 ```
 
 ### RUNTIME_ARCH_VALUES

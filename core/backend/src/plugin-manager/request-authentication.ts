@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { extractErrorMessage } from "@checkstack/common";
-import type { AuthUser, RequestAuthenticator } from "@checkstack/backend-api";
+import type { AuthUser } from "@checkstack/backend-api";
+import type { RequestAuthenticator } from "@checkstack/backend-api/host";
 import type { Logger } from "@checkstack/common";
 import { z } from "zod";
 import { isClientRejection, mapPgErrorToHttp } from "./pg-http-errors";

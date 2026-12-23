@@ -150,11 +150,6 @@ const STORAGE_POSTGRES_MAX_OBJECT_BYTES: number
 const STORAGE_SIZE_CLASSES: readonly ("small" | "large")[]
 ```
 
-### Sha256Schema
-```ts
-const Sha256Schema: z.ZodString
-```
-
 ### SharedAcrossPods
 ```ts
 type SharedAcrossPods = z.infer<typeof SharedAcrossPodsSchema>;

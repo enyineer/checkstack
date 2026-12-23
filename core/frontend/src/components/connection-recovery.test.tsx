@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { QueryObserver } from "@tanstack/react-query";
 import { AppQueryClient } from "@checkstack/frontend-api/host";
-import { porcelainTokens } from "@checkstack/ui";
+import { porcelainTokens } from "@checkstack/ui/host";
 import { bootShellCss } from "../boot/boot-shell";
 import { ConnectionNotice } from "./ConnectionNotice";
 import { PageLoadFailure } from "./PageLoadFailure";

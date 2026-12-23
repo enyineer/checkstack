@@ -104,7 +104,13 @@ export interface DashboardDataSourceSpec<
  *   produces: ["timeseries"],
  *   query: new Versioned({ version: 1, schema: MetricQuerySchema }),
  *   requiredFields: ["streamId", "metricName"],
- *   ai: { useFor: "...", howToFill: "...", exampleQuery: {...}, visualizations: [...] },
+ *   requiredCapabilities: ["metricstream.view"],
+ *   ai: {
+ *     useFor: "A metric over time.",
+ *     howToFill: "Find the stream and the metric name with the metric stream tools.",
+ *     exampleQuery: MetricQuerySchema.parse({ streamId: "stream-id", metricName: "http.requests" }),
+ *     visualizations: ["dashboards.timeseries"],
+ *   },
  * });
  * ```
  */

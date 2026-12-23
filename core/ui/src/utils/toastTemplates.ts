@@ -72,8 +72,8 @@ export type WithToastResult<T> =
  * given and resolves `{ ok: true, value }`. It never throws.
  *
  * ```ts
- * const result = await withToast(toast, authClient.signUp.email(input), {
- *   fail: "Registration failed",
+ * const result = await withToast(toast, fetch("/api/my-plugin/import", { method: "POST" }), {
+ *   fail: "Import failed",
  * });
  * if (result.ok) navigate("/");
  * ```

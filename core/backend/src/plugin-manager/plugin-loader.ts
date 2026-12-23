@@ -4,15 +4,17 @@ import { eq, and, asc, inArray } from "drizzle-orm";
 import { coreHooks, coreServices, type BackendPlugin } from "@checkstack/backend-api";
 import { hostServices, type HostEventBus } from "@checkstack/backend-api/host";
 import {
-  BACKEND_PLUGIN_TYPES,
-  corePluginMetadata,
   extractErrorMessage,
-  isFirstPartyPackage,
-  pluginError,
   pluginErrorCodeOf,
   type AccessRule,
   type PluginErrorCode,
 } from "@checkstack/common";
+import {
+  BACKEND_PLUGIN_TYPES,
+  corePluginMetadata,
+  isFirstPartyPackage,
+  pluginError,
+} from "@checkstack/common/host";
 import type { QueueManager } from "@checkstack/queue-api";
 import { rootLogger } from "../logger";
 import { readPackageName } from "../utils/dev-plugin-paths";

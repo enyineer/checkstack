@@ -3,7 +3,6 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "ACCESS_FACT_PROCEDURES": "const",
       "ACCOUNT_NOT_LINKED_CODE": "const",
       "ADMIN_ROLE_ID": "const",
       "ANONYMOUS_ACCESS_RULES_CACHE_KEY": "const",
@@ -97,7 +96,6 @@
       "PASSWORD_ACCOUNT_PROVIDER_ID": "const",
       "PASSWORD_CRITERIA": "const",
       "PERSONAL_ACCESS_TOKEN_PREFIX": "const",
-      "PRIVATE_OBJECT_IDS_CACHE_PREFIX": "const",
       "Password": "type",
       "PasswordCriterion": "type",
       "PendingLink": "type",
@@ -154,7 +152,6 @@
       "authStrategyKindSchema": "const",
       "authStrategyRegistry": "const",
       "authTourContribution": "const",
-      "basePresetCapabilityIds": "function",
       "createPersonalAccessTokenInputSchema": "const",
       "createPersonalAccessTokenOutputSchema": "const",
       "describeAssertedIdentity": "function",
@@ -167,9 +164,7 @@
       "isPasswordAccountProvider": "function",
       "isPlaceholderEmail": "function",
       "isPresetRoleId": "function",
-      "levelOfBasePreset": "function",
       "mcpOAuthSettings": "const",
-      "mcpOAuthSettingsForm": "const",
       "mcpOAuthSettingsSchema": "const",
       "mcpToolsetSchema": "const",
       "mcpWriteToolsPolicySchema": "const",

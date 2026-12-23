@@ -1,11 +1,8 @@
 import { lazy, Suspense } from "react";
 import { Settings } from "lucide-react";
 import { useMemo } from "react";
-import {
-  sanitizeSvg,
-  type BrandIconName,
-  type PluginIcon,
-} from "@checkstack/common";
+import { type BrandIconName, type PluginIcon } from "@checkstack/common";
+import { sanitizeSvg } from "@checkstack/common/host";
 import { brandIcons } from "./BrandIcon";
 import type { IconComponent } from "./primitive-props";
 
@@ -60,9 +57,11 @@ function InlineSvgIcon({ svg, className }: { svg: string; className: string }) {
  * Settings icon if no name is provided.
  *
  * @example
- * <DynamicIcon name="CircleExclamationPoint" />
- * <DynamicIcon name="Github" className="h-6 w-6" />
- * <DynamicIcon name={{ svg: "<svg viewBox=\"0 0 24 24\"><path d=\"M0 0h24v24H0z\"/></svg>" }} />
+ * <>
+ *   <DynamicIcon name="CircleExclamationPoint" />
+ *   <DynamicIcon name="Github" className="h-6 w-6" />
+ *   <DynamicIcon name={{ svg: "<svg viewBox=\"0 0 24 24\"><path d=\"M0 0h24v24H0z\"/></svg>" }} />
+ * </>
  */
 export function DynamicIcon({
   name,

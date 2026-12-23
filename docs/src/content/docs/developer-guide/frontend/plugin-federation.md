@@ -30,7 +30,7 @@ Build with `plugin-build`. It runs the `vite` of your package under Bun, so it a
 
 ## Shared dependencies
 
-The shared list lives in one place, `FEDERATION_SHARED` in `@checkstack/frontend-api`. The host (`defineFederationHost`) and every remote read it: `react`, `react-dom`, `react-router`, `@tanstack/react-query` and `@checkstack/frontend-api`, all singletons. Do not hand-write a `shared` block in a plugin.
+The shared list lives in one place, `core/frontend-api/src/federation-shared.ts`. The host and every remote read it: `react`, `react-dom`, `react-router`, `@tanstack/react-query` and `@checkstack/frontend-api`, all singletons. Do not hand-write a `shared` block in a plugin.
 
 ## Version mismatch log
 

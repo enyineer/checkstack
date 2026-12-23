@@ -20,7 +20,7 @@ import { Glob } from "bun";
 import {
   auditContractAiExposure,
   type AiExposureGap,
-} from "../core/common/src/index.ts";
+} from "../core/common/src/ai-exposure-audit.ts";
 import {
   collectContractProcedures,
   isAiExposable,

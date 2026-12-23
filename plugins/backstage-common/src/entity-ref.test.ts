@@ -1,13 +1,12 @@
 import { describe, expect, it } from "bun:test";
 
 import {
-  BACKSTAGE_SOURCE_REF_PREFIX,
   backstageEntityRefSchema,
   backstageSourceRef,
   formatBackstageEntityRef,
   parseBackstageEntityRef,
-  parseBackstageSourceRef,
 } from "./index";
+import { BACKSTAGE_SOURCE_REF_PREFIX } from "./entity-ref";
 
 describe("parseBackstageEntityRef", () => {
   it("parses a well-formed ref", () => {
@@ -50,17 +49,5 @@ describe("backstage source refs", () => {
       ref: { kind: "component", namespace: "default", name: "payments-api" },
     });
     expect(sourceRef).toBe(`${BACKSTAGE_SOURCE_REF_PREFIX}default/component/payments-api`);
-  });
-
-  it("parses a source ref back to its entity ref", () => {
-    expect(parseBackstageSourceRef({ sourceRef: "backstage:default/component/payments-api" })).toEqual(
-      { kind: "component", namespace: "default", name: "payments-api" },
-    );
-  });
-
-  it("rejects a source ref that is not a Backstage one", () => {
-    expect(parseBackstageSourceRef({ sourceRef: "github:owner/repo/file.yaml" })).toBeUndefined();
-    expect(parseBackstageSourceRef({ sourceRef: "backstage:default/component" })).toBeUndefined();
-    expect(parseBackstageSourceRef({ sourceRef: "backstage:default/component/a/b" })).toBeUndefined();
   });
 });

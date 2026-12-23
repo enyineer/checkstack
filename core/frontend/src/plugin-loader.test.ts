@@ -97,11 +97,11 @@ describe("frontend plugin loader", () => {
   });
 
   it("registers bundled plugins and loads enabled runtime plugins as MF remotes", async () => {
-    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
     // Dynamic import so the `mock.module` above is in effect for the loader.
     const { registerLocalPlugins, loadRemotePlugins } = await import("./plugin-loader");
 
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
 
     // Bundled (local) plugins arrive as already-resolved modules from the eager
     // `import.meta.glob`; the override stands in for that map.
@@ -114,7 +114,7 @@ describe("frontend plugin loader", () => {
     registerLocalPlugins(bundledModules);
     await loadRemotePlugins();
 
-    const ids = pluginRegistry
+    const ids = hostPluginRegistry
       .getPlugins()
       .map((p) => p.metadata.pluginId);
     // Bundled local plugin registered from the eager module map.
@@ -135,14 +135,14 @@ describe("frontend plugin loader", () => {
     );
     expect(loadRemote).toHaveBeenCalledWith("remote_plugin/plugin");
 
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
   });
 
   it("registerLocalPlugins registers bundled plugins synchronously with no fetch", async () => {
-    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
     const { registerLocalPlugins } = await import("./plugin-loader");
 
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
     registerLocalPlugins({
       "../../../plugins/local-frontend/src/index.tsx": {
         default: { metadata: { pluginId: "local" }, extensions: [] },
@@ -150,19 +150,19 @@ describe("frontend plugin loader", () => {
     });
 
     expect(
-      pluginRegistry.getPlugins().map((p) => p.metadata.pluginId),
+      hostPluginRegistry.getPlugins().map((p) => p.metadata.pluginId),
     ).toContain("local");
     // First-paint critical path must not touch the network.
     expect(mockFetch).not.toHaveBeenCalled();
 
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
   });
 
   it("registers a plugin that contributes only settings sections", async () => {
-    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
     const { registerLocalPlugins } = await import("./plugin-loader");
 
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
     registerLocalPlugins({
       "../../cache-frontend/src/index.tsx": {
         cachePlugin: {
@@ -173,17 +173,17 @@ describe("frontend plugin loader", () => {
     });
 
     expect(
-      pluginRegistry.getPlugins().map((p) => p.metadata.pluginId),
+      hostPluginRegistry.getPlugins().map((p) => p.metadata.pluginId),
     ).toContain("settings-only");
 
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
   });
 
   it("loadRemotePlugins uses the inlined enabledPlugins list without fetching /api/plugins", async () => {
-    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
     const { loadRemotePlugins } = await import("./plugin-loader");
 
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
     await loadRemotePlugins({
       enabledPlugins: [{ name: "remote-plugin", path: "/dist" }],
     });
@@ -192,16 +192,16 @@ describe("frontend plugin loader", () => {
     expect(mockFetch).not.toHaveBeenCalledWith("/api/plugins");
     expect(loadRemote).toHaveBeenCalledWith("remote_plugin/plugin");
     expect(
-      pluginRegistry.getPlugins().map((p) => p.metadata.pluginId),
+      hostPluginRegistry.getPlugins().map((p) => p.metadata.pluginId),
     ).toContain("remote-plugin");
 
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
   });
 
   it("rejects a runtime plugin that claims a bundled plugin's id, loudly, and keeps the bundled one", async () => {
-    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
     const { registerLocalPlugins, loadRemotePlugins } = await import("./plugin-loader");
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
     registerLocalPlugins({
       "../../../plugins/local-frontend/src/index.tsx": {
         default: { metadata: { pluginId: "local" }, extensions: [] },
@@ -218,16 +218,16 @@ describe("frontend plugin loader", () => {
       console.error = original;
     }
     expect(logged.join("\n")).toMatch(/Rejected remote plugin impostor.*already registered by a bundled plugin/s);
-    const plugins = pluginRegistry.getPlugins();
+    const plugins = hostPluginRegistry.getPlugins();
     expect(plugins).toHaveLength(1);
     expect(plugins[0].metadata.firstParty).toBe(true);
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
   });
 
   it("loads remotes in parallel and registers them in the list's order", async () => {
-    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
     const { loadRemotePlugins } = await import("./plugin-loader");
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
     const started = Date.now();
     await loadRemotePlugins({
       enabledPlugins: [
@@ -238,18 +238,18 @@ describe("frontend plugin loader", () => {
     // Both downloads overlapped (sequential would take the sum, not the max)...
     expect(Date.now() - started).toBeLessThan(200);
     // ...and registration order is the list's order, not completion order.
-    expect(pluginRegistry.getPlugins().map((p) => p.metadata.pluginId)).toEqual([
+    expect(hostPluginRegistry.getPlugins().map((p) => p.metadata.pluginId)).toEqual([
       "slow-first",
       "fast-second",
     ]);
-    expect(pluginRegistry.getPlugins().every((p) => p.metadata.firstParty === false)).toBe(true);
-    pluginRegistry.reset();
+    expect(hostPluginRegistry.getPlugins().every((p) => p.metadata.firstParty === false)).toBe(true);
+    hostPluginRegistry.reset();
   });
 
   it("replaces the remote with the new version's entry after a reinstall", async () => {
-    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
     const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
     registerRemotes.mockClear();
 
     await loadSinglePlugin({ packageName: "@acme/widget", version: "1.0.0" });
@@ -262,18 +262,18 @@ describe("frontend plugin loader", () => {
     ]);
     expect(registerRemotes.mock.calls.every((call) => call[1]?.force)).toBe(true);
     unloadPlugin({ packageName: "@acme/widget" });
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
   });
 
   it("upgrades a loaded plugin in place, and keeps it when the new version is broken", async () => {
-    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
     const { loadSinglePlugin } = await import("./plugin-loader");
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
     await loadSinglePlugin({ packageName: "@acme/widget", version: "3.0.0" });
-    const before = pluginRegistry.getPlugins()[0];
+    const before = hostPluginRegistry.getPlugins()[0];
 
     await loadSinglePlugin({ packageName: "@acme/widget", version: "4.0.0" });
-    const upgraded = pluginRegistry.getPlugins();
+    const upgraded = hostPluginRegistry.getPlugins();
     expect(upgraded).toHaveLength(1);
     expect(upgraded[0]).not.toBe(before);
 
@@ -282,19 +282,19 @@ describe("frontend plugin loader", () => {
     await expect(
       loadSinglePlugin({ packageName: "@acme/widget", version: "5.0.0" }),
     ).rejects.toThrow();
-    expect(pluginRegistry.getPlugins()).toEqual([...upgraded]);
+    expect(hostPluginRegistry.getPlugins()).toEqual([...upgraded]);
   });
 
   describe("runtime install and uninstall by package name", () => {
     const ids = async () => {
-      const { pluginRegistry } = await import("@checkstack/frontend-api");
-      return pluginRegistry.getPlugins().map((p) => p.metadata.pluginId);
+      const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
+      return hostPluginRegistry.getPlugins().map((p) => p.metadata.pluginId);
     };
 
     it("loads a single-package plugin by its package name and unloads it by the same name", async () => {
-      const { pluginRegistry } = await import("@checkstack/frontend-api");
+      const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
       const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
-      pluginRegistry.reset();
+      hostPluginRegistry.reset();
 
       await loadSinglePlugin({ packageName: "@acme/widget", version: "1.0.0" });
       expect(registerRemotes).toHaveBeenCalledWith(
@@ -313,9 +313,9 @@ describe("frontend plugin loader", () => {
     });
 
     it("unloads a bundle's frontend package although its package name is not the plugin id", async () => {
-      const { pluginRegistry } = await import("@checkstack/frontend-api");
+      const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
       const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
-      pluginRegistry.reset();
+      hostPluginRegistry.reset();
 
       await loadSinglePlugin({ packageName: "@acme/gadget-frontend" });
       expect(await ids()).toContain("gadget");
@@ -325,9 +325,9 @@ describe("frontend plugin loader", () => {
     });
 
     it("ignores a repeated install signal and an unload of a package it never loaded", async () => {
-      const { pluginRegistry } = await import("@checkstack/frontend-api");
+      const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
       const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
-      pluginRegistry.reset();
+      hostPluginRegistry.reset();
 
       await loadSinglePlugin({ packageName: "@acme/widget" });
       loadRemote.mockClear();
@@ -338,7 +338,7 @@ describe("frontend plugin loader", () => {
       expect(await ids()).toContain("widget");
 
       unloadPlugin({ packageName: "@acme/widget" });
-      pluginRegistry.reset();
+      hostPluginRegistry.reset();
     });
   });
 });

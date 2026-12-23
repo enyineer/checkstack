@@ -14,12 +14,11 @@ import {
   ApiProvider,
   ApiRegistryBuilder,
   OrpcQueryProvider,
-  PlaceholderApiBoundary,
   accessApiRef,
-  placeholderApi,
   rpcApiRef,
   type AccessApi,
 } from "@checkstack/frontend-api";
+import { PlaceholderApiBoundary, placeholderApi } from "@checkstack/frontend-api/host";
 import { authApiRef, defaultAuthApi } from "@checkstack/auth-frontend";
 import { HomeRoute } from "./HomeRoute";
 import { LandingPage } from "./LandingPage";

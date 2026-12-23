@@ -10,6 +10,12 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   extractErrorMessage,
+  pluginPackageTypeSchema,
+  type ContributedSettingsSection,
+  type DocumentableMeta,
+  type SettingsPageDescriptor,
+} from "@checkstack/common";
+import {
   auditContractAiExposure,
   auditContractDocs,
   auditContractInputBounds,
@@ -19,21 +25,16 @@ import {
   isRoutePlacement,
   isSettingsPageDescriptor,
   PLUGIN_PARTS,
-  pluginPackageTypeSchema,
-  type ContributedSettingsSection,
-  type DocumentableMeta,
-  type SettingsPageDescriptor,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 import { auditConfigBounds } from "@checkstack/backend-api";
 import { validatePluginContract } from "@checkstack/backend-api/host";
 import type { AnyContractRouter } from "@orpc/contract";
+import { resolvePluginRoutes, type FrontendPlugin } from "@checkstack/frontend-api";
 import {
   auditIaPlacement,
   auditManageCapabilities,
   resolveAppRoute,
-  resolvePluginRoutes,
-  type FrontendPlugin,
-} from "@checkstack/frontend-api";
+} from "@checkstack/frontend-api/host";
 import { buildWorkspaceMap, readJson } from "../utils/workspace";
 import {
   auditCapabilities,

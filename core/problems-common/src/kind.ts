@@ -140,7 +140,11 @@ export interface ProblemKind<TKey extends ProblemKey, TEvidence extends ProblemE
   dedupeKey(key: TKey): string;
 }
 
-/** Stable JSON: object keys sorted at every depth, so equal keys compare equal. */
+/**
+ * Stable JSON: object keys sorted at every depth, so equal keys compare equal.
+ *
+ * @public A problem kind that migrates its keys rebuilds the older dedupe key with it.
+ */
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(",")}]`;

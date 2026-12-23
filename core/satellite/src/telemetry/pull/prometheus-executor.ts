@@ -47,13 +47,12 @@ import {
   parsePrometheusText,
   readCappedText,
 } from "@checkstack/metricstream-common";
+import { type WireMetricPoint, type WirePullRecords } from "@checkstack/telemetry-common";
 import {
   normalizedMetricPointToWire,
   type SatellitePullExecutor,
   type SatellitePullExecutorContext,
-  type WireMetricPoint,
-  type WirePullRecords,
-} from "@checkstack/telemetry-common";
+} from "@checkstack/telemetry-common/host";
 
 /** Default response-size cap for one pull (streamed body cap). */
 export const DEFAULT_SCRAPE_MAX_BYTES = 5 * 1024 * 1024;

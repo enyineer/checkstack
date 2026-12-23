@@ -56,7 +56,7 @@ export interface PaginationProps {
  *
  * @example
  * ```tsx
- * const { items, pagination } = usePagination({ ... });
+ * const pagination = usePagination({ defaultLimit: 20 });
  *
  * <Pagination
  *   page={pagination.page}

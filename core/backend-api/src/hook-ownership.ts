@@ -1,9 +1,5 @@
-import {
-  corePluginMetadata,
-  parseQualifiedId,
-  pluginError,
-  type PluginMetadata,
-} from "@checkstack/common";
+import { parseQualifiedId, type PluginMetadata } from "@checkstack/common";
+import { corePluginMetadata, pluginError } from "@checkstack/common/host";
 
 /**
  * Platform hooks a plugin emits about its OWN objects (created, updated,

@@ -27,10 +27,7 @@ export {
 export { resolveDefaultSandboxProfile } from "./script-sandbox/policy";
 export {
   FAIL_CLOSED_SANDBOX_PROFILE,
-  type SandboxPolicyProvider,
   type ResolvedActiveSandboxPolicy,
-  registerSandboxPolicyProvider,
-  resetSandboxPolicyProvider,
   resolveActiveSandboxPolicy,
 } from "./script-sandbox/provider";
 export type {
@@ -39,7 +36,6 @@ export type {
   SandboxLayer,
   SandboxNote,
 } from "./script-sandbox/report";
-export { SandboxUnavailableError } from "./script-sandbox/report";
 export {
   detectSandboxCapabilities,
   type SandboxCapabilities,
@@ -50,13 +46,6 @@ export {
   type SandboxHostReadiness,
 } from "./script-sandbox/readiness";
 export {
-  logSandboxCapabilitiesAtStartup,
   surfaceRunDowngrades,
   type SandboxLogger,
 } from "./script-sandbox/observability";
-export {
-  readGlobalSandboxDefault,
-  writeGlobalSandboxDefault,
-  globalSandboxDefaultSettings,
-  GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
-} from "./script-sandbox/global-default";

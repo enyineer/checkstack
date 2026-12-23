@@ -6,7 +6,7 @@ import {
   StorageUnknownNamespaceError,
   streamToBytes,
 } from "@checkstack/storage-backend-api";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createHarness, payload } from "./test-support/harness";
 import {
   createMemoryAdapter,

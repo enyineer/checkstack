@@ -35,7 +35,9 @@ export {
   type ParsedNodeConfig,
 } from "./flow-config";
 export { interpretCall } from "./flow-interpreter";
-export { flowOrder, previewCallScript } from "./flow-preview";
+export {
+  previewCallScript,
+} from "./flow-preview";
 export { validateFlowGraph } from "./flow-validate";
 
 // The audio helpers an ENGINE plugin legitimately needs (WAV in, 8 kHz PCM out)
@@ -62,7 +64,33 @@ export {
   type ListenStepView,
 } from "./speech";
 export * from "./provider-host";
-export * from "./speech-library";
+export {
+  type SpeechArtifact,
+  type SpeechArtifactKind,
+  SpeechArtifactKindSchema,
+  SpeechArtifactSchema,
+  type SpeechArtifactSource,
+  SpeechArtifactSourceSchema,
+  type SpeechConnection,
+  type SpeechEngineLayout,
+  SpeechEngineLayoutSchema,
+  type SpeechLibraryEntry,
+  SpeechLibraryEntrySchema,
+  type SpeechLibraryExtensionPoint,
+  type SpeechLibraryRegisterArgs,
+  type SpeechLibraryRegistration,
+  KNOWN_SPEECH_ARTIFACT_KINDS,
+  type SpeechPlatform,
+  SpeechPlatformSchema,
+  type SpeechProgram,
+  type SpeechVariant,
+  SpeechVariantSchema,
+  type SpeechVoice,
+  SpeechVoiceSchema,
+  TextSchema,
+  currentSpeechPlatform,
+  speechLibraryExtensionPoint,
+} from "./speech-library";
 
 // ---------------------------------------------------------------------------
 // Audio and engine declarations
@@ -523,7 +551,11 @@ export interface CallResponder {
 // Hooks
 // ---------------------------------------------------------------------------
 
-/** How a finished call ended, as the platform reports it today. */
+/**
+ * How a finished call ended, as the platform reports it today.
+ *
+ * @public A plugin that reacts to finished calls lists the outcomes with it.
+ */
 export const KNOWN_CALL_OUTCOMES = [
   "acknowledge",
   "escalate",

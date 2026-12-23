@@ -16,6 +16,7 @@ bun add @checkstack/k8s-events-common
 Import from:
 
 - `@checkstack/k8s-events-common`
+- `@checkstack/k8s-events-common/host`
 - `@checkstack/k8s-events-common/plugin-metadata`
 
 ## Read on

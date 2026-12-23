@@ -1,7 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/common";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import type { AuthStrategy } from "@checkstack/auth-backend-api";
 import {
   assertStrategyIdOwned,

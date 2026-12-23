@@ -3,11 +3,9 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "CandidateRelease": "interface",
       "GithubRelease": "type",
       "GithubReleaseSchema": "const",
       "GithubReleasesSchema": "const",
-      "ParsedVersion": "interface",
       "ReleaseLine": "type",
       "ReleaseLineSchema": "const",
       "UPDATES_MANAGE_RULE_ID": "const",
@@ -32,10 +30,7 @@
       "compareVersions": "function",
       "createUpdatesSubject": "const",
       "evaluateUpdateCheck": "function",
-      "isNewer": "function",
-      "parseVersion": "function",
       "pluginMetadata": "const",
-      "selectNewestRelease": "function",
       "updatesAccess": "const",
       "updatesAvailableAlertType": "const",
       "updatesCapabilities": "const",

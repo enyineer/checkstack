@@ -6,11 +6,61 @@ export * from "./rpc-contract";
 export * from "./signals";
 export * from "./plugin-metadata";
 export * from "./builders";
-export * from "./update-message";
+export {
+  buildUpdateMessageSuffix,
+  sanitizeUpdateMessage,
+} from "./update-message";
 export * from "./subject-render";
-export * from "./notification-urls";
-export * from "./targets";
-export * from "./follows";
+export {
+  qualifyNotificationUrls,
+} from "./notification-urls";
+export {
+  type NotificationTarget,
+  type NotificationTargetInput,
+  type NotificationTargetParents,
+  type RegisteredNotificationTargetRecord,
+  defineNotificationTarget,
+  fillLinkTemplate,
+  targetToRegistration,
+} from "./targets";
+export {
+  type AlertType,
+  type AlertTypeDisplay,
+  type AlertTypeInput,
+  type AlertTypeRecord,
+  AlertTypeRecordSchema,
+  type AlertTypeSummary,
+  AlertTypeSummarySchema,
+  type AnyNotificationTarget,
+  FOLLOW_EVERYTHING,
+  type FollowButtonStatus,
+  type FollowDecision,
+  type FollowGraph,
+  type FollowImportance,
+  FollowImportanceSchema,
+  FollowModeSchema,
+  type FollowRef,
+  FollowRefSchema,
+  type FollowSetting,
+  FollowSettingSchema,
+  type FollowState,
+  type FollowStateItem,
+  FollowStateItemSchema,
+  FollowStateSchema,
+  type FollowSubject,
+  FollowSubjectSchema,
+  FollowViaSchema,
+  type MyFollow,
+  MyFollowSchema,
+  alertTypeToRecord,
+  decideFollow,
+  defineAlertType,
+  followButtonStatus,
+  followClosure,
+  followRef,
+  isEverything,
+  refKey,
+} from "./follows";
 export * from "./team-channels";
 export { notificationRoutes } from "./routes";
 export * from "./status-kind";

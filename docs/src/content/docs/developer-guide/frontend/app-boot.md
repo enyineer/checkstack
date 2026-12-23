@@ -54,7 +54,7 @@ fallback route reads the bundle HTML, injects the blob, and serves it.
 
 ### Client side
 
-`@checkstack/frontend-api` exposes `readBootstrap()`, which returns the parsed
+`@checkstack/frontend-api/host` exposes `readBootstrap()` to the app, which returns the parsed
 blob (or `undefined` in dev). It is consumed in two places:
 
 - `main.tsx` reads `config.publicHost` to choose the admin or public bundle and

@@ -39,12 +39,13 @@ export interface ReadinessCheck {
  * @example
  * ```ts
  * env.registerReadinessCheck({
- *   name: "pool-connected",
+ *   name: "database",
+ *   label: "Database",
  *   critical: true,
- *   check: async () => ({
- *     ok: pool.isConnected(),
- *     message: pool.isConnected() ? undefined : "pool not connected",
- *   }),
+ *   check: async () => {
+ *     const reachable = await db.execute(sql`SELECT 1`).then(() => true, () => false);
+ *     return { ok: reachable, message: reachable ? undefined : "database not reachable" };
+ *   },
  * });
  * ```
  */

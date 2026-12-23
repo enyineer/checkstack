@@ -1,12 +1,14 @@
 import { describe, it, expect, mock } from "bun:test";
 import type {
-  SatellitePullExecutor,
-  SatellitePullExecutorContext,
   TelemetryPullBatchEntry,
   TelemetryPullInstanceConfig,
   TelemetryPullStatus,
   WirePullRecords,
 } from "@checkstack/telemetry-common";
+import type {
+  SatellitePullExecutor,
+  SatellitePullExecutorContext,
+} from "@checkstack/telemetry-common/host";
 import { TelemetryPullExecutorRegistry } from "./executor-registry";
 import {
   TelemetryPullScheduler,

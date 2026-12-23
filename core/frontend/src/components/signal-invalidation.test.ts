@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { signalScopeMeta } from "@checkstack/signal-common";
+import { signalScopeMeta } from "@checkstack/signal-common/host";
 import {
   invalidationBucketKey,
   queryMatchesResource,

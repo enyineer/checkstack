@@ -14,15 +14,15 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { isNodePlacement } from "../core/common/src/index.ts";
+import { isNodePlacement } from "../core/common/src/ia.ts";
 import {
-  buildRedirectRules,
   matchRouteId,
-  resolveAppRoute,
   resolvePluginRoutes,
   resolveRedirect,
   type AppRoute,
 } from "../core/frontend-api/src/index.ts";
+import { buildRedirectRules } from "../core/frontend-api/src/legacy-redirects.ts";
+import { resolveAppRoute } from "../core/frontend-api/src/plugin-registry.ts";
 import { loadFrontendPlugins } from "./lib/load-frontend-plugins.ts";
 
 const BaselineSchema = z.object({

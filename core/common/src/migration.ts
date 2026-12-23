@@ -109,8 +109,12 @@ export class MigrationChain<TOut> {
  * ```ts
  * const config = new Versioned({
  *   version: 3,
- *   schema: configV3,
- *   migrations: migrationChain<ConfigV1>()
+ *   schema: z.object({
+ *     url: z.string(),
+ *     method: z.enum(["GET", "POST"]),
+ *     headers: z.record(z.string(), z.string()),
+ *   }),
+ *   migrations: migrationChain<{ url: string }>()
  *     .step({ fromVersion: 1, toVersion: 2, description: "Add method",
  *       migrate: (v1) => ({ ...v1, method: "GET" as const }) })
  *     .step({ fromVersion: 2, toVersion: 3, description: "Add headers",

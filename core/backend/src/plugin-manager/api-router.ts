@@ -25,14 +25,12 @@ import type { CacheManager } from "@checkstack/cache-api";
 import type { ServiceRegistry } from "../services/service-registry";
 import type { EventBus } from "@checkstack/backend-api";
 import type { Signal } from "@checkstack/signal-common";
+import { type PluginMetadata, Logger, type Hook } from "@checkstack/common";
 import {
   DEFAULT_API_VERSION,
   splitVersionedApiPath,
-  type PluginMetadata,
   corePluginMetadata,
-  Logger,
-  type Hook,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 import {
   lookupVersionedRouter,
   stripVersionSegment,

@@ -1,7 +1,5 @@
-import {
-  pluginError,
-  getConfigMeta,
-} from "@checkstack/common";
+import { getConfigMeta } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { z } from "zod";
 import {
   renderTemplatePreview,

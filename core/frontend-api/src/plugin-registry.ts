@@ -1,11 +1,7 @@
+import { sharedState } from "@checkstack/common";
 import type { ComponentType, ReactNode } from "react";
 import {
-  PluginRuleError,
   fillRoutePath,
-  isNodePlacement,
-  isReservedMountPath,
-  pluginError,
-  routeFullPath,
   type Gate,
   type IaNodeId,
   type IaPlacement,
@@ -13,6 +9,13 @@ import {
   type PluginErrorCode,
   type Text,
 } from "@checkstack/common";
+import {
+  PluginRuleError,
+  isNodePlacement,
+  isReservedMountPath,
+  pluginError,
+  routeFullPath,
+} from "@checkstack/common/host";
 import type { FrontendPlugin, Extension, PluginRoute } from "./plugin";
 import { resolvePluginRoutes } from "./resolve-plugin-routes";
 import { buildIaTree, type IaTree } from "./ia-tree";
@@ -230,7 +233,10 @@ export class ExtensionConflictError extends PluginRuleError {
 }
 
 /** The plugin that contributed each registered extension. */
-const extensionOwners = new WeakMap<Extension, string>();
+const extensionOwners = sharedState({
+  key: "frontend-api.extensionOwners",
+  create: () => new WeakMap<Extension, string>(),
+});
 
 /**
  * Id of the plugin that registered `extension`, or `undefined` for an
@@ -776,7 +782,50 @@ class PluginRegistry {
   }
 }
 
-export const pluginRegistry = new PluginRegistry();
+/**
+ * The registry the app shell fills. Host only: whoever has it can remove another
+ * plugin's pages and extensions.
+ */
+export const hostPluginRegistry = sharedState({
+  key: "frontend-api.pluginRegistry",
+  create: () => new PluginRegistry(),
+});
+
+/** What a plugin may read about the plugins loaded in the app. */
+export type PluginRegistryView = Pick<
+  PluginRegistry,
+  | "getAllRoutes"
+  | "getExtensions"
+  | "getIaTree"
+  | "getPlugins"
+  | "getRedirects"
+  | "getSettings"
+  | "getVersion"
+  | "hasPlugin"
+  | "isLoading"
+  | "resolveRoute"
+  | "subscribe"
+>;
+
+/**
+ * The plugins loaded in the app, with their routes and extensions. Read only: a
+ * plugin contributes through `createFrontendPlugin`, and only the app shell adds
+ * and removes plugins.
+ */
+export const pluginRegistry: PluginRegistryView = Object.freeze({
+  getAllRoutes: () => hostPluginRegistry.getAllRoutes(),
+  getExtensions: (slotId: string) => hostPluginRegistry.getExtensions(slotId),
+  getIaTree: () => hostPluginRegistry.getIaTree(),
+  getPlugins: () => hostPluginRegistry.getPlugins(),
+  getRedirects: () => hostPluginRegistry.getRedirects(),
+  getSettings: () => hostPluginRegistry.getSettings(),
+  getVersion: () => hostPluginRegistry.getVersion(),
+  hasPlugin: (pluginId: string) => hostPluginRegistry.hasPlugin(pluginId),
+  isLoading: () => hostPluginRegistry.isLoading(),
+  resolveRoute: (routeId: string, params?: Record<string, string>) =>
+    hostPluginRegistry.resolveRoute(routeId, params),
+  subscribe: (listener: RegistryListener) => hostPluginRegistry.subscribe(listener),
+});
 
 setSettingsRegistrySource({
   subscribe: (listener) => pluginRegistry.subscribe(listener),

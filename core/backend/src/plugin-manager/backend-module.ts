@@ -1,9 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import {
-  backendEntryFile,
-  backendModuleSpecifier,
-} from "@checkstack/common";
+import { backendEntryFile, backendModuleSpecifier } from "@checkstack/common/host";
 import type { BackendPlugin } from "@checkstack/backend-api";
 import { rootLogger } from "../logger";
 

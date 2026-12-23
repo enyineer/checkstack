@@ -19,12 +19,11 @@ import type {
 } from "@checkstack/common";
 import {
   buildAuthorizationSpec,
-  describeDeprecation,
-  formatApiVersionSegment,
   resolveProcedureDocs,
   type DocumentableMeta,
   type ResolvedProcedureDocs,
 } from "@checkstack/common";
+import { describeDeprecation, formatApiVersionSegment } from "@checkstack/common/host";
 
 /**
  * Check if a user has a specific access rule.

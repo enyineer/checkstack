@@ -5,11 +5,6 @@
 
 ## entry .
 
-### AGGREGATION_TEMPORALITY
-```ts
-const AGGREGATION_TEMPORALITY: { readonly UNSPECIFIED: 0; readonly DELTA: 1; readonly CUMULATIVE: 2; }
-```
-
 ### BucketGrain
 ```ts
 type BucketGrain = z.infer<typeof BucketGrainSchema>;
@@ -23,11 +18,6 @@ const BucketGrainSchema: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>
 ### COUNTER_KINDS
 ```ts
 const COUNTER_KINDS: readonly ["cumulative", "delta"]
-```
-
-### COUNTER_ONLY_RATIO_FIELDS
-```ts
-const COUNTER_ONLY_RATIO_FIELDS: readonly ("increase" | "ratePerSecond" | "lastValue" | "avgValue" | "maxValue" | "minValue")[]
 ```
 
 ### CounterKind
@@ -145,11 +135,6 @@ type LabelFilter = z.infer<typeof LabelFilterSchema>;
 const LabelFilterSchema: z.ZodObject<{ key: z.ZodString; value: z.ZodString; }, z.core.$strip>
 ```
 
-### LeanStream
-```ts
-interface LeanStream { id: string; name: string; description: string | null; }
-```
-
 ### ListImportantEvents
 ```ts
 type ListImportantEvents = z.infer<typeof ListImportantEventsSchema>;
@@ -255,11 +240,6 @@ const ListStreamSummariesResultSchema: z.ZodObject<{ summaries: z.ZodArray<z.Zod
 const MAX_CHART_EXEMPLARS: 12
 ```
 
-### MAX_FUTURE_SKEW_MS
-```ts
-const MAX_FUTURE_SKEW_MS: number
-```
-
 ### MAX_GROUP_BY_VALUES
 ```ts
 const MAX_GROUP_BY_VALUES: 10
@@ -278,11 +258,6 @@ const MAX_LABEL_FILTERS: 20
 ### MAX_METRIC_NAME_CHARS
 ```ts
 const MAX_METRIC_NAME_CHARS: 1024
-```
-
-### MAX_PAST_LAG_MS
-```ts
-const MAX_PAST_LAG_MS: number
 ```
 
 ### MAX_SELECTED_SERIES
@@ -480,16 +455,6 @@ const MetricStreamIdSchema: ZodString
 const MetricStreamSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; config: z.ZodObject<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMinute: z.ZodDefault<z.ZodNumber>; maxDatapointsPerRequest: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>
 ```
 
-### MetricStreamStrategyConfig
-```ts
-type MetricStreamStrategyConfig = z.infer<typeof MetricStreamStrategyConfigSchema>;
-```
-
-### MetricStreamStrategyConfigSchema
-```ts
-const MetricStreamStrategyConfigSchema: z.ZodObject<{ streamId: z.ZodString; }, z.core.$strip>
-```
-
 ### MetricStreamSummary
 ```ts
 type MetricStreamSummary = z.infer<typeof MetricStreamSummarySchema>;
@@ -615,11 +580,6 @@ interface OtlpResourceMetrics { resource: Record<string, unknown>; metrics: Otlp
 interface OtlpSummaryPoint { attributes: Record<string, unknown>; timeUnixNano: bigint; count: number; sum: number; }
 ```
 
-### PromMetricType
-```ts
-type PromMetricType = "counter" | "gauge" | "histogram" | "summary" | "untyped";
-```
-
 ### PromParseResult
 ```ts
 interface PromParseResult { datapoints: NormalizedDatapoint[]; seriesCount: number; }
@@ -740,11 +700,6 @@ type WireExemplar = z.infer<typeof WireExemplarSchema>;
 const WireExemplarSchema: z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodString; }, z.core.$strip>
 ```
 
-### bucketValues
-```ts
-function bucketValues({ points, aggregation, grain, kind, }: { points: ReadonlyArray<MetricBucketPoint>; aggregation: MetricAggregation; grain: BucketGrain; kind: MetricKind; }): Array<{ t: number; v: number | null; }>
-```
-
 ### buildMetricFrames
 ```ts
 function buildMetricFrames({ results, aggregation, kind, unit, metricName, from, to, seriesLimit, }: { results: ReadonlyArray<MetricSeriesResult>; aggregation: MetricAggregation; kind: MetricKind; unit: string | null | undefined; metricName: string; from: Date; to: Date; seriesLimit?: number; }): DataFrame[]
@@ -770,16 +725,6 @@ function collectRatioConfigIssues(config: { denominatorMetricName?: string; nume
 function collectRatioTypeIssues({ config, numeratorType, denominatorType, }: { config: { denominatorMetricName?: string; denominatorLabelFilters?: LabelFilter[]; numeratorField?: RatioOperandField; denominatorField?: RatioOperandField; minDenominator?: number; groupBy?: string; }; numeratorType: MetricType | null; denominatorType: MetricType | null; }): RatioConfigIssue[]
 ```
 
-### completeLabelFilters
-```ts
-function completeLabelFilters({ filters, }: { filters: ReadonlyArray<{ key: string; value: string; }>; }): LabelFilter[]
-```
-
-### computeRates
-```ts
-function computeRates({ points, grain, kind, }: { points: ReadonlyArray<MetricBucketPoint>; grain: BucketGrain; kind: MetricKind; }): Array<{ t: number; v: number | null; }>
-```
-
 ### createMetricStreamSubject
 ```ts
 const createMetricStreamSubject: (props: { id: string; name: string; url?: string; status?: NotificationSubject["status"]; }) => NotificationSubject
@@ -803,16 +748,6 @@ function describeMetricQuery({ query }: { query: MetricQuery; }): string
 ### extractIngestToken
 ```ts
 function extractIngestToken({ authorization, checkstackToken, }: { authorization?: string | null; checkstackToken?: string | null; }): string | null
-```
-
-### fillBucketAxis
-```ts
-function fillBucketAxis({ values, grain, from, to, emptyValue, }: { values: ReadonlyArray<{ t: number; v: number | null; }>; grain: BucketGrain; from: Date; to: Date; emptyValue: number | null; }): TimeSeriesPoint[]
-```
-
-### isMetricstreamToken
-```ts
-function isMetricstreamToken(value: string): boolean
 ```
 
 ### isRatioEnabled
@@ -925,11 +860,6 @@ const metricstreamTourContribution: TourContribution
 function normalizeOtlpMetrics({ payload, now, }: { payload: OtlpMetricsPayload; now: Date; }): OtlpNormalizeResult
 ```
 
-### normalizedDatapointToWire
-```ts
-function normalizedDatapointToWire(dp: NormalizedDatapoint): WireDatapoint
-```
-
 ### parseNativeMetricsBody
 ```ts
 function parseNativeMetricsBody({ text, ndjson, now, }: { text: string; ndjson: boolean; now: Date; }): NativeParseResult
@@ -943,16 +873,6 @@ function parseOtlpMetricsJson(input: unknown): OtlpMetricsPayload
 ### parsePrometheusText
 ```ts
 function parsePrometheusText({ text, now, }: { text: string; now: Date; }): PromParseResult
-```
-
-### parseSampleLine
-```ts
-function parseSampleLine(line: string): ParsedSample | null
-```
-
-### pinnedGroupValue
-```ts
-function pinnedGroupValue({ query, }: { query: MetricQuery; }): string | undefined
 ```
 
 ### planMetricRead
@@ -970,11 +890,6 @@ const pluginMetadata: { pluginId: string; title: string; }
 function projectStreamListForModel(output: unknown): unknown
 ```
 
-### readAggregate
-```ts
-function readAggregate({ point, aggregation, }: { point: MetricBucketPoint; aggregation: Exclude<MetricAggregation, "rate">; }): number | null
-```
-
 ### readCappedText
 ```ts
 function readCappedText({ response, maxBytes, makeError, }: { response: Response; maxBytes: number; makeError?: (message: string) => Error; }): Promise<string>
@@ -983,16 +898,6 @@ function readCappedText({ response, maxBytes, makeError, }: { response: Response
 ### seriesLimitNotice
 ```ts
 function seriesLimitNotice({ seriesLimit }: { seriesLimit: number; }): string
-```
-
-### seriesUnit
-```ts
-function seriesUnit({ aggregation, baseUnit, }: { aggregation: MetricAggregation; baseUnit: DashboardUnit | undefined; }): DashboardUnit | undefined
-```
-
-### shortStreamId
-```ts
-function shortStreamId(streamId: string): string
 ```
 
 ### wireDatapointToNormalized

@@ -20,11 +20,11 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { AssertableFieldDto, CollectorResultContractDto } from "../core/common/src/index.ts";
 import {
-  collectorItemLabels,
   explainRun,
   runToResultEnvelope,
   type EnvelopeCollectorInfo,
 } from "../core/healthcheck-common/src/index.ts";
+import { collectorItemLabels } from "../core/healthcheck-common/src/run-explanation.ts";
 
 const ROOT = join(import.meta.dir, "..");
 

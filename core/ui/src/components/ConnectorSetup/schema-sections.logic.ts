@@ -1,4 +1,5 @@
-import { formatDuration, midSentence, storedDurationToMs } from "@checkstack/common";
+import { formatDuration, storedDurationToMs } from "@checkstack/common";
+import { midSentence } from "@checkstack/common/host";
 import { fieldIdForPath } from "../field-element";
 import { listItemNoun, problemSentence } from "../DynamicForm/fieldMessages.logic";
 import { fieldLabel } from "../DynamicForm/utils";
@@ -218,47 +219,6 @@ export function schemaSectionIssues({
         message: problemSentence({ schema: section.schema, path, message }),
       });
     }
-  }
-  return issues;
-}
-
-/**
- * Which section a server-side field error belongs to (by the top-level key of
- * its path), so a rejected save can open and badge that section.
- */
-export function sectionOfFieldPath({
-  sections,
-  path,
-}: {
-  sections: readonly SchemaFormSection[];
-  path: string;
-}): string | undefined {
-  const key = path.split(".")[0] ?? path;
-  return sections.find((section) => section.keys.includes(key))?.id;
-}
-
-/**
- * Server-side field errors (from `configSaveErrors`) as save-bar issues, so
- * a failed save badges and links the sections that hold the offending fields.
- */
-export function serverFieldIssues({
-  sections,
-  errors,
-  idPrefix,
-}: {
-  sections: readonly SchemaFormSection[];
-  errors: Readonly<Record<string, string>>;
-  idPrefix: string;
-}): EditorIssue[] {
-  const issues: EditorIssue[] = [];
-  for (const [path, message] of Object.entries(errors)) {
-    const section = sections.find((entry) => entry.keys.includes(path.split(".")[0] ?? path));
-    if (!section) continue;
-    issues.push({
-      section: section.id,
-      anchor: schemaFieldAnchor({ idPrefix, path }),
-      message: problemSentence({ schema: section.schema, path, message }),
-    });
   }
   return issues;
 }

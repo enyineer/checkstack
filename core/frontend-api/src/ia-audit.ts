@@ -4,18 +4,20 @@
  * `.claude/rules/ia-placement.md` for the contract it enforces.
  */
 import {
-  isExemptPlacement,
-  isIaNodeId,
-  isNodePlacement,
-  isRoutePlacement,
-  mountViolation,
   resolveText,
   SETTINGS_GROUP_META,
   SETTINGS_ROOT_PATH,
   settingsRoutes,
   settingsSectionRoute,
-  subRouteSectionClash,
 } from "@checkstack/common";
+import {
+  isExemptPlacement,
+  isIaNodeId,
+  isNodePlacement,
+  isRoutePlacement,
+  mountViolation,
+  subRouteSectionClash,
+} from "@checkstack/common/host";
 import type { FrontendPlugin } from "./plugin";
 import {
   findRouteConflicts,

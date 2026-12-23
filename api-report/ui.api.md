@@ -10,19 +10,9 @@
 const ANY_FACET_VALUE: "any"
 ```
 
-### APP_TITLE
-```ts
-const APP_TITLE: "Checkstack"
-```
-
 ### AccessDenied
 ```ts
 function AccessDenied({ pageTitle, reason, ask, className, }: AccessDeniedProps): React.ReactElement
-```
-
-### AccessDeniedPanel
-```ts
-function AccessDeniedPanel({ reason, ask, className, }: Pick<AccessDeniedProps, "ask" | "className"> & { reason: string; }): React.ReactElement
 ```
 
 ### AccessDeniedProps
@@ -198,11 +188,6 @@ const COMBOBOX_ANCHOR_ATTR: "data-combobox-anchor"
 ### CONFIRM_ACTIONS
 ```ts
 const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Taking it offline..."; readonly tone: "danger"; }; readonly makeAdministrator: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Saving..."; readonly tone: "default"; }; readonly alertOnCall: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Alerting..."; readonly tone: "default"; }; readonly resolve: ActionWording; readonly complete: ActionWording; readonly install: ActionWording; readonly update: ActionWording; readonly apply: ActionWording; readonly publish: ActionWording; readonly send: ActionWording; readonly move: ActionWording; readonly run: ActionWording; }
-```
-
-### CONNECTOR_SECTION_IDS
-```ts
-const CONNECTOR_SECTION_IDS: { readonly type: "type"; readonly test: "test"; readonly status: "status"; }
 ```
 
 ### CancelButton
@@ -575,11 +560,6 @@ const DEFAULT_STATE_FOOTPRINT: StateFootprint
 const DENSITY_STORAGE_KEY: "checkstack-ui-density"
 ```
 
-### DISTRIBUTION_OTHER_ID
-```ts
-const DISTRIBUTION_OTHER_ID: "__other"
-```
-
 ### DangerZone
 ```ts
 function DangerZone({ id, title, description, actionLabel, actionIcon, confirm, onConfirm, pending, disabled, }: DangerZoneProps): React.ReactElement
@@ -795,11 +775,6 @@ const DialogFooter: { ({ className, ...props }: React.HTMLAttributes<HTMLDivElem
 const DialogHeader: { ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>): React.JSX.Element; displayName: string; }
 ```
 
-### DialogOverlay
-```ts
-const DialogOverlay: React.ForwardRefExoticComponent<PrimitiveBoxProps & { forceMount?: true; } & React.RefAttributes<HTMLDivElement>>
-```
-
 ### DialogPortal
 ```ts
 const DialogPortal: React.FC<DialogPortalProps>
@@ -925,19 +900,9 @@ function DynamicIcon({ name, className, fallback: FallbackIcon, }: DynamicIconPr
 interface DynamicIconProps { name?: PluginIcon; className?: string; fallback?: IconComponent; }
 ```
 
-### EDITOR_TYPE_LABELS
-```ts
-const EDITOR_TYPE_LABELS: Record<EditorType, string>
-```
-
 ### EMPTY_TABLE_FILTERS
 ```ts
 const EMPTY_TABLE_FILTERS: DataTableFilterState
-```
-
-### EXPRESSION_DELIMITER_ERROR
-```ts
-const EXPRESSION_DELIMITER_ERROR: "Expressions reference fields directly. Remove the {{ }} template delimiters (e.g. artifacts.find.issue_search.found != true)."
 ```
 
 ### EXPRESSION_HINT
@@ -1020,11 +985,6 @@ interface EditorSectionIndexProps { sections: ReadonlyArray<EditorSectionDef & {
 interface EditorSectionProps { anchor: string; title: string; description?: React.ReactNode; expanded?: boolean; onExpandedChange?: (expanded: boolean) => void; summary?: React.ReactNode; issueCount?: number; actions?: React.ReactNode; collapsible?: boolean; children: React.ReactNode; }
 ```
 
-### EditorSelection
-```ts
-interface EditorSelection { value: string; selectionStart: number; selectionEnd: number; }
-```
-
 ### EditorStarterTemplates
 ```ts
 type EditorStarterTemplates = Partial<Record<EditorType, string | ReadonlyArray<StarterTemplateChoice>>>;
@@ -1053,16 +1013,6 @@ const EmptyState: React.FC<EmptyStateProps>
 ### ErrorDetailsProvider
 ```ts
 function ErrorDetailsProvider({ show, children, }: { show: boolean; children: React.ReactNode; }): React.ReactElement
-```
-
-### ExprStage
-```ts
-type ExprStage = { kind: "field"; tokenStart: number; query: string; } | { kind: "operator"; tokenStart: number; } | { kind: "value"; tokenStart: number; fieldPath: string; query: string; quoted: boolean; } | { kind: "filter"; tokenStart: number; query: string; };
-```
-
-### FLEX_COLUMN_MIN
-```ts
-const FLEX_COLUMN_MIN: "12rem"
 ```
 
 ### Fact
@@ -1220,16 +1170,6 @@ interface FreshnessIndicatorProps { mode: FreshnessMode; updatedAt?: Date; pause
 type FreshnessMode = "live" | "paused" | "stale" | "failed";
 ```
 
-### GLYPH_PARTS
-```ts
-const GLYPH_PARTS: Record<"maintenance" | "up" | "degraded" | "down" | "nodata" | "paused", readonly GlyphPart[]>
-```
-
-### GenerateTypesOptions
-```ts
-interface GenerateTypesOptions { eventPayloadSchema?: JsonSchemaProperty; collectorConfigSchema?: JsonSchemaProperty; }
-```
-
 ### GithubIcon
 ```ts
 const GithubIcon: ({ className, ...props }: BrandIconProps) => JSX.Element
@@ -1278,11 +1218,6 @@ interface HeartbeatAxisTick { at: number; label: string; }
 ### HeartbeatBucket
 ```ts
 interface HeartbeatBucket { status: StatusKind; start?: Date; end?: Date; label?: string; }
-```
-
-### HeartbeatCounts
-```ts
-type HeartbeatCounts = Record<StatusKind, number>;
 ```
 
 ### HeartbeatStrip
@@ -1435,11 +1370,6 @@ interface LabelBox { left: number; right: number; top: number; bottom: number; }
 interface LabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> { required?: boolean; optional?: boolean; icon?: React.ReactNode; }
 ```
 
-### LaidOutDistributionSlice
-```ts
-interface LaidOutDistributionSlice extends DistributionSlice { fraction: number; leftFraction: number; }
-```
-
 ### LayerContentProps
 ```ts
 interface LayerContentProps extends PrimitiveBoxProps { forceMount?: true; onOpenAutoFocus?: (event: Event) => void; onCloseAutoFocus?: (event: Event) => void; onEscapeKeyDown?: (event: KeyboardEvent) => void; onPointerDownOutside?: (event: OutsidePointerEvent) => void; onFocusOutside?: (event: OutsideFocusEvent) => void; onInteractOutside?: (event: OutsidePointerEvent | OutsideFocusEvent) => void; }
@@ -1550,34 +1480,9 @@ interface LocaleTabsProps { locales: readonly LocaleTabItem[]; active: string; o
 type LucideIconName = keyof typeof icons;
 ```
 
-### MASKED_VALUE
-```ts
-const MASKED_VALUE: "••••••••"
-```
-
-### MAX_MENTION_QUERY_LENGTH
-```ts
-const MAX_MENTION_QUERY_LENGTH: 60
-```
-
-### MAX_VISIBLE_TOASTS
-```ts
-const MAX_VISIBLE_TOASTS: 3
-```
-
-### MIN_SECTIONS_FOR_INDEX
-```ts
-const MIN_SECTIONS_FOR_INDEX: 3
-```
-
 ### Markdown
 ```ts
 function Markdown({ children, className, size, resolveMention, }: MarkdownProps): JSX.Element
-```
-
-### MarkdownAction
-```ts
-type MarkdownAction = "bold" | "italic" | "link" | "code" | "bulletList" | "numberedList" | "quote";
 ```
 
 ### MarkdownBlock
@@ -1610,19 +1515,9 @@ interface MarkdownMentionOption { key: string; label: string; description?: stri
 interface MarkdownProps { children: string; className?: string; size?: "sm" | "base" | "lg"; resolveMention?: MentionResolver; }
 ```
 
-### MentionQuery
-```ts
-interface MentionQuery { query: string; triggerStart: number; triggerEnd: number; }
-```
-
 ### MentionResolver
 ```ts
 type MentionResolver = (ref: { type: string; id: string; }) => string | undefined;
-```
-
-### MenuCloseContext
-```ts
-const MenuCloseContext: React.Context<{ onClose?: () => void; }>
 ```
 
 ### MenuList
@@ -1653,11 +1548,6 @@ interface MultiSeriesChartProps { series: ReadonlyArray<PlotSeries>; kind?: "lin
 ### MultiTypeEditorField
 ```ts
 const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps>
-```
-
-### NO_VALUE
-```ts
-const NO_VALUE: "-"
 ```
 
 ### NavBadge
@@ -1715,11 +1605,6 @@ interface NumberInputProps { id?: string; value: number | undefined; onChange: (
 const OTHER_SERIES_STYLE: SeriesStyle
 ```
 
-### OWN_CONTROL_SELECTOR
-```ts
-const OWN_CONTROL_SELECTOR: "a, button, input, select, textarea, label, summary, [role='button'], [role='menuitem'], [role='checkbox'], [role='switch'], [role='tab'], [role='link'], [data-own-control]"
-```
-
 ### OnOffBadge
 ```ts
 const OnOffBadge: ({ on, size, className }: OnOffBadgeProps) => JSX.Element
@@ -1773,21 +1658,6 @@ type OutsideFocusEvent = CustomEvent<{ originalEvent: FocusEvent; }>;
 ### OutsidePointerEvent
 ```ts
 type OutsidePointerEvent = CustomEvent<{ originalEvent: PointerEvent; }>;
-```
-
-### PANEL_WIDTH_STORAGE_KEY
-```ts
-const PANEL_WIDTH_STORAGE_KEY: "checkstack.step-panel.width"
-```
-
-### PLACEHOLDER_TEXT
-```ts
-const PLACEHOLDER_TEXT: "text"
-```
-
-### PLACEHOLDER_URL
-```ts
-const PLACEHOLDER_URL: "https://"
 ```
 
 ### PRESETS
@@ -1905,11 +1775,6 @@ interface PlacedLabel { x: number; y: number; anchor: "start" | "end"; box: Labe
 interface PlotBand { from: number; to: number; color: string; }
 ```
 
-### PlotBox
-```ts
-interface PlotBox { left: number; top: number; width: number; height: number; }
-```
-
 ### PlotLine
 ```ts
 interface PlotLine { value: number; color: string; label?: string; labelColor?: string; }
@@ -1970,21 +1835,6 @@ interface PopoverProps extends OpenStateProps { modal?: boolean; }
 const PopoverTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
-### PopupPlacement
-```ts
-interface PopupPlacement { openUp: boolean; alignRight: boolean; maxHeight: number; }
-```
-
-### PopupPlacementInput
-```ts
-interface PopupPlacementInput { inputTop: number; inputBottom: number; inputLeft: number; popupWidth: number; popupHeight: number; viewportWidth: number; viewportHeight: number; margin?: number; }
-```
-
-### PorcelainPalette
-```ts
-interface PorcelainPalette { ground: string; surface: string; inset: string; ink: string; inkContrast: string; muted: string; border: string; borderStrong: string; input: string; link: string; up: string; upText: string; upForeground: string; degraded: string; degradedText: string; degradedForeground: string; down: string; downText: string; downForeground: string; maintenance: string; maintenanceText: string; maintenanceForeground: string; upQuiet: string; pausedQuiet: string; skeleton: string; chartOther: string; chart: readonly [ string, string, string, string, string, string, string, string, string, string ]; selectionAlpha: number; shadowFloat: string; scrim: string; }
-```
-
 ### PorcelainTheme
 ```ts
 type PorcelainTheme = "light" | "dark";
@@ -2028,11 +1878,6 @@ interface QueryBoundaryProps<TData> { query: GatedRead<TData>; queries?: GatedRe
 ### QueryBoundaryQuery
 ```ts
 type QueryBoundaryQuery<TData> = GatedRead<TData>;
-```
-
-### QueryBoundaryState
-```ts
-type QueryBoundaryState<TData> = { kind: "loading"; } | { kind: "denied"; } | { kind: "error"; error: unknown; } | { kind: "empty"; scope: ReadCoverage; } | { kind: "idle"; } | { kind: "missing"; } | { kind: "data"; data: TData; };
 ```
 
 ### QueryErrorState
@@ -2260,59 +2105,9 @@ interface RuleFlip { ruleId: string; label: string; before: string; after: strin
 const SEARCH_TRIGGER_LABEL: "Search..."
 ```
 
-### SECTION_ROW_HEIGHT_CLASS
-```ts
-const SECTION_ROW_HEIGHT_CLASS: "min-h-10"
-```
-
-### SERIES_TOKEN_ORDER
-```ts
-const SERIES_TOKEN_ORDER: readonly number[]
-```
-
-### SHELL_BOTTOM_BAR_ATTR
-```ts
-const SHELL_BOTTOM_BAR_ATTR: "data-shell-bottom-bar"
-```
-
-### SHELL_BOTTOM_OFFSET_VAR
-```ts
-const SHELL_BOTTOM_OFFSET_VAR: "--shell-bottom-offset"
-```
-
-### SHELL_DESKTOP_QUERY
-```ts
-const SHELL_DESKTOP_QUERY: "(min-width: 1024px)"
-```
-
-### SHELL_FILL_HEIGHT_ATTR
-```ts
-const SHELL_FILL_HEIGHT_ATTR: "data-fill-height"
-```
-
-### SHELL_MAIN_ID
-```ts
-const SHELL_MAIN_ID: "main-content"
-```
-
-### SHELL_SCROLL_ATTR
-```ts
-const SHELL_SCROLL_ATTR: "data-shell-scroll"
-```
-
 ### SHELL_STICKY_TOP_CLASS
 ```ts
 const SHELL_STICKY_TOP_CLASS: "top-[var(--shell-top-offset,0px)]"
-```
-
-### SHELL_TOPBAR_ATTR
-```ts
-const SHELL_TOPBAR_ATTR: "data-shell-topbar"
-```
-
-### STATE_FOOTPRINT_CLASS
-```ts
-const STATE_FOOTPRINT_CLASS: Record<StateFootprint, string>
 ```
 
 ### STEP_SELECTED_CLASS
@@ -2695,16 +2490,6 @@ const SheetDescription: React.ForwardRefExoticComponent<DialogDescriptionProps &
 const SheetHeader: { ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>): React.JSX.Element; displayName: string; }
 ```
 
-### SheetOverlay
-```ts
-const SheetOverlay: React.ForwardRefExoticComponent<PrimitiveBoxProps & { forceMount?: true; } & React.RefAttributes<HTMLDivElement>>
-```
-
-### SheetPortal
-```ts
-const SheetPortal: React.FC<DialogPortalProps>
-```
-
 ### SheetTitle
 ```ts
 const SheetTitle: React.ForwardRefExoticComponent<DialogTitleProps & React.RefAttributes<HTMLHeadingElement>>
@@ -2803,11 +2588,6 @@ type SplitPaneMasterWidth = keyof typeof MASTER_WIDTH_CLASS;
 ### SplitPaneProps
 ```ts
 interface SplitPaneProps { master: React.ReactNode; detail: React.ReactNode; masterWidth?: SplitPaneMasterWidth; className?: string; }
-```
-
-### StableKeyState
-```ts
-interface StableKeyState { items: readonly unknown[]; keys: readonly string[]; }
 ```
 
 ### StackTone
@@ -3100,21 +2880,6 @@ interface SystemChipProps { name: string; status?: StatusKind; environment?: str
 const TABLE_QUERY_PARAM: "q"
 ```
 
-### THIN_SPACE
-```ts
-const THIN_SPACE: " "
-```
-
-### TIMELINE_RAIL_LEFT
-```ts
-const TIMELINE_RAIL_LEFT: "left-4"
-```
-
-### TIME_ZONE_STORAGE_KEY
-```ts
-const TIME_ZONE_STORAGE_KEY: "checkstack-ui-time-zone"
-```
-
 ### TabItem
 ```ts
 interface TabItem { id: string; label: string; icon?: React.ReactNode; count?: { problems?: number; total?: number; }; align?: "end"; href?: string; }
@@ -3390,16 +3155,6 @@ const Tooltip: React.FC<TooltipProps>
 interface TooltipProps { content: string; className?: string; children?: React.ReactNode; }
 ```
 
-### TraceTree
-```ts
-interface TraceTree { roots: TraceTreeNode[]; startMs: number; endMs: number; totalMs: number; spanCount: number; }
-```
-
-### TraceTreeNode
-```ts
-interface TraceTreeNode { span: WaterfallSpan; spanId: string; depth: number; startMs: number; endMs: number; leftFraction: number; widthFraction: number; isError: boolean; children: TraceTreeNode[]; }
-```
-
 ### TraceWaterfall
 ```ts
 const TraceWaterfall: React.FC<TraceWaterfallProps>
@@ -3520,16 +3275,6 @@ const VariablePicker: React.FC<VariablePickerProps>
 interface VariablePickerProps { scope: VariableNode[]; onSelect: (templateRef: string) => void; trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; contentClassName?: string; }
 ```
 
-### VariableRow
-```ts
-interface VariableRow { name: string; type?: string; description?: string; sensitive: boolean; reference: string; text: string; state: "masked" | "unset" | "value"; }
-```
-
-### VariableSection
-```ts
-interface VariableSection { stepId: string; title: string; rows: VariableRow[]; }
-```
-
 ### VirtualList
 ```ts
 function VirtualList<T>({ items, getKey, estimateSize, renderItem, overscan, scrollToIndex, className, focusable, label, }: VirtualListProps<T>): React.JSX.Element
@@ -3543,11 +3288,6 @@ interface VirtualListProps<T> { items: ReadonlyArray<T>; getKey: (props: { item:
 ### VisibilityBadge
 ```ts
 const VisibilityBadge: React.FC<{ visibility: string; }>
-```
-
-### WaterfallRow
-```ts
-interface WaterfallRow { spanId: string; span: WaterfallSpan; depth: number; hasChildren: boolean; collapsed: boolean; startMs: number; endMs: number; leftFraction: number; widthFraction: number; isError: boolean; }
 ```
 
 ### WaterfallSpan
@@ -3575,54 +3315,9 @@ type WithToastResult<T> = { ok: true; value: T; } | { ok: false; error: unknown;
 interface ZonedParts { year: number; month: number; day: number; hour: number; minute: number; second: number; }
 ```
 
-### activeNowTickerCount
-```ts
-function activeNowTickerCount(): number
-```
-
-### activeSectionAt
-```ts
-function activeSectionAt<Id extends string>({ tops, offset, atBottom, }: { tops: ReadonlyArray<{ id: Id; top: number; }>; offset: number; atBottom?: boolean; }): Id | undefined
-```
-
-### analyzeExpression
-```ts
-function analyzeExpression(expr: string): ExprStage
-```
-
-### anchorScrollBlock
-```ts
-function anchorScrollBlock({ elementHeight, viewportHeight, }: { elementHeight: number; viewportHeight: number; }): "center" | "start"
-```
-
-### appMarkDataUri
-```ts
-function appMarkDataUri({ status, theme, }?: { status?: StatusKind; theme?: "light" | "dark"; }): string
-```
-
-### appMarkSvg
-```ts
-function appMarkSvg({ status, theme, }?: { status?: StatusKind; theme?: "light" | "dark"; }): string
-```
-
-### applyMarkdownAction
-```ts
-function applyMarkdownAction({ action, selection, }: { action: MarkdownAction; selection: EditorSelection; }): EditorSelection
-```
-
-### applyMentionSelection
-```ts
-function applyMentionSelection({ selection, trigger, markdown, }: { selection: EditorSelection; trigger: MentionQuery; markdown: string; }): EditorSelection
-```
-
 ### applySchemaDefaults
 ```ts
 function applySchemaDefaults({ schema, value, }: { schema: JsonSchema; value: Record<string, unknown>; }): { value: Record<string, unknown>; changed: boolean; }
-```
-
-### applyTableFilters
-```ts
-function applyTableFilters<TData>({ rows, state, facets, searchAccessors, }: { rows: TData[]; state: DataTableFilterState; facets: ReadonlyArray<DataTableFacet<TData> | DataTableFacetControl>; searchAccessors: ReadonlyArray<(row: TData) => string>; }): TData[]
 ```
 
 ### areVscodeServicesReady
@@ -3635,64 +3330,9 @@ const areVscodeServicesReady: () => boolean
 function assignSeriesStyles({ ids, otherIds, }: { ids: ReadonlyArray<string>; otherIds?: ReadonlySet<string>; }): Map<string, SeriesStyle>
 ```
 
-### assignStableKeys
-```ts
-function assignStableKeys({ items, previous, memory, newKey, }: { items: readonly unknown[]; previous: StableKeyState; memory: WeakMap<object, string>; newKey: () => string; }): string[]
-```
-
-### autoHeartbeatAxis
-```ts
-function autoHeartbeatAxis({ buckets, }: { buckets: ReadonlyArray<Pick<HeartbeatBucket, "start" | "end">>; }): HeartbeatAxisTick[]
-```
-
-### bandIndexAtX
-```ts
-function bandIndexAtX({ x, width, count, }: { x: number; width: number; count: number; }): number | null
-```
-
-### barBudget
-```ts
-function barBudget({ width }: { width: number; }): number
-```
-
-### barSlots
-```ts
-function barSlots({ count, width, gap, maxBarPx, }: { count: number; width: number; gap?: number; maxBarPx: number; }): BarSlots
-```
-
-### brandIcons
-```ts
-const brandIcons: Record<BrandIconName, (props: BrandIconProps) => React.JSX.Element>
-```
-
-### breakAtGaps
-```ts
-function breakAtGaps({ points, }: { points: ReadonlyArray<SeriesPoint>; }): SeriesPoint[]
-```
-
-### buildTraceTree
-```ts
-function buildTraceTree({ spans, }: { spans: ReadonlyArray<WaterfallSpan>; }): TraceTree
-```
-
-### buildVariableSections
-```ts
-function buildVariableSections({ groups, values, }: { groups: readonly StepVariableGroup[]; values?: StepVariableValues; }): VariableSection[]
-```
-
-### buttonVariants
-```ts
-const buttonVariants: ({ variant, size, className, }?: ButtonLook & { className?: string; }) => string
-```
-
 ### chartCardChromeClass
 ```ts
 function chartCardChromeClass(): string
-```
-
-### clampPercent
-```ts
-function clampPercent(value: number | null | undefined): number | null
 ```
 
 ### cn
@@ -3700,29 +3340,9 @@ function clampPercent(value: number | null | undefined): number | null
 function cn(...inputs: ClassNameValue[]): string
 ```
 
-### collectParentSpanIds
-```ts
-function collectParentSpanIds({ roots, }: { roots: ReadonlyArray<TraceTreeNode>; }): string[]
-```
-
-### columnDerivedFacets
-```ts
-function columnDerivedFacets<TData>({ columns, rows, }: { columns: ReadonlyArray<DataTableColumnFilter<TData> & { id: string; header?: unknown; }>; rows: readonly TData[]; }): DataTableFacet<TData>[]
-```
-
 ### comboboxAnchorProps
 ```ts
 const comboboxAnchorProps: Record<string, string>
-```
-
-### compareSortValues
-```ts
-function compareSortValues(a: SortValue, b: SortValue): number
-```
-
-### composeDocumentTitle
-```ts
-function composeDocumentTitle({ pageTitle, statusPrefix, }: { pageTitle: string | undefined; statusPrefix: string | undefined; }): string
 ```
 
 ### computeDelta
@@ -3730,24 +3350,9 @@ function composeDocumentTitle({ pageTitle, statusPrefix, }: { pageTitle: string 
 function computeDelta({ previous, current, }: { previous: number | null; current: number | null; }): { direction: DeltaDirection; absolute: number; relative: number | null; } | null
 ```
 
-### computePopupPlacement
-```ts
-function computePopupPlacement({ inputTop, inputBottom, inputLeft, popupWidth, popupHeight, viewportWidth, viewportHeight, margin, }: PopupPlacementInput): PopupPlacement
-```
-
 ### configSaveErrors
 ```ts
 function configSaveErrors({ schema, error, fallback, }: { schema: JsonSchema; error: unknown; fallback: string; }): { fieldErrors: FieldErrorMap; message: string | undefined; }
-```
-
-### confirmButtonVariant
-```ts
-const confirmButtonVariant: ({ variant, mainAction, }: { variant: ConfirmationVariant; mainAction?: ConfirmationModalProps["mainAction"]; }) => "destructiveSolid" | "destructive" | "primary"
-```
-
-### confirmationVariantStyles
-```ts
-const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; Icon: IconComponent; }>
 ```
 
 ### connectionTestResultSchema
@@ -3755,64 +3360,9 @@ const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; Ico
 const connectionTestResultSchema: z.ZodObject<{ ok: z.ZodBoolean; message: z.ZodString; details: z.ZodOptional<z.ZodString>; durationMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
-### connectorSectionDefs
-```ts
-function connectorSectionDefs({ mode, leadSections, schemaSections, extraSections, hasTest, hasStatus, }: { mode: "create" | "edit"; leadSections?: ReadonlyArray<EditorSectionDef>; schemaSections: ReadonlyArray<EditorSectionDef>; extraSections?: ReadonlyArray<EditorSectionDef>; hasTest: boolean; hasStatus: boolean; }): EditorSectionDef[]
-```
-
-### connectorSetupIssues
-```ts
-function connectorSetupIssues({ mode, typeChosen, prefix, schemaIssues, extraIssues, }: { mode: "create" | "edit"; typeChosen: boolean; prefix: string; schemaIssues: ReadonlyArray<EditorIssue>; extraIssues?: ReadonlyArray<EditorIssue>; }): EditorIssue[]
-```
-
-### connectorTypeAnchor
-```ts
-function connectorTypeAnchor({ prefix }: { prefix: string; }): string
-```
-
-### containsTemplateDelimiters
-```ts
-function containsTemplateDelimiters(value: string): boolean
-```
-
-### contrastRatio
-```ts
-function contrastRatio({ fg, bg }: { fg: string; bg: string; }): number
-```
-
 ### controlHeight
 ```ts
 const controlHeight: "h-8 [@media(pointer:coarse)]:min-h-11"
-```
-
-### controlHeightFor
-```ts
-function controlHeightFor({ size }: { size?: ControlSize; }): string
-```
-
-### controlHeightSm
-```ts
-const controlHeightSm: "h-7 [@media(pointer:coarse)]:min-h-11"
-```
-
-### copyText
-```ts
-function copyText({ text, clipboard, }: { text: string; clipboard?: Pick<Clipboard, "writeText"> | null; }): Promise<boolean>
-```
-
-### countHeartbeat
-```ts
-function countHeartbeat({ buckets, }: { buckets: ReadonlyArray<Pick<HeartbeatBucket, "status">>; }): HeartbeatCounts
-```
-
-### countPillIsProblem
-```ts
-function countPillIsProblem({ problems, variant, }: Pick<CountPillProps, "problems" | "variant">): boolean
-```
-
-### countPillText
-```ts
-function countPillText({ problems, total, variant, }: Pick<CountPillProps, "problems" | "total" | "variant">): string
 ```
 
 ### createFieldCompletionProvider
@@ -3840,11 +3390,6 @@ function createTemplateCompletionProvider(args: CreateCompletionProviderArgs): T
 function customShellEnvVars(env: unknown): ShellEnvVar[]
 ```
 
-### defaultPickSentence
-```ts
-function defaultPickSentence({ path, value, label, unit, suggestedOperator, }: { path: string; value: unknown; label?: string; unit?: string; suggestedOperator?: RuleOperator; }): string
-```
-
 ### deltaSentiment
 ```ts
 function deltaSentiment({ direction, goodDirection, }: { direction: DeltaDirection; goodDirection?: "up" | "down"; }): "good" | "bad" | "neutral"
@@ -3853,16 +3398,6 @@ function deltaSentiment({ direction, goodDirection, }: { direction: DeltaDirecti
 ### densitySchema
 ```ts
 const densitySchema: z.ZodEnum<{ compact: "compact"; comfortable: "comfortable"; }>
-```
-
-### deriveClientFieldErrors
-```ts
-function deriveClientFieldErrors({ schema, value, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; keepExistingSecretFields?: readonly string[]; }): FieldErrorMap
-```
-
-### deriveFacetOptions
-```ts
-function deriveFacetOptions<TData>({ rows, value, }: { rows: readonly TData[]; value: (row: TData) => string; }): DataTableFacetOption[]
 ```
 
 ### deriveServerFieldErrors
@@ -3880,24 +3415,9 @@ function describeFormPart({ schema, values, part, keepExistingSecretFields, }: {
 function describeStepBadge({ status, durationMs, variableCount, }: { status: StepRunStatus; durationMs?: number; variableCount?: number; }): StepBadgeDescription
 ```
 
-### detailCardSurface
-```ts
-const detailCardSurface: "rounded-lg border border-border bg-card"
-```
-
-### detectEditorType
-```ts
-function detectEditorType(value: string | undefined, availableTypes: EditorType[]): EditorType
-```
-
 ### detectPreset
 ```ts
 function detectPreset(range: DateRange): DateRangePreset
-```
-
-### detectTemplateContext
-```ts
-function detectTemplateContext(text: string, cursorPos: number): { isInTemplate: boolean; query: string; startPos: number; }
 ```
 
 ### diffResultEnvelopes
@@ -3905,79 +3425,14 @@ function detectTemplateContext(text: string, cursorPos: number): { isInTemplate:
 function diffResultEnvelopes({ before, after, maxChanges, }: { before: ResultEnvelope; after: ResultEnvelope; maxChanges?: number; }): ResultDiff
 ```
 
-### diffValues
-```ts
-function diffValues({ before, after, path, maxChanges, }: { before: unknown; after: unknown; path?: string; maxChanges?: number; }): { changes: Array<Omit<ValueChange, "sectionId" | "sectionLabel">>; truncated: boolean; }
-```
-
 ### displayOrderOf
 ```ts
 function displayOrderOf<T extends StepTypeOptionBase>(options: readonly T[]): T[]
 ```
 
-### displayVariableValue
-```ts
-function displayVariableValue({ value, sensitive, }: { value: unknown; sensitive?: boolean; }): { text: string; state: "masked" | "unset" | "value"; }
-```
-
-### downsampleM4
-```ts
-function downsampleM4({ points, columns, }: { points: ReadonlyArray<SeriesPoint>; columns: number; }): ReadonlyArray<SeriesPoint>
-```
-
-### downsampleStacked
-```ts
-function downsampleStacked({ buckets, maxBars, }: { buckets: ReadonlyArray<StackedBucket>; maxBars?: number; }): StackedBar[]
-```
-
-### editorSaveState
-```ts
-function editorSaveState({ mode, dirty, failedCount, createLabel, saveLabel, requireChanges, }: { mode: "create" | "edit"; dirty: boolean; failedCount: number; createLabel?: string; saveLabel?: string; requireChanges?: boolean; }): { label: string; enabled: boolean; }
-```
-
 ### editorSectionAnchor
 ```ts
 function editorSectionAnchor({ prefix, section, }: { prefix: string; section: string; }): string
-```
-
-### envCompletionFields
-```ts
-function envCompletionFields({ envNames, }: { envNames: readonly string[]; }): CompletionField[]
-```
-
-### extentOf
-```ts
-function extentOf({ series, includeZero, }: { series: ReadonlyArray<ReadonlyArray<SeriesPoint>>; includeZero?: boolean; }): Range | null
-```
-
-### fieldLabel
-```ts
-function fieldLabel({ key, propSchema, }: { key: string; propSchema?: { title?: string; }; }): string
-```
-
-### filterParamKey
-```ts
-function filterParamKey({ key, prefix, }: { key: string; prefix?: string; }): string
-```
-
-### findExampleLabel
-```ts
-function findExampleLabel(nodes: VariableNode[]): string | undefined
-```
-
-### findMentionQuery
-```ts
-function findMentionQuery({ value, caret, }: { value: string; caret: number; }): MentionQuery | undefined
-```
-
-### findSecretEnvSibling
-```ts
-function findSecretEnvSibling({ properties, values, }: { properties: Record<string, JsonSchemaProperty> | undefined; values: Record<string, unknown> | undefined; }): Record<string, string> | undefined
-```
-
-### flattenVisibleRows
-```ts
-function flattenVisibleRows({ roots, collapsed, }: { roots: ReadonlyArray<TraceTreeNode>; collapsed: ReadonlySet<string>; }): WaterfallRow[]
 ```
 
 ### focusRing
@@ -3998,11 +3453,6 @@ function formatChartTimeSpan({ from, to, preference, }: { from: number; to: numb
 ### formatChartTimestamp
 ```ts
 function formatChartTimestamp({ t, seconds, preference, }: { t: number; seconds?: boolean; preference?: TimeZonePreference; }): string
-```
-
-### formatClockParts
-```ts
-function formatClockParts({ hour, minute, second, twelveHour, }: { hour: number; minute: number; second?: number; twelveHour?: boolean; }): string
 ```
 
 ### formatClockTime
@@ -4065,11 +3515,6 @@ function formatShare({ fraction }: { fraction: number; }): string
 function formatSpanDuration(ms: number): string
 ```
 
-### formatStepDuration
-```ts
-function formatStepDuration({ ms }: { ms: number; }): string
-```
-
 ### formatTime
 ```ts
 function formatTime(value: DateInput | null | undefined): string
@@ -4080,24 +3525,9 @@ function formatTime(value: DateInput | null | undefined): string
 function formatWeekdayDateTime({ value, timeZone, }: { value: DateInput | null | undefined; timeZone?: string; }): string
 ```
 
-### formatZonedClock
-```ts
-function formatZonedClock({ t, zone, seconds, }: { t: number; zone: string | undefined; seconds?: boolean; }): string
-```
-
 ### formatZonedMonthDay
 ```ts
 function formatZonedMonthDay({ t, zone, }: { t: number; zone: string | undefined; }): string
-```
-
-### freshnessText
-```ts
-function freshnessText({ mode, updatedAt, pausedAt, now, formatTime, }: { mode: FreshnessMode; updatedAt?: Date; pausedAt?: Date; now: Date; formatTime?: (d: Date) => string; }): string
-```
-
-### generateTypeDefinitions
-```ts
-function generateTypeDefinitions(options: GenerateTypesOptions): string
 ```
 
 ### getDefaultDateRange
@@ -4113,11 +3543,6 @@ function getDisplayIntlZone(): string | undefined
 ### getPresetRange
 ```ts
 function getPresetRange(preset: DateRangePreset): DateRange
-```
-
-### getShellMain
-```ts
-function getShellMain({ doc, }?: { doc?: ShellScrollDocument; }): HTMLElement | undefined
 ```
 
 ### getShellScrollElement
@@ -4140,29 +3565,9 @@ function getShellStickyTopInset({ doc, }?: { doc?: ShellScrollDocument; }): numb
 function getTimeZonePreference(): TimeZonePreference
 ```
 
-### groupNeighbours
-```ts
-function groupNeighbours<T>({ items, max, }: { items: ReadonlyArray<T>; max: number; }): Array<{ from: number; items: T[]; }>
-```
-
 ### groupStepTypeOptions
 ```ts
 function groupStepTypeOptions<T extends StepTypeOptionBase>(options: readonly T[]): Array<{ category: string; options: T[]; }>
-```
-
-### hasActiveTableFilters
-```ts
-function hasActiveTableFilters(state: DataTableFilterState): boolean
-```
-
-### hasBreadcrumbTrail
-```ts
-function hasBreadcrumbTrail({ items, }: { items: readonly BreadcrumbItem[]; }): boolean
-```
-
-### hasRowActions
-```ts
-function hasRowActions(set: RowActionSet | undefined): set is RowActionSet
 ```
 
 ### healthcheckScriptContext
@@ -4170,24 +3575,9 @@ function hasRowActions(set: RowActionSet | undefined): set is RowActionSet
 function healthcheckScriptContext(input: { collectorConfigSchema?: JsonSchemaProperty; customEnv?: unknown; secretEnv?: unknown; }): ScriptEditorContext
 ```
 
-### heartbeatAriaSummary
-```ts
-function heartbeatAriaSummary({ buckets, prefix, }: { buckets: ReadonlyArray<Pick<HeartbeatBucket, "status">>; prefix?: string; }): string
-```
-
-### heartbeatTickHeight
-```ts
-function heartbeatTickHeight({ status, height, }: { status: StatusKind; height?: number; }): number
-```
-
 ### hexToHslTriple
 ```ts
 function hexToHslTriple({ hex }: { hex: string; }): string
-```
-
-### highlightsFromRules
-```ts
-function highlightsFromRules(rules: ReadonlyArray<ResultRuleOutcome> | undefined): ResultHighlight[]
 ```
 
 ### hslTripleToHex
@@ -4205,19 +3595,9 @@ function humanizeKey(key: string): string
 function importablePackageNames(names: readonly string[]): string[]
 ```
 
-### integrationScriptContext
-```ts
-function integrationScriptContext(input: { eventPayloadSchema?: JsonSchemaProperty; }): ScriptEditorContext
-```
-
 ### isAnchorInteraction
 ```ts
 function isAnchorInteraction(target: EventTarget | null): boolean
-```
-
-### isConfirmPhraseSatisfied
-```ts
-const isConfirmPhraseSatisfied: ({ confirmPhrase, typedValue, }: { confirmPhrase?: string; typedValue: string; }) => boolean
 ```
 
 ### isDeepEqual
@@ -4240,34 +3620,9 @@ function isFacetConstrained(value: string | undefined): boolean
 function isOwnControl({ event, }: { event: { target: EventTarget | null; currentTarget: EventTarget | null; }; }): boolean
 ```
 
-### isSameMentionQuery
-```ts
-function isSameMentionQuery({ a, b, }: { a: MentionQuery | null; b: MentionQuery | null; }): boolean
-```
-
-### isSaveShortcut
-```ts
-function isSaveShortcut({ key, metaKey, ctrlKey, }: { key: string; metaKey: boolean; ctrlKey: boolean; }): boolean
-```
-
-### isScrollableOverflow
-```ts
-function isScrollableOverflow({ overflowY, }: { overflowY: string; }): boolean
-```
-
 ### isShellAtBottom
 ```ts
 function isShellAtBottom({ metrics, }: { metrics: ShellScrollMetrics; }): boolean
-```
-
-### isShellPageScroll
-```ts
-function isShellPageScroll({ doc, }?: { doc?: ShellScrollDocument; }): boolean
-```
-
-### isValidIanaZone
-```ts
-function isValidIanaZone({ zone }: { zone: string; }): boolean
 ```
 
 ### isValidTimeZonePreference
@@ -4278,11 +3633,6 @@ function isValidTimeZonePreference({ value, }: { value: string; }): boolean
 ### issueCountsBySection
 ```ts
 function issueCountsBySection<Id extends string>({ sections, issues, }: { sections: ReadonlyArray<EditorSectionDef<Id>>; issues: ReadonlyArray<EditorIssue<Id>>; }): Record<Id, number>
-```
-
-### layoutDistribution
-```ts
-function layoutDistribution({ slices, maxSlices, }: { slices: ReadonlyArray<DistributionSlice>; maxSlices?: number; }): { slices: LaidOutDistributionSlice[]; total: number; }
 ```
 
 ### legendHeightPx
@@ -4310,34 +3660,9 @@ function loadAjv(): Promise<void>
 function matchesStepTypeQuery({ option, query, }: { option: StepTypeOptionBase; query: string; }): boolean
 ```
 
-### mayContainHtml
-```ts
-function mayContainHtml(source: string): boolean
-```
-
-### mergeCompletionFields
-```ts
-function mergeCompletionFields(...sources: ReadonlyArray<readonly CompletionField[]>): CompletionField[]
-```
-
-### mergeOptionPages
-```ts
-function mergeOptionPages({ shown, next, }: { shown: readonly ResolverOption[]; next: readonly ResolverOption[]; }): ResolverOption[]
-```
-
 ### mergeSectionValue
 ```ts
 function mergeSectionValue({ previous, next, keys, }: { previous: Record<string, unknown>; next: Record<string, unknown>; keys: readonly string[]; }): Record<string, unknown>
-```
-
-### moveAnnouncement
-```ts
-function moveAnnouncement({ noun, label, from, to, count, }: { noun?: string; label?: string; from: number; to: number; count: number; }): string
-```
-
-### moveAvailability
-```ts
-function moveAvailability({ index, count, }: { index: number; count: number; }): { canMoveUp: boolean; canMoveDown: boolean; }
 ```
 
 ### moveHighlight
@@ -4345,39 +3670,14 @@ function moveAvailability({ index, count, }: { index: number; count: number; }):
 function moveHighlight({ ids, current, delta, }: { ids: readonly string[]; current: string | undefined; delta: number; }): string | undefined
 ```
 
-### moveItem
-```ts
-function moveItem<T>({ items, from, to, }: { items: readonly T[]; from: number; to: number; }): T[]
-```
-
-### nearestIndexByFraction
-```ts
-function nearestIndexByFraction({ fraction, positions, }: { fraction: number; positions: ReadonlyArray<number | null>; }): number | null
-```
-
 ### nextHiddenSet
 ```ts
 function nextHiddenSet({ hidden, allIds, id, isolate, }: { hidden: ReadonlySet<string>; allIds: ReadonlyArray<string>; id: string; isolate: boolean; }): Set<string>
 ```
 
-### nextOptionIndex
-```ts
-function nextOptionIndex({ key, current, count, }: { key: string; current: number; count: number; }): number | undefined
-```
-
-### nextSegmentedSelection
-```ts
-function nextSegmentedSelection<TValue extends string>({ props, clicked, }: { props: SegmentedControlProps<TValue>; clicked: TValue; }): { value: TValue | TValue[] | null; } | undefined
-```
-
 ### normalizeOptionsResult
 ```ts
 function normalizeOptionsResult({ result, }: { result: ResolverOption[] | OptionsResult; }): OptionsResult
-```
-
-### normalizeTimeZonePreference
-```ts
-function normalizeTimeZonePreference({ value, }: { value: string | null | undefined; }): TimeZonePreference
 ```
 
 ### omitKeepExistingSecrets
@@ -4390,34 +3690,9 @@ function omitKeepExistingSecrets({ schema, value, keepExistingSecretFields, }: {
 const onVscodeServicesReady: (listener: () => void) => (() => void)
 ```
 
-### padRange
-```ts
-function padRange({ range, fraction, clampMinToZero, }: { range: Range; fraction?: number; clampMinToZero?: boolean; }): Range
-```
-
-### pageSizeOptions
-```ts
-function pageSizeOptions({ pageSizes, limit, }: { pageSizes: readonly number[]; limit: number; }): number[]
-```
-
-### parseFieldHelp
-```ts
-function parseFieldHelp(value: unknown): FieldHelpContent | undefined
-```
-
-### parseFormData
-```ts
-function parseFormData(str: string): KeyValuePair[]
-```
-
 ### parseServerValidationData
 ```ts
 function parseServerValidationData(data: unknown): ServerValidationData | undefined
-```
-
-### parseStoredReduceMotion
-```ts
-const parseStoredReduceMotion: ({ value, }: { value: string | null | undefined; }) => boolean | undefined
 ```
 
 ### parseTableFilters
@@ -4435,11 +3710,6 @@ function parsedFacetValue<TValue>({ filters, facetId, schema, }: { filters: Data
 function placeThresholdLabel({ text, lineY, plot, lines, taken, }: { text: string; lineY: number; plot: LabelBox; lines: ReadonlyArray<ReadonlyArray<{ cx: number; cy: number; } | null>>; taken?: ReadonlyArray<LabelBox>; }): PlacedLabel
 ```
 
-### pointIndexAtX
-```ts
-function pointIndexAtX({ x, width, count, }: { x: number; width: number; count: number; }): number | null
-```
-
 ### pointMarks
 ```ts
 function pointMarks<P extends { cx: number; }>({ projected, }: { projected: ReadonlyArray<P | null>; }): P[]
@@ -4448,11 +3718,6 @@ function pointMarks<P extends { cx: number; }>({ projected, }: { projected: Read
 ### porcelainCssVariables
 ```ts
 function porcelainCssVariables({ theme, }: { theme: PorcelainTheme; }): TokenEntry[]
-```
-
-### porcelainTokens
-```ts
-const porcelainTokens: Record<PorcelainTheme, PorcelainPalette>
 ```
 
 ### preloadMarkdownHtml
@@ -4465,39 +3730,9 @@ function preloadMarkdownHtml(): void
 function prepareConfigSubmit({ schema, value, stored, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; stored?: Record<string, unknown>; keepExistingSecretFields?: string[]; }): { ok: true; config: Record<string, unknown>; } | { ok: false; errors: FieldErrorMap; loading?: true; }
 ```
 
-### progressPercent
-```ts
-function progressPercent({ value, max, }: { value: number; max: number; }): number
-```
-
-### projectSeries
-```ts
-function projectSeries({ points, xDomain, yDomain, box, }: { points: ReadonlyArray<SeriesPoint>; xDomain: Range; yDomain: Range; box: PlotBox; }): Array<{ cx: number; cy: number; } | null>
-```
-
-### resolveCompletionFields
-```ts
-function resolveCompletionFields(source: CompletionFieldSource): readonly CompletionField[]
-```
-
-### resolveDensity
-```ts
-const resolveDensity: ({ value, fallback, }: { value: unknown; fallback?: Density; }) => Density
-```
-
-### resolveDocsUrl
-```ts
-function resolveDocsUrl({ docsPath, }: { docsPath: string | undefined; }): string | undefined
-```
-
 ### resolveEffectiveStatuses
 ```ts
 function resolveEffectiveStatuses<TStatus extends string>(statusChanges: ReadonlyArray<TStatus | undefined>): Array<TStatus | undefined>
-```
-
-### resolveHighlightedIndex
-```ts
-function resolveHighlightedIndex({ options, highlightedKey, }: { options: readonly { key: string; }[]; highlightedKey: string | null; }): number
 ```
 
 ### resolveIntlZone
@@ -4505,39 +3740,9 @@ function resolveHighlightedIndex({ options, highlightedKey, }: { options: readon
 function resolveIntlZone({ preference, }: { preference: TimeZonePreference; }): string | undefined
 ```
 
-### resolveIsLowPower
-```ts
-const resolveIsLowPower: ({ reduceMotion, prefersReducedMotion, }: { reduceMotion: boolean; prefersReducedMotion: boolean; }) => boolean
-```
-
-### resolveLocalResources
-```ts
-function resolveLocalResources({ items, ids, }: { items: readonly PickableResource[]; ids: readonly string[]; }): SelectedResource[]
-```
-
-### resolveQueryBoundaryState
-```ts
-function resolveQueryBoundaryState<TData>({ query, queries, isEmpty, isMissing, checkEmpty, }: { query: GatedRead<TData>; queries?: GatedRead<unknown>[]; isEmpty: (data: TData) => boolean; isMissing?: (data: TData) => boolean; checkEmpty: boolean; }): QueryBoundaryState<TData>
-```
-
 ### resolveSystemLabel
 ```ts
 function resolveSystemLabel({ systems, systemId, }: { systems: ReadonlyArray<{ id: string; name: string; }>; systemId: string; }): string
-```
-
-### rowMatchesSearch
-```ts
-function rowMatchesSearch<TData>({ row, searchAccessors, query, }: { row: TData; searchAccessors: ReadonlyArray<(row: TData) => string>; query: string; }): boolean
-```
-
-### scaleLinear
-```ts
-function scaleLinear({ value, domain, range, }: { value: number; domain: Range; range: Range; }): number
-```
-
-### schemaFieldAnchor
-```ts
-function schemaFieldAnchor({ idPrefix, path }: { idPrefix: string; path: string; }): string
 ```
 
 ### schemaSectionIssues
@@ -4548,16 +3753,6 @@ function schemaSectionIssues({ sections, value, stored, keptSecrets, idPrefix, }
 ### schemaSectionSummary
 ```ts
 function schemaSectionSummary({ section, value, keptSecrets, }: { section: SchemaFormSection; value: Record<string, unknown>; keptSecrets?: readonly string[]; }): string
-```
-
-### scrollEdges
-```ts
-function scrollEdges({ scrollLeft, scrollWidth, clientWidth, }: { scrollLeft: number; scrollWidth: number; clientWidth: number; }): { start: boolean; end: boolean; }
-```
-
-### scrollLeftToReveal
-```ts
-function scrollLeftToReveal({ scrollLeft, viewWidth, itemStart, itemWidth, padding, }: { scrollLeft: number; viewWidth: number; itemStart: number; itemWidth: number; padding?: number; }): number
 ```
 
 ### scrollShellTo
@@ -4575,49 +3770,9 @@ function scrollToEditorAnchor({ anchor, isSection, }: { anchor: string; isSectio
 function searchLocalResources({ items, query, offset, pageSize, }: { items: readonly PickableResource[]; query: string; offset: number; pageSize?: number; }): ResourcePage
 ```
 
-### searchesOnServer
-```ts
-function searchesOnServer({ page }: { page: OptionsResult; }): boolean
-```
-
-### sectionOfAnchor
-```ts
-function sectionOfAnchor<Id extends string>({ anchor, prefix, sections, issues, }: { anchor: string; prefix: string; sections: ReadonlyArray<EditorSectionDef<Id>>; issues?: ReadonlyArray<EditorIssue<Id>>; }): Id | undefined
-```
-
-### sectionOfFieldPath
-```ts
-function sectionOfFieldPath({ sections, path, }: { sections: readonly SchemaFormSection[]; path: string; }): string | undefined
-```
-
-### segmentedFits
-```ts
-function segmentedFits({ contentWidth, containerWidth, hysteresis, wasFitting, }: { contentWidth: number; containerWidth: number; hysteresis?: number; wasFitting?: boolean; }): boolean
-```
-
-### selectKeptPrevious
-```ts
-const selectKeptPrevious: <T>({ data, previous, isFetching, }: { data: T[]; previous: T[]; isFetching: boolean; }) => { data: T[]; isStale: boolean; }
-```
-
-### selectTriggerClass
-```ts
-const selectTriggerClass: "flex w-full min-w-0 items-center justify-between gap-2 rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:line-clamp-1"
-```
-
-### selectVisibleToasts
-```ts
-const selectVisibleToasts: <T>({ toasts, cap, }: { toasts: readonly T[]; cap?: number; }) => { visible: T[]; overflowCount: number; }
-```
-
 ### selectedFacetValue
 ```ts
 function selectedFacetValue(state: DataTableFilterState, facetId: string): string
-```
-
-### serializeFormData
-```ts
-function serializeFormData(pairs: KeyValuePair[]): string
 ```
 
 ### serializeTableFilters
@@ -4630,34 +3785,14 @@ function serializeTableFilters({ state, facetIds, prefix, }: { state: DataTableF
 function seriesStyle({ index }: { index: number; }): SeriesStyle
 ```
 
-### serverFieldIssues
-```ts
-function serverFieldIssues({ sections, errors, idPrefix, }: { sections: readonly SchemaFormSection[]; errors: Readonly<Record<string, string>>; idPrefix: string; }): EditorIssue[]
-```
-
 ### serverValidationDataSchema
 ```ts
 const serverValidationDataSchema: z.ZodObject<{ code: z.ZodLiteral<"CONFIG_VALIDATION">; issues: z.ZodArray<z.ZodObject<{ path: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>; message: z.ZodString; code: z.ZodOptional<z.ZodString>; origin: z.ZodOptional<z.ZodString>; format: z.ZodOptional<z.ZodString>; expected: z.ZodOptional<z.ZodString>; minimum: z.ZodOptional<z.ZodNumber>; maximum: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
-### serviceStyles
-```ts
-function serviceStyles({ spans, }: { spans: ReadonlyArray<Pick<WaterfallSpan, "serviceName">>; }): Map<string, SeriesStyle>
-```
-
 ### setClockPreference
 ```ts
 function setClockPreference(preference: ClockPreference | undefined): void
-```
-
-### setDocumentIcon
-```ts
-function setDocumentIcon({ doc, href, }: { doc: Document; href: string; }): string
-```
-
-### setDocumentStatusPrefix
-```ts
-function setDocumentStatusPrefix({ prefix, }: { prefix: string | undefined; }): void
 ```
 
 ### setTimeZonePreference
@@ -4670,49 +3805,14 @@ function setTimeZonePreference({ preference, }: { preference: TimeZonePreference
 function settleHighlight({ ids, current, }: { ids: readonly string[]; current: string | undefined; }): string | undefined
 ```
 
-### shortenAtWord
-```ts
-function shortenAtWord({ text, max }: { text: string; max: number; }): string
-```
-
-### shouldBlockNavigation
-```ts
-const shouldBlockNavigation: ({ isDirty, currentPathname, nextPathname, }: { isDirty: boolean; currentPathname: string; nextPathname: string; }) => boolean
-```
-
-### shouldInitForKey
-```ts
-function shouldInitForKey({ value, key, initialisedKey, }: { value: unknown; key: string | number | null | undefined; initialisedKey: string | number | null | undefined; }): boolean
-```
-
-### shouldSeedOnOpen
-```ts
-function shouldSeedOnOpen({ open, wasOpen, }: { open: boolean; wasOpen: boolean; }): boolean
-```
-
-### shouldShowSectionIndex
-```ts
-function shouldShowSectionIndex({ sectionCount, }: { sectionCount: number; }): boolean
-```
-
 ### splitSchemaSections
 ```ts
 function splitSchemaSections({ schema }: { schema: JsonSchema; }): SchemaFormSection[]
 ```
 
-### stackFractions
-```ts
-function stackFractions({ counts, order, }: { counts: Partial<Record<StackTone, number>>; order?: ReadonlyArray<StackTone>; }): Array<{ tone: StackTone; y0: number; y1: number; }>
-```
-
 ### startOfZonedDay
 ```ts
 function startOfZonedDay({ t, zone, }: { t: number; zone: string | undefined; }): number
-```
-
-### stateFootprintClass
-```ts
-const stateFootprintClass: (footprint?: StateFootprint) => string
 ```
 
 ### statusGlyphSvg
@@ -4730,19 +3830,9 @@ const statusKindStyles: Record<StatusOrNeutral, { text: string; fill: string; bo
 function statusMetaText({ status, since, now, }: { status: StatusKind; since?: Date | null; now: Date; }): string
 ```
 
-### statusSummary
-```ts
-function statusSummary({ enabled }: { enabled: boolean; }): string
-```
-
 ### statusWord
 ```ts
 function statusWord({ status }: { status: StatusOrNeutral; }): string
-```
-
-### stepHighlightedKey
-```ts
-function stepHighlightedKey({ options, highlightedKey, delta, }: { options: readonly { key: string; }[]; highlightedKey: string | null; delta: 1 | -1; }): string | null
 ```
 
 ### stepVariableCompletionFields
@@ -4750,44 +3840,14 @@ function stepHighlightedKey({ options, highlightedKey, delta, }: { options: read
 function stepVariableCompletionFields({ groups, values, namespace, }: { groups: readonly StepVariableGroup[]; values?: StepVariableValues; namespace?: string; }): CompletionField[]
 ```
 
-### storedSettingsSecrets
-```ts
-function storedSettingsSecrets({ schema, stored, }: { schema: z.ZodObject; stored: readonly string[] | undefined; }): string[]
-```
-
 ### stripMarkdown
 ```ts
 function stripMarkdown(markdown: string): string
 ```
 
-### stripTemplateDelimiters
-```ts
-function stripTemplateDelimiters(value: string): string
-```
-
-### subscribeNow
-```ts
-function subscribeNow({ intervalMs, listener, }: { intervalMs: number; listener: () => void; }): () => void
-```
-
 ### subscribeShellScroll
 ```ts
 function subscribeShellScroll({ onScroll, doc, }: { onScroll: () => void; doc?: Document | undefined; }): () => void
-```
-
-### subscribeTimeZonePreference
-```ts
-function subscribeTimeZonePreference(listener: () => void): () => void
-```
-
-### suggestOperator
-```ts
-function suggestOperator(value: unknown, unit?: string): RuleOperator
-```
-
-### summarizeCategories
-```ts
-function summarizeCategories({ cells, }: { cells: ReadonlyArray<CategoryCell>; }): { dominant: string | null; counts: Record<string, number>; total: number; }
 ```
 
 ### tableMinWidth
@@ -4813,31 +3873,6 @@ function testDurationNote({ durationMs }: { durationMs: number | undefined; }): 
 ### timeColumn
 ```ts
 function timeColumn<TData>({ value, empty, mode, ...column }: { id: string; header: string; value: (row: TData) => DateInput | null | undefined; empty?: string; mode?: DateTimeTextMode; } & FactOverrides<TData>): ListFactColumn<TData>
-```
-
-### timeZoneLabel
-```ts
-function timeZoneLabel({ t, preference, }: { t: number; preference?: TimeZonePreference; }): string
-```
-
-### toAreaPaths
-```ts
-function toAreaPaths({ projected, baselineY, }: { projected: ReadonlyArray<{ cx: number; cy: number; } | null>; baselineY: number; }): string[]
-```
-
-### toMs
-```ts
-function toMs(ts: Date | number): number
-```
-
-### toPolylineSegments
-```ts
-function toPolylineSegments({ projected, }: { projected: ReadonlyArray<{ cx: number; cy: number; } | null>; }): string[]
-```
-
-### toSortValue
-```ts
-function toSortValue(value: unknown): SortValue
 ```
 
 ### toastError
@@ -4883,11 +3918,6 @@ function useAnyModalOpen(): boolean
 ### useBandHover
 ```ts
 function useBandHover({ count, mode, positions, insetLeftFraction, insetRightFraction, }: { count: number; mode?: "band" | "point"; positions?: ReadonlyArray<number | null>; insetLeftFraction?: number; insetRightFraction?: number; }): UseBandHoverResult
-```
-
-### useBarBudget
-```ts
-function useBarBudget(): UseBarBudgetResult
 ```
 
 ### useConfirm
@@ -4963,11 +3993,6 @@ function useEditorSections<Id extends string>({ prefix, sections, issues, initia
 ### useFormErrors
 ```ts
 function useFormErrors(): FormErrors
-```
-
-### useFormHost
-```ts
-function useFormHost(): FormHostValue
 ```
 
 ### useFormOptionsResolvers
@@ -5065,11 +4090,6 @@ function useShellBottomBar(): (element: HTMLElement | null) => (() => void) | un
 function useShellScrollContainer(): { isPageScroll: boolean; getElement: () => HTMLElement; }
 ```
 
-### useShowErrorDetails
-```ts
-function useShowErrorDetails(): boolean
-```
-
 ### useStableKeys
 ```ts
 function useStableKeys<T>({ items, prefix, }: { items: readonly T[]; prefix: string; }): { keys: string[]; claim: (args: { item: T; index: number; }) => string; }
@@ -5083,11 +4103,6 @@ function useStepList<T>({ steps, onChange, keyPrefix, noun, cloneStep, getLabel,
 ### useStepPanelItem
 ```ts
 function useStepPanelItem({ itemId, rowId, }: { itemId: string; rowId: string; }): StepPanelItem
-```
-
-### useStepPanelOpen
-```ts
-function useStepPanelOpen(): boolean
 ```
 
 ### useStepper
@@ -5120,21 +4135,6 @@ function useUnsavedChanges({ isDirty, message, blockNavigation, }: UseUnsavedCha
 function useUnsavedChangesGuard({ dirty, prompt, }: UseUnsavedChangesGuardOptions): UnsavedChangesGuard
 ```
 
-### uses12Hour
-```ts
-function uses12Hour({ locale, }?: { locale?: string | readonly string[]; }): boolean
-```
-
-### usesTwelveHourClock
-```ts
-function usesTwelveHourClock(): boolean
-```
-
-### usualGap
-```ts
-function usualGap({ points, }: { points: ReadonlyArray<SeriesPoint>; }): number | undefined
-```
-
 ### validateAgainstJsonSchema
 ```ts
 function validateAgainstJsonSchema({ schema, value, stored, keepExistingSecretFields, }: { schema: JsonSchema; value: Record<string, unknown>; stored?: Record<string, unknown>; keepExistingSecretFields?: readonly string[]; }): FieldProblem[]
@@ -5150,69 +4150,14 @@ function validateTypeScriptSources({ sources, }: { sources: ScriptValidationInpu
 function validateWithZod({ schema, jsonSchema, value, keepExistingSecretFields, }: { schema: z.ZodType; jsonSchema: JsonSchema; value: Record<string, unknown>; keepExistingSecretFields?: readonly string[]; }): FieldProblem[]
 ```
 
-### variableTemplateText
-```ts
-function variableTemplateText({ reference }: { reference: string; }): string
-```
-
-### verdictSentence
-```ts
-function verdictSentence({ result, subject, }: { result: Pick<ResultEnvelope, "verdict" | "summary" | "durationMs" | "stage">; subject?: string; }): string
-```
-
 ### visibilityLabel
 ```ts
 function visibilityLabel({ visibility }: { visibility: string; }): string
 ```
 
-### visibleProblems
-```ts
-function visibleProblems({ problems, submitted, blurred, }: { problems: readonly FieldProblem[]; submitted: boolean; blurred: ReadonlySet<string>; }): FieldErrorMap
-```
-
-### waitForResolver
-```ts
-function waitForResolver<T>({ name, lookup, timeoutMs, pollMs, now, sleep, }: { name: string; lookup: (name: string) => T | undefined; timeoutMs?: number; pollMs?: number; now?: () => number; sleep?: (ms: number) => Promise<void>; }): Promise<T>
-```
-
-### wheelToStripScroll
-```ts
-function wheelToStripScroll({ deltaX, deltaY, edges, }: { deltaX: number; deltaY: number; edges: { start: boolean; end: boolean; }; }): number | undefined
-```
-
-### withFacetValue
-```ts
-function withFacetValue(state: DataTableFilterState, facetId: string, value: string): DataTableFilterState
-```
-
-### withIndefiniteArticle
-```ts
-function withIndefiniteArticle({ noun }: { noun: string; }): string
-```
-
-### withQuery
-```ts
-function withQuery(state: DataTableFilterState, query: string): DataTableFilterState
-```
-
-### withTitlePrefix
-```ts
-function withTitlePrefix({ title, prefix, previousPrefix, }: { title: string; prefix: string | undefined; previousPrefix: string | undefined; }): string
-```
-
 ### withToast
 ```ts
 function withToast<T>(toast: ToastApi, promise: Promise<T>, { ok, fail, suppress }: WithToastOptions): Promise<WithToastResult<T>>
-```
-
-### zoneAbbreviation
-```ts
-function zoneAbbreviation({ t, zone, }: { t: number; zone: string | undefined; }): string
-```
-
-### zoneOffsetMs
-```ts
-function zoneOffsetMs({ t, zone, }: { t: number; zone: string | undefined; }): number
 ```
 
 ### zonedParts
@@ -5252,11 +4197,6 @@ interface CodeEditorProps { id?: string; value: string; onChange: (value: string
 interface EditorMarker { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number; message: string; severity?: "error" | "warning" | "info"; }
 ```
 
-### GenerateTypesOptions
-```ts
-interface GenerateTypesOptions { eventPayloadSchema?: JsonSchemaProperty; collectorConfigSchema?: JsonSchemaProperty; }
-```
-
 ### ScriptDiagnostic
 ```ts
 interface ScriptDiagnostic { severity: "error" | "warning"; message: string; line: number; column: number; }
@@ -5292,11 +4232,6 @@ const areVscodeServicesReady: () => boolean
 function customShellEnvVars(env: unknown): ShellEnvVar[]
 ```
 
-### generateTypeDefinitions
-```ts
-function generateTypeDefinitions(options: GenerateTypesOptions): string
-```
-
 ### healthcheckScriptContext
 ```ts
 function healthcheckScriptContext(input: { collectorConfigSchema?: JsonSchemaProperty; customEnv?: unknown; secretEnv?: unknown; }): ScriptEditorContext
@@ -5305,11 +4240,6 @@ function healthcheckScriptContext(input: { collectorConfigSchema?: JsonSchemaPro
 ### importablePackageNames
 ```ts
 function importablePackageNames(names: readonly string[]): string[]
-```
-
-### integrationScriptContext
-```ts
-function integrationScriptContext(input: { eventPayloadSchema?: JsonSchemaProperty; }): ScriptEditorContext
 ```
 
 ### onVscodeServicesReady
@@ -5322,34 +4252,12 @@ const onVscodeServicesReady: (listener: () => void) => (() => void)
 function validateTypeScriptSources({ sources, }: { sources: ScriptValidationInput[]; }): Promise<Map<string, ScriptDiagnostic[]>>
 ```
 
-## entry ./src/components/CodeEditor/generateTypeDefinitions
+## entry ./tailwind-preset
 
-### GenerateTypesOptions
-```ts
-interface GenerateTypesOptions { eventPayloadSchema?: JsonSchemaProperty; collectorConfigSchema?: JsonSchemaProperty; }
-```
-
-### generateTypeDefinitions
-```ts
-function generateTypeDefinitions(options: GenerateTypesOptions): string
-```
+## entry ./type-definitions
 
 ### jsonSchemaToTypeScript
 ```ts
 function jsonSchemaToTypeScript(schema: JsonSchemaProperty, indent?: number): string
 ```
-
-## entry ./src/vite-monaco
-
-### MonacoViteConfig
-```ts
-interface MonacoViteConfig { worker: { format: "es"; }; resolve: { alias: { vscode: string; }; }; }
-```
-
-### monacoViteConfig
-```ts
-function monacoViteConfig({ resolveFrom, }: { resolveFrom: string[]; }): MonacoViteConfig
-```
-
-## entry ./tailwind-preset
 

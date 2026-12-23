@@ -29,8 +29,9 @@ const GENERIC: Array<{ dir: string; except?: readonly string[] }> = [
   { dir: "plugins/voice-twilio-backend/src" },
   {
     dir: "core/voice-common/src",
-    // Where the built-in types are defined, and the default flow built from them.
-    except: ["voice-nodes.ts", "default-flow.ts", "test-fixtures.ts"],
+    // Where the built-in types are defined and exported by name, and the default
+    // flow built from them.
+    except: ["voice-nodes.ts", "index.ts", "default-flow.ts", "test-fixtures.ts"],
   },
 ];
 

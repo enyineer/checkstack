@@ -1,4 +1,4 @@
-import { DOCS_BASE_PATH } from "@checkstack/common";
+import { DOCS_BASE_PATH } from "@checkstack/common/host";
 
 /**
  * Content of one field-help popover. Structurally identical to

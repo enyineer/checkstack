@@ -3,10 +3,10 @@ import {
   assessSandboxHostReadiness,
   detectSandboxCapabilities,
   formatSandboxReadinessBanner,
-  logSandboxCapabilitiesAtStartup,
   type SandboxCapabilities,
   type SandboxLogger,
 } from "@checkstack/backend-api/sandbox";
+import { logSandboxCapabilitiesAtStartup } from "@checkstack/backend-api/host";
 
 /**
  * The startup logger surface this module needs: the narrow {@link SandboxLogger}

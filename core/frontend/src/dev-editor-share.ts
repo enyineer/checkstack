@@ -1,4 +1,4 @@
-import { FEDERATION_EDITOR_KEY } from "@checkstack/frontend-api/federation-shared";
+import { FEDERATION_EDITOR_KEY } from "@checkstack/frontend-api/host/federation-shared";
 
 type RegisterShared = (shared: {
   [key: string]: {

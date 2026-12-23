@@ -1,5 +1,6 @@
 import { icons } from "lucide-react";
-import { resolveIconName, type LucideIconName } from "@checkstack/common";
+import { type LucideIconName } from "@checkstack/common";
+import { resolveIconName } from "@checkstack/common/host";
 
 // Lazy-loaded icon registry.
 //

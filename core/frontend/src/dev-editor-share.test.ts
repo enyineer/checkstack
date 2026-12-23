@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { FEDERATION_EDITOR_KEY } from "@checkstack/frontend-api/federation-shared";
+import { FEDERATION_EDITOR_KEY } from "@checkstack/frontend-api/host/federation-shared";
 import { createDevEditorShare } from "./dev-editor-share";
 
 describe("createDevEditorShare", () => {

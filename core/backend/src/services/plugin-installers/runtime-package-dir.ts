@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { z } from "zod";
 import { findUnsharedHostPackages } from "./host-packages";
 

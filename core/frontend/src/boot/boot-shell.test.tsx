@@ -4,11 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { cleanup, render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  PerformanceProvider,
-  REDUCE_MOTION_STORAGE_KEY,
-  porcelainTokens,
-} from "@checkstack/ui";
+import { PerformanceProvider, REDUCE_MOTION_STORAGE_KEY } from "@checkstack/ui";
+import { porcelainTokens } from "@checkstack/ui/host";
 import {
   BOOT_DRAW_DURATION_MS,
   BOOT_MARK_CHECK_POINTS,

@@ -17,7 +17,7 @@ import {
 import { sortPlugins } from "./plugin-manager/dependency-sorter";
 import { apiDocsCapabilities } from "@checkstack/api-docs-common";
 import { hostServices } from "@checkstack/backend-api/host";
-import { pluginmanagerCapabilities } from "@checkstack/pluginmanager-common";
+import { pluginmanagerCapabilities } from "@checkstack/pluginmanager-common/host";
 
 // Note: ./db and ./logger are mocked via test-preload.ts (bunfig.toml preload)
 // This ensures mocks are in place BEFORE any module imports them

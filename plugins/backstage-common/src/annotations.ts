@@ -13,17 +13,6 @@ export const BACKSTAGE_ANNOTATION_SYSTEM_ID = "checkstack.dev/system-id";
 /** Marks an entity Checkstack should import as a system it owns. */
 export const BACKSTAGE_ANNOTATION_IMPORT = "checkstack.dev/import";
 
-/** Every Checkstack annotation, keyed by its role. */
-export const BACKSTAGE_ANNOTATIONS = {
-  /** The Checkstack system id an entity is linked to. */
-  systemId: BACKSTAGE_ANNOTATION_SYSTEM_ID,
-  /** `"true"` to have Checkstack import the entity as a system. */
-  import: BACKSTAGE_ANNOTATION_IMPORT,
-} as const;
-
-export type BackstageAnnotationName =
-  (typeof BACKSTAGE_ANNOTATIONS)[keyof typeof BACKSTAGE_ANNOTATIONS];
-
 /**
  * Whether an `checkstack.dev/import` annotation value means "import me".
  * Backstage annotations are strings; only the exact value `"true"` opts in, so

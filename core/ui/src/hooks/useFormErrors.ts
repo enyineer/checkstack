@@ -61,10 +61,11 @@ export interface FormErrors {
  *
  * ```tsx
  * const errors = useFormErrors();
- * <form {...errors.formProps({ onSubmit: save })}>
+ * <form {...errors.formProps({ onSubmit: () => toast.success("Saved") })}>
  *   <FormRow label="Email" htmlFor="email" required error={errors.errorOf("email")}>
- *     <Input id="email" type="email" required ... />
+ *     <Input id="email" type="email" required />
  *   </FormRow>
+ * </form>
  * ```
  */
 export function useFormErrors(): FormErrors {

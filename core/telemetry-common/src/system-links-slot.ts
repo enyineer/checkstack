@@ -53,6 +53,16 @@ export interface StreamSystemLinksSlotContext {
  * frontend.
  *
  * @example
- * <ExtensionSlot slot={StreamSystemLinksSlot} context={context} />
+ * <ExtensionSlot
+ *   slot={StreamSystemLinksSlot}
+ *   context={{
+ *     streamKey: id,
+ *     savedSystemIds: [systemId],
+ *     onSave: () => {},
+ *     saving: false,
+ *     canManage: true,
+ *     description: "Systems whose pages show this stream.",
+ *   }}
+ * />
  */
 export const StreamSystemLinksSlot = createSlot<StreamSystemLinksSlotContext>({ plugin: pluginMetadata, id: "stream-system-links" });

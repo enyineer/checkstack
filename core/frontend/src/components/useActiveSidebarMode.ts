@@ -5,7 +5,7 @@ import {
   useSlotExtensions,
   type Extension,
 } from "@checkstack/frontend-api";
-import { SHELL_MAIN_ID } from "@checkstack/ui";
+import { SHELL_MAIN_ID } from "@checkstack/ui/host";
 import { nextBackTo, resolveSidebarMode } from "./Sidebar.logic";
 
 const BACK_TO_KEY = "checkstack.sidebar.back-to.v1";

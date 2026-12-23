@@ -9,11 +9,10 @@ import type {
  * How a plugin makes things followable:
  *
  * ```ts
- * init: async () => {
- *   const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
- *   follows.registerTarget(incidentTarget);      // a kind of resource you own
- *   follows.registerAlertType(incidentAlertType); // a kind of notification you send
- * },
+ * // in `init`:
+ * const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+ * follows.registerTarget(incidentTarget); // a kind of resource you own
+ * follows.registerAlertType(incidentAlertType); // a kind of notification you send
  * ```
  *
  * Both are bound to the registering plugin: a target or alert type owned by

@@ -1,10 +1,5 @@
 import { countLabel } from "@checkstack/common";
-import type {
-  DashboardStatus,
-  TableColumn,
-  TableFrame,
-  TimeSeriesFrame,
-} from "@checkstack/dashboards-common";
+import type { TableColumn, TableFrame, TimeSeriesFrame } from "@checkstack/dashboards-common";
 import {
   SLO_MODE_LABELS,
   type SloQueryMode,
@@ -52,30 +47,6 @@ export function filterObjectives<T extends SloItem>({
 }): T[] {
   if (objectiveId === "") return items;
   return items.filter((item) => item.objective.id === objectiveId);
-}
-
-/**
- * SLO tier -> dashboard status: breaching -> unhealthy, degraded (open
- * downtime) and at risk (low budget) -> degraded, else healthy.
- */
-export function sloDashboardStatus({
-  status,
-}: {
-  status: SloItem["status"];
-}): DashboardStatus {
-  const tier = classifySloStatus(status);
-  switch (tier) {
-    case "breaching": {
-      return "unhealthy";
-    }
-    case "degraded":
-    case "at-risk": {
-      return "degraded";
-    }
-    default: {
-      return "healthy";
-    }
-  }
 }
 
 /** The tier word in a table. */

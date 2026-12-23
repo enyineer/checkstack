@@ -1,8 +1,5 @@
 import path from "node:path";
-import {
-  devStatePaths,
-  type DevStatePaths,
-} from "@checkstack/backend-api/dev-state";
+import { devStatePaths, type DevStatePaths } from "@checkstack/backend-api/host/dev-state";
 
 /** Root of the PR-preview scratch area (gitignored `.dev/`). */
 export function previewRoot(repoRoot: string): string {

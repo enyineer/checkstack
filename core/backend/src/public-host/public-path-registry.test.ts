@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createPublicPathRegistry } from "./public-path-registry";
 
 const plugin = (pluginId: string) => ({ pluginId }) as never;

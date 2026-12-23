@@ -145,11 +145,6 @@ const KNOWN_SPEECH_ARTIFACT_KINDS: readonly ["file", "apk", "tar.gz"]
 type KnownAudioFormat = (typeof KNOWN_AUDIO_FORMATS)[number];
 ```
 
-### KnownSpeechArtifactKind
-```ts
-type KnownSpeechArtifactKind = (typeof KNOWN_SPEECH_ARTIFACT_KINDS)[number];
-```
-
 ### ListenStepView
 ```ts
 interface ListenStepView { id: string; mode?: string; speech: Parameters<typeof matchSpeech>[0]["rules"]; }
@@ -428,11 +423,6 @@ const flowNodeTypeExtensionPoint: ExtensionPoint<FlowNodeTypeExtensionPoint>
 ### flowNodeTypeInfoOf
 ```ts
 function flowNodeTypeInfoOf({ entry, }: { entry: OwnedRegistryEntry<FlowNodeTypeDefinition>; }): FlowNodeTypeInfo
-```
-
-### flowOrder
-```ts
-function flowOrder({ flow, }: { flow: Pick<CompiledCallFlow, "entryNodeId" | "nodes">; }): CompiledFlowNode[]
 ```
 
 ### interpretCall

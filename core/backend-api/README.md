@@ -13,9 +13,9 @@ bun add @checkstack/backend-api
 Import from:
 
 - `@checkstack/backend-api`
-- `@checkstack/backend-api/dev-state`
 - `@checkstack/backend-api/host`
-- `@checkstack/backend-api/recording-proxy`
+- `@checkstack/backend-api/host/dev-state`
+- `@checkstack/backend-api/host/recording-proxy`
 - `@checkstack/backend-api/sandbox`
 
 ## Read on

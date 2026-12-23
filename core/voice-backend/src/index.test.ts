@@ -10,10 +10,8 @@ import {
   stubExtensionPoint,
   userPrincipal,
 } from "@checkstack/test-utils-backend";
-import {
-  coreServices,
-  unregisterAllRegistriesByOwner,
-} from "@checkstack/backend-api";
+import { coreServices } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { voiceAccess, voiceContract } from "@checkstack/voice-common";
 import {
   outboundNetworkRef,

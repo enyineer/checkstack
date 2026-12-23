@@ -46,10 +46,13 @@ export interface ReconcileContext {
    *
    * @example
    * ```typescript
-   * const { resolved, warnings } = await context.resolveSecretsBySchema({
-   *   value: entity.spec.config,
-   *   schema: strategy.config.schema,
-   * });
+   * import type { ReconcileContext } from "@checkstack/gitops-backend-api";
+   *
+   * const configSchema = z.object({ token: secret() });
+   * async function resolveConfig({ context, value }: { context: ReconcileContext; value: Record<string, unknown> }) {
+   *   const { resolved, warnings } = await context.resolveSecretsBySchema({ value, schema: configSchema });
+   *   return { resolved, warnings };
+   * }
    * ```
    */
   resolveSecretsBySchema: <T>(params: {
@@ -352,6 +355,8 @@ export interface GitOpsKindExtensionPoint {
  * env.getExtensionPoint(entityKindExtensionPoint).register({
  *   apiVersion: "checkstack.io/v1",
  *   kind: "System",
+ *   label: "System",
+ *   description: "A system of the catalog.",
  *   specSchema: z.object({ description: z.string().optional() }),
  *   reconcile: async ({ entity }) => ({ entityId: "..." }),
  * });

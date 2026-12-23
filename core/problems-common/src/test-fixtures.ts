@@ -115,6 +115,7 @@ export function fixtureScopeOf({ caller }: { caller: FixtureCaller }): ReadScope
   return EMPTY_READ_SCOPE;
 }
 
+/** @public A test of a problem kind builds what the gate knows about a caller with it. */
 export function fixtureFacts({ caller }: { caller: FixtureCaller }): ProblemGateFacts {
   const granted = caller.rules.map((r) => r.qualifiedId);
   return {

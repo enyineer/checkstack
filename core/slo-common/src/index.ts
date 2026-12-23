@@ -43,7 +43,6 @@ export * from "./plugin-metadata";
 export { sloRoutes } from "./routes";
 export {
   deriveSloSignal,
-  SLO_SIGNAL_SOURCE_ID,
   type SloSignalRow,
 } from "./signals";
 
@@ -75,7 +74,17 @@ export const SLO_STATUS_CHANGED = createSignal({
 });
 
 export * from "./dashboard-data-source";
-export * from "./slo-objectives-frame";
+export {
+  type ObjectiveSnapshots,
+  type SloItem,
+  type SnapshotPoint,
+  buildSloSeriesFrame,
+  buildSloStatusFrame,
+  describeSloQuery,
+  filterObjectives,
+  objectiveLabel,
+  snapshotRangeStart,
+} from "./slo-objectives-frame";
 export * from "./status-kind";
 export * from "./tour";
 export {

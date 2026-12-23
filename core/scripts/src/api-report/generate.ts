@@ -30,7 +30,16 @@ export interface ApiReportFile {
   content: string;
 }
 
-/** The plugin-facing packages among `packageDirs`, with their entry files. */
+/**
+ * `./host` and everything below it: what the platform's own packages share. It
+ * carries no promise to plugin authors, so it is not part of the public API
+ * (`scripts/public-surface.test.ts` keeps plugins out of it).
+ */
+export function isHostEntry({ subpath }: { subpath: string }): boolean {
+  return subpath === "./host" || subpath.startsWith("./host/");
+}
+
+/** The plugin-facing packages among `packageDirs`, with their public entry files. */
 export function publicApiPackages({
   packageDirs,
 }: {
@@ -48,8 +57,9 @@ export function publicApiPackages({
       packageDir,
       fileExists: existsSync,
     });
-    if (resolved.entries.length === 0) continue;
-    candidates.push({ name: parsed.data.name, entries: resolved.entries });
+    const entries = resolved.entries.filter((entry) => !isHostEntry(entry));
+    if (entries.length === 0) continue;
+    candidates.push({ name: parsed.data.name, entries });
   }
   return candidates;
 }

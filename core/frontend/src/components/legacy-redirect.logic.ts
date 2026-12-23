@@ -1,8 +1,5 @@
-import {
-  normalizePattern,
-  withRedirectHash,
-  type RedirectRule,
-} from "@checkstack/frontend-api";
+import { type RedirectRule } from "@checkstack/frontend-api";
+import { normalizePattern, withRedirectHash } from "@checkstack/frontend-api/host";
 
 /**
  * One rule per old path shape. A plugin's function redirect and a plain

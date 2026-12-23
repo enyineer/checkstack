@@ -229,7 +229,7 @@ Every new surface follows these rules. Reviewers check them; most cannot be lint
 - **Status is shape plus word.** Use `StatusGlyph` / `StatusBadge` (see [Status model and glyphs](/checkstack/developer-guide/frontend/status-model/)). No tinted status backgrounds, no colored left stripes, no status by hue alone.
 - **Opaque surfaces.** Every bordered box carries its own background (`bg-card`, `bg-surface`, `bg-inset`); see the opaque-surfaces code-style rule.
 - **No gradients, glow, blur, aurora or violet.** Overlay scrims are `bg-ink/40` without `backdrop-blur`; a dialog on top of another one adds one lighter veil, so the upper one stands out.
-- **Flat cards.** `<Card>` and `detailCardSurface` are a 1px border on the surface color, 6px radius, no shadow.
+- **Flat cards.** `<Card>` is a 1px border on the surface color, 6px radius, no shadow.
 
 ```tsx
 import { Button, Card, CardContent, CardHeader, CardTitle, StatusBadge } from "@checkstack/ui";
@@ -253,7 +253,7 @@ export function PaymentsCard() {
 
 The Checkstack mark is an ink square with a check notched out (`AppMark` in `@checkstack/ui`). The app header shows it next to the ink wordmark, and `core/frontend/public/favicon.svg` is the same mark (flipping to light ink in dark mode).
 
-The favicon is live. The app shell mounts the headless `AppStatusSlot` (from `@checkstack/frontend-api`) once; domain plugins fill it with a component that reports the worst status the user can see, and the shell combines the reports with `worstStatus` and calls `useDocumentStatusIcon`. A degraded, down or maintenance status adds that glyph to the mark's corner and prefixes the tab title (`Systems down · `). Every page built on `PageLayout` also names the tab after itself (`Secrets · Checkstack`) through `usePageTitle`; the status prefix and the page name are composed in one place (`@checkstack/ui` `composeDocumentTitle`), so neither overwrites the other. No data, paused and up show the plain mark. The triage plugin reports the worst status on the user's Home (`triage.getIssueCount().worstStatus` in their chosen scope, snoozed systems excluded), so the tab icon matches Home and covers every issue source, not only health checks. Public status pages without a custom logo show their overall status the same way.
+The favicon is live. The app shell mounts the headless `AppStatusSlot` (from `@checkstack/frontend-api`) once; domain plugins fill it with a component that reports the worst status the user can see, and the shell combines the reports with `worstStatus` and calls `useDocumentStatusIcon`. A degraded, down or maintenance status adds that glyph to the mark's corner and prefixes the tab title (`Systems down · `). Every page built on `PageLayout` also names the tab after itself (`Secrets · Checkstack`) through `usePageTitle`; the status prefix and the page name are composed in one place, so neither overwrites the other. No data, paused and up show the plain mark. The triage plugin reports the worst status on the user's Home (`triage.getIssueCount().worstStatus` in their chosen scope, snoozed systems excluded), so the tab icon matches Home and covers every issue source, not only health checks. Public status pages without a custom logo show their overall status the same way.
 
 ```tsx
 import { useDocumentStatusIcon } from "@checkstack/ui";

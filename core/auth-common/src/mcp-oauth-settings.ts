@@ -190,8 +190,8 @@ export const refreshTokenTtlSecondsSchema = field.duration({
  * wire shape of `getMcpOAuthSettings` / `setMcpOAuthSettings`. Every field has
  * a default, so a row stored before a field existed still parses and keeps the
  * previous behavior (token lifetimes were added later with Better Auth's own
- * defaults, 1h / 30d). The field hints and {@link mcpOAuthSettingsForm}'s
- * sections drive the Settings > Sign-in > MCP server form (`SettingsForm`).
+ * defaults, 1h / 30d). The field hints and
+ * the sections declared below drive the Settings > Sign-in > MCP server form (`SettingsForm`).
  */
 export const mcpOAuthSettingsSchema = z.object({
   enabled: field
@@ -262,8 +262,8 @@ export const mcpOAuthSettingsSchema = z.object({
   ),
 });
 
-/** The MCP server settings form: sections over {@link mcpOAuthSettingsSchema}. */
-export const mcpOAuthSettingsForm = defineForm(mcpOAuthSettingsSchema, {
+// Attaches the sections to the schema, which the settings page renders from.
+defineForm(mcpOAuthSettingsSchema, {
   sections: [
     { id: "server", title: "Server" },
     {

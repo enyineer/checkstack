@@ -1,14 +1,14 @@
 import path from "node:path";
 import fs from "node:fs";
 import semver from "semver";
+import { type InstallPackageMetadata } from "@checkstack/common";
 import {
   HOST_SHARED_DEPENDENCIES,
   findRemoteNameCollisions,
   hasFrontendPart,
   isFirstPartyPackage,
   PLUGIN_API_VERSION,
-  type InstallPackageMetadata,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 import type { CompatibilityIssue } from "@checkstack/pluginmanager-common";
 import type { PluginErrorCode } from "@checkstack/common";
 import { rootLogger } from "../logger";

@@ -2,9 +2,6 @@ export type { RegisteredAiTool } from "./tool";
 export type { AiGuidanceSection } from "./guidance";
 export type { AiScopeRules, AiSystemScopeExtensionPoint } from "./system-scope";
 export {
-  ScriptContextExtractionError,
-  extractDeclareModuleBlock,
-  renderShellEnvDeclarations,
   resolveScriptContext,
   type ResolvedScriptContext,
   type ScriptContextDefinition,

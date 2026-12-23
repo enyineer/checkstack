@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "bun:test";
-import { parsePluginAssetPath, pluginAssetBase } from "@checkstack/common";
+import { parsePluginAssetPath, pluginAssetBase } from "@checkstack/common/host";
 import { remoteAssetBase } from "./remote-asset-base";
 
 describe("remoteAssetBase", () => {

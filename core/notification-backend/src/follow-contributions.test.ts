@@ -3,7 +3,7 @@ import {
   defineAlertType,
   defineNotificationTarget,
 } from "@checkstack/notification-common";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { type Logger } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import { createFollowContributions } from "./follow-contributions";

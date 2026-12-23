@@ -1,3 +1,6 @@
+// With its extension: ESLint's config loads this file in Node, which adds none.
+import { DOCS_BASE_PATH, DOCS_SITE_URL } from "./docs-base.ts";
+
 /**
  * THE one place that builds a link to the documentation. Nothing else writes a
  * docs path (`/checkstack/...`) or the address of the published docs site;
@@ -47,12 +50,6 @@ export const APP_DOC_SLUGS = {
 
 export type AppDocSlugKey = keyof typeof APP_DOC_SLUGS;
 export type AppDocSlug = (typeof APP_DOC_SLUGS)[AppDocSlugKey];
-
-/** Where the docs build is mounted on every instance. */
-export const DOCS_BASE_PATH = "/checkstack";
-
-/** The public docs site, for a link that leaves the app. */
-export const DOCS_SITE_URL = `https://enyineer.github.io${DOCS_BASE_PATH}`;
 
 function pageSuffix({
   slug,

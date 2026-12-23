@@ -9,10 +9,8 @@ import type {
   CacheProvider,
   CacheStats,
 } from "@checkstack/cache-api";
-import {
-  unregisterAllRegistriesByOwner,
-  type ConfigService,
-} from "@checkstack/backend-api";
+import { type ConfigService } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 
 class FakeInMemoryCache implements CacheProvider {

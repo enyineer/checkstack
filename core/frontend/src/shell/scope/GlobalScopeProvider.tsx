@@ -8,13 +8,9 @@ import React, {
 import { useSearchParams } from "react-router";
 import {
   ALL_ENVIRONMENTS,
-  DEFAULT_REFRESH_SECONDS,
   DEFAULT_TIME_RANGE,
   GlobalScopeContext,
-  applyStickyScope,
-  effectiveEnvironmentId,
   readScopeParams,
-  resolveDefaultEnvironment,
   writeScopeParams,
   type DefaultEnvironmentSource,
   type GlobalScope,
@@ -22,6 +18,12 @@ import {
   type GlobalScopeDefaults,
   type ScopeUrlState,
 } from "@checkstack/frontend-api";
+import {
+  DEFAULT_REFRESH_SECONDS,
+  applyStickyScope,
+  effectiveEnvironmentId,
+  resolveDefaultEnvironment,
+} from "@checkstack/frontend-api/host";
 import {
   isRelativeTimeRange,
   resolveTimeRange,

@@ -10,11 +10,6 @@
 const ACKNOWLEDGE_PAGE_ACTION_ID: "oncall.acknowledge-page"
 ```
 
-### ACTIVE_PAGE_STATUSES
-```ts
-const ACTIVE_PAGE_STATUSES: readonly ["open", "acknowledged"]
-```
-
 ### AcknowledgeNotifiedPageInputSchema
 ```ts
 const AcknowledgeNotifiedPageInputSchema: z.ZodObject<{ pageId: z.ZodString; via: z.ZodDefault<z.ZodEnum<{ notification: "notification"; ui: "ui"; voice: "voice"; }>>; }, z.core.$strip>
@@ -98,11 +93,6 @@ type CreateScheduleInput = z.input<typeof CreateScheduleInputSchema>;
 ### CreateScheduleInputSchema
 ```ts
 const CreateScheduleInputSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; timeZone: z.ZodString; teamId: z.ZodOptional<z.ZodString>; providerId: z.ZodDefault<z.ZodString>; providerConfigRef: z.ZodOptional<z.ZodString>; externalScheduleId: z.ZodOptional<z.ZodString>; layers: z.ZodDefault<z.ZodArray<z.ZodObject<{ name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ hours: "hours"; days: "days"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>>; }, z.core.$strip>
-```
-
-### DEFAULT_ESCALATION_TIMEOUT_MINUTES
-```ts
-const DEFAULT_ESCALATION_TIMEOUT_MINUTES: 15
 ```
 
 ### ESCALATION_REASON_REQUESTED
@@ -193,11 +183,6 @@ type ExternalScheduleOption = z.infer<typeof ExternalScheduleOptionSchema>;
 ### ExternalScheduleOptionSchema
 ```ts
 const ExternalScheduleOptionSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodDefault<z.ZodNullable<z.ZodString>>; timeZone: z.ZodDefault<z.ZodNullable<z.ZodString>>; url: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>
-```
-
-### Interval
-```ts
-interface Interval { start: Date; end: Date; }
 ```
 
 ### Layer
@@ -327,7 +312,7 @@ const OnCallUserSchema: z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: 
 
 ### OncallApi
 ```ts
-const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=39478 sha1=622affb982b7]
+const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=39478 sha1=6f25a3194670]
 ```
 
 ### OncallContract
@@ -360,11 +345,6 @@ const PAGE_FILTERS: readonly ["active", "history", "all"]
 const PAGE_STATUSES: readonly ["open", "acknowledged", "resolved", "expired"]
 ```
 
-### PAGE_STATUS_LABELS
-```ts
-const PAGE_STATUS_LABELS: Record<"open" | "expired" | "resolved" | "acknowledged", string>
-```
-
 ### Page
 ```ts
 type Page = z.infer<typeof PageSchema>;
@@ -392,7 +372,7 @@ type PageDetail = z.infer<typeof PageDetailSchema>;
 
 ### PageDetailSchema
 ```ts
-const PageDetailSchema: z.ZodObject<{ page: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; systemName: z.ZodNullable<z.ZodString>; problemId: z.ZodNullable<z.ZodString>; incidentId: z.ZodNullable<z.ZodString>; title: z.ZodString; severity: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ open: "open"; expired: "expired"; resolved: "resolved"; acknowledged: "acknowledged"; }>; source: z.ZodEn ...[len=2250 sha1=804a787588d0]
+const PageDetailSchema: z.ZodObject<{ page: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; systemName: z.ZodNullable<z.ZodString>; problemId: z.ZodNullable<z.ZodString>; incidentId: z.ZodNullable<z.ZodString>; title: z.ZodString; severity: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ open: "open"; expired: "expired"; resolved: "resolved"; acknowledged: "acknowledged"; }>; source: z.ZodEn ...[len=2250 sha1=a23a9fbfdfb5]
 ```
 
 ### PageEvent
@@ -402,7 +382,7 @@ type PageEvent = { type: "timeout"; level: number; cycle: number; } | { type: "a
 
 ### PageEventSchema
 ```ts
-const PageEventSchema: z.ZodObject<{ id: z.ZodString; at: z.ZodDate; type: z.ZodEnum<{ note: "note"; expired: "expired"; resolved: "resolved"; notified: "notified"; acknowledged: "acknowledged"; opened: "opened"; delivered: "delivered"; delivery_failed: "delivery_failed"; escalated: "escalated"; skipped_level: "skipped_level"; declined: "declined"; escalate_requested: "escalate_requested"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>; level: z.ZodNullable<z.ZodNumber>; cycle: z.ZodNullable<z.ZodNumber>; user: z.ZodNullable<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; channel: z.ZodNullable<z.ZodString>; detail: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const PageEventSchema: z.ZodObject<{ id: z.ZodString; at: z.ZodDate; type: z.ZodEnum<{ note: "note"; expired: "expired"; resolved: "resolved"; notified: "notified"; opened: "opened"; delivered: "delivered"; delivery_failed: "delivery_failed"; escalated: "escalated"; skipped_level: "skipped_level"; acknowledged: "acknowledged"; declined: "declined"; escalate_requested: "escalate_requested"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>; level: z.ZodNullable<z.ZodNumber>; cycle: z.ZodNullable<z.ZodNumber>; user: z.ZodNullable<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; channel: z.ZodNullable<z.ZodString>; detail: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### PageEventType
@@ -412,7 +392,7 @@ type PageEventType = z.infer<typeof PageEventTypeSchema>;
 
 ### PageEventTypeSchema
 ```ts
-const PageEventTypeSchema: z.ZodEnum<{ note: "note"; expired: "expired"; resolved: "resolved"; notified: "notified"; acknowledged: "acknowledged"; opened: "opened"; delivered: "delivered"; delivery_failed: "delivery_failed"; escalated: "escalated"; skipped_level: "skipped_level"; declined: "declined"; escalate_requested: "escalate_requested"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>
+const PageEventTypeSchema: z.ZodEnum<{ note: "note"; expired: "expired"; resolved: "resolved"; notified: "notified"; opened: "opened"; delivered: "delivered"; delivery_failed: "delivery_failed"; escalated: "escalated"; skipped_level: "skipped_level"; acknowledged: "acknowledged"; declined: "declined"; escalate_requested: "escalate_requested"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>
 ```
 
 ### PageFilter
@@ -780,11 +760,6 @@ function computeScheduleSegments({ layers, overrides, timeZone, from, to, }: { l
 function hmToMinutes({ value }: { value: string; }): number
 ```
 
-### isActivePageStatus
-```ts
-const isActivePageStatus: ({ status, }: { status: PageStatus; }) => boolean
-```
-
 ### isBefore
 ```ts
 function isBefore({ a, b, }: { a: PagePosition; b: PagePosition; }): boolean
@@ -798,21 +773,6 @@ function isValidTimeZone({ timeZone }: { timeZone: string; }): boolean
 ### isoWeekday
 ```ts
 function isoWeekday({ year, month, day, }: { year: number; month: number; day: number; }): number
-```
-
-### layerSegments
-```ts
-function layerSegments({ layer, timeZone, from, to, }: { layer: LayerDefinition; timeZone: string; from: Date; to: Date; }): Segment[]
-```
-
-### mergeIntervals
-```ts
-function mergeIntervals({ intervals, }: { intervals: Interval[]; }): Interval[]
-```
-
-### mergeSegments
-```ts
-function mergeSegments({ segments, }: { segments: Segment[]; }): Segment[]
 ```
 
 ### nextShifts
@@ -842,7 +802,7 @@ const oncallCapabilities: Record<"view" | "manage" | "respond", CapabilityDefini
 
 ### oncallContract
 ```ts
-const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=39465 sha1=ca15a77bdf27]
+const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=39465 sha1=d43c4d255664]
 ```
 
 ### oncallPagingSyncProcedures
@@ -868,11 +828,6 @@ const oncallRoutes: PluginRoutes<{ readonly schedules: RouteDefinition<never>; r
 ### oncallTourContribution
 ```ts
 const oncallTourContribution: TourContribution
-```
-
-### overlaySegments
-```ts
-function overlaySegments({ base, top, }: { base: Segment[]; top: Segment[]; }): Segment[]
 ```
 
 ### pageAccess
@@ -940,11 +895,6 @@ const pageOpenedPayloadSchema: z.ZodObject<{ source: z.ZodString; userIds: z.Zod
 const pageSourcePayloadSchema: z.ZodString
 ```
 
-### parseLocalDate
-```ts
-function parseLocalDate({ value }: { value: string; }): { year: number; month: number; day: number; }
-```
-
 ### planFrom
 ```ts
 function planFrom({ chain, from, }: { chain: PagingChain; from: PagePosition; }): PagePlan
@@ -978,11 +928,6 @@ function precedenceForSystem({ systemId, groupIds, teamIds, }: { systemId: strin
 ### resolveAttachment
 ```ts
 function resolveAttachment({ precedence, attachments, }: { precedence: readonly TargetRef[]; attachments: readonly AttachmentDefinition[]; }): ResolvedAttachment | null
-```
-
-### restrictionWindows
-```ts
-function restrictionWindows({ restrictions, timeZone, from, to, }: { restrictions: RestrictionDefinition[]; timeZone: string; from: Date; to: Date; }): Interval[]
 ```
 
 ### scheduleResource

@@ -9,7 +9,7 @@ import {
   defineMetadataExtension,
   extensionScope,
 } from "./plugin";
-import { pluginRegistry } from "./plugin-registry";
+import { hostPluginRegistry } from "./plugin-registry";
 import { getMentionProvider } from "./mentions";
 import { createApiRef } from "./api-ref";
 import { createSlot, DashboardSlot, ShellHeadlessSlot } from "./slots";
@@ -154,8 +154,8 @@ describe("defineApi", () => {
 });
 
 describe("createFrontendPlugin", () => {
-  beforeEach(() => pluginRegistry.reset());
-  afterEach(() => pluginRegistry.reset());
+  beforeEach(() => hostPluginRegistry.reset());
+  afterEach(() => hostPluginRegistry.reset());
 
   it("keeps `apis` optional and carries no field for specific platform plugins", () => {
     const plugin = createFrontendPlugin({
@@ -174,7 +174,7 @@ describe("createFrontendPlugin", () => {
   it("installs declared mention routes when the plugin registers", () => {
     const toRoute = ({ id }: { id: string }) => `/things/${id}`;
     expect(getMentionProvider({ type: "demo.thing" })).toBeUndefined();
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "demo" }),
         mentions: [{ type: "demo.thing", label: "Things", toRoute }],

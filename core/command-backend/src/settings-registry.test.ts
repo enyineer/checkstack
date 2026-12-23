@@ -7,7 +7,7 @@ import {
   NO_TEAM_GRANTS,
   teamGrantTypes,
 } from "@checkstack/common";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import {
   clearSettingsRegistry,
   findVisibleSettings,

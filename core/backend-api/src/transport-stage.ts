@@ -85,7 +85,11 @@ export function classifyTransportStage(error: unknown): TransportStageId {
   return "request";
 }
 
-/** Whether an error is a timeout / abort. */
+/**
+ * Whether an error is a timeout / abort.
+ *
+ * @public A probe tells a timeout from another transport failure with it.
+ */
 export function isTimeoutError(error: unknown): boolean {
   const code = codeOf(error);
   if (code === "ETIMEDOUT" || code === "ABORT_ERR" || code === "UND_ERR_HEADERS_TIMEOUT") {

@@ -1,9 +1,13 @@
-import React, { createContext, useContext, ReactNode } from "react";
+import { sharedState } from "@checkstack/common";
+import { createRegisteredContext } from "./registered-context";
+import React, { useContext, ReactNode } from "react";
 import { ApiRef } from "./api-ref";
 
 export type ApiRegistry = Map<string, unknown>;
 
-const ApiContext = createContext<ApiRegistry | undefined>(undefined);
+const ApiContext = createRegisteredContext<ApiRegistry | undefined>(
+  "frontend-api.ApiContext",
+  undefined);
 
 export class ApiRegistryBuilder {
   private registry: ApiRegistry = new Map();
@@ -24,7 +28,10 @@ export class ApiRegistryBuilder {
   }
 }
 
-const placeholderApis = new WeakSet<object>();
+const placeholderApis = sharedState({
+  key: "frontend-api.placeholderApis",
+  create: () => new WeakSet<object>(),
+});
 
 /**
  * Marks a host default as a PLACEHOLDER: a hook-free stand-in the shell

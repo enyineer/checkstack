@@ -1,12 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { Versioned } from "./config-versioning";
 import { z } from "zod";
-import {
-  compareRegistryEntries,
-  readCapability,
-  registryMetaDtoSchema,
-  toRegistryMetaDto,
-} from "./registry-meta";
+import { compareRegistryEntries, registryMetaDtoSchema, toRegistryMetaDto } from "./registry-meta";
 import { defineMessages } from "./text";
 import type { RegistryDefinition } from "./registry-definition";
 
@@ -78,20 +73,5 @@ describe("compareRegistryEntries", () => {
       { id: "e", label: "Last", order: 2000 },
     ].toSorted(compareRegistryEntries);
     expect(sorted.map((entry) => entry.id)).toEqual(["b", "d", "a", "c", "e"]);
-  });
-});
-
-describe("readCapability", () => {
-  it("reads a declared flag and falls back when absent", () => {
-    expect(
-      readCapability({
-        definition: { capabilities: { distributed: true } },
-        key: "distributed",
-        fallback: false,
-      }),
-    ).toBe(true);
-    expect(
-      readCapability({ definition: {}, key: "distributed", fallback: false }),
-    ).toBe(false);
   });
 });

@@ -36,6 +36,11 @@ export const TourChaptersSlot = createSlot<undefined, TourChaptersMetadata>({ pl
  *
  * @example
  * ```ts
+ * const useHasIncident = () => {
+ *   const incidents = usePluginClient(IncidentApi).listIncidents.useGatedQuery({});
+ *   return incidents.state === "ready" && incidents.data.total > 0;
+ * };
+ *
  * extensions: [
  *   defineTourChapters({
  *     scope: ext,

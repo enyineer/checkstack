@@ -1,13 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { defineMessages } from "./text";
-import {
-  StoredTextSchema,
-  fillTextParams,
-  isStoredText,
-  resolveAnyText,
-  resolveStoredText,
-  toStoredText,
-} from "./stored-text";
+import { StoredTextSchema, fillTextParams, resolveStoredText, toStoredText } from "./stored-text";
 
 const messages = defineMessages({
   plugin: { pluginId: "demo" },
@@ -45,20 +38,5 @@ describe("StoredText", () => {
     const stored = toStoredText({ ref: messages.stopped, params: { count: 1, total: 2 } });
     const parsed = StoredTextSchema.parse(JSON.parse(JSON.stringify(stored)));
     expect(resolveStoredText(parsed)).toBe("1 of 2 metrics stopped reporting");
-  });
-
-  it("rejects a malformed value", () => {
-    expect(isStoredText({ key: "", default: "x" })).toBe(false);
-    expect(isStoredText({ key: "a.b" })).toBe(false);
-    expect(isStoredText({ key: "a.b", default: "x", params: { n: { deep: 1 } } })).toBe(false);
-    expect(isStoredText("text")).toBe(false);
-  });
-
-  it("resolveAnyText handles strings, refs and stored text", () => {
-    expect(resolveAnyText("Hello")).toBe("Hello");
-    expect(resolveAnyText(messages.plain)).toBe("Plain");
-    expect(
-      resolveAnyText(toStoredText({ ref: messages.stopped, params: { count: 2, total: 3 } })),
-    ).toBe("2 of 3 metrics stopped reporting");
   });
 });

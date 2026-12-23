@@ -49,6 +49,8 @@ export function isItServiceEnabled({
 /**
  * `describe` that runs only under `CHECKSTACK_IT=1`. For suites that need no
  * compose service (in-process servers) but belong to the integration lane.
+ *
+ * @public Declares a suite that runs only in the integration lane.
  */
 export function describeIt(name: string, fn: () => void): void {
   describe.skipIf(!isItEnabled())(name, fn);
@@ -60,7 +62,9 @@ export function describeIt(name: string, fn: () => void): void {
  * is excluded:
  *
  * ```ts
- * describeItService("mysql", "mysql strategy", () => { ... });
+ * describeItService("mysql", "mysql strategy", () => {
+ *   it("connects", async () => {});
+ * });
  * ```
  */
 export function describeItService(service: ItServiceName, name: string, fn: () => void): void {
@@ -85,7 +89,13 @@ export function describeItInProcess(name: string, fn: () => void): void {
  * or CI job that did not start the service.
  *
  * ```ts
- * describeItOptIn({ flag: "CHECKSTACK_IT_KUBERNETES", name: "k3s", fn: () => { ... } });
+ * describeItOptIn({
+ *   flag: "CHECKSTACK_IT_KUBERNETES",
+ *   name: "k3s",
+ *   fn: () => {
+ *     it("lists pods", async () => {});
+ *   },
+ * });
  * ```
  */
 export function describeItOptIn({

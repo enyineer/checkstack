@@ -13,6 +13,11 @@ A scaffolded plugin has the packages it needs. To add this one:
 bun add @checkstack/signal-common
 ```
 
+Import from:
+
+- `@checkstack/signal-common`
+- `@checkstack/signal-common/host`
+
 ## Read on
 
 - [Packages and plugins](https://enyineer.github.io/checkstack/developer-guide/architecture/packages-vs-plugins/)

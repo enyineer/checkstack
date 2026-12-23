@@ -2,21 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 
 import { foreignResourceType } from "./access-utils";
-import {
-  defineConfigRegistry,
-  defineFieldKind,
-  defineForm,
-  defineOptionsResolver,
-  field,
-  getRegistryConfigHint,
-  listDefinedFieldKinds,
-  listDefinedOptionsResolvers,
-  registryConfig,
-} from "./field";
+import { defineConfigRegistry, defineFieldKind, defineForm, field, getRegistryConfigHint, registryConfig } from "./field";
 import { toJsonSchema } from "./schema-utils";
 import { defineMessages } from "./text";
 import { MAX_RESOURCE_ID_CHARS } from "./ids";
-import { getConfigMeta, getSecretId, isSecretSchema } from "./zod-config";
+import { getSecretId, isSecretSchema } from "./zod-config";
 
 type Json = Record<string, unknown>;
 
@@ -158,31 +148,6 @@ describe("field helpers serialize their hints into JSON Schema", () => {
     const tooLong = "x".repeat(MAX_RESOURCE_ID_CHARS + 1);
     expect(one.safeParse(tooLong).success).toBe(false);
     expect(many.safeParse([tooLong]).success).toBe(false);
-  });
-
-  it("references options resolvers and custom kinds by their typed ids", () => {
-    const spans = defineOptionsResolver({ plugin: { pluginId: "test" }, id: "spans" });
-    const scopeKind = defineFieldKind({ plugin: { pluginId: "test" }, id: "scope", valueSchema: z.array(z.string()) });
-    const json = props(
-      z.object({
-        span: field.options(spans, { label: "Span", dependsOn: ["service"], searchable: true }),
-        scope: field.custom(scopeKind, { label: "Scope", options: { depth: 2 } }),
-      }),
-    );
-    expect(json.span).toMatchObject({
-      "x-options-resolver": "test.spans",
-      "x-depends-on": ["service"],
-      "x-searchable": true,
-    });
-    expect(json.scope).toMatchObject({
-      type: "array",
-      "x-field-kind": "test.scope",
-      "x-field-options": { depth: 2 },
-    });
-    // The kind's own schema is never polluted by one field's hints.
-    expect(getConfigMeta(scopeKind.valueSchema as z.ZodTypeAny)).toBeUndefined();
-    expect(listDefinedOptionsResolvers().map((ref) => String(ref.id))).toContain("test.spans");
-    expect(listDefinedFieldKinds().map((kind) => String(kind.id))).toContain("test.scope");
   });
 
   it("validates text formats", () => {

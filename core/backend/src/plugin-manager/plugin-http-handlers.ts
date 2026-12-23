@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 
 export type PluginHttpHandler = (req: Request) => Promise<Response>;
 

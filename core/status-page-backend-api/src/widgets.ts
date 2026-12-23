@@ -353,6 +353,9 @@ export interface WidgetTypeSpec<
  * backend.
  *
  * ```ts
+ * const LatencyConfigSchema = z.object({ label: z.string(), systemId: z.string() });
+ * const LatencyDtoSchema = z.object({ label: z.string(), p95Ms: z.number() });
+ *
  * export const latencyWidget = defineWidgetType({
  *   id: "latency",
  *   label: "Latency",
@@ -362,8 +365,8 @@ export interface WidgetTypeSpec<
  *   config: new Versioned({ version: 1, schema: LatencyConfigSchema }),
  *   dtoSchema: LatencyDtoSchema,
  *   boundResources: (config) => [{ resourceType: "catalog.system", resourceId: config.systemId }],
- *   async resolvePublic({ config, ctx }) {
- *     return { label: config.label, p95Ms: await readP95(ctx, config.systemId) };
+ *   async resolvePublic({ config }) {
+ *     return { label: config.label, p95Ms: 120 };
  *   },
  * });
  * ```

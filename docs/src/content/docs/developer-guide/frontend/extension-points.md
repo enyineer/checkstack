@@ -947,7 +947,7 @@ Name procedures by their contract object (`fooContract.listX`) or
 
 **How hosts filter.** Every host goes through `useSlotExtensions` (directly or
 via `<ExtensionSlot>`), which drops an extension whose `reads` the caller may
-not read. Each read becomes a gate (`readsGate` in `@checkstack/common`),
+not read. Each read becomes a gate (`readsGate`),
 evaluated by the same `evaluateGate` the routes and the sidebar use:
 
 | Procedure | Gate |

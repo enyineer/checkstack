@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import { extract } from "tar";
-import { PLUGIN_API_VERSION, hostEnginesRange } from "@checkstack/common";
+import { PLUGIN_API_VERSION, hostEnginesRange } from "@checkstack/common/host";
 import { readHostRelease } from "../doctor/compat";
 import { outDirIsShipped, runPluginPack, SINGLE_PACKAGE_PACK_DIR } from "./plugin-pack";
 

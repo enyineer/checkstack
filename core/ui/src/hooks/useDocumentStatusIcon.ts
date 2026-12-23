@@ -27,23 +27,6 @@ export function setDocumentIcon({
   return previous;
 }
 
-/** Strip a prefix this hook added, so repeated updates never stack prefixes. */
-export function withTitlePrefix({
-  title,
-  prefix,
-  previousPrefix,
-}: {
-  title: string;
-  prefix: string | undefined;
-  previousPrefix: string | undefined;
-}): string {
-  const base =
-    previousPrefix && title.startsWith(previousPrefix)
-      ? title.slice(previousPrefix.length)
-      : title;
-  return prefix ? `${prefix}${base}` : base;
-}
-
 /**
  * Show the worst status in the browser tab: swaps the favicon to the app mark
  * carrying the status glyph (degraded / down / maintenance; up, no data and

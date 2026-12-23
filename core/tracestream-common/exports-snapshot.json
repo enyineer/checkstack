@@ -46,10 +46,7 @@
       "ListServicesSchema": "const",
       "ListStreamSummariesResult": "type",
       "ListStreamSummariesResultSchema": "const",
-      "MAX_FUTURE_SKEW_MS": "const",
-      "MAX_PAST_LAG_MS": "const",
       "MAX_SERVICE_NAME_CHARS": "const",
-      "MAX_SPAN_DURATION_MS": "const",
       "MAX_SPAN_NAME_CHARS": "const",
       "MAX_TRACE_ID_CHARS": "const",
       "MultiStreamTraceCursor": "type",
@@ -95,7 +92,6 @@
       "TRACES_QUERY_MODES": "const",
       "TRACE_IMPORTANT_EVENT_TYPES": "const",
       "TRACE_STREAM_SETTINGS_CONFIG_KEYS": "const",
-      "TRACE_WALL_SUMMARY_COLUMNS": "const",
       "TRACE_WALL_SUMMARY_LABEL": "const",
       "TraceCorrelationsSlot": "const",
       "TraceErrorSpikeEvidenceSchema": "const",
@@ -136,7 +132,6 @@
       "UpdateTraceStreamSchema": "const",
       "averageDurationMs": "function",
       "buildSignalsTraceHref": "function",
-      "buildViewTraceHref": "function",
       "clampSpanTimes": "function",
       "createTraceStreamSubject": "const",
       "decodeExportTraceServiceRequest": "function",
@@ -144,7 +139,6 @@
       "exportTraceServiceResponseJson": "function",
       "extractIngestToken": "function",
       "fromWireSpan": "function",
-      "isTracestreamToken": "function",
       "opBucketsToFrame": "function",
       "parseNativeTraces": "function",
       "parseOtlpTracesJson": "function",
@@ -152,9 +146,7 @@
       "projectFindTraceByIdForModel": "function",
       "projectGetTraceForModel": "function",
       "projectSearchTracesForModel": "function",
-      "shortStreamId": "function",
       "spansPerMinute": "function",
-      "toWireSpan": "function",
       "traceErrorSpikeProblem": "const",
       "traceEventToKind": "function",
       "traceSamplingPolicyKind": "const",
@@ -173,6 +165,9 @@
       "tracestreamSettingsSection": "const",
       "tracestreamStreamStoryLink": "function",
       "tracestreamTourContribution": "const"
+    },
+    "./host": {
+      "toWireSpan": "function"
     }
   },
   "patterns": []

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { BrowserContext, Page } from "@playwright/test";
-import { DEV_PERSONA_COOKIE } from "@checkstack/common";
+import { DEV_PERSONA_COOKIE } from "@checkstack/common/host";
 import { asPersona, seedOncePerWorker, setPersonaCookie } from "./playwright";
 
 interface Cookie {

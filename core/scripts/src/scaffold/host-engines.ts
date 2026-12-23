@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { hostEnginesRange } from "@checkstack/common";
+import { hostEnginesRange } from "@checkstack/common/host";
 import type { VersionResolver } from "./rewrite-workspace-versions";
 
 /**

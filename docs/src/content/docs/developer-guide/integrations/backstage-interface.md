@@ -139,7 +139,7 @@ The write-level scope is the platform's read-only `none` scope, reused so the sc
 
 ## Import provider config
 
-A `backstage` import provider reads a Backstage catalog as a read-only service account and creates Checkstack systems for entities annotated `checkstack.dev/import: "true"`, limited by a namespace and kind allow-list. The allow-list and the team defaults persist as the provider's JSON config. Every secret field is listed in `BACKSTAGE_IMPORT_SECRET_FIELDS` (currently `authToken`) so the platform encrypts it, rather than special-casing one field name.
+A `backstage` import provider reads a Backstage catalog as a read-only service account and creates Checkstack systems for entities annotated `checkstack.dev/import: "true"`, limited by a namespace and kind allow-list. The allow-list and the team defaults persist as the provider's JSON config. The catalog token (`authToken`) is not part of that JSON: it is stored encrypted, in the token column every GitOps provider has.
 
 ```ts
 import { backstageImportConfigSchema } from "@checkstack/backstage-common";

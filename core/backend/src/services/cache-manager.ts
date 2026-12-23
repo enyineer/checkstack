@@ -1,4 +1,5 @@
-import { pluginError, type Logger } from "@checkstack/common";
+import { type Logger } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { createSettingsService } from "@checkstack/backend-api/host";
 import type {
   CacheActiveState,

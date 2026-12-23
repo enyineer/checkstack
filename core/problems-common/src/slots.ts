@@ -51,10 +51,10 @@ export interface ProblemEvidenceRendererProps<
  * falls back to the table.
  *
  * ```tsx
- * export const queueStuckEvidence = defineProblemEvidenceRenderer({
+ * export const queueLagEvidence = defineProblemEvidenceRenderer({
  *   scope: extensionScope({ plugin: pluginMetadata }),
- *   kind: queueStuckProblem,
- *   component: ({ evidence }) => <Stat label="Depth" value={evidence.depth} />,
+ *   kind: queueLagProblem,
+ *   component: ({ evidence }) => <StatTile label="Waiting jobs" value={String(evidence.pending)} />,
  * });
  * ```
  *
@@ -118,10 +118,15 @@ export const ProblemStoryLinkSlot = createSlot<undefined, ProblemStoryLinkMetada
  * ```ts
  * defineStoryLinkResolver({
  *   scope: ext,
- *   namespace: "healthcheck",
+ *   namespace: "stations",
  *   resolve: async ({ links, client }) => {
- *     const found = await client(HealthCheckApi).getConfigurationsByIds.call({ ids: links.map((l) => l.resourceId) });
- *     return Object.fromEntries(links.map((l) => [storyLinkKey(l), toTarget(found, l)]));
+ *     const { items } = await client(StationApi).listStations.call({});
+ *     return Object.fromEntries(
+ *       links.map((link) => {
+ *         const station = items.find((item) => item.id === link.resourceId);
+ *         return [storyLinkKey(link), station ? { name: station.name, href: `/stations/${station.id}` } : null];
+ *       }),
+ *     );
  *   },
  * });
  * ```

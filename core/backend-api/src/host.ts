@@ -5,7 +5,7 @@
  * `@checkstack/backend`) or is shared only between the platform plugins that
  * ship with it (auth, secrets, outbound-proxy, satellite, ...). A DOMAIN plugin
  * has no use for any of it and must not import this entry point: the
- * repo guard `scripts/check-host-imports.ts` fails the build when one does, and
+ * repo guard `scripts/host-imports.test.ts` fails the build when one does, and
  * the host refuses to resolve the `hostServices` for a runtime-installed plugin.
  *
  * It carries no stability promise to third-party plugin authors; the
@@ -145,3 +145,26 @@ export {
   buildVerificationMessage,
 } from "./verification";
 export { RATE_LIMIT_MAX_WINDOW_MS } from "./rate-limiter";
+
+export { clientDefinitionOf, isOptionalClient } from "./clients";
+export { checkContribution, normalizeContribution } from "./contribution";
+export type {
+  ExtensionPointContribution,
+  ExtensionPointListing,
+} from "./extension-point";
+export { createJobClaims } from "./job-claims";
+export { type JobPayload, JobPayloadSchema } from "./jobs";
+export { LegacyProcedureGoneError } from "./legacy-api";
+export { assertNoSecretTemplatableConflict } from "./render-templatable-config";
+export type { RequestAuthenticator } from "./types";
+export { unregisterAllRegistriesByOwner } from "./owned-registry";
+export {
+  registerSandboxPolicyProvider,
+  resetSandboxPolicyProvider,
+  type SandboxPolicyProvider,
+} from "./script-sandbox/provider";
+export {
+  readGlobalSandboxDefault,
+  writeGlobalSandboxDefault,
+} from "./script-sandbox/global-default";
+export { logSandboxCapabilitiesAtStartup } from "./script-sandbox/observability";

@@ -100,11 +100,6 @@ interface ResolvedScriptContext { context: string; language: "typescript" | "she
 interface ScriptContextDefinition { id: string; label: Text; language: "typescript" | "shell"; sdkModule?: string; helper?: string; allowsManagedPackages: boolean; shellEnv?: readonly ShellEnvVar[]; starterExample: string; }
 ```
 
-### ScriptContextExtractionError
-```ts
-class ScriptContextExtractionError { cause?: unknown; constructor(message: string); message: string; name: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
-```
-
 ### ToolValidationError
 ```ts
 class ToolValidationError { cause?: unknown; constructor(__0: { message: string; issues: ToolValidationIssue[]; }); message: string; name: string; readonly [TOOL_VALIDATION_ERROR_BRAND]: true; readonly issues: ToolValidationIssue[]; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
@@ -158,16 +153,6 @@ const aiSystemScopeExtensionPoint: ExtensionPoint<AiSystemScopeExtensionPoint>
 ### aiToolExtensionPoint
 ```ts
 const aiToolExtensionPoint: ExtensionPoint<AiToolExtensionPoint>
-```
-
-### extractDeclareModuleBlock
-```ts
-function extractDeclareModuleBlock({ bundle, moduleName, }: { bundle: string; moduleName: string; }): string
-```
-
-### renderShellEnvDeclarations
-```ts
-function renderShellEnvDeclarations({ envVars, }: { envVars: readonly ShellEnvVar[]; }): string
 ```
 
 ### resolveScriptContext

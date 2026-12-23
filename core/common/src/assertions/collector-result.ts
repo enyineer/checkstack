@@ -133,7 +133,11 @@ export type DefaultRule<K extends string> = AssertableRule<K>;
  */
 export type DefaultAssertableKeys<T> = unknown extends T ? string : keyof T & string;
 
-/** The assertable field names of a contract (`AssertableFieldOf<typeof c>`). */
+/**
+ * The assertable field names of a contract (`AssertableFieldOf<typeof c>`).
+ *
+ * @public Types the fields a check may assert on, from a collector's result contract.
+ */
 export type AssertableFieldOf<C> =
   C extends CollectorResultContract<unknown, infer K> ? K : never;
 
@@ -215,11 +219,15 @@ export interface CollectorResultContract<
  * @example
  * ```ts
  * export const requestResult = defineCollectorResult({
- *   schema: requestResultSchema,
+ *   schema: z.object({
+ *     statusCode: z.number(),
+ *     responseTimeMs: z.number(),
+ *     body: z.string(),
+ *   }),
  *   assertable: {
- *     statusCode: { label: "Status code", kind: "number" },
- *     responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
- *     body: { label: "Response body", kind: "json" },
+ *     statusCode: { label: "Status code", symptom: "returned an unexpected status code", kind: "number" },
+ *     responseTimeMs: { label: "Response time", symptom: "responded slowly", kind: "duration", unit: "ms" },
+ *     body: { label: "Response body", symptom: "returned an unexpected body", kind: "json" },
  *   },
  *   defaults: [{ field: "statusCode", operator: "lessThan", value: 400, expectedType: "number" }],
  * });

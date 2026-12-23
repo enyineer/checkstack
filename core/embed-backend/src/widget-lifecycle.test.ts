@@ -1,10 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import {
-  coreHooks,
-  unregisterAllRegistriesByOwner,
-  type EmitHookFn,
-} from "@checkstack/backend-api";
+import { coreHooks, type EmitHookFn } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { type Logger } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import { defineEmbedWidget } from "@checkstack/embed-backend-api";

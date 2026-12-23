@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { ErrorDetailsProvider } from "@checkstack/ui";
-import { accessApiRef, isPlaceholderApi, useApi } from "@checkstack/frontend-api";
+import { accessApiRef, useApi } from "@checkstack/frontend-api";
+import { isPlaceholderApi } from "@checkstack/frontend-api/host";
 import { ConnectionNotice } from "../components/ConnectionNotice";
 
 /**

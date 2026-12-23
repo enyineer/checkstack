@@ -10,13 +10,14 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./host": "./src/host.ts",
     "./code-editor": "./src/components/CodeEditor/index.ts",
     "./package.json": "./package.json",
     "./tailwind-preset": "./tailwind-preset.js",
-    "./src/vite-monaco": "./src/vite-monaco.ts",
-    "./src/components/CodeEditor/generateTypeDefinitions": "./src/components/CodeEditor/generateTypeDefinitions.ts",
+    "./host/vite-monaco": "./src/vite-monaco.ts",
     "./src/fonts.css": "./src/fonts.css",
-    "./src/themes.css": "./src/themes.css"
+    "./src/themes.css": "./src/themes.css",
+    "./type-definitions": "./src/type-definitions.ts"
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",

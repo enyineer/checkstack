@@ -47,7 +47,6 @@ export {
   createGateHarness,
   type ClientDefinitionLike,
   type GateHarness,
-  type ProcedureLike,
   type RecordedCall,
 } from "./gate-harness";
 
@@ -69,12 +68,9 @@ export {
 } from "./persona";
 // Which dev persona may open which page, evaluated without a browser.
 export {
-  audiencePersonas,
   buildGateMatrix,
   diffGateMatrix,
   expectGateMatrix,
-  navEntriesOfPersona,
-  personasOfRoute,
   type BuildGateMatrixOptions,
   type GateMatrix,
   type GateMatrixAudience,

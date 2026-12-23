@@ -1,8 +1,18 @@
 export * from "./plugin-metadata";
 export * from "./access";
 export * from "./capabilities";
-export * from "./version";
-export * from "./release";
+export {
+  compareVersions,
+} from "./version";
+export {
+  type GithubRelease,
+  GithubReleaseSchema,
+  GithubReleasesSchema,
+  type ReleaseLine,
+  ReleaseLineSchema,
+  type UpdateEvaluation,
+  evaluateUpdateCheck,
+} from "./release";
 export * from "./schemas";
 export * from "./update-check-settings";
 export * from "./notifications";

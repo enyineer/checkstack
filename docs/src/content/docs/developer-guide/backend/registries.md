@@ -27,8 +27,9 @@ Extension point ids follow `<owner>.<noun>`, with ONE singular camelCase noun (`
 ## The definition shape
 
 ```ts
-import { Versioned, type RegistryDefinition } from "@checkstack/common";
+import type { PluginIcon, Text, Versioned } from "@checkstack/common";
 
+// `RegistryDefinition` of `@checkstack/common`:
 interface RegistryDefinition<TConfig> {
   id: string; // unique within the owning registry
   label: Text; // sentence case, shown in the UI
@@ -93,7 +94,7 @@ export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
 - Mark secret fields with `secret()` (see [Secrets](/checkstack/developer-guide/backend/secrets/)).
 - The wire DTOs keep their field names (`connectionSchema`, `configSchema`) so API snapshots do not change; the DTO builders map `config` onto them. The auth strategy DTOs serve the shared registry metadata (`label`, `description`, `icon`, `order`, `category`, ...) like every other registry.
 - Auth strategies are registry definitions like the others: `label`, `config` (a `Versioned`) and the shared metadata, plus a declared `kind`. Registration runs the bounds audit; `Versioned` checks the migration chain at construction. The ids of the four built-ins (`credential`, `github`, `ldap`, `saml`) are stored without a prefix; the id of every new strategy gets one.
-- Registry classes for health checks (`StrategyRegistry`, `CollectorRegistryStore`, `createHealthCheckRegistries`) live in `core/healthcheck-execution`; the health-check plugin owns them, registers both extension points and provides the read side as `healthcheckServices.healthCheckRegistry` and `healthcheckServices.collectorRegistry`. These resolve qualified ids (`<pluginId>.<id>`) only. The handle is bound to the calling plugin, so there is no `pluginMetadata` argument. A few handles register by kind (`usageMetricsExtensionPoint.register({ kind: "counter", ... })`) or carry a second operation that is not a registry entry (`entityKindExtensionPoint.registerKindExtension`, `triageScopeExtensionPoint.provideDirectory`).
+- Registry classes for health checks (`StrategyRegistry`, `CollectorRegistryStore`, `createHealthCheckRegistries`) live in `core/healthcheck-execution`; the health-check plugin owns them, registers both extension points and provides the read side as `healthcheckServices.healthCheckRegistry` and `healthcheckServices.collectorRegistry`. These resolve qualified ids (`<pluginId>.<id>`) only. The handle is bound to the calling plugin, so there is no `pluginMetadata` argument. A few handles register by kind (`usageMetricsExtensionPoint.register({ kind: "counter", ... })`) or carry a second operation that is not a registry entry (`entityKindExtensionPoint.registerKindExtension`, `automationTargetProviderExtensionPoint.membershipChanged`).
 - A data source or widget's wall-screen snapshot reader travels WITH its block: `dashboardBlockExtensionPoint.register({ ...spec, snapshot: reader })` registers once.
 
 ## How to write an id
@@ -137,7 +138,7 @@ const hosted: PluginIcon = { url: "https://cdn.example.com/acme.svg" };
 Every registry is built on `createOwnedRegistry` (id-keyed) or `createOwnedList` (contributions without an id) from `@checkstack/backend-api`. It gives each registry the same guarantees:
 
 - **Qualified ids.** The extension point hands your registry the id in the form its `contributions` declare (`"local"` or `"qualified"`), and the registry checks it again. `idMode: "prefix"` takes the local id and stores `<pluginId>.<localId>`. `"verify"` takes the qualified id and rejects one outside the contributor's plugin id (the spoofing check; a plugin that keeps legacy ids declares them with `allowedNamespaces`). `"legacy"` is `"verify"` for a registry whose built-in ids were stored without a prefix before this rule (`memory`, `bullmq`, `redis`): a plugin that ships with the platform keeps them, and the id of every other plugin is qualified. So the queue backend `nats` of plugin `acme-nats` is stored as `acme-nats.nats`. `"global"` is for keys that are not a plugin's own name (a URL, a single slot, a word of the platform's vocabulary), and `notNamespaced` says why.
-- **Duplicates throw**, naming both plugins: `Duplicate healthcheck.strategy "a.http": plugin 'a' already registered it, so plugin 'b' cannot register it too.` There is no silent overwrite and no "keep the first".
+- **Duplicates throw**, naming both plugins: `Duplicate healthcheck.strategy "a.http": plugin 'a' already registered it, so plugin 'b' cannot register it too. [CSP303]` There is no silent overwrite and no "keep the first".
 - **Uninstall removes contributions.** Every owned registry joins a process roster and the plugin manager calls `unregisterByOwner` on all of them when a plugin is uninstalled. The health-check strategy and collector registries are no exception: there is no health-check special case in the plugin manager. Use `onRemoved` for secondary state (derived access rules, caches, timers).
 
 ```ts
@@ -193,10 +194,10 @@ A `ConfigRegistryValidator` may implement `configOf({ typeId })` (use `versioned
 
 ## Translatable text
 
-`label` and `description` are `Text`: a plain English string or a `MessageRef` made by `defineMessages({ plugin: pluginMetadata, messages })` in `@checkstack/common`. The registry that serves a definition to the UI, the API or an AI agent resolves it with `resolveText` (English in 1.0), so the wire DTOs keep plain strings:
+`label` and `description` are `Text`: a plain English string or a `MessageRef` made by `defineMessages({ plugin: pluginMetadata, messages })` in `@checkstack/common`. The registry that serves a definition to the UI, the API or an AI agent resolves it (English in 1.0), so the wire DTOs carry plain strings. `toRegistryMetaDto` does that for every shared field:
 
 ```ts
-import { defineMessages, resolveText } from "@checkstack/common";
+import { defineMessages, toRegistryMetaDto } from "@checkstack/common";
 
 const messages = defineMessages({
   plugin: pluginMetadata,
@@ -214,11 +215,11 @@ env.getExtensionPoint(healthCheckStrategyExtensionPoint).register({
   /* config ... */
 });
 
-// in a router that returns the definition
-displayName: resolveText(strategy.label),
+// in a router that returns the definition: { id, label: "HTTP", description, icon, ... }
+const meta = toRegistryMetaDto({ definition: strategy, id: "healthcheck-http.http" });
 ```
 
-Resolve a `Text` wherever you render, sort, search or interpolate it. The registered `id` is never translated. The same type is used for access resources, rules and capabilities (resolved when you call `defineResource`, `defineAccessRule` and `defineCapabilities`), settings descriptors and tour chapters. `defineAccessRule` requires the resource `label` (the noun people read, for example "Health check"); `resourceLabelPlural` is optional and defaults to the label plus "s". Automation actions and triggers require a `category`, the group heading their picker shows.
+Use `resolveText` wherever you render, sort, search or interpolate a `Text` yourself. The registered `id` is never translated. The same type is used for access resources, rules and capabilities (resolved when you call `defineResource`, `defineAccessRule` and `defineCapabilities`), settings descriptors and tour chapters. `defineAccessRule` and `defineResource` require both `label` (the noun people read, for example "Health check") and `labelPlural` ("Health checks"). Automation actions and triggers require a `category`, the group heading their picker shows.
 
 ## Bounds audit at registration
 
@@ -226,14 +227,14 @@ In development and test (`NODE_ENV !== "production"`) every registered config sc
 
 ```text
 Config schema of strategy:healthcheck-http.http breaks the 1.0 bounds contract:
-  - url: string without .max()
+  - url: string without .max() [CSP307]
 ```
 
 This replaces the per-package "every field is described and bounded" test copies. Keep a package test only for a specific bound ("rejects a timeout above ten minutes"). The migration chain is enforced by `Versioned` itself, and `bun run check:ai-exposure` covers `meta.ai` on every procedure.
 
 ## Single-owner extension points
 
-Use `createExtensionPoint` for a registry many plugins add to, for example the storage platform's `storageAdapterExtensionPoint` (`storage.adapter`), where every adapter registers and the configured one is selected by id. Use `createSingleOwnerExtensionPoint` for a slot where two contributors cannot coexist (the active backend of a kind, a default). The built-in plugins currently use only multi-contributor points; the example below is illustrative:
+Use `createExtensionPoint` for a registry many plugins add to, for example the storage platform's `storageAdapterExtensionPoint` (`storage.adapter`), where every adapter registers and the configured one is selected by id. Use `createSingleOwnerExtensionPoint` for a slot where two contributors cannot coexist (the active backend of a kind, a default). The platform has three, and each of them connects two plugins that ship with it: `triage.systemDirectory` (the catalog names the systems), `automation.healthState` and `satellite.checkBridge` (the health-check plugin supplies both). They are in the `./host` entry of their package, so your plugin cannot take their place. Declare one of your own like this:
 
 ```ts
 import { createSingleOwnerExtensionPoint } from "@checkstack/backend-api";
@@ -249,7 +250,7 @@ export const defaultExporterExtensionPoint =
 A second plugin asking for the handle fails its own boot:
 
 ```text
-Extension point 'my-plugin.defaultExporter' accepts a single contributor: plugin 'a' already contributes to it, so plugin 'b' cannot.
+Extension point 'my-plugin.defaultExporter' accepts a single contributor: plugin 'a' already contributes to it, so plugin 'b' cannot. [CSP203]
 ```
 
 Two plugins offering the same extension point also fail, naming both.
@@ -270,7 +271,7 @@ Async contributions are attributed the same way. A broken definition is the cont
 
 ```ts
 const { extensionPoints } = await client.listExtensionPoints();
-// [{ id, owner, singleContributor, contributors: [{ pluginId, contributions: [{ method, id }] }] }]
+// [{ id, description, since, owner, singleContributor, contributors: [{ pluginId, contributions: [{ method, id }] }] }]
 ```
 
 In a backend, the same data is `pluginManager.listExtensionPoints()`.

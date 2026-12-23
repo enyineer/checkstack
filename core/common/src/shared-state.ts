@@ -73,11 +73,11 @@ export function sharedState<T>({
  * package, by checking a `Symbol.for` brand instead of the constructor.
  *
  * ```ts
- * const BRAND = classBrand("backend-api.TransportStageError");
- * export class TransportStageError extends Error {
+ * const BRAND = Symbol.for("checkstack.my-plugin.StationError");
+ * export class StationError extends Error {
  *   readonly [BRAND] = true;
  *   static override [Symbol.hasInstance](value: unknown): boolean {
- *     return isBrandedInstance({ self: this, base: TransportStageError, brand: BRAND, value });
+ *     return isBrandedInstance({ self: this, base: StationError, brand: BRAND, value });
  *   }
  * }
  * ```

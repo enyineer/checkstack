@@ -6,9 +6,9 @@ import {
   createFrontendPlugin,
   createSlotExtension,
   defineFieldRenderer,
-  pluginRegistry,
   type FieldRendererProps,
 } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import { ActionCard } from "../../src/components/ActionCard";
 import { Button } from "../../src/components/Button";
 import { Input } from "../../src/components/Input";
@@ -178,7 +178,7 @@ let registered = false;
 export function registerDemoStepsRenderer(): void {
   if (registered) return;
   registered = true;
-  pluginRegistry.register(
+  hostPluginRegistry.register(
     createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "demo-steps" }),
       extensions: [

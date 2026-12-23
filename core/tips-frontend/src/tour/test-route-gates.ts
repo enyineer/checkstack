@@ -1,5 +1,5 @@
 import { definePluginMetadata, type Gate, testPluginMetadata } from "@checkstack/common";
-import { pluginRegistry } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import { chapterRoutes, type TourChapterDef } from "@checkstack/tips-common";
 import { publishVerdict, routeVerdictKey } from "./verdict-store";
 
@@ -19,7 +19,7 @@ export function registerChapterRoutes({
   /** Per route id, a gate that replaces `gate`. */
   gates?: Readonly<Record<string, Gate>>;
 }): void {
-  pluginRegistry.reset();
+  hostPluginRegistry.reset();
   const byPlugin = new Map<string, Map<string, TourChapterDef["covers"][number]>>();
   for (const chapter of chapters) {
     for (const route of chapterRoutes({ chapter })) {
@@ -29,7 +29,7 @@ export function registerChapterRoutes({
     }
   }
   for (const [pluginId, routes] of byPlugin) {
-    pluginRegistry.register({
+    hostPluginRegistry.register({
       metadata: definePluginMetadata(testPluginMetadata({ pluginId })),
       routes: [...routes.values()].map((route) => ({
         route,

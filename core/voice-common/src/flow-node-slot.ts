@@ -54,7 +54,7 @@ export const FlowNodeEditorSlot = createSlot<
  * backend registry. Put the result in your frontend plugin's `extensions`.
  *
  * ```tsx
- * defineFlowNodeEditor<LookupNode>({
+ * defineFlowNodeEditor<{ table: string }>({
  *   scope: extensionScope({ plugin: pluginMetadata }),
  *   id: "lookup",
  *   component: LookupEditor,

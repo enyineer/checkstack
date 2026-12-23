@@ -35,10 +35,6 @@ export type CapabilityContextKind = z.infer<typeof CapabilityContextKindSchema>;
 
 // ───────────────────────── ai.getScriptContext (§2.2) ─────────────────────
 
-export const GetScriptContextInputSchema = z.object({
-  context: ScriptContextKindSchema,
-});
-
 /** A single injected `CHECKSTACK_*` env var the shell runner exposes. */
 export const ShellEnvVarSchema = z.object({
   name: z.string(),
@@ -181,10 +177,6 @@ export const CapabilityEntrySchema = z.object({
 });
 export type CapabilityEntry = z.infer<typeof CapabilityEntrySchema>;
 
-export const ListCapabilitiesInputSchema = z.object({
-  context: CapabilityContextKindSchema,
-});
-
 export const ListCapabilitiesOutputSchema = z.object({
   context: CapabilityContextKindSchema,
   entries: z.array(CapabilityEntrySchema),
@@ -198,12 +190,6 @@ export const ListCapabilitiesOutputSchema = z.object({
 export type ListCapabilitiesOutput = z.infer<
   typeof ListCapabilitiesOutputSchema
 >;
-
-export const GetCapabilitySchemaInputSchema = z.object({
-  context: CapabilityContextKindSchema,
-  /** The fully-qualified kind id from a `listCapabilities` entry. */
-  kind: z.string().min(1),
-});
 
 export const GetCapabilitySchemaOutputSchema = z.object({
   context: CapabilityContextKindSchema,

@@ -1,10 +1,7 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
-import {
-  corePluginMetadata,
-  extractErrorMessage,
-  pluginErrorCodeOf,
-} from "@checkstack/common";
+import { extractErrorMessage, pluginErrorCodeOf } from "@checkstack/common";
+import { corePluginMetadata } from "@checkstack/common/host";
 import { eq } from "drizzle-orm";
 import { rootLogger } from "../logger";
 import { plugins } from "../schema";

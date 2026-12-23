@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from "react";
 import {
-  isSecretFieldPath,
   toJsonSchema,
   type FormDefinition,
   type SettingsStoreDefinition,
 } from "@checkstack/common";
+import { isSecretFieldPath } from "@checkstack/common/host";
 import type { z } from "zod";
 import { SchemaForm } from "./DynamicForm/SchemaForm";
 import { LoadingSpinner } from "./LoadingSpinner";

@@ -1,6 +1,6 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { createSlot, type SlotOrdering, SlotDefinition } from "./slots";
-import { pluginRegistry } from "./plugin-registry";
+import { hostPluginRegistry } from "./plugin-registry";
 import { createFrontendPlugin, createSlotExtension } from "./plugin";
 import { testPluginMetadata } from "@checkstack/common";
 
@@ -40,11 +40,11 @@ describe("Cross-Plugin Slot Usage", () => {
   const MockComponent = () => null;
 
   beforeEach(() => {
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
   });
 
   afterEach(() => {
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
   });
 
   test("PluginB can register an extension to PluginA's exported slot", () => {
@@ -62,10 +62,10 @@ describe("Cross-Plugin Slot Usage", () => {
       ],
     });
 
-    pluginRegistry.register(pluginB);
+    hostPluginRegistry.register(pluginB);
 
     // Verify the extension is registered to the correct slot
-    const extensions = pluginRegistry.getExtensions(PluginASlot.id);
+    const extensions = hostPluginRegistry.getExtensions(PluginASlot.id);
     expect(extensions).toHaveLength(1);
     expect(extensions[0].id).toBe("plugin-b.extension-for-plugin-a");
     expect(extensions[0].component).toBe(MockComponent);
@@ -95,10 +95,10 @@ describe("Cross-Plugin Slot Usage", () => {
       ],
     });
 
-    pluginRegistry.register(pluginB);
-    pluginRegistry.register(pluginC);
+    hostPluginRegistry.register(pluginB);
+    hostPluginRegistry.register(pluginC);
 
-    const extensions = pluginRegistry.getExtensions(PluginASlot.id);
+    const extensions = hostPluginRegistry.getExtensions(PluginASlot.id);
     expect(extensions).toHaveLength(2);
     expect(extensions.map((e) => e.id)).toContain("plugin-b.extension");
     expect(extensions.map((e) => e.id)).toContain("plugin-c.extension");
@@ -115,11 +115,11 @@ describe("Cross-Plugin Slot Usage", () => {
       ],
     });
 
-    pluginRegistry.register(pluginB);
-    expect(pluginRegistry.getExtensions(PluginASlot.id)).toHaveLength(1);
+    hostPluginRegistry.register(pluginB);
+    expect(hostPluginRegistry.getExtensions(PluginASlot.id)).toHaveLength(1);
 
-    pluginRegistry.unregister("plugin-b");
-    expect(pluginRegistry.getExtensions(PluginASlot.id)).toHaveLength(0);
+    hostPluginRegistry.unregister("plugin-b");
+    expect(hostPluginRegistry.getExtensions(PluginASlot.id)).toHaveLength(0);
   });
 
   test("slot id property is readonly and consistent", () => {
@@ -150,12 +150,12 @@ describe("Cross-Plugin Slot Usage", () => {
       ],
     });
 
-    pluginRegistry.register(pluginB);
-    pluginRegistry.register(pluginC);
+    hostPluginRegistry.register(pluginB);
+    hostPluginRegistry.register(pluginC);
 
     // Both extensions should be in the same slot
-    expect(pluginRegistry.getExtensions(slot1.id)).toHaveLength(2);
-    expect(pluginRegistry.getExtensions(slot2.id)).toHaveLength(2);
+    expect(hostPluginRegistry.getExtensions(slot1.id)).toHaveLength(2);
+    expect(hostPluginRegistry.getExtensions(slot2.id)).toHaveLength(2);
   });
 });
 
@@ -205,27 +205,27 @@ describe("slot extension list identity", () => {
       ],
     });
 
-  beforeEach(() => pluginRegistry.reset());
-  afterEach(() => pluginRegistry.reset());
+  beforeEach(() => hostPluginRegistry.reset());
+  afterEach(() => hostPluginRegistry.reset());
 
   // Consumers memoize on the returned array (useSlotExtensions + useMemo), so
   // a later registration must hand back a NEW array, never mutate the old one.
   test("a later registration returns a new array and leaves the old one intact", () => {
-    pluginRegistry.register(pluginWith({ pluginId: "first" }));
-    const before = pluginRegistry.getExtensions(IdentitySlot.id);
-    pluginRegistry.register(pluginWith({ pluginId: "second" }));
-    const after = pluginRegistry.getExtensions(IdentitySlot.id);
+    hostPluginRegistry.register(pluginWith({ pluginId: "first" }));
+    const before = hostPluginRegistry.getExtensions(IdentitySlot.id);
+    hostPluginRegistry.register(pluginWith({ pluginId: "second" }));
+    const after = hostPluginRegistry.getExtensions(IdentitySlot.id);
     expect(after).not.toBe(before);
     expect(before.map((e) => e.id)).toEqual(["first.ext"]);
     expect(after.map((e) => e.id)).toEqual(["first.ext", "second.ext"]);
   });
 
   test("unregistering returns a new array too", () => {
-    pluginRegistry.register(pluginWith({ pluginId: "first" }));
-    pluginRegistry.register(pluginWith({ pluginId: "second" }));
-    const before = pluginRegistry.getExtensions(IdentitySlot.id);
-    pluginRegistry.unregister("first");
-    const after = pluginRegistry.getExtensions(IdentitySlot.id);
+    hostPluginRegistry.register(pluginWith({ pluginId: "first" }));
+    hostPluginRegistry.register(pluginWith({ pluginId: "second" }));
+    const before = hostPluginRegistry.getExtensions(IdentitySlot.id);
+    hostPluginRegistry.unregister("first");
+    const after = hostPluginRegistry.getExtensions(IdentitySlot.id);
     expect(after).not.toBe(before);
     expect(after.map((e) => e.id)).toEqual(["second.ext"]);
   });

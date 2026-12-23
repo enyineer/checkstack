@@ -1,9 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import {
-  toPreviewOptions,
-  environmentToPreviewFields,
-  findSelectedEnvironment,
-} from "./environment-preview";
+import { toPreviewOptions, environmentToPreviewFields } from "./environment-preview";
 import type { Environment } from "./types";
 
 const env = (over: Partial<Environment> & Pick<Environment, "id" | "name">): Environment => ({
@@ -48,30 +44,5 @@ describe("environmentToPreviewFields", () => {
   it("returns an empty object for null/undefined environment", () => {
     expect(environmentToPreviewFields(null)).toEqual({});
     expect(environmentToPreviewFields(undefined)).toEqual({});
-  });
-});
-
-describe("findSelectedEnvironment", () => {
-  const environments = [
-    env({ id: "e1", name: "Staging" }),
-    env({ id: "e2", name: "Production" }),
-  ];
-
-  it("finds the selected environment by id", () => {
-    expect(
-      findSelectedEnvironment({ environments, selectedId: "e2" })?.name,
-    ).toBe("Production");
-  });
-
-  it("returns null when no id is selected", () => {
-    expect(findSelectedEnvironment({ environments, selectedId: null })).toBeNull();
-    expect(findSelectedEnvironment({ environments, selectedId: undefined })).toBeNull();
-    expect(findSelectedEnvironment({ environments, selectedId: "" })).toBeNull();
-  });
-
-  it("returns null when the id is no longer present", () => {
-    expect(
-      findSelectedEnvironment({ environments, selectedId: "gone" }),
-    ).toBeNull();
   });
 });

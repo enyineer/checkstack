@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import * as storageSchema from "../../core/storage-backend/src/schema";
 import { watchLiveMemory } from "./live-memory";
-import { openExistingTestSchema } from "../../core/test-utils-backend/src";
+import { openExistingTestSchema } from "../../core/test-utils-backend/src/with-test-db";
 import { buildSpeechStorage } from "./speech-storage-harness";
 
 const InputSchema = z.object({

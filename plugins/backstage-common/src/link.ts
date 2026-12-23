@@ -31,11 +31,6 @@ export const backstageLinkIgnoreEntrySchema = z.object({
 });
 export type BackstageLinkIgnoreEntry = z.infer<typeof backstageLinkIgnoreEntrySchema>;
 
-/** A bounded ignore list, checked before an annotation link is re-applied. */
-export const backstageLinkIgnoreListSchema = z
-  .array(backstageLinkIgnoreEntrySchema)
-  .max(1000);
-
 /**
  * Whether an annotation link is on the ignore list. Compared by the exact
  * (entity ref, system id) pair, so ignoring one claimed system never suppresses

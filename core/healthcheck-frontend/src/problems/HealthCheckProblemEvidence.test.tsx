@@ -5,7 +5,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import {
   registerDisplayNameNamespace,
   unregisterDisplayNameNamespace,
-} from "@checkstack/frontend-api";
+} from "@checkstack/frontend-api/host";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { healthCheckProblemEvidence } from "./HealthCheckProblemEvidence";
 import { healthcheckDisplayNames } from "../definition-names";

@@ -68,8 +68,3 @@ export function pluginErrorCodeOf(error: unknown): PluginErrorCode | undefined {
   }
   return undefined;
 }
-
-/** The documentation anchor of a code (in-app docs and docs site alike). */
-export function pluginErrorDocPath({ code }: { code: PluginErrorCode }): string {
-  return `${PLUGIN_ERRORS_DOC_PATH}#${code.toLowerCase()}`;
-}

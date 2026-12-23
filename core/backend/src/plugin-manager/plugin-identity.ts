@@ -1,8 +1,5 @@
-import {
-  isFirstPartyPackage,
-  pluginError,
-  type PluginMetadata,
-} from "@checkstack/common";
+import { type PluginMetadata } from "@checkstack/common";
+import { isFirstPartyPackage, pluginError } from "@checkstack/common/host";
 import { BUILTIN_PLUGIN_IDS } from "../generated/builtin-plugin-ids";
 
 /**

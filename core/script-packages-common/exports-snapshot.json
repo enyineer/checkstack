@@ -65,7 +65,6 @@
       "createScriptPackageSubject": "const",
       "hostSyncStatusToKind": "function",
       "installStatusToKind": "function",
-      "parseSandboxAllowList": "function",
       "parseSdkTypesPath": "function",
       "parseTypeAcquisitionPath": "function",
       "pluginMetadata": "const",

@@ -6,12 +6,8 @@ import {
   useSlotExtensions,
   useText,
 } from "@checkstack/frontend-api";
-import {
-  IA_LEVEL1,
-  IA_SETTINGS,
-  IA_SETTINGS_SECTIONS,
-  type IaNodeId,
-} from "@checkstack/common";
+import { IA_SETTINGS, type IaNodeId } from "@checkstack/common";
+import { IA_LEVEL1, IA_SETTINGS_SECTIONS } from "@checkstack/common/host";
 import { DynamicIcon, EmptyState, PageLayout, cn, focusRing } from "@checkstack/ui";
 import { useVisibleNavRoutes, type NavRoute } from "../components/Sidebar";
 import { landingCards, type LandingSection } from "./landing.logic";

@@ -1,5 +1,7 @@
+import { sharedState } from "@checkstack/common";
+import { createRegisteredContext } from "./registered-context";
 import { corePlugin } from "@checkstack/common";
-import React, { createContext, useContext, useSyncExternalStore } from "react";
+import React, { useContext, useSyncExternalStore } from "react";
 import type {
   ContributedSettingsSection,
   SettingsPageDescriptor,
@@ -116,7 +118,8 @@ export interface SettingsPageView {
  * Provided by the settings shell around a settings page. Undefined outside
  * the shell (e.g. a page rendered in a test without it).
  */
-export const SettingsPageContext = createContext<SettingsPageView | undefined>(
+export const SettingsPageContext = createRegisteredContext<SettingsPageView | undefined>(
+  "frontend-api.SettingsPageContext",
   undefined,
 );
 
@@ -159,11 +162,14 @@ interface SettingsRegistrySource {
   getSettings(): RegisteredSettings;
 }
 
-let registrySource: SettingsRegistrySource | undefined;
+const registrySource = sharedState<{ current: SettingsRegistrySource | undefined }>({
+  key: "frontend-api.settingsRegistrySource",
+  create: () => ({ current: undefined }),
+});
 
 /** Wired by the plugin registry at module load (avoids an import cycle). */
 export function setSettingsRegistrySource(source: SettingsRegistrySource): void {
-  registrySource = source;
+  registrySource.current = source;
 }
 
 const EMPTY_SETTINGS: RegisteredSettings = { pages: [], sections: [] };
@@ -173,8 +179,8 @@ const noopSubscribe = () => noopUnsubscribe;
 /** Every registered settings page and contributed section (reactive). */
 export function useRegisteredSettings(): RegisteredSettings {
   return useSyncExternalStore(
-    registrySource?.subscribe.bind(registrySource) ?? noopSubscribe,
-    () => registrySource?.getSettings() ?? EMPTY_SETTINGS,
+    registrySource.current?.subscribe.bind(registrySource.current) ?? noopSubscribe,
+    () => registrySource.current?.getSettings() ?? EMPTY_SETTINGS,
   );
 }
 

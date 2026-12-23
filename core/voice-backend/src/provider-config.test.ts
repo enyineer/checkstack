@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import {
-  unregisterAllRegistriesByOwner,
-  type ConfigService,
-} from "@checkstack/backend-api";
+import { type ConfigService } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import {
   SECRET_CLEAR_SENTINEL,
   migrationChain,

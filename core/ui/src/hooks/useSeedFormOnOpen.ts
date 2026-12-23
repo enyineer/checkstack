@@ -45,10 +45,11 @@ export function shouldSeedOnOpen({
  * keep in sync).
  *
  * @example
- *   useSeedFormOnOpen(open, () => {
- *     setName(initialData?.name ?? "");
- *     setDescription(initialData?.description ?? "");
- *   });
+ * function RenameDialog({ open, station }: { open: boolean; station?: { name: string } }) {
+ *   const [name, setName] = useState("");
+ *   useSeedFormOnOpen(open, () => setName(station?.name ?? ""));
+ *   return <Input value={name} onChange={(event) => setName(event.target.value)} />;
+ * }
  */
 export function useSeedFormOnOpen(open: boolean, onOpen: () => void): void {
   const [wasOpen, setWasOpen] = useState(false);

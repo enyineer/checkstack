@@ -40,23 +40,25 @@ import {
   OUTWARD_STALE_AFTER_SECONDS,
 } from "@checkstack/backend-api";
 import {
-  DEFAULT_DEV_PERSONA,
   DEV_PERSONAS,
-  DEV_PERSONA_ENV,
   devPersonaSchema,
-  FRONTEND_PLUGIN_TYPES,
   countLabel,
   extractErrorMessage,
   flattenAccessRules,
+  isRuleGranted,
+  pluginErrorCodeOf,
+} from "@checkstack/common";
+import {
+  DEFAULT_DEV_PERSONA,
+  DEV_PERSONA_ENV,
+  FRONTEND_PLUGIN_TYPES,
   hasFrontendPart,
   isFirstPartyPackage,
-  isRuleGranted,
   parsePluginAssetPath,
   pluginError,
-  pluginErrorCodeOf,
   stripApiVersionFromPath,
   DOCS_BASE_PATH,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 import {
   createPublicHostRegistry,
   normalizeHost,
@@ -104,10 +106,10 @@ import { incompatiblePluginsNotice } from "./plugin-manager/upgrade-notice";
 import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
 import { createPluginManagerRouter } from "./services/plugin-manager-router";
 import {
-  pluginmanagerCapabilities,
   pluginMetadata as pluginManagerMetadata,
   pluginManagerAccess,
 } from "@checkstack/pluginmanager-common";
+import { pluginmanagerCapabilities } from "@checkstack/pluginmanager-common/host";
 import {
   extractPackageJson,
   tryExtractBundle,
@@ -152,10 +154,7 @@ type ServerWsData =
         close: (code?: number, reason?: string) => void;
       };
     };
-import {
-  PLUGIN_INSTALLED,
-  PLUGIN_DEREGISTERED,
-} from "@checkstack/signal-common";
+import { PLUGIN_INSTALLED, PLUGIN_DEREGISTERED } from "@checkstack/signal-common/host";
 import {
   pluginMetadata as apiDocsMetadata,
   apiDocsAccess,

@@ -10,21 +10,21 @@ import {
   ApiRegistryBuilder,
   loggerApiRef,
   accessApiRef,
-  placeholderApi,
-  PlaceholderApiBoundary,
   fetchApiRef,
   rpcApiRef,
-  RuntimeConfigProvider,
-  useRuntimeConfigLoading,
   useRuntimeConfig,
-  useRuntimeConfigContext,
   OrpcQueryProvider,
 } from "@checkstack/frontend-api";
-import { publicSlugFromPath } from "./public-path";
 import {
-  publicEventDetailFromPath,
-  type BuildDetailHref,
-} from "@checkstack/status-page-common";
+  placeholderApi,
+  PlaceholderApiBoundary,
+  RuntimeConfigProvider,
+  useRuntimeConfigLoading,
+  useRuntimeConfigContext,
+} from "@checkstack/frontend-api/host";
+import { publicSlugFromPath } from "./public-path";
+import { type BuildDetailHref } from "@checkstack/status-page-common";
+import { publicEventDetailFromPath } from "@checkstack/status-page-common/host";
 import {
   LoadingSpinner,
   PerformanceProvider,

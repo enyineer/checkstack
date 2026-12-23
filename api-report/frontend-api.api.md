@@ -80,24 +80,9 @@ const AppStatusSlot: SlotDefinition<AppStatusSlotContext, SlotOrdering>
 interface AppStatusSlotContext { reportStatus: (sourceId: string, status?: StatusKind) => void; }
 ```
 
-### BOOTSTRAP_GLOBAL
-```ts
-const BOOTSTRAP_GLOBAL: "__CHECKSTACK_BOOTSTRAP__"
-```
-
-### CORE_API_REF_NAMESPACE
-```ts
-const CORE_API_REF_NAMESPACE: "core."
-```
-
 ### CachedRead
 ```ts
 interface CachedRead<TOutput> { patch: (update: (current: TOutput) => TOutput) => Promise<() => void>; invalidate: () => Promise<void>; }
-```
-
-### CapabilityGap
-```ts
-interface CapabilityGap extends GateCapabilityGap { pluginId: string; routePath: string; }
 ```
 
 ### CarriesBareAccessRule
@@ -115,11 +100,6 @@ type CaughtErrorListener = (error: unknown) => void;
 interface ContributedOption { value: string; label: Text; description?: Text; }
 ```
 
-### ContributionFallbackContext
-```ts
-const ContributionFallbackContext: React.Context<React.ReactNode>
-```
-
 ### CreateSlotArgs
 ```ts
 type CreateSlotArgs<TContext, TMetadata> = true extends CarriesBareAccessRule<TMetadata> ? [ slotMetadataError: "Slot metadata must gate with `gate: Gate`, not a bare AccessRule", never ] : [ Extract<keyof NonNullable<TContext>, ReservedContextKey> ] extends [ never ] ? [ input: CreateSlotInput<TContext> ] : [ slotContextError: "Slot context must not declare `key` or `ref`: a filler receives the context as React props and React reserves both", never ];
@@ -128,21 +108,6 @@ type CreateSlotArgs<TContext, TMetadata> = true extends CarriesBareAccessRule<TM
 ### CreateSlotInput
 ```ts
 interface CreateSlotInput<TContext> { plugin: DeclaringPlugin; id: string; contextKey?: (context: TContext) => readonly unknown[]; }
-```
-
-### DEFAULT_PANEL_MOBILE_PRESENTATION
-```ts
-const DEFAULT_PANEL_MOBILE_PRESENTATION: ShellPanelMobilePresentation
-```
-
-### DEFAULT_REFRESH_SECONDS
-```ts
-const DEFAULT_REFRESH_SECONDS: 30
-```
-
-### DEFAULT_SENTENCE_CASE_ALLOWLIST
-```ts
-const DEFAULT_SENTENCE_CASE_ALLOWLIST: readonly string[]
 ```
 
 ### DEFAULT_TIME_RANGE
@@ -170,11 +135,6 @@ type DashboardWidgetInput = { id: string; } & DashboardSectionMetadata & Extensi
 type DefaultEnvironmentSource = "user" | "organization";
 ```
 
-### DefinitionNameEntry
-```ts
-type DefinitionNameEntry = { status: "loading"; } | { status: "known"; name: Text | StoredText; } | { status: "unknown"; };
-```
-
 ### DefinitionNameRequest
 ```ts
 interface DefinitionNameRequest { id: string; saved?: Text | StoredText | null; }
@@ -198,11 +158,6 @@ interface Extension<TSlot extends SlotDefinition<unknown, unknown> = SlotDefinit
 ### ExtensionComponent
 ```ts
 function ExtensionComponent<TSlot extends SlotDefinition<unknown, unknown>>({ extension, context, fallback, }: { extension: Extension<TSlot>; context?: SlotContext<TSlot>; fallback?: ReactNode; }): JSX.Element | null
-```
-
-### ExtensionConflictError
-```ts
-class ExtensionConflictError { cause?: unknown; constructor(args: { code: PluginErrorCode; message: string; }); message: string; name: string; readonly [BRAND]: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206"  ...[len=1619 sha1=dc10fc176742]
 ```
 
 ### ExtensionReads
@@ -275,11 +230,6 @@ interface ForeignSignalsMetadata extends SlotOrdering { signals: readonly Signal
 const ForeignSignalsSlot: SlotDefinition<undefined, ForeignSignalsMetadata>
 ```
 
-### FrontendBootstrap
-```ts
-interface FrontendBootstrap { config: RuntimeConfig; enabledPlugins: { name: string; path: string; version: string; }[]; }
-```
-
 ### FrontendPlugin
 ```ts
 interface FrontendPlugin { metadata: PluginMetadata; extensions?: Extension[]; apis?: PluginApi[]; routes?: PluginRoute[]; redirects?: LegacyRedirect[]; mentions?: PluginMention[]; displayNames?: DisplayNameNamespace[]; settings?: FrontendSettingsRegistrations; }
@@ -335,11 +285,6 @@ interface GlobalScopeController { scope: GlobalScope; setPageDefaults: (defaults
 interface GlobalScopeDefaults { timeRange?: TimeRange; refreshSeconds?: number; }
 ```
 
-### HOST_OWNED_API_REF_IDS
-```ts
-const HOST_OWNED_API_REF_IDS: readonly string[]
-```
-
 ### HeadlessInput
 ```ts
 type HeadlessInput = { id: string; } & ExtensionReads & SlotExtensionImpl<typeof ShellHeadlessSlot>;
@@ -390,11 +335,6 @@ const HomeTopSlot: SlotDefinition<undefined, SlotOrdering>
 const HomeVerdictWarningSlot: SlotDefinition<undefined, SlotOrdering>
 ```
 
-### HostApi
-```ts
-interface HostApi { ref: ApiRef<unknown>; impl: unknown; }
-```
-
 ### IaBadgeContext
 ```ts
 interface IaBadgeContext { mode: "docked" | "rail"; }
@@ -410,16 +350,6 @@ interface IaBadgeMetadata extends SlotOrdering { node: IaNodeId; }
 const IaBadgeSlot: SlotDefinition<IaBadgeContext, IaBadgeMetadata>
 ```
 
-### IaGap
-```ts
-interface IaGap { kind: IaGapKind; pluginId: string; routeId?: string; message: string; }
-```
-
-### IaGapKind
-```ts
-type IaGapKind = "unknown-parent-node" | "unknown-parent-route" | "parent-cycle" | "duplicate-path" | "legacy-shadows-canonical" | "duplicate-legacy" | "invalid-mount" | "orphan-config-path" | "not-sentence-case" | "empty-label" | "settings-page-not-descriptor" | "settings-section-shadowed";
-```
-
 ### IaLandingStatContext
 ```ts
 interface IaLandingStatContext { routeId: string; }
@@ -433,11 +363,6 @@ interface IaLandingStatMetadata extends SlotOrdering { routeIds: string[]; }
 ### IaLandingStatSlot
 ```ts
 const IaLandingStatSlot: SlotDefinition<IaLandingStatContext, IaLandingStatMetadata>
-```
-
-### IaRouteInfo
-```ts
-interface IaRouteInfo { id: string; path: string; ia?: IaPlacement; }
 ```
 
 ### IaTrailItem
@@ -460,16 +385,6 @@ interface IaTreeRoute { id: string; path: string; label: Text; placement: IaPlac
 interface InfiniteReadControls { fetchNextPage: () => Promise<unknown>; hasNextPage: boolean; isFetchingNextPage: boolean; }
 ```
 
-### KIOSK_PARAM
-```ts
-const KIOSK_PARAM: "kiosk"
-```
-
-### KioskContext
-```ts
-const KioskContext: Context<KioskMode>
-```
-
 ### KioskMode
 ```ts
 interface KioskMode { active: boolean; exit: () => void; }
@@ -480,19 +395,9 @@ interface KioskMode { active: boolean; exit: () => void; }
 interface LegacyRedirect { from: string; to: (context: { params: Record<string, string>; search: URLSearchParams; }) => string; }
 ```
 
-### LegacyRouteInfo
-```ts
-interface LegacyRouteInfo { id: string; pluginId: string; path: string; legacy?: readonly string[]; }
-```
-
 ### LoggerApi
 ```ts
 interface LoggerApi { info(message: string, ...args: unknown[]): void; error(message: string, ...args: unknown[]): void; warn(message: string, ...args: unknown[]): void; debug(message: string, ...args: unknown[]): void; }
-```
-
-### MAX_MENTION_REFS
-```ts
-const MAX_MENTION_REFS: 200
 ```
 
 ### MAX_MENTION_RESULTS
@@ -553,16 +458,6 @@ interface MutationResult<TInput, TOutput, TContext = unknown> { mutate: (...args
 ### MutationToast
 ```ts
 interface MutationToast<TData, TVariables> { ok?: string | ((data: TData, variables: TVariables) => string); fail?: string | ((variables: TVariables) => string); }
-```
-
-### NAVIGATION_SOURCE_MAX_AGE_MS
-```ts
-const NAVIGATION_SOURCE_MAX_AGE_MS: 3000
-```
-
-### NAV_ANCHOR_PREFIX
-```ts
-const NAV_ANCHOR_PREFIX: "nav:"
 ```
 
 ### NavItemDecoratorContext
@@ -630,16 +525,6 @@ const OrpcQueryProvider: FC<OrpcQueryProviderProps>
 const PageActionsSlot: SlotDefinition<undefined, SlotOrdering>
 ```
 
-### PageContextContext
-```ts
-const PageContextContext: Context<PageContextController | undefined>
-```
-
-### PageContextController
-```ts
-interface PageContextController { value: PageContextValue; setRouteLabel: (params: { routeId: string; label: string | undefined; }) => void; setInsertedCrumbs: (params: { ownerId: string; crumbs: PageCrumb[] | undefined; }) => void; setSubjects: (params: { ownerId: string; subjects: PageSubject[] | undefined; }) => void; setWithoutContent: (params: { ownerId: string; active: boolean; }) => void; }
-```
-
 ### PageContextValue
 ```ts
 interface PageContextValue { routeId: string | undefined; path: string; params: Record<string, string>; trail: string[]; subjects: PageSubject[]; hasContent: boolean; }
@@ -675,11 +560,6 @@ const PaletteResultsSlot: SlotDefinition<PaletteResultsContext, SlotOrdering>
 interface PaletteSlotResult { id: string; type: "entity" | "command" | "setting"; title: Text; subtitle?: Text; iconName?: IconName; category: Text; route: string; }
 ```
 
-### PlaceholderApiBoundary
-```ts
-const PlaceholderApiBoundary: ({ children, }: { children: ReactNode; }) => React.FunctionComponentElement<React.FragmentProps>
-```
-
 ### PluginApi
 ```ts
 interface PluginApi { readonly [pluginApiBrand]: true; ref: ApiRef<unknown>; factory: (deps: ApiFactoryDeps) => unknown; }
@@ -693,16 +573,6 @@ type PluginClient<T extends ClientDefinition> = WrappedClient<NonNullable<T["__c
 ### PluginClientFactory
 ```ts
 type PluginClientFactory = <T extends ClientDefinition>(definition: T) => PluginClient<T>;
-```
-
-### PluginErrorBoundary
-```ts
-class PluginErrorBoundary { UNSAFE_componentWillMount?: (() => void) | undefined; UNSAFE_componentWillReceiveProps?: ((nextProps: Readonly<PluginErrorBoundaryProps>, nextContext: any) => void) | undefined; UNSAFE_componentWillUpdate?: ((nextProps: Readonly<PluginErrorBoundaryProps>, nextState: Readonly<PluginErrorBoundaryState>, nextContext: any) => void) | undefined; componentDidCatch(error: unkn ...[len=2151 sha1=f6a73e692ed4]
-```
-
-### PluginErrorBoundaryProps
-```ts
-interface PluginErrorBoundaryProps { label: string; fallback?: React.ReactNode; children: React.ReactNode; }
 ```
 
 ### PluginMention
@@ -735,11 +605,6 @@ type QueryProcedureName<T extends ClientDefinition> = { [K in keyof PluginClient
 type QueryProcedureOutput<T extends ClientDefinition, K extends QueryProcedureName<T>> = PluginClient<T>[K] extends QueryProcedure<infer _I, infer O> ? O : never;
 ```
 
-### QueryScope
-```ts
-type QueryScope = "page" | "shell";
-```
-
 ### ReadControls
 ```ts
 interface ReadControls { refetch: () => Promise<unknown>; isFetching: boolean; allowed: boolean; accessLoading: boolean; }
@@ -748,11 +613,6 @@ interface ReadControls { refetch: () => Promise<unknown>; isFetching: boolean; a
 ### ReadCoverage
 ```ts
 type ReadCoverage = "all" | "visible";
-```
-
-### ReadQuerySnapshot
-```ts
-interface ReadQuerySnapshot<TData> { data: TData | undefined; error: Error | null; isError: boolean; isPlaceholderData: boolean; dataUpdatedAt: number; }
 ```
 
 ### ReadState
@@ -785,16 +645,6 @@ type ResolvedDefinitionName = { loading: true; } | { loading: false; name: Text 
 interface ResolvedNavEntry { group: IaNodeId; label: Text; order: number; icon: LucideIconName; description?: Text; gate: Gate; }
 ```
 
-### RouteConflict
-```ts
-interface RouteConflict { kind: "duplicate-path" | "legacy-shadows-canonical" | "duplicate-legacy"; routeId: string; message: string; }
-```
-
-### RouteConflictError
-```ts
-class RouteConflictError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly [BRAND]: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" | "CSP ...[len=1591 sha1=6a9be81f7b4d]
-```
-
 ### RouteScope
 ```ts
 interface RouteScope { environment?: boolean; time?: boolean; }
@@ -810,19 +660,9 @@ interface RpcApi { client: unknown; forPlugin<T extends ClientDefinition>(def: T
 interface RuntimeConfig { baseUrl: string; publicHost?: { kind: string; slug?: string; unavailable?: boolean; }; publicPathPrefixes?: string[]; instanceNamespace?: string; }
 ```
 
-### RuntimeConfigProvider
-```ts
-const RuntimeConfigProvider: FC<RuntimeConfigProviderProps>
-```
-
 ### SCOPE_PARAMS
 ```ts
 const SCOPE_PARAMS: { readonly environment: "env"; readonly from: "from"; readonly to: "to"; readonly refresh: "refresh"; }
-```
-
-### SHELL_QUERY_META
-```ts
-const SHELL_QUERY_META: { scope: QueryScope; }
 ```
 
 ### ScopeUrlState
@@ -875,11 +715,6 @@ interface SettingsSectionView { id: string; label: string; description?: string;
 const SettingsShellSlot: SlotDefinition<{ children: React.ReactNode; }, SlotOrdering>
 ```
 
-### SettingsTreeRouteGap
-```ts
-interface SettingsTreeRouteGap { pluginId: string; routeId: string; path: string; message: string; }
-```
-
 ### ShellHeadlessSlot
 ```ts
 const ShellHeadlessSlot: SlotDefinition<undefined, SlotOrdering>
@@ -898,11 +733,6 @@ const ShellNavigationContext: Context<ShellNavigation>
 ### ShellPanelMobilePresentation
 ```ts
 type ShellPanelMobilePresentation = "sheet" | "bottom-dock";
-```
-
-### ShellQueries
-```ts
-function ShellQueries({ children, }: { children: ReactNode; }): ReactElement
 ```
 
 ### ShellRightPanelContext
@@ -1005,11 +835,6 @@ interface SlotOrdering { order?: number; }
 type TextResolver = (text: Text) => string;
 ```
 
-### TextResolverProvider
-```ts
-function TextResolverProvider({ resolver, children, }: { resolver: TextResolver; children: ReactNode; }): ReactNode
-```
-
 ### TopBarActionsMetadata
 ```ts
 interface TopBarActionsMetadata extends SlotOrdering { position: "notifications" | "account"; }
@@ -1055,79 +880,9 @@ const UserMenuItemsSlot: SlotDefinition<UserMenuItemsContext, SlotOrdering>
 const accessApiRef: ApiRef<AccessApi>
 ```
 
-### applyStickyScope
-```ts
-function applyStickyScope({ params, sticky, scope, }: { params: URLSearchParams; sticky: ScopeUrlState; scope: { environment: boolean; time: boolean; }; }): URLSearchParams | undefined
-```
-
-### assertApisProvidable
-```ts
-function assertApisProvidable({ plugin, registered, firstParty, }: { plugin: FrontendPlugin; registered: readonly FrontendPlugin[]; firstParty: boolean; }): void
-```
-
-### assertDisplayNameNamespaceFree
-```ts
-function assertDisplayNameNamespaceFree({ namespace, pluginId, }: { namespace: string; pluginId: string; }): void
-```
-
-### auditIaPlacement
-```ts
-function auditIaPlacement({ plugins, sentenceCaseAllowlist, externalRouteIds, }: { plugins: readonly FrontendPlugin[]; sentenceCaseAllowlist?: readonly string[]; externalRouteIds?: Iterable<string>; }): IaGap[]
-```
-
-### auditManageCapabilities
-```ts
-function auditManageCapabilities({ plugins, teamScopableTypes, }: { plugins: readonly FrontendPlugin[]; teamScopableTypes: ReadonlySet<string>; }): CapabilityGap[]
-```
-
-### auditSettingsTreeRoutes
-```ts
-function auditSettingsTreeRoutes({ plugins, }: { plugins: readonly FrontendPlugin[]; }): SettingsTreeRouteGap[]
-```
-
 ### backoffMs
 ```ts
 function backoffMs({ attempt, baseMs }: { attempt: number; baseMs: number; }): number
-```
-
-### bestMatch
-```ts
-function bestMatch<T extends { path: string; }>({ pathname, candidates, }: { pathname: string; candidates: readonly T[]; }): { candidate: T; params: Record<string, string>; } | undefined
-```
-
-### buildIaTree
-```ts
-function buildIaTree({ routes, }: { routes: readonly IaRouteInfo[]; }): IaTree
-```
-
-### buildRedirectRules
-```ts
-function buildRedirectRules({ routes, pluginRedirects, }: { routes: readonly LegacyRouteInfo[]; pluginRedirects?: readonly { pluginId: string; redirect: LegacyRedirect; }[]; }): RedirectRule[]
-```
-
-### collectMentionRefs
-```ts
-function collectMentionRefs({ documents, limit, }: { documents: string[]; limit?: number; }): MentionRef[]
-```
-
-### combineHomeAttention
-```ts
-function combineHomeAttention({ states, }: { states: readonly HomeAttentionState[]; }): HomeAttentionState
-```
-
-### combineHomeTopSettled
-```ts
-function combineHomeTopSettled({ states, }: { states: readonly boolean[]; }): boolean
-```
-
-### comparePatternRank
-```ts
-function comparePatternRank(a: string, b: string): number
-```
-
-### compareSlotExtensions
-```ts
-function compareSlotExtensions({ a, b, ownerOf, }: { a: Extension; b: Extension; ownerOf: (extension: Extension) => string | undefined; }): number
 ```
 
 ### consumeNavigationSource
@@ -1143,16 +898,6 @@ function coverageOf({ filtered, viaGlobalRule, }: { filtered: boolean; viaGlobal
 ### createApiRef
 ```ts
 function createApiRef<T>({ plugin, id: localId, }: { plugin: DeclaringPlugin; id: string; }): ApiRef<T>
-```
-
-### createApiResolver
-```ts
-function createApiResolver(): { resolve(args: { hostApis: readonly HostApi[]; plugins: readonly FrontendPlugin[]; }): ApiRegistry; }
-```
-
-### createBatchLoader
-```ts
-function createBatchLoader<V>({ batch, }: { batch: (ids: string[]) => Promise<Map<string, V>>; }): { load: (id: string) => Promise<V | undefined>; }
 ```
 
 ### createFrontendPlugin
@@ -1205,11 +950,6 @@ function defineMetadataExtension<TSlot extends SlotDefinition<unknown, unknown>>
 function defineOptionsResolverExtension({ resolver, resolve, }: { resolver: OptionsResolverRef; resolve: OptionsResolverMetadata["resolve"]; }): OptionsResolverMetadata
 ```
 
-### effectiveEnvironmentId
-```ts
-function effectiveEnvironmentId({ urlEnvironment, defaultEnvironmentId, }: { urlEnvironment: string | undefined; defaultEnvironmentId: string | undefined; }): string | undefined
-```
-
 ### emitFindabilityEvent
 ```ts
 function emitFindabilityEvent(event: FindabilityEvent): void
@@ -1218,11 +958,6 @@ function emitFindabilityEvent(event: FindabilityEvent): void
 ### emptyStateTitle
 ```ts
 function emptyStateTitle({ resource, scope, }: { resource: string; scope: ReadCoverage; }): string
-```
-
-### environmentName
-```ts
-function environmentName({ environments, environmentId, }: { environments: readonly EnvironmentEntry[]; environmentId: string | null | undefined; }): string | undefined
 ```
 
 ### extensionScope
@@ -1235,11 +970,6 @@ function extensionScope({ plugin, idPrefix, }: { plugin: DeclaringPlugin; idPref
 const fetchApiRef: ApiRef<FetchApi>
 ```
 
-### fetchRuntimeConfigOnce
-```ts
-function fetchRuntimeConfigOnce(): Promise<RuntimeConfig>
-```
-
 ### filterMentionCandidates
 ```ts
 function filterMentionCandidates({ candidates, query, limit, }: { candidates: readonly MentionSuggestion[]; query: string; limit?: number; }): MentionSuggestion[]
@@ -1250,34 +980,9 @@ function filterMentionCandidates({ candidates, query, limit, }: { candidates: re
 function filterReadableExtensions<TExtension extends { reads?: readonly ProcedureWithMeta[]; }>({ extensions, principal, }: { extensions: readonly TExtension[]; principal: GatePrincipal | undefined; }): readonly TExtension[]
 ```
 
-### findRouteConflicts
-```ts
-function findRouteConflicts({ existing, incoming, }: { existing: readonly AppRoute[]; incoming: readonly AppRoute[]; }): RouteConflict[]
-```
-
-### formatFailureToast
-```ts
-function formatFailureToast({ action, error, }: { action: string; error: unknown; }): string
-```
-
-### gatedQueryEnabled
-```ts
-function gatedQueryEnabled({ callerEnabled, gateAllowed, }: { callerEnabled: boolean | undefined; gateAllowed: boolean; }): boolean
-```
-
 ### getCachedRuntimeConfig
 ```ts
 function getCachedRuntimeConfig(): RuntimeConfig | undefined
-```
-
-### getDisplayNameNamespace
-```ts
-function getDisplayNameNamespace({ namespace, }: { namespace: string; }): DisplayNameNamespace | undefined
-```
-
-### getExtensionOwner
-```ts
-function getExtensionOwner({ extension, }: { extension: Extension; }): string | undefined
 ```
 
 ### getLazyContribution
@@ -1285,34 +990,9 @@ function getExtensionOwner({ extension, }: { extension: Extension; }): string | 
 function getLazyContribution({ id, load, suspenseFallback, errorFallback, }: GetLazyContributionArgs): ComponentType<ContributionProps>
 ```
 
-### getMentionProvider
-```ts
-function getMentionProvider({ type, }: { type: string; }): MentionProvider | undefined
-```
-
-### getOrBuildWrappedClient
-```ts
-function getOrBuildWrappedClient(cacheRoot: object, pluginUtils: Record<string, unknown>, contract: Record<string, unknown>, pluginId: string): Record<string, unknown>
-```
-
-### iaRootOf
-```ts
-function iaRootOf({ tree, routeId, }: { tree: IaTree; routeId: string; }): IaNodeId | undefined
-```
-
-### iaRouteChain
-```ts
-function iaRouteChain({ tree, routeId, }: { tree: IaTree; routeId: string; }): IaTreeRoute[]
-```
-
 ### iaTrail
 ```ts
 function iaTrail({ tree, routeId, }: { tree: IaTree; routeId: string; }): IaTrailItem[]
-```
-
-### isKioskActive
-```ts
-function isKioskActive({ routeSupportsKiosk, params, }: { routeSupportsKiosk: boolean; params: URLSearchParams; }): boolean
 ```
 
 ### isNavAnchor
@@ -1325,29 +1005,9 @@ function isNavAnchor({ anchor }: { anchor: string; }): boolean
 function isObjectMissing(read: ReadState<unknown>): boolean
 ```
 
-### isPlaceholderApi
-```ts
-function isPlaceholderApi(impl: unknown): boolean
-```
-
 ### isRefusal
 ```ts
 function isRefusal(error: unknown): boolean
-```
-
-### isSentenceCase
-```ts
-function isSentenceCase({ label, allowlist, }: { label: string; allowlist?: readonly string[]; }): boolean
-```
-
-### isSettingsSectionShown
-```ts
-function isSettingsSectionShown({ view, sectionId, }: { view: SettingsPageView | undefined; sectionId: string; }): boolean
-```
-
-### listedAncestorOf
-```ts
-function listedAncestorOf({ tree, routeId, visible, }: { tree: IaTree; routeId: string; visible?: ReadonlySet<string>; }): string | undefined
 ```
 
 ### loggerApiRef
@@ -1365,29 +1025,9 @@ function mapRead<TData, TMapped>(read: GatedRead<TData>, map: (data: TData) => T
 function markNavigationSource({ source, at, }: { source: NavigationSource; at?: number; }): void
 ```
 
-### markNavigationSourceFromClick
-```ts
-function markNavigationSourceFromClick({ source, target, }: { source: NavigationSource; target: EventTarget | null; }): void
-```
-
-### matchPattern
-```ts
-function matchPattern({ pattern, pathname, }: { pattern: string; pathname: string; }): Record<string, string> | undefined
-```
-
 ### matchRouteId
 ```ts
 function matchRouteId({ pathname, routes, }: { pathname: string; routes: readonly MatchableRoute[]; }): { routeId: string; params: Record<string, string>; } | undefined
-```
-
-### mentionRefKey
-```ts
-function mentionRefKey({ type, id }: MentionRef): string
-```
-
-### mentionRefsKey
-```ts
-function mentionRefsKey({ refs }: { refs: MentionRef[]; }): string
 ```
 
 ### mergeReads
@@ -1395,59 +1035,9 @@ function mentionRefsKey({ refs }: { refs: MentionRef[]; }): string
 function mergeReads<TData, TMerged>({ reads, combine, }: { reads: readonly GatedRead<TData>[]; combine: (datas: TData[]) => TMerged; }): GatedRead<TMerged>
 ```
 
-### namespaceNoun
-```ts
-function namespaceNoun({ namespace }: { namespace: string; }): string | undefined
-```
-
-### normalizePattern
-```ts
-function normalizePattern(path: string): string
-```
-
-### notifyMutationFailure
-```ts
-function notifyMutationFailure<TData, TVariables>({ feedback, toast, error, variables, }: { feedback: MutationFeedbackApi | undefined; toast: MutationToast<TData, TVariables> | undefined; error: unknown; variables: TVariables; }): void
-```
-
-### notifyMutationSuccess
-```ts
-function notifyMutationSuccess<TData, TVariables>({ feedback, toast, data, variables, }: { feedback: MutationFeedbackApi | undefined; toast: MutationToast<TData, TVariables> | undefined; data: TData; variables: TVariables; }): void
-```
-
-### placeholderApi
-```ts
-function placeholderApi<T extends object>(impl: T): T
-```
-
-### placeholderApiKey
-```ts
-function placeholderApiKey({ registry, }: { registry: ApiRegistry; }): string
-```
-
 ### pluginRegistry
 ```ts
-const pluginRegistry: PluginRegistry
-```
-
-### queryScopeOf
-```ts
-function queryScopeOf(meta: Readonly<Record<string, unknown>> | undefined): QueryScope
-```
-
-### readBootstrap
-```ts
-function readBootstrap(): FrontendBootstrap | undefined
-```
-
-### readNavigationOrigin
-```ts
-function readNavigationOrigin(state: unknown): NavigationOrigin | undefined
-```
-
-### readQueryOptions
-```ts
-function readQueryOptions<TInput, TOutput>({ proc, input, }: { proc: { queryOptions: (options: { input: TInput; }) => { queryKey: readonly unknown[]; }; call: (input: TInput) => Promise<TOutput>; }; input: TInput; }): { queryKey: readonly unknown[]; queryFn: () => Promise<TOutput>; }
+const pluginRegistry: PluginRegistryView
 ```
 
 ### readScopeParams
@@ -1460,69 +1050,9 @@ function readScopeParams({ params, }: { params: URLSearchParams; }): ScopeUrlSta
 function readyData<TData>(read: ReadState<TData>): TData | undefined
 ```
 
-### registerDisplayNameNamespace
-```ts
-function registerDisplayNameNamespace({ def, pluginId, }: { def: DisplayNameNamespace; pluginId: string; }): void
-```
-
-### registerMentionRoutes
-```ts
-function registerMentionRoutes({ type, label: displayName, toRoute, }: Pick<MentionProvider, "type" | "label" | "toRoute">): void
-```
-
-### remoteEntryFor
-```ts
-function remoteEntryFor({ packageName, version, }: { packageName: string; version?: string; }): string
-```
-
-### reportCaughtError
-```ts
-function reportCaughtError({ error }: { error: unknown; }): void
-```
-
-### resetRuntimeConfigRequestForTests
-```ts
-function resetRuntimeConfigRequestForTests(): void
-```
-
-### resolveAllPluginRoutes
-```ts
-function resolveAllPluginRoutes({ plugins, }: { plugins: readonly FrontendPlugin[]; }): Map<string, PluginRoute[]>
-```
-
-### resolveAppRoute
-```ts
-function resolveAppRoute(route: PluginRoute): AppRoute
-```
-
-### resolveDefaultEnvironment
-```ts
-function resolveDefaultEnvironment({ user, organization, }: { user: string | undefined; organization: string | undefined; }): string | undefined
-```
-
-### resolveDefinitionNames
-```ts
-function resolveDefinitionNames({ requests, entries, noun, }: { requests: DefinitionNameRequest[]; entries: Map<string, DefinitionNameEntry>; noun: string | undefined; }): ResolvedDefinitionName[]
-```
-
-### resolveMentionRoute
-```ts
-function resolveMentionRoute(ref: MentionRef): string | undefined
-```
-
-### resolveMobilePresentation
-```ts
-function resolveMobilePresentation({ metadata, }: { metadata: Pick<ShellRightPanelMetadata, "mobilePresentation"> | undefined; }): ShellPanelMobilePresentation
-```
-
 ### resolvePluginRoutes
 ```ts
 function resolvePluginRoutes({ plugin, plugins, }: { plugin: FrontendPlugin; plugins: readonly FrontendPlugin[]; }): PluginRoute[]
-```
-
-### resolveReadState
-```ts
-function resolveReadState<TData>({ callerEnabled, allowed, accessLoading, scope, query, }: { callerEnabled: boolean; allowed: boolean; accessLoading: boolean; scope: ReadCoverage; query: ReadQuerySnapshot<TData>; }): ReadState<TData>
 ```
 
 ### resolveRedirect
@@ -1530,29 +1060,9 @@ function resolveReadState<TData>({ callerEnabled, allowed, accessLoading, scope,
 function resolveRedirect({ pathname, search, hash, rules, canonicalPaths, }: { pathname: string; search?: string; hash?: string; rules: readonly RedirectRule[]; canonicalPaths?: readonly string[]; }): string | undefined
 ```
 
-### resolveViewableMentions
-```ts
-function resolveViewableMentions({ refs, }: { refs: MentionRef[]; }): Promise<Set<string>>
-```
-
-### resolveViewableRoute
-```ts
-function resolveViewableRoute({ ref, viewable, toRoute, }: { ref: MentionRef; viewable: Set<string> | undefined; toRoute: (ref: MentionRef) => string | undefined; }): string | undefined
-```
-
-### revealTarget
-```ts
-function revealTarget({ anchor, }: { anchor: string; }): { kind: "route" | "node" | "settings"; id: string; } | undefined
-```
-
 ### rpcApiRef
 ```ts
 const rpcApiRef: ApiRef<RpcApi>
-```
-
-### searchMentions
-```ts
-function searchMentions({ query, limitPerType, }: { query: string; limitPerType?: number; }): Promise<Array<MentionSuggestion & { type: string; displayName: string; }>>
 ```
 
 ### selectFieldRenderer
@@ -1562,22 +1072,12 @@ function selectFieldRenderer<E extends { metadata?: FieldRendererMetadata; }>({ 
 
 ### setMentionResolve
 ```ts
-function setMentionResolve({ type, resolveRefs, }: { type: string; resolveRefs: NonNullable<MentionProvider["resolveRefs"]>; }): void
+function setMentionResolve({ mention, resolveRefs, }: { mention: MentionDeclaration; resolveRefs: NonNullable<MentionProvider["resolveRefs"]>; }): void
 ```
 
 ### setMentionSearch
 ```ts
-function setMentionSearch({ type, search, }: { type: string; search: MentionProvider["search"]; }): void
-```
-
-### setSettingsRegistrySource
-```ts
-function setSettingsRegistrySource(source: SettingsRegistrySource): void
-```
-
-### slotContextEquals
-```ts
-function slotContextEquals(a: Context, b: Context): boolean
+function setMentionSearch({ mention, search, }: { mention: MentionDeclaration; search: MentionProvider["search"]; }): void
 ```
 
 ### staticRead
@@ -1595,24 +1095,9 @@ function subscribeCaughtErrors(listener: CaughtErrorListener): () => void
 function subscribeFindabilityEvents(listener: FindabilityListener): () => void
 ```
 
-### truncateToastMessage
-```ts
-function truncateToastMessage({ message }: { message: string; }): string
-```
-
 ### unknownDefinitionLabel
 ```ts
 function unknownDefinitionLabel({ noun, index, }: { noun: string | undefined; index?: number; }): string
-```
-
-### unregisterDisplayNameNamespace
-```ts
-function unregisterDisplayNameNamespace({ namespace }: { namespace: string; }): void
-```
-
-### unregisterMentionRoutes
-```ts
-function unregisterMentionRoutes({ type }: { type: string; }): void
 ```
 
 ### useAllPagesQuery
@@ -1755,11 +1240,6 @@ function usePluginClientFactory(): PluginClientFactory
 function usePluginQueryInvalidation(): (definition: Pick<ClientDefinition, "pluginId">) => Promise<void>
 ```
 
-### useQueryScopeMeta
-```ts
-function useQueryScopeMeta(): { scope: QueryScope; }
-```
-
 ### useRegisteredSettings
 ```ts
 function useRegisteredSettings(): RegisteredSettings
@@ -1805,16 +1285,6 @@ function useReportHomeTopSettled(settled: boolean): void
 function useRuntimeConfig(): RuntimeConfig
 ```
 
-### useRuntimeConfigContext
-```ts
-function useRuntimeConfigContext(): RuntimeConfigContextValue
-```
-
-### useRuntimeConfigLoading
-```ts
-function useRuntimeConfigLoading(): boolean
-```
-
 ### useSettingsPage
 ```ts
 function useSettingsPage(): SettingsPageView | undefined
@@ -1840,11 +1310,6 @@ function useSlotExtensions<TSlot extends SlotDefinition<unknown, unknown>>(slot:
 function useText(): (text: Text | StoredText) => string
 ```
 
-### withRedirectHash
-```ts
-function withRedirectHash({ target, hash, }: { target: string; hash: string; }): string
-```
-
 ### wrapInSuspense
 ```ts
 function wrapInSuspense<P extends object>(Component: ComponentType<P>, fallback?: React.ReactNode): React.FC<P>
@@ -1857,97 +1322,13 @@ function writeScopeParams({ params, patch, }: { params: URLSearchParams; patch: 
 
 ## entry ./federation
 
-### DefineFederationRemoteOptions
-```ts
-interface DefineFederationRemoteOptions { root?: string; entry?: string; sharedSet?: FederationSharedSet; }
-```
-
-### FEDERATION_EDITOR_KEY
-```ts
-const FEDERATION_EDITOR_KEY: "@checkstack/ui/code-editor"
-```
-
-### FEDERATION_HOST_NAME
-```ts
-const FEDERATION_HOST_NAME: "checkstack_host"
-```
-
-### FEDERATION_SHARED
-```ts
-const FEDERATION_SHARED: Readonly<Record<string, FederationShare>>
-```
-
-### FEDERATION_SHARED_LEAN
-```ts
-const FEDERATION_SHARED_LEAN: readonly string[]
-```
-
-### FederationShare
-```ts
-interface FederationShare { singleton?: boolean; eager?: boolean; requiredVersion?: string | false; import?: false; }
-```
-
 ### FederationSharedSet
 ```ts
 type FederationSharedSet = "full" | "lean";
 ```
 
-### defineFederationHost
-```ts
-function defineFederationHost({ command, }: { command: "build" | "serve"; }): PluginOption
-```
-
 ### defineFederationRemote
 ```ts
 function defineFederationRemote({ root, entry, sharedSet, }?: DefineFederationRemoteOptions): UserConfig
-```
-
-### federationRemoteName
-```ts
-function federationRemoteName({ packageName, }: { packageName: string; }): string
-```
-
-### hostShared
-```ts
-function hostShared({ command, }: { command: "build" | "serve"; }): Record<string, FederationShare>
-```
-
-### remoteShared
-```ts
-function remoteShared({ sharedSet, }?: { sharedSet?: FederationSharedSet; }): Record<string, FederationShare>
-```
-
-## entry ./federation-shared
-
-### FEDERATION_EDITOR_KEY
-```ts
-const FEDERATION_EDITOR_KEY: "@checkstack/ui/code-editor"
-```
-
-### FEDERATION_SHARED
-```ts
-const FEDERATION_SHARED: Readonly<Record<string, FederationShare>>
-```
-
-### FederationShare
-```ts
-interface FederationShare { singleton?: boolean; eager?: boolean; requiredVersion?: string | false; import?: false; }
-```
-
-## entry ./host
-
-### AppQueryClient
-```ts
-class AppQueryClient { #invalidateAfterFirstLoad({ query, refetchType, }: { query: Query; refetchType: InvalidateQueryFilters["refetchType"]; }): Promise<void>; #private: any; cancelQueries<TTaggedQueryKey extends QueryKey = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, cancelOptions?: CancelOptions): Promise<void>; clear(): void; constructor(config: QueryClientConfig); defaultMutat ...[len=6283 sha1=16038d4ddfee]
-```
-
-### retryRead
-```ts
-function retryRead(failureCount: number, error: unknown): boolean
-```
-
-### retryReadOnMount
-```ts
-function retryReadOnMount({ state }: FailedRead, now?: number): boolean
 ```
 

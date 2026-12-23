@@ -1,22 +1,10 @@
-import {
-  assertHookEmittable,
-  assertNoContractIssues,
-  assertRouterGuarded,
-  createPluginEnv,
-  createSettingsService,
-  hostServices,
-  validatePluginContract,
-} from "@checkstack/backend-api/host";
+import { assertHookEmittable, assertNoContractIssues, assertRouterGuarded, createPluginEnv, createSettingsService, hostServices, validatePluginContract } from "@checkstack/backend-api/host";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  clientDefinitionOf,
-  checkContribution,
   contributionHandle,
   coreServices,
-  createJobClaims,
   implementContract,
-  isOptionalClient,
   mergeConfigSecrets,
   redactConfigSecrets,
   type ResolvedJobNames,
@@ -41,11 +29,9 @@ import {
   type WorkerHandle,
   type WorkOutcome,
 } from "@checkstack/backend-api";
-import {
-  pluginError,
-  testPluginMetadata,
-  type Versioned,
-} from "@checkstack/common";
+import { clientDefinitionOf, checkContribution, createJobClaims, isOptionalClient } from "@checkstack/backend-api/host";
+import { testPluginMetadata, type Versioned } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { z } from "zod";
 import type {
   AccessRule,
@@ -65,7 +51,7 @@ import { createMockLogger } from "./mock-logger";
 import { createMockQueueManager } from "./mock-queue-factory";
 import { createMockRpcClient, type MockApi } from "./mock-rpc-client";
 import { createMockSignalService } from "./mock-signal-service";
-import { createRecordingProxy } from "@checkstack/backend-api/recording-proxy";
+import { createRecordingProxy } from "@checkstack/backend-api/host/recording-proxy";
 
 /** A service a test supplies in place of the default fake. */
 export interface ServiceProvision {
@@ -78,7 +64,7 @@ export interface ServiceProvision {
  * the service the ref names.
  *
  * @example
- * provideService(coreServices.logger, myLogger)
+ * provideService(coreServices.logger, createMockLogger())
  */
 export function provideService<T>(
   ref: ServiceRef<T>,
@@ -438,11 +424,12 @@ function runsInCheckstackRepository(): boolean {
  * message naming it when used. Replace a default with `provideService`.
  *
  * @example
- * const t = createTestPlugin({ plugin: tipsPlugin });
+ * const t = createTestPlugin({ plugin: stationPlugin });
  * expect(t.routers).toHaveLength(0); // routers register in init
  * await t.init();
- * expect(t.routers[0]?.contract).toBe(tipsContract);
- * const output = await callRouter({ procedure: t.routers[0].router.list, input: {}, as: userPrincipal({ rules: ["*"] }) });
+ * expect(t.routers[0]?.contract).toBe(stationContract);
+ * const router = t.routerAt<ContractRouter<typeof stationContract>>();
+ * const output = await callRouter({ procedure: router.listStations, input: {}, as: userPrincipal({ rules: ["*"] }) });
  */
 export function createTestPlugin({
   plugin,

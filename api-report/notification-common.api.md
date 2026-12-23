@@ -350,11 +350,6 @@ type ListNotificationsInput = z.infer<typeof ListNotificationsInputSchema>;
 const ListNotificationsInputSchema: z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; unreadOnly: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
 ```
 
-### MAX_UPDATE_MESSAGE_LENGTH
-```ts
-const MAX_UPDATE_MESSAGE_LENGTH: 500
-```
-
 ### MyChannelIdentity
 ```ts
 type MyChannelIdentity = z.infer<typeof MyChannelIdentitySchema>;
@@ -402,7 +397,7 @@ const NotificationActionSchema: z.ZodObject<{ label: z.ZodString; url: z.ZodStri
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47840 sha1=f5d34e5d9068]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47840 sha1=67495710b707]
 ```
 
 ### NotificationContract
@@ -600,16 +595,6 @@ function alertTypeToRecord(alertType: AlertType): AlertTypeRecord
 function buildUpdateMessageSuffix(props: { message?: string; }): string
 ```
 
-### coversAlertType
-```ts
-function coversAlertType({ setting, alertTypeId, }: { setting: Pick<FollowSetting, "alertTypeIds">; alertTypeId: string; }): boolean
-```
-
-### coversEnvironment
-```ts
-function coversEnvironment({ setting, environmentId, }: { setting: Pick<FollowSetting, "environmentIds" | "includeUnscoped">; environmentId: string | null | undefined; }): boolean
-```
-
 ### createCollapseKeyBuilder
 ```ts
 function createCollapseKeyBuilder({ plugin, id, }: { plugin: PluginMetadataLike; id: string; }): (...entityIds: [string, ...string[]]) => string
@@ -667,7 +652,7 @@ function followRef<TResource>(target: NotificationTarget<TResource>, resourceKey
 
 ### identityProcedures
 ```ts
-const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.Zo ...[len=8366 sha1=5cc5ecdc6dc2]
+const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.Zo ...[len=8366 sha1=d5adc5bb433a]
 ```
 
 ### isEverything
@@ -675,19 +660,9 @@ const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWith
 function isEverything(ref: FollowRef): boolean
 ```
 
-### linkTemplateOf
-```ts
-function linkTemplateOf(linkOf: ((resourceKey: string) => string) | undefined): string | undefined
-```
-
 ### markdownSubjectSyntax
 ```ts
 const markdownSubjectSyntax: SubjectMarkupSyntax
-```
-
-### meetsImportance
-```ts
-function meetsImportance({ importance, minImportance, }: { importance: FollowImportance; minImportance: FollowImportance; }): boolean
 ```
 
 ### notificationAccess
@@ -702,7 +677,7 @@ const notificationCapabilities: Record<"manage" | "send", CapabilityDefinition>
 
 ### notificationContract
 ```ts
-const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47827 sha1=9b84f695f1dc]
+const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47827 sha1=5f0f550df6cc]
 ```
 
 ### notificationRoutes
@@ -793,10 +768,5 @@ function targetToRegistration<TResource>(target: NotificationTarget<TResource>):
 ### teamChannelProcedures
 ```ts
 const teamChannelProcedures: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; lis ...[len=10345 sha1=67d16a2bd92c]
-```
-
-### toAbsoluteUrl
-```ts
-function toAbsoluteUrl({ baseUrl, url, }: { baseUrl?: string | null; url: string; }): string
 ```
 

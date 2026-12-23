@@ -22,7 +22,6 @@
       "RegisteredAiTool": "type",
       "ResolvedScriptContext": "interface",
       "ScriptContextDefinition": "interface",
-      "ScriptContextExtractionError": "class",
       "ToolValidationError": "class",
       "ToolValidationIssue": "interface",
       "aiAgentRunnerRef": "const",
@@ -34,8 +33,6 @@
       "aiSkillResolverRef": "const",
       "aiSystemScopeExtensionPoint": "const",
       "aiToolExtensionPoint": "const",
-      "extractDeclareModuleBlock": "function",
-      "renderShellEnvDeclarations": "function",
       "resolveScriptContext": "function"
     }
   },

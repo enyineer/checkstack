@@ -6,13 +6,12 @@ import { MemoryRouter } from "react-router";
 import {
   ApiProvider,
   ApiRegistryBuilder,
-  PlaceholderApiBoundary,
   accessApiRef,
   createFrontendPlugin,
-  pluginRegistry,
-  placeholderApi,
   type AccessApi,
 } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
+import { PlaceholderApiBoundary, placeholderApi } from "@checkstack/frontend-api/host";
 import { createRoutes, IaNodes, resolveRoute, testPluginMetadata } from "@checkstack/common";
 import { RouteGuard } from "./RouteGuard";
 
@@ -101,7 +100,7 @@ describe("RouteGuard", () => {
         },
       },
     }).routes.map;
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "guard-test" }),
         routes: [
@@ -125,7 +124,7 @@ describe("RouteGuard", () => {
       expect(view.getAllByText("Access denied")).toHaveLength(1);
       expect(view.getAllByText("You need to sign in to open this page. Ask an administrator.")).toHaveLength(1);
     } finally {
-      pluginRegistry.unregister("guard-test");
+      hostPluginRegistry.unregister("guard-test");
     }
   });
 });

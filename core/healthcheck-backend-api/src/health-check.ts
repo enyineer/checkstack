@@ -463,17 +463,32 @@ export const healthcheckServices = {
  * the compiler checks a collector accepts this strategy's client.
  *
  * ```ts
- * export class MyStrategy extends HealthCheckStrategyBase<MyConfig, MyClient, MyResult, typeof myAggregatedFields> {
+ * const configSchema = baseStrategyConfigSchema.extend({
+ *   host: z.string().max(253).describe("Host name"),
+ * });
+ * const aggregatedFields = {
+ *   successRate: aggregatedRate({ "x-chart-type": "gauge", "x-anomaly-enabled": false }),
+ * };
+ * type MyConfig = z.infer<typeof configSchema>;
+ * type MyClient = TransportClient<string, string>;
+ * type MyResult = { ok: boolean };
+ *
+ * export class MyStrategy extends HealthCheckStrategyBase<MyConfig, MyClient, MyResult, typeof aggregatedFields> {
  *   id = "my";
  *   label = "My check";
- *   transport = myTransportPlugin;
- *   config = new Versioned({ version: 1, schema: myConfigSchema });
- *   aggregatedResult = new VersionedAggregated({ version: 1, fields: myAggregatedFields });
+ *   category = StrategyCategory.NETWORKING;
+ *   transport = defineTransportPlugin<MyClient>({ pluginMetadata });
+ *   config = new Versioned({ version: 1, schema: configSchema });
+ *   aggregatedResult = new VersionedAggregated({ version: 1, fields: aggregatedFields });
+ *
  *   protected async connect({ config }: HealthCheckConnectParams<MyConfig>) {
- *     const connection = await open(config.host);
- *     return { client: wrap(connection), close: async () => connection.end() };
+ *     const client: MyClient = { exec: async (path) => (await fetch(`https://${config.host}/${path}`)).text() };
+ *     return { client, close: async () => {} };
  *   }
- *   mergeResult({ existing, run }: HealthCheckMergeResultParams<...>) { ... }
+ *
+ *   mergeResult({ existing, run }: Parameters<HealthCheckStrategyBase<MyConfig, MyClient, MyResult, typeof aggregatedFields>["mergeResult"]>[0]) {
+ *     return { successRate: mergeRate({ existing: existing?.successRate, success: run.metadata?.ok }) };
+ *   }
  * }
  * ```
  */

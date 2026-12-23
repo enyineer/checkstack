@@ -37,10 +37,10 @@ import { Glob } from "bun";
 import { toInputJsonSchema, toJsonSchema } from "../core/common/src/schema-utils.ts";
 import { resolveText } from "../core/common/src/text.ts";
 import {
-  isSettingsPageDescriptor,
   type PluginMetadata,
   type SettingsPageDescriptor,
 } from "../core/common/src/index.ts";
+import { isSettingsPageDescriptor } from "../core/common/src/settings.ts";
 import {
   aiGuidanceExtensionPoint,
   aiToolExtensionPoint,

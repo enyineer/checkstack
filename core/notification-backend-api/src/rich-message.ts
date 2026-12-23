@@ -48,7 +48,11 @@ const SEVERITY_LABEL: Record<NotificationPayload["importance"], string> = {
   critical: "Critical",
 };
 
-/** Return `url` only when it is a parseable `http(s)` URL. */
+/**
+ * Return `url` only when it is a parseable `http(s)` URL.
+ *
+ * @public A channel that renders its own links drops the unsafe ones with it.
+ */
 export function safeHttpUrl({
   url,
 }: {

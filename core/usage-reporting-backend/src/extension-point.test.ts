@@ -1,6 +1,6 @@
 import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createUsageMetricsRegistry } from "./extension-point";
 
 const meta = { pluginId: "incident" };

@@ -150,11 +150,6 @@ function buildVerifiedEmailIndex({ users, }: { users: ReadonlyArray<{ id: string
 function matchExternalUsers({ refs, verifiedEmails, manual, }: { refs: ReadonlyArray<ExternalUserRef>; verifiedEmails: ReadonlyMap<string, string>; manual: ReadonlyMap<string, string>; }): Map<string, ExternalUserMatch>
 ```
 
-### normalizeEmail
-```ts
-function normalizeEmail({ email }: { email: string; }): string
-```
-
 ### pagingSyncProviderExtensionPoint
 ```ts
 const pagingSyncProviderExtensionPoint: ExtensionPoint<PagingSyncProviderExtensionPoint>

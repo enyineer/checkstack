@@ -1,11 +1,4 @@
-import type {
-  ConnectionTestOutcome,
-  RegistryDefinition,
-  Text,
-  Logger,
-  Versioned,
-  VersionedRecord,
-} from "@checkstack/common";
+import type { ConnectionTestOutcome, RegistryDefinition, Text, Logger, Versioned } from "@checkstack/common";
 import type {
   Importance,
   NotificationSubject,
@@ -842,17 +835,22 @@ export type NotificationContactBinding<TConfig, TPersonalAddress> =
  *
  * @example
  * ```typescript
- * const smtpStrategy: NotificationStrategy<SmtpConfig> = {
- *   id: 'smtp',
- *   label: 'Email (SMTP)',
- *   icon: 'mail',
- *   config: new Versioned({ version: 1, schema: smtpConfigSchema }),
+ * const configSchema = z.object({ relayUrl: z.url().max(2048).describe("Relay URL") });
+ *
+ * const relayStrategy: NotificationStrategy<z.infer<typeof configSchema>> = {
+ *   id: "relay",
+ *   label: "Email relay",
+ *   icon: "Mail",
+ *   config: new Versioned({ version: 1, schema: configSchema }),
  *   messageFormat: htmlMessageFormat,
- *   contactResolution: { type: 'auth-email' },
+ *   contactResolution: { type: "auth-email" },
  *   async send({ contact, notification, strategyConfig }) {
- *     await sendEmail({ to: contact, subject: notification.title, ... });
- *     return { success: true };
- *   }
+ *     const response = await fetch(strategyConfig.relayUrl, {
+ *       method: "POST",
+ *       body: JSON.stringify({ to: contact, subject: notification.title }),
+ *     });
+ *     return { ok: response.ok };
+ *   },
  * };
  * ```
  */
@@ -880,13 +878,6 @@ export type NotificationStrategy<
  * strategy's own schema before the typed `send` runs.
  */
 export type ErasedNotificationSendContext = NotificationSendContext<
-  unknown,
-  unknown,
-  unknown
->;
-
-/** Digest send context of an ERASED strategy (see {@link ErasedNotificationSendContext}). */
-export type ErasedNotificationDigestSendContext = NotificationDigestSendContext<
   unknown,
   unknown,
   unknown
@@ -970,21 +961,3 @@ export interface NotificationStrategyRegistry {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // User Preference Types (for typings, actual storage in notification-backend)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * User's notification preference for a specific strategy.
- */
-export interface UserNotificationPreference {
-  /** User ID */
-  userId: string;
-  /** Qualified strategy ID */
-  strategyId: string;
-  /** User's strategy-specific config (validated via strategy.userConfig) */
-  config: VersionedRecord<unknown> | null;
-  /** Whether user has enabled this channel */
-  enabled: boolean;
-  /** External user ID from OAuth linking (e.g., Slack user ID) */
-  externalId: string | null;
-  /** When the external account was linked */
-  linkedAt: Date | null;
-}
