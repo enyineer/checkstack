@@ -40,12 +40,12 @@ Each collector instance in a health check configuration has a unique UUID. When 
 // In metadata.collectors:
 {
   "550e8400-e29b-41d4-a716-446655440000": {
-    "_collectorId": "healthcheck-ssh.cpu",  // Type identifier for schema linking
+    "_collectorId": "collector-hardware.cpu",  // Type identifier for schema linking
     "usagePercent": 45.2,
     "loadAvg1m": 0.15
   },
   "6ba7b810-9dad-11d1-80b4-00c04fd430c8": {
-    "_collectorId": "healthcheck-ssh.cpu",  // Same type, different instance
+    "_collectorId": "collector-hardware.cpu",  // Same type, different instance
     "usagePercent": 32.8,
     "loadAvg1m": 0.08
   }
@@ -80,8 +80,8 @@ Every collector declares `instanceNoun: { singular, plural }`, the plain word fo
 
 ```ts
 instanceNoun: {
-  singular: t("request"),
-  plural: t("requests"),
+  singular: "request",
+  plural: "requests",
 },
 ```
 
@@ -94,12 +94,17 @@ A strategy or collector may implement the optional `storyLinks` hook to add "whe
 The health-check contracts live in `@checkstack/healthcheck-backend-api` (nothing is re-exported from `@checkstack/backend-api`), so a collector plugin lists `"@checkstack/healthcheck-backend-api": "workspace:*"` in its `package.json`.
 
 ```typescript
-import type { TransportClient, TransportPluginRef } from "@checkstack/common";
+import type {
+  CollectorResultContract,
+  Text,
+  TransportClient,
+  TransportPluginRef,
+} from "@checkstack/common";
 import type {
   AggregatedResultShape,
+  CollectorAggregate,
   CollectorResult,
   HealthCheckMergeResultParams,
-  InferAggregatedResult,
   VersionedAggregated,
 } from "@checkstack/healthcheck-backend-api";
 
@@ -113,10 +118,10 @@ interface CollectorStrategy<
   id: string;
 
   /** Human-readable name (the `label` of every registry definition) */
-  label: string;
+  label: Text;
 
   /** Optional description */
-  description?: string;
+  description?: Text;
 
   /** Transport refs of the strategies this collector supports (typed by TClient) */
   supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>;
@@ -127,6 +132,12 @@ interface CollectorStrategy<
   /** Allow multiple instances per health check config (default: false) */
   allowMultiple?: boolean;
 
+  /** The plain word for one thing it collects ("request") */
+  instanceNoun: { singular: Text; plural: Text };
+
+  /** Grade a run with the contract's default rules when the entry has no rules */
+  defaultRulesWhenUnruled?: boolean;
+
   /** The name of one instance in a run; required in practice with allowMultiple */
   describeInstance?(params: { config: TConfig | undefined; result: TResult | undefined }): string | undefined;
 
@@ -136,6 +147,9 @@ interface CollectorStrategy<
   /** Per-execution result schema (with x-chart-* metadata) */
   result: Versioned<TResult>;
 
+  /** What of the result can be asserted on (`defineCollectorResult`) */
+  resultContract: CollectorResultContract<TResult>;
+
   /** Aggregated result fields for bucket storage */
   aggregatedResult: VersionedAggregated<TAggregatedFields>;
 
@@ -144,7 +158,7 @@ interface CollectorStrategy<
     config: TConfig;
     client: TClient;
     pluginId: string;
-    /** Aborted when the run's hard timeout fires (optional to honour) */
+    /** Aborted when the run's hard timeout fires (optional to honor) */
     signal?: AbortSignal;
   }): Promise<CollectorResult<TResult>>;
 
@@ -162,10 +176,10 @@ interface CollectorStrategy<
   /** Incrementally merge a new run into the aggregated result */
   mergeResult(
     params: HealthCheckMergeResultParams<
-      InferAggregatedResult<TAggregatedFields>,
+      CollectorAggregate<TAggregatedFields>,
       TResult
     >,
-  ): InferAggregatedResult<TAggregatedFields>;
+  ): CollectorAggregate<TAggregatedFields>;
 }
 ```
 
@@ -195,7 +209,7 @@ Use `validateConfig` only for rules a zod schema cannot express because they nee
 | `TClient` | Transport client type (e.g., `SshTransportClient`, `HttpTransportClient`) |
 | `TConfig` | Collector configuration schema type |
 | `TResult` | Per-execution result type |
-| `TAggregated` | Aggregated result type for bucket storage |
+| `TAggregatedFields` | Aggregated result type for bucket storage |
 
 ### Requiring strategy capabilities
 
@@ -259,7 +273,9 @@ The run executor turns a collector's outcome into a health status like this:
   assertions run.
 - The collector returned a `result` with no `error` => **transport success**.
   The run's health is then decided by the user's **assertions** against the
-  result fields (or, with no assertions, defaults to `healthy`).
+  result fields. With no assertions the run is `healthy`, unless the collector
+  sets `defaultRulesWhenUnruled`: then the default rules of its result contract
+  decide.
 
 So `error` is reserved for "the probe could not complete". Everything the
 server actually told you is a **metric the user asserts on**.
@@ -415,10 +431,10 @@ Re-validate the concrete rendered value where it is consumed, mirroring the HTTP
 `renderedUrlSchema` precedent:
 
 - **Strategy connection fields** (host, database, user, endpoint, base URL):
-  validate in `createClient` and **throw** on an empty / invalid render.
+  validate in `connect` and **throw** on an empty / invalid render.
   Throwing there is the strategy's transport-failure mechanism, and any
   SSRF / egress guard already runs on the RENDERED host because rendering
-  happens before `createClient`.
+  happens before `connect`.
 - **Collector target fields** (query, command, hostname, jobName, container):
   validate in `execute` and **return** a `CollectorResult` with a populated
   `error` on an empty render.
@@ -631,7 +647,7 @@ Each transport strategy provides a specific client interface:
 
 | Protocol | Client Type | Command/Request | Result |
 |----------|-------------|-----------------|--------|
-| **SSH** | `SshTransportClient` | `string` (shell command) | `SshCommandResult` |
+| **SSH** | `SshTransportClient` | `string` (shell command) | `SshResult` |
 | **HTTP** | `HttpTransportClient` | `HttpRequest` | `HttpResponse` |
 | **PostgreSQL** | `PostgresTransportClient` | `SqlQueryRequest` | `SqlQueryResult` |
 | **Redis** | `RedisTransportClient` | `RedisCommand` | `RedisCommandResult` |
@@ -720,7 +736,7 @@ These keys are valid on both per-run (`healthResult*`) and aggregated
 
 | Key | Required | Description |
 |-----|----------|-------------|
-| `x-chart-type` | ✅ | Chart type: `line`, `bar`, `counter`, `gauge`, `boolean`, `text`, `status` |
+| `x-chart-type` | ✅ | Chart type: `line`, `bar`, `pie`, `counter`, `gauge`, `boolean`, `text`, `status` |
 | `x-chart-label` | Optional | Human-readable label (defaults to field name) |
 | `x-chart-unit` | Optional | Unit suffix (e.g., `ms`, `%`, `bytes`) |
 | `x-chart-priority` | Optional | Tile sort weight in the auto-generated chart grid; lower renders earlier. Fields without one default to `100`, so a headline metric (e.g. `responseTime: 10`) leads without every field needing a weight. |
@@ -952,11 +968,11 @@ Use protocol-isolated unit tests that mock the transport client:
 ```typescript
 import { describe, it, expect } from "bun:test";
 import { CpuCollector } from "./cpu";
-import type { SshTransportClient, SshCommandResult } from "@checkstack/healthcheck-ssh-common";
+import type { SshTransportClient, SshResult } from "@checkstack/healthcheck-ssh-common";
 
 describe("CpuCollector", () => {
   const mockClient: SshTransportClient = {
-    exec: async (command: string): Promise<SshCommandResult> => {
+    exec: async (command: string): Promise<SshResult> => {
       if (command.includes("/proc/stat")) {
         return {
           exitCode: 0,

@@ -5,18 +5,28 @@ description: Declare how each result field behaves, and Checkstack learns its ba
 
 Checkstack ships an adaptive, baseline-learning anomaly detector that operates on every health check result. Plugin authors do not run any detection code themselves - they only **declare intent on the schema**, and the engine does the rest.
 
+The short version: set `x-anomaly-enabled` on every chart field. Use `false` to opt out, or `true` together with `x-anomaly-direction`:
+
+```ts
+responseTimeMs: healthResultNumber({
+  "x-chart-type": "line",
+  "x-chart-label": "Response time",
+  "x-chart-unit": "ms",
+  "x-anomaly-enabled": true,
+  "x-anomaly-direction": "lower-is-better",
+}),
+```
+
 This document is the day-to-day reference for plugin authors building strategies and collectors. It covers:
 
 - The `x-anomaly-*` schema annotations every chartable result field must carry.
 - The override model (engine fallbacks → plugin schema → user field overrides).
-- Phase 1 (spike/drop) and Phase 2 (trend drift) lifecycles.
+- The life of a spike (a sudden jump or drop) and of a drift (a slow trend).
 - Signals plugins can subscribe to.
 - Worked examples for the four supported direction modes.
 - Cold-start, false-positive, and troubleshooting guidance.
 
----
-
-## 1. The Big Picture
+## The big picture
 
 ```text
    ┌─────────────────────────┐    every check       ┌────────────────────┐
@@ -50,7 +60,7 @@ This document is the day-to-day reference for plugin authors building strategies
             └──────────────────────┘
                     │
                     ▼
-            ┌──────────────────────┐ Phase 2
+            ┌──────────────────────┐
             │ Drift Evaluator      │ |slope × n| > N·σ
             └──────────────────────┘ → kind = 'drift' rows
 ```
@@ -62,13 +72,11 @@ Two detectors share the same `anomalies` table:
 
 Spikes and drifts on the same metric are tracked independently (`kind = 'spike'` vs `kind = 'drift'`).
 
----
-
-## 2. The `x-anomaly-*` Schema Annotations
+## The `x-anomaly-*` annotations
 
 Every chartable health-result field **must** declare its anomaly behavior. The type system enforces this - see the discriminated union `HealthResultMeta` in [core/common/src/chart-types.ts](https://github.com/enyineer/checkstack/blob/main/core/common/src/chart-types.ts).
 
-### 2.1 Authoring Result Schemas
+### Write the result schema
 
 Use the `healthResult*` factories from `@checkstack/healthcheck-common`. These factories accept a metadata object whose type is `HealthResultMeta`, so the compiler checks every annotation:
 
@@ -106,20 +114,20 @@ const result = healthResultSchema({
 });
 ```
 
-### 2.2 Reference Table
+### Reference table
 
 | Key | Type | Required | Default | Purpose |
 |---|---|---|---|---|
-| `x-anomaly-enabled` | `true` \| `false` | When `x-chart-type` is present | — | `false` opts a chartable field out of detection. |
-| `x-anomaly-direction` | `"higher-is-better"` \| `"lower-is-better"` \| `"deviation"` \| `"dominance"` | When `x-anomaly-enabled: true` | — | What counts as anomalous. See §2.4. |
-| `x-anomaly-sensitivity` | `0.5` \| `0.7` \| `1` \| `1.5` \| `2` \| `2.5` \| `3` | No | `1` | Multiplier on the threshold band. Higher = wider band = fewer alerts. Typed as `AnomalySensitivityMultiplier`: only the multipliers of the user-facing sensitivity levels compile (see §4). |
+| `x-anomaly-enabled` | `true` \| `false` | When `x-chart-type` is present | - | `false` opts a chartable field out of detection. |
+| `x-anomaly-direction` | `"higher-is-better"` \| `"lower-is-better"` \| `"deviation"` \| `"dominance"` | When `x-anomaly-enabled: true` | - | What counts as anomalous. See [Directions](#directions). |
+| `x-anomaly-sensitivity` | `0.5` \| `0.7` \| `1` \| `1.5` \| `2` \| `2.5` \| `3` | No | `1` | Multiplier on the threshold band. Higher = wider band = fewer alerts. Typed as `AnomalySensitivityMultiplier`: only the multipliers of the user-facing sensitivity levels compile (see [Sensitivity levels](#sensitivity-levels)). |
 | `x-anomaly-confirmation-window` | `number` | No | `3` | Consecutive runs required before a `suspicious` row escalates to `anomaly`. |
 | `x-anomaly-drift-enabled` | `boolean` | No | `true` | Enable trend drift detection on this field. |
 | `x-anomaly-drift-threshold` | `number` | No | `2` | Sigma multiplier in the drift trigger `\|slope × n\| > N · σ · sensitivity`. |
 | `x-anomaly-min-absolute-delta` | `number` | No | `0` | Practical-significance floor on `\|value − μ\|`. Anomaly only fires when the statistical trigger is exceeded **and** absolute deviation ≥ this floor. Same unit as the field. Plugin authors should set a sensible default for low-baseline metrics (e.g. 50ms for latency). |
 | `x-anomaly-min-relative-delta` | `number` | No | `0` | Practical-significance floor on `\|value − μ\| / max(\|μ\|, ε)`, expressed as a fraction. Anomaly only fires when the statistical trigger is exceeded **and** relative deviation ≥ this floor. Useful for high-magnitude metrics where small absolute changes are routine. |
 
-### 2.3 The Discriminated Union
+### The type behind it
 
 `HealthResultMeta` is a discriminated union, not a flat interface. The type system rejects ambiguous schemas:
 
@@ -128,12 +136,12 @@ type HealthResultMeta =
   | ChartMetaAnomalyNumeric     // x-chart-type + x-anomaly-enabled: true + numeric direction
   | ChartMetaAnomalyCategorical // x-chart-type + x-anomaly-enabled: true + categorical direction
   | ChartMetaAnomalyDisabled   // x-chart-type + x-anomaly-enabled: false
-  | NonChartMeta;              // No x-chart-type — anomaly detection N/A
+  | NonChartMeta;              // No x-chart-type - anomaly detection N/A
 ```
 
 > Plugin authors declare `direction` explicitly; it is never inferred from `x-chart-type` or `x-chart-unit`. Missing annotations are a compile error, not a silent default.
 
-### 2.4 Direction Semantics
+### Directions
 
 | Direction | Numeric trigger | Use for |
 |---|---|---|
@@ -149,7 +157,7 @@ For `dominance`, the engine tracks the most-common value and the ratio at which 
 
 This prevents false positives on fields that legitimately alternate between states.
 
-### 2.5 Default alerting posture
+### Default alerting posture
 
 Anomaly detection is opinionated about what alerts **out of the box**. The goal
 is a low-noise default: a fresh install should surface only genuine,
@@ -188,9 +196,7 @@ un-baselineable classes:
   enforced by the check's own health logic (a configurable minimum), not
   statistical outliers, so anomaly detection is left off for them.
 
----
-
-## 3. Worked Examples
+## Worked examples
 
 ### Latency (lower-is-better)
 
@@ -233,13 +239,13 @@ playerCount: healthResultNumber({
   "x-chart-label": "Players Online",
   "x-anomaly-enabled": true,
   "x-anomaly-direction": "deviation",
-  "x-anomaly-sensitivity": 1.5,   // looser band — gaming traffic is bursty
+  "x-anomaly-sensitivity": 1.5,   // looser band - gaming traffic is bursty
 }),
 ```
 
 Both unusual highs (DDoS, surge) and unusual lows (mass disconnect) are interesting. Sensitivity `1.5` widens the band to `µ ± 4.5σ` to suppress weekend/event noise.
 
-### Service Status (dominance)
+### Service status (dominance)
 
 ```typescript
 serviceStatus: healthResultString({
@@ -252,16 +258,16 @@ serviceStatus: healthResultString({
 
 If the field has been `"running"` for 95% of the baseline window, a flip to `"degraded"` fires an anomaly. If the field naturally toggles (e.g., `"idle"` ↔ `"working"` at 60/40), the dominance ratio falls below the threshold and no alert fires.
 
-### Non-Chartable Auxiliary Field
+### A field without a chart
 
 ```typescript
 debugTrace: healthResultString({
-  // No x-chart-type — falls into NonChartMeta variant.
+  // No x-chart-type - falls into NonChartMeta variant.
   // Field is recorded but not charted and not subject to anomaly detection.
 }).optional(),
 ```
 
-### Opt-Out for a Chartable Field
+### Opt a chart field out
 
 ```typescript
 internalCounter: healthResultNumber({
@@ -270,9 +276,7 @@ internalCounter: healthResultNumber({
 }),
 ```
 
----
-
-## 4. Override Model
+## Override model
 
 Configuration is field-only. The runtime uses [resolveEffectiveConfig](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/config.ts) to compute the final values for each field.
 
@@ -307,7 +311,7 @@ Users and agents set a field's sensitivity as a level, not a number. The stored 
 | `very-low` | 2.5 |
 | `minimal` | 3 |
 
-The schema still accepts a number on input (an older API call or GitOps file) and snaps it to the nearest level with `sensitivityFromMultiplier`. Records stored as version 1 with numeric sensitivities were converted by the `0010_sensitivity_levels` migration and are also migrated on read.
+The schema still accepts a number on input (an older API call or GitOps file) and snaps it to the nearest level with `sensitivityFromMultiplier`.
 
 The per-field form the editor renders, the AI tools describe and GitOps validates is one definition: `anomalyFieldConfigForm` in `@checkstack/anomaly-common` (built with `field.*` and `defineForm`). The relative change floor uses the custom field kind `anomaly.relative-change`; the anomaly frontend registers a renderer that edits the stored fraction as a percentage.
 
@@ -321,18 +325,16 @@ sensitivityMultiplier(override.sensitivity ?? "normal"); // 2
 
 Plugin authors should pick conservative defaults for `x-anomaly-sensitivity`, `x-anomaly-confirmation-window`, and the floor annotations. Operators can always loosen them per field; aggressive defaults generate alert fatigue.
 
----
+## Anomaly lifecycle
 
-## 5. Anomaly Lifecycle
+### Storage
 
-### 5.1 Storage Model
-
-`anomalies` table ([core/anomaly-backend/src/schema.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/schema.ts)) - at most one open row per `(systemId, configurationId, environmentId, fieldPath, kind)`. Spike and drift on the same metric are independent rows, and so are two environments of the same check (see [5.7](#57-per-environment-scoping)).
+`anomalies` table ([core/anomaly-backend/src/schema.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/schema.ts)) - at most one open row per `(systemId, configurationId, environmentId, fieldPath, kind)`. Spike and drift on the same metric are independent rows, and so are two environments of the same check (see [per-environment scoping](#per-environment-scoping)).
 
 | Column | Description |
 |---|---|
-| `environmentId` | Environment the anomaly was detected for. `null` = the env-less slice (no environment membership). Part of the row identity - see [5.7](#57-per-environment-scoping). |
-| `kind` | `"spike"` (Phase 1, inline detector) or `"drift"` (Phase 2, hourly evaluator). |
+| `environmentId` | Environment the anomaly was detected for. `null` = the env-less slice (no environment membership). Part of the row identity - see [per-environment scoping](#per-environment-scoping). |
+| `kind` | `"spike"` (inline detector) or `"drift"` (hourly evaluator). |
 | `state` | `"suspicious"`, `"anomaly"`, or `"recovered"`. |
 | `direction` | `"above"`, `"below"`, or `"changed"`. |
 | `baselineValue`, `baselineStdDev` | Snapshot of µ/σ at detection time. |
@@ -340,9 +342,9 @@ Plugin authors should pick conservative defaults for `x-anomaly-sensitivity`, `x
 | `deviation` | Sigma distance - for drifts, sigmas of projected change. |
 | `suspiciousRunCount` / `confirmationThreshold` | Confirmation-window state. |
 | `startedAt` / `confirmedAt` / `recoveredAt` | Lifecycle timestamps. |
-| `suppressedAt` / `suppressedValue` / `suppressedBaseline` | Global suppression flag + snapshot (see [5.6](#56-global-suppression)). `suppressedAt IS NULL` means not suppressed. |
+| `suppressedAt` / `suppressedValue` / `suppressedBaseline` | Global suppression flag + snapshot (see [global suppression](#global-suppression)). `suppressedAt IS NULL` means not suppressed. |
 
-### 5.2 State Machine (shared by spike + drift)
+### States of a spike or drift
 
 ```text
    normal ─[value exceeds threshold]─▶ suspicious
@@ -366,7 +368,7 @@ Plugin authors should pick conservative defaults for `x-anomaly-sensitivity`, `x
 | `normal → suspicious` | Silent | Transient noise is absorbed without alerting operators. |
 | `suspicious → anomaly` | **Confirmed** notification | Fires after the confirmation window is met (default 3 for spikes, 2 for drifts). |
 | `suspicious → normal` | Silent | The row is deleted - transient spike absorbed. Emits `ANOMALY_STATE_CHANGED` with `newState: "cleared"` (see below). |
-| `anomaly → recovered` | **Recovered** notification | Importance: `info` ("Good news"). Fires on either the baseline-relative path or the self-resolution path (see [5.5](#55-self-resolution-new-normal)). |
+| `anomaly → recovered` | **Recovered** notification | Importance: `info` ("Good news"). Fires on either the baseline-relative path or the self-resolution path (see [self-resolution](#self-resolution-new-normal)). |
 | `recovered → archived` | None | Retained for historical analysis (default 30 days). |
 
 "Silent" above means **no operator notification**. Every transition - including
@@ -383,54 +385,50 @@ dedicated `newState: "cleared"` for that case.
 > not produce a "recovered" one. The two values are distinct precisely so an
 > automation subscribed to `recovered` does not fire for a transient suspicion.
 
-### 5.3 Confirmation Windows
+### Confirmation windows
 
 | Detector | Default | Rationale |
 |---|---|---|
 | Spike (inline, per-check) | **3 consecutive checks** | Three bad readings in a row before paging. |
 | Drift (hourly analyzer) | **2 consecutive analyzer runs** | ≥2 hours of sustained trend before paging. Drift runs at analyzer cadence, not check cadence. |
 
-### 5.4 Cold Start
+### Cold start
 
 The engine refuses to evaluate a field until the baseline has at least **24 samples** (`MIN_BASELINE_SAMPLES`). Before that, the field shows as "Learning" in the UI and no anomalies can fire. This prevents storms of false positives on freshly-deployed health checks.
 
-### 5.5 Self-resolution (new normal)
+### Self-resolution (new normal)
 
-Without an escape hatch, a confirmed anomaly could stay stuck indefinitely when the metric settled at a *new* level that became the real normal (the classic "broken, then fixed at a clearly different value" case): every fresh sample was still anomalous against the stale baseline, so the baseline-relative recovery branch never ran, and the row only cleared once the slow hourly analyzer dragged the mean across - hours to days later.
-
-Both detectors therefore carry a baseline-independent escape hatch:
+A metric can settle at a *new* level that is the real normal ("broken, then fixed at a clearly different value"). Every fresh sample is then still anomalous against the old baseline. Both detectors therefore also recover without the baseline:
 
 - **Spike** ([detector.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/detector.ts)): each healthy sample for a confirmed anomaly is appended to a rolling window stored on the row's `metadata.recentSamples`. Once `STABLE_RESOLUTION_RUN_COUNT` (5) consecutive samples sit inside a relative band of each other (`STABLE_RESOLUTION_RELATIVE_BAND`, 10%), the row self-resolves to `recovered` - even while still anomalous against the old baseline.
 - **Drift** ([drift-evaluator.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/drift-evaluator.ts)): the slope-based detector keeps reporting drift while the 7-day window straddles both regimes. When the *projected change relative to the new mean* goes flat for `STABLE_DRIFT_RESOLUTION_RUN_COUNT` (2) consecutive analyzer runs (tracked via `metadata.stableDriftRunCount`), the row self-resolves.
 
-The constants live in [engine/self-resolution.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/self-resolution.ts). The original baseline-relative recovery path is unchanged and still fires first when applicable. The rolling counters live on the shared `anomalies` row (Postgres), so they survive across whichever pod claims the work.
+The constants live in [engine/self-resolution.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/self-resolution.ts). Recovery against the baseline is checked first. The rolling counters live on the shared `anomalies` row (Postgres), so they survive across whichever pod claims the work.
 
-### 5.6 Global suppression
+### Global suppression
 
-Operators can **suppress** a confirmed anomaly so it disappears from the active feed until it "changes again". Suppression is **global (per row), not per-user** - distinct from the per-user notification mute in [8.2](#82-per-field-and-per-system-mute), which only silences notifications while the row stays active.
+Operators can **suppress** a confirmed anomaly so it disappears from the active feed until it "changes again". Suppression is **global (per row), not per-user** - distinct from the per-user notification mute in [mutes](#per-field-and-per-system-mute), which only silences notifications while the row stays active.
 
 Suppression is modeled as a **flag layered on top of `state`** (a nullable `suppressedAt`), not a new enum value: the suspicious/anomaly/recovered state machine stays intact and un-suppressing simply reveals the underlying state again. Suppressing snapshots `suppressedValue` (the observed value) and `suppressedBaseline`.
 
-- `suppressAnomaly` / `unsuppressAnomaly` RPCs (gated by `anomaly_feed.manage`) set and clear the flag. Both are scoped by `(anomalyId, systemId)` so a caller authorized on one system cannot mutate another system's row, and `suppressAnomaly` only acts on rows already in the `anomaly` state.
+- `suppressAnomaly` / `unsuppressAnomaly` RPCs (they need `anomaly_feed.operate`) set and clear the flag. Both are scoped by `(anomalyId, systemId)` so a caller authorized on one system cannot mutate another system's row, and `suppressAnomaly` only acts on rows already in the `anomaly` state.
 - `getAnomalies` takes a `suppression` filter: `"active"` (default, hides suppressed rows), `"suppressed"`, or `"all"`. The dashboard badge and widget use the default, so suppressed rows drop out of the active count.
 - **Auto-unsuppress** ("changes again"): the inline detector clears suppression once a fresh observed value moves more than `SUPPRESSION_REACTIVATION_DELTA` (25%) away from `suppressedValue`. A baseline-relative recovery also clears suppression.
 
 Suppression state lives on the shared `anomalies` row, so every horizontally-scaled pod reads the same suppressed/active set.
 
-### 5.7 Per-environment scoping
+### Per-environment scoping
 
 When a `(system, configuration)` assignment fans out to multiple environments (see [per-environment health](/checkstack/user-guide/concepts/health-checks/)), each environment runs its own check and its baselines are computed per environment. Anomaly **rows** follow the same split: the open row is keyed on `(systemId, configurationId, environmentId, fieldPath, kind)`, so an anomaly for a check in environment A is a **distinct row** from the same check in environment B. A healthy value in one environment never masks (or merges with) an anomaly in another.
 
 - **Detection.** The inline spike detector receives `environmentId` from the `checkCompleted` hook, and the drift evaluator receives it from the analyzer's per-environment loop. Both locate/create the row with `environmentId = <id>` when present, or `environment_id IS NULL` for the **env-less slice** (a check that opts out of fan-out, or a system with no environments).
 - **Reads.** `getAnomalies` accepts an optional `environmentId` filter with the same tristate as `getAnomalyBaselines`: `undefined` returns every environment, `null` returns only the env-less slice, and a string returns that environment's anomalies. Each `AnomalyDto` and each `getActiveSignalAnomalies` row surfaces `environmentId`, so the system-detail widget renders an environment pill and the dashboard signal feed keeps two environments of the same field distinct.
-- **Notifications.** When an anomaly is env-scoped, its environment id is appended to the notification collapse key (`anomaly.anomaly.<systemId>.<fieldPath>.<environmentId>`), so two failing environments render as two independent cards instead of collapsing into one. The env-less slice keeps the pre-feature two-segment key. Mutes stay env-agnostic (per system / per field).
+- **Notifications.** When an anomaly is env-scoped, its environment id is appended to the notification collapse key (`anomaly.anomaly.<systemId>.<fieldPath>.<environmentId>`), so two failing environments render as two independent cards instead of collapsing into one. The env-less slice has no environment segment. Mutes stay env-agnostic (per system / per field).
 
 > [!NOTE]
-> No unique constraint is placed on the `anomalies` table (and none existed before): multiple rows legitimately share the identity tuple - a `recovered` historical row coexists with a fresh active row. Env is just an additional column on the row, stored in shared Postgres, so every pod reads the same per-`(system, config, env, field, kind)` state. On upgrade, existing cross-env rows backfill to `null` (the env-less slice) and remain until they recover; the next detection tick opens fresh per-environment rows for fanned-out checks.
+> No unique constraint is placed on the `anomalies` table: multiple rows legitimately share the identity tuple - a `recovered` historical row coexists with a fresh active row. Env is just an additional column on the row, stored in shared Postgres, so every pod reads the same per-`(system, config, env, field, kind)` state.
 
----
-
-## 6. Drift Detection (Phase 2)
+## Drift detection
 
 Drift is a property of the windowed baseline, not of any single observation. The hourly background analyzer:
 
@@ -467,23 +465,19 @@ To make drift detection more conservative for a noisy metric:
 "x-anomaly-drift-threshold": 3,   // Default is 2
 ```
 
----
-
-## 7. Signals
+## Signals
 
 The anomaly plugin broadcasts three signals on the platform signal bus ([core/anomaly-common/src/index.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/index.ts)). Frontend or backend code can subscribe to these for live updates.
 
 | Signal | Payload | When |
 |---|---|---|
-| `ANOMALY_STATE_CHANGED` | `{ systemId, anomalyId, newState }` | Any anomaly row transitions state. `newState` is `suspicious` / `anomaly` / `recovered` / `cleared` - the last means an unconfirmed suspicious row was deleted, so it has no persisted state (see [5.2](#52-state-machine-shared-by-spike--drift)). |
+| `ANOMALY_STATE_CHANGED` | `{ systemId, anomalyId, newState }` | Any anomaly row transitions state. `newState` is `suspicious` / `anomaly` / `recovered` / `cleared` - the last means an unconfirmed suspicious row was deleted, so it has no persisted state (see [states](#states-of-a-spike-or-drift)). |
 | `ANOMALY_BASELINE_UPDATED` | `{ systemId, configurationId, fieldPath, mean, stdDev, sampleCount }` | The hourly analyzer has recomputed a baseline. |
-| `ANOMALY_TREND_DETECTED` | `{ systemId, anomalyId, fieldPath }` | A drift row transitioned to confirmed `anomaly`. Phase 2 only. |
+| `ANOMALY_TREND_DETECTED` | `{ systemId, anomalyId, fieldPath }` | A drift row transitioned to confirmed `anomaly`. |
 
 The dashboard feed and chart range bands subscribe to these to update without a page reload.
 
----
-
-## 8. Notifications
+## Notifications
 
 Anomalies notify through the problems engine. The detectors report each confirm and recover edge to the `anomaly.metric-anomaly` problem kind ([core/anomaly-common/src/problems.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/problems.ts)), keyed by system, environment, configuration, field and anomaly kind (`spike` or `drift`). The plugin registers that kind with a `notify` callback ([core/anomaly-backend/src/problems.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/problems.ts)), so the problems engine decides when to send an alert (open, recovered, flapping, still open) and the callback only builds the message. Plugin authors don't need to wire anything. See [Problems](/checkstack/developer-guide/backend/problems/) for the engine.
 
@@ -496,22 +490,20 @@ Anomalies notify through the problems engine. The detectors report each confirm 
 
 Suppressing a confirmed anomaly also clears its problem, and un-suppressing opens it again. The alert sent for an open, flapping or still-open problem has importance `warning`; the recovery alert has importance `info`.
 
-### 8.1 Follow model
+### Follow model
 
-Anomaly notifications use their own alert type, `anomaly.anomalies`, about the system (`catalog.system`). Users who follow the system (or one of its groups, or everything) for anomaly detection receive them, so a user can opt out of anomaly noise without losing incident or health alerts for the same system. The alert type replaces the pre-1.0 `anomaly.system` and `anomaly.group` subscription specs (`replacesSpecLocalIds`): on first registration every subscriber of those groups became a follow of the same system or group for `anomaly.anomalies`. See [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/).
+Anomaly notifications use their own alert type, `anomaly.anomalies`, about the system (`catalog.system`). Users who follow the system (or one of its groups, or everything) for anomaly detection receive them, so a user can opt out of anomaly noise without losing incident or health alerts for the same system. See [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/).
 
-### 8.2 Per-field and per-system mute
+### Per-field and per-system mute
 
 The `anomaly_notification_mutes` table holds user-scoped mutes. A row's existence means that user has muted notifications for that `(systemId, fieldPath)` pair. An empty `fieldPath` represents a system-wide mute. The dispatcher reads the muted users from this table and passes them as `excludeUserIds` to `notifyFollowers`, so the follow engine never delivers to them.
 
 The anomaly list on each system page's **Anomalies** tab exposes a bell icon on every anomaly row (per-field mute) plus a `Mute all` toggle in the card header (per-system mute). The system's Follow menu shows the same mutes while the Anomaly detection alert type is on, contributed through `FollowDetailsSlot` (`AnomalyFieldMuteList`). Mutes are user-scoped, persist across sessions and stay when you unfollow.
 
 > [!NOTE]
-> A mute only silences notifications - the anomaly row stays active and visible. To hide a row from the active feed entirely, use [global suppression](#56-global-suppression) (the eye-off icon on a confirmed anomaly row), which is per-row rather than per-user.
+> A mute only silences notifications - the anomaly row stays active and visible. To hide a row from the active feed entirely, use [global suppression](#global-suppression) (the eye-off icon on a confirmed anomaly row), which is per-row rather than per-user.
 
----
-
-## 9. Caching Behaviour
+## Caching
 
 The inline detector reads baselines from the `CacheProvider` first; cache misses fall back to the database (and warm the cache). Keys are namespaced under the anomaly plugin id (see [Cache System](/checkstack/developer-guide/backend/cache-system/)) and shaped as:
 
@@ -521,13 +513,11 @@ baseline:${configurationId}:${systemId}:${environmentId ?? "<none>"}:${fieldPath
 
 The env segment keeps per-environment baselines from shadowing each other; the env-less slice uses the literal `<none>`. Baselines are written with a 24-hour TTL by the analyzer. The next hourly tick refreshes them. Plugin authors do not normally need to touch this - the cache is internal to `core/anomaly-backend`.
 
----
-
-## 10. Troubleshooting
+## Troubleshooting
 
 ### "I'm getting too many false positives on a noisy metric"
 
-1. **Raise sensitivity in the schema.** Change `"x-anomaly-sensitivity": 1.0` → `1.5` or `2.0`. This widens the threshold band.
+1. **Widen the band.** Raise the multiplier `x-anomaly-sensitivity` from `1` to `1.5` or `2`. A higher number means fewer alerts.
 2. **Use `deviation` direction only when truly two-sided.** A field that should only fire on increases must use `"lower-is-better"` (or vice versa).
 3. **Increase the confirmation window.** `"x-anomaly-confirmation-window": 5` requires five consecutive bad checks before paging.
 4. **Review the baseline window in the assignment UI.** Operators can extend the window from 7d (default) to 14d for fields with weekly seasonality.
@@ -583,9 +573,7 @@ errorCount: healthResultNumber({
 }),
 ```
 
----
-
-## 11. Pure-Engine Module (for Testing)
+## Test it with the pure engine
 
 The statistical core lives in `core/anomaly-common` and has zero database/cache dependencies. Plugin authors writing tests against anomaly-aware code can call the pure functions directly:
 
@@ -604,21 +592,7 @@ The statistical core lives in `core/anomaly-common` and has zero database/cache 
 
 These are deterministic, side-effect-free functions - ideal for unit tests.
 
----
-
-## 12. Phasing Summary
-
-| Phase | Status | Scope |
-|---|---|---|
-| Pre-req | ✅ Shipped | [Cache System](/checkstack/developer-guide/backend/cache-system/) abstraction + Infrastructure Configuration UI. |
-| Phase 1 | ✅ Shipped | Spike/drop detection with confirmation window, field-level overrides, range bands on charts, system anomaly badge + feed widget, notifications through the problems engine. |
-| Phase 2 | ✅ Shipped | Trend drift detection in the background analyzer (`kind = 'drift'` rows), drift confirmation across consecutive analyzer runs, trend-line overlay on `AutoChartGrid` charts. |
-| Phase 3 | ❌ Dropped | Cross-metric correlation - investigated 2026-04-29 and dropped (cost/value did not justify the work; schema is forward-compatible if revived). |
-| Phase 4 | 🚧 In progress | This document and supporting developer docs. |
-
----
-
-## 13. Related Documentation
+## Related pages
 
 - [Cache System](/checkstack/developer-guide/backend/cache-system/) - provider abstraction the anomaly plugin uses for hot baselines.
 - [Health Check Strategies](/checkstack/developer-guide/backend/healthchecks/strategies/) - where you author the result schemas that carry `x-anomaly-*` metadata.

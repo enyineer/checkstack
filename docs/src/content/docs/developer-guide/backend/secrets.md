@@ -225,12 +225,12 @@ A secret rides a plugin config in exactly ONE of three ways. Picking the wrong o
 | --- | --- | --- | --- | --- |
 | **ConfigService encryption** | `secret()` on a `ConfigService`-stored schema | the value, AES-GCM encrypted IN PLACE | `ConfigService.get` (decrypts); `getRedacted` strips it, at any depth | only the OWNING backend ever reads the config (auth providers, notification / queue / cache backends, the Vault backend's own auth credential) |
 | **Reference** | `secret()` holding `${{ secrets.NAME }}` | a pointer to a platform-managed named secret | `coreServices.secrets.resolver` against the ACTIVE backend (local or Vault) | the value should live in the central Secrets store / Vault and be shared and rotated independently (`secretEnv` env-mapping is this) |
-| **Extraction channel** | `secret({ id })` | an OPAQUE marker; the value moves to an internal secret keyed by `id` | the shared `ConfigSecretChannel` (`coreServices.secrets.internal`, or a reference through `coreServices.secrets.resolver`) | the config is RELAYED (to a satellite), PROJECTED (to AI tools), or DIFFED (gitops), so inline ciphertext would leak or break (health-check strategy / collector credentials, integration connection credentials, automation action config) |
+| **Extraction channel** | `secret()`, better `secret({ id })`, on a strategy, collector, provider or action schema | an OPAQUE marker; the value moves to an internal secret keyed by `id` | the shared `ConfigSecretChannel` (`coreServices.secrets.internal`, or a reference through `coreServices.secrets.resolver`) | the config is RELAYED (to a satellite), PROJECTED (to AI tools), or DIFFED (gitops), so inline ciphertext would leak or break (health-check strategy / collector credentials, integration connection credentials, automation action config) |
 
 The deciding question for extraction-vs-encryption is **"does anything other than the owning backend read this config?"** If the config is relayed, projected, or diffed, inline ciphertext is wrong, so EXTRACT. If only the owning backend decrypts it in place, ConfigService encryption is simpler and correct. Never re-implement extraction inside a plugin; bind the shared channel (see [Secrets internals](/checkstack/developer-guide/internals/secrets/)).
 
 > [!IMPORTANT]
-> There is ONE marker, `secret()`, and the optional `id` selects the mechanism. `secret()` without an `id` is mechanisms 1 and 2 (encrypt-in-place or `${{ secrets.* }}` reference). `secret({ id })` is mechanism 3 (extraction). Boot validation (`validateSecretIds`) rejects a `secret()` field on an extraction-channel schema that lacks an `id`, so a health-check strategy / collector, integration provider or automation action MUST use `secret({ id })` (a plain `secret()` at a fixed object field gets its field path as the id).
+> There is ONE marker, `secret()`. The schema's owner decides the mechanism: a schema you store with `ConfigService` is encrypted in place, and the config of a health check strategy or collector, an integration provider or an automation action goes through the extraction channel. There the `id` keys the stored value. Without one the field path is the id, so renaming the field would lose the value: give every such secret an explicit `id`.
 
 ## Config-secret extraction channel (`secret({ id })`)
 
@@ -251,7 +251,7 @@ const strategyConfig = z.object({
 });
 ```
 
-The `id` MUST be non-empty, unique within a schema, and NOT nested inside a `z.array` (the internal-secret key has no element index, so array elements would collapse onto one stored value). `validateSecretIds({ schema, label })` enforces all three at plugin registration, so a misconfigured schema fails boot rather than mis-keying at run time.
+The `id` MUST be unique within a schema, and the secret must sit at a fixed field of a plain object, at any depth. A secret inside an array, record, tuple, map or intersection is rejected: the key has no element index, so the entries would overwrite each other. `validateSecretIds({ schema, label })` enforces both at plugin registration, so a misconfigured schema fails boot rather than mis-keying at run time.
 
 ## Team ownership
 

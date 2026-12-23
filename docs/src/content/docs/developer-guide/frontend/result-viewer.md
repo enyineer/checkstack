@@ -161,7 +161,7 @@ A host can supply a richer view for a known result kind (for example a collector
 
 Health-check collectors name a viewer kind on their result contract (`defineCollectorResult({ viewer: tlsCertificateChainViewer })`). The kinds live in `@checkstack/healthcheck-common` (`tlsCertificateChainViewer`, `dnsRecordsViewer`, `sqlResultGridViewer`); each is typed with the result shape it reads, so a collector whose result lacks those fields cannot pick it.
 
-The frontend renders a kind through `ResultViewerSlot`. Any plugin can fill it; the filler with the highest `rank` for a `viewerKind` wins, and the first registered wins a tie. The built-in TLS, DNS and SQL viewers register at rank 0, so a plugin can replace one by registering at rank 1:
+The frontend renders a kind through `ResultViewerSlot`. Any plugin can fill it; the filler with the highest `precedence` for a `viewerKind` wins. A tie is broken by `order`, then by plugin id. The built-in TLS, DNS and SQL viewers have precedence 0, so a plugin replaces one with precedence 1:
 
 ```tsx
 import { ResultViewerSlot } from "@checkstack/healthcheck-common";

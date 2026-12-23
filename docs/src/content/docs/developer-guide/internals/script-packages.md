@@ -215,7 +215,7 @@ const summary = await auditNow(); // { ran, lockfileHash, total, notified }
 
 - `getAuditState` (query, `manage`) - current advisories + last-run summary for the settings UI.
 - `auditNow` (mutation, `manage`) - run an on-demand audit; `ran: false` with a `reason` means the lock was held, retry later.
-- `SCRIPT_PACKAGES_AUDIT_COMPLETED` signal (`{ lockfileHash, total }`) - broadcast on completion so the settings page live-refreshes the advisory list without a reload.
+- `SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL` signal (`{ lockfileHash, total }`) - broadcast on completion so the settings page live-refreshes the advisory list without a reload.
 
 ## Data directory
 

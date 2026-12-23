@@ -13,14 +13,15 @@ export type FindabilityEvent =
   | { type: "search.selected"; query: string; resultCount: number }
   | { type: "search.abandoned"; query: string; resultCount: number }
   | { type: "page.notFound" }
-  | { type: "page.emptyState" };
+  | { type: "page.emptyState" }
+  | { type: "page.legacyRedirect" };
 
 export function emitFindabilityEvent(event: FindabilityEvent): void;
 export function subscribeFindabilityEvents(
   listener: (event: FindabilityEvent) => void,
 ): () => void;
 export function useFindabilityPageEvent(
-  type: "page.notFound" | "page.emptyState",
+  type: "page.notFound" | "page.emptyState" | "page.legacyRedirect",
 ): void;
 ```
 
@@ -34,6 +35,7 @@ export function useFindabilityPageEvent(
 |-------|-----------|
 | `page.notFound` | `NotFound` in `@checkstack/ui` (the app's catch-all route and any page that renders it for a missing object). |
 | `page.emptyState` | `EmptyState` in `@checkstack/ui`. It only counts as a dead end when the user leaves within 10 seconds. |
+| `page.legacyRedirect` | The app shell and the settings pages, when an old address is redirected. |
 | `search.selected` | The command palette (`command-frontend`), when a result is chosen. |
 | `search.abandoned` | The command palette, when it closes without a choice after a query was typed. |
 

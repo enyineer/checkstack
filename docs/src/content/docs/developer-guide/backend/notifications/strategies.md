@@ -3,7 +3,7 @@ title: "Notification Strategies"
 description: "Deliver Checkstack notifications through your own channel: contacts, settings, message formats and results."
 ---
 
-The Notification Strategy system enables plugins to deliver notifications to users through external channels (email, Slack, Discord, SMS, etc.), extending beyond the platform's in-app notification system.
+The Notification Strategy system enables plugins to deliver notifications to users through external channels (email, Slack, Discord, Telegram and others), extending beyond the platform's in-app notification system.
 
 ## Architecture Overview
 
@@ -12,7 +12,7 @@ graph TD
     subgraph "Strategy Plugins"
         SMTP["notification-smtp-backend"]
         Slack["notification-slack-backend"]
-        SMS["notification-sms-backend"]
+        Telegram["notification-telegram-backend"]
     end
 
     subgraph "notification-backend-api (contract)"
@@ -31,7 +31,7 @@ graph TD
 
     SMTP --> EP
     Slack --> EP
-    SMS --> EP
+    Telegram --> EP
     EP --> Registry
     HC -->|"S2S RPC"| Router
     Auth -->|"S2S RPC"| Router
@@ -81,7 +81,7 @@ Strategies declare how they obtain user contact information:
 | Type | Description | Example |
 |------|-------------|---------|
 | `auth-email` | Uses `user.email` from auth system | SMTP |
-| `user-config` | User provides via settings form (`field`, optional `fallbackToEmail`) | SMS (phone number) |
+| `user-config` | User provides via settings form (`field`, optional `fallbackToEmail`) | Telegram (chat ID) |
 | `oauth-link` | Requires OAuth flow; the type requires an `oauth` config | Microsoft Teams |
 | `identity` | A proven personal address in another system; the type requires `personal` (see [Personal channels](#personal-channels-the-personal-hook)) | Backstage |
 | `custom` | The channel supplies `resolve({ user, preference })` and returns the contact (or `undefined` to skip the person) | Custom integrations |
@@ -214,7 +214,7 @@ const smtpStrategy: NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig
   id: "smtp",
   label: "Email (SMTP)",
   description: "Send notifications via email using SMTP",
-  icon: "mail",
+  icon: "Mail",
 
   config: new Versioned({ version: 1, schema: smtpConfigSchemaV1 }),
   layoutConfig: new Versioned({ version: 1, schema: smtpLayoutConfigSchemaV1 }),
@@ -271,11 +271,14 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint
-    );
-
-    extensionPoint.register(smtpStrategy);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env
+          .getExtensionPoint(notificationStrategyExtensionPoint)
+          .register(smtpStrategy);
+      },
+    });
   },
 });
 ```
@@ -650,7 +653,7 @@ The platform provides utilities for converting markdown to target formats:
 | Utility | Output | Use Case |
 |---------|--------|----------|
 | `markdownToHtml({ markdown })` | HTML | Email body content |
-| `markdownToPlainText({ markdown })` | Plain text | SMS, fallback content |
+| `markdownToPlainText({ markdown })` | Plain text | Gotify, fallback content |
 
 A format of a single product (Slack mrkdwn) is not a platform utility: the
 channel that needs it defines the converter and declares it as its
@@ -673,7 +676,7 @@ import {
 // Email strategy
 const bodyHtml = markdownToHtml({ markdown: notification.body });
 
-// SMS strategy
+// Plain-text channel
 const bodyText = markdownToPlainText({ markdown: notification.body });
 ```
 
@@ -715,7 +718,7 @@ The `action` field provides a semantic call-to-action:
 | Strategy | Rendering |
 |----------|-----------|
 | Email | Styled button with label and URL |
-| SMS | Appended as plain-text link |
+| Gotify | Appended as plain-text link |
 | Slack | Block Kit button |
 | Push | Deep link in notification tap |
 
@@ -723,21 +726,7 @@ The `action` field provides a semantic call-to-action:
 
 Rich-content strategies (email) can support admin-customizable layouts:
 
-### Defining Layout Config
-
-```typescript
-const layoutConfigSchema = z.object({
-  logoUrl: configString({}).url().optional().describe("Company logo URL"),
-  primaryColor: configString({ "x-color": true }).default("#1f2937").describe("Button color"),
-  accentColor: configString({ "x-color": true }).optional().describe("Button color"),
-  footerText: configString({}).default("Sent by Checkstack").describe("Footer text"),
-});
-
-const strategy: NotificationStrategy<Config, undefined, LayoutConfig> = {
-  // ...other fields
-  layoutConfig: new Versioned({ version: 1, schema: layoutConfigSchema }),
-};
-```
+Declare the layout schema as [step 2](#2-define-configuration-schemas) shows and pass it as `layoutConfig: new Versioned({ version: 1, schema })`. The admin edits it on the channel's page, and `send` receives it as `layoutConfig`.
 
 ### Using wrapInEmailLayout()
 
@@ -960,9 +949,7 @@ and it is verified on the callback before any token is stored:
 
 - The state is an HMAC-signed payload (keyed from `BETTER_AUTH_SECRET`, falling
   back to `ENCRYPTION_MASTER_KEY`) with a random nonce and a 10 minute expiry.
-  A forged, tampered, expired, or legacy unsigned state is rejected, so a
-  linking flow that was in progress during an upgrade has to be started once
-  more.
+  A forged, tampered or expired state is rejected.
 - When the callback request carries a signed-in session, that session's user
   must equal the user in the state. Otherwise the callback is rejected.
 - `returnUrl` must be a same-site relative path (a single leading `/`, no `//`,
@@ -1003,9 +990,10 @@ sequenceDiagram
     participant Provider as OAuth Provider
 
     User->>Frontend: Click "Connect"
-    Frontend->>Platform: GET /oauth/{strategyId}/auth
+    Frontend->>Platform: getDeliveryOAuthUrl({ strategyId })
     Note over Platform: Build auth URL using strategy.oauth
-    Platform->>Provider: Redirect to authorizationUrl
+    Platform->>Frontend: The provider's authorization URL
+    Frontend->>Provider: Open that URL
     Provider->>User: Show consent screen
     User->>Provider: Grant access
     Provider->>Platform: GET /oauth/{strategyId}/callback?code=...&state=...
@@ -1057,39 +1045,15 @@ Click **Connect** to link your Telegram account.
 
 ## User preferences
 
-Users can configure their notification preferences per strategy:
-
-### Database Schema
-
-```sql
-CREATE TABLE user_notification_preferences (
-  user_id TEXT NOT NULL,
-  strategy_id TEXT NOT NULL,       -- Qualified: {pluginId}.{strategyId}
-  config JSONB,                     -- User-specific config (validated via userConfig)
-  enabled BOOLEAN DEFAULT true,     -- User can disable channel
-  external_id TEXT,                 -- OAuth-linked external ID
-  linked_at TIMESTAMP,
-  PRIMARY KEY (user_id, strategy_id)
-);
-```
-
-### User config validation
-
-The stored per-user `config` blob is migrate-then-validated against the
-strategy's own `userConfig` schema before it reaches `send()`. The stored
-value is treated as a `version: 1` record and run through
-`strategy.userConfig.parseAssumingV1(...)`, so it is migrated forward (once the
-strategy adds migrations) and validated on every read. A strategy that does not
-declare a `userConfig` schema receives `undefined`, matching the previous
-pass-through behaviour.
+The platform stores each person's settings for your channel encrypted in the config store. Before `send` it migrates and validates them with your `userConfig` schema. A strategy without a `userConfig` receives `undefined`.
 
 ### Contact Resolution Flow
 
 1. Strategy declares `contactResolution` type
 2. Platform resolves contact based on type:
    - `auth-email`: Query user's email from auth system
-   - `user-config`: Query from `userNotificationPreferences.config`
-   - `oauth-link`: Query from `userNotificationPreferences.external_id`
+   - `user-config`: The named `field` of the person's saved channel settings
+   - `oauth-link`: The external ID of the account the person linked
    - `identity`: The person's active identity for the channel (one batched query per fan-out)
 3. Skip user if contact cannot be resolved
 
@@ -1125,7 +1089,7 @@ Both return `deliveredCount` and a per-strategy `results` array; a strategy with
 
 ## Best Practices
 
-### 0. Guard user-supplied URLs against SSRF
+### 1. Guard user-supplied URLs against SSRF
 
 If your strategy POSTs to a URL that comes from user or admin config (a webhook
 URL, a self-hosted server URL), that URL is an SSRF vector: a user can point it
@@ -1186,7 +1150,7 @@ IPv6 ULA. Internal RFC1918 ranges (`10/8`, `172.16/12`, `192.168/16`) and CGNAT
 Gotify / Backstage / webhook receiver on a private network is a legitimate,
 common target.
 
-### 1. Use Versioned Configurations
+### 2. Use Versioned Configurations
 
 Always use `Versioned<T>` for config schemas to support future migrations:
 
@@ -1206,7 +1170,7 @@ const config = new Versioned({
 });
 ```
 
-### 2. Handle Errors Gracefully
+### 3. Handle errors gracefully
 
 Return descriptive error messages for debugging:
 
@@ -1222,12 +1186,11 @@ async send(context) {
 }
 ```
 
-### 3. Use Factory Functions for Specialized Fields
+### 4. Use Factory Functions for Specialized Fields
 
 Use platform factory functions for specialized UI and validation:
 
 ```typescript
-
 const config = z.object({
   // Secrets: rendered as password inputs, encrypted at rest
   apiKey: secret().max(4096).describe("API key for service"),
@@ -1238,51 +1201,34 @@ const config = z.object({
 });
 ```
 
-### 4. Convert Markdown to Native Formats
+### 5. Provide user-friendly icons
 
-Always use the platform utilities for converting notification body content:
+`icon` is the name of a [Lucide icon](https://lucide.dev/icons) in PascalCase, for example `"Mail"` or `"MessageSquareMore"`.
 
-```typescript
-import {
-  markdownToHtml,
-  markdownToPlainText,
-} from "@checkstack/notification-backend-api";
+## Test it
 
-// Rich content (email)
-const html = markdownToHtml({ markdown: notification.body });
+Test `send` with a typed context. A delivery that the outside service refuses is a result, not an exception:
 
-// Plain text (SMS, plain text email fallback)
-const text = markdownToPlainText({ markdown: notification.body });
-```
+```ts
+import { expect, it } from "bun:test";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import { gotifyStrategy } from "./strategy";
 
-### 5. Use Email Layout Wrapper
-
-For email strategies, use the SMTP plugin's `wrapInEmailLayout()` for consistent, responsive emails:
-
-```typescript
-import { wrapInEmailLayout } from "./email-layout";
-
-const html = wrapInEmailLayout({
-  title: notification.title,
-  bodyHtml: markdownToHtml({ markdown: notification.body }),
-  importance: notification.importance,
-  action: notification.action,
-  ...layoutConfig,  // Admin branding
+it("reports a refused delivery instead of throwing", async () => {
+  const result = await gotifyStrategy.send({
+    user: { userId: "u1" },
+    contact: "token",
+    notification: { title: "Down", body: "API is down", importance: "critical", type: "health" },
+    strategyConfig: { serverUrl: "http://169.254.169.254" }, // blocked before any request
+    userConfig: { appToken: "token" },
+    layoutConfig: undefined,
+    logger: createMockLogger(),
+  });
+  expect(result.ok).toBe(false);
 });
 ```
 
-### 6. Provide User-Friendly Icons
-
-Use Lucide icon names for consistent UI:
-
-```typescript
-const strategy = {
-  icon: "mail",        // SMTP
-  icon: "slack",       // Slack
-  icon: "phone",       // SMS
-  icon: "message-circle", // Generic messaging
-};
-```
+`scripts/notification-channel-contract.test.ts` checks the channels that ship with the platform.
 
 ## See Also
 

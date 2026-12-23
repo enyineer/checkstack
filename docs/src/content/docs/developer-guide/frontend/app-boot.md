@@ -3,11 +3,9 @@ title: "App boot and the bootstrap contract"
 description: "How the Checkstack SPA boots: the server-inlined bootstrap blob, non-blocking plugin loading, and skeleton-streamed first paint."
 ---
 
-This page documents how the Checkstack admin and public bundles start up, the
-server-to-client bootstrap contract that removes the boot-time network
-waterfall, and why the shell paints before plugins finish loading. It is host
-internals: plugin authors rarely touch any of this, but it explains why a plugin
-route appears slightly after the shell.
+You do not need this page to write a plugin. It explains how the admin and
+public bundles start up, how the server hands its configuration to the browser,
+and why the page of an installed plugin can appear slightly after the shell.
 
 ## The bootstrap contract
 
@@ -21,7 +19,7 @@ The blob is written as a global immediately before the entry module script:
 <script>
   window.__CHECKSTACK_BOOTSTRAP__ = {
     "config": { "baseUrl": "https://app.example.com" },
-    "enabledPlugins": [{ "name": "@acme/widget-frontend", "path": "/dist" }]
+    "enabledPlugins": [{ "name": "@acme/widget-frontend", "path": "/dist", "version": "1.2.0" }]
   };
 </script>
 <script type="module" crossorigin src="/mf-entry-bootstrap-...js"></script>
@@ -43,7 +41,7 @@ changes when an operator installs a plugin; a matching `If-None-Match` gets a
 > [!NOTE]
 > The Vite dev server serves a static `index.html` with no inlined blob. When
 > the global is absent, the frontend falls back to fetching `/api/config` and
-> `/api/plugins`, so dev behaves exactly as before.
+> `/api/plugins`.
 
 ### Server side
 
@@ -57,8 +55,8 @@ fallback route reads the bundle HTML, injects the blob, and serves it.
 `@checkstack/frontend-api` exposes `readBootstrap()`, which returns the parsed
 blob (or `undefined` in dev). It is consumed in two places:
 
-- `main.tsx` reads `config.publicHost` to choose the admin or public bundle and
-  passes `enabledPlugins` to the remote-plugin loader, all without a fetch.
+- `main.tsx` reads `config.publicHost` to choose the admin or public bundle, and
+  `App` passes `enabledPlugins` to the remote-plugin loader, all without a fetch.
 - `RuntimeConfigProvider` seeds its config from the blob. A seeded config whose
   `baseUrl` is the current origin is trivially reachable, so the provider
   renders immediately and skips the reachability probe. A seeded cross-origin
@@ -77,30 +75,15 @@ blob (or `undefined` in dev). It is consumed in two places:
 
 ## Plugin loading
 
-Local (bundled) plugins are registered BEFORE the first render, because shell
-chrome depends on plugin-contributed APIs at render time (for example the
-sidebar's `useAccessRules` resolves the auth plugin's `auth.api`). They use a
-NON-eager glob, so each plugin `index.tsx` is its own chunk and the browser
-downloads them in parallel rather than as one large eager bundle:
+`main.tsx` renders the app immediately. `App` then loads the bundled plugins (one
+chunk each, in parallel) and after them the installed remotes. The sidebar and
+top bar wait behind the boot loader until every bundled plugin is registered and
+the caller's access is known. Remotes are not waited for: their routes and
+entries appear when they register, so your plugin's page can show up slightly
+after the shell. The dev server of a plugin boots the same way.
 
-```ts
-// main.tsx (admin bundle)
-await loadLocalPlugins();        // parallel per-plugin chunks, then register
-root.render(<App />);
-void loadRemotePlugins({ enabledPlugins: boot?.enabledPlugins });
-```
-
-Remote (installed) plugins load AFTER first paint and register reactively
-against the plugin registry (a `useSyncExternalStore` source), so their routes
-and nav entries appear without blocking. The dev server of
-a plugin boots the same way.
-
-> [!NOTE]
-> Making first paint happen BEFORE local plugins load requires decoupling the
-> shell chrome from plugin-contributed APIs (today the sidebar and command
-> shortcuts read them synchronously). That is a separate refactor; until then,
-> local plugins are a first-paint prerequisite on the admin origin. Public
-> surfaces avoid this entirely by using the lean bundle below.
+> [!IMPORTANT]
+> The shell renders before the auth plugin registers, so the access API starts as a hook-free placeholder and is then replaced by the real one, which calls hooks. The host registers that placeholder with `placeholderApi(...)` and renders `<PlaceholderApiBoundary>` inside its `<ApiProvider>`, which remounts the whole app once on the swap, so no component ever calls the access API hooks of both implementations. The admin shell mounts its chrome only behind `AccessApiReady` (`core/frontend/src/shell/AccessApiReady.tsx`), which shows the boot loader until the swap has happened, so that remount discards nothing: before it, an already-open command palette closed itself when the auth plugin registered a moment after the click. The same gate also waits for every bundled plugin to have registered and for the caller's access facts to arrive, so the sidebar is complete in the first frame instead of growing entry by entry; runtime remote plugins are not waited for and stream in. Register any other hook-free host default the same way, and never call `useApi(<placeholder ref>)` in a provider above the boundary. `scripts/placeholder-api-boundary.test.ts` checks every frontend for these rules.
 
 > [!TIP]
 > Keep the shell's own static imports lean. Importing one provider/hook from a

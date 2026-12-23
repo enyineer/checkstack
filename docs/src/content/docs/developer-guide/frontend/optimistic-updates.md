@@ -1,5 +1,5 @@
 ---
-title: "Optimistic Updates"
+title: "Optimistic updates"
 description: "When and how to wire `onMutate` / rollback / settle on a mutation so high-frequency toggles feel instant without lying to the user."
 ---
 
@@ -15,11 +15,8 @@ Optimistic updates close that gap: the cache is patched immediately so
 the UI flips on click, with a rollback wired up in case the server
 rejects the mutation.
 
-This page documents the canonical pattern. Today (May 2026) it's
-applied to exactly two mutations - `markAsRead` on the Notifications
-page and `pauseConfiguration` / `resumeConfiguration` on the
-Health Check Config page. Broader rollout is a v1.1 task; the pattern
-below is the contract any new use must follow.
+This page documents the pattern to follow. The notification inbox, the health
+check list and the automation list use it.
 
 ## When to use it
 
@@ -140,11 +137,11 @@ const cachedThreads = client.getNotificationThreads.useCachedRead(input);
 ## What auto-invalidation still does
 
 The oRPC `useMutation` wrapper still fires its
-plugin-wide invalidation on `onSuccess` - that hasn't changed. The
+plugin-wide invalidation on `onSuccess` . The
 optimistic write is **additive**: it patches the cache before the
 network roundtrip starts, and the auto-invalidation pulls server
-truth in after the response. On error, our explicit rollback wins
-because `onError` runs before any success path.
+truth in after the response. A failed mutation never runs
+`onSuccess`, so nothing overwrites the rollback until `onSettled` fetches again.
 
 If you ever override `onSuccess` on an optimistic mutation, remember
 that the wrapper composes your handler with its built-in

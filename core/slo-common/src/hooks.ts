@@ -5,8 +5,7 @@ import { AchievementTypeSchema } from "./schemas";
 
 /**
  * Public SLO hooks for cross-plugin communication: other plugins subscribe to
- * react to SLO events, and both are registered as automation triggers and
- * integration events so they flow through configured notification channels.
+ * react to SLO events, and both are registered as automation triggers.
  * Defined here (a hook is data: id + payload schema) so the emitter
  * (`slo-backend`) and every consumer share ONE definition.
  */

@@ -23,8 +23,7 @@ const checkRunPayloadSchema = z.object({
 });
 
 /**
- * Health check hooks for cross-plugin communication and external integrations.
- * These hooks are registered as integration events for webhook subscriptions.
+ * Health check hooks for cross-plugin communication and automation triggers.
  *
  * `status` / `previousStatus` / `newStatus` carry the canonical
  * `HealthCheckStatus` enum values, so automation triggers built on

@@ -153,7 +153,8 @@ export interface EntityKindDefinitionBase<TSpec = unknown> {
 
   /**
    * Called when an entity of this kind is discovered or updated via GitOps.
-   * The entity's spec is fully validated and all `${{ secrets.NAME }}` templates are resolved.
+   * The entity's spec has passed `specSchema`. `${{ secrets.NAME }}` templates are
+   * still in it: resolve them with `context.resolveSecretsBySchema`.
    *
    * Must return the plugin-specific entity ID (e.g., the catalog system UUID).
    * The reconciler engine stores this in provenance for generic frontend lookups.

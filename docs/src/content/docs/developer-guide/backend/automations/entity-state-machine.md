@@ -409,6 +409,28 @@ A change that fails any step is logged (`Skipping trigger <id> for <kind> <id>: 
 
 Fields a trigger's `payloadSchema` declares but that are NOT derivable from the reactive entity state (for example an incident's `title` / `createdAt`) should be marked OPTIONAL on the schema - the entity-driven payload cannot carry them.
 
+## Test it
+
+Check that your plugin declares the entity, and test your `read` accessor like any other query of your service:
+
+```ts
+import { expect, it } from "bun:test";
+import { entityExtensionPoint } from "@checkstack/automation-backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+
+it("declares the incident entity", async () => {
+  const app = createTestPlugin({ plugin });
+  await app.boot();
+
+  const [call] = app.contributionsTo(entityExtensionPoint);
+  expect(call).toMatchObject({
+    method: "defineEntity",
+    args: [{ kind: "incident" }],
+  });
+});
+```
+
 ## How automations consume entities
 
 Two reactive consumers read entity state through each kind's `read` accessor, both kind-agnostically:

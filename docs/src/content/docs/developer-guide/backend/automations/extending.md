@@ -330,7 +330,12 @@ export function buildPostRequest({ config, token }: { config: PostConfig; token:
 const action = defineAction({
   // ... id, label, config, produces: messageArtifactType
   dryRun: async ({ config, getService }) => {
-    const connection = await (await getService(connectionStoreRef)).getConnection(config.connectionId);
+    const store = await getService(connectionStoreRef);
+    // `chatProvider` is the integration provider your plugin registered.
+    const connection = await store.getConnectionForProvider({
+      provider: chatProvider,
+      connectionId: config.connectionId,
+    });
     if (!connection) {
       return dryRunProblems({ problems: [`Connection not found: ${config.connectionId}`] });
     }
@@ -367,7 +372,6 @@ retired their per-action `sandbox` key (the OS sandbox is global-only)
 this way:
 
 ```ts
-
 // v1 is the current shape plus the removed key; the chain must end in the
 // current schema's input shape, which the compiler checks.
 type RunScriptConfigV1 = z.input<typeof runScriptConfigSchema> & {

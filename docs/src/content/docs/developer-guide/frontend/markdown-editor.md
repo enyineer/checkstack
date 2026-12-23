@@ -32,6 +32,7 @@ const [message, setMessage] = useState("");
 | `value` / `onChange` | required | Controlled value. `onChange` receives the string, not an event. |
 | `rows` | `4` | Visible rows. Both panes share a height derived from this. |
 | `showToolbar` | `true` | Formatting toolbar (bold, italic, link, code, lists, quote). |
+| `onMentionSearch` | - | Offers records to link when the author types `#`. See [Mentions](/checkstack/developer-guide/frontend/mentions/). |
 | `placeholder`, `id`, `disabled`, `className` | - | As on a plain textarea. |
 
 ## The preview renders through the real pipeline
@@ -60,7 +61,7 @@ submission explicitly instead:
 
 The toolbar's text transforms live in `MarkdownEditor.logic.ts` as pure
 functions over `{ value, selectionStart, selectionEnd }`, so every edge case is
-unit-tested without mounting a textarea. Behaviour worth knowing:
+unit-tested without mounting a textarea. Behavior worth knowing:
 
 - Marks **toggle**. Applying bold to already-bold text unwraps it rather than
   producing `****text****`.

@@ -7,6 +7,8 @@ A paging-sync provider mirrors the life of an on-call page (opened, escalated, a
 
 ## The shape of a provider plugin
 
+The PagerDuty names on this page are an example; no such plugin ships.
+
 A provider plugin depends only on `@checkstack/backend-api`, `@checkstack/common`, `@checkstack/oncall-backend-api` and, for its connection, `@checkstack/integration-backend-api`. It never imports `oncall-backend`. It registers two things, like a schedule provider:
 
 | Registration | Purpose |

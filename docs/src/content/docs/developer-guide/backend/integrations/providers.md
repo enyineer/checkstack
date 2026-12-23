@@ -10,12 +10,10 @@ An **integration provider** describes one kind of external system (Jira, Microso
 The interface lives in [`core/integration-backend-api/src/provider.ts`](https://github.com/enyineer/checkstack/blob/main/core/integration-backend-api/src/provider.ts):
 
 ```ts
-interface IntegrationProvider<TConnection = undefined>
-  extends Omit<RegistryDefinition<TConnection>, "config"> {
-  // From RegistryDefinition: id, label, description?, icon?
-
-  /** Site-wide connection config (schema, version, migrations). */
-  config: Versioned<TConnection>;
+interface IntegrationProvider<TConnection = unknown>
+  extends RegistryDefinition<TConnection> {
+  // From RegistryDefinition: id, label, description?, icon? and
+  // config (required): the connection settings (schema, version, migrations).
 
   /** Setup help shown on the provider's connections page. */
   documentation?: ProviderDocumentation;
@@ -37,7 +35,7 @@ interface ConnectionTestOutcome {
 }
 
 interface ProviderDocumentation {
-  setupGuide?: string; // markdown
+  setupGuide?: Text; // markdown
   examplePayload?: string; // JSON string
   headers?: Array<{ name: string; description: string }>;
   externalDocsUrl?: string;
@@ -56,7 +54,7 @@ The `id` is local; the registry namespaces it to `{pluginId}.{id}` (the provider
 
 ### Define the connection schema
 
-Use zod with the config helpers from `@checkstack/backend-api`. Credential fields MUST use `secret({ id })`: a provider's `config` is boot-validated, and a secret field without a stable `id` fails registration. The value is stored through the secrets service and never returned by the read procedures.
+Use zod with the config helpers from `@checkstack/backend-api`. Declare every credential with `secret()`. Give it an `id` when the field may be renamed later: the stored value is keyed by the id, which defaults to the field path. A secret must sit at a fixed field of an object, not inside an array or record, or registration fails. The value is stored through the secrets service and never returned by the read procedures.
 
 ```ts
 // src/provider.ts

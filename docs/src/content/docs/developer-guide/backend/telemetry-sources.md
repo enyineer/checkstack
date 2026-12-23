@@ -70,7 +70,7 @@ const cloudwatchSource = defineTelemetrySourceType({
   },
 });
 
-// In the plugin's register():
+// In the plugin's init:
 env
   .getExtensionPoint(telemetrySourceExtensionPoint)
   .register(cloudwatchSource);
@@ -134,7 +134,8 @@ import {
 } from "@checkstack/telemetry-backend-api";
 import { createIngestAuthenticator } from "@checkstack/ingest-utils";
 
-const verifier = env.getService(telemetryPushTokenVerifierRef);
+// In the plugin's init:
+const verifier = await env.getService(telemetryPushTokenVerifierRef);
 
 const authenticator = createIngestAuthenticator({
   lookup: createPushTokenLookup({

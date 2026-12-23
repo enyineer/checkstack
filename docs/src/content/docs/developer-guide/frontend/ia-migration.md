@@ -1,6 +1,6 @@
 ---
 title: "Migrating a plugin to IA routes"
-description: "Update a frontend plugin written against the old createRoutes, nav and accessRule API to IA placements, gates, synthesized settings routes and legacy redirects."
+description: "Update a frontend plugin from the old createRoutes, nav and accessRule API to IA placements, gates and settings pages."
 ---
 
 Checkstack's routes moved from per-plugin URL prefixes and plugin-chosen sidebar groups to an information architecture (IA) declared as data. Source that sets `nav`, `accessRule`, `manageCapability`, `title` or `standalone` no longer typechecks, and a route without an `ia` placement or a `gate` is a type error. This guide walks through the update for one plugin.

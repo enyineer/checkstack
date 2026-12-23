@@ -5,6 +5,18 @@ description: "How to use Dialog, Sheet, Popover and ShownOnceDialog from @checks
 
 `Dialog` from `@checkstack/ui` is the modal primitive for forms and confirmations. `DialogContent` takes a `size` and an `anchor` prop that control its width and where it sits in the viewport.
 
+## Size
+
+| `size` | Widest | Use for |
+| --- | --- | --- |
+| `sm` | 24rem | A short question |
+| `default` | 32rem | A form with a few fields |
+| `lg` | 42rem | A longer form |
+| `xl` | 56rem | Two columns, a diff |
+| `full` | 90% of the window | A large preview |
+
+A form with several sections, or one a person returns to, is a page: see [Editor pages](/checkstack/developer-guide/frontend/editor-pages/).
+
 ## Anchor
 
 By default a dialog is vertically centered (`anchor="center"`). A centered dialog re-centers whenever its height changes. If the content grows after the dialog opens (a picker loading its list, a validation message appearing, a section that shows on selection), the controls under the pointer move between mouse-down and mouse-up, and the click lands on the wrong element or on nothing.

@@ -1,9 +1,9 @@
 ---
-title: "GitOps Entity Kinds"
-description: "This guide explains how plugin developers register entity kinds and kind extensions for the GitOps reconciliation system."
+title: "GitOps entity kinds"
+description: "Let teams manage your plugin's objects from Git: register a kind, extend another plugin's kind, document and test both."
 ---
 
-This guide explains how plugin developers register entity kinds and kind extensions for the GitOps reconciliation system.
+Register an entity kind and teams can manage your plugin's objects as YAML files in Git. You can also extend a kind of another plugin with your own fields.
 
 > [!NOTE]
 > Looking for the list of kinds Checkstack ships out of the box and the YAML schemas an operator can use? See [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/).
@@ -43,7 +43,7 @@ Plugins can also **extend** existing kinds by adding namespaced spec fields (e.g
    └────────────┘ └────────────┘ └────────────┘
 ```
 
-## Descriptor Format
+## Descriptor format
 
 All YAML descriptors follow the Kubernetes-inspired envelope format:
 
@@ -63,7 +63,7 @@ spec:                                  # Required. The fields of the kind.
     tier: "1"
 ```
 
-## Registering a Kind
+## Register a kind
 
 Register kinds from your plugin's `init`, on the extension point handle `env.getExtensionPoint(entityKindExtensionPoint)` returns (`register()` only declares; the loader rejects `getExtensionPoint` there). Registration is buffered behind the extension point, so load order does not matter. Pass the services the callbacks reconcile through as lazy accessors, since they run long after `init` returns.
 
@@ -86,6 +86,7 @@ export default createBackendPlugin({
         env.getExtensionPoint(entityKindExtensionPoint).register({
           apiVersion: CHECKSTACK_API_VERSION,
           kind: "Item",
+          label: "Item",
           specSchema: z.object({
             // Define the fields that appear under `spec:` in the YAML
           }),
@@ -115,7 +116,7 @@ export default createBackendPlugin({
 
 ### Write through the domain service, never the tables
 
-A kind's `reconcile` and `delete` must call the SAME service function the plugin's RPC router calls for that write, not insert, update or delete rows itself. The router's write does more than the row: entity tombstones that other plugins clean up from, automation triggers, notification resources, cache invalidation, recomputes, realtime broadcasts and validation. A GitOps write that skips them leaves stale data behind on every pod. Every built-in kind follows this (for example `catalog-backend/src/services/catalog-writes.ts`, `healthcheck-backend/src/config-mutations.ts`, `slo-backend/src/objective-writes.ts`, `automation-backend/src/automation-writes.ts`), and each plugin has a `*-gitops-parity.test.ts` that drives the router and the kind with the same fakes and compares the side effects. `scripts/gitops-kinds-use-services.test.ts` fails when a file that registers a kind writes a table directly or imports a drizzle schema module as a value.
+A kind's `reconcile` and `delete` must call the SAME service function the plugin's RPC router calls for that write, not insert, update or delete rows itself. The router's write does more than the row: entity tombstones that other plugins clean up from, automation triggers, notification resources, cache invalidation, recomputes, realtime broadcasts and validation. A GitOps write that skips them leaves stale data behind on every pod. Every built-in kind follows this (for example `catalog-backend/src/services/catalog-writes.ts`, `healthcheck-backend/src/config-mutations.ts`, `slo-backend/src/objective-writes.ts`, `automation-backend/src/automation-writes.ts`), and each plugin has a `*-gitops-parity.test.ts` that drives the router and the kind with the same fakes and compares the side effects. In this repository, `scripts/gitops-kinds-use-services.test.ts` fails when a file that registers a kind writes a table directly or imports a drizzle schema module as a value.
 
 A shared write function that a procedure's framework-run effects (`meta.emits`, `meta.deletes`) would normally follow takes a `caller: "rpc" | "internal"` argument and runs them itself for `"internal"` with `runDeclaredProcedureEffects` from `@checkstack/backend-api`, so they happen exactly once on either path.
 
@@ -222,23 +223,25 @@ An object that a GitOps manifest manages is read-only in the UI and over the API
 
 ```typescript
 updateSystem: proc({
-  operationType: "mutation",
   userType: "user",
-  access: catalogAccess.system.manage,
+  access: [catalogAccess.system.manage],
   instanceAccess: { by: "id", idParam: "id" },
   gitops: { kind: "System", idParam: "id" }, // input field that carries the entity id
-  ai: { effect: "write", description: "Update a system" },
+  ai: { label: "Update system", effect: "mutate", description: "Update a system" },
 })
 ```
 
 `kind` is the GitOps kind, `idParam` the input field holding the managed entity's id. The pipeline asks `coreServices.gitopsLock` (provided by gitops-backend) and throws FORBIDDEN `"<kind> is managed by GitOps and cannot be modified manually."` for a locked object, after authorization and before the handler. Never hand-write the check in a handler. Test each declared procedure both ways, locked (FORBIDDEN, handler untouched) and unlocked (handler reached); `core/catalog-backend/src/gitops-lock.test.ts` shows the table form with a coverage assertion that the cases equal exactly the procedures declaring `meta.gitops`.
 
-### `EntityKindDefinition<TSpec>` Interface
+### `EntityKindDefinition<TSpec>`
 
 | Property | Type | Description |
 |----------|------|-------------|
 | `apiVersion` | `string` | API version (e.g., `"checkstack.io/v1"`) |
 | `kind` | `string` | Unique kind name (e.g., `"System"`, `"Healthcheck"`) |
+| `label` | `Text` | Name people read for the kind. Required |
+| `description`, `icon` | `Text`, `PluginIcon` | Optional sentence (default `docs.summary`) and icon for the Kind registry |
+| `deleteProcedure` | `ProcedureWithMeta` | Required together with `delete`: the API procedure that deletes the same object |
 | `specSchema` | `z.ZodType<unknown, TSpec>` | Zod schema for the `spec` section; `TSpec` is its INPUT type (`z.input<typeof schema>`) |
 | `reconcile` | `(params) => Promise<{ entityId }>` | Create/update handler |
 | `delete` | `(params) => Promise<void>` | Optional cleanup handler |
@@ -250,7 +253,7 @@ updateSystem: proc({
 
 `register(definition)` takes only the definition. The handle from `env.getExtensionPoint(entityKindExtensionPoint)` is bound to your plugin, so the registry groups kinds by the plugin's `title` and links each kind to its owner without you passing metadata.
 
-### Reconcile Parameters
+### Reconcile parameters
 
 ```typescript
 reconcile: async ({
@@ -260,7 +263,7 @@ reconcile: async ({
 }) => { ... }
 ```
 
-### Delete Parameters
+### Delete parameters
 
 ```typescript
 deleteProcedure: itemsContract.deleteItem, // required whenever `delete` is set
@@ -271,22 +274,24 @@ delete: async ({
 }) => { ... }
 ```
 
-A kind that deletes must name the contract procedure the API deletes the same object with (`deleteProcedure`); the type rejects a `delete` without it. After `delete` succeeds the registry runs that procedure's declared `deletes` effect, so a GitOps delete releases the object's team grants exactly like the API delete (`autoAuthMiddleware`). When the procedure declares `deletes` and the auth service is not bound yet, the delete fails before anything is removed. `scripts/gitops-kind-docs.test.ts` checks that every deletable kind whose object is team-scopable names a procedure that releases grants on the object's own resource type.
+A kind that deletes must name the contract procedure the API deletes the same object with (`deleteProcedure`); the type rejects a `delete` without it. After `delete` succeeds the registry runs that procedure's declared `deletes` effect, so a GitOps delete releases the object's team grants exactly like the API delete (`autoAuthMiddleware`). When the procedure declares `deletes` and the auth service is not bound yet, the delete fails before anything is removed. In this repository, `scripts/gitops-kind-docs.test.ts` checks that every deletable kind whose object is team-scopable names a procedure that releases grants on the object's own resource type.
 
-## Registering a Kind Extension
+## Extend another kind
 
 Extensions let a plugin add namespaced fields to another plugin's kind. For example, the healthcheck plugin extends `System` to allow health check assignments:
 
 ```typescript
-// healthcheck-backend/src/index.ts
-kindRegistry.registerKindExtension({
+// In `init`:
+const kinds = env.getExtensionPoint(entityKindExtensionPoint);
+
+kinds.registerKindExtension({
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "System",
-  namespace: "healthcheck",   // Fields appear under spec.healthcheck
+  namespace: "healthchecks",  // Fields appear under spec.healthchecks
 
   specSchema: z.array(
     z.object({
-      ref: entityRefSchema,                             // { kind, name }
+      ref: entityRefTo("Healthcheck"),                  // { kind: "Healthcheck", name }
       degradedThreshold: z.number().int().min(1).optional(),
       unhealthyThreshold: z.number().int().min(1).optional(),
     }),
@@ -294,8 +299,8 @@ kindRegistry.registerKindExtension({
 
   reconcile: async ({ entity, extensionSpec, entityId, context }) => {
     // `entityId` is the System's plugin-specific ID (from the base reconciler).
-    // `extensionSpec` is spec.healthcheck PARSED with specSchema (defaults applied).
-    for (const entry of extensionSpec) {
+    // `extensionSpec` is spec.healthchecks PARSED with specSchema (defaults applied).
+    for (const entry of extensionSpec ?? []) {
       const configId = await context.resolveEntityRef({
         kind: entry.ref.kind,
         entityName: entry.ref.name,
@@ -308,13 +313,13 @@ kindRegistry.registerKindExtension({
 });
 ```
 
-### `EntityKindExtensionDefinition<TExtensionSpec>` Interface
+### `EntityKindExtensionDefinition<TExtensionSpec>`
 
 | Property | Type | Description |
 |----------|------|-------------|
 | `apiVersion` | `string` | API version of the kind being extended |
 | `kind` | `string` | The kind being extended (e.g., `"System"`) |
-| `namespace` | `string` | Unique namespace under `spec` (convention: your plugin ID) |
+| `namespace` | `string` | Unique namespace under `spec` (your plugin id, or your plugin id and a hyphenated suffix) |
 | `specSchema` | `z.ZodType<TExtensionSpec>` | Zod schema for the extension fields (should be `.optional()`); `reconcile` gets the namespace's value parsed with it |
 | `reconcile` | `(params) => Promise<void>` | Called with the base kind's `entityId` |
 | `docs` | `KindExtensionDocs` | Summary, description and an example of the namespace |
@@ -322,11 +327,11 @@ kindRegistry.registerKindExtension({
 
 `registerKindExtension(definition)` is bound to your plugin the same way, so the extension is credited to it on the kind's page.
 
-### Extension Registration Order
+### Registration order
 
 Extensions can be registered **before** the base kind is registered. The registry stores them and merges them once the base kind is registered. This removes cross-plugin load-order dependencies.
 
-## Entity References
+## Reference another entity
 
 Use Kubernetes-style structured references to create dependencies between entities:
 
@@ -355,13 +360,13 @@ const mySchema = z.object({
 
 `toGitOpsSpec` uses it for every mapped reference field. `entityRefSchema` (any kind) remains for code that reads references generically.
 
-### Automatic Dependency Resolution
+### Apply order
 
 The reconciliation engine automatically detects entity refs in specs using `extractEntityRefs()`. This walks the entire spec tree and collects all objects matching `{ kind, name }`. These are used to build a dependency graph and reconcile entities in topological order (dependencies first).
 
-**You don't need to do anything special** - just use the `entityRefSchema` in your spec and the engine handles the rest.
+You need no extra code: use `entityRefTo(kind)` in your spec and the engine orders the entities.
 
-## Reconciliation Lifecycle
+## What a sync does
 
 The GitOps sync engine follows a strict **Collect → Sort → Reconcile** lifecycle:
 
@@ -418,7 +423,7 @@ Next to the current provenance row, GitOps keeps a per-entity **sync history** i
 
 A resync of an unchanged, synced entity is never an event. History is bounded: each entity keeps its newest 50 events, older ones are pruned when a new event is appended. Writing history never fails a sync; an error is logged and the provenance row stays the source of truth.
 
-Read it with `gitops.listProvenanceEvents` (default `provenance.read` rule, `meta.ai` read). The system hub uses it for a system's "Recent changes":
+Read it with `gitops.listProvenanceEvents` (the default rule `gitops.provenance.read`, and only for ids the caller can read). The system hub uses it for a system's "Recent changes":
 
 ```ts
 const { events } = await gitopsClient.listProvenanceEvents({
@@ -429,7 +434,7 @@ const { events } = await gitopsClient.listProvenanceEvents({
 // newest first: [{ outcome: "updated", hash, previousHash, at, repository, filePath, ... }]
 ```
 
-### Secret References
+### Secret references
 
 Use `${{ secrets.NAME }}` template syntax for sensitive values that should be resolved from the GitOps secret store:
 
@@ -452,7 +457,7 @@ const postgresConfigSchema = z.object({
 });
 ```
 
-#### Security Model
+#### How secrets stay safe
 
 Secrets are **not pre-resolved** in the spec. Instead:
 
@@ -490,24 +495,30 @@ interface ReconcileContext {
   resolveSecretsBySchema: <T>(params: {
     value: T;
     schema: z.ZodTypeAny;
-  }) => Promise<T>;
+  }) => Promise<{ resolved: T; warnings: string[] }>;
+
+  /** Show a warning next to the entity in the sync status. Absent in previews. */
+  addWarning?: (message: string) => void;
 }
 ```
 
 **Usage in a reconciler:**
 
 ```typescript
-reconcile: async ({ entity, context }) => {
+reconcile: async ({ entity, existingEntityId, context }) => {
   // Look up the strategy to get its typed schema (with x-secret annotations)
   const strategy = registry.getStrategy(entity.spec.strategy);
 
-  // Resolve secrets using the strategy's schema — only x-secret fields are resolved
-  const resolvedConfig = await context.resolveSecretsBySchema({
+  // Resolve secrets using the strategy's schema. Only x-secret fields are resolved.
+  const { resolved, warnings } = await context.resolveSecretsBySchema({
     value: entity.spec.config,
     schema: strategy.config.schema,
   });
+  // A template in a field that is not a secret stays as it is. Tell the author.
+  for (const warning of warnings) context.addWarning?.(warning);
 
-  await createConfiguration({ config: resolvedConfig });
+  const id = existingEntityId ?? (await createConfiguration({ config: resolved })).id;
+  return { entityId: id };
 }
 ```
 
@@ -531,17 +542,19 @@ export const widgetDocs: KindDocsInput = {
   notes: ["Gotchas worth knowing."],
 };
 
-kindRegistry.register({
+kinds.register({
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "Widget",
+  label: "Widget",
   specSchema,
   docs: widgetDocs,
   reconcile,
-  delete,
+  delete: deleteWidget,
+  deleteProcedure: widgetContract.deleteWidget,
 });
 ```
 
-Keep the schema and docs as exported constants apart from the `reconcile` code, so a test can register them without services. Every example must validate: the repository test `scripts/gitops-kind-docs.test.ts` assembles the real registry and runs `validateKindDocs` over every kind and extension, so an example that drifts from its schema fails CI.
+Keep the schema and docs as exported constants apart from the `reconcile` code, so a test can register them without services. Every example must validate: in this repository, `scripts/gitops-kind-docs.test.ts` checks the examples of every kind and extension. In your plugin, parse your examples in a test (see [Test it](#test-it)).
 
 ### Semantic checks with `validate`
 
@@ -591,123 +604,44 @@ Add a modeline at the top of a file (the Kind registry shows the exact line per 
 
 The schemas are closed (`additionalProperties: false`), so a typo is flagged in the editor. Polymorphic config variants (a strategy or action config) are not part of the editor schema; they are listed in the Kind registry.
 
-## Kind Registry Browser
+## Kind registry page
 
 The **Kind registry** page (**Settings > Personal > Developer tools > Kind registry**, `/settings/developer/kind-registry`) is the live reference for every kind registered on the instance. It has an overview (repository layout, multi-document files, apply order, secrets, drift and orphans), a searchable list of kinds grouped by plugin, a page per kind (about, fields, examples, extensions, variants, editor setup) with deep links such as `?kind=System&tab=fields`, and a **Validate YAML** panel that calls `gitops.validateManifest`.
 
 Access is controlled by the `gitops.kinds.read` access rule (granted to all authenticated users by default).
 
-## Example: Full Kind + Extension Registration
+## Test it
 
-Here is a complete real-world example showing how the catalog and healthcheck plugins cooperate:
+Parse your documented examples with your schema, and call `reconcile` with a fake service. Keep the definition in an exported function so a test can build it without a server:
 
-**Catalog plugin** registers `kind: System`:
+```ts
+import { expect, it } from "bun:test";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import { widgetKind, widgetSpec } from "./gitops-kind";
 
-```typescript
-// catalog-backend/src/index.ts
-kindRegistry.register({
-  apiVersion: CHECKSTACK_API_VERSION,
-  kind: "System",
-  specSchema: z.object({}),
+it("creates the widget and returns its id", async () => {
+  const spec = { size: 3 };
+  expect(widgetSpec.safeParse(spec).success).toBe(true);
 
-  reconcile: async ({ entity, existingEntityId, context }) => {
-    const displayName = entity.metadata.title ?? entity.metadata.name;
-    if (existingEntityId) {
-      await entityService.updateSystem(existingEntityId, { name: displayName });
-      return { entityId: existingEntityId };
-    }
-    const system = await entityService.createSystem({ name: displayName });
-    return { entityId: system.id };
-  },
-
-  deleteProcedure: catalogContract.deleteSystem,
-  delete: async ({ entityId }) => {
-    if (entityId) await entityService.deleteSystem(entityId);
-  },
+  const kind = widgetKind({ widgets: { create: async () => ({ id: "widget-1" }) } });
+  const result = await kind.reconcile({
+    entity: {
+      apiVersion: "checkstack.io/v1",
+      kind: "Widget",
+      metadata: { name: "my-widget" },
+      spec,
+    },
+    context: {
+      logger: createMockLogger(),
+      resolveEntityRef: async () => undefined,
+      resolveSecretsBySchema: async ({ value }) => ({ resolved: value, warnings: [] }),
+    },
+  });
+  expect(result).toEqual({ entityId: "widget-1" });
 });
 ```
 
-**Healthcheck plugin** extends `System` and registers `kind: Healthcheck`:
-
-```typescript
-// healthcheck-backend/src/healthcheck-gitops-kinds.ts
-kindRegistry.register({
-  apiVersion: CHECKSTACK_API_VERSION,
-  kind: "Healthcheck",
-  specSchema: z.object({
-    strategy: z.string().min(1),
-    intervalSeconds: z.number().int().min(1),
-    config: z.record(z.string(), z.unknown()),
-  }),
-  reconcile: async ({ entity, existingEntityId, context }) => {
-    // Look up strategy — its typed schema carries x-secret annotations
-    const strategy = registry.getStrategy(entity.spec.strategy);
-
-    // Resolve secrets using the strategy's schema
-    const resolvedConfig = await context.resolveSecretsBySchema({
-      value: entity.spec.config,
-      schema: strategy.config.schema,
-    });
-    return { entityId: configId };
-  },
-});
-
-kindRegistry.registerKindExtension({
-  apiVersion: CHECKSTACK_API_VERSION,
-  kind: "System",
-  namespace: "healthcheck",
-  specSchema: z.array(
-    z.object({
-      ref: entityRefSchema,
-      degradedThreshold: z.number().int().min(1).optional(),
-      unhealthyThreshold: z.number().int().min(1).optional(),
-    }),
-  ).optional(),
-  reconcile: async ({ extensionSpec, entityId, context }) => {
-    // Assign health checks to the system
-    for (const entry of extensionSpec) {
-      const configId = await context.resolveEntityRef({
-        kind: entry.ref.kind,
-        entityName: entry.ref.name,
-      });
-      if (configId) {
-        await assignToSystem({ systemId: entityId, configId });
-      }
-    }
-  },
-});
-```
-
-**Resulting YAML**:
-
-```yaml
-apiVersion: checkstack.io/v1
-kind: System
-metadata:
-  name: payment-api
-  title: Payment API
-spec:
-  healthchecks:
-    - ref:
-        kind: Healthcheck
-        name: payment-db-check
-      degradedThreshold: 2
-      unhealthyThreshold: 5
----
-apiVersion: checkstack.io/v1
-kind: Healthcheck
-metadata:
-  name: payment-db-check
-spec:
-  strategy: healthcheck-postgres.postgres
-  intervalSeconds: 60
-  config:
-    host: db.internal
-    port: 5432
-    database: payments
-    user: monitor
-    password: "${{ secrets.payment-db-password }}"
-```
+For a complete kind and its registration, read [`catalog-gitops-kinds.ts`](https://github.com/enyineer/checkstack/blob/main/core/catalog-backend/src/catalog-gitops-kinds.ts) and [`catalog-gitops-register.ts`](https://github.com/enyineer/checkstack/blob/main/core/catalog-backend/src/catalog-gitops-register.ts).
 
 ## Documenting polymorphic spec fields
 
@@ -722,14 +656,14 @@ Use the eager method when the docs derive from data that is fully
 available at registration time:
 
 ```ts
-kindRegistry.registerSpecSchemaDocumentation({
+kinds.registerSpecSchemaDocumentation({
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "Healthcheck",
   fieldPath: "collectors[].config",
-  variantId: "healthcheck.http",
+  variantId: "healthcheck-http.request",
   label: "HTTP collector",
   schema: httpCollectorConfigSchema,
-  conditions: [{ fieldPath: "config", variantIds: ["healthcheck.http"] }],
+  conditions: [{ fieldPath: "config", variantIds: ["healthcheck-http.http"] }],
 });
 ```
 
@@ -746,7 +680,7 @@ queried), so the entries it returns always reflect the current registry
 state, order-independently:
 
 ```ts
-kindRegistry.registerSpecSchemaDocumentationProvider(() =>
+kinds.registerSpecSchemaDocumentationProvider(() =>
   actionRegistry.getActions().map((action) => ({
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "Automation",
@@ -776,24 +710,24 @@ ready-to-copy YAML examples, see
 
 ## Troubleshooting
 
-### Kind Not Appearing in Registry
+### The kind is missing in the registry
 
-1. Verify your plugin is loaded (check Admin → Plugins)
+1. Verify your plugin is loaded (**Settings > Platform > Plugins**)
 2. Ensure `entityKindExtensionPoint` is imported from `@checkstack/gitops-backend-api`
 3. Check that `register()` is called from `init`, on the handle returned by `env.getExtensionPoint(entityKindExtensionPoint)` (calling `getExtensionPoint` in `register()` throws)
 
-### Extension Not Merging
+### An extension does not appear
 
 1. Verify the `apiVersion` and `kind` match the base kind exactly
 2. Check that the `namespace` is unique (no other extension uses the same namespace for the same kind)
 3. Extension schemas should be `.optional()` so descriptors without the extension still validate
 
-### Reconcile Not Called
+### `reconcile` is not called
 
 1. Verify the provider's path pattern matches your YAML file location
-2. Check the Sync Status tab for error messages
+2. Read the error in the **Sync status** section of **Settings > Organization > GitOps**
 3. Ensure the `apiVersion` and `kind` in your YAML match a registered kind
 
-### Dependency Cycle Detected
+### A dependency cycle is reported
 
 The reconciler rejects circular entity references. Check the error message for the cycle path and restructure your descriptors to break the cycle.

@@ -57,7 +57,7 @@ The platform never branches on a strategy id. How a method behaves is declared:
 
 `clientFlow` is declared once, in `@checkstack/auth-common` (`AuthClientFlow`), and served unchanged to the login page. Labels are `Text`.
 
-| Flow | Behaviour |
+| Flow | Behavior |
 |------|-----------|
 | `{ type: "redirect", target }` | The browser navigates to a URL your plugin serves (SAML). |
 | `{ type: "form", target, fields, submitLabel? }` | The login page collects `fields` and POSTs them as JSON (LDAP). A field is `{ name, label, type, placeholder?, description?, autocomplete?, required? }`; `type` is open (`text`, `password`, `email`, `otp`, `tel`, `url`, `number` render natively, anything else falls back to text). |

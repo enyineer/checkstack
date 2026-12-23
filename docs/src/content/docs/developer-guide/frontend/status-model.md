@@ -23,7 +23,7 @@ A seventh value, `neutral` (`StatusOrNeutral`), marks a value that carries no st
 | `down` | diamond | Down |
 | `maintenance` | hatched square | Maintenance |
 | `nodata` | dashed outline | No data |
-| `paused` | two bars, uncoloured | Paused |
+| `paused` | two bars, uncolored | Paused |
 
 Each kind has a distinct shape, so a status never depends on color alone.
 

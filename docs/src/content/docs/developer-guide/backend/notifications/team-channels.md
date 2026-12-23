@@ -11,6 +11,7 @@ A strategy opts in with the optional `team` field of `NotificationStrategy`. The
 
 ```ts
 // plugins/notification-slack-backend/src/index.ts
+capabilities: { team: true }, // registration fails without it
 team: {
   // Stored per channel, so it is versioned like any stored config.
   address: new Versioned({ version: 1, schema: slackUserConfigSchema }),
@@ -74,7 +75,7 @@ A new channel, and a channel whose address changed, is unverified and receives n
 
 Every URL in an address passes the outbound egress guard before it is stored, so a manager cannot point a channel at cloud metadata or another blocked host.
 
-`updateTeamChannel` with a changed address works like create: the address is validated (secret fields left blank keep the stored value, `mergeKeptSecrets`), `verifiedAt` is cleared and a fresh code is sent to the new address, returned as `code`. A rename or a schedule change keeps the verification.
+`updateTeamChannel` with a changed address works like create: the address is validated (secret fields left blank keep the stored value), `verifiedAt` is cleared and a fresh code is sent to the new address, returned as `code`. A rename or a schedule change keeps the verification.
 
 ## Who may manage a team's channels
 
@@ -116,6 +117,19 @@ Team channels reuse the personal delivery machinery rather than a copy of it. Th
 - **Digests.** The digest flush job claims held items as before; `routeDigestDelivery` hands a `team-channel:` group to `teamChannels.deliverDigest` (which re-resolves the channel and drops the items when it was removed, turned off or re-addressed) and everything else to the person path. Claims, leases and retries are shared.
 - **Acknowledge.** When `notifyFollowers` carries `acknowledge` and the event is not a resolve, one interaction handle per channel is minted for the channel's recipient id where the strategy reports `interactions.isEnabled`. A click acts as the Checkstack user linked to the clicking chat account. An unlinked click is linked in two confirmed steps. First, `startClickerChatLink` issues a challenge whose verification user is the clicking chat account (`clickerPrincipalId`), so the per-user issue budget counts per clicker, never per channel; the reply carries only the link (`linkClicker=<strategyId>:<externalUserId>`), no code. The signed-in person who opens it calls `claimChatLink`, which records the claim in `notification_chat_link_claims` (one row per chat account, 15 minutes, shared Postgres so every pod sees it). The chat account's next click spends the claim (delete-returning) and issues a normal personal code bound to the CLAIMING user with `startChatLink({ claimed: true })`, in a reply that names that user. Only the claimant can redeem it through `confirmChatLink` without `clicker`; `confirmChatLink` with `clicker` always returns `expired`. So a code typed into the wrong session never links anyone.
 
+## Test your team destination
+
+```ts
+import { expect, it } from "bun:test";
+import { myStrategy } from "./strategy";
+
+it("never shows the webhook token", () => {
+  const address = { webhookUrl: "https://chat.example.com/hooks/s3cret" };
+  expect(myStrategy.team!.describe({ address })).not.toContain("s3cret");
+  expect(myStrategy.team!.toRecipient({ address }).contact).toBe(address.webhookUrl);
+});
+```
+
 ## Where the state lives
 
 | State | Storage |
@@ -130,7 +144,7 @@ Team channels reuse the personal delivery machinery rather than a copy of it. Th
 | Threads | `notification_team_thread_messages` |
 | Code rate limit | Shared cache, fixed one-minute window per team |
 
-Every read resolves from Postgres or the shared cache, so each pod answers the same. When a team is deleted, a work-queue hook on `auth.teamGrantsChanged` (one pod claims each change) removes its channels, their stored addresses and its follows.
+Every read resolves from Postgres or the shared cache, so each pod answers the same. When a team is deleted, a work-queue listener on `authGrantHooks.teamGrantsChanged` (one pod claims each change) removes its channels, their stored addresses and its follows.
 
 ## AI
 

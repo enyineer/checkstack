@@ -23,7 +23,7 @@ see [Adding a tour chapter](/checkstack/developer-guide/frontend/tour-chapters/)
 
 The dismissal table (`user_tip_dismissal`) has a composite primary key on
 `(user_id, tip_id)`, so dismissing the same tip twice is a no-op. When a user
-is deleted, their dismissals are cleaned up via the `auth.userDeleted` hook.
+is deleted, their dismissals are cleaned up via the `coreHooks.userDeleted` hook.
 
 ## Persistence model
 
@@ -63,7 +63,7 @@ import { catalogContract, pluginMetadata } from "@checkstack/catalog-common";
   plugin={pluginMetadata}
   id="systems.create"
   title="Add your first system"
-  description="Systems are the things you monitor — services, hosts, jobs."
+  description="Systems are the things you monitor: services, hosts, jobs."
   side="bottom"
   align="end"
   gate={{ procedure: catalogContract.createSystem }}
@@ -152,6 +152,39 @@ describe. Never gate a tip on a bare global `useAccess(rule)`: a team-scoped
 manager holds no global rule. When the verdict is false the tip is hidden, or
 shows the `readOnly` wording (no action) when you provide one. The wrapped
 element of a `<Tip>` always renders; only the lightbulb is gated.
+
+## Test it
+
+Render the tip for someone who may not do what it suggests:
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { expect, it } from "bun:test";
+import { mockApi, renderPlugin, userPersona } from "@checkstack/test-utils-frontend";
+import { TipsApi } from "@checkstack/tips-common";
+import { TipBanner } from "@checkstack/tips-frontend";
+import { pluginMetadata, widgetsContract } from "@checkstack/widgets-common";
+
+it("offers no action to someone who may not create a widget", async () => {
+  const view = await renderPlugin({
+    ui: (
+      <TipBanner
+        plugin={pluginMetadata}
+        id="welcome"
+        gate={{ procedure: widgetsContract.createWidget }}
+        readOnly={{ description: "Widgets are what you look after." }}
+        title="Start here"
+        description="Add a widget to begin."
+        action={{ label: "Add a widget", onClick: () => {} }}
+      />
+    ),
+    as: userPersona(), // signed in, holds no rule
+    apis: [mockApi(TipsApi, { listDismissed: async () => ({ dismissed: [] }) })],
+  });
+  await view.findByText("Widgets are what you look after.");
+  expect(view.queryByText("Add a widget")).toBeNull();
+});
+```
 
 ## Tip ID conventions
 

@@ -1,6 +1,6 @@
 ---
-title: Digests, threads and interactive buttons
-description: How quiet hours and digests, threaded updates and chat acknowledge buttons work, and how a strategy or domain plugin takes part.
+title: "Digests, threads and interactive buttons"
+description: "How quiet hours and digests, threaded updates and chat acknowledge buttons work, and how a strategy or domain plugin takes part."
 ---
 
 External delivery has three optional capabilities on top of `strategy.send`: holding notifications for a digest, threading follow-ups under the first message, and interactive buttons that call back into Checkstack. This page describes the contracts and the storage behind them. For the base strategy contract see [Notification strategies](/checkstack/developer-guide/backend/notifications/strategies/).
@@ -17,7 +17,7 @@ All of it is durable Postgres state in `notification-backend`'s schema, so every
 | `notification_thread_messages` | The external message id per (thread key, channel, recipient) |
 | `notification_interaction_actions` | Server-side button handles (a UUID that fits Telegram's 64 byte `callback_data`) |
 | `notification_channel_identities` | Chat user id to Checkstack user, created by the confirm-link flow |
-| `notification_channel_link_requests` | Pending link confirmations (15 minutes) |
+| `notification_chat_link_claims` | A chat account somebody asked to link from a team channel (15 minutes) |
 | `notification_interaction_replays` | Seen signed deliveries, so a replay does nothing |
 
 ## Quiet hours and digests
@@ -43,9 +43,10 @@ Two pods therefore receive disjoint sets, and settling (`finish`, `releaseForRet
 
 ### Rendering a digest natively
 
-A strategy implements the optional `sendDigest` to render a `NotificationDigest` its own way. Without it the platform sends a plain-text digest through `send`.
+A strategy implements the optional `sendDigest` to render a `NotificationDigest` its own way. Without it the platform sends a plain-text digest through `send`. Declare the capability too: registration fails when a member and its flag disagree.
 
 ```ts
+capabilities: { digest: true },
 sendDigest: async ({ digest, contact, strategyConfig, userConfig, logger }) => {
   // digest.reason: "quiet-hours-ended" | "hourly" | "daily"
   // digest.items: up to 25 payloads, digest.totalCount: all held items
@@ -54,7 +55,7 @@ sendDigest: async ({ digest, contact, strategyConfig, userConfig, logger }) => {
 },
 ```
 
-`toRichDigest` in `notification-backend` produces a bounded, http(s)-only model that every built-in renderer uses.
+`toRichDigest` from `@checkstack/notification-backend-api` produces a bounded, http(s)-only model that every built-in renderer uses.
 
 ## Threads
 
@@ -123,6 +124,7 @@ await asUser.forPlugin(TriageApi).acknowledgeSystem({ systemId });
 ### Implementing `interactions` in a strategy
 
 ```ts
+capabilities: { interactions: true }, // registration fails without it
 interactions: {
   isEnabled: ({ strategyConfig }) => Boolean(strategyConfig.signingSecret),
   handle: async ({ request, strategyConfig, now }) => {
@@ -159,6 +161,31 @@ const outcome = await directAcknowledge.acknowledge({
 ```
 
 It runs the stored action AS the handle's recipient, so the owning plugin enforces the same access rules as the UI. A handle minted for someone else, for another channel, or an expired one is refused. `NotificationSendContext.notificationId` lets a strategy key its delivery on the notification so a retried delivery is idempotent. The voice platform uses this: see [Voice platform](/checkstack/developer-guide/backend/voice/).
+
+## Test it
+
+Call the members of your strategy directly. A digest needs no database, and a handler needs only the raw request:
+
+```ts
+import { expect, it } from "bun:test";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import { myStrategy } from "./strategy";
+
+it("refuses a click with a wrong signature", async () => {
+  const result = await myStrategy.interactions!.handle({
+    request: {
+      method: "POST",
+      url: "https://checkstack.example.com/api/notification/interactions/my-plugin.my",
+      headers: new Headers({ "x-signature": "wrong" }),
+      rawBody: "{}",
+    },
+    strategyConfig: { signingSecret: "secret" },
+    logger: createMockLogger(),
+    now: new Date(),
+  });
+  expect(result).toMatchObject({ kind: "respond", response: { status: 401 } });
+});
+```
 
 ## AI parity
 

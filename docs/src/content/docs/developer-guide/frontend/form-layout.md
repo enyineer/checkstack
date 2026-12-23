@@ -122,6 +122,6 @@ import { SuggestInput } from "@checkstack/ui";
 | `scripts/form-layout.test.ts` | frontend code has a raw `<label>` (use `Label` or `FormRow`), a `<datalist>` or `list=` on an input, an `h-*` class on a control, or a grid / flex container whose direct children hold two or more labeled controls (use `FormGrid`) |
 | `scripts/form-parts.test.ts` | a label, hint or placeholder says "optional", an input is padded for a hand-placed icon, a `<form>` lets the browser report problems, or a page guards unsaved changes without a save bar |
 | `core/ui/src/components/controlHeight.test.tsx` | a control in `@checkstack/ui` does not carry the shared height, or carries another `h-*` |
-| `bun run storybook:test` | rows side by side in a `FormGrid` story do not share their control top (measured in Chromium) |
+| `bun run check:storybook` | rows side by side in a `FormGrid` story do not share their control top (measured in Chromium) |
 
 An inline pair (a switch or checkbox next to its caption in one `flex` row) is not a labeled column and is allowed.

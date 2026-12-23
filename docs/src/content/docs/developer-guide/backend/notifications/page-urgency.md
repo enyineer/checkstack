@@ -1,5 +1,5 @@
 ---
-title: Page urgency and notifyUsers
+title: "Page urgency and notifyUsers"
 description: "Send a page that bypasses quiet hours and digests: the notifyUsers procedure, call flow ids and the guards that keep pages from being held."
 ---
 
@@ -7,7 +7,7 @@ A page is a notification that must reach one person now and needs an acknowledge
 
 ## The payload fields
 
-`NotificationPayload` (in `@checkstack/backend-api`) carries two optional fields for this:
+`NotificationPayload` (in `@checkstack/notification-backend-api`) carries two optional fields for this:
 
 ```ts
 interface NotificationPayload {
@@ -23,15 +23,17 @@ A strategy may use `urgency` to pick a more intrusive route, and declares that w
 
 ## Sending a page: notifyUsers
 
-`notifyUsers` is a service-only procedure of the notification plugin. The caller (a trusted backend such as on-call) chooses the recipients, so follows, mutes and read access are not consulted. Unknown users are skipped.
+`notifyUsers` is a service-only procedure of the notification plugin. Reach it with the RPC client of `NotificationApi` in `afterPluginsReady`. The caller (a trusted backend such as on-call) chooses the recipients, so follows, mutes and read access are not consulted. Unknown users are skipped.
 
 ```ts
+import { createSystemSubject } from "@checkstack/catalog-common";
+
 const { notified } = await notification.notifyUsers({
   userIds: ["u1", "u2"],
   title: "Page: checkout is down",
   body: "Level 1 of the escalation policy",
   urgency: "page",
-  subjects: [{ kind: "system", id: systemId, name: "Checkout" }],
+  subjects: [createSystemSubject({ id: systemId, name: "Checkout" })],
   idempotencyKey: `oncall.page:${pageId}:0:0`,
   acknowledge: { actionId: "oncall.acknowledge-page", params: { pageId, systemId } },
   callFlowId: "flow-1",

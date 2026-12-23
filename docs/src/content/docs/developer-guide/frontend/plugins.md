@@ -276,15 +276,27 @@ See [Tour chapters](/checkstack/developer-guide/frontend/tour-chapters/), [Menti
 `usePluginClient` turns your `Api` definition into typed hooks. Only the hooks that match the procedure's operation exist: `useGatedQuery` on a query, `useMutation` / `useGatedMutation` on a mutation. There is no plain `useQuery`: a read derives its access gate from the contract, never fires for a caller who may not call it, and returns a `GatedRead` whose `data` exists only in the `ready` state (see [Query error vs empty](/checkstack/developer-guide/frontend/list-states/#query-error-vs-empty)).
 
 ```tsx
-import { usePluginClient } from "@checkstack/frontend-api";
-import { PageLayout, QueryBoundary, useConfirm } from "@checkstack/ui";
-import { MyfeatureApi } from "@checkstack/myfeature-common";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import { Button, PageLayout, QueryBoundary, useConfirm } from "@checkstack/ui";
+import { MyfeatureApi, myfeatureItemResource } from "@checkstack/myfeature-common";
 
 export const MyfeatureListPage = () => {
   const client = usePluginClient(MyfeatureApi);
   const confirm = useConfirm();
 
   const items = client.listItems.useGatedQuery({});
+
+  // One verdict for every row: who may read an item may not always delete it.
+  const { canAccess } = useApi(accessApiRef).useResourceAccess({
+    accessRule: myfeatureItemResource.rules.manage,
+    objectType: myfeatureItemResource.type,
+    resourceIds: (readyData(items) ?? []).map((item) => item.id),
+  });
 
   // Mutations invalidate this plugin's queries on success: no manual refetch.
   const deleteItem = client.deleteItem.useMutation({
@@ -307,9 +319,14 @@ export const MyfeatureListPage = () => {
       <QueryBoundary query={items} resource="items" empty={{ description: "Create the first item." }}>
         {(data) =>
           data.map((item) => (
-            <button key={item.id} onClick={() => void onDelete(item)}>
+            <div key={item.id}>
               {item.name}
-            </button>
+              {canAccess(item.id) && (
+                <Button variant="destructive" onClick={() => void onDelete(item)}>
+                  Delete
+                </Button>
+              )}
+            </div>
           ))
         }
       </QueryBoundary>

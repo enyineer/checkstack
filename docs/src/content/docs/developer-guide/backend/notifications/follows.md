@@ -334,43 +334,68 @@ ext.metadata(FollowDetailsSlot, {
 }),
 ```
 
-## Upgrading from subscriptions
+## Test it
 
-Before 1.0 users subscribed to notification groups per plugin and resource
-(`incident.system.<id>`). An alert type that replaces such specs names them:
+`notifyFollowers` is an RPC call, so a test plugin with a mocked notification API shows what your plugin sends. This plugin reports a failed backup when its `backup.run.failed` hook fires:
 
 ```ts
-defineAlertType({
-  id: "incidents",
-  about: [incidentTarget],
-  display: { title: "Incidents" },
-  replacesSpecLocalIds: ["system", "group"],
+import { expect, mock, test } from "bun:test";
+import { createTestPlugin, mockApi } from "@checkstack/test-utils-backend";
+import { NotificationApi } from "@checkstack/notification-common";
+import { backupHooks } from "@checkstack/backup-common";
+import plugin from "./index";
+
+test("a failed backup reaches the followers of the system", async () => {
+  const notifyFollowers = mock(async (_input: unknown) => ({ notifiedCount: 1 }));
+  const app = createTestPlugin({
+    plugin,
+    apis: [mockApi(NotificationApi, { notifyFollowers })],
+  });
+  await app.boot();
+
+  await app.fireHook(backupHooks.runFailed, { systemId: "sys-1" });
+
+  expect(notifyFollowers.mock.calls[0]).toMatchObject([
+    { alertTypeId: "backup.backups", about: [{ targetTypeId: "catalog.system", resourceKey: "sys-1" }] },
+  ]);
 });
 ```
 
-When it is first registered, the platform converts every subscriber of
-`incident.system.<id>` and `incident.group.<id>` into a follow of that system
-or group for this alert type, once (recorded in
-`notification_follow_migrations`). Nobody gains or loses a notification.
-
 ## Existing targets and alert types
 
-| Target | Owner | Parent type |
-|---|---|---|
-| `catalog.system` | catalog | `catalog.group` |
-| `catalog.group` | catalog | - |
-| `incident.incident` | incident | `catalog.system` |
-| `maintenance.maintenance` | maintenance | `catalog.system` |
-| `healthcheck.check` | healthcheck | `catalog.system` |
-| `satellite.satellite` | satellite | - |
-| `slo.digest` | slo | - |
+| Target | Parent |
+|---|---|
+| `catalog.system` | `catalog.group` |
+| `catalog.group` | - |
+| `incident.incident` | `catalog.system` |
+| `maintenance.maintenance` | `catalog.system` |
+| `healthcheck.check` | `catalog.system` |
+| `automation.automation` | - |
+| `gitops.provider` | - |
+| `queue.queue` | - |
+| `satellite.satellite` | - |
+| `script-packages.packages` | - |
+| `slo.digest` | - |
+| `telemetry.source` | - |
+| `updates.updates` | - |
 
-| Alert type | About | Replaces |
-|---|---|---|
-| `incident.incidents` | incident | `incident.system`, `incident.group` |
-| `maintenance.maintenance` | maintenance | `maintenance.system`, `maintenance.group` |
-| `healthcheck.health` | system, health check | `healthcheck.system`, `healthcheck.group` |
-| `anomaly.anomalies` | system | `anomaly.system`, `anomaly.group` |
-| `dependency.impact` | system | `dependency.system`, `dependency.group` |
-| `satellite.connectivity` | satellite | `satellite.connection` |
-| `slo.digest` | SLO digest | `slo.digest` |
+| Alert type | About |
+|---|---|
+| `incident.incidents` | incident |
+| `maintenance.maintenance` | maintenance |
+| `healthcheck.health` | system, group, health check |
+| `anomaly.anomalies` | system |
+| `dependency.impact` | system |
+| `slo.breach` | system |
+| `logstream.stream-alerts`, `metricstream.stream-alerts`, `tracestream.stream-alerts` | system |
+| `slo.digest` | SLO digest |
+| `automation.problems` | automation |
+| `gitops.sync-health` | GitOps provider |
+| `queue.lag` | queue |
+| `satellite.connectivity` | satellite |
+| `script-packages.vulnerability` | script packages |
+| `telemetry.source-health` | telemetry source |
+| `updates.available` | updates |
+| `integration-webhook.delivery` | nothing: only followers of everything get it |
+
+An installed plugin may add more: **Settings > Notifications** lists every one of them.

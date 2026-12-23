@@ -15,7 +15,7 @@ with `staleTime: 30s` and `gcTime: 5min` - i.e. results are served
 stale-while-revalidate and cached past unmount.
 
 To keep views fresh without each call site reinventing the wheel, follow
-the three pillars below.
+the four pillars below.
 
 ## Failed reads and trying again
 
@@ -45,10 +45,6 @@ more.
 Toasts follow the same rule: set `toast: { ok?, fail }` on the mutation
 instead of calling `toast.success` / `toastError` by hand (see
 [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).
-
-If you spot legacy `refetch()` calls inside same-plugin mutation
-`onSuccess` handlers, treat them as cleanup candidates - they were
-written before automatic invalidation existed.
 
 ## Pillar 2 - Cross-plugin mutations: invalidate explicitly
 
@@ -162,7 +158,7 @@ export const LOGSTREAM_ACTIVITY = createSignal({
 });
 ```
 
-A signal WITHOUT a `resourceKey` keeps the blanket-plugin behavior unchanged,
+A signal WITHOUT a `resourceKey` refreshes the whole plugin,
 so adding one to a single signal never affects any other signal. Register the
 plugin's resource-scoped signals on its frontend plugin config so the
 invalidator can recover the extractor from a received signal's id:
@@ -177,36 +173,21 @@ export default createFrontendPlugin({
 
 ### How a query is matched
 
-For a resource-scoped signal, a query of the plugin is invalidated when
-EITHER:
-
-- its query key contains the resource id - detail queries whose input carries
-  the id (e.g. `getStreamOverview({ streamId })`) match automatically, with no
-  extra wiring, and only for their own resource; OR
-- it opted in with `signalScope: "plugin"` - for resource-agnostic
-  queries that must refresh on ANY resource's activity.
-
-The id is matched as a substring of the serialized query key. Resource
-ids are UUIDs, so an accidental collision is negligible, and a false positive
-would only cause one extra harmless refetch - never a missed one. The bias is
-deliberate: over-invalidation is safe, under-invalidation is the only real bug.
-
-### Opt resource-agnostic list queries back in
-
-A list or summary query spans all resources and cannot match a single id, so
-it must opt into whole-plugin refresh with `signalScope`:
+For a signal scoped to a resource, a query of your plugin is refreshed when its
+key contains that id, or when its key contains no UUID at all (a list or a
+summary). Only a list that is filtered by some other id needs help: pass
+`signalScope: "plugin"`.
 
 ```ts
-// Refreshes on ANY stream's activity - it shows per-row activity for all.
-const summaries = client.listStreamSummaries.useGatedQuery({}, { signalScope: "plugin" });
+// Filtered by system, but it must refresh on ANY stream's activity.
+const statuses = client.listLinkedStreamStatuses.useGatedQuery(
+  { systemIds: [systemId] },
+  { signalScope: "plugin" },
+);
 ```
 
-> [!IMPORTANT]
-> Only set `signalScope` on a query that genuinely needs to refresh on any
-> resource's activity (list/summary/aggregate queries). A detail query whose
-> input already contains the resource id must NOT opt in - it already matches
-> its own resource, and opting in would drag it back to refetching on every
-> resource's signal, defeating the scoping.
+Do not set it on a detail query. Its input already holds its own id, and with
+the option it would load again on every other resource's signal.
 
 ### Coalescing is per resource
 

@@ -47,7 +47,7 @@ The platform is one spine with the surfaces layered over it:
 
 Five invariants hold across every surface and are each backed by a named regression guard:
 
-- **Authorization is enforced in the handler, never by the model.** The resolver only surfaces tools the principal may call, and each handler re-checks; a model that picks an out-of-scope tool or passes bad arguments is refused server-side before any execute or dry-run runs (`core/ai-backend/src/hardening/handler-authz.test.ts`, `core/ai-backend/src/mcp/server.test.ts`, `core/ai-backend/src/chat/agent-loop.test.ts`).
+- **Authorization is enforced in the handler, never by the model.** The resolver only surfaces tools the principal may call, and each handler re-checks; a model that picks an out-of-scope tool or passes bad arguments is refused server-side before any execute or dry-run runs (`core/ai-backend/src/hardening/handler-authz.test.ts`, `core/ai-backend/src/mcp/server.test.ts`).
 - **Scope narrowing can never widen a principal.** A token's granted scopes are intersected with the principal's live rules; a leaked admin token carries only the granted set, never the bare wildcard (`core/auth-backend/src/scope-narrowing.test.ts`, property/fuzz tested).
 - **No secret crosses an AI surface.** The provider API key (and any `x-secret` field) never appears in a tool descriptor, `listTools`, `listChatIntegrations`, a chat message, a conversation record, or an `ai_tool_calls` row (`core/ai-backend/src/hardening/no-secret-leak.test.ts`).
 - **Mutating tools require a human-or-token gate.** The propose token is single-use, expiry-bounded, and nonce-checked in constant time (`core/ai-backend/src/propose-apply/`); over MCP a bare `tools/call` for a mutating tool is refused by the structural effect-gate.

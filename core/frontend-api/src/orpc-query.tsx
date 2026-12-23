@@ -227,7 +227,7 @@ interface MutationProcedure<TInput, TOutput> {
    * verdict fused on, so the control that calls `mutate` reads its own
    * enablement from the same object. A mutation's resource id isn't known until
    * `mutate(input)` time, so pass the id-bearing `gateInput` (e.g. `{ id }`,
-   * available from the route/row at render) for per-instance (`idParam`) gates;
+   * available from the route/row at render) for per-instance (`by: "id"`) gates;
    * omit it for `create` / `global` gates. You cannot obtain `mutate` without
    * the verdict, so the gate can never be forgotten or drift from the call.
    */

@@ -39,7 +39,7 @@ A **provider** describes one kind of external system: a versioned connection sch
 
 ### Connections
 
-A **connection** is a stored instance of a provider's connection schema, for example one Jira site with its URL and API token. Operators manage them under **Settings > Organization > Integrations** (`/settings/integrations`). Credential fields declared with `secret({ id })` are stored through the secrets service and never returned in plaintext by the read procedures.
+A **connection** is a stored instance of a provider's connection schema, for example one Jira site with its URL and API token. Operators manage them under **Settings > Organization > Integrations** (`/settings/integrations`). Credential fields declared with `secret()` are stored through the secrets service and never returned in plaintext by the read procedures.
 
 Other backends read connections through the `ConnectionStore` service (`connectionStoreRef`). A provider plugin reads its own connections with `getConnectionForProvider`, which parses the stored config through the provider's schema.
 

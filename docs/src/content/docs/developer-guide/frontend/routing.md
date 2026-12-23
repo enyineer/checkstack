@@ -93,9 +93,9 @@ Each route declares a `load` thunk that imports its page module. The framework c
 // your-plugin-frontend/src/index.tsx
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
+  YourPluginApi,
   yourPluginRoutes,
   pluginMetadata,
-  yourPluginAccess,
 } from "@checkstack/your-plugin-common";
 
 export default createFrontendPlugin({
@@ -104,12 +104,12 @@ export default createFrontendPlugin({
     {
       route: yourPluginRoutes.routes.home,
       load: () => import("./pages/HomePage").then((m) => ({ default: m.HomePage })),
-      gate: { anyRule: [yourPluginAccess.read] },
+      gate: { procedure: YourPluginApi.contract.listItems },
     },
     {
       route: yourPluginRoutes.routes.detail,
       load: () => import("./pages/DetailPage").then((m) => ({ default: m.DetailPage })),
-      gate: { anyRule: [yourPluginAccess.read] },
+      gate: { procedure: YourPluginApi.contract.getItem },
     },
   ],
 });
@@ -128,7 +128,7 @@ When two routes render the same page (a list, and the same list with a row
 selected), pass them ONE shared `load` function. The shell builds one page
 component per distinct `load`, so moving between the routes keeps the page
 mounted, with its pagination, date range and scroll. Two inline loaders make
-React remount the page on every click. `scripts/shared-page-loader.test.ts`
+React remount the page on every click. In this repository, `scripts/shared-page-loader.test.ts`
 fails when two routes load the same page export inline.
 
 ```tsx
@@ -146,9 +146,9 @@ when it holds the page's filters.
 
 ## Sidebar navigation
 
-The sidebar is built from the IA, not from plugin-chosen groups. A route appears in the sidebar when its `ia` is a listed `parent` placement and its gate admits the caller. Its section is the IA node (`Systems`, `Monitors`, `Incidents`, `Explore`, `Automations`, `Settings: Personal`, `Settings: Organization`, `Settings: Platform`), its label is `ia.label`, its icon is `ia.icon` and its position is `ia.order`. There is no separate `nav` object.
+The sidebar is built from the IA, not from plugin-chosen groups. A route appears in the sidebar when its `ia` is a listed `parent` placement and its gate admits the caller. Its section is the level-1 node (`Systems`, `Monitors`, `Incidents`, ...), its label is `ia.label`, its icon is `ia.icon` and its position is `ia.order`. There is no separate `nav` object. Settings pages are listed only inside Settings.
 
-The route's `gate` is the only visibility rule. The sidebar filters entries with the same evaluator the route guard uses (`evaluateGate`), hides sections whose entries are all filtered out, and renders a section with a single entry flat. Visitors who are not signed in are default deny: only a `{ public: true }` gate (or a rule the Anonymous role holds) shows an entry to them. The same evaluator drives the settings nav and the command palette's page results, and the Settings entry itself is hidden when the visitor can open no settings page. The `Settings: Platform` section starts collapsed; an explicit expand or collapse is persisted per browser.
+The route's `gate` is the only visibility rule. The sidebar filters entries with the same evaluator the route guard uses (`evaluateGate`), hides sections whose entries are all filtered out, and renders a section with a single entry flat. Visitors who are not signed in are default deny: only a `{ public: true }` gate (or a rule the Anonymous role holds) shows an entry to them. The same evaluator drives the settings nav and the command palette's page results, and the Settings entry itself is hidden when the visitor can open no settings page.
 
 Active state follows the IA: the sidebar matches the current URL to a route, then walks up `parentRoute` links to the nearest listed ancestor. A health-check edit page (`parentRoute: "config"`) keeps **Health checks** highlighted, whatever its URL looks like.
 

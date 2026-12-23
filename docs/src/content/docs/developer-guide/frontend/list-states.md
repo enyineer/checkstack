@@ -132,7 +132,7 @@ import { LoadingSkeleton } from "@checkstack/ui";
 Pulsing placeholder block for loading states (a `bg-skeleton` block).
 The `card` variant is an empty card with the real border and background.
 When you build a card placeholder yourself, give its box `bg-card`.
-Honours `usePerformance().isLowPower`: when reduce motion is on (the user's
+Honors `usePerformance().isLowPower`: when reduce motion is on (the user's
 preference or the OS setting) the pulse animation is dropped and the block is
 static.
 
@@ -187,7 +187,7 @@ const create = healthCheckClient.create.useMutation({
 
 For a flow that is not one mutation (several awaits, a non-oRPC call) use
 `withToast(toast, promise, { ok, fail })`; `toastSuccess` / `toastError` remain
-for clipboard feedback and validation messages.
+for clipboard feedback.
 
 > [!IMPORTANT]
 > There is intentionally **no** toast factory, DSL, or key-based
@@ -405,7 +405,7 @@ const { isLowPower } = usePerformance();
   className={`h-5 w-5 ${isLowPower ? "" : "transition-transform group-hover:scale-110"}`}
 />;
 
-// `cn` form — preferred when there are several class fragments
+// `cn` form, preferred when there are several class fragments
 <div
   className={cn(
     "rounded-lg border bg-card",
@@ -421,7 +421,7 @@ already gated), `hover:scale-*`, decorative
 
 Don't wrap:
 
-- **Colour transitions** (`transition-colors`) - they're cheap and
+- **Color transitions** (`transition-colors`) - they're cheap and
   don't degrade UX on low-end devices.
 - **Functional UX transitions** - Drawer open/close, Dialog enter/exit,
   and other Radix-driven animations are already centrally managed by
@@ -461,8 +461,6 @@ const saved = await withToast(toast, updateConfig(payload), {
   fail: "Failed to save configuration",
 });
 ```
-
-Leave terse one-liners like `toast.error("Title is required")` alone.
 
 ## Disclosures
 

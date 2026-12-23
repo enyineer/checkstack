@@ -95,7 +95,6 @@ export type HttpCheckConfig = z.infer<typeof httpCheckConfigSchema>;
 ### 2. Create a versioned type
 
 ```typescript
-
 export const httpCheckConfig = new Versioned({
   version: 1,
   schema: httpCheckConfigSchema,
@@ -175,7 +174,6 @@ const configV2 = z.object({
 ### Add the migration and bump the version
 
 ```typescript
-
 export const httpCheckConfig = new Versioned({
   version: 2,
   schema: configV2,
@@ -199,7 +197,6 @@ omitted). A step that reads a field the previous version does not have, or a
 chain whose last step produces the wrong shape, is a compile error:
 
 ```typescript
-
 export const httpCheckConfig = new Versioned({
   version: 4,
   schema: configV4,

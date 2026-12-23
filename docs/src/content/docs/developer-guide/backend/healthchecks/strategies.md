@@ -274,7 +274,7 @@ Each strategy provides a specific transport client interface:
 
 | Strategy | Client Type | Command/Request | Result |
 |----------|-------------|-----------------|--------|
-| **SSH** | `SshTransportClient` | `string` (shell command) | `SshCommandResult` |
+| **SSH** | `SshTransportClient` | `string` (shell command) | `SshResult` |
 | **HTTP** | `HttpTransportClient` | `HttpRequest` | `HttpResponse` |
 | **PostgreSQL** | `PostgresTransportClient` | `SqlQueryRequest` | `SqlQueryResult` |
 | **Redis** | `RedisTransportClient` | `RedisCommand` | `RedisCommandResult` |
@@ -351,11 +351,11 @@ protected async connect({
 
 A strategy with no meaningful sub-phases (ping, hardware, script) simply omits
 `timings`; the run-detail UI then falls back to a coarse connection/processing
-view from the legacy `connectionTimeMs`.
+view from `connectionTimeMs`.
 
 ## Configuration Schema
 
-Define connection parameters by extending `baseStrategyConfigSchema`. This provides the required `timeout` field with a sensible default (30 seconds). Use `configNumber` for numeric fields and `secret({ id })` for credential fields (`configNumber` and `secret` from `@checkstack/backend-api`; `baseStrategyConfigSchema` from `@checkstack/healthcheck-backend-api`):
+Define connection parameters by extending `baseStrategyConfigSchema`. This provides the required `timeout` field with a sensible default (30 seconds). Use `configNumber` for numeric fields and `secret()` for credential fields (`configNumber` and `secret` from `@checkstack/backend-api`; `baseStrategyConfigSchema` from `@checkstack/healthcheck-backend-api`):
 
 ```typescript
 import { baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
@@ -364,9 +364,8 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
   host: z.string().describe("SSH server hostname"),
   port: z.number().int().min(1).max(65535).default(22).describe("SSH port"),
   username: z.string().describe("SSH username"),
-  // Credential fields use secret({ id }): the value is extracted into an
-  // internal secret keyed by the STABLE id, so renaming the field never orphans
-  // it. The id must be non-empty and unique within the schema.
+  // The value is stored as an internal secret, keyed by `id`. Without an id the
+  // field path is used, and renaming the field would then lose the stored value.
   password: secret({ id: "password" }).max(4096)
     .describe("Password for authentication")
     .optional(),

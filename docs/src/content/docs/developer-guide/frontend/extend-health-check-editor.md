@@ -100,8 +100,7 @@ import { defineResultViewerKind } from "@checkstack/common";
 export const queueDepthViewer = defineResultViewerKind<{
   depth: number;
   consumers: number;
-}>({ plugin: pluginMetadata,
-id: "queueDepth" });
+}>({ plugin: pluginMetadata, id: "queueDepth" });
 ```
 
 ```ts
@@ -188,7 +187,7 @@ ext.slot(ResultViewerSlot, {
 }),
 ```
 
-The view renders above the standard sections, never instead of them, and the **Raw** toggle always shows the standard view. A filler that throws falls back to the standard view. The highest `rank` wins when several plugins render the same kind.
+The view renders above the standard sections, never instead of them, and the **Raw** toggle always shows the standard view. A filler that throws falls back to the standard view. The highest `precedence` wins when several plugins render the same kind.
 
 ## Step 3: editor sections that save with the page
 
@@ -196,13 +195,18 @@ The editor has one Save. A section never renders its own Save button: it registe
 
 ```tsx
 // plugins/acme-frontend/src/QueueAlertsSection.tsx
-import { useState } from "react";
-import { SectionHeader, Toggle } from "@checkstack/ui";
+import {
+  QueryErrorState,
+  SectionHeader,
+  Skeleton,
+  Toggle,
+  useEditorForm,
+} from "@checkstack/ui";
 import {
   useEditorPartRegistration,
   type HealthCheckEditorSectionContext,
 } from "@checkstack/healthcheck-common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AcmeApi } from "@checkstack/acme-common";
 
 export default function QueueAlertsSection({
@@ -212,36 +216,47 @@ export default function QueueAlertsSection({
   registerPart,
 }: HealthCheckEditorSectionContext) {
   const client = usePluginClient(AcmeApi);
-  const save = client.setQueueAlerts.useMutation();
-  const [enabled, setEnabled] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  // `gcTime: 0`: the form is filled once from this read, so never from an old copy.
+  const stored = client.getQueueAlerts.useGatedQuery(
+    { configurationId: configurationId ?? "" },
+    { gcTime: 0, enabled: configurationId !== undefined },
+  );
+  const editor = useEditorForm({
+    data: readyData(stored),
+    key: () => configurationId,
+    toForm: (record) => ({ enabled: record.enabled }),
+    initial: { enabled: false },
+  });
+  const save = client.setQueueAlerts.useGatedMutation({ gateInput: { configurationId } });
+  const locked = readOnly || (configurationId !== undefined && !save.allowed);
 
   useEditorPartRegistration({
     registerPart,
     id: "acme.queue-alerts",
     label: "Queue alerts",
-    dirty: dirty && !readOnly,
+    dirty: editor.dirty && !locked,
     // In create mode this runs after the check was created, with its new id.
     save: async ({ configurationId: savedId }) => {
-      await save.mutateAsync({ configurationId: savedId, enabled });
-      setDirty(false);
+      await save.mutateAsync({ configurationId: savedId, enabled: editor.form.enabled });
+      editor.markSaved();
     },
   });
 
-  // Only meaningful for this plugin's own check type.
-  if (strategyId !== "acme.queue") return null;
+  // Only meaningful for this plugin's own check type, and for who may read it.
+  if (strategyId !== "acme.queue" || stored.state === "denied") return null;
+  if (stored.state === "error") {
+    return <QueryErrorState error={stored.error} resource="queue alerts" onRetry={stored.refetch} />;
+  }
+  if (configurationId !== undefined && stored.state === "loading") return <Skeleton variant="row" />;
 
   return (
     <section className="space-y-2 rounded-md border border-border bg-card p-3">
       <SectionHeader title="Queue alerts" />
       <Toggle
         aria-label="Alert on queue depth"
-        checked={enabled}
-        disabled={readOnly}
-        onCheckedChange={(next) => {
-          setEnabled(next);
-          setDirty(true);
-        }}
+        checked={editor.form.enabled}
+        disabled={locked}
+        onCheckedChange={(enabled) => editor.patch({ enabled })}
       />
       {configurationId === undefined && (
         <p className="text-xs text-muted-foreground">Saved together with the new check.</p>
@@ -277,6 +292,36 @@ Rules for sections:
 - Give every container its own opaque surface (`bg-card`), and gate any query with `enabled` on what the section needs (for example a saved `configurationId`).
 - A section is mounted for every check type: return `null` when it does not apply.
 
+## Test it
+
+Render one contribution with the context the editor would give it. Prove that the stored value shows:
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { expect, it } from "bun:test";
+import { mockApi, renderPlugin } from "@checkstack/test-utils-frontend";
+import { AcmeApi } from "@checkstack/acme-common";
+import QueueAlertsSection from "./QueueAlertsSection";
+import acmePlugin from "./index";
+
+it("shows the stored value", async () => {
+  const view = await renderPlugin({
+    plugin: acmePlugin,
+    ui: (
+      <QueueAlertsSection
+        configurationId="c1"
+        strategyId="acme.queue"
+        readOnly={false}
+        registerPart={() => () => {}}
+      />
+    ),
+    apis: [mockApi(AcmeApi, { getQueueAlerts: async () => ({ enabled: true }) })],
+  });
+  const toggle = await view.findByLabelText("Alert on queue depth");
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+});
+```
+
 ## AI parity
 
-A field kind or result viewer is UI only. Whatever it edits must still be describable as data for agents: the field kind's `valueSchema` is what `healthcheck.propose` validates, and an editor section's procedure needs `meta.ai` like any other. See the AI parity rules in the contributor guide before you add a section that writes data.
+A field kind or result viewer is UI only. Whatever it edits must still be describable as data for agents: the field kind's `valueSchema` is what `healthcheck.propose` validates, and an editor section's procedure needs `meta.ai` like any other. See [Registering tools](/checkstack/developer-guide/ai/registering-tools/).

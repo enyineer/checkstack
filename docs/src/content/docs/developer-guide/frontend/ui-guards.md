@@ -41,7 +41,7 @@ The ESLint rule `checkstack/porcelain-visual-rules` flags Tailwind classes that 
 | Emoji | any emoji in JSX text or a string literal | a lucide icon, `StatusGlyph` or plain words |
 | Hard-coded colors in strings | `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in a plain string or SVG prop | a token class or `hsl(var(--token))` |
 
-The rule reads JSX `className` values, the arguments of `cn`, `clsx`, `cva`, `twMerge`, `twJoin`, `classNames` and `tv`, and the initialisers of variables and properties named like class containers (`*Class`, `*ClassName`, `*Classes`, `*Styles`, `*Chip`, `*Pill`, `*Variants`, `*Tone`). It also checks any other string whose tokens look like Tailwind utilities, whatever the variable is called, so a constant such as `toolCardShell` is covered. A string counts as a class string when it is not a URL or path and at least 60% of its tokens are utility-shaped. Prose, URLs, ids and plain words such as `blur` never match. Emoji and hard-coded colors are checked in every string and in JSX text.
+The rule reads JSX `className` values, the arguments of `cn`, `clsx`, `cva`, `twMerge`, `twJoin`, `classNames` and `tv`, and the initializers of variables and properties named like class containers (`*Class`, `*ClassName`, `*Classes`, `*Styles`, `*Chip`, `*Pill`, `*Variants`, `*Tone`). It also checks any other string whose tokens look like Tailwind utilities, whatever the variable is called, so a constant such as `toolCardShell` is covered. A string counts as a class string when it is not a URL or path and at least 60% of its tokens are utility-shaped. Prose, URLs, ids and plain words such as `blur` never match. Emoji and hard-coded colors are checked in every string and in JSX text.
 
 Token-definition files (the theme source and the code editor's syntax palette) may hold raw hex values: set the rule option `allowHardcodedColors: true` for those files in `eslint.config.mjs`. A color value that is user data (a color input's default) takes a targeted disable with a reason.
 
@@ -95,24 +95,14 @@ export default [checkstack.configs.recommended];
 
 `unmarked-link`, `raw-enum-text`, `break-all` and `disclosure-without-chevron` also hold for `core/ui` itself (`KIT_RULES`); the kit is otherwise free to write raw elements.
 
-Violations that predate a rule are tolerated through ratchet baselines, one file per package: `scripts/ui-kit-allowlist/<package>.json`, shaped `rule -> file -> count`. A baseline only goes down:
+Every violation fails.
 
-- a file whose count is HIGHER than its baseline, or a file with no baseline, fails;
-- a baseline HIGHER than the real count fails as stale, so the list shrinks as code is migrated.
-
-```bash
-# After migrating a file to the kit, lower the baselines (never raises one):
-bun run ui-kit:update
-```
-
-A spot that must stay raw (a diff renderer's `<pre>`, a canvas node) carries a comment on its line or the line above instead of a baseline entry. The reason is required:
+A spot that must stay raw (a diff renderer's `<pre>`, a canvas node) carries a comment on its line or the line above. The reason is required:
 
 ```tsx
 {/* ui-kit-allow: raw-pre side-by-side diff rendering, one row per line */}
 <pre className="...">{line}</pre>
 ```
-
-A package that has finished its migration has no baseline file left.
 
 ## Page frame
 
@@ -137,7 +127,7 @@ A package that has finished its migration has no baseline file left.
 Stories are typechecked with the rest of the code: every package that ships a `stories/` folder lists it in its tsconfig `include` (`core/ui` also lists `.storybook`), so `bun run typecheck` fails when a story uses a prop, variant or export that no longer exists. `scripts/stories-typechecked.test.ts` fails when a package leaves its stories out. For a new component, write the story:
 
 ```tsx
-// core/ui/stories/StatusGlyph.stories.tsx
+// core/ui/stories/status/StatusGlyph.stories.tsx
 import type { Meta, StoryObj } from "@storybook/react";
 import { StatusGlyph } from "../src/components/StatusGlyph";
 
@@ -160,7 +150,7 @@ The Storybook CI job builds the static Storybook of `@checkstack/ui` and renders
 - Every story opens once more on an emulated phone, where each control must give a finger 44 by 44 px (`touch-target`). A small control with an invisible hit area around it passes, and so does a link or button inside a sentence. Stories whose controls are still too small are listed in `TOUCH_PENDING` (`storybook-a11y.logic.ts`); an entry that is no longer needed fails.
 - A story shows what its name says (see [Stories that show their state](#stories-that-show-their-state)).
 - On a 320px wide phone no story may be wider than the window (`story-too-wide`). Components that do not fit yet are listed in `NARROW_PENDING` (`story-state.logic.ts`); an entry that is no longer needed fails.
-- A story that fails is checked once more with a longer settle time before it counts, because async content (Monaco, virtualised lists) can make single axe runs differ.
+- A story that fails is checked once more with a longer settle time before it counts, because async content (Monaco, virtualized lists) can make single axe runs differ.
 
 Run it locally from `core/ui`:
 

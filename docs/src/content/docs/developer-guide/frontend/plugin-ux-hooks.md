@@ -31,7 +31,7 @@ const created = await withToast(toast, createThenAssign(), {
 if (created.ok) onClose();
 ```
 
-`toastError` remains for validation messages that are not the outcome of a promise.
+Show a validation problem under its field with `FormError`, never in a toast.
 
 ## Confirmations
 
